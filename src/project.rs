@@ -5030,6 +5030,26 @@ pub(crate) fn give_migrated_lighting(engine: &Engine, lighting: InstanceId, migr
     }
 }
 
+/// A place file's service root alone (its saved values, none of its children), to give the service already there: what a
+/// snapshot's StarterPlayer or Players saves (LoadCharacterAppearance, CharacterAutoLoads) is the run's, as Studio loads the
+/// place, while the service keeps its identity. References out of it are left out ([`ModelPlan::new`]).
+fn place_service_values(reflection: &Reflection, source: &rbx_dom_weak::Instance) -> ModelPlan {
+    let mut alone = WeakDom::new(rbx_dom_weak::InstanceBuilder::new("DataModel"));
+    let builder = rbx_dom_weak::InstanceBuilder::new(source.class.as_str())
+        .with_name(source.name.as_str())
+        .with_properties(source.properties.iter().map(|(name, value)| (*name, value.clone())));
+    let root = alone.insert(alone.root_ref(), builder);
+    ModelPlan::new(reflection, &alone, &[root])
+}
+
+/// Whether a place file's service gives the service already there its own saved values here. Lighting's are
+/// [`mount_lighting`]'s, which also notes that the run's Lighting is a place's. Workspace keeps the run's: its streaming is the
+/// client profile's (`--streaming`, which Engine.Start writes before snapshots load) and its stepping method is
+/// [`mount_stepping`]'s, so a Studio place, which saves both, does not override them.
+fn takes_saved_values(class: &str) -> bool {
+    !matches!(class, "Workspace" | "Lighting")
+}
+
 const SNAPSHOT_PLAN_MAGIC: &[u8; 8] = b"REESNAP1";
 const SNAPSHOT_ROOT_KEY: &[u8] = b"snap";
 
@@ -5301,6 +5321,10 @@ impl SnapshotPlan {
                 })
             }).flatten();
             if let Some(existing) = existing {
+                // (the service's own saved values first: node 0 of the root's plan, as a meta file's are merged)
+                if takes_saved_values(&root.class) {
+                    root.plan.merge_root_into(&mut engine.state.borrow_mut(), &engine.reflection, existing, plan::Given::default());
+                }
                 mount_stepping(engine, existing, root.stepping);
                 mount_http(engine, existing, root.http);
                 mount_lighting(engine, existing, &root.plan);
@@ -5320,7 +5344,7 @@ impl SnapshotPlan {
 }
 
 /// Loads a Studio snapshot whose top-level instances become children of `parent` (a service
-/// root's children merge into the existing service), with rotations as a client receives them.
+/// root's saved values and children merge into the existing service), with rotations as a client receives them.
 pub fn load_snapshot(engine: &Engine, path: &Path, parent: InstanceId) -> Result<Vec<InstanceId>, String> {
     type Entry = (crate::files::Stamp, std::sync::Arc<SnapshotPlan>);
     static KEPT: std::sync::OnceLock<std::sync::Mutex<FxHashMap<String, Entry>>> = std::sync::OnceLock::new();
@@ -5417,6 +5441,9 @@ pub fn load_snapshot(engine: &Engine, path: &Path, parent: InstanceId) -> Result
             })
         };
         if let Some(existing) = existing {
+            if takes_saved_values(&source.class) {
+                place_service_values(&engine.reflection, source).merge_root_into(&mut engine.state.borrow_mut(), &engine.reflection, existing, plan::Given::default());
+            }
             if engine.options.physics {
                 mount_stepping(engine, existing, workspace_stepping(&engine.reflection, source));
             }
