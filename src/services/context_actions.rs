@@ -617,8 +617,10 @@ fn info(lua: &Lua, engine: &Rc<Engine>, at: usize) -> LuaResult<LuaTable> {
 /// or key events (Mouse.Move still fires), and does not hand the input to [`super::input_actions::deliver`] or
 /// [`super::input_actions::deliver_wheel`]. A host calls it for every input (keys, mouse buttons, movement and wheel, touches,
 /// gamepad buttons, triggers and sticks) with no engine borrow held, after the GUI had it and before it fires the input's legacy
-/// Mouse and UserInputService events. When a binding takes the input, the deferred work queued so far (LastInputTypeChanged, the
-/// GUI objects' events of the input) runs first, as a client runs it before its handlers. A MouseButton1 press or release none sank
+/// Mouse and UserInputService events. When a binding takes the input, the deferred work queued so far (the GUI objects' events of
+/// the input) runs first, as a client runs it before its handlers; a client fires a key's LastInputTypeChanged after them, so a host
+/// fires that after this call (a 0.747 client: a bound F's handlers, then LastInputTypeChanged, then the tool, the legacy Mouse and
+/// UserInputService.InputBegan; a bound ButtonX's alike). A MouseButton1 press or release none sank
 /// then activates or deactivates the local player's tool (the module's "Activation"), the mouse's own and those a bound key makes
 /// ([`activations`]) alike.
 pub fn deliver(lua: &Lua, engine: &Rc<Engine>, input: InstanceId) -> LuaResult<bool> {
