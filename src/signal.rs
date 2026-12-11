@@ -11,6 +11,7 @@
 //! jobs) and a script-held RBXScriptSignal ([`Signals::generation`]). A stale one is a
 //! disconnected connection / a signal nothing fires.
 
+use super::dom::ThinVec;
 use super::value::Str;
 
 /// A signal's slot. Ids held by the engine (an instance's signals, the services') are live by
@@ -88,8 +89,8 @@ pub struct SignalData {
     /// Bitmask of `FLAG_*` computed once from `label` at creation
     flags: u8,
     /// The connections its instance's Destroy took out of `handlers` ([`Signals::retire_all`]), whose queued handlers are still
-    /// to run: their slots go at [`Signals::release_retired`] (None: none)
-    retired: Option<Box<Vec<ConnectionId>>>,
+    /// to run: their slots go at [`Signals::release_retired`] (one pointer while empty)
+    retired: ThinVec<ConnectionId>,
 }
 
 /// The longest handler list a disconnect looks its connection up in and closes the gap of. A longer one leaves the
@@ -225,7 +226,7 @@ impl Signals {
             slot.flags = flags;
             return id;
         }
-        self.signals.push(SignalData { name, label, handlers: Vec::new(), shared: SignalId::MAX, generation: 0, dead: 0, flags, retired: None });
+        self.signals.push(SignalData { name, label, handlers: Vec::new(), shared: SignalId::MAX, generation: 0, dead: 0, flags, retired: ThinVec::default() });
         (self.signals.len() - 1) as SignalId
     }
 
@@ -558,17 +559,15 @@ impl Signals {
                 && let Some(data) = self.connections.get_mut(id.index as usize).filter(|data| data.connected && data.generation == id.generation)
             {
                 data.destroyed = true;
-                self.signals[signal as usize].retired.get_or_insert_with(Default::default).push(id);
+                self.signals[signal as usize].retired.push(id);
             }
         }
     }
 
     /// Lets the connections [`Self::retire_all`] took out go (those not disconnected since)
     pub fn release_retired(&mut self, signal: SignalId) {
-        let Some(retired) = self.signals[signal as usize].retired.take() else {
-            return;
-        };
-        for id in *retired {
+        let retired = std::mem::take(&mut self.signals[signal as usize].retired);
+        for id in retired {
             if self.connection(id).is_some() {
                 self.release(id.index);
             }
