@@ -1801,6 +1801,41 @@ fn a_texture_content_swap_is_recorded() {
     assert!(values.len() == 1 && (values[0].0 - 0.1).abs() < 0.03 && values[0].1 == "rbxassetid://2", "{values:?}");
 }
 
+/// A text's font changed after it appeared reaches the render: a Font or FontFace write is a set of FontFace (its family's
+/// URI, its weight's and style's item values) at its frame, as the scene file holds the font it appeared with, and no
+/// property is left unsupported.
+#[test]
+fn a_font_change_is_recorded() {
+    let (playback, _, scene, summary) = record(
+        r#"
+        local PlayerGui = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+        local Menu = Instance.new("ScreenGui")
+        Menu.Name = "Menu"
+        local Label = Instance.new("TextLabel")
+        Label.Name = "Label"
+        Label.Font = Enum.Font.SourceSans
+        Label.Parent = Menu
+        Menu.Parent = PlayerGui
+        task.delay(0.05, function()
+            Label.Font = Enum.Font.Arcade
+            task.wait(0.05)
+            Label.FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold, Enum.FontStyle.Italic)
+        end)
+        "#,
+        12,
+    );
+    let label = instance(&scene, &["PlayerGui", "Menu", "Label"]);
+    assert!(matches!(label.properties.get(&"FontFace".into()), Some(Variant::Font(font)) if font.family == "rbxasset://fonts/families/SourceSansPro.json"), "{:?}", label.properties.get(&"FontFace".into()));
+    let sets: Vec<(f64, Json)> = find(&playback["actions"], |a| a["target"] == "PlayerGui.Menu.Label" && !a["set"]["FontFace"].is_null())
+        .iter()
+        .map(|a| (a["at"].as_f64().unwrap(), a["set"]["FontFace"].clone()))
+        .collect();
+    assert_eq!(sets.len(), 2, "{playback}");
+    assert!((sets[0].0 - 0.05).abs() < 0.03 && sets[0].1 == json!({"family": "rbxasset://fonts/families/PressStart2P.json", "weight": 400, "style": 0}), "{sets:?}");
+    assert!((sets[1].0 - 0.1).abs() < 0.04 && sets[1].1 == json!({"family": "rbxasset://fonts/families/GothamSSm.json", "weight": 700, "style": 1}), "{sets:?}");
+    assert!(summary["unsupported"].as_array().unwrap().is_empty(), "{summary}");
+}
+
 /// A ParticleEmitter's Detail & Warp members (0.749's beta, which r-engine's dump lacks: reflection.rs PROPERTY_SUPPLEMENT) reach
 /// the render: the scene holds what the emitter appeared with, its defaults too, and the playback sets what a script changes later.
 #[test]
