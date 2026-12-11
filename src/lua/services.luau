@@ -64,9 +64,9 @@ end
 -- The error level of the script line that called a stub method: a stub runs under its method's C function
 -- (lua/instance.rs lua_method), which `x:Method()` reaches through the Instance __namecall (lua/raw.rs), one
 -- level further up than `x.Method(x)`. `Level` is relative to the stub, as if it were the method itself.
-local function ScriptLevel(Level)
+local function ScriptLevel(Level) -- (the __namecall has no name, as a client's: lua/raw.rs)
 	local Source, Name = debug.info(Level + 2, "sn")
-	if Source == "[C]" and Name == "__namecall" then
+	if Source == "[C]" and Name == "" then
 		return Level + 2
 	end
 	return Level + 1

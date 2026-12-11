@@ -1007,11 +1007,13 @@ pub fn set_metatable(lua: &Lua, metatable: LuaTable) -> LuaResult<()> {
                 && ffi::lua_userdatatag(state, -1) == PROBE_TAG;
             ffi::lua_pop(state, 1);
             ffi::lua_rawgeti_(state, REGISTRY, id);
-            ffi::lua_pushcclosurek(state, meta_index, c"__index".as_ptr(), 0, None);
+            // (the three have no name, as a client's: `debug.info(f, "n")` of each is "", measured in Studio 0.750; services.luau's
+            // ScriptLevel tells a `:` call by the nameless C frame)
+            ffi::lua_pushcclosurek(state, meta_index, std::ptr::null(), 0, None);
             ffi::lua_setfield(state, -2, c"__index".as_ptr());
-            ffi::lua_pushcclosurek(state, meta_newindex, c"__newindex".as_ptr(), 0, None);
+            ffi::lua_pushcclosurek(state, meta_newindex, std::ptr::null(), 0, None);
             ffi::lua_setfield(state, -2, c"__newindex".as_ptr());
-            ffi::lua_pushcclosurek(state, meta_namecall, c"__namecall".as_ptr(), 0, Some(namecall_continue));
+            ffi::lua_pushcclosurek(state, meta_namecall, std::ptr::null(), 0, Some(namecall_continue));
             ffi::lua_setfield(state, -2, c"__namecall".as_ptr());
             ffi::lua_pushcclosurek(state, meta_tostring, c"__tostring".as_ptr(), 0, None);
             ffi::lua_setfield(state, -2, c"__tostring".as_ptr());
