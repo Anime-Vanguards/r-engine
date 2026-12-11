@@ -87,6 +87,9 @@ pub struct SignalData {
     dead: u32,
     /// Bitmask of `FLAG_*` computed once from `label` at creation
     flags: u8,
+    /// The connections its instance's Destroy took out of `handlers` ([`Signals::retire_all`]), whose queued handlers are still
+    /// to run: their slots go at [`Signals::release_retired`] (None: none)
+    retired: Option<Box<Vec<ConnectionId>>>,
 }
 
 /// The longest handler list a disconnect looks its connection up in and closes the gap of. A longer one leaves the
@@ -114,6 +117,9 @@ pub struct ConnectionData {
     fired: bool,
     /// Connected with ConnectParallel: runs in the parallel phase, after the signal's serial handlers (actors.rs)
     pub parallel: bool,
+    /// Its instance was destroyed: it reads disconnected and left the signal's handlers, and the handlers queued for it before
+    /// still run ([`Signals::retire_all`])
+    destroyed: bool,
     pub signal: SignalId,
     generation: u32,
     /// The owner tag of the script run whose thread made it (scripts.rs; 0: none): a stopped run's runs no handler
@@ -219,7 +225,7 @@ impl Signals {
             slot.flags = flags;
             return id;
         }
-        self.signals.push(SignalData { name, label, handlers: Vec::new(), shared: SignalId::MAX, generation: 0, dead: 0, flags });
+        self.signals.push(SignalData { name, label, handlers: Vec::new(), shared: SignalId::MAX, generation: 0, dead: 0, flags, retired: None });
         (self.signals.len() - 1) as SignalId
     }
 
@@ -303,7 +309,7 @@ impl Signals {
     /// RBXScriptConnection.Connected: false from the fire on for a :Once() connection (measured in a playing client,
     /// Studio 0.744: tools/parity/probes/signals.luau), while its queued handler is still to run.
     pub fn is_connected(&self, id: ConnectionId) -> bool {
-        self.connection(id).is_some_and(|data| !data.fired)
+        self.connection(id).is_some_and(|data| !data.fired && !data.destroyed)
     }
 
     pub fn connect(&mut self, signal: SignalId, callback: mlua::Function, once: bool) -> ConnectionId {
@@ -316,7 +322,7 @@ impl Signals {
         let index = match self.free_connections.pop() {
             Some(index) => index,
             None => {
-                self.connections.push(ConnectionData { connected: false, callback: None, once: false, fired: false, parallel: false, signal: 0, generation: 0, owner: 0 });
+                self.connections.push(ConnectionData { connected: false, callback: None, once: false, fired: false, parallel: false, destroyed: false, signal: 0, generation: 0, owner: 0 });
                 (self.connections.len() - 1) as u32
             }
         };
@@ -327,6 +333,7 @@ impl Signals {
         let data = &mut self.connections[index as usize];
         (data.connected, data.callback, data.once, data.parallel, data.signal) = (true, callback, once, parallel, signal);
         data.fired = false;
+        data.destroyed = false;
         data.owner = 0;
         self.parallel_connections += usize::from(parallel);
         let id = ConnectionId { index, generation: data.generation };
@@ -342,6 +349,7 @@ impl Signals {
         self.parallel_connections -= usize::from(data.parallel && data.connected);
         data.connected = false;
         data.fired = false;
+        data.destroyed = false;
         data.generation = data.generation.wrapping_add(1);
         if data.callback.take().is_none() {
             if let Some(table) = &self.handlers {
@@ -514,6 +522,19 @@ impl Signals {
 
     /// Disconnects every connection and drops waiting threads.
     pub fn disconnect_all(&mut self, signal: SignalId) {
+        let handlers = self.take_all(signal);
+        for handler in handlers {
+            if let Handler::Connection(id) = handler {
+                if self.connection(id).is_some() {
+                    self.release(id.index);
+                }
+            }
+        }
+        self.release_retired(signal);
+    }
+
+    /// Takes every handler out of a signal (a frozen one's count of those that joined after it froze with them)
+    fn take_all(&mut self, signal: SignalId) -> Vec<Handler> {
         let handlers = std::mem::take(&mut self.signals[signal as usize].handlers);
         self.signals[signal as usize].dead = 0;
         if let Some((frozen, added)) = &mut self.frozen
@@ -521,11 +542,35 @@ impl Signals {
         {
             *added = 0;
         }
+        handlers
+    }
+
+    /// Destroy's disconnect of a signal of the instance: each connection reads disconnected from now on and no later fire reaches
+    /// it, while the handlers already queued for it still run; waiting threads are dropped (a later fire resumes none). Roblox's
+    /// documentation (Deferred engine events) says so: a Destroy disconnects at once, yet the handlers of events already pending
+    /// still run; measured, Studio 0.750: `Connected` is false right after Destroy returns, and a
+    /// thread waiting on an event of the instance stays suspended when the event fires after it. The slots go at
+    /// [`Self::release_retired`], which Destroy queues after what it fired.
+    pub fn retire_all(&mut self, signal: SignalId) {
+        let handlers = self.take_all(signal);
         for handler in handlers {
-            if let Handler::Connection(id) = handler {
-                if self.connection(id).is_some() {
-                    self.release(id.index);
-                }
+            if let Handler::Connection(id) = handler
+                && let Some(data) = self.connections.get_mut(id.index as usize).filter(|data| data.connected && data.generation == id.generation)
+            {
+                data.destroyed = true;
+                self.signals[signal as usize].retired.get_or_insert_with(Default::default).push(id);
+            }
+        }
+    }
+
+    /// Lets the connections [`Self::retire_all`] took out go (those not disconnected since)
+    pub fn release_retired(&mut self, signal: SignalId) {
+        let Some(retired) = self.signals[signal as usize].retired.take() else {
+            return;
+        };
+        for id in *retired {
+            if self.connection(id).is_some() {
+                self.release(id.index);
             }
         }
     }

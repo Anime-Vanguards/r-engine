@@ -444,6 +444,12 @@ pub(super) fn deliver_event_ref(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<En
 fn dispatch_event(engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, remote: InstanceId, values: Vec<Value>) -> LuaResult<()> {
     let Some(event) = cached_event(engine, endpoint) else { return Ok(()) };
     let mut state = engine.state.borrow_mut();
+    // (a remote this side destroyed takes nothing and logs nothing: Destroy disconnected its handlers, and an unreliable event
+    // fired just before the server destroyed the remote reaches a client after the destroy, which a real client drops without
+    // the discarded error: loopback/remote_unreliable.luau `Doomed`)
+    if state.dom.at(remote).has(crate::dom::flags::DESTROYED) {
+        return Ok(());
+    }
     let signal = crate::instance::event_signal(&mut state, &engine.reflection, remote, event);
     if state.signals.has_handlers(signal) {
         crate::instance::fire_signal_measured(&mut state, signal, values, crate::cost::SignalKind::Remote);
