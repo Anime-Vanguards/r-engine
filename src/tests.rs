@@ -2247,7 +2247,7 @@ fn enums_and_engine_datatypes() {
         assert(Color3.fromRGB(300, -5, 128.6).R == Color3.new(300 / 255, 0, 0).R)
         local Ok, Err = pcall(UDim2.new, UDim.new(), 5)
         assert(not Ok and Err == "Invalid arguments to constructor")
-        assert(getmetatable(Vector2) == "The metatable is locked")
+        assert(getmetatable(Vector2) == nil and table.isfrozen(Vector2)) -- (a library is a frozen plain table: Studio 0.750)
         assert(typeof(vector.create(1, 2, 3)) == "Vector3")
         assert(ColorSequence.new(Color3.new(1, 0, 0), Color3.new(0, 0, 1)).Keypoints[2].Value == Color3.new(0, 0, 1))
         "#,
@@ -8140,8 +8140,10 @@ fn the_work_clock_charges_a_scripts_luau() {
     // where every instruction cost 1.6: the loop 32.0 then). The tables loop read 65.5 until the allocation prices were fitted on the
     // parity bench's allocation, churn and growth rows at several sizes (an object 14.6 ns in all where it was 22, 8.6 of it the
     // collector's; an allocated byte 0.061 and a byte of table storage 0.079 more, where storage was 0.4; an array slot growth moves
-    // nothing, where it was 12))
-    assert!(output.contains(&"print: loop 9.6 tables 32.1 cframes 44.9".to_string()), "{output:?}");
+    // nothing, where it was 12). The cframes loop read 44.9 until the CFrame library held its 12 members as keys, as a client's does
+    // (Studio 0.750): looking `new` up in it charges 0.9 ns more a call than in the one member the lazy library had resolved, and
+    // the lazy library read 45.8 too once its members table held all 12)
+    assert!(output.contains(&"print: loop 9.6 tables 32.1 cframes 45.8".to_string()), "{output:?}");
 }
 
 /// What a library or engine call does by the size of its input is work the clock charges (patches/luau/15-input-size-work.patch,

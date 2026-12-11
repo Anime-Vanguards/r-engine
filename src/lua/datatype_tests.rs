@@ -659,6 +659,63 @@ fn errors_name_a_vector_vector3() {
     );
 }
 
+/// A datatype library is a frozen plain table that holds its members as keys, with no metatable (measured, Studio 0.750: `for k, v in
+/// pairs(Library)` over each, rawget, getmetatable, table.isfrozen): a script that copies a library with `for k, v in Library` (Adonis
+/// does at its start) gets every member, and `rawget(Vector3, "new")` is `Vector3.new`.
+#[test]
+fn datatype_libraries_hold_their_members_as_keys() {
+    let lines = assert_script(
+        r#"
+        -- each library's members as Studio 0.750 listed them
+        local Studio = {
+            Axes = "new", BrickColor = "Black,Blue,DarkGray,Gray,Green,New,Random,Red,White,Yellow,new,palette,random",
+            CFrame = "Angles,fromAxisAngle,fromEulerAngles,fromEulerAnglesXYZ,fromEulerAnglesYXZ,fromMatrix,fromOrientation,fromRotationBetweenVectors,identity,lookAlong,lookAt,new",
+            Color3 = "fromHSV,fromHex,fromRGB,new,toHSV", ColorSequence = "new", ColorSequenceKeypoint = "new", Faces = "new", NumberRange = "new",
+            NumberSequence = "new", NumberSequenceKeypoint = "new", PhysicalProperties = "new", Ray = "new", Rect = "new", Region3 = "new",
+            Region3int16 = "new", UDim = "new", UDim2 = "fromOffset,fromScale,new",
+            Vector3 = "FromAxis,FromNormalId,fromAxis,fromNormalId,max,min,new,one,xAxis,yAxis,zAxis,zero", Vector2int16 = "new", Vector3int16 = "new",
+        }
+        local Names = {}
+        for Name in Studio do
+            table.insert(Names, Name)
+        end
+        table.sort(Names)
+        for _, Name in Names do
+            local Library = getfenv()[Name]
+            local Keys = {}
+            for Key, Value in pairs(Library) do
+                assert(rawget(Library, Key) == Value and Library[Key] == Value, Name .. "." .. Key)
+                table.insert(Keys, Key)
+            end
+            table.sort(Keys)
+            assert(table.concat(Keys, ",") == Studio[Name], Name .. ": " .. table.concat(Keys, ","))
+            assert(getmetatable(Library) == nil and table.isfrozen(Library), Name)
+            print(Name, select(2, pcall(function() Library.Extra = 1 end)), Library.Unknown)
+        end
+        -- (Vector2's min and max are not emulated: what it holds are Studio's)
+        local Vector2Keys = {}
+        for Key in Vector2 do
+            table.insert(Vector2Keys, Key)
+        end
+        table.sort(Vector2Keys)
+        assert(table.concat(Vector2Keys, ",") == "new,one,xAxis,yAxis,zero", table.concat(Vector2Keys, ","))
+        assert(getmetatable(Vector2) == nil and table.isfrozen(Vector2))
+        -- the members are the ones scripts call
+        local Copy = {}
+        for Key, Value in BrickColor do
+            Copy[Key] = Value
+        end
+        assert(typeof(Copy.random()) == "BrickColor" and Copy.new("Bright red") == BrickColor.new("Bright red"))
+        assert(rawget(Vector3, "new") == Vector3.new and rawget(Vector3, "new")(1, 2, 3) == Vector3.new(1, 2, 3) and rawget(Vector3, "zero") == Vector3.zero)
+        assert(rawget(CFrame, "identity") == CFrame.identity and rawget(Color3, "fromRGB")(255, 0, 0) == Color3.new(1, 0, 0))
+        "#,
+    );
+    assert_eq!(lines.len(), 20);
+    for line in &lines {
+        assert!(line.ends_with(" Test:26: attempt to modify a readonly table nil"), "{line}");
+    }
+}
+
 /// The lowercase names a client's datatypes answer and those it does not (a headless playing client, Studio 0.744: every member
 /// of every datatype by its other first-letter case; tools/parity/probes/camelcase.luau): no rule as instances have, a list per type.
 #[test]

@@ -329,24 +329,24 @@ local function ScriptLibrary(Name)
 		end
 		return Cached
 	end
-	-- Members resolve once, then come from a plain __index table (the VM's fast path)
-	local Members = {}
-	setmetatable(Members, {
-		__index = function(_, Key)
-			local Value = Resolve(nil, Key)
-			if Value ~= nil then
-				rawset(Members, Key, Value)
+	-- A library is a frozen plain table holding its members as keys, with no metatable, as in a client (Studio 0.750):
+	-- pairs, next and rawget find every member (`for k, v in pairs(BrickColor)` gives its 13, `rawget(Vector3, "new")` is
+	-- Vector3.new), getmetatable is nil, and an assignment is "attempt to modify a readonly table" (also Studio 0.747,
+	-- datatype_errors.luau). Its members are what the lazy lookup answered before: Lune's library, the extras and the
+	-- overrides, an override first. (A script that copies a library with `for k, v in Library` gets every member.)
+	-- (The block keeps the line count it had, so the prelude's line numbers, which error traces name, stay as they were.)
+	local Result = {}
+	for _, Source in { Library, Extras, Overrides } do
+		for Key in Source do
+			if rawget(Result, Key) == nil then
+				Result[Key] = Resolve(nil, Key)
 			end
-			return Value
-		end,
-	})
-	local Result = setmetatable({}, {
-		__index = Members,
-		__newindex = function() -- (a library is a frozen table in a client: Studio 0.747, datatype_errors.luau)
-			error("attempt to modify a readonly table", 2)
-		end,
-		__metatable = "The metatable is locked",
-	})
+		end
+	end
+	--
+	--
+	--
+	table.freeze(Result)
 	ScriptLibraries[Name] = Result
 	return Result
 end
