@@ -3414,4 +3414,52 @@ if R.LiveFetches then
 	end
 end
 
+-- TestService's Output lines (measured, Studio 0.750: a server Script in a play session and the edit DataModel, alike, read
+-- through LogService.MessageOut): `TestService: <text>`, or with a source instance `TestService.<its Name>(<line>): <text>`
+-- (the line 0 when none is given; an int as a client casts one: rounded half away from zero, -2147483648 past an int's range and
+-- for nan, a boolean 1 or 0). Message is an info line, Error an error line, Warn a warning and Check an error line when the
+-- condition is false (a bool as a client casts one: a number other than 0, the string "true"); a condition that holds writes
+-- nothing. Nothing raises. The arguments are checked as a client checks them first (lua/arguments.rs CHECKED_EMULATED).
+local function TestServiceLineNumber(Line)
+	if Line == nil then
+		return 0
+	elseif type(Line) == "boolean" then
+		return if Line then 1 else 0
+	end
+	local Read = tonumber(Line)
+	if Read == nil or Read ~= Read then
+		return -2147483648
+	end
+	Read = if Read < 0 then -math.floor(-Read + 0.5) else math.floor(Read + 0.5)
+	return if Read >= 2147483648 or Read < -2147483648 then -2147483648 else Read
+end
+local function TestServiceLine(Kind, Message, Source, Line)
+	local Text = if typeof(Source) == "Instance" then `TestService.{Source.Name}({TestServiceLineNumber(Line)}): {Message}` else `TestService: {Message}`
+	R.LogLine(Kind, Text, nil)
+end
+local function TestServiceHolds(Condition)
+	if type(Condition) == "number" then
+		return Condition ~= 0
+	elseif type(Condition) == "string" then
+		return Condition == "true"
+	end
+	return Condition == true
+end
+Method("TestService", "Message", function(_, Message, Source, Line)
+	TestServiceLine("info", Message, Source, Line)
+end)
+Method("TestService", "Error", function(_, Message, Source, Line)
+	TestServiceLine("error", Message, Source, Line)
+end)
+Method("TestService", "Warn", function(_, Condition, Message, Source, Line)
+	if not TestServiceHolds(Condition) then
+		TestServiceLine("warn", Message, Source, Line)
+	end
+end)
+Method("TestService", "Check", function(_, Condition, Message, Source, Line)
+	if not TestServiceHolds(Condition) then
+		TestServiceLine("error", Message, Source, Line)
+	end
+end)
+
 return true
