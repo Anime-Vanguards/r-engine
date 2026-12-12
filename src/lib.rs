@@ -1091,7 +1091,6 @@ impl<'a> Watch<'a> {
     }
 
     /// Changes of every property.
-    #[cfg_attr(not(test), expect(dead_code, reason = "for the client's layout and layer order, general observers today"))]
     pub(crate) fn everything() -> Self {
         Watch { names: None, part_motion: true }
     }
@@ -1942,8 +1941,8 @@ mod hooks_tests {
             assert!(names.iter().all(|&name| hooks.active_property_mask(&state, name) & !hooks.no_motion_bit == 0), "{context:?}");
             if context == RunContext::Server {
                 assert!(hooks.property_changed.is_empty(), "a general observer on a server with physics");
-                assert!(hooks.motion_is_unobserved(&state, names));
             }
+            assert!(hooks.motion_is_unobserved(&state, names), "{context:?}");
             state.gravity.set_stepping(false);
             (state.physics, state.quiet_write) = (scene, false);
         }

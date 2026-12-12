@@ -149,7 +149,8 @@ pub fn install(engine: &Rc<Engine>) {
     }));
     let weak = Rc::downgrade(engine);
     let (known, types) = (reflection.clone(), classes.clone());
-    hooks.property_changed.push(Box::new(move |state, id, name| {
+    // Only enabling a layer can change its order here.
+    hooks.watch(crate::Watch::everything().without_part_motion(), Box::new(move |state, id, name| {
         // (hooks run only when the value changed: Enabled false -> true; a LayerCollector's Enabled takes no style, so a
         // styled change of that name is a pseudo-instance's, styled.rs)
         if name != K::Enabled as NameId || state.styled_write || !matches!(state.dom.raw_get(id, name), Some(Value::Bool(true))) {

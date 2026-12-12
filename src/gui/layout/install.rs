@@ -649,7 +649,8 @@ pub fn start(engine: &Rc<Engine>) {
     {
         let mut hooks = engine.hooks.borrow_mut();
         let weak = Rc::downgrade(engine);
-        hooks.property_changed.push(Box::new(move |state, id, name| {
+        // Quiet physics writes target real parts outside the layout classes, with no style or pseudo write.
+        hooks.watch(crate::Watch::everything().without_part_motion(), Box::new(move |state, id, name| {
             let Some(engine) = weak.upgrade() else { return };
             // (a pass in progress holds the layout: its own writes are computed properties or
             // Layout.Writing writes, which the Luau hook ignores too)
@@ -830,4 +831,57 @@ fn install_members(engine: &Rc<Engine>) {
         }),
         IdleHook { idle: Rc::new(frame_pass_idle), skipped: None },
     );
+}
+
+#[test]
+fn part_motion_leaves_an_attached_surface_gui_laid_out() {
+    use crate::{MotionHooks, Options, RunContext, lua};
+
+    let engine = Engine::new(Options {
+        physics: true, mode: "play".into(), run_context: RunContext::Client, local_player: false, ..Options::default()
+    }).unwrap();
+    let lua = Lua::new();
+    lua::start(&lua, &engine).unwrap();
+    let script = crate::instance::create_named(&mut engine.state.borrow_mut(), &engine.reflection,
+        engine.reflection.class_id("ModuleScript").unwrap(), "Test");
+    let env = lua::modules::environment(&lua, &engine, script).unwrap();
+    let setup = lua.load(r#"
+        local part = Instance.new("Part")
+        part.Name = "Moving"
+        part.Position = Vector3.new(0, 100, 0)
+        part.Parent = workspace
+        local surface = Instance.new("SurfaceGui")
+        surface.Parent = part
+        local frame = Instance.new("Frame")
+        frame.Size = UDim2.fromOffset(42, 17)
+        frame.Parent = surface
+        assert(frame.AbsoluteSize.X == 42)
+    "#).set_environment(env).into_function().unwrap();
+    let call = lua::globals::call(&lua, &engine, setup, LuaMultiValue::new()).unwrap();
+    if let lua::globals::CallOutcome::Failed(error, _) = call.outcome().unwrap() { panic!("{error}"); }
+    for _ in 0..4 { crate::scheduler::step(&lua, &engine, None).unwrap(); }
+    let names = ["CFrame", "Velocity", "RotVelocity", "AssemblyLinearVelocity", "AssemblyAngularVelocity"]
+        .map(|name| engine.reflection.name_id(name).unwrap());
+    let mut state = engine.state.borrow_mut();
+    let part = state.dom.find_child(engine.world().workspace, b"Moving").unwrap();
+    assert!(state.dom.part_frame(part, names[0]).translation.y < 100.0);
+    let snapshot = || {
+        let guard = engine.layout().borrow();
+        let layout = guard.as_ref().unwrap();
+        (layout.clock, layout.geometry_version, layout.changed.clone(), layout.resort_roots.clone(), layout.styled.get())
+    };
+    let before = snapshot();
+    let scene = state.physics.take();
+    state.gravity.set_stepping(true);
+    state.quiet_write = true;
+    let hooks = engine.hooks.borrow();
+    assert!(hooks.motion_is_unobserved(&state, names));
+    for name in names {
+        // Check dispatch runs the skipped observers too. They must leave
+        // layout's private invalidation state unchanged as well as the DOM.
+        hooks.publish_property(&mut state, part, name, MotionHooks::Check);
+        assert_eq!(snapshot(), before);
+    }
+    state.gravity.set_stepping(false);
+    (state.physics, state.quiet_write) = (scene, false);
 }
