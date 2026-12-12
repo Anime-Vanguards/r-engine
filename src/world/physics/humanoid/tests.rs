@@ -1,7 +1,7 @@
 use std::rc::Rc;
 use crate::{Engine, Options, PhysicsSolver, RunContext, lua, world::tests::run};
 
-const RIG: &str = r#"
+pub(super) const RIG: &str = r#"
     local function part(parent, name, size, pos, collide)
         local p = Instance.new("Part")
         p.Name, p.Size, p.CFrame, p.CanCollide = name, size, CFrame.new(pos), collide
@@ -1618,7 +1618,7 @@ fn humanoid_optional_rows_and_steady_motion_match_the_ordinary_solver() {
     }
 }
 
-fn walking_scene(context: RunContext) -> (Rc<Engine>, mlua::Lua) {
+pub(super) fn walking_scene(context: RunContext) -> (Rc<Engine>, mlua::Lua) {
     let engine = Engine::new(Options {
         physics: true, mode: "play".into(), run_context: context, local_player: false,
         physics_solver: Some(PhysicsSolver::Legacy), ..Options::default()
