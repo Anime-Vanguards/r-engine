@@ -1821,6 +1821,8 @@ impl Physics {
                 continue;
             }
             loop {
+                // A wake can add a moving obstacle on any pass around this loop.
+                if !next_generation { humanoid::walk::mixed::guard(self, state, frame); }
                 self.broad.find(&self.bodies, frame.dt, solver::MARGIN, updated.then_some(frame.gravity), self.events.touch_groups(state, frame.workspace));
                 if !self.expand_deferred_in_pairs(frame.reflection, state) {
                     break;
@@ -2249,6 +2251,7 @@ impl Physics {
             return;
         }
         self.flights.fly(&mut self.bodies, g);
+        if !next_generation && steady_scene { humanoid::walk::mixed::start(self, state, frame); }
         self.sources.connect(state, &self.bodies, &self.broad, schedule);
         let parallel_step = parallel::begin_step();
         self.gather(state, setup, frame, false);
@@ -2299,6 +2302,7 @@ impl Physics {
                     self.prepare_winch_wake(state, setup, remaining);
                     emit_mask = self.sources.emission_mask(&self.bodies, schedule);
                 }
+                if !next_generation && substep != 0 { humanoid::walk::mixed::guard(self, state, remaining); }
                 let emit = driven || winch_woke || emit_mask & (1 << (tick.index & 3)) != 0;
                 if substep != 0 && !emit { self.sources.clear_rows(); }
                 if substep != 0 && (emit || escaped) {
@@ -2306,6 +2310,10 @@ impl Physics {
                     if escaped && !winch_woke { self.gather(state, setup, remaining, true); }
                     if emit {
                         self.sources.notify(state, &mut self.bodies, &self.broad, schedule);
+                        // Emission consumes the turn phase. Take the snapshot before that happens.
+                        if !next_generation && edits == SceneEdits::Sleep && substep == 1 {
+                            humanoid::walk::mixed::start(self, state, remaining);
+                        }
                         // After a sleep change or a motion write the first ordinary tick has
                         // updated poses, bindings, rates, shapes and contacts. Check isolation
                         // again after any wake-ups in this tick's gather.
@@ -2322,6 +2330,7 @@ impl Physics {
                 }
                 escaped = false;
                 let b = &mut self.bodies;
+                if !next_generation { humanoid::walk::mixed::park(b, state, &self.sources, emit_mask); }
                 for i in 0..b.awake.len() {
                     let id = b.awake[i];
                     if !b.meta[id].near { continue; }
@@ -2484,6 +2493,9 @@ impl Physics {
                 if next_generation && !fixed && rate::birth_bands(b, &mut self.islands, &self.rate_members, tick.index + 1, schedule.first + steps) {
                     self.sources.world_clock.reset(false);
                 }
+                if !next_generation { escaped = humanoid::walk::mixed::integrate(b, &self.broad, state, remaining, escaped); }
+                #[cfg(test)]
+                if !next_generation { humanoid::walk::mixed::tests::capture(b, &self.broad, &self.sources, &self.contacts, state, remaining, escaped); }
                 if !next_generation && steady_scene && !escaped && humanoid::steady::after_substep(state, b, &self.broad, h, substep, steps) { break; }
                 if !next_generation && steady_scene && substep == 0 && !escaped
                     && humanoid::walk::advance(self, state, Frame { schedule: rows::Schedule { slice: 1, ..schedule }, ..frame }) {

@@ -71,6 +71,13 @@ pub(super) struct Turning {
 }
 
 impl Turning {
+    #[cfg(test)]
+    pub(super) fn snapshot(self) -> [u32; 6] {
+        let frame = self.frame.unwrap_or(u64::MAX);
+        [frame as u32, (frame >> 32) as u32, self.error.to_bits(), self.paired_speed.map_or(u32::MAX, f32::to_bits),
+            self.fine_ticks.into(), self.fine.into()]
+    }
+
     fn select_rate(&mut self, frame: u64, angle: f32, paired: bool) {
         if self.frame != Some(frame) {
             self.frame = Some(frame);

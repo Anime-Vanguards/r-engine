@@ -1,0 +1,329 @@
+//! Independent walking columns beside ordinary moving parts. Predict once,
+//! but never rely on a loose part's velocity surviving a contact. Recheck
+//! before each emission and every broadphase pass, including wake retries.
+use super::{Bodies, BodyId, Bounds, Controllers, Frame, H, Physics, Pose, Runner, State, Step, Walk, motion};
+use glam::Vec3;
+
+#[cfg(test)]
+#[path = "release_tests.rs"]
+pub(in crate::world::physics) mod tests;
+
+#[derive(Default)]
+pub(in crate::world::physics::humanoid) struct Mixed {
+    enabled: bool,
+    pub(super) held: usize,
+    poses: Vec<Walk>,
+    floors: Vec<Option<BodyId>>,
+    regions: Vec<Region>,
+    blocked: Vec<bool>,
+    obstacles: Vec<BodyId>,
+    sensors: Vec<Option<(usize, f32)>>,
+    #[cfg(test)]
+    screened: usize,
+    #[cfg(test)]
+    released: usize,
+    expected: Vec<(crate::InstanceId, [BodyId; 2])>,
+    #[cfg(test)]
+    pub(super) force: Option<(usize, usize)>,
+    #[cfg(test)]
+    samples: Vec<tests::Sample>,
+    #[cfg(test)]
+    trace: Option<Vec<tests::Tick>>,
+}
+
+struct Region {
+    index: usize,
+    bounds: Bounds,
+}
+
+impl Mixed {
+    pub(super) fn new() -> Self {
+        Self {
+            enabled: crate::env_track::var(crate::env_track::Key::R_ENGINE_WALK_MIXED).as_deref() != Some("0"),
+            ..Self::default()
+        }
+    }
+
+    pub(in crate::world::physics::humanoid) fn expect(&mut self, owner: crate::InstanceId, pair: [BodyId; 2]) {
+        if self.held != 0 { self.expected.push((owner, pair)); }
+    }
+
+    pub(in crate::world::physics::humanoid) fn floor(&self, id: BodyId) -> Option<BodyId> {
+        if self.held != 0 { self.floors[id] } else { None }
+    }
+
+    fn reset(&mut self, n: usize) {
+        self.floors.clear();
+        self.floors.resize(n, None);
+        self.sensors.clear();
+        self.sensors.resize(n, None);
+        self.regions.clear();
+        self.obstacles.clear();
+        #[cfg(test)]
+        { self.released = 0; }
+        self.expected.clear();
+    }
+
+    // Before the first gather, prepare has already predicted loose bodies'
+    // sweeps. A rider's initial sensor footprint is contained in its complete
+    // region. Reject overlaps here to avoid solving four ticks that cannot
+    // be used. This is only a rejection: test the full region again below
+    // and after every wake, even when the initial footprint was clear.
+    fn screen(&mut self, b: &Bodies, frame: Frame<'_>, count: usize) {
+        self.blocked.clear();
+        self.blocked.resize(count, false);
+        self.regions.sort_unstable_by(|a, b| a.bounds.lo.x.total_cmp(&b.bounds.lo.x));
+        for (i, m) in b.meta.iter().enumerate() {
+            if m.valid && !m.anchored && self.sensors[i].is_none() && b.shapes[m.shapes.clone()].iter().any(|c| c.collidable) {
+                self.obstacles.push(i);
+            }
+        }
+        self.block(b, frame, 0..self.obstacles.len());
+        #[cfg(test)]
+        { self.screened += self.blocked.iter().filter(|&&blocked| blocked).count(); }
+        self.regions.clear();
+        self.obstacles.clear();
+    }
+
+    fn separate(&mut self, results: &[Runner]) {
+        self.blocked.clear();
+        self.blocked.resize(results.len(), false);
+        for (index, r) in results.iter().enumerate() {
+            self.regions.push(Region { index, bounds: r.region });
+            self.floors[r.motion.body] = Some(r.motion.floor);
+        }
+        self.regions.sort_unstable_by(|a, b| a.bounds.lo.x.total_cmp(&b.bounds.lo.x));
+        for (i, a) in self.regions.iter().enumerate() {
+            for b in &self.regions[i + 1..] {
+                if b.bounds.lo.x > a.bounds.hi.x { break; }
+                if a.bounds.lo.z <= b.bounds.hi.z && b.bounds.lo.z <= a.bounds.hi.z {
+                    self.blocked[a.index] = true;
+                    self.blocked[b.index] = true;
+                }
+            }
+        }
+    }
+
+    // Every obstacle includes its sensor footprint, even if it is asleep:
+    // another body's emission may wake it in this very gather.
+    fn column(&self, b: &Bodies, i: BodyId, frame: Frame<'_>) -> Option<Bounds> {
+        let m = &b.meta[i];
+        let pose = Pose { pos: b.pos[i], rot: b.rot_mat[i] };
+        let mut bounds = Bounds::walker_column(b, i, pose)?;
+        let dt = frame.dt;
+        let (moved, spin) = if !m.prepared {
+            // A sleeping obstacle can wake during emission. Its horizontal
+            // displacement and spin are zero until the first solve.
+            (Vec3::ZERO, Vec3::ZERO)
+        } else if frame.schedule.slice == 0 {
+            (m.predicted.moved, m.predicted.omega)
+        } else {
+            ((b.velocity.linear[i] + frame.gravity * dt) * dt, b.velocity.spin[i])
+        };
+        // Include rounding on both resting and moving columns. A wake in
+        // a second gather must not introduce a new margin after emission.
+        // Eight epsilons cover the two orders of adding sweep and margin.
+        let scale = bounds.lo.abs().max(bounds.hi.abs()) + moved.abs() + Vec3::splat(m.radius);
+        let pad = Vec3::splat(m.radius * (spin.length() * dt).min(2.0)) + scale * (8.0 * f32::EPSILON);
+        bounds.lo += moved.min(Vec3::ZERO) - pad;
+        bounds.hi += moved.max(Vec3::ZERO) + pad;
+        if !moved.is_finite() || !bounds.lo.is_finite() || !bounds.hi.is_finite() { return None; }
+        if let Some((part, radius)) = self.sensors[i] {
+            let p = pose.compose(b.part_pose[part]).pos;
+            bounds = bounds.join(Bounds { lo: p - Vec3::splat(radius), hi: p + Vec3::splat(radius) });
+        }
+        Some(bounds)
+    }
+
+    fn block(&mut self, b: &Bodies, frame: Frame<'_>, range: std::ops::Range<usize>) {
+        for &i in &self.obstacles[range] {
+            let Some(other) = self.column(b, i, frame) else {
+                self.blocked.fill(true);
+                return;
+            };
+            for r in &self.regions {
+                let a = r.bounds;
+                if a.lo.x > other.hi.x { break; }
+                if a.hi.x >= other.lo.x && a.lo.z <= other.hi.z && a.hi.z >= other.lo.z {
+                    self.blocked[r.index] = true;
+                }
+            }
+        }
+    }
+}
+
+pub(in crate::world::physics) fn start(scene: &mut Physics, state: &State, frame: Frame<'_>) {
+    let Some(handle) = &state.humanoids.control else { return };
+    // A separate drive could add a row on the rider after prediction.
+    // The existing completed-drive shortcut handles that case independently.
+    if !scene.sources.only_source() { return; }
+    let mut controls = handle.borrow_mut();
+    let Controllers { rigs, steady, translation, walkers: batch, activity, .. } = &mut *controls;
+    let b = &mut scene.bodies;
+    if !batch.enabled || !batch.mixed.enabled || batch.pending || !batch.loose || steady.ordinary_rows() || translation.enabled
+        || activity.awake.len() >= b.awake.len() || frame.air.is_some() || !b.drive_samples.is_empty()
+        || !scene.sources.invalid_rotations.get_mut().is_empty()
+        || scene.events.touch_groups(state, frame.workspace).is_some() { return; }
+    // A floor connection is valid only on the stationary, anchored box
+    // checked in Step::platform. Keep all other bodies in ordinary discovery.
+    let start = frame.schedule.slice;
+    let mixed = &mut batch.mixed;
+    mixed.reset(b.meta.len());
+    batch.results.clear();
+    let mut step = Step { state, b, frame, decay: motion::turn_decay(H), platform: None, turned: batch.turned };
+    for (index, r) in rigs.iter().enumerate() {
+        if r.drive.state == super::super::DEAD { continue; }
+        let Some((_, i, part)) = b.slot(r.drive.root) else { return };
+        if activity.only_rider(i) != Some(r.id) { return; }
+        let radius = super::sensor_radius(&r.drive);
+        mixed.sensors[i] = Some((part, radius));
+        if start == 0 {
+            let pose = Pose { pos: b.pos[i], rot: b.rot_mat[i] };
+            let p = pose.compose(b.part_pose[part]).pos;
+            let bounds = Bounds { lo: p - Vec3::splat(radius), hi: p + Vec3::splat(radius) };
+            mixed.regions.push(Region { index, bounds });
+        }
+    }
+    if start == 0 {
+        mixed.screen(b, frame, rigs.len());
+    }
+    for (index, r) in rigs.iter().enumerate() {
+        if r.drive.state == super::super::DEAD || start == 0 && mixed.blocked[index] { continue; }
+        let Some(i) = r.binding.body else { continue };
+        // Past changes stay in the clock to preserve its phase. Only a
+        // pending non-fine interval can override a floor connection's stride.
+        if b.meta[i].rate_change.is_some_and(|c| c.tick > frame.schedule.first + start && c.before != 1) { continue; }
+        if let Some(runner) = step.ready(index, r, None) { batch.results.push(runner); }
+    }
+    let Some(first) = batch.results.first() else { return };
+    mixed.poses.resize(frame.schedule.count * rigs.len(), first.motion);
+    if !step.predict::<true>(&mut batch.results, rigs, batch.packed, &mut mixed.poses) { return; }
+    batch.results.retain(|r| r.clear(&scene.broad));
+    if batch.results.is_empty() { return; }
+    mixed.separate(&batch.results);
+    for (i, m) in b.meta.iter().enumerate() {
+        if !m.valid || m.anchored || mixed.floors[i].is_some() { continue; }
+        if m.held || m.invalid_rotation || m.visual_parts != 0 || m.board.is_some() { return; }
+        if !m.prepared && (m.refresh || b.velocity.linear[i] != Vec3::ZERO || b.velocity.spin[i] != Vec3::ZERO) { return; }
+        if mixed.sensors[i].is_some() || b.shapes[m.shapes.clone()].iter().any(|c| c.collidable) { mixed.obstacles.push(i); }
+    }
+    mixed.block(b, frame, 0..mixed.obstacles.len());
+    let mut held = 0;
+    for (index, r) in batch.results.iter().enumerate() {
+        let i = r.motion.body;
+        if mixed.blocked[index] {
+            mixed.floors[i] = None;
+            mixed.obstacles.push(i);
+        } else {
+            held += 1;
+        }
+    }
+    if held == 0 { return; }
+    if batch.check && start != 0 {
+        // Slice zero used the real sensor for every connection.
+        mixed.expected.extend(scene.sources.connections.iter().map(|edge| (edge.owner, edge.bodies)));
+    }
+    if batch.stats.is_some() { eprintln!("MIX {} {} {} {}", state.sched.frame, start, held, mixed.obstacles.len()); }
+    mixed.held = held;
+    batch.pending = true;
+    batch.full_ticks += held * (frame.schedule.count - start);
+    if let Some(stats) = &mut batch.stats {
+        if start == 0 { stats.whole += held; } else { stats.tails += held; }
+    }
+}
+
+// The previous tick already installed the precise pose, shapes, velocities
+// and motor phase. Removing the saved floor returns this rider to ordinary
+// emission before it can interact. It remains visible in every gather.
+pub(in crate::world::physics) fn guard(scene: &mut Physics, state: &State, frame: Frame<'_>) {
+    let Some(handle) = &state.humanoids.control else { return };
+    let mut controls = handle.borrow_mut();
+    let batch = &mut controls.walkers;
+    let mixed = &mut batch.mixed;
+    if mixed.held == 0 { return; }
+    let b = &mut scene.bodies;
+    let mut next = 0;
+    loop {
+        let old = mixed.obstacles.len();
+        mixed.block(b, frame, next..old);
+        #[cfg(test)]
+        if let Some((slice, count)) = mixed.force && slice == frame.schedule.slice {
+            mixed.blocked[..count].fill(true);
+        }
+        for (index, r) in batch.results.iter().enumerate() {
+            let i = r.motion.body;
+            if !mixed.blocked[index] || mixed.floors[i].is_none() { continue; }
+            mixed.floors[i] = None;
+            mixed.obstacles.push(i);
+            mixed.held -= 1;
+            #[cfg(test)]
+            { mixed.released += 1; }
+            batch.full_ticks -= frame.schedule.count - frame.schedule.slice;
+            if batch.stats.is_some() { eprintln!("RELEASE {} {} {}", state.sched.frame, frame.schedule.slice, i); }
+        }
+        // No checkpoint remains to commit. Let this same tick use the
+        // ordinary per-slice selection once the last rider has left.
+        if mixed.held == 0 {
+            batch.pending = false;
+            return;
+        }
+        if old == mixed.obstacles.len() { break; }
+        // A released rider is a moving obstacle on this same tick.
+        next = old;
+    }
+}
+
+// Keep all bodies visible to connection, contact and wake discovery.
+// Skip only the force and integration loops, after the last row wake.
+pub(in crate::world::physics) fn park(b: &mut Bodies, state: &State, sources: &super::physics::rows::Sources, mask: u8) {
+    let Some(handle) = &state.humanoids.control else { return };
+    let controls = handle.borrow();
+    let batch = &controls.walkers;
+    let mixed = &batch.mixed;
+    if mixed.held == 0 { return; }
+    if batch.check {
+        assert!(mixed.expected.iter().copied().eq(sources.connections.iter().map(|edge| (edge.owner, edge.bodies))));
+        if mixed.floors.iter().any(Option::is_some) { assert_eq!(mask, 0b1111); }
+    }
+    for r in &batch.results {
+        let i = r.motion.body;
+        if mixed.floors[i].is_none() { continue; }
+        if batch.check {
+            assert!(b.meta[i].near && b.meta[i].stride == 1 && b.meta[i].driven_rate.ceiling == Some(0));
+            assert_ne!(b.meta[i].pair_epoch, b.pair_epoch);
+        } else {
+            b.meta[i].near = false;
+        }
+    }
+}
+
+pub(in crate::world::physics) fn integrate(b: &mut Bodies, broad: &super::physics::broad::Broad, state: &State, frame: Frame<'_>, escaped: bool) -> bool {
+    let Some(handle) = &state.humanoids.control else { return escaped };
+    let mut controls = handle.borrow_mut();
+    let Controllers { rigs, walkers: batch, .. } = &mut *controls;
+    let mixed = &batch.mixed;
+    if mixed.held == 0 { return escaped; }
+    let slice = frame.schedule.slice;
+    let mut walker_escape = false;
+    for r in &batch.results {
+        let i = r.motion.body;
+        if mixed.floors[i].is_none() { continue; }
+        // Count only completed isolated slices, excluding released riders.
+        #[cfg(test)]
+        { batch.slices.count += 1; }
+        let w = &mixed.poses[slice * rigs.len() + r.index];
+        let rig = &mut rigs[r.index];
+        if batch.check {
+            super::check_motion(b, rig, w, state.sched.frame);
+        } else {
+            super::commit_one(b, rig, w, slice + 1, state.sched.frame);
+        }
+        // Even a lone rider can escape its individual shape sweeps. This
+        // changes when the rest of the world gets another contact pass.
+        if !walker_escape && (!escaped || batch.stats.is_some()) && slice + 1 < frame.schedule.count {
+            walker_escape = broad.escaped(b, i, H, frame.gravity);
+        }
+    }
+    if batch.stats.is_some() && walker_escape { eprintln!("MIXESC {} {} {}", state.sched.frame, slice, escaped); }
+    escaped || walker_escape
+}

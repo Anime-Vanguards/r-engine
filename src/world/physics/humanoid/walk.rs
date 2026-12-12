@@ -4,6 +4,7 @@
 //! still hand independent motor blocks to the same impulse routines.
 mod angular;
 pub(in crate::world::physics) mod flight;
+pub(in crate::world::physics) mod mixed;
 pub(in crate::world::physics) mod tick;
 pub(in crate::world::physics) mod slice;
 
@@ -27,6 +28,7 @@ pub(super) struct Batch {
     /// Whether rigs whose parts are turned against their body's axes step with the others.
     turned: bool,
     loose: bool,
+    pub(super) mixed: mixed::Mixed,
     pub(super) check: bool,
     pending: bool,
     ticks: tick::Ticks,
@@ -52,6 +54,7 @@ struct Coverage {
     whole: usize,
     tails: usize,
     direct: usize,
+    observations: usize,
     seen: Vec<bool>,
 }
 
@@ -62,6 +65,7 @@ impl Batch {
             enabled: mode.as_deref() != Some("0"),
             check: !cfg!(test) && mode.as_deref() == Some("check"),
             stats: (mode.as_deref() == Some("stats")).then(Coverage::default),
+            mixed: mixed::Mixed::new(),
             loose: crate::env_track::var(crate::env_track::Key::R_ENGINE_WALK_LOOSE).as_deref() != Some("0"),
             turned: crate::env_track::var(crate::env_track::Key::R_ENGINE_WALK_TURNED).as_deref() != Some("0"),
             per_slice: crate::env_track::var(crate::env_track::Key::R_ENGINE_WALK_SLICES).as_deref() != Some("0"),
@@ -71,6 +75,7 @@ impl Batch {
     }
 }
 
+#[derive(Clone, Copy)]
 struct Walk {
     body: BodyId,
     floor: BodyId,
@@ -110,7 +115,7 @@ fn pivot(value: f32) -> f64 {
     d + d * f64::from(f32::EPSILON)
 }
 
-#[inline]
+#[inline(always)]
 fn suspension(speed: f32, goal: f32, inverse: f32) -> f32 {
     let projected = axis(speed, goal, inverse, f32::INFINITY);
     let delta = (f64::from(goal) - f64::from(projected)) * pivot(inverse).recip();
@@ -211,7 +216,21 @@ fn walking_batch_corrects_a_turn_on_the_last_sweep() {
     }
 }
 
+// A pass holds the DOM and bodies immutably. The shape and material
+// lookup can serve consecutive riders until this pass ends at a gather,
+// an emission or a pose update.
+#[derive(Clone, Copy)]
+struct Platform {
+    part: crate::InstanceId,
+    material_name: crate::NameId,
+    material: Option<super::EnumItemId>,
+    body: BodyId,
+    shape: usize,
+    half: Vec3,
+}
+
 struct Step<'a> {
+    platform: Option<Platform>,
     state: &'a State,
     b: &'a Bodies,
     frame: Frame<'a>,
@@ -237,6 +256,13 @@ struct Runner {
 }
 
 impl Runner {
+    #[inline(always)]
+    fn clear(&self, broad: &super::super::broad::Broad) -> bool {
+        let w = &self.motion;
+        w.rot.is_finite() && w.linear.is_finite() && w.spin.is_finite() && w.pose.pos.is_finite()
+            && broad.isolated(self.region, self.platform)
+    }
+
     #[inline]
     fn support(&self, p: Vec3) -> Option<(Vec3, f32)> {
         let local = p - self.origin;
@@ -254,6 +280,11 @@ impl Runner {
         let retained = speed <= REST_SPEED || speed <= self.motion.support + REST_SPEED;
         (retained && lift >= -SUPPORT_SLOP && p.y - point.y <= self.drive.material_reach(true)).then_some((point, lift))
     }
+}
+
+// Every yaw of the five floor rays and the forward ladder probe of Rig::observe.
+fn sensor_radius(d: &super::Drive) -> f32 {
+    floor::Footprint::radius(d.size * 0.5).max(climb::reach(d.is_r15, true))
 }
 
 fn supported(r: &Rig) -> bool {
@@ -274,27 +305,54 @@ fn eligible_body(b: &Bodies, i: BodyId, r: &Rig) -> bool {
 }
 
 impl Step<'_> {
-    fn platform(&self, r: &Rig, i: BodyId) -> Option<(BodyId, usize, Vec3)> {
+    fn platform(&mut self, r: &Rig, i: BodyId) -> Option<Platform> {
         let b = self.b;
-        let (part, floor, index) = b.slot(r.floor_part?)?;
-        let shapes = b.part_shapes[index].clone();
-        if shapes.len() != 1 || !b.meta[floor].anchored || b.meta[floor].world != b.meta[i].world { return None; }
-        if b.velocity.linear[floor] != Vec3::ZERO || b.velocity.spin[floor] != Vec3::ZERO { return None; }
-        let material = self.state.dom.raw_get(part, r.sensor.material_name).and_then(Value::as_enum);
-        if r.sensed_floor != Some(part) || material != r.floor { return None; }
-        let piece = &b.shapes[shapes.start];
-        let Shape::Box { half } = &piece.shape else { return None };
-        if piece.pose.rot != Mat3::IDENTITY || !piece.collidable || !r.sensor.allows(piece)
-            || !matches!(piece.floor_geometry, FloorGeometry::Collider) { return None; }
-        Some((floor, shapes.start, *half))
+        let part = r.floor_part?;
+        if r.sensed_floor != Some(part) { return None; }
+        let material_name = r.sensor.material_name;
+        if self.platform.is_none_or(|p| p.part != part || p.material_name != material_name) {
+            let (_, body, index) = b.slot(part)?;
+            let shapes = b.part_shapes[index].clone();
+            if shapes.len() != 1 || !b.meta[body].anchored { return None; }
+            if b.velocity.linear[body] != Vec3::ZERO || b.velocity.spin[body] != Vec3::ZERO { return None; }
+            let piece = &b.shapes[shapes.start];
+            let Shape::Box { half } = &piece.shape else { return None };
+            if piece.pose.rot != Mat3::IDENTITY || !piece.collidable || !matches!(piece.floor_geometry, FloorGeometry::Collider) {
+                return None;
+            }
+            let material = self.state.dom.raw_get(part, material_name).and_then(Value::as_enum);
+            self.platform = Some(Platform { part, material_name, material, body, shape: shapes.start, half: *half });
+        }
+        let p = self.platform?;
+        // These checks depend on the rider even if the floor is unchanged.
+        (b.meta[p.body].world == b.meta[i].world && p.material == r.floor && r.sensor.allows(&b.shapes[p.shape])).then_some(p)
     }
 
-    fn prepare(&self, index_in_rigs: usize, r: &Rig) -> Option<Runner> {
-        let d = r.drive;
+    #[inline(always)]
+    fn ready(&mut self, index: usize, r: &Rig, checked_part: Option<usize>) -> Option<Runner> {
+        let i = r.binding.body?;
+        let m = &self.b.meta[i];
+        let slice = self.frame.schedule.slice;
+        if r.touchdown_brake || r.walk_plane.is_some() || m.through != slice { return None; }
+        if slice != 0 && (r.material_frame != Some(self.state.sched.frame) || r.first_observation.is_some()
+            || r.parts_frame != r.material_frame || !m.near || m.pair_epoch == self.b.pair_epoch || m.contact
+            || m.clock().starting(self.frame.schedule.first + slice) != Some(1)) { return None; }
+        match checked_part {
+            Some(part) => self.runner(index, r, i, part),
+            None => self.prepare(index, r),
+        }
+    }
+
+    fn prepare(&mut self, index_in_rigs: usize, r: &Rig) -> Option<Runner> {
+        let (_, i, part) = self.b.slot(r.drive.root)?;
+        if !eligible_body(self.b, i, r) { return None; }
+        self.runner(index_in_rigs, r, i, part)
+    }
+
+    fn runner(&mut self, index_in_rigs: usize, r: &Rig, i: BodyId, part: usize) -> Option<Runner> {
         if !supported(r) { return None; }
+        let d = r.drive;
         let b = self.b;
-        let (_, i, part) = b.slot(d.root)?;
-        if !eligible_body(b, i, r) { return None; }
         let mass = b.inv_mass[i].recip();
         let desired = motion::walk_velocity(d.walk, d.speed, Vec3::Y, d.slope_cos);
         let heading = desired.normalize_or_zero();
@@ -308,14 +366,11 @@ impl Step<'_> {
             return None;
         }
         let hull = Bounds::walker_hull(b, i, self.turned)?;
-        let (floor, platform, half) = self.platform(r, i)?;
+        let Platform { body: floor, shape: platform, half, .. } = self.platform(r, i)?;
         let piece = &b.shapes[platform];
         let origin = piece.pose.pos;
-        let half_size = d.size * 0.5;
         let reach = d.material_reach(true).max(d.clearance);
-        // Sum of horizontal half-extents bounds every yaw. Include the five
-        // walk rays (1.6 half-depths) and the ladder probe from Rig::observe.
-        let radius = floor::Footprint::radius(half_size).max(climb::reach(d.is_r15, true));
+        let radius = sensor_radius(&d);
         let acceleration = motion::traction(floor::walking_friction(piece.material), mass);
         if !acceleration.is_finite() || acceleration < 0.0 { return None; }
         let w = Walk { body: i, floor, pose: Pose { pos: b.pos[i], rot: b.rot_mat[i] }, rot: b.rot[i],
@@ -329,7 +384,7 @@ impl Step<'_> {
     // Both scalar and packed rotations take their targets here. Support, traction,
     // floor coverage and collision checks are identical for every group size.
     #[inline]
-    fn targets<const SINGLE: bool>(&self, runner: &mut Runner, slice: usize) -> Option<Vec3> {
+    fn targets<const SINGLE: bool, const SAVE: bool>(&self, runner: &mut Runner, slice: usize) -> Option<Vec3> {
         let Runner { drive: d, root, origin, half, reach, radius, heading, desired, acceleration, .. } = *runner;
         let w = &runner.motion;
         let (i, floor) = (w.body, w.floor);
@@ -352,7 +407,7 @@ impl Step<'_> {
         let sweep = runner.hull.walker(m.radius, w.pose, moved, spin, dt)?;
         if sweep.lo.y <= top { return None; }
         runner.region = runner.region.join(Bounds { lo: p - Vec3::new(radius, reach, radius), hi: p + Vec3::new(radius, half_size.y, radius) }).join(sweep);
-        if SINGLE || slice + 1 == count {
+        if SINGLE || SAVE || slice + 1 == count {
             w.feedback.sampled = true;
             w.feedback.ground = true;
             w.feedback.airborne = 0.0;
@@ -388,12 +443,50 @@ impl Step<'_> {
         Some(restore.with_y(yaw))
     }
 
-    fn scalar(&self, runner: &mut Runner) -> Option<()> {
+    // A mixed frame needs every intermediate pose for broadphase escape
+    // tests. The fully isolated frame only needs the final result.
+    #[inline(always)]
+    fn predict<const SAVE: bool>(&mut self, results: &mut Vec<Runner>, rigs: &[Rig], packed: bool, poses: &mut [Walk]) -> bool {
+        let mut failed = Vec::new();
+        let mut remaining = results.as_mut_slice();
+        if packed {
+            let (groups, tail) = remaining.as_chunks_mut::<4>();
+            for group in groups {
+                if self.packed::<SAVE>(group, poses, rigs.len()).is_some() { continue; }
+                // A stationary lane skips normalization. Restart this group
+                // from the original, still untouched, bodies.
+                for runner in group {
+                    let Some(fresh) = self.prepare(runner.index, &rigs[runner.index]) else { return false };
+                    *runner = fresh;
+                    if self.scalar::<SAVE>(runner, poses, rigs.len()).is_none() {
+                        if !SAVE { return false; }
+                        failed.push(runner.index);
+                    }
+                }
+            }
+            remaining = tail;
+        }
+        for runner in remaining {
+            if self.scalar::<SAVE>(runner, poses, rigs.len()).is_none() {
+                if !SAVE { return false; }
+                failed.push(runner.index);
+            }
+        }
+        // Mixed prediction may lose one rider without losing its neighbours.
+        // Failures are in visit order. Leave the common successful groups in place.
+        if !failed.is_empty() {
+            let mut failed = failed.into_iter().peekable();
+            results.retain(|r| failed.next_if_eq(&r.index).is_none());
+        }
+        true
+    }
+
+    fn scalar<const SAVE: bool>(&self, runner: &mut Runner, poses: &mut [Walk], stride: usize) -> Option<()> {
         let b = self.b;
         let i = runner.motion.body;
         let mut inverse = b.inv_inertia[i];
         for slice in self.frame.schedule.slice..self.frame.schedule.count {
-            let goal = self.targets::<false>(runner, slice)?;
+            let goal = self.targets::<false, SAVE>(runner, slice)?;
             let w = &mut runner.motion;
             w.spin = torque(w.spin, inverse, goal);
             let turn = Quat::from_scaled_axis((w.spin + Vec3::ZERO) * H);
@@ -407,20 +500,22 @@ impl Step<'_> {
                 inverse = w.pose.rot * b.local_inverse(i) * w.pose.rot.transpose();
                 w.spin = inverse * momentum;
             }
+            if SAVE { poses[slice * stride + runner.index] = *w; }
         }
         Some(())
     }
 
-    fn packed(&self, group: &mut [Runner; 4]) -> Option<()> {
+    fn packed<const SAVE: bool>(&self, group: &mut [Runner; 4], poses: &mut [Walk], stride: usize) -> Option<()> {
         let mut angular = angular::Group::new(self.b, group.each_ref().map(|r| r.motion.body));
         for slice in self.frame.schedule.slice..self.frame.schedule.count {
             let mut goals = [Vec3::ZERO; 4];
-            for (runner, target) in group.iter_mut().zip(&mut goals) { *target = self.targets::<false>(runner, slice)?; }
+            for (runner, target) in group.iter_mut().zip(&mut goals) { *target = self.targets::<false, SAVE>(runner, slice)?; }
             let start = group.each_ref().map(|r| r.motion.spin);
             let solved = angular.advance(start, goals)?;
             for (runner, result) in group.iter_mut().zip(solved) {
                 let w = &mut runner.motion;
                 (w.rot, w.pose.rot, w.spin) = result;
+                if SAVE { poses[slice * stride + runner.index] = *w; }
             }
         }
         Some(())
@@ -453,7 +548,7 @@ impl Step<'_> {
         let hull = Bounds::walker_hull(b, i, self.turned)?;
         let mut region = hull.walker(m.radius, pose, Vec3::Y * drop, Vec3::ZERO, dt)?;
         if region.lo.y <= floor.origin.y + floor.half.y { return None; }
-        let radius = floor::Footprint::radius(d.size * 0.5).max(climb::reach(d.is_r15, true));
+        let radius = sensor_radius(&d);
         region = region.join(Bounds { lo: root.pos - Vec3::splat(radius), hi: root.pos + Vec3::splat(radius) });
         let edge = (region.hi - floor.origin).max(floor.origin - region.lo);
         if edge.x >= floor.half.x || edge.z >= floor.half.z { return None; }
@@ -471,6 +566,7 @@ pub(in crate::world::physics) fn begin(state: &State, count: usize) {
         let ticks = n * count;
         let batch = &mut controls.walkers;
         batch.pending = false;
+        batch.mixed.held = 0;
         batch.rig_ticks += ticks;
         if let Some(stats) = &mut batch.stats {
             stats.frames += n;
@@ -480,35 +576,40 @@ pub(in crate::world::physics) fn begin(state: &State, count: usize) {
     }
 }
 
+fn check_motion(b: &Bodies, r: &Rig, w: &Walk, number: u64) {
+    let i = w.body;
+    assert_eq!(b.pos[i].to_array().map(f32::to_bits), w.pose.pos.to_array().map(f32::to_bits), "walk position {i} frame {number}");
+    assert_eq!(b.rot[i].to_array().map(f32::to_bits), w.rot.to_array().map(f32::to_bits), "walk rotation {i} frame {number}");
+    assert_eq!(b.velocity.linear[i].to_array().map(f32::to_bits), w.linear.to_array().map(f32::to_bits), "walk velocity {i} frame {number}");
+    assert_eq!(b.velocity.spin[i].to_array().map(f32::to_bits), w.spin.to_array().map(f32::to_bits), "walk omega {i} frame {number}");
+    assert_eq!(r.support_speed.map(f32::to_bits), Some(w.support.to_bits()), "walk support {i} frame {number}");
+    assert_eq!(r.relative.to_array().map(f32::to_bits), w.relative.to_array().map(f32::to_bits), "walk relative {i} frame {number}");
+    assert_eq!(r.floor_offset.to_array().map(f32::to_bits), w.offset.to_array().map(f32::to_bits), "walk floor {i} frame {number}");
+    assert_eq!(r.feedback.ground, w.feedback.ground);
+    assert_eq!(r.feedback.speed.to_bits(), w.feedback.speed.to_bits());
+    assert_eq!(r.feedback.spin.to_bits(), w.feedback.spin.to_bits());
+}
+
 pub(in crate::world::physics) fn finish(state: &State, b: &mut Bodies, frame: Frame<'_>) {
     let Some(handle) = &state.humanoids.control else { return };
     let mut controls = handle.borrow_mut();
     let Controllers { walkers: batch, rigs, .. } = &mut *controls;
+    if std::mem::take(&mut batch.mixed.held) > 0 {
+        // Each mixed tick has already installed or verified its own state.
+        batch.pending = false;
+    }
     if std::mem::take(&mut batch.pending) {
         if batch.check {
             for runner in &batch.results {
-                let w = &runner.motion;
-                let i = w.body;
-                let number = state.sched.frame;
-                assert_eq!(b.pos[i].to_array().map(f32::to_bits), w.pose.pos.to_array().map(f32::to_bits), "walk position {i} frame {number}");
-                assert_eq!(b.rot[i].to_array().map(f32::to_bits), w.rot.to_array().map(f32::to_bits), "walk rotation {i} frame {number}");
-                assert_eq!(b.velocity.linear[i].to_array().map(f32::to_bits), w.linear.to_array().map(f32::to_bits), "walk velocity {i} frame {number}");
-                assert_eq!(b.velocity.spin[i].to_array().map(f32::to_bits), w.spin.to_array().map(f32::to_bits), "walk omega {i} frame {number}");
-                let r = &rigs[runner.index];
-                assert_eq!(r.support_speed.map(f32::to_bits), Some(w.support.to_bits()), "walk support {i} frame {number}");
-                assert_eq!(r.relative.to_array().map(f32::to_bits), w.relative.to_array().map(f32::to_bits), "walk relative {i} frame {number}");
-                assert_eq!(r.floor_offset.to_array().map(f32::to_bits), w.offset.to_array().map(f32::to_bits), "walk floor {i} frame {number}");
-                assert_eq!(r.feedback.ground, w.feedback.ground);
-                assert_eq!(r.feedback.speed.to_bits(), w.feedback.speed.to_bits());
-                assert_eq!(r.feedback.spin.to_bits(), w.feedback.spin.to_bits());
+                check_motion(b, &rigs[runner.index], &runner.motion, state.sched.frame);
             }
         } else {
             commit(b, batch, rigs, frame, state.sched.frame);
         }
     }
     if let Some(stats) = &batch.stats {
-        eprintln!("WALK {} {} {} {} {} {} {} {}", state.sched.frame, batch.rig_ticks, batch.full_ticks, batch.direct_ticks,
-            stats.frames, stats.whole, stats.tails, stats.direct);
+        eprintln!("WALK {} {} {} {} {} {} {} {} {}", state.sched.frame, batch.rig_ticks, batch.full_ticks, batch.direct_ticks,
+            stats.frames, stats.whole, stats.tails, stats.direct, stats.observations);
     }
 }
 
@@ -550,7 +651,7 @@ pub(in crate::world::physics) fn advance(scene: &mut Physics, state: &State, fra
     batch.results.clear();
     batch.regions.clear();
     let decay = motion::turn_decay(H);
-    let step = Step { state, b, frame, decay, turned: batch.turned };
+    let mut step = Step { state, b, frame, decay, platform: None, turned: batch.turned };
     let mut split = false;
     let sleeping = activity.awake.len() != rigs.len();
     let asleep = |r: &Rig| sleeping && r.binding.body.is_some_and(|id| b.live(id) && scene.sleep.sleeping(id));
@@ -576,26 +677,9 @@ pub(in crate::world::physics) fn advance(scene: &mut Physics, state: &State, fra
             batch.regions.push(region);
         }
     }
-    let mut remaining = batch.results.as_mut_slice();
-    if batch.packed {
-        let (groups, tail) = remaining.as_chunks_mut::<4>();
-        for group in groups {
-            if step.packed(group).is_some() { continue; }
-            // An exactly stationary lane skips rotation and normalization.
-            // Restart just this group from the bodies, still untouched.
-            for runner in group {
-                let Some(fresh) = step.prepare(runner.index, &rigs[runner.index]) else { return false };
-                *runner = fresh;
-                if step.scalar(runner).is_none() { return false; }
-            }
-        }
-        remaining = tail;
-    }
-    for runner in remaining { if step.scalar(runner).is_none() { return false; } }
+    if !step.predict::<false>(&mut batch.results, rigs, batch.packed, &mut []) { return false; }
     for runner in &batch.results {
-        let w = &runner.motion;
-        if !w.rot.is_finite() || !w.linear.is_finite() || !w.spin.is_finite() || !w.pose.pos.is_finite()
-            || !scene.broad.isolated(runner.region, runner.platform) { return false; }
+        if !runner.clear(&scene.broad) { return false; }
         batch.regions.push(runner.region);
     }
     if mixed {
@@ -657,28 +741,33 @@ fn record_control(r: &mut Rig, w: &Walk, number: u64) {
 
 fn commit(b: &mut Bodies, batch: &mut Batch, rigs: &mut [Rig], frame: Frame<'_>, number: u64) {
     for runner in &batch.results {
-        let r = &mut rigs[runner.index];
-        let w = &runner.motion;
-        let i = w.body;
-        record_control(r, w, number);
-        let m = &mut b.meta[i];
-        m.held = false;
-        m.near = true;
-        m.constrained = true;
-        m.support = Some(w.floor);
-        m.stride = 1;
-        m.through = frame.schedule.count;
-        m.last_pose_dt = H;
-        m.driven_rate.ceiling = Some(0);
-        b.meta[w.floor].constrained = true;
-        b.correction.linear[i] = Vec3::ZERO;
-        b.correction.spin[i] = Vec3::ZERO;
-        b.pos[i] = w.pose.pos;
-        b.orientation(i, w.rot);
-        b.velocity.linear[i] = w.linear;
-        b.velocity.spin[i] = w.spin;
-        b.place_shapes(i);
+        // This path bypasses Sources::record_support. Mixed ticks still
+        // record their floor through the normal end-of-frame pass.
+        b.meta[runner.motion.body].support = Some(runner.motion.floor);
+        commit_one(b, &mut rigs[runner.index], &runner.motion, frame.schedule.count, number);
     }
     #[cfg(test)]
     { batch.frames += 1; }
+}
+
+#[inline(always)]
+fn commit_one(b: &mut Bodies, r: &mut Rig, w: &Walk, through: usize, number: u64) {
+    let i = w.body;
+    record_control(r, w, number);
+    let m = &mut b.meta[i];
+    m.held = false;
+    m.near = true;
+    m.constrained = true;
+    m.stride = 1;
+    m.through = through;
+    m.last_pose_dt = H;
+    m.driven_rate.ceiling = Some(0);
+    b.meta[w.floor].constrained = true;
+    b.correction.linear[i] = Vec3::ZERO;
+    b.correction.spin[i] = Vec3::ZERO;
+    b.pos[i] = w.pose.pos;
+    b.orientation(i, w.rot);
+    b.velocity.linear[i] = w.linear;
+    b.velocity.spin[i] = w.spin;
+    b.place_shapes(i);
 }

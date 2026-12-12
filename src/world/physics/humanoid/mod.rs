@@ -492,10 +492,17 @@ impl rows::Source for Motors {
     fn connections(&mut self, step: &Step<'_>, out: &mut Vec<rows::Connection>) {
         let mut controls = self.controls.borrow_mut();
         controls.bind(step);
-        let Controllers { activity, slots, rigs, .. } = &mut *controls;
+        let Controllers { activity, slots, rigs, walkers, .. } = &mut *controls;
         for id in &activity.awake {
             let r = &mut rigs[slots[id.index as usize]];
             r.first_observation = None;
+            let saved = r.binding.body.and_then(|body| walkers.mixed.floor(body).map(|floor| [body, floor]));
+            if let Some(bodies) = saved && !walkers.check {
+                // Preserve both the registration order and the ordinary floor connection's clock.
+                r.hold_parts(step, bodies[0]);
+                out.push(rows::Connection { owner: *id, bodies });
+                continue;
+            }
             let Some(body) = r.binding.body.filter(|&b| step.awake(b)) else { continue };
             if !r.drive.driven() { continue; }
             let Some(pose) = step.part_pose(r.drive.root) else { continue };
@@ -514,6 +521,7 @@ impl rows::Source for Motors {
             });
             let partner = ladder.filter(|_| r.drive.state == CLIMBING).map(|l| l.body)
                 .or_else(|| floor.map(|s| s.body)).unwrap_or(body);
+            if walkers.check { walkers.mixed.expect(*id, saved.unwrap_or([body, partner])); }
             out.push(rows::Connection { owner: *id, bodies: [body, partner] });
         }
     }
@@ -569,10 +577,10 @@ impl rows::Source for Motors {
             let index = slots[id.index as usize];
             let r = &mut rigs[index];
             let Some(body) = r.binding.body else { continue };
-            if !step.awake(body) {
+            if !step.awake(body) || !walkers.check && walkers.mixed.floor(body).is_some() {
                 // A direct motor still counts as a drive and a support in emission
                 // order. Redundancy indices exist only for rows in the solver buffer.
-                if let Some(floor) = walkers.slices.floor(index) {
+                if let Some(floor) = walkers.mixed.floor(body).or_else(|| walkers.slices.floor(index)) {
                     count_drive(&mut self.uses, self.generation, body);
                     self.supports.push((body, floor));
                 }
@@ -1012,7 +1020,7 @@ impl rows::Source for Motors {
                 steady.riders.push(steady::Rider { body, root: drive.root, floor: s.part, size: drive.size, reach,
                     turning: (drive.rotates && heading != Vec3::ZERO).then_some(slots[id.index as usize]) });
             }
-            if walkers.check && let Some(floor) = walkers.slices.floor(index) {
+            if walkers.check && let Some(floor) = walkers.mixed.floor(body).or_else(|| walkers.slices.floor(index)) {
                 assert_eq!(self.uses[body], (self.generation, 1));
                 assert_eq!(self.supports.last(), Some(&(body, floor)));
             }
