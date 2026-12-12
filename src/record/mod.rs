@@ -20,11 +20,13 @@
 //!   (the engine's values before the run stand in for the place's, r-object's stage). A run whose Lighting no place's stands for
 //!   (no Studio hierarchy; a Lighting holding no value, attribute or child a place gave it; no clouds in the Terrain:
 //!   [`unplaced_lighting`]) states it instead: the scene's root `Lighting`, as a place file holds one, as the first frame
-//!   found it (issue 88: r-object drew such a run in its own default light); the skies, atmospheres and post effects a
+//!   found it (issue 88: r-object drew such a run in its own default light), and so does a loopback client's recording, whose
+//!   place is its server's ([`joined_lighting`]); the skies, atmospheres and post effects a
 //!   run parents to Lighting are kept in the scene's `~Lighting` folder and parented into
 //!   `Lighting` while they are there (so are the post effects it parents to the CurrentCamera: Studio
 //!   draws them as it draws Lighting's). The place's own (r-object's stage: `--lighting-from`'s) leave with
 //!   the run's taking its own of their class out of Lighting and come back with them.
+//!   A recording that states its Lighting holds those there before the recorder was installed too.
 //! - The Terrain's Clouds (a Clouds in the Workspace's Terrain, the only place Roblox draws one) play on
 //!   r-object's `Workspace.Terrain.Clouds` as Lighting's own properties do: every write of the run, its setup's
 //!   at frame 0 (the engine's clouds stand in for the place's, r-object's stage). No Clouds is recorded as an instance.
@@ -284,7 +286,7 @@ enum Walk {
 /// The scene folder holding what the run parented to Lighting.
 const LIGHTING_FOLDER: &str = "~Lighting";
 /// The scene's Lighting, which states the run's Lighting as it started when nothing of a place stands for it
-/// ([`unplaced_lighting`]): a Lighting service at the root, as a place file holds one, which r-object reads as the light its stage
+/// ([`unplaced_lighting`]) and in a loopback client's recording ([`joined_lighting`]): a Lighting service at the root, as a place file holds one, which r-object reads as the light its stage
 /// draws in and which the playback's `Lighting` path names.
 const LIGHTING: &str = "Lighting";
 /// The playback's target for the Terrain's Clouds: their path in a place, where r-object keeps the clouds it
@@ -969,12 +971,13 @@ struct Inner {
     reference_names: FxHashMap<ClassId, Arc<[NameId]>>,
     /// Property names by id, for the playback
     property_names: FxHashMap<NameId, String>,
-    /// Lighting's children before the run (the place's own sky and effects: the renderer's stage
-    /// brings its own; and a place's Studio-only ones hold no real values)
+    /// Lighting's children before the run, where the recording states no Lighting (the place's own sky and effects: the
+    /// renderer's stage brings its own; and a place's Studio-only ones hold no real values)
     ignored: FxHashSet<InstanceId>,
     /// Lighting, as the run started
     lighting_id: Option<InstanceId>,
-    /// Nothing of a place stands for the run's Lighting ([`unplaced_lighting`]): the scene states it ([`LIGHTING`])
+    /// Nothing of a place stands for the run's Lighting ([`unplaced_lighting`]), or the run is a loopback client
+    /// ([`joined_lighting`]): the scene states it ([`LIGHTING`])
     states_lighting: bool,
     /// The run's Lighting as the first sample found it, the scene's root [`LIGHTING`] when the recording states it
     starting_lighting: Option<Vec<(Ustr, Variant)>>,
@@ -1121,15 +1124,19 @@ impl Recorder {
         // (Lighting's record is there before the harness runs: what it writes then is a change at frame 0)
         if let Some(lighting) = super::services::find_service(engine, engine.world().game, "Lighting") {
             let engine_state = engine.state.borrow();
-            state.ignored.extend(engine_state.dom.children_of(lighting).iter().copied());
             state.lighting_id = Some(lighting);
             state.lighting = Some(stage_record(lighting, engine_state.dom.at(lighting).class, "Lighting", "Lighting"));
         }
-        // (a run whose Lighting no place stands for: the scene states it, and a world root of that name is renamed rather than
-        // named by the playback's Lighting path)
-        if state.lighting_id.is_some() && unplaced_lighting(engine) {
-            state.states_lighting = true;
-            state.names.entry(None).or_default().used.insert(LIGHTING.to_string());
+        // (a run whose Lighting no place stands for, or a loopback client's, its server's: the scene states it, and a world root
+        // of that name is renamed rather than named by the playback's Lighting path. A scene that states the Lighting holds the sky
+        // and effects in it too, whenever the recorder came: a host that installs it once the client has joined finds them there)
+        if let Some(lighting) = state.lighting_id {
+            if unplaced_lighting(engine) || joined_lighting(engine) {
+                state.states_lighting = true;
+                state.names.entry(None).or_default().used.insert(LIGHTING.to_string());
+            } else {
+                state.ignored.extend(engine.state.borrow().dom.children_of(lighting).iter().copied());
+            }
         }
         // (so is the Terrain's Clouds', whenever the place's clouds are built or the run makes its own)
         let terrain_clouds = TerrainClouds::of(engine);
@@ -5249,8 +5256,9 @@ fn stage_record(id: InstanceId, class: ClassId, class_name: &str, path: &str) ->
 /// default, no attribute, tag, child or value the engine does not model), nor does the Workspace's Terrain hold a Clouds. That is
 /// a run of a harness alone, of roots or a Rojo project that give Lighting nothing, or of a place that saves none or one at a new
 /// Lighting's values (a client of such a place reads r-engine's defaults, which are a 0.747 client's: reflection.rs
-/// `default_supplement`). Any other place's Lighting is r-object's stage (`--lighting-from`), as before. A loopback run's place is its
-/// server's (a client has none of it before it joins); asked before the run's harness runs.
+/// `default_supplement`). Any other place's Lighting is r-object's stage (`--lighting-from`), except a loopback client's
+/// ([`joined_lighting`]). A loopback run's place is its server's (a client has none of it before it joins); asked before the
+/// run's harness runs.
 fn unplaced_lighting(engine: &Rc<Engine>) -> bool {
     let place = engine.peer_server().map_or_else(|| engine.clone(), |(_, server)| server);
     let game = place.world().game;
@@ -5271,6 +5279,21 @@ fn unplaced_lighting(engine: &Rc<Engine>) -> bool {
     let (Some(terrain), Some(clouds)) = (place.reflection.class_id("Terrain"), place.reflection.class_id("Clouds")) else { return true };
     let workspace = place.world().workspace;
     !state.dom.at(workspace).children.iter().any(|&child| state.dom.at(child).class == terrain && state.dom.at(child).children.iter().any(|&inside| state.dom.at(inside).class == clouds))
+}
+
+/// Whether the run is a loopback client whose server's place gives Lighting its values, which the recording states too
+/// ([`LIGHTING`]): the client takes them from the server at the join, so the first sample finds the place's, and the place's skies
+/// and post effects come with them as instances the recording holds, also those there before the recorder was installed. Without it r-object drew the place in its own default
+/// light, and a script that wrote back the values it had read changed the picture. Not a run that knows its place by a Studio
+/// hierarchy alone (names and classes, no place file and no value): the engine doesn't know that place's Lighting.
+fn joined_lighting(engine: &Rc<Engine>) -> bool {
+    let Some((_, server)) = engine.peer_server() else { return false };
+    let Some(lighting) = super::services::find_service(&server, server.world().game, "Lighting") else { return false };
+    let state = server.state.borrow();
+    let instance = state.dom.at(lighting);
+    !state.project.has_studio()
+        || state.project.place_lighting
+        || instance.props.iter().any(|(name, value)| !crate::dom::compute_default(&server.reflection, instance.class, name).is_some_and(|default| default.same(value)))
 }
 
 /// The scene's [`LIGHTING`]: Lighting's values as a place file holds them, those Studio's dump serializes (not ClockTime, a
@@ -5382,7 +5405,7 @@ fn scene(inner: &Inner) -> Result<Vec<u8>, String> {
 }
 
 /// The scene file's own roots after the records: the core GUI switches as the first sample found them, and the run's Lighting
-/// as it started, when no place's stands for it (the playback's Lighting sets play on it).
+/// as it started, when the recording states it (the playback's Lighting sets play on it).
 fn file_roots(inner: &Inner) -> Vec<InstanceBuilder> {
     let mut roots = Vec::new();
     if let Some((_, enabled, topbar)) = inner.core_gui.first() {

@@ -65,6 +65,8 @@ pub struct ProjectState {
     pub studio_only_used: Vec<String>,
     pub studio_only_gui: Vec<String>,
     pub hierarchy_path: Option<String>,
+    /// A place file's Lighting was mounted ([`mount_lighting`]): the run's Lighting is the place's, whatever its values
+    pub place_lighting: bool,
     /// The Folders the mount made for directories that name no class of their own (no init script, no init.meta.json
     /// className): [`use_studio_hierarchy`] gives each the class the place's hierarchy has at its path
     implicit_dirs: Vec<InstanceId>,
@@ -4934,6 +4936,22 @@ pub(crate) fn mount_http(engine: &Engine, target: InstanceId, http: Option<bool>
     core::raw_set_silent(&mut engine.state.borrow_mut(), &engine.reflection, target, name, Value::Bool(on));
 }
 
+/// A place snapshot's Lighting values (GlobalShadows, Brightness, the time of day, GeographicLatitude, the fog and the rest, its
+/// attributes and tags, and Technology, which the engine doesn't model), given to the run's Lighting before its children are made, as
+/// a Rojo project's `$properties` are ([`ModelPlan::merge_root_into`]): a place's scripts read the place's saved Lighting, as a Roblox
+/// client's and server's do. They used to read the class defaults (GlobalShadows false), since only the snapshot's children merged
+/// into the service, and the lobby's inventory preview, which backs Lighting up when it opens and writes it back when it closes,
+/// turned the place's shadows off. `plan`: the snapshot root's (one root, the service).
+fn mount_lighting(engine: &Engine, target: InstanceId, plan: &ModelPlan) {
+    let lighting = engine.state.borrow().dom.at(target).class;
+    if &*engine.reflection.class(lighting).name != "Lighting" || plan.root_count() != 1 {
+        return;
+    }
+    let mut state = engine.state.borrow_mut();
+    state.project.place_lighting = true;
+    plan.merge_root_into(&mut state, &engine.reflection, target, plan::Given::default());
+}
+
 const SNAPSHOT_PLAN_MAGIC: &[u8; 8] = b"REESNAP1";
 const SNAPSHOT_ROOT_KEY: &[u8] = b"snap";
 
@@ -5199,6 +5217,7 @@ impl SnapshotPlan {
             if let Some(existing) = existing {
                 mount_stepping(engine, existing, root.stepping);
                 mount_http(engine, existing, root.http);
+                mount_lighting(engine, existing, &root.plan);
                 result.extend(root.plan.instantiate_root_children(engine, existing));
             } else {
                 result.extend(root.plan.instantiate(engine, Some(parent)));
@@ -5310,6 +5329,9 @@ pub fn load_snapshot(engine: &Engine, path: &Path, parent: InstanceId) -> Result
                 mount_stepping(engine, existing, workspace_stepping(&engine.reflection, source));
             }
             mount_http(engine, existing, place_http(source));
+            if source.class.as_str() == "Lighting" {
+                mount_lighting(engine, existing, &ModelPlan::new(&engine.reflection, &dom, &[root]));
+            }
             result.extend(convert_instances(engine, &dom, source.children(), Some(existing)));
         } else {
             result.extend(convert_instances(engine, &dom, &[root], Some(parent)));

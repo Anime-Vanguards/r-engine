@@ -1920,10 +1920,9 @@ return {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A loopback client's recording states the run's Lighting (issue 88) as the client read it at its first frame, where no
-/// place's stands for it: its server's values, which it took at the join (a write of the server's harness before it among
-/// them), so r-object draws the sun its scripts read. Whether a place's does is the server's place (the client has none of it
-/// before the join): a Rojo project giving Lighting a value is r-object's stage, and the scene holds no Lighting, as before.
+/// A loopback client's recording states the run's Lighting (issue 88) as the client read it at its first frame: its server's
+/// values, which it took at the join (a write of the server's harness before it among them), so r-object draws the sun its
+/// scripts read. A place's are stated too, here a Rojo project's that gives Lighting a value.
 #[test]
 fn a_loopback_clients_recording_states_the_lighting_it_starts_with() {
     use rbx_dom_weak::types::Variant;
@@ -1964,7 +1963,140 @@ return {
     let unplaced = record(&dir.join("unplaced"), &["--roots", &empty.to_string_lossy()]);
     assert_eq!(lighting(&unplaced), Some((Some(Variant::String("06:30:00".into())), Some(Variant::Float32(41.7333)))), "the server's values the client took at the join");
     let placed = record(&dir.join("placed"), &["--rojo", &place.join("default.project.json").to_string_lossy()]);
-    assert_eq!(lighting(&placed), None, "a place's Lighting is the stage's");
+    assert_eq!(lighting(&placed), Some((Some(Variant::String("06:30:00".into())), Some(Variant::Float32(27.13)))), "the place's latitude, the server's time");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A place file's saved Lighting reaches its scripts and the recording of a loopback client: the server and the client read the
+/// file's values, the scene states them, and a script that keeps them, changes them and writes them back (the game's inventory
+/// preview) ends on them. Formerly only the service's children were mounted: both sides read the class defaults (GlobalShadows
+/// false), the recording stated no Lighting, and writing back what was read turned the place's shadows off. The same process
+/// then plays a place whose Lighting says nothing (a teleport to another place): a new Lighting's values, none of the first's.
+#[test]
+fn a_place_files_lighting_reaches_its_scripts_and_the_clients_recording() {
+    use rbx_dom_weak::types::{Attributes, Color3, Variant};
+    use rbx_dom_weak::{InstanceBuilder, WeakDom};
+    let dir = scratch("place-lighting");
+    let save = |name: &str, lighting: InstanceBuilder| -> std::path::PathBuf {
+        let dom = WeakDom::new(InstanceBuilder::new("DataModel").with_child(lighting));
+        let path = dir.join(name);
+        rbx_binary::to_writer(std::fs::File::create(&path).unwrap(), &dom, dom.root().children()).unwrap();
+        path
+    };
+    let lit = save(
+        "lit.rbxl",
+        InstanceBuilder::new("Lighting")
+            .with_property("GlobalShadows", true)
+            .with_property("Brightness", 3.0f32)
+            .with_property("Ambient", Color3::new(0.25, 0.5, 0.75))
+            .with_property("GeographicLatitude", -15.5f32)
+            .with_property("TimeOfDay", "09:30:00")
+            .with_property("FogEnd", 5000.0f32)
+            .with_property("Attributes", Attributes::new().with("WindSpeed", 8.0f64))
+            .with_child(InstanceBuilder::new("Sky").with_name("PlaceSky")),
+    );
+    let plain = save("plain.rbxl", InstanceBuilder::new("Lighting"));
+    let harness = dir.join("Preview.luau");
+    std::fs::write(
+        &harness,
+        r##"
+local Lighting = game:GetService("Lighting")
+local Names = { "GlobalShadows", "Brightness", "Ambient", "GeographicLatitude", "ClockTime", "FogEnd" }
+local function Read(Side)
+	local Values = { Side }
+	for _, Name in Names do
+		table.insert(Values, tostring(Lighting[Name]))
+	end
+	print(table.concat(Values, "|"), Lighting:GetAttribute("WindSpeed"), Lighting:FindFirstChild("PlaceSky") ~= nil)
+end
+return {
+	Server = function()
+		Read("server")
+	end,
+	Client = function()
+		Read("client")
+		local Kept = {}
+		for _, Name in Names do
+			Kept[Name] = Lighting[Name]
+		end
+		task.wait(0.1)
+		Lighting.GlobalShadows = not Kept.GlobalShadows
+		Lighting.Brightness = 0.5
+		Lighting.ClockTime = 20
+		task.wait(0.1)
+		for Name, Value in Kept do
+			Lighting[Name] = Value
+		end
+		Read("restored")
+	end,
+}
+"##,
+    )
+    .unwrap();
+    let record = |out: &str, place: &Path, extra: &[&str]| -> (Vec<String>, WeakDom, serde_json::Value) {
+        let out = dir.join(out);
+        let mut words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--snapshot", &place.to_string_lossy(), "--seconds", "0.5", "--run-context", "loopback"].iter().chain(extra).map(|s| s.to_string()).collect();
+        let read = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
+        words.extend(["--out".to_string(), out.to_string_lossy().into_owned()]);
+        let summary = run::record(&run::parse(&words, true).unwrap(), &Host::default()).unwrap();
+        assert_eq!(summary["status"], "ok", "{summary}");
+        let scene = rbx_binary::from_reader(std::fs::read(out.join("scene.rbxm")).unwrap().as_slice()).unwrap();
+        let playback = serde_json::from_slice(&std::fs::read(out.join("playback.json")).unwrap()).unwrap();
+        (lines(&read), scene, playback)
+    };
+    let stated = |scene: &WeakDom, name: &str| -> Option<Variant> {
+        let lighting = scene.root().children().iter().map(|r| scene.get_by_ref(*r).unwrap()).find(|instance| instance.class == "Lighting").expect("the scene states the Lighting");
+        lighting.properties.get(&rbx_dom_weak::ustr(name)).cloned()
+    };
+    let last = |playback: &serde_json::Value, name: &str| -> serde_json::Value {
+        let mut sets = playback["actions"].as_array().unwrap().iter().filter(|a| a["target"] == "Lighting" && !a["set"][name].is_null());
+        sets.next_back().unwrap_or_else(|| panic!("no write of {name}: {playback}"))["set"][name].clone()
+    };
+    // (twice: the snapshot's plan made from the file, then the one kept of it)
+    for out in ["lit", "lit-kept"] {
+        let (read, scene, playback) = record(out, &lit, &[]);
+        for (side, label) in [("server", "server"), ("client", "client"), ("client", "restored")] {
+            assert!(has(&read, &format!("{side} print: {label}|true|3|0.25, 0.5, 0.75|-15.5|9.5|5000 8 true")), "{out}: {label}: {read:?}");
+        }
+        for (name, value) in [
+            ("GlobalShadows", Variant::Bool(true)),
+            ("Brightness", Variant::Float32(3.0)),
+            ("GeographicLatitude", Variant::Float32(-15.5)),
+            ("TimeOfDay", Variant::String("09:30:00".into())),
+            ("FogEnd", Variant::Float32(5000.0)),
+        ] {
+            assert_eq!(stated(&scene, name), Some(value), "{out}: {name}");
+        }
+        assert_eq!(scene.descendants().filter(|instance| instance.class == "Sky").count(), 1, "{out}: the place's sky is in the scene once");
+        assert_eq!(last(&playback, "GlobalShadows"), serde_json::json!(true), "{out}: the place's shadows come back");
+        assert_eq!(last(&playback, "Brightness"), serde_json::json!(3.0), "{out}");
+    }
+    // (a recorder installed once the client has joined, as r-interface's play does, holds the place's sky too)
+    let words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--snapshot", &lit.to_string_lossy(), "--seconds", "0.5", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
+    let (_, emulator) = run::execute(&run::parse(&words, false).unwrap(), &Host::default(), false).unwrap();
+    let recorder = crate::record::Recorder::install(&emulator.engine, 60.0);
+    recorder.sample(&emulator.engine, 0);
+    recorder.write(&emulator.engine, &dir.join("late"), serde_json::Map::new()).unwrap();
+    let scene = rbx_binary::from_reader(std::fs::read(dir.join("late").join("scene.rbxm")).unwrap().as_slice()).unwrap();
+    assert_eq!(stated(&scene, "Brightness"), Some(Variant::Float32(3.0)));
+    assert_eq!(scene.descendants().filter(|instance| instance.class == "Sky").count(), 1, "the sky the client joined with");
+    drop(emulator);
+    let (read, scene, playback) = record("plain", &plain, &[]);
+    for (side, label) in [("server", "server"), ("client", "client"), ("client", "restored")] {
+        assert!(read.iter().any(|line| line.starts_with(&format!("{side} print: {label}|false|1|0.5")) && line.ends_with("|14|100000 nil false")), "{label}: {read:?}");
+    }
+    assert_eq!(stated(&scene, "GlobalShadows"), Some(Variant::Bool(false)));
+    assert_eq!(stated(&scene, "TimeOfDay"), Some(Variant::String("14:00:00".into())));
+    assert_eq!(last(&playback, "GlobalShadows"), serde_json::json!(false), "a place without shadows gets none");
+    // (with the place's Studio hierarchy too, as a game's checkout has, the place file still says what its Lighting is)
+    // (a place of another name: the Lobby's place content would give its Lighting the published lobby's values)
+    let root = studio_project("place-lighting-studio");
+    let top = root.parent().unwrap();
+    std::fs::write(top.join(crate::project::PLACES_FILE), r#"{"environments":[{"name":"Plain","projectFile":"place/default.project.json"}]}"#).unwrap();
+    std::fs::rename(top.join(crate::project::SNAPSHOTS_DIR).join("Lobby.json"), top.join(crate::project::SNAPSHOTS_DIR).join("Plain.json")).unwrap();
+    let (read, scene, _) = record("plain-studio", &plain, &["--roots", &root.to_string_lossy()]);
+    assert_eq!(stated(&scene, "GlobalShadows"), Some(Variant::Bool(false)), "{read:?}");
+    let _ = std::fs::remove_dir_all(root.parent().unwrap());
     let _ = std::fs::remove_dir_all(&dir);
 }
 
