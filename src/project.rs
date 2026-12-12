@@ -67,6 +67,9 @@ pub struct ProjectState {
     pub hierarchy_path: Option<String>,
     /// A place file's Lighting was mounted ([`mount_lighting`]): the run's Lighting is the place's, whatever its values
     pub place_lighting: bool,
+    /// What a client makes of the LightingStyle and PrioritizeLightingQuality of a mounted place file whose Lighting lacks the
+    /// engine's migration marker ([`migrate_place_lighting`]): a server's goes to the clients that join it
+    pub migrated_lighting: MigratedLighting,
     /// The Folders the mount made for directories that name no class of their own (no init script, no init.meta.json
     /// className): [`use_studio_hierarchy`] gives each the class the place's hierarchy has at its path
     implicit_dirs: Vec<InstanceId>,
@@ -3233,6 +3236,18 @@ fn merge_values(engine: &Engine, target: InstanceId, dom: &WeakDom) {
     });
     let mut state = engine.state.borrow_mut();
     plan.merge_root_into(&mut state, &engine.reflection, target, given);
+    // (a project's own LightingStyle and PrioritizeLightingQuality are the run's on both sides, whatever its place file's become)
+    if let Some(root) = dom.root().children().first().and_then(|&root| dom.get_by_ref(root))
+        && &*engine.reflection.class(state.dom.at(target).class).name == "Lighting"
+    {
+        let gives = |property: &str| root.properties.contains_key(&rbx_dom_weak::ustr(property));
+        if gives("LightingStyle") {
+            state.project.migrated_lighting.soft = None;
+        }
+        if gives("PrioritizeLightingQuality") {
+            state.project.migrated_lighting.prioritize_quality = None;
+        }
+    }
     // (a Source given so is the module's, over the file it came from: a JSON module that has one is a script)
     let instance = state.dom.at_mut(target);
     if instance.source().is_some() {
@@ -4950,6 +4965,69 @@ fn mount_lighting(engine: &Engine, target: InstanceId, plan: &ModelPlan) {
     let mut state = engine.state.borrow_mut();
     state.project.place_lighting = true;
     plan.merge_root_into(&mut state, &engine.reflection, target, plan::Given::default());
+}
+
+/// The LightingStyle and PrioritizeLightingQuality a place file's `Technology` becomes ([`migrate_place_lighting`]); None for one
+/// the place decides itself (its Lighting has the marker, no place file was mounted) or a project gives.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct MigratedLighting {
+    /// LightingStyle Soft (else Realistic)
+    pub soft: Option<bool>,
+    pub prioritize_quality: Option<bool>,
+}
+
+/// The attribute the engine leaves on a Lighting whose Technology it has turned into a LightingStyle: the places Studio saves have it
+const MIGRATED_LIGHTING: &str = "RBX_LightingTechnologyUnifiedMigration";
+
+/// What `Technology` becomes in a place file without the marker, whatever LightingStyle and PrioritizeLightingQuality it saves
+fn migrated_lighting(technology: Option<u32>) -> MigratedLighting {
+    let (soft, prioritize_quality) = match technology {
+        // (Future)
+        Some(4) => (false, true),
+        // (ShadowMap)
+        Some(3) => (true, true),
+        // (Legacy, Voxel, Compatibility, Unified, none saved: a place without a Lighting too)
+        _ => (true, false),
+    };
+    MigratedLighting { soft: Some(soft), prioritize_quality: Some(prioritize_quality) }
+}
+
+/// Turns a mounted place file's Technology into its LightingStyle and PrioritizeLightingQuality, as Roblox does where the file's
+/// Lighting lacks [`MIGRATED_LIGHTING`] (or has it false): a client as it joins and Studio as it opens the place read the migrated
+/// values whatever the file saves, and a server the file's. Measured 2026-12-13 on 0.750.0.7502041, Technology 0 to 5 and none, the
+/// file Soft with true or Realistic with false, in a Roblox server and client and in Studio's edit view; with the marker all three
+/// read the file's. (A 0.747 client reads the same for Technology 1 to 5, but Realistic with true where the file saves none.) Studio
+/// also gives Lighting the marker and, under Compatibility, another Brightness and ExposureCompensation, which a client does not: not
+/// followed. Called once the place's snapshots are mounted and before a project's values, which win ([`merge_values`]).
+pub(crate) fn migrate_place_lighting(engine: &Engine) {
+    let Ok(lighting) = services::get_service(engine, engine.world().game, "Lighting") else { return };
+    let migrated = {
+        let state = engine.state.borrow();
+        let cold = state.dom.at(lighting).cold();
+        if cold.attributes.iter().any(|(name, value)| name.as_bytes() == MIGRATED_LIGHTING.as_bytes() && matches!(value, Value::Bool(true))) {
+            return;
+        }
+        let technology = cold.unmodeled.as_ref().and_then(|unmodeled| unmodeled.iter().find(|(name, _)| *name == "Technology")).and_then(|(_, value)| match value {
+            rbx_dom_weak::types::Variant::Enum(item) => Some(item.to_u32()),
+            _ => None,
+        });
+        migrated_lighting(technology)
+    };
+    engine.state.borrow_mut().project.migrated_lighting = migrated;
+    if !engine.options.server() {
+        give_migrated_lighting(engine, lighting, migrated);
+    }
+}
+
+/// Gives `lighting` a place's migrated values ([`migrate_place_lighting`])
+pub(crate) fn give_migrated_lighting(engine: &Engine, lighting: InstanceId, migrated: MigratedLighting) {
+    let style = migrated.soft.and_then(|soft| dom_enum_value(&engine.reflection, "Lighting", "LightingStyle", u32::from(soft)));
+    let quality = migrated.prioritize_quality.map(Value::Bool);
+    for (property, value) in [("LightingStyle", style), ("PrioritizeLightingQuality", quality)] {
+        if let (Some(value), Some(name)) = (value, engine.reflection.name_id(property)) {
+            core::raw_set_silent(&mut engine.state.borrow_mut(), &engine.reflection, lighting, name, value);
+        }
+    }
 }
 
 const SNAPSHOT_PLAN_MAGIC: &[u8; 8] = b"REESNAP1";

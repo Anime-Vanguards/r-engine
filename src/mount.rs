@@ -163,6 +163,7 @@ pub(crate) fn begin_project_with_prescan(
         };
         Some(stem.to_string())
     };
+    let mut place_file = false;
     for snapshot in &spec.snapshots {
         use lune_roblox::document::DocumentKind;
         let path = std::path::Path::new(snapshot);
@@ -177,9 +178,13 @@ pub(crate) fn begin_project_with_prescan(
             };
             service
         };
-        if let Err(error) = project::load_snapshot(engine, path, target) {
-            engine.warn(format!("snapshot {snapshot}: {error}"));
+        match project::load_snapshot(engine, path, target) {
+            Ok(_) => place_file |= target == game,
+            Err(error) => engine.warn(format!("snapshot {snapshot}: {error}")),
         }
+    }
+    if place_file {
+        project::migrate_place_lighting(engine);
     }
     if let Some(dir) = &spec.snapshot_dir {
         crate::files::note_listing(std::path::Path::new(dir));

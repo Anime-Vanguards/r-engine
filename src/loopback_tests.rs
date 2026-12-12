@@ -2087,6 +2087,9 @@ return {
     }
     assert_eq!(stated(&scene, "GlobalShadows"), Some(Variant::Bool(false)));
     assert_eq!(stated(&scene, "TimeOfDay"), Some(Variant::String("14:00:00".into())));
+    // (a place without the migration marker: the client's style, which the renderer draws, not the server's)
+    assert_eq!(stated(&scene, "LightingStyle"), Some(Variant::Enum(rbx_dom_weak::types::Enum::from_u32(1))));
+    assert_eq!(stated(&scene, "PrioritizeLightingQuality"), Some(Variant::Bool(false)));
     assert_eq!(last(&playback, "GlobalShadows"), serde_json::json!(false), "a place without shadows gets none");
     // (with the place's Studio hierarchy too, as a game's checkout has, the place file still says what its Lighting is)
     // (a place of another name: the Lobby's place content would give its Lighting the published lobby's values)
@@ -2097,6 +2100,109 @@ return {
     let (read, scene, _) = record("plain-studio", &plain, &["--roots", &root.to_string_lossy()]);
     assert_eq!(stated(&scene, "GlobalShadows"), Some(Variant::Bool(false)), "{read:?}");
     let _ = std::fs::remove_dir_all(root.parent().unwrap());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A place file whose Lighting lacks the engine's migration marker (RBX_LightingTechnologyUnifiedMigration) gives a client and
+/// Studio's edit view the LightingStyle and PrioritizeLightingQuality its Technology becomes, whatever it saves, and its server the
+/// file's (project.rs `migrate_place_lighting`: the table, measured on 0.750); one that has it, as the places Studio saves, gives
+/// every side the file's. A project's own values are the run's on both sides, and a run with no place file has none of it.
+#[test]
+fn a_place_files_technology_becomes_the_clients_lighting_style() {
+    use rbx_dom_weak::types::{Attributes, Enum, Variant};
+    use rbx_dom_weak::{InstanceBuilder, WeakDom};
+    let dir = scratch("lighting-migration");
+    let save = |name: &str, lighting: Option<InstanceBuilder>| -> String {
+        let mut root = InstanceBuilder::new("DataModel").with_child(InstanceBuilder::new("ReplicatedStorage"));
+        if let Some(lighting) = lighting {
+            root = root.with_child(lighting);
+        }
+        let dom = WeakDom::new(root);
+        let path = dir.join(name);
+        rbx_binary::to_writer(std::fs::File::create(&path).unwrap(), &dom, dom.root().children()).unwrap();
+        path.to_string_lossy().into_owned()
+    };
+    let saved = |soft: bool, prioritize: bool, technology: Option<u32>, marker: Option<bool>| -> InstanceBuilder {
+        let mut lighting = InstanceBuilder::new("Lighting")
+            .with_property("LightingStyle", Variant::Enum(Enum::from_u32(u32::from(soft))))
+            .with_property("PrioritizeLightingQuality", prioritize);
+        if let Some(technology) = technology {
+            lighting = lighting.with_property("Technology", Variant::Enum(Enum::from_u32(technology)));
+        }
+        if let Some(marker) = marker {
+            lighting = lighting.with_property("Attributes", Attributes::new().with("RBX_LightingTechnologyUnifiedMigration", marker));
+        }
+        lighting
+    };
+    let read = r##"
+local Lighting = game:GetService("Lighting")
+local function Read(Side)
+	print(Side .. " " .. Lighting.LightingStyle.Name .. " " .. tostring(Lighting.PrioritizeLightingQuality))
+end
+"##;
+    let both = dir.join("Both.luau");
+    std::fs::write(&both, format!("{read}return {{ Server = function() Read(\"server\") end, Client = function() Read(\"client\") end }}")).unwrap();
+    let one = dir.join("One.luau");
+    std::fs::write(&one, format!("{read}return function() Read(\"run\") end")).unwrap();
+    let empty = dir.join("empty");
+    std::fs::create_dir_all(&empty).unwrap();
+    let run_of = |harness: &Path, context: &str, extra: &[&str]| -> Vec<String> {
+        let mut words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--seconds", "0.1", "--run-context", context].iter().map(|s| s.to_string()).collect();
+        words.extend(extra.iter().map(|s| s.to_string()));
+        lines(&run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap())
+    };
+    let sides = |label: &str, extra: &[&str], server: &str, client: &str| {
+        let read = run_of(&both, "loopback", extra);
+        assert!(has(&read, &format!("server print: server {server}")), "{label}: the server {server}: {read:?}");
+        assert!(has(&read, &format!("client print: client {client}")), "{label}: the client {client}: {read:?}");
+    };
+
+    // (Technology -> what a client has of it, over both of the file's saved pairs)
+    for (technology, client) in [
+        (None, "Soft false"),
+        (Some(0), "Soft false"),
+        (Some(1), "Soft false"),
+        (Some(2), "Soft false"),
+        (Some(3), "Soft true"),
+        (Some(4), "Realistic true"),
+        (Some(5), "Soft false"),
+    ] {
+        for (soft, prioritize, server) in [(true, true, "Soft true"), (false, false, "Realistic false")] {
+            let place = save("technology.rbxl", Some(saved(soft, prioritize, technology, None)));
+            sides(&format!("Technology {technology:?}"), &["--snapshot", &place], server, client);
+        }
+    }
+    let unsaved = save("unsaved.rbxl", Some(InstanceBuilder::new("Lighting")));
+    sides("a Lighting that saves nothing", &["--snapshot", &unsaved], "Realistic true", "Soft false");
+    let without = save("without.rbxl", None);
+    sides("a place without a Lighting", &["--snapshot", &without], "Realistic true", "Soft false");
+
+    let marked = save("marked.rbxl", Some(saved(true, false, Some(4), Some(true))));
+    sides("the marker", &["--snapshot", &marked], "Soft false", "Soft false");
+    let marked_false = save("marked-false.rbxl", Some(saved(true, true, Some(4), Some(false))));
+    sides("the marker false", &["--snapshot", &marked_false], "Soft true", "Realistic true");
+
+    // (a run of one side: a client and Studio's edit view have the migrated values, a server the file's)
+    let future = save("future.rbxl", Some(saved(true, false, Some(4), None)));
+    for (context, mode, wanted) in [("client", "play", "Realistic true"), ("edit", "edit", "Realistic true"), ("server", "play", "Soft false")] {
+        let read = run_of(&one, context, &["--mode", mode, "--snapshot", &future]);
+        assert!(read.iter().any(|line| line.ends_with(&format!("run {wanted}"))), "{context}: {wanted}: {read:?}");
+    }
+
+    // (what a project gives stays: both values, then one of them beside the place's other; the file's own value given too)
+    let project = |name: &str, properties: &str| -> String {
+        let root = dir.join(name);
+        std::fs::create_dir_all(&root).unwrap();
+        let file = root.join("default.project.json");
+        std::fs::write(&file, format!(r#"{{ "name": "Lit", "tree": {{ "$className": "DataModel", "Lighting": {{ "$properties": {{ {properties} }} }} }} }}"#)).unwrap();
+        file.to_string_lossy().into_owned()
+    };
+    let given = project("given", r#""LightingStyle": "Soft", "PrioritizeLightingQuality": false"#);
+    sides("a project's values over the place's", &["--snapshot", &future, "--rojo", &given], "Soft false", "Soft false");
+    let style = project("style", r#""LightingStyle": "Soft""#);
+    sides("a project's style beside the place's quality", &["--snapshot", &future, "--rojo", &style], "Soft false", "Soft true");
+    sides("a project alone", &["--rojo", &style], "Soft true", "Soft true");
+    sides("no place", &["--roots", &empty.to_string_lossy()], "Realistic true", "Realistic true");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

@@ -473,6 +473,16 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
         let private: Vec<InstanceId> = guis.iter().filter(|&&(player, _)| player != joiner.server_player).map(|&(_, gui)| gui).collect();
         copy_into(server, server_end.as_deref(), joiner, pairs, &ranks, &filter, &excluded, &private);
     }
+    // (a place file's LightingStyle and PrioritizeLightingQuality, which a client takes from its Technology where the file has no
+    // migration marker: project.rs migrate_place_lighting)
+    let migrated = server.state.borrow().project.migrated_lighting;
+    if migrated != Default::default() {
+        for (pairs, joiner) in pairs_of.iter().zip(joining) {
+            if let Some(&(_, _, copy)) = pairs.iter().find(|&&(name, _, _)| name == "Lighting") {
+                crate::project::give_migrated_lighting(joiner.client, copy, migrated);
+            }
+        }
+    }
     copying.stop();
     // the server's replicated instances from now on, and the hooks that log their changes (ReplicatedFirst replicates no
     // more after the join)
