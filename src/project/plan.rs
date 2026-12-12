@@ -1219,7 +1219,31 @@ impl ModelPlan {
 
     /// The children of node `index`, in order.
     fn children(&self, index: u32) -> impl Iterator<Item = u32> + '_ {
-        self.siblings_from(index + 1, self.nodes[index as usize].end)
+        self.siblings_from(index + 1, self.end(index))
+    }
+
+    /// The node after node `index`'s subtree: past `index` and within the plan, so that a walk by it always ends. A plan
+    /// is made and read so ([`ModelPlan::consistent`]); one that is not any more lost the memory of its mapped file
+    /// (plan/store.rs), which raises an error instead of a walk without end, or children missed in silence.
+    fn end(&self, index: u32) -> u32 {
+        let end = self.nodes[index as usize].end;
+        if end <= index || end as usize > self.nodes.len() {
+            self.broken(index, end);
+        }
+        end
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn broken(&self, index: u32, end: u32) -> ! {
+        panic!("a converted model changed in memory: instance {index} of {} ends at {end} (was its .plan file replaced while in use?)", self.nodes.len())
+    }
+
+    /// Whether every node ends as [`ModelPlan::end`] needs it: an import looks before it makes anything, and has the
+    /// model converted again when not.
+    pub(crate) fn whole(&self) -> bool {
+        let count = self.nodes.len() as u32;
+        self.nodes.iter().enumerate().all(|(index, node)| node.end > index as u32 && node.end <= count)
     }
 
     /// The nodes from `first` on, each after the previous one's subtree, before `end`.
@@ -1230,7 +1254,7 @@ impl ModelPlan {
                 return None;
             }
             let current = next;
-            next = self.nodes[current as usize].end;
+            next = self.end(current);
             Some(current)
         })
     }
@@ -1398,7 +1422,7 @@ impl ModelPlan {
     /// The names of the children of the plan's first root (what [`ModelPlan::instantiate_lazy_as`]
     /// and [`ModelPlan::instantiate_lazy_members`] make under the instance they are given).
     pub fn first_root_child_names(&self) -> impl Iterator<Item = &[u8]> {
-        let children = if self.nodes.is_empty() { 1..1 } else { 1..self.nodes[0].end };
+        let children = if self.nodes.is_empty() { 1..1 } else { 1..self.end(0) };
         self.siblings_from(children.start, children.end).map(|index| self.bytes(self.nodes[index as usize].name))
     }
 
@@ -1867,7 +1891,7 @@ fn make_level(state: &mut State, reflection: &Reflection, import: u32, parent: I
         let node = &plan.nodes[index as usize];
         let id = state.dom.create_with_serial(reflection, node.class, serial_base + index);
         core::raw_set_silent(state, reflection, id, K::Name as NameId, Value::String(texts.get(&plan, node.name)));
-        let pending = node.end > index + 1;
+        let pending = plan.end(index) > index + 1;
         let instance = state.dom.at_mut(id);
         instance.flags |= flags::MATERIALIZED | flags::LAZY_REGION | if pending { flags::LAZY_PENDING } else { 0 };
         state.dom.attach(id, parent);
@@ -1919,7 +1943,7 @@ fn make_as(state: &mut State, reflection: &Reflection, import: u32, index: u32, 
     let plan = state.project.imports[import as usize].plan.clone();
     let node = &plan.nodes[index as usize];
     state.dom.set_class(reflection, target, node.class);
-    let pending = node.end > index + 1;
+    let pending = plan.end(index) > index + 1;
     let region = reflection.class_id("Folder") != Some(node.class);
     let instance = state.dom.at_mut(target);
     instance.flags &= !(flags::STUDIO_ONLY | flags::BUNDLE_ROOT);

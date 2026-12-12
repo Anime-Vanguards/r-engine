@@ -445,6 +445,8 @@ fn import(engine: &Engine, id: InstanceId, own_only: bool) {
             Some((path, converted)) => converted.map(|(plan, notes)| (path.clone(), kept_unless_noted(engine, &path, plan, &notes))),
             None => crate::timing::time("bundles: fetch", || source.bundle(&project, &key)).and_then(|path| plan_for(engine, &path).map(|plan| (path, plan))),
         };
+        // (a plan that lost its memory since it was read is made again, before anything is made of it)
+        let result = result.and_then(|(path, plan)| if plan.whole() { Ok((path, plan)) } else { plan_for(engine, &path).map(|plan| (path, plan)) });
         match &result {
             Ok((path, _)) => crate::files::note(path),
             Err(error) => {
@@ -1336,7 +1338,7 @@ fn kept_plan(path: &Path) -> Option<Arc<ModelPlan>> {
     let store = store()?;
     let kept = store.lock().ok()?;
     let (kept_stamp, plan) = kept.get(path)?;
-    (*kept_stamp == stamp).then(|| plan.clone())
+    (*kept_stamp == stamp && plan.whole()).then(|| plan.clone())
 }
 
 /// A converted bundle file, kept when the thread keeps bundles.
@@ -1377,16 +1379,18 @@ fn kept_unless_noted(engine: &Engine, path: &Path, plan: ModelPlan, notes: &[Str
     plan
 }
 
-/// Bundle file `path` converted: read from the converted file beside it (`<file>.plan`) when this
-/// build wrote it for the file as it is, else read, decoded and converted now, and written there
+/// Bundle file `path` converted: read from the converted file beside it ([`converted_path`]) when a
+/// build that converts as this one wrote it for the file as it is, else read, decoded and converted now, and written there
 /// for the next run (a one-shot recording decoded and converted its ~100 bundles on 8 threads
 /// each time: 2 s of CPU in a quarter of a second, and the decoded files' memory). With what reading
 /// the file noted (project::decode_model); a file that noted something is not written there, so the
 /// next run reads it again and reports it too.
 fn convert_file(reflection: &Reflection, path: &Path) -> Converted {
-    let cache = converted_path(path);
-    let key = converted_key(path);
-    if let Some(plan) = key.as_ref().and_then(|key| read_plan(&cache, key)) {
+    let kept = converted_key(path).map(|key| (converted_path(path, &key), key));
+    if let Some((cache, key)) = &kept
+        && let Some(plan) = read_plan(cache, key)
+    {
+        used(cache);
         crate::profiler::caches::hit(crate::profiler::caches::Cache::BundlePlans);
         return Ok((plan, Vec::new()));
     }
@@ -1398,14 +1402,19 @@ fn convert_file(reflection: &Reflection, path: &Path) -> Converted {
     super::received::as_received(&mut dom);
     let plan = ModelPlan::new(reflection, &dom, dom.root().children());
     drop(dom);
-    if let (Some(key), true) = (&key, notes.is_empty())
-        && let Some(encoded) = plan.encode(key)
-    {
-        write_atomic(&cache, &encoded);
-        drop(encoded);
-        // (read back in place: the plan's pages become the file's)
-        if let Some(mapped) = Mapping::open(&cache).and_then(|file| ModelPlan::decode_mapped(file, key)) {
-            return Ok((mapped, notes));
+    if let (Some((cache, key)), true) = (&kept, notes.is_empty()) {
+        // (another run wrote the same plan meanwhile: its file stays)
+        if let Some(plan) = read_plan(cache, key) {
+            return Ok((plan, notes));
+        }
+        if let Some(encoded) = plan.encode(key) {
+            write_atomic(cache, &encoded);
+            drop(encoded);
+            sweep_plans_once(cache);
+            // (read back in place: the plan's pages become the file's)
+            if let Some(mapped) = Mapping::open(cache).and_then(|file| ModelPlan::decode_mapped(file, key)) {
+                return Ok((mapped, notes));
+            }
         }
     }
     Ok((plan, notes))
@@ -1420,11 +1429,82 @@ fn read_plan(cache: &Path, key: &[u8]) -> Option<ModelPlan> {
     }
 }
 
-/// Where bundle file `path`'s converted plan is kept.
-fn converted_path(path: &Path) -> PathBuf {
+/// Where bundle file `path`'s plan converted for `key` ([`converted_key`]) is kept: `<file>.<digest of the key>.plan`, a file
+/// of its own for each conversion and each state of the bundle file, so that builds that convert differently (an app and a
+/// tool's newer build on the same folder) neither replace each other's plans nor convert a bundle again for each other.
+fn converted_path(path: &Path, key: &[u8]) -> PathBuf {
+    let digest: String = crate::lua::modules::store::sha256(key)[..8].iter().map(|byte| format!("{byte:02x}")).collect();
+    let mut name = path.as_os_str().to_owned();
+    name.push(format!(".{digest}.plan"));
+    PathBuf::from(name)
+}
+
+/// Where a bundle file's plan was kept when it had one for every conversion
+fn shared_converted_path(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
     name.push(".plan");
     PathBuf::from(name)
+}
+
+/// The plans kept of one bundle file, the last used of them: one for each conversion still in use
+const PLANS_PER_BUNDLE: usize = 4;
+/// How long a plan no run reads is kept
+const PLAN_UNUSED: Duration = Duration::from_secs(14 * 24 * 60 * 60);
+/// A plan's file time is when it was last used, to within this
+const PLAN_USED_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
+
+/// Notes in plan file `cache`'s time that a run used it ([`sweep_plans`]).
+fn used(cache: &Path) {
+    let now = std::time::SystemTime::now();
+    let noted = std::fs::metadata(cache).and_then(|metadata| metadata.modified());
+    if noted.is_ok_and(|noted| now.duration_since(noted).is_ok_and(|since| since > PLAN_USED_EVERY)) {
+        let mut options = std::fs::OpenOptions::new();
+        // (its times alone: a mapped plan's file lets nobody write in it)
+        #[cfg(windows)]
+        std::os::windows::fs::OpenOptionsExt::access_mode(&mut options, 0x0100);
+        #[cfg(not(windows))]
+        options.write(true);
+        let _ = options.open(cache).and_then(|file| file.set_modified(now));
+    }
+}
+
+/// [`sweep_plans`] of the folder of plan file `written`, the first time this process writes one there.
+fn sweep_plans_once(written: &Path) {
+    static SWEPT: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+    let Some(folder) = written.parent() else { return };
+    {
+        let mut swept = SWEPT.lock().unwrap_or_else(|poison| poison.into_inner());
+        if swept.iter().any(|done| done == folder) {
+            return;
+        }
+        crate::alloc::long_lived(|| swept.push(folder.to_path_buf()));
+    }
+    sweep_plans(folder, std::time::SystemTime::now());
+}
+
+/// Removes the plans in `folder` that no run used for [`PLAN_UNUSED`], and all but the last used [`PLANS_PER_BUNDLE`] of each
+/// bundle file. (A run that still has one mapped keeps its bytes: plan/store.rs.)
+fn sweep_plans(folder: &Path, now: std::time::SystemTime) {
+    let Ok(entries) = std::fs::read_dir(folder) else { return };
+    let mut plans: FxHashMap<String, Vec<(std::time::SystemTime, PathBuf)>> = FxHashMap::default();
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(plan) = name.to_str().and_then(|name| name.strip_suffix(".plan")) else { continue };
+        let bundle = match plan.rsplit_once('.') {
+            Some((bundle, digest)) if digest.len() == 16 && digest.bytes().all(|byte| byte.is_ascii_hexdigit()) => bundle,
+            _ => plan,
+        };
+        let Ok(used) = entry.metadata().and_then(|metadata| metadata.modified()) else { continue };
+        plans.entry(bundle.to_string()).or_default().push((used, entry.path()));
+    }
+    for (_, mut plans) in plans {
+        crate::sort::by(&mut plans, |one, other| other.cmp(one));
+        for (at, (used, path)) in plans.into_iter().enumerate() {
+            if at >= PLANS_PER_BUNDLE || now.duration_since(used).is_ok_and(|unused| unused > PLAN_UNUSED) {
+                let _ = std::fs::remove_file(path);
+            }
+        }
+    }
 }
 
 /// Isolated in its own leaf module so changing `OUT_DIR/conversion_digest.rs` only dirties one
@@ -2065,7 +2145,7 @@ impl AssetWorker {
         let Ok(entry) = self.manifest(project).map(|manifest| manifest.entry(key).to_string()) else { return };
         let Ok(directory) = self.directory() else { return };
         let file = directory.join(format!("{}-{entry}.rbxm", bundle_digest(project, key)));
-        let _ = std::fs::remove_file(converted_path(&file));
+        let _ = std::fs::remove_file(shared_converted_path(&file));
         let _ = std::fs::remove_file(file);
     }
 
@@ -3051,12 +3131,12 @@ mod tests {
         let entry = Manifest::read(&project).unwrap().entry("Visuals/Hazards").to_string();
         let members = worker.directory().unwrap().join(format!("{}-{entry}.rbxm", bundle_digest(&project, "Visuals/Hazards")));
         std::fs::write(&members, b"children").unwrap();
-        std::fs::write(converted_path(&members), b"plan").unwrap();
+        std::fs::write(shared_converted_path(&members), b"plan").unwrap();
         assert!(worker.cached(&project, "Visuals/Hazards").is_none(), "the children's file is not the bundle");
         std::fs::write(&hazards, b"bundle").unwrap();
         assert_eq!(worker.cached(&project, "Visuals/Hazards").as_deref(), Some(hazards.as_path()));
         assert_eq!(worker.bundle(&project, "Visuals/Hazards").unwrap(), hazards, "a current file is used without the worker");
-        assert!(!members.exists() && !converted_path(&members).exists(), "the children's file and its plan went");
+        assert!(!members.exists() && !shared_converted_path(&members).exists(), "the children's file and its plan went");
 
         let catalog = worker.directory().unwrap().join(format!("catalog-{}.json", short_digest(&serde_json::to_string(&json!([project])).unwrap())));
         std::fs::write(&catalog, json!({ "manifest": Manifest::read(&project).unwrap().digest, "bundles": ["Models/Units", "Visuals/Hazards"] }).to_string()).unwrap();
@@ -3117,6 +3197,77 @@ mod tests {
         std::fs::remove_file(&kept).unwrap();
         forget_stale_bundles();
         assert!(kept_plan(&kept).is_none(), "gone");
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    /// A plan's file is one conversion's of the bundle file as it is: another's plan has another file, a plan that is there
+    /// stays, one cut short or zeroed is converted again, and one whose memory was lost is made again by the next import or
+    /// raises an error, whichever walks it.
+    #[test]
+    fn plans_are_kept_by_conversion_and_never_walked_when_broken() {
+        use rbx_dom_weak::InstanceBuilder;
+        let directory = scratch("plans");
+        let reflection = crate::Reflection::shared().unwrap();
+        let dom = WeakDom::new(InstanceBuilder::new("DataModel").with_child(InstanceBuilder::new("Model").with_child(InstanceBuilder::new("Part")).with_child(InstanceBuilder::new("Part"))));
+        let file = directory.join("bundle.rbxm");
+        let mut bytes = Vec::new();
+        rbx_binary::to_writer(&mut bytes, &dom, dom.root().children()).unwrap();
+        std::fs::write(&file, bytes).unwrap();
+        let key = converted_key(&file).unwrap();
+        let cache = converted_path(&file, &key);
+        assert_ne!(cache, converted_path(&file, b"another conversion"));
+        let plan = || convert_file(&reflection, &file).unwrap().0;
+        let shown = format!("{:?}", plan());
+        let written = std::fs::read(&cache).unwrap();
+        assert_eq!(format!("{:?}", plan()), shown, "read back");
+        assert_eq!(std::fs::read(&cache).unwrap(), written);
+        for broken in [vec![0; written.len()], written[..written.len() / 2].to_vec()] {
+            std::fs::write(&cache, broken).unwrap();
+            assert_eq!(format!("{:?}", plan()), shown, "converted again");
+            assert_eq!(std::fs::read(&cache).unwrap(), written, "and its file made good");
+        }
+
+        keep_bundles();
+        let zeroed = Arc::new(plan().zeroed());
+        assert!(plan().whole() && !zeroed.whole());
+        keep(&file, zeroed.clone());
+        assert!(kept_plan(&file).is_none(), "a kept plan that lost its memory is not used");
+        assert!(std::panic::catch_unwind(|| zeroed.root_count()).is_err(), "its roots");
+        assert!(std::panic::catch_unwind(|| zeroed.first_root_child_names().count()).is_err(), "its root's children");
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    /// The last used plans of each bundle file are kept, and none that no run used for long.
+    #[test]
+    fn old_plans_are_swept() {
+        let directory = scratch("sweep");
+        let now = std::time::SystemTime::now();
+        let write = |name: &str, days: u64| {
+            let file = std::fs::File::create(directory.join(name)).unwrap();
+            file.set_modified(now - Duration::from_secs(days * 24 * 60 * 60)).unwrap();
+        };
+        for age in 0..6 {
+            write(&format!("asset-1-v2.rbxm.{age:016x}.plan"), age);
+        }
+        write("asset-1-v2.rbxm.plan", 1);
+        write("asset-3-v4.rbxm.00000000000000aa.plan", 13);
+        write("asset-3-v4.rbxm.00000000000000bb.plan", 15);
+        write("asset-5-v6.rbxm.plan", 15);
+        write("asset-5-v6.rbxm", 400);
+        sweep_plans(&directory, now);
+        let mut left: Vec<String> = std::fs::read_dir(&directory).unwrap().flatten().map(|entry| entry.file_name().into_string().unwrap()).collect();
+        left.sort();
+        let expected = ["asset-1-v2.rbxm.0000000000000000.plan", "asset-1-v2.rbxm.0000000000000001.plan", "asset-1-v2.rbxm.0000000000000002.plan", "asset-1-v2.rbxm.plan", "asset-3-v4.rbxm.00000000000000aa.plan", "asset-5-v6.rbxm"];
+        assert_eq!(left, expected);
+
+        // (a plan in use, mapped as a run has it, says so in its time)
+        let (old, time) = (directory.join("asset-3-v4.rbxm.00000000000000aa.plan"), |path: &Path| std::fs::metadata(path).unwrap().modified().unwrap());
+        std::fs::write(&old, b"plan").unwrap();
+        std::fs::OpenOptions::new().write(true).open(&old).unwrap().set_modified(now - Duration::from_secs(3 * 24 * 60 * 60)).unwrap();
+        let view = Mapping::open(&old);
+        used(&old);
+        assert!(time(&old) >= now);
+        drop(view);
         let _ = std::fs::remove_dir_all(&directory);
     }
 

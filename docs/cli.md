@@ -560,7 +560,7 @@ Writes to `--profile-out` (default `<out>/profile` for `record`, `<state dir>/r-
 `<state dir>` keeps time-saving caches (all validated automatically; stale entries fall back cleanly):
 - `animations/<id>.rbxm`: cached animation clips (delete to re-fetch).
 - `sounds/<id>`: cached sound assets, as delivered (Ogg Vorbis), that a `Sound`'s `TimeLength` is read from (delete to re-fetch; with `--offline`, a sound not cached here or in the worker's own cache stays unloaded).
-- `model-bundles/`: versioned bundle files (`asset-<AssetId>-v<Version>.rbxm`), manifest catalog, memory-mapped compiled `<file>.plan` files (keyed by `build.rs` conversion digest), and `recent-*.txt` preload hints.
+- `model-bundles/`: versioned bundle files (`asset-<AssetId>-v<Version>.rbxm`), manifest catalog, memory-mapped compiled `<file>.<key digest>.plan` files (one per `build.rs` conversion digest and file stamp; the four last used of a bundle are kept, and none unused for 14 days), and `recent-*.txt` preload hints.
 - `record/<harness-and-project>.txt`: module list from the previous run for parallel pre-compilation.
 - `services/`, `bin/`, `serve.log`: warm service state.
 

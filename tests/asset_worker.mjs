@@ -918,7 +918,8 @@ async function bundleRepliesLoad({ root, env, rEngine, project, requests }, { ca
 			assert.deepEqual(fs.readdirSync(path.dirname(env.R_ENGINE_REPLY_CACHED)), ["cached.rbxm"], "no plan or temporary write beside the reply");
 			for (const row of assets) {
 				assert(fs.existsSync(row.out), "the model is kept at the requested state path");
-				assert(fs.existsSync(row.out + ".plan"), "conversion writes its plan in state");
+				const plans = fs.readdirSync(path.dirname(row.out)).filter((name) => name.startsWith(`${path.basename(row.out)}.`) && /\.[0-9a-f]{16}\.plan$/.test(name));
+				assert.equal(plans.length, 1, "conversion writes its plan in state, named by its key");
 			}
 		}
 	} finally {

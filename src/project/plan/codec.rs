@@ -522,6 +522,13 @@ impl ModelPlan {
         ModelPlan::decode_from(slice, Some(&file), key)
     }
 
+    /// The plan as it reads when its file's pages are gone: every node zero
+    #[cfg(test)]
+    pub(crate) fn zeroed(&self) -> ModelPlan {
+        let bytes = vec![0; self.nodes.bytes().len()];
+        ModelPlan { nodes: Array::read(&bytes, None, 0, self.nodes.len()), ..ModelPlan::clone_compacted(self) }
+    }
+
     fn decode_from(bytes: &[u8], file: Option<&Arc<Mapping>>, key: &[u8]) -> Option<ModelPlan> {
         if cfg!(target_endian = "big") {
             return None;
