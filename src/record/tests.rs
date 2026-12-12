@@ -1780,6 +1780,73 @@ fn a_file_meshparts_initial_size_is_recorded() {
     assert!(find(&playback["actions"], |a| a["set"]["InitialSize"].is_array()).is_empty(), "{playback}");
 }
 
+/// What r-object draws of a part, its mesh and decal, a sky, a constraint, a force field and a character's clothing reaches
+/// the render when a script changes it after the instance appeared: each write is a set at its frame (a skybox face and
+/// a shirt's template as the Content the scene holds, a brick colour as its Color3), as the same write before the
+/// first frame is in the scene.
+#[test]
+fn drawn_properties_written_later_are_recorded() {
+    let (playback, _, _, _) = record(
+        r#"
+        local Lighting = game:GetService("Lighting")
+        local Sky = Instance.new("Sky")
+        Sky.Parent = Lighting
+        local Part = Instance.new("Part")
+        Part.Name = "Block"
+        Part.Anchored = true
+        Part.Parent = workspace
+        local Mesh = Instance.new("BlockMesh")
+        Mesh.Parent = Part
+        local Decal = Instance.new("Decal")
+        Decal.Parent = Part
+        local Rope = Instance.new("RopeConstraint")
+        Rope.Parent = Part
+        local Field = Instance.new("ForceField")
+        Field.Parent = Part
+        local Rig = Instance.new("Model")
+        Rig.Name = "Rig"
+        local Shirt = Instance.new("Shirt")
+        Shirt.Parent = Rig
+        local Colors = Instance.new("BodyColors")
+        Colors.Parent = Rig
+        Rig.Parent = workspace
+        task.delay(0.1, function()
+            Part.CastShadow = false
+            Part.Shape = Enum.PartType.Ball
+            Part.TopSurface = Enum.SurfaceType.Smooth
+            Mesh.Scale = Vector3.new(0.5, 2, 0.5)
+            Decal.Face = Enum.NormalId.Top
+            Sky.SkyboxBk = "rbxassetid://3"
+            Sky.StarCount = 0
+            Rope.Visible = true
+            Rope.Thickness = 0.5
+            Field.Visible = false
+            Shirt.ShirtTemplate = "rbxassetid://4"
+            Colors.HeadColor = BrickColor.new("Really red")
+        end)
+        "#,
+        12,
+    );
+    let set = |target: &str, name: &str| find(&playback["actions"], |a| a["target"] == target && !a["set"][name].is_null()).iter().map(|a| (a["at"].as_f64().unwrap(), a["set"][name].clone())).collect::<Vec<_>>();
+    for (target, name, value) in [
+        ("Block", "CastShadow", json!(false)),
+        ("Block", "Shape", json!(0.0)),
+        ("Block", "TopSurface", json!(0.0)),
+        ("Block.Mesh", "Scale", json!([0.5, 2.0, 0.5])),
+        ("Block.Decal", "Face", json!(1.0)),
+        ("~Lighting.Sky", "SkyboxBackContent", json!("rbxassetid://3")),
+        ("~Lighting.Sky", "StarCount", json!(0.0)),
+        ("Block.RopeConstraint", "Visible", json!(true)),
+        ("Block.RopeConstraint", "Thickness", json!(0.5)),
+        ("Block.ForceField", "Visible", json!(false)),
+        ("Rig.Clothing", "ShirtTemplateContent", json!("rbxassetid://4")),
+        ("Rig.Body Colors", "HeadColor3", json!([1.0, 0.0, 0.0])),
+    ] {
+        let sets = set(target, name);
+        assert!(sets.len() == 1 && (sets[0].0 - 0.1).abs() < 0.03 && sets[0].1 == value, "{target}.{name}: {sets:?}\n{playback}");
+    }
+}
+
 /// A script that swaps a MeshPart's texture through TextureContent (the Content property r-object reads
 /// before TextureID) is recorded as a set of TextureContent, so the swap reaches the render.
 #[test]

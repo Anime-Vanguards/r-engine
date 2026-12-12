@@ -127,14 +127,32 @@ enum Track {
 const VISUAL: &[(&str, &[(&str, Track)])] = {
     use Track::*;
     &[
-        ("BasePart", &[("CFrame", Motion), ("Size", Plain), ("Transparency", Effective), ("LocalTransparencyModifier", Effective), ("Color", Plain), ("Material", Plain), ("MaterialVariant", Plain), ("Reflectance", Plain)]),
-        ("MeshPart", &[("TextureID", Plain), ("TextureContent", Plain), ("MeshContent", Plain), ("InitialSize", Plain)]),
+        // (a Content view is listed alone where its string asset id is not: a write of either records the Content, which the
+        // scene file holds: `content_views`; what r-object draws of each, scene/extract.rs, environment.rs, constraints.rs, legacy.rs,
+        // character.rs, particles.rs)
+        ("BasePart", &[
+            ("CFrame", Motion), ("Size", Plain), ("Transparency", Effective), ("LocalTransparencyModifier", Effective), ("Color", Plain), ("Material", Plain),
+            ("MaterialVariant", Plain), ("Reflectance", Plain), ("CastShadow", Plain), ("TopSurface", Stepped), ("BottomSurface", Stepped),
+            ("LeftSurface", Stepped), ("RightSurface", Stepped), ("FrontSurface", Stepped), ("BackSurface", Stepped), ("CanCollide", Plain),
+            ("CanQuery", Plain), ("PivotOffset", Plain),
+        ]),
+        ("Part", &[("Shape", Stepped)]),
+        ("TrussPart", &[("Style", Stepped)]),
+        ("PartOperation", &[("UsePartColor", Plain)]),
+        ("MeshPart", &[("TextureID", Plain), ("TextureContent", Plain), ("MeshContent", Plain), ("InitialSize", Plain), ("DoubleSided", Plain)]),
+        // (a model's pivot frames what is attached to it without a PrimaryPart)
+        ("Model", &[("WorldPivotData", Plain)]),
         ("SurfaceAppearance", &[
             ("Color", Plain), ("EmissiveStrength", Plain), ("EmissiveTint", Plain), ("ColorMapContent", Plain), ("NormalMapContent", Plain),
-            ("RoughnessMapContent", Plain), ("MetalnessMapContent", Plain), ("EmissiveMaskContent", Plain),
+            ("RoughnessMapContent", Plain), ("MetalnessMapContent", Plain), ("EmissiveMaskContent", Plain), ("AlphaMode", Stepped),
         ]),
-        ("SpecialMesh", &[("Scale", Plain), ("Offset", Plain), ("VertexColor", Plain), ("TextureId", Plain), ("TextureContent", Plain)]),
-        ("Decal", &[("Transparency", Effective), ("LocalTransparencyModifier", Effective), ("Color3", Plain), ("Texture", Plain), ("TextureContent", Plain), ("ZIndex", Plain), ("UVOffset", Plain), ("UVScale", Plain)]),
+        // a part's shape from its mesh: a BlockMesh's or CylinderMesh's too
+        ("DataModelMesh", &[("Scale", Plain), ("Offset", Plain), ("VertexColor", Plain)]),
+        ("SpecialMesh", &[("Scale", Plain), ("Offset", Plain), ("VertexColor", Plain), ("TextureId", Plain), ("TextureContent", Plain), ("MeshType", Stepped), ("MeshContent", Plain)]),
+        ("Decal", &[
+            ("Transparency", Effective), ("LocalTransparencyModifier", Effective), ("Color3", Plain), ("Texture", Plain), ("TextureContent", Plain), ("ZIndex", Plain),
+            ("UVOffset", Plain), ("UVScale", Plain), ("Face", Stepped),
+        ]),
         ("Texture", &[("OffsetStudsU", Plain), ("OffsetStudsV", Plain), ("StudsPerTileU", Plain), ("StudsPerTileV", Plain)]),
         ("ParticleEmitter", &[
             ("Enabled", Enabled), ("TimeScale", TimeScale), ("Rate", Plain), ("Color", Plain), ("Size", Plain), ("Transparency", Plain),
@@ -142,6 +160,7 @@ const VISUAL: &[(&str, &[(&str, Track)])] = {
             ("Acceleration", Plain), ("Drag", Plain), ("ZOffset", Plain), ("SpreadAngle", Plain), ("Texture", Plain), ("Rotation", Plain),
             ("RotSpeed", Plain), ("Squash", Plain), ("EmissionDirection", Plain), ("Orientation", Plain), ("LockedToPart", Plain),
             ("VelocityInheritance", Plain), ("FlipbookFramerate", Plain), ("FlipbookLayout", Plain), ("FlipbookMode", Plain),
+            ("FlipbookStartRandom", Plain), ("FlipbookBlendFrames", Plain), ("FlipbookSizeX", Plain), ("FlipbookSizeY", Plain), ("WindAffectsDrag", Plain),
             ("Shape", Plain), ("ShapeInOut", Plain), ("ShapeStyle", Plain), ("ShapePartial", Plain),
             // (0.749's beta Detail & Warp Effects: reflection.rs PROPERTY_SUPPLEMENT)
             ("DetailEnabled", Plain), ("DetailContent", Plain), ("DetailSize", Plain), ("DetailSquash", Plain), ("DetailRotation", Plain),
@@ -192,6 +211,23 @@ const VISUAL: &[(&str, &[(&str, Track)])] = {
             ("LeftCheekRaiser", Plain), ("LeftEyeUpperLidRaiser", Plain), ("LeftEyeClosed", Plain), ("RightCheekRaiser", Plain),
             ("RightEyeUpperLidRaiser", Plain), ("RightEyeClosed", Plain), ("TongueDown", Plain), ("TongueOut", Plain), ("TongueUp", Plain),
         ]),
+        ("ForceField", &[("Visible", Plain)]),
+        ("Explosion", &[("Visible", Plain), ("Position", Plain), ("TimeScale", Plain)]),
+        // a character's clothing and body colours (a brick colour is a view of its Color3, a template of its Content)
+        ("BodyColors", &[("HeadColor3", Plain), ("TorsoColor3", Plain), ("LeftArmColor3", Plain), ("RightArmColor3", Plain), ("LeftLegColor3", Plain), ("RightLegColor3", Plain)]),
+        ("Clothing", &[("Color3", Plain)]),
+        ("Shirt", &[("ShirtTemplateContent", Plain)]),
+        ("Pants", &[("PantsTemplateContent", Plain)]),
+        ("ShirtGraphic", &[("TextureContent", Plain), ("Color3", Plain)]),
+        ("CharacterMesh", &[("MeshId", Plain), ("BodyPart", Stepped)]),
+        // the constraints a client draws (Visible on), each by its own sizes
+        ("Constraint", &[("Visible", Plain), ("Enabled", Plain), ("Color", Stepped)]),
+        ("RopeConstraint", &[("Length", Plain), ("Thickness", Plain)]),
+        ("RodConstraint", &[("Thickness", Plain)]),
+        ("SpringConstraint", &[("Radius", Plain), ("Coils", Plain), ("Thickness", Plain)]),
+        ("HingeConstraint", &[("Radius", Plain)]),
+        ("BallSocketConstraint", &[("Radius", Plain)]),
+        ("SlidingBallConstraint", &[("Size", Plain)]),
         ("Fire", &[("Enabled", Enabled), ("Size", Plain), ("Heat", Plain), ("Color", Plain), ("SecondaryColor", Plain), ("TimeScale", TimeScale)]),
         ("Smoke", &[("Enabled", Enabled), ("Size", Plain), ("Opacity", Plain), ("RiseVelocity", Plain), ("Color", Plain), ("TimeScale", TimeScale)]),
         ("Sparkles", &[("Enabled", Enabled), ("SparkleColor", Plain), ("TimeScale", TimeScale)]),
@@ -242,6 +278,12 @@ const VISUAL: &[(&str, &[(&str, Track)])] = {
         ]),
         ("PostEffect", &[("Enabled", Plain)]),
         ("ColorCorrectionEffect", &[("Brightness", Plain), ("Contrast", Plain), ("Saturation", Plain), ("TintColor", Plain)]),
+        ("ColorGradingEffect", &[("TonemapperPreset", Stepped)]),
+        ("Sky", &[
+            ("SkyboxBackContent", Plain), ("SkyboxDownContent", Plain), ("SkyboxFrontContent", Plain), ("SkyboxLeftContent", Plain), ("SkyboxRightContent", Plain),
+            ("SkyboxUpContent", Plain), ("SkyboxOrientation", Plain), ("CelestialBodiesShown", Plain), ("StarCount", Plain), ("SunTextureContent", Plain),
+            ("SunAngularSize", Plain), ("MoonTextureContent", Plain), ("MoonAngularSize", Plain),
+        ]),
         ("BloomEffect", &[("Intensity", Plain), ("Size", Plain), ("Threshold", Plain)]),
         ("BlurEffect", &[("Size", Plain)]),
         ("SunRaysEffect", &[("Intensity", Plain), ("Spread", Plain)]),
