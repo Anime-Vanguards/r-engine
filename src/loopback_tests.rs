@@ -1444,6 +1444,64 @@ print("respawn", Names(), Hud.Parent)
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// A respawn's new character reaches a loopback client before the PlayerGui's new copies of the guis that reset on spawn, as on a
+/// 0.747 client (r-interface play's GUI/screen guis: "CHAR added; GUI added PlayRespawn"): the server makes them again once the
+/// character is in the Workspace. Before, it made them before placing the character, so the client got the copies first and its
+/// PlayerGui.ChildAdded ran before CharacterAdded.
+#[test]
+fn a_loopback_clients_character_comes_before_its_reset_guis() {
+    let root = scratch("respawn-gui-order");
+    let write = |path: &str, text: &str| {
+        let file = root.join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    };
+    write(
+        "c/ServerScriptService/Spawn.server.luau",
+        r#"local Players = game:GetService("Players")
+Players.CharacterAutoLoads = false
+local Player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+Player.CanLoadCharacterAppearance = false
+task.wait(0.3)
+Player:LoadCharacter()
+task.wait(0.6)
+Player:LoadCharacter()
+"#,
+    );
+    write(
+        "c/StarterPlayerScripts/Look.client.luau",
+        r#"local Me = game:GetService("Players").LocalPlayer
+local Gui = Me:WaitForChild("PlayerGui")
+Gui:WaitForChild("Hud")
+task.wait(0.2)
+local Order = {}
+Me.CharacterAdded:Connect(function()
+	table.insert(Order, "CharacterAdded")
+end)
+Gui.ChildAdded:Connect(function(Child)
+	table.insert(Order, "gui " .. Child.Name)
+end)
+task.wait(0.6)
+print(table.concat(Order, ", "))
+"#,
+    );
+    write(
+        "default.project.json",
+        r#"{"name": "RespawnGuis", "tree": {"$className": "DataModel",
+            "StarterGui": {"Hud": {"$className": "ScreenGui"}, "Keep": {"$className": "ScreenGui", "$properties": {"ResetOnSpawn": false}}},
+            "StarterPlayer": {"StarterPlayerScripts": {"$path": "c/StarterPlayerScripts"}},
+            "ServerScriptService": {"$path": "c/ServerScriptService"}}}"#,
+    );
+    let project = root.join("default.project.json").to_string_lossy().into_owned();
+    let words: Vec<String> = ["--rojo", &project, "--seconds", "2", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
+    let summary = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
+    let lines = lines(&summary);
+    assert_eq!(summary["status"], "ok", "{lines:?}");
+    let printed: Vec<&str> = lines.iter().filter_map(|line| line.strip_prefix("client print: ")).collect();
+    assert_eq!(printed, ["CharacterAdded, gui Hud"], "{lines:?}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// A Rojo project with no harness, each file a Client Script (`C`, `A`, `Inside`; `init` makes its folder one), a LocalScript
 /// (`L`) or the ScreenGui `Gui`, `G1` or `G2`'s: the full names of the scripts the client starts, in order, before the spawn
 fn boot_order(name: &str, files: &[&str]) -> Vec<String> {
