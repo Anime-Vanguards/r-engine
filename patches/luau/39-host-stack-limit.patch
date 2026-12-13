@@ -13,7 +13,7 @@
 # on one thread's stack, which the engine's queued threads and arguments fill well past 8,000.
 
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 51edb202c..ef8b9ac62 100644
+index 9a048c7..5cf304e 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
 @@ -16,9 +16,9 @@
@@ -38,7 +38,7 @@ index 51edb202c..ef8b9ac62 100644
  
  LUA_API void lua_xmove(lua_State* from, lua_State* to, int n);
 diff --git a/luau/VM/include/luaconf.h b/luau/VM/include/luaconf.h
-index 62657736e..8145cf793 100644
+index 6265773..8145cf7 100644
 --- a/luau/VM/include/luaconf.h
 +++ b/luau/VM/include/luaconf.h
 @@ -81,6 +81,12 @@
@@ -55,7 +55,7 @@ index 62657736e..8145cf793 100644
  #ifndef LUAI_MAXCALLS
  #define LUAI_MAXCALLS 20000
 diff --git a/luau/VM/src/lapi.cpp b/luau/VM/src/lapi.cpp
-index f897b966c..fba251e88 100644
+index f897b96..fba251e 100644
 --- a/luau/VM/src/lapi.cpp
 +++ b/luau/VM/src/lapi.cpp
 @@ -177,12 +177,14 @@ void luaA_pushclass(lua_State* L, LuauClass* lco)
@@ -93,7 +93,7 @@ index f897b966c..fba251e88 100644
  {
      api_check(L, size >= 0);
 diff --git a/src/lib.rs b/src/lib.rs
-index 5a8ea0e0e..1f7ecef32 100644
+index 5a8ea0e..1f7ecef 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
 @@ -2,6 +2,14 @@ use std::env;

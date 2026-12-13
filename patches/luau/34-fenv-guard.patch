@@ -12,7 +12,7 @@
 #
 # Why upstream lacks it: upstream has no host that runs code of different trust in one VM's environments.
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index df5142c..51edb20 100644
+index 0117e7f..9a048c7 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
 @@ -401,6 +401,16 @@ LUA_API const lua_WorkCounters* lua_workcounters(lua_State* L);

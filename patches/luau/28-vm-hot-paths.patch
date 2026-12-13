@@ -348,10 +348,10 @@ index 157b82c..7e1b584 100644
          L->global->work.hostops[LUA_WORK_LIBOBJECTS]++;
          dirty |= luaE_workhostopbit(LUA_WORK_LIBOBJECTS);
 diff --git a/luau/VM/src/lprofile.cpp b/luau/VM/src/lprofile.cpp
-index 48704c7..6292df0 100644
+index ead5499..85b0d10 100644
 --- a/luau/VM/src/lprofile.cpp
 +++ b/luau/VM/src/lprofile.cpp
-@@ -3332,7 +3332,7 @@ void luaP_rehash(lua_State* L, LuaTable* t, int oldarray, int oldnodes, int keys
+@@ -3362,7 +3362,7 @@ void luaP_rehash(lua_State* L, LuaTable* t, int oldarray, int oldnodes, int keys
  void luaP_callstorage(lua_State* L, size_t bytes)
  {
      lua_ProfileState* s = stateof(L);

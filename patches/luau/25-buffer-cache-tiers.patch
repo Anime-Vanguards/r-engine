@@ -10,7 +10,7 @@
 # live Luau VM runs on the real clock and needs no counters.
 
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 2f54f66..3e2312e 100644
+index 7c97848..177f5af 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
 @@ -456,8 +456,10 @@ LUA_API void lua_coldframe(lua_State* L);

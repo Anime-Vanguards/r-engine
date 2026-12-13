@@ -494,6 +494,35 @@ fn unnamed_c_functions_are_named_by_their_call_site() {
     assert!(!names.contains(&"?"), "{names:?}");
 }
 
+/// An Instance's and an Enum's metamethods have no name (`debug.info(f, "n")` is ""), yet a profile's rows still name them by their
+/// userdata's type, one row each and none by its call site, and so do the folded stacks
+#[test]
+fn nameless_metamethods_are_named_by_their_userdata() {
+    let source = "local Folder = Instance.new(\"Folder\")\nlocal Keys = { \"Name\", \"Parent\" }\nlocal Items = { \"Plastic\", \"Neon\" }\nlocal Kept = {}\nfor i = 1, 10 do\n\tlocal Key = Keys[i % 2 + 1]\n\tKept[1] = Folder[Key]\n\tFolder.Name = \"Folder\" .. i\n\tKept[2] = Folder:GetChildren()\n\tlocal Item = Enum.Material[Items[i % 2 + 1]]\n\tKept[3] = Item[\"Na\" .. \"me\"]\n\tKept[4] = Enum[\"Mate\" .. \"rial\"]\nend\n";
+    let (summary, json) = profile("metamethods", Kinds::WORK, 0, source);
+    let names: Vec<&str> = json["functions"].as_array().unwrap().iter().filter(|f| f["kind"] == "C").filter_map(|f| f["name"].as_str()).collect();
+    for name in ["Instance.__index", "Instance.__newindex", "Instance.__namecall", "Enum.__index", "EnumItem.__index", "Enums.__index"] {
+        assert_eq!(names.iter().filter(|n| **n == name).count(), 1, "{name}: {names:?}\n{summary}");
+    }
+    assert!(!names.iter().any(|name| name.starts_with('?')), "{names:?}");
+
+    let path = temp_dir("folded-metamethods");
+    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
+    let lua = Lua::new();
+    engine_lua::start(&lua, &engine).expect("start");
+    crate::luau_profile::begin_allocations(path.clone(), 1);
+    let guard = crate::luau_profile::ProfileGuard;
+    crate::luau_profile::hook_allocations(&lua);
+    run(&lua, &engine, "metamethods", source);
+    drop(guard);
+    let stacks = std::fs::read_to_string(&path).unwrap();
+    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_file(format!("{}.counts", path.display()));
+    // (the table GetChildren returns, made under the script's `:` call on its line)
+    assert!(stacks.lines().any(|line| line.contains("metamethods:") && line.contains(";__namecall [C]")), "{stacks}");
+    assert!(!stacks.contains(";anonymous [C]"), "{stacks}");
+}
+
 /// A cache profile of `source` (chunk `=name`) in a playing client, its environment made unsafe after its load when `unsafe_env`
 /// (as another script's getfenv would make it): a setup frame, then `frames` frames in a phase of their own, `steady`, which the
 /// report covers (cold tracking begins with the first frame, as in a client, where a table's first touch, a C function's first

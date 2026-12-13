@@ -19,10 +19,10 @@
 # call's entry and return; a hardware-counter profile needs both, and cheaply enough to skip most calls.
 
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 9feed76..48f5576 100644
+index b090d93..9feffa2 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
-@@ -668,6 +668,21 @@ LUA_API int lua_profileentries(lua_State* L, int* incfunction);
+@@ -671,6 +671,21 @@ LUA_API int lua_profileentries(lua_State* L, int* incfunction);
  // registers a chunk's functions when it first runs one
  LUA_API void lua_profilechunks(lua_State* L, int on);
  
@@ -94,7 +94,7 @@ index a13390c..2f7a50e 100644
          L->base = L->ci->base;
          restore_stack_limit(L);
 diff --git a/luau/VM/src/lprofile.cpp b/luau/VM/src/lprofile.cpp
-index 7afcfbb..9e3e635 100644
+index 72b3296..2dfa681 100644
 --- a/luau/VM/src/lprofile.cpp
 +++ b/luau/VM/src/lprofile.cpp
 @@ -444,6 +444,31 @@ const BuiltinShape kBuiltins[] = {
@@ -144,7 +144,7 @@ index 7afcfbb..9e3e635 100644
  };
  
  static lua_ProfileState* stateof(lua_State* L)
-@@ -2244,6 +2277,16 @@ void luaP_threadgone(lua_State* L, lua_State* L1)
+@@ -2274,6 +2307,16 @@ void luaP_threadgone(lua_State* L, lua_State* L1)
              s->namecalls.erase(s->namecalls.begin() + i);
      s->threads.erase(L1);
      s->resumes.erase(L1);
@@ -161,7 +161,7 @@ index 7afcfbb..9e3e635 100644
  }
  
  void luaP_resumed(lua_State* L)
-@@ -2628,9 +2671,119 @@ void lua_profilefree(lua_State* L)
+@@ -2658,9 +2701,119 @@ void lua_profilefree(lua_State* L)
      if (!s)
          return;
      luaP_state = NULL;

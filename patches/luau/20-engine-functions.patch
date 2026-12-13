@@ -18,7 +18,7 @@
 # shows what a real engine does, and this keeps the closure's call priced as the one call it stands for.
 
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 3f89a6c..d4c1c25 100644
+index 964c868..a86638d 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
 @@ -457,6 +457,14 @@ LUA_API void lua_coldframe(lua_State* L);

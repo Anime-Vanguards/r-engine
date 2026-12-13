@@ -1021,7 +1021,7 @@ static int cfunctionid(lua_ProfileState* s, lua_CFunction f, int name)
 
 // a C function's name: where the globals hold it (the caller's environment `env` read first, when known), else the method a
 // NAMECALL looked up (`method`, a name id, -1 for none), else its own debug name, else `?@<chunk>:<line>`, the call site that
-// reached it (`caller` and `callpc`, when a Luau function called it), so unnamed functions read apart
+// reached it (`caller` and `callpc`, when a Luau function called it), so unnamed functions (an empty name is none) read apart
 static int cnameof(lua_ProfileState* s, Closure* cl, int method, LuaTable* env, Proto* caller = NULL, int callpc = 0)
 {
     if (env)
@@ -1033,25 +1033,55 @@ static int cnameof(lua_ProfileState* s, Closure* cl, int method, LuaTable* env, 
         return library->second.second;
     if (method >= 0)
         return method;
-    if (cl->c.debugname)
+    if (cl->c.debugname && cl->c.debugname->len > 0)
         return nameid(s, cl->c.debugname);
     if (caller && caller->source)
         return nameid(s, std::string("?@") + getstr(caller->source) + ":" + std::to_string(luaG_getline(caller, callpc)));
     return nameid(s, std::string("?"));
 }
 
+// the metamethod of its first argument, a userdata, that the C function `cl` a frame holds is, NULL for none: by its debug name
+// (__index, __newindex, ...), else, for one with no name, as debug.info reads those of a client's types, by the userdata's
+// metatable holding that very function. Reads only, so an allocation callback can ask
+static const TString* metamethodof(global_State* g, Closure* cl, const CallInfo* ci)
+{
+    if (!cl->isC || ci->func + 1 >= ci->top || !ttisuserdata(ci->func + 1))
+        return NULL;
+    if (cl->c.debugname && cl->c.debugname->len > 0)
+        return strncmp(getstr(cl->c.debugname), "__", 2) == 0 ? cl->c.debugname : NULL;
+    LuaTable* metatable = uvalue(ci->func + 1)->metatable;
+    if (!metatable)
+        return NULL;
+    for (TMS event : {TM_INDEX, TM_NEWINDEX, TM_NAMECALL})
+    {
+        const TValue* held = luaH_getstr(metatable, g->tmname[event]);
+        if (ttisfunction(held) && clvalue(held) == cl)
+            return g->tmname[event];
+    }
+    return NULL;
+}
+
+const char* lua_metamethodname(lua_State* L, int level)
+{
+    if (level < 0 || level >= int(L->ci - L->base_ci))
+        return NULL;
+    const CallInfo* ci = L->ci - level;
+    const TString* name = ttisfunction(ci->func) ? metamethodof(L->global, clvalue(ci->func), ci) : NULL;
+    return name ? getstr(name) : NULL;
+}
+
 // a C function a frame holds, named with the environment of the Luau function below it (its caller's globals), when there is one;
-// a metamethod of a userdata (its debug name __index, __newindex, ...; the userdata its first argument) by its type too
+// a metamethod of a userdata ([metamethodof]) by its type too
 static int cfunctionof(lua_ProfileState* s, Closure* cl, CallInfo* ci, CallInfo* base)
 {
     LuaTable* env = NULL;
     if (ci && ci > base && ttisfunction((ci - 1)->func) && !clvalue((ci - 1)->func)->isC)
         env = clvalue((ci - 1)->func)->env;
     int method = -1;
-    if (ci && cl->c.debugname && strncmp(getstr(cl->c.debugname), "__", 2) == 0 && ci->func + 1 < ci->top && ttisuserdata(ci->func + 1))
+    if (const TString* metamethod = ci ? metamethodof(s->g, cl, ci) : NULL)
     {
         const TString* type = luaT_objtypenamestr(s->g->mainthread, ci->func + 1);
-        method = nameid(s, std::string(getstr(type), type->len) + "." + getstr(cl->c.debugname));
+        method = nameid(s, std::string(getstr(type), type->len) + "." + getstr(metamethod));
     }
     // (the Luau function below it called it: its call site names an unnamed one)
     Proto* caller = NULL;

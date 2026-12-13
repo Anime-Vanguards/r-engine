@@ -694,6 +694,9 @@ LUA_API const char* lua_profilecfunction(lua_State* L, int index);
 LUA_API const char* lua_profilename(lua_State* L, int id);
 // a builtin's name by its LBF_* id (math.floor), NULL for none
 LUA_API const char* lua_profilebuiltinname(int id);
+// the metamethod (__index, __newindex, __namecall; by its debug name any other) the C function running at `level` is of its first
+// argument, a userdata, though it has no name of its own; NULL for none. Needs no profile
+LUA_API const char* lua_metamethodname(lua_State* L, int level);
 // told when the interpreter is entered from outside it (entered 1) and left back to it (0), while any profile runs
 LUA_API void lua_setprofilevm(lua_State* L, void (*vm)(void* ud, lua_State* L, int entered), void* ud);
 // the opcode of the instruction L's innermost frame is at (in an interrupt: the one about to run), -1 when that is not a Luau frame

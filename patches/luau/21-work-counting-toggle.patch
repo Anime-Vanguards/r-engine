@@ -8,7 +8,7 @@
 # Why upstream lacks it: work counters are an emulator patch (02-work-counters.patch); test runs
 # that do not use the work clock can run natively without paying the counter overhead.
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index d4c1c25..0a320a8 100644
+index a86638d..9e8babe 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
 @@ -398,6 +398,8 @@ LUA_API void lua_workhostcalls(lua_State* L, int calls);
