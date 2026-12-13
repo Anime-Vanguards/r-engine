@@ -2091,7 +2091,8 @@ fn resume_raw(lua: &Lua, thread: &LuaThread, args: LuaMultiValue, log_errors: u6
             let status = ffi::lua_resume_(thread_state, lua.state(), nargs);
             return match status {
                 ffi::LUA_OK | ffi::LUA_YIELD => {
-                    if !(keep && status == ffi::LUA_OK) {
+                    // (a thread with coroutine.finally callbacks keeps what it returned for them: run_finalizers)
+                    if !((keep || lua_hasfinalizers(thread_state) != 0) && status == ffi::LUA_OK) {
                         ffi::lua_settop(thread_state, 0);
                     }
                     Ok(status == ffi::LUA_OK)
@@ -2110,7 +2111,7 @@ fn resume_raw(lua: &Lua, thread: &LuaThread, args: LuaMultiValue, log_errors: u6
             }
             ffi::lua_xmove(state, thread_state, nargs);
             status = ffi::lua_resume_(thread_state, state, nargs);
-            if matches!(status, ffi::LUA_OK | ffi::LUA_YIELD) && !(keep && status == ffi::LUA_OK) {
+            if matches!(status, ffi::LUA_OK | ffi::LUA_YIELD) && !((keep || lua_hasfinalizers(thread_state) != 0) && status == ffi::LUA_OK) {
                 ffi::lua_settop(thread_state, 0);
             }
         })
@@ -2331,20 +2332,40 @@ fn resume_core(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMult
         state.sched.resume_depth -= 1;
         state.sched.resuming.pop();
     }
+    // (coroutine.finally's callbacks of a thread that ended: run_finalizers; Luau runs them only where coroutine.resume resumed it)
+    // SAFETY: the resumed thread, live, no longer running
+    let finalizers = matches!(resumed, Ok(Ok(true)) | Ok(Err(_))) && unsafe { lua_hasfinalizers(thread.state()) != 0 };
     let ran = match resumed {
-        Ok(Ok(true)) if keep => Ran::Returned(thread_values(lua, thread, false)),
-        Ok(Ok(true)) => Ran::Returned(LuaMultiValue::new()),
+        Ok(Ok(true)) => {
+            let values = if keep { thread_values(lua, thread, false) } else { LuaMultiValue::new() };
+            if finalizers {
+                run_finalizers(lua, engine, thread, false, nested);
+            }
+            Ran::Returned(values)
+        }
         Ok(Ok(false)) => Ran::Yielded,
         Ok(Err(err)) => {
             let raised = if keep || report == Report::Callback { thread_values(lua, thread, true).pop_front().unwrap_or(LuaValue::Nil) } else { LuaValue::Nil };
+            if finalizers {
+                run_finalizers(lua, engine, thread, true, nested);
+            }
             match report {
                 Report::Uncaught => report_uncaught(lua, engine, thread, err),
                 // SAFETY: the errored thread's state, its frames still on it
                 Report::Callback => unsafe { report_callback_error_on(thread.state(), engine, &raised) },
                 Report::Quiet => {}
             }
-            // Clear the errored thread's stack now that its traceback has been taken
-            unsafe { mlua::ffi::lua_settop(thread.state(), 0) };
+            // Clear the errored thread's stack but its error now that its traceback has been taken: a coroutine.close of the thread
+            // answers `false` and the error, as after coroutine.resume (measured in a 0.747 playing client and server, task.spawn's
+            // thread raising before and after a wait: tools/parity/probes/coroutine_finally_scheduler.luau)
+            // SAFETY: the errored thread's state, not running
+            unsafe {
+                let state = thread.state();
+                if mlua::ffi::lua_gettop(state) > 1 {
+                    mlua::ffi::lua_replace(state, 1);
+                    mlua::ffi::lua_settop(state, 1);
+                }
+            }
             Ran::Raised(raised)
         }
         // mlua's reference stack ran full under this thread (lua/refs.rs): its error, and the run goes on
@@ -2369,6 +2390,59 @@ fn resume_core(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMult
         state.sched.build_work_end = Some(state.sched.build_work);
     }
     Some(ran)
+}
+
+unsafe extern "C-unwind" {
+    /// Whether `L` has coroutine.finally callbacks it has not run (lua.h)
+    fn lua_hasfinalizers(L: *mut mlua::ffi::lua_State) -> std::ffi::c_int;
+    /// Pushes onto `L` a function that runs `co`'s coroutine.finally callbacks, newest first, given how `co` ended and what it
+    /// returned or raised (taken off `co`'s stack when it runs), and then returns those values or raises that error again (lua.h)
+    fn lua_pushfinalizerfunction(L: *mut mlua::ffi::lua_State, co: *mut mlua::ffi::lua_State, toclose: std::ffi::c_int);
+}
+
+/// Runs the coroutine.finally callbacks of `thread`, which the scheduler resumed and which just returned (what it returned still on
+/// its stack) or raised (`raised`: its error on top of its stack, its frames below). Luau runs a thread's callbacks itself only where
+/// coroutine.resume or coroutine.close ends it; a thread the scheduler resumed would keep them, and a coroutine.close of it after it
+/// raised would stop the VM at its assertion that they ran. As measured in a 0.747 playing client and server
+/// (tools/parity/probes/coroutine_finally_scheduler.luau): they run as the thread ends, before its error is logged, newest first,
+/// given `"finished"` and what it returned or `"error"` and its error; one may yield, and the error one raises is logged; a thread
+/// that raised has its error logged twice (once more as the callbacks end: the function Luau gives for them raises it again) and
+/// keeps it, as one without callbacks does (resume_core), so coroutine.close answers `false` and the error. They run on a thread
+/// of their own (with `thread`'s script and identity), resumed at once as part of this resumption (`nested`).
+fn run_finalizers(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, raised: bool, nested: bool) {
+    use mlua::ffi;
+    let co = thread.state();
+    // SAFETY: `co` is a live thread of `lua`'s VM that ended (returned, or raised: checked), neither running nor yielded, so Luau's
+    // contract for lua_pushfinalizerfunction holds; `state` is the running thread inside `exec_raw`, with status LUA_OK.
+    let finalize = unsafe {
+        let status = ffi::lua_status(co);
+        if raised && !matches!(status, ffi::LUA_ERRRUN | ffi::LUA_ERRSYNTAX | ffi::LUA_ERRMEM | ffi::LUA_ERRERR) {
+            return;
+        }
+        lua.exec_raw::<LuaFunction>((), |state| {
+            if raised {
+                if ffi::lua_checkstack(co, 2) == 0 {
+                    return;
+                }
+                // (an out-of-memory error's message was taken off: extract_resume_error)
+                if ffi::lua_gettop(co) == 0 {
+                    ffi::lua_pushstring(co, c"not enough memory".as_ptr());
+                }
+                // (the callbacks are given a copy: the thread keeps its error for coroutine.close)
+                ffi::lua_pushvalue(co, -1);
+            }
+            lua_pushfinalizerfunction(state, co, 0);
+        })
+    };
+    let runner = match finalize.and_then(|finalize| lua.create_thread(finalize)) {
+        Ok(runner) => runner,
+        Err(error) => {
+            engine.output("error", error_message(&error), None);
+            return;
+        }
+    };
+    crate::scripts::adopt(lua, &runner, Some(thread));
+    resume_core(lua, engine, &runner, LuaMultiValue::new(), false, Report::Uncaught, false, nested);
 }
 
 /// The values on a stopped thread's stack (what it returned, or its error on top: `top` takes that one alone), copied to the

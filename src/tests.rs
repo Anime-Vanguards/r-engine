@@ -1482,6 +1482,116 @@ const REFUSED: &str = r#"
     end
 "#;
 
+/// coroutine.finally's callbacks of a thread the scheduler resumed run as it ends, before its error is logged, given how it ended,
+/// and may yield; a thread that raised keeps its error, with callbacks or without, so coroutine.close answers it (and true after),
+/// and with callbacks the error is logged twice (measured in a 0.747 playing client and server: tools/parity/probes/coroutine_finally_scheduler.luau). The VM ran them
+/// only where coroutine.resume ended a thread, so a close of a spawned thread that raised, or of a script's own thread, stopped the
+/// process at the VM's assertion that they had run.
+#[test]
+fn a_thread_the_scheduler_resumed_runs_its_finally_callbacks_as_it_ends() {
+    let (lua, engine) = start();
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Order = {}
+        local function Finally(Name)
+            return function(...)
+                table.insert(Order, Name .. " " .. table.concat(table.pack(...), ","))
+            end
+        end
+        local function Take()
+            local Text = table.concat(Order, "; ")
+            table.clear(Order)
+            return Text
+        end
+        local Spawned = task.spawn(function()
+            coroutine.finally(coroutine.running(), Finally("spawned"))
+            error("spawned error", 0)
+        end)
+        table.insert(Order, "spawn returned")
+        print(Take())
+        print(coroutine.status(Spawned), coroutine.close(Spawned))
+        print(coroutine.close(Spawned))
+        local Later = task.spawn(function()
+            coroutine.finally(coroutine.running(), Finally("later"))
+            task.wait()
+            error("later error", 0)
+        end)
+        task.wait(0.1)
+        print(Take())
+        print(coroutine.close(Later))
+        local Returned = task.spawn(function()
+            coroutine.finally(coroutine.running(), Finally("first"))
+            coroutine.finally(coroutine.running(), Finally("second"))
+            return 1, "two"
+        end)
+        print(Take())
+        print(coroutine.status(Returned), coroutine.close(Returned))
+        local Yielding = task.spawn(function()
+            coroutine.finally(coroutine.running(), function(...)
+                task.wait()
+                table.insert(Order, "yielded " .. table.concat(table.pack(...), ","))
+            end)
+            error("yield error", 0)
+        end)
+        task.wait(0.1)
+        print(Take())
+        print(coroutine.close(Yielding))
+        local Plain = task.spawn(function()
+            error("plain error", 0)
+        end)
+        print(coroutine.close(Plain))
+        "#,
+    );
+    // a script's own thread that raises, closed by another script's thread
+    let env = {
+        let script = {
+            let mut state = engine.state.borrow_mut();
+            let class = engine.reflection.class_id("Script").unwrap();
+            super::instance::create_named(&mut state, &engine.reflection, class, "Raising")
+        };
+        engine_lua::modules::environment(&lua, &engine, script).expect("environment")
+    };
+    let source = r#"
+        _G.ScriptThread = coroutine.running()
+        coroutine.finally(_G.ScriptThread, function(Status, Error)
+            _G.ScriptFinally = Status .. " " .. Error
+        end)
+        error("script error", 0)
+    "#;
+    let function = lua.load(source).set_name("=Raising").set_environment(env).into_function().expect("compile");
+    // (as scripts.rs starts a script: its chunk at the bottom of a thread of its own, resumed by the scheduler)
+    let thread = lua.create_thread(function).expect("thread");
+    assert!(!scheduler::resume(&lua, &engine, &thread, LuaMultiValue::new()));
+    run(&lua, &engine, "print(_G.ScriptFinally, coroutine.status(_G.ScriptThread), coroutine.close(_G.ScriptThread))");
+    assert_eq!(
+        lines(&engine),
+        vec![
+            "error: spawned error",
+            "error: spawned error",
+            "print: spawned error,spawned error; spawn returned",
+            "print: dead false spawned error",
+            "print: true",
+            "error: later error",
+            "error: later error",
+            "print: later error,later error",
+            "print: false later error",
+            "print: second finished,1,two; first finished,1,two",
+            "print: dead true",
+            "error: yield error",
+            "error: yield error",
+            "print: yielded error,yield error",
+            "print: false yield error",
+            "error: plain error",
+            "print: false plain error",
+            "error: script error",
+            "error: script error",
+            "print: error script error dead false script error",
+        ]
+    );
+}
+
 /// A wait where the thread cannot yield raises a client's error before it registers anything, so the thread's later waits
 /// take their own time and return their own results; WaitForChild of a child that exists and an Invoke whose handler does
 /// not yield answer, and a handler that yields goes on on its own thread. (The refusal was the VM's "attempt to yield across
