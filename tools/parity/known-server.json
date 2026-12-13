@@ -615,94 +615,6 @@
 			"why": "a running engine's DescendantAdded and DescendantRemoving during the apply: a description's colour writes give it BodyPartDescription children r-engine does not make, and ApplyDescriptionReset builds every body part and Animate's values again (r-engine reports that as not emulated)"
 		},
 		{
-			"line": "r15 reset part Head 1.15897763 1.18201256 1.16063833 0 0 0 HatAttachment=0 0.589560032 0 NeckRigAttachment=0 -0.575803638 0",
-			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
-		},
-		{
-			"line": "r15 reset part LowerTorso 1.39398849 0.400653392 1.00399995 0 0 0 RootRigAttachment=-8.30881888e-08 -0.200248495 -0 RightHipRigAttachment=0.348497033 -0.200248495 -1.91973395e-05",
-			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
-		},
-		{
-			"line": "r15 reset part UpperTorso 1.36024535 1.69803166 1.00399995 0 0 0 NeckRigAttachment=-4.05384704e-08 0.849033773 1.19686121e-07",
-			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
-		},
-		{
-			"line": "r15 reset part LeftLowerArm 0.700746655 1.11751246 1.0018667 0 0 0",
-			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
-		},
-		{
-			"line": "r15 reset part LeftHand 0.688986659 0.31576556 1.02826667 0 0 0",
-			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
-		},
-		{
-			"line": "r15 reset part RightLowerArm 0.700746655 1.11751246 1.0018667 0 0 0",
-			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
-		},
-		{
-			"line": "r15 reset part RightHand 0.688986659 0.31576556 1.02826667 0 0 0",
-			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
-		},
-		{
-			"line": "r15 reset part LeftLowerLeg 0.694990456 1.30066442 0.972800016 0 0 0",
-			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
-		},
-		{
-			"line": "r15 reset part LeftFoot 0.706211805 0.311993837 1.00106668 0 0 0",
-			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
-		},
-		{
-			"line": "r15 reset part RightLowerLeg 0.694990456 1.30066442 0.972800016 0 0 0",
-			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
-		},
-		{
-			"line": "r15 reset part RightFoot 0.706211805 0.311993837 1.00106668 0 0 0",
-			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
-		},
-		{
-			"line": "r15 manual part Head 1.15897763 1.18201256 1.16063833 0 0 0 HatAttachment=0 0.589560032 0 NeckRigAttachment=0 -0.575803638 0",
-			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
-		},
-		{
-			"line": "r15 manual part LowerTorso 1.39398849 0.400653392 1.00399995 0 0 0 RootRigAttachment=-8.30881888e-08 -0.200248495 -0 RightHipRigAttachment=0.348497033 -0.200248495 -1.91973395e-05",
-			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
-		},
-		{
-			"line": "r15 manual part UpperTorso 1.36024535 1.69803166 1.00399995 0 0 0 NeckRigAttachment=-4.05384704e-08 0.849033773 1.19686121e-07",
-			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
-		},
-		{
-			"line": "r15 manual part LeftLowerArm 0.700746655 1.11751246 1.0018667 0 0 0",
-			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
-		},
-		{
-			"line": "r15 manual part LeftHand 0.688986659 0.31576556 1.02826667 0 0 0",
-			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
-		},
-		{
-			"line": "r15 manual part RightLowerArm 0.700746655 1.11751246 1.0018667 0 0 0",
-			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
-		},
-		{
-			"line": "r15 manual part RightHand 0.688986659 0.31576556 1.02826667 0 0 0",
-			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
-		},
-		{
-			"line": "r15 manual part LeftLowerLeg 0.694990456 1.30066442 0.972800016 0 0 0",
-			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
-		},
-		{
-			"line": "r15 manual part LeftFoot 0.706211805 0.311993837 1.00106668 0 0 0",
-			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
-		},
-		{
-			"line": "r15 manual part RightLowerLeg 0.694990456 1.30066442 0.972800016 0 0 0",
-			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
-		},
-		{
-			"line": "r15 manual part RightFoot 0.706211805 0.311993837 1.00106668 0 0 0",
-			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
-		},
-		{
 			"line": "r15 written hip 2.41166544 auto true",
 			"why": "the HipHeight of an R15 rig a description scales: r-engine takes the right leg's length from the root part's bottom to the foot's, a float step from a client's own computation (CHAR-DESCRIPTION-FRICTION); the default description's is as measured"
 		},
@@ -711,11 +623,11 @@
 			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
 		},
 		{
-			"line": "r15 written part LeftHand 0.984266639 0.347342134 1.02826667 0 0 0",
+			"line": "r15 written part LeftFoot 1.00887406 0.343193233 1.00106668 0 0 0",
 			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
 		},
 		{
-			"line": "r15 written part RightHand 0.984266639 0.347342134 1.02826667 0 0 0",
+			"line": "r15 written part LeftHand 0.984266639 0.347342134 1.02826667 0 0 0",
 			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
 		},
 		{
@@ -723,7 +635,7 @@
 			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
 		},
 		{
-			"line": "r15 written part RightLowerArm 1.00106668 1.22926378 1.0018667 0 0 0",
+			"line": "r15 written part LeftLowerLeg 0.992843509 1.43073094 0.972800016 0 0 0",
 			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
 		},
 		{
@@ -731,31 +643,7 @@
 			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
 		},
 		{
-			"line": "r15 written part RightUpperArm 1.00106668 1.36575818 1.0018667 0 0 0",
-			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
-		},
-		{
-			"line": "r15 written part LeftFoot 1.00887406 0.343193233 1.00106668 0 0 0",
-			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
-		},
-		{
-			"line": "r15 written part LeftLowerLeg 0.992843509 1.43073094 0.972800016 0 0 0",
-			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
-		},
-		{
-			"line": "r15 written part UpperTorso 1.94320774 1.86783493 1.00399995 0 0 0 NeckRigAttachment=-5.79121036e-08 0.933937192 1.19686121e-07",
-			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
-		},
-		{
 			"line": "r15 written part LeftUpperLeg 0.992843509 1.49922514 0.972701669 0 0 0",
-			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
-		},
-		{
-			"line": "r15 written part RightFoot 1.00887406 0.343193233 1.00106668 0 0 0",
-			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
-		},
-		{
-			"line": "r15 written part RightLowerLeg 0.992843509 1.43073094 0.972800016 0 0 0",
 			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
 		},
 		{
@@ -763,7 +651,31 @@
 			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
 		},
 		{
+			"line": "r15 written part RightFoot 1.00887406 0.343193233 1.00106668 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 written part RightHand 0.984266639 0.347342134 1.02826667 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 written part RightLowerArm 1.00106668 1.22926378 1.0018667 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 written part RightLowerLeg 0.992843509 1.43073094 0.972800016 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 written part RightUpperArm 1.00106668 1.36575818 1.0018667 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
 			"line": "r15 written part RightUpperLeg 0.992843509 1.49922514 0.972701669 0 0 0 RightHipRigAttachment=-0 0.518532932 -6.49150097e-05",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 written part UpperTorso 1.94320774 1.86783493 1.00399995 0 0 0 NeckRigAttachment=-5.79121036e-08 0.933937192 1.19686121e-07",
 			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
 		},
 		{
@@ -775,11 +687,11 @@
 			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
 		},
 		{
-			"line": "r15 stripped part LeftHand 0.984266639 0.347342134 1.02826667 0 0 0",
+			"line": "r15 stripped part LeftFoot 1.00887406 0.343193233 1.00106668 0 0 0",
 			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
 		},
 		{
-			"line": "r15 stripped part RightHand 0.984266639 0.347342134 1.02826667 0 0 0",
+			"line": "r15 stripped part LeftHand 0.984266639 0.347342134 1.02826667 0 0 0",
 			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
 		},
 		{
@@ -787,7 +699,7 @@
 			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
 		},
 		{
-			"line": "r15 stripped part RightLowerArm 1.00106668 1.22926378 1.0018667 0 0 0",
+			"line": "r15 stripped part LeftLowerLeg 0.992843509 1.43073094 0.972800016 0 0 0",
 			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
 		},
 		{
@@ -795,31 +707,7 @@
 			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
 		},
 		{
-			"line": "r15 stripped part RightUpperArm 1.00106668 1.36575818 1.0018667 0 0 0",
-			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
-		},
-		{
-			"line": "r15 stripped part LeftFoot 1.00887406 0.343193233 1.00106668 0 0 0",
-			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
-		},
-		{
-			"line": "r15 stripped part LeftLowerLeg 0.992843509 1.43073094 0.972800016 0 0 0",
-			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
-		},
-		{
-			"line": "r15 stripped part UpperTorso 1.94320774 1.86783493 1.00399995 0 0 0 NeckRigAttachment=-5.79121036e-08 0.933937192 1.19686121e-07",
-			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
-		},
-		{
 			"line": "r15 stripped part LeftUpperLeg 0.992843509 1.49922514 0.972701669 0 0 0",
-			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
-		},
-		{
-			"line": "r15 stripped part RightFoot 1.00887406 0.343193233 1.00106668 0 0 0",
-			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
-		},
-		{
-			"line": "r15 stripped part RightLowerLeg 0.992843509 1.43073094 0.972800016 0 0 0",
 			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
 		},
 		{
@@ -827,7 +715,31 @@
 			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
 		},
 		{
+			"line": "r15 stripped part RightFoot 1.00887406 0.343193233 1.00106668 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 stripped part RightHand 0.984266639 0.347342134 1.02826667 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 stripped part RightLowerArm 1.00106668 1.22926378 1.0018667 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 stripped part RightLowerLeg 0.992843509 1.43073094 0.972800016 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 stripped part RightUpperArm 1.00106668 1.36575818 1.0018667 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
 			"line": "r15 stripped part RightUpperLeg 0.992843509 1.49922514 0.972701669 0 0 0 RightHipRigAttachment=-0 0.518532932 -6.49150097e-05",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 stripped part UpperTorso 1.94320774 1.86783493 1.00399995 0 0 0 NeckRigAttachment=-5.79121036e-08 0.933937192 1.19686121e-07",
 			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
 		},
 		{
