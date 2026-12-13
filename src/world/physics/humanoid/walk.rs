@@ -296,6 +296,13 @@ impl Step<'_> {
         let heading = desired.normalize_or_zero();
         if heading == Vec3::ZERO { return None; }
         let root = b.part_pose[part];
+        // A rider already facing its heading, with no spin and no turn under way, can take the steady advance after the
+        // frame's first ordinary tick (steady.rs), which keeps that tick's floor sample for the whole frame. Leave it to
+        // that path: this one samples every tick.
+        let forward = -Pose { pos: b.pos[i], rot: b.rot_mat[i] }.compose(root).rot.z_axis;
+        if b.velocity.spin[i] == Vec3::ZERO && r.turning.can_skip_straight() && forward.cross(heading).y.atan2(forward.dot(heading)) == 0.0 {
+            return None;
+        }
         let hull = Bounds::walker_hull(b, i)?;
         let (floor, platform, half) = self.platform(r, i)?;
         let piece = &b.shapes[platform];

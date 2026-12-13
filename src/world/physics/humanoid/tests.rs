@@ -1686,6 +1686,52 @@ fn walking_batch_matches_ordinary_turns_and_returns_to_contacts() {
 }
 
 #[test]
+fn walking_batch_leaves_riders_walking_straight_ahead_to_the_steady_advance() {
+    // A lone rig settles, then walks the way it faces, so the ordinary step takes the steady advance after each frame's first tick
+    // (every awake rig must be steady for it), which keeps its first tick's floor sample: the rig's recorded floor and feedback
+    // must match it, not only the bodies.
+    let runs = [0, 1].map(|_| walking_scene(RunContext::Server));
+    for (i, (engine, lua)) in runs.iter().enumerate() {
+        engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
+        run(lua, engine, &format!(r#"{RIG}
+            floor.Size = Vector3.new(1024, 1, 1024)
+            local rigs = {{model}}
+            local f = 0
+            game:GetService("RunService").PreSimulation:Connect(function()
+                f += 1
+                if f == 35 then for _, rig in rigs do rig.Humanoid:Move(-Vector3.zAxis) end end
+                -- the stationary floor starts to spin under the rig: its relative velocity reads the recorded floor offset
+                if f == 90 then
+                    floor.AssemblyAngularVelocity = Vector3.new(0, 0.3, 0)
+                    local v = model.Humanoid:GetRelativeVelocityAtFloor()
+                    workspace:SetAttribute("Relative", v.X)
+                end
+            end)
+        "#));
+    }
+    for frame in 1..=600 {
+        for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
+        let states = runs.each_ref().map(|(engine, _)| engine.state.borrow());
+        let [ordinary, walker] = states.each_ref().map(|s| &s.physics.as_ref().unwrap().bodies);
+        for i in 0..ordinary.pos.len() {
+            use super::steady::BodyState;
+            assert_eq!(BodyState::read(ordinary, i).bits(), BodyState::read(walker, i).bits(), "frame {frame}, body {i}");
+        }
+        let [a, c] = states.each_ref().map(|s| s.humanoids.control.as_ref().unwrap().borrow());
+        for (l, r) in a.rigs.iter().zip(&c.rigs) {
+            let seen = |r: &super::Rig| [r.floor_offset.x, r.floor_offset.y, r.floor_offset.z, r.relative.x, r.relative.y, r.relative.z,
+                r.feedback.speed, r.feedback.spin, r.feedback.upright, r.support_speed.unwrap_or(0.0)].map(f32::to_bits);
+            assert_eq!(seen(l), seen(r), "frame {frame}");
+        }
+    }
+    let relative = runs.each_ref().map(|(engine, _)| {
+        let state = engine.state.borrow();
+        format!("{:?}", state.dom.at(engine.world().workspace).attribute(b"Relative").expect("the script read the relative velocity"))
+    });
+    assert_eq!(relative[0], relative[1], "relative velocity at the floor");
+}
+
+#[test]
 fn walking_batch_keeps_coarse_movers_separate_and_publishes_before_queries() {
     let runs = [walking_scene(RunContext::Server), walking_scene(RunContext::Server)];
     for (i, (engine, lua)) in runs.iter().enumerate() {
