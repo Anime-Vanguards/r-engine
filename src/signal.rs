@@ -526,10 +526,10 @@ impl Signals {
     pub fn disconnect_all(&mut self, signal: SignalId) {
         let handlers = self.take_all(signal);
         for handler in handlers {
-            if let Handler::Connection(id) = handler {
-                if self.connection(id).is_some() {
-                    self.release(id.index);
-                }
+            if let Handler::Connection(id) = handler
+                && self.connection(id).is_some()
+            {
+                self.release(id.index);
             }
         }
         self.release_retired(signal);
