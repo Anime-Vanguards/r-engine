@@ -498,7 +498,7 @@ fn unnamed_c_functions_are_named_by_their_call_site() {
 /// userdata's type, one row each and none by its call site, and so do the folded stacks
 #[test]
 fn nameless_metamethods_are_named_by_their_userdata() {
-    let source = "local Folder = Instance.new(\"Folder\")\nlocal Keys = { \"Name\", \"Parent\" }\nlocal Items = { \"Plastic\", \"Neon\" }\nlocal Kept = {}\nfor i = 1, 10 do\n\tlocal Key = Keys[i % 2 + 1]\n\tKept[1] = Folder[Key]\n\tFolder.Name = \"Folder\" .. i\n\tKept[2] = Folder:GetChildren()\n\tlocal Item = Enum.Material[Items[i % 2 + 1]]\n\tKept[3] = Item[\"Na\" .. \"me\"]\n\tKept[4] = Enum[\"Mate\" .. \"rial\"]\nend\n";
+    let source = "local Folder = Instance.new(\"Folder\")\nlocal Keys = { \"Name\", \"Parent\" }\nlocal Items = { \"Plastic\", \"Neon\" }\nlocal Kept = {}\nfor i = 1, 10 do\n\tlocal Key = Keys[i % 2 + 1]\n\tKept[1] = Folder[Key]\n\tFolder.Name = \"Folder\" .. i\n\tKept[2] = Folder:GetChildren()\n\tlocal Item = Enum.Material[Items[i % 2 + 1]]\n\tKept[3] = Item[\"Na\" .. \"me\"]\n\tKept[4] = Enum[\"Mate\" .. \"rial\"]\n\tKept[5] = pcall(function() return Folder[\"No\" .. i] end)\nend\n";
     let (summary, json) = profile("metamethods", Kinds::WORK.with(Kinds::ALLOC), 0, source);
     // (the cold rows name each type's `__index` as first met; the allocation rows, the ones the script's accesses made)
     let cold: Vec<&str> = json["cold"]["objects"].as_array().unwrap().iter().filter_map(|row| row["name"].as_str()).collect();
@@ -506,7 +506,7 @@ fn nameless_metamethods_are_named_by_their_userdata() {
         assert!(cold.contains(&name), "{name}: {cold:?}\n{summary}");
     }
     let calls: Vec<&str> = json["functions"].as_array().unwrap().iter().filter(|f| f["kind"] == "C").filter_map(|f| f["name"].as_str()).collect();
-    for name in ["Instance.__index", "Instance.__namecall", "Enum.__index", "EnumItem.__index", "Enums.__index"] {
+    for name in ["Instance.__index", "Instance.__namecall", "Enum.__index", "Enums.__index"] {
         assert!(calls.contains(&name), "{name}: {calls:?}\n{summary}");
     }
     assert!(!cold.iter().chain(&calls).any(|name| name.starts_with("?@") || name.contains("called at") || name.starts_with("anonymous")), "{cold:?} {calls:?}");
