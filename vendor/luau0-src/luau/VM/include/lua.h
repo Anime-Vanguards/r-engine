@@ -694,6 +694,9 @@ LUA_API const char* lua_profilecfunction(lua_State* L, int index);
 LUA_API const char* lua_profilename(lua_State* L, int id);
 // a builtin's name by its LBF_* id (math.floor), NULL for none
 LUA_API const char* lua_profilebuiltinname(int id);
+// the metamethod (__index, __newindex, __namecall; by its debug name any other) the C function running at `level` is of its first
+// argument, a userdata, though it has no name of its own; NULL for none. Needs no profile
+LUA_API const char* lua_metamethodname(lua_State* L, int level);
 // told when the interpreter is entered from outside it (entered 1) and left back to it (0), while any profile runs
 LUA_API void lua_setprofilevm(lua_State* L, void (*vm)(void* ud, lua_State* L, int entered), void* ud);
 // the opcode of the instruction L's innermost frame is at (in an interrupt: the one about to run), -1 when that is not a Luau frame
@@ -703,7 +706,8 @@ LUA_API void lua_profilephase(lua_State* L, int phase);
 // what was charged while no instruction ran (between resumptions)
 LUA_API double lua_profileengine(lua_State* L);
 LUA_API void lua_profilefree(lua_State* L);
-// the frames of L, innermost first: function ids as lua_ProfileNode's, and their current lines (-1 for C and native frames)
+// the frames of L, innermost first: function ids as lua_ProfileNode's, and their current lines (-1 for C and native frames); a
+// nameless C function the host called, nothing below it, is left out
 LUA_API int lua_profilestack(lua_State* L, int* functions, int* lines, int max);
 // the instruction L's innermost Luau frame is at (in an interrupt: the one about to run) and its function's id; -1 for none
 // (no Luau frame, or a native one)

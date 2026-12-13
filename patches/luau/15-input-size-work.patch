@@ -17,7 +17,7 @@
 # call reads a 100,000-element table.find or a 1 MB gsub as a short one. Roblox's VM runs on the real clock and needs no counts.
 
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 65229d4..d078099 100644
+index 49361d1..0c5ce06 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
 @@ -417,6 +417,34 @@ LUA_API void lua_coldframe(lua_State* L);
@@ -336,7 +336,7 @@ index a38b9c4..54f2d1e 100644
      if (LUAU_UNLIKELY(!!g->cb.onallocate))
      {
 diff --git a/luau/VM/src/lprofile.cpp b/luau/VM/src/lprofile.cpp
-index a5c88d7..653f153 100644
+index 2dde1b6..9b52fff 100644
 --- a/luau/VM/src/lprofile.cpp
 +++ b/luau/VM/src/lprofile.cpp
 @@ -415,6 +415,8 @@ struct lua_ProfileState
@@ -359,7 +359,7 @@ index a5c88d7..653f153 100644
      double enginework = 0;
      // the frame the last step ran in
      lua_State* lastL = NULL;
-@@ -979,6 +977,18 @@ static lua_ProfileBuiltinSite* fallbacksite(ProfFunction& f, int at, int node, i
+@@ -1027,6 +1025,18 @@ static lua_ProfileBuiltinSite* fallbacksite(ProfFunction& f, int at, int node, i
  // books what the work counters and the host's charges moved since the last booking: the instruction dispatched since
  // (one count in its function's instruction array) and what it did (allocations, calls, the host's charges); while a C
  // function's node is the target, what it did past the instruction's own dispatch is that function's
@@ -378,7 +378,7 @@ index a5c88d7..653f153 100644
  static void book(lua_ProfileState* s, lua_State* L)
  {
      if (!s->pricing)
-@@ -1018,20 +1028,17 @@ static void book(lua_ProfileState* s, lua_State* L)
+@@ -1066,20 +1076,17 @@ static void book(lua_ProfileState* s, lua_State* L)
              last[slot] = now[slot];
          }
      }
@@ -403,7 +403,7 @@ index a5c88d7..653f153 100644
                  fastwork += charge;
              last[slot] = now[slot];
          }
-@@ -2333,7 +2340,12 @@ void luaP_rehash(lua_State* L, LuaTable* t, int oldarray, int oldnodes, int keys
+@@ -2386,7 +2393,12 @@ void luaP_rehash(lua_State* L, LuaTable* t, int oldarray, int oldnodes, int keys
          {
              int nodes = t->node == &luaH_dummynode ? 0 : sizenode(t);
              double bytes = double(std::max(0, t->sizearray - oldarray)) * sizeof(TValue) + double(std::max(0, nodes - oldnodes)) * sizeof(LuaNode);
@@ -417,7 +417,7 @@ index a5c88d7..653f153 100644
          }
      }
      if (!s->rehash)
-@@ -2342,14 +2354,11 @@ void luaP_rehash(lua_State* L, LuaTable* t, int oldarray, int oldnodes, int keys
+@@ -2395,14 +2407,11 @@ void luaP_rehash(lua_State* L, LuaTable* t, int oldarray, int oldnodes, int keys
      s->rehash(s->rehashud, L, t, oldarray, oldnodes, t->sizearray, nodes, keys, luaE_scriptinsn(L) ? 1 : 0);
  }
  

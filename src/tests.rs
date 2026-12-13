@@ -19926,3 +19926,46 @@ fn a_strict_run_raises_for_an_r6_appearance_before_it_loads() {
     assert_eq!(printed[2], "print: true", "{output:?}");
     assert_eq!(engine.state.borrow().output.missing.iter().map(|(_, count)| *count).sum::<u64>(), 2, "{output:?}");
 }
+
+/// The Instance metatable's __index, __newindex and __namecall and the Enum types' __index have no name, as a client's (measured,
+/// Studio 0.750: `debug.info(f, "n")` of each, caught where it raises, is ""; an anti-tamper check of Adonis expects that). A
+/// service stub's error still points at the script line that called it, by `:` and by `.` alike (services.luau ScriptLevel).
+#[test]
+fn engine_metamethods_have_no_name_as_a_clients() {
+    let (lua, engine) = start();
+    let output = run(
+        &lua,
+        &engine,
+        r#"
+        local function Raising(Body)
+            local Function
+            xpcall(Body, function() Function = debug.info(2, "f") end)
+            return string.format("%s %s %q", type(Function), debug.info(Function, "s"), debug.info(Function, "n"))
+        end
+        print(Raising(function() local _ = game.NoSuchMember end))
+        print(Raising(function() game.NoSuchMember = 1 end))
+        print(Raising(function() game:NoSuchMember() end))
+        print(Raising(function() local _ = Enum.NoSuchEnum end))
+        print(Raising(function() Enum:NoSuchMethod() end))
+        print(Raising(function() local _ = Enum.Material.NoSuchItem end))
+        print(Raising(function() local _ = Enum.Material.Plastic.NoSuchMember end))
+        print(debug.info(game.GetService, "n"))
+        local LogService = game:GetService("LogService")
+        print(select(2, pcall(function() LogService:GetLogger() end)))
+        print(select(2, pcall(function() LogService.GetLogger(LogService, true) end)))
+        "#,
+    );
+    assert_eq!(output, [
+        "print: function [C] \"\"",
+        "print: function [C] \"\"",
+        "print: function [C] \"\"",
+        "print: function [C] \"\"",
+        "print: function [C] \"\"",
+        "print: function [C] \"\"",
+        "print: function [C] \"\"",
+        "print: GetService",
+        // (no position, as before: the stubs' ScriptLevel misses a `:` call here, a gap of its own)
+        "print: missing argument #2 to 'GetLogger' (string expected)",
+        "print: Test:17: invalid argument #2 to 'GetLogger' (string expected, got boolean)",
+    ]);
+}

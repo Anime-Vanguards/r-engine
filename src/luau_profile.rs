@@ -643,6 +643,11 @@ fn sample_work(state: *mut mlua::ffi::lua_State) {
     });
 }
 
+unsafe extern "C-unwind" {
+    /// lua.h: the metamethod a nameless C function is of its first argument (an Instance's `__index`, ...), NULL for none
+    fn lua_metamethodname(state: *mut mlua::ffi::lua_State, level: std::ffi::c_int) -> *const std::ffi::c_char;
+}
+
 /// The Luau stack of `state` as one folded line (`phase;outermost;...;innermost @line`). The innermost
 /// frame carries its current line; with `line_under_native` so does the first Luau frame under native ones
 /// (an allocation made inside `table.create` names the line that called it).
@@ -658,11 +663,9 @@ fn folded_stack(state: *mut mlua::ffi::lua_State, phase: &str, line_under_native
             } else {
                 CStr::from_ptr(debug.short_src).to_string_lossy()
             };
-            let name = if debug.name.is_null() {
-                "anonymous".into()
-            } else {
-                CStr::from_ptr(debug.name).to_string_lossy()
-            };
+            // (an Instance's and an Enum's metamethods have no name, as a client's: named by what they are of the userdata)
+            let name = if debug.name.is_null() || *debug.name == 0 { lua_metamethodname(state, level) } else { debug.name };
+            let name = if name.is_null() { "anonymous".into() } else { CStr::from_ptr(name).to_string_lossy() };
             if level == 0 || (line_under_native && !lined && source != "[C]") {
                 frames.push(format!("{name} {source}:{} @{}", debug.linedefined, debug.currentline));
             } else {

@@ -466,7 +466,9 @@ fn register_enums(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     }))?)?;
     engine.lua.borrow_mut().enum_item_is_a = Some(is_a.clone());
     let e = engine.clone();
-    let item_index = wrapped(lua, engine, "__index", move |lua, args| {
+    // (an Enum's, an EnumItem's and the Enum global's __index have no name, as a client's: `debug.info(f, "n")` is "", measured in
+    // Studio 0.750)
+    let item_index = wrapped(lua, engine, "", move |lua, args| {
         let args = Args::new(args);
         let Some(item) = enum_item_of(args.get(0)) else { return raise("invalid EnumItem") };
         let info = e.reflection.enum_item_info(item);
@@ -547,7 +549,7 @@ fn register_enums(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     )?;
     engine.lua.borrow_mut().enum_members = Some(members.clone());
     let e = engine.clone();
-    let enum_index = wrapped(lua, engine, "__index", move |lua, args| {
+    let enum_index = wrapped(lua, engine, "", move |lua, args| {
         let args = Args::new(args);
         let LuaValue::UserData(ud) = args.get(0) else { return raise("invalid Enum") };
         let id = ud.borrow::<LEnum>()?.0;
@@ -584,7 +586,7 @@ fn register_enums(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         Ok(table)
     })?)?;
     let e = engine.clone();
-    let global_index = wrapped(lua, engine, "__index", move |lua, args| {
+    let global_index = wrapped(lua, engine, "", move |lua, args| {
         let args = Args::new(args);
         if let LuaValue::String(key) = args.get(1) {
             if &*key.as_bytes() == b"GetEnums" {

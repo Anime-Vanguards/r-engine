@@ -17,7 +17,7 @@
 # script's run left waiting when the script stops, as a client does.
 
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 9233889..8e247d8 100644
+index 6a35c30..1cb379f 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
 @@ -283,6 +283,12 @@ LUA_API int lua_status(lua_State* L);

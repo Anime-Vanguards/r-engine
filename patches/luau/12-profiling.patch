@@ -35,10 +35,10 @@
 # per-instruction cost.
 
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 6024f78..5c92bb3 100644
+index 6024f78..b33d798 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
-@@ -410,6 +410,198 @@ LUA_API void lua_setgcclock(lua_State* L, double (*clock)(void* ud), void* ud);
+@@ -410,6 +410,202 @@ LUA_API void lua_setgcclock(lua_State* L, double (*clock)(void* ud), void* ud);
  // weak keys).
  LUA_API void lua_settypeofnames(lua_State* L, int idx, const char* vectorname);
  
@@ -165,6 +165,9 @@ index 6024f78..5c92bb3 100644
 +LUA_API const char* lua_profilename(lua_State* L, int id);
 +// a builtin's name by its LBF_* id (math.floor), NULL for none
 +LUA_API const char* lua_profilebuiltinname(int id);
++// the metamethod (__index, __newindex, __namecall; by its debug name any other) the C function running at `level` is of its first
++// argument, a userdata, though it has no name of its own; NULL for none. Needs no profile
++LUA_API const char* lua_metamethodname(lua_State* L, int level);
 +// told when the interpreter is entered from outside it (entered 1) and left back to it (0), while any profile runs
 +LUA_API void lua_setprofilevm(lua_State* L, void (*vm)(void* ud, lua_State* L, int entered), void* ud);
 +// the opcode of the instruction L's innermost frame is at (in an interrupt: the one about to run), -1 when that is not a Luau frame
@@ -174,7 +177,8 @@ index 6024f78..5c92bb3 100644
 +// what was charged while no instruction ran (between resumptions)
 +LUA_API double lua_profileengine(lua_State* L);
 +LUA_API void lua_profilefree(lua_State* L);
-+// the frames of L, innermost first: function ids as lua_ProfileNode's, and their current lines (-1 for C and native frames)
++// the frames of L, innermost first: function ids as lua_ProfileNode's, and their current lines (-1 for C and native frames); a
++// nameless C function the host called, nothing below it, is left out
 +LUA_API int lua_profilestack(lua_State* L, int* functions, int* lines, int max);
 +// the instruction L's innermost Luau frame is at (in an interrupt: the one about to run) and its function's id; -1 for none
 +// (no Luau frame, or a native one)
@@ -461,10 +465,10 @@ index bf69fa1..c03ea8a 100644
      return result;
 diff --git a/luau/VM/src/lprofile.cpp b/luau/VM/src/lprofile.cpp
 new file mode 100644
-index 0000000..a5c88d7
+index 0000000..2dde1b6
 --- /dev/null
 +++ b/luau/VM/src/lprofile.cpp
-@@ -0,0 +1,2824 @@
+@@ -0,0 +1,2877 @@
 +// This file is part of the Luau programming language and is licensed under MIT License; see LICENSE.txt for details
 +// A host's profile of the interpreter (lua.h "profiling"; the engine's patches/luau/12-profiling.patch). While a profile steps, every thread of its
 +// VM runs luau_execute's single-step variant, whose dispatch calls luaP_step before each instruction:
@@ -1282,7 +1286,7 @@ index 0000000..a5c88d7
 +
 +// a C function's name: where the globals hold it (the caller's environment `env` read first, when known), else the method a
 +// NAMECALL looked up (`method`, a name id, -1 for none), else its own debug name, else `?@<chunk>:<line>`, the call site that
-+// reached it (`caller` and `callpc`, when a Luau function called it), so unnamed functions read apart
++// reached it (`caller` and `callpc`, when a Luau function called it), so unnamed functions (an empty name is none) read apart
 +static int cnameof(lua_ProfileState* s, Closure* cl, int method, LuaTable* env, Proto* caller = NULL, int callpc = 0)
 +{
 +    if (env)
@@ -1294,25 +1298,68 @@ index 0000000..a5c88d7
 +        return library->second.second;
 +    if (method >= 0)
 +        return method;
-+    if (cl->c.debugname)
++    if (cl->c.debugname && cl->c.debugname->len > 0)
 +        return nameid(s, cl->c.debugname);
 +    if (caller && caller->source)
 +        return nameid(s, std::string("?@") + getstr(caller->source) + ":" + std::to_string(luaG_getline(caller, callpc)));
 +    return nameid(s, std::string("?"));
 +}
 +
++// the userdata a C function's frame holds as its first argument, NULL for none
++static const TValue* selfof(const Closure* cl, const CallInfo* ci)
++{
++    if (!cl->isC || ci->func + 1 >= ci->top)
++        return NULL;
++    const TValue* self = ci->func + 1;
++    // (an engine function's trampoline calls its body with the body put below the arguments: the userdata is the next slot)
++    if (ttisfunction(self) && cl->nupvalues > 0 && ttisfunction(&cl->c.upvals[0]) && clvalue(self) == clvalue(&cl->c.upvals[0]) && self + 1 < ci->top)
++        self++;
++    return ttisuserdata(self) ? self : NULL;
++}
++
++// the metamethod of its first argument, a userdata, that the C function `cl` a frame holds is, NULL for none: by its debug name
++// (__index, __newindex, ...), else, for one with no name, as debug.info reads those of a client's types, by the userdata's
++// metatable holding that very function. Reads only, so an allocation callback can ask
++static const TString* metamethodof(global_State* g, Closure* cl, const CallInfo* ci)
++{
++    const TValue* self = selfof(cl, ci);
++    if (!self)
++        return NULL;
++    if (cl->c.debugname && cl->c.debugname->len > 0)
++        return strncmp(getstr(cl->c.debugname), "__", 2) == 0 ? cl->c.debugname : NULL;
++    LuaTable* metatable = uvalue(self)->metatable;
++    if (!metatable)
++        return NULL;
++    for (TMS event : {TM_INDEX, TM_NEWINDEX, TM_NAMECALL})
++    {
++        const TValue* held = luaH_getstr(metatable, g->tmname[event]);
++        if (ttisfunction(held) && clvalue(held) == cl)
++            return g->tmname[event];
++    }
++    return NULL;
++}
++
++const char* lua_metamethodname(lua_State* L, int level)
++{
++    if (level < 0 || level >= int(L->ci - L->base_ci))
++        return NULL;
++    const CallInfo* ci = L->ci - level;
++    const TString* name = ttisfunction(ci->func) ? metamethodof(L->global, clvalue(ci->func), ci) : NULL;
++    return name ? getstr(name) : NULL;
++}
++
 +// a C function a frame holds, named with the environment of the Luau function below it (its caller's globals), when there is one;
-+// a metamethod of a userdata (its debug name __index, __newindex, ...; the userdata its first argument) by its type too
++// a metamethod of a userdata ([metamethodof]) by its type too
 +static int cfunctionof(lua_ProfileState* s, Closure* cl, CallInfo* ci, CallInfo* base)
 +{
 +    LuaTable* env = NULL;
 +    if (ci && ci > base && ttisfunction((ci - 1)->func) && !clvalue((ci - 1)->func)->isC)
 +        env = clvalue((ci - 1)->func)->env;
 +    int method = -1;
-+    if (ci && cl->c.debugname && strncmp(getstr(cl->c.debugname), "__", 2) == 0 && ci->func + 1 < ci->top && ttisuserdata(ci->func + 1))
++    if (const TString* metamethod = ci ? metamethodof(s->g, cl, ci) : NULL)
 +    {
-+        const TString* type = luaT_objtypenamestr(s->g->mainthread, ci->func + 1);
-+        method = nameid(s, std::string(getstr(type), type->len) + "." + getstr(cl->c.debugname));
++        const TString* type = luaT_objtypenamestr(s->g->mainthread, selfof(cl, ci));
++        method = nameid(s, std::string(getstr(type), type->len) + "." + getstr(metamethod));
 +    }
 +    // (the Luau function below it called it: its call site names an unnamed one)
 +    Proto* caller = NULL;
@@ -1322,7 +1369,12 @@ index 0000000..a5c88d7
 +        caller = clvalue((ci - 1)->func)->l.p;
 +        callpc = pcRel((ci - 1)->savedpc, caller);
 +    }
-+    return cfunctionid(s, cl->c.f, cnameof(s, cl, method, env, caller, callpc));
++    int name = cnameof(s, cl, method, env, caller, callpc);
++    // (one nothing names that a C function called, so no call site names it either: the body an engine function's trampoline
++    // runs, the fallback an Instance's metamethod calls; it does that function's work, and is booked as it)
++    if (!caller && ci && ci > base && ttisfunction((ci - 1)->func) && clvalue((ci - 1)->func)->isC && s->names[name] == "?")
++        return cfunctionof(s, clvalue((ci - 1)->func), ci - 1, base);
++    return cfunctionid(s, cl->c.f, name);
 +}
 +
 +// "<type>:<method>" for a NAMECALL on a value of type `type`
@@ -2630,7 +2682,12 @@ index 0000000..a5c88d7
 +        Closure* cl = clvalue(ci->func);
 +        if (cl->isC)
 +        {
-+            functions[n] = -2 - cfunctionof(s, cl, ci, L->base_ci);
++            int function = cfunctionof(s, cl, ci, L->base_ci);
++            // (one nothing names that the host itself called, nothing below it, as mlua runs the host's own Rust: the engine's,
++            // where the stack ends)
++            if (ci - 1 == L->base_ci && s->names[s->cfunctions[function].name] == "?")
++                continue;
++            functions[n] = -2 - function;
 +            lines[n] = -1;
 +        }
 +        else
