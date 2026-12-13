@@ -13,7 +13,6 @@
 //! social mocks) are Luau (lua/services.luau). The UI Labs package is the Luau
 //! runtime's own file (runtime/engine/packages/ui-labs.luau, mounted by project.rs).
 
-pub(crate) mod accessories;
 pub mod audio;
 pub mod clock;
 pub mod encoding;
@@ -247,8 +246,6 @@ pub struct CollectionState {
     pub(crate) departures: players::Departures,
     /// Tools equipped and their grips (tools.rs)
     pub(crate) tools: tools::Tools,
-    /// Accessories joined to their characters (accessories.rs)
-    pub(crate) accessories: accessories::Accessories,
     /// CollectionService's class and its TagAdded and TagRemoved events ([`tag_event`])
     service_events: Option<(ClassId, NameId, NameId)>,
     /// Cached RunService lookup keyed by DataModel `child_version` (avoids scanning DataModel children 8x/frame)
@@ -1360,7 +1357,6 @@ fn install_players(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflection: &
             let server = options.server();
             players::install(&mut engine.state.borrow_mut(), reflection, server);
             tools::install(&mut engine.state.borrow_mut(), reflection, server);
-            accessories::install(&mut engine.state.borrow_mut(), reflection, server);
             let mut hooks = engine.hooks.borrow_mut();
             // Joining player setup (containers, team auto-assignment + Team.PlayerAdded, Players.PlayerAdded) runs before
             // Players.ChildAdded (measured in Studio 0.747, tools/parity/probes/loopback/team_join.luau).

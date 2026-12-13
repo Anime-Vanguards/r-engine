@@ -459,8 +459,8 @@ end)
 -- Humanoid's state machine lives in world/humanoid.rs. The avatar builder owns its attachment geometry.
 local RebuildRig = if R.HumanoidPhysics then function(Self) R.Rigs().RebuildStandingHeight(Self) end else nil
 
-for _, Name in { "ApplyDescription", "ApplyDescriptionAsync", "ApplyDescriptionReset", "ApplyDescriptionResetAsync", "BuildRigFromAttachments" } do -- (a description's scales and colours: rigs.luau ApplyDescription)
-	Method("Humanoid", Name, if Name ~= "BuildRigFromAttachments" then function(Self, Description) R.Rigs().ApplyDescription(Self, Description, Name) end else RebuildRig or function() Missing("Humanoid", Name) end)
+for _, Name in { "ApplyDescription", "ApplyDescriptionAsync", "ApplyDescriptionReset", "BuildRigFromAttachments" } do
+	Method("Humanoid", Name, (Name == "BuildRigFromAttachments" and RebuildRig) or function() Missing("Humanoid", Name) end)
 end
 Method("Humanoid", "GetAccessories", function(Self)
 	local Result = {}
@@ -471,8 +471,8 @@ Method("Humanoid", "GetAccessories", function(Self)
 	end
 	return Result
 end)
-Method("Humanoid", "GetAppliedDescription", function(Self)
-	return R.Rigs().AppliedDescription(Self) -- (rigs.luau; Humanoid:AddAccessory is at this file's end: it moves no line)
+Method("Humanoid", "GetAppliedDescription", function()
+	Missing("Humanoid", "GetAppliedDescription") return Create("HumanoidDescription")
 end)
 
 -- Path2D: its control points, their errors and the curve queries are the engine's (path2d.rs), where a host's
@@ -3459,23 +3459,6 @@ end)
 Method("TestService", "Check", function(_, Condition, Message, Source, Line)
 	if not TestServiceHolds(Condition) then
 		TestServiceLine("error", Message, Source, Line)
-	end
-end)
-
--- Humanoid:AddAccessory (measured, a 0.747 server and playing client alike, two takes of each:
--- tools/parity/probes/humanoid_accessories.luau, humanoid_accessory_welds.luau): anything but an Accoutrement (Accessory, Hat), nil
--- too, raises "AddAccessory should be passed a valid Accessory object." The accessory is put into the Humanoid's parent when that is a
--- Model and the accessory is not already in a model or folder holding a Humanoid (one out of the DataModel, in a Folder, in
--- ReplicatedStorage moves; one in another character, or in this one, stays); a loose Humanoid, or one in a Folder, moves nothing.
--- Joining it to the character is the move's (services/accessories.rs).
-Method("Humanoid", "AddAccessory", function(Self, Accessory)
-	if typeof(Accessory) ~= "Instance" or not Accessory:IsA("Accoutrement") then
-		error("AddAccessory should be passed a valid Accessory object.", 0)
-	end
-	local Character = Self.Parent
-	local Holder = Accessory.Parent
-	if Character and Character:IsA("Model") and not (Holder and Holder:FindFirstChildOfClass("Humanoid")) then
-		Accessory.Parent = Character
 	end
 end)
 

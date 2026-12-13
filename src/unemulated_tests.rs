@@ -337,7 +337,7 @@ fn stubs_that_do_nothing_report_themselves() {
         r#"return function(Context)
 	local Humanoid = Instance.new("Humanoid")
 	Humanoid:Move(Vector3.zero)
-	Humanoid:BuildRigFromAttachments()
+	Humanoid:ApplyDescription(Instance.new("HumanoidDescription"))
 	local StarterGui = game:GetService("StarterGui")
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, false)
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false)
@@ -352,7 +352,7 @@ end
     assert_eq!(
         summary["unemulated"],
         json!([
-            { "member": "Humanoid.BuildRigFromAttachments", "count": 1, "first": at(4) },
+            { "member": "Humanoid.ApplyDescription", "count": 1, "first": at(4) },
             { "member": "MarketplaceService.PromptProductPurchase", "count": 1, "first": at(9) },
             { "member": "Stats.GetTotalMemoryUsageMb", "count": 1, "first": at(8) },
         ])
@@ -578,7 +578,7 @@ fn an_unemulated_method_refuses_the_arguments_a_client_refuses() {
 	Refused("Unable to cast value to Object", Humanoid.AddAccessory, Humanoid, 5)
 	Refused("Expected ':' not '.' calling member function AddAccessory", Humanoid.AddAccessory, workspace, 5)
 	Refused("Expected ':' not '.' calling member function AddAccessory", Humanoid.AddAccessory)
-	local Badges, Ads = game:GetService("BadgeService"), game:GetService("AdService")
+	local Badges = game:GetService("BadgeService")
 	Refused("Argument 2 missing or nil", Badges.AwardBadgeAsync, Badges)
 	Refused("Argument 1 missing or nil", Badges.AwardBadgeAsync, Badges, nil, 1)
 	Refused("Unable to cast Array to User", Badges.AwardBadgeAsync, Badges, {}, 1)
@@ -591,8 +591,8 @@ fn an_unemulated_method_refuses_the_arguments_a_client_refuses() {
 	assert(not Ok and Message == "Unable to cast value to Object", Message)
 	assert(#game:GetService("LogService"):GetLogHistory() == 0)
 	-- what a client runs
-	Ads:UnregisterAdOpportunity(nil)
-	Ads.UnregisterAdOpportunity(Ads, Instance.new("Folder"))
+	Humanoid:AddAccessory(nil)
+	Humanoid.AddAccessory(Humanoid, Instance.new("Folder"))
 	Badges:IsLegal("1")
 	Badges:IsLegal(1.5, {})
 	game:GetService("AnalyticsService"):FireCustomEvent(nil, 5)
@@ -603,7 +603,7 @@ end
     );
     assert_eq!(summary["status"], "ok", "{summary}");
     let missing: Vec<String> = missing_lines(&summary).into_iter().map(|line| line.split(" is").next().unwrap().to_string()).collect();
-    assert_eq!(missing, ["AdService.UnregisterAdOpportunity", "BadgeService.IsLegal", "AnalyticsService.FireCustomEvent", "Humanoid.AddCustomStatus"]);
+    assert_eq!(missing, ["Humanoid.AddAccessory", "BadgeService.IsLegal", "AnalyticsService.FireCustomEvent", "Humanoid.AddCustomStatus"]);
     assert_eq!(summary["unemulated"][0]["count"], 2, "{summary}");
     assert_eq!(summary["unemulated"][1]["count"], 2);
     assert_eq!(other_lines(&summary), ["warn: argument #1 expects a string, but table was passed"]);

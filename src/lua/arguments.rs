@@ -53,7 +53,7 @@ pub(crate) const CHECKED_STAND_INS: &[(&str, &str)] = &[
     ("Chat", "FilterStringAsync"), ("Chat", "FilterStringForBroadcast"), ("Chat", "FilterStringForPlayerAsync"),
     ("GroupService", "GetGroupInfoAsync"), ("GroupService", "GetGroupsAsync"), ("GroupService", "GetRolesInGroupAsync"),
     ("GuiService", "AddSelectionParent"), ("GuiService", "Select"), ("GuiService", "SetEmotesMenuOpen"),
-    ("Humanoid", "EquipTool"),
+    ("Humanoid", "ApplyDescription"), ("Humanoid", "ApplyDescriptionAsync"), ("Humanoid", "ApplyDescriptionReset"), ("Humanoid", "EquipTool"),
     ("InsertService", "LoadAsset"), ("InsertService", "LoadAssetVersion"),
     ("MarketplaceService", "GetProductInfo"), ("MarketplaceService", "GetProductInfoAsync"), ("MarketplaceService", "PlayerOwnsAsset"),
     ("MarketplaceService", "PlayerOwnsBundle"), ("MarketplaceService", "PromptBundlePurchase"), ("MarketplaceService", "PromptGamePassPurchase"),
@@ -112,12 +112,6 @@ pub(crate) const CHECKED_EMULATED: &[(&str, &str)] = &[
     ("HttpService", "GenerateGUID"),
     // (GetSecret's checks measured on a live server, 0.750.0.7502040: nil, and a table cast after its warning)
     ("HttpService", "GetSecret"),
-    // (tools/parity/probes/humanoid_accessories.luau, humanoid_descriptions.luau)
-    ("Humanoid", "AddAccessory"),
-    ("Humanoid", "ApplyDescription"),
-    ("Humanoid", "ApplyDescriptionAsync"),
-    ("Humanoid", "ApplyDescriptionReset"),
-    ("Humanoid", "ApplyDescriptionResetAsync"),
     ("Humanoid", "LoadAnimation"), ("Humanoid", "Move"),
     ("InsertService", "CreateMeshPartAsync"),
     ("Lighting", "SetMinutesAfterMidnight"),
