@@ -38,7 +38,7 @@ pub(super) struct Batch {
     rig_ticks: usize,
     stats: Option<Coverage>,
     results: Vec<Runner>,
-    regions: Vec<Bounds>,
+    regions: Vec<(Bounds, Option<Filter>)>,
     stepping: Vec<bool>,
     #[cfg(test)]
     pub frames: usize,
@@ -238,6 +238,31 @@ struct Step<'a> {
     turned: bool,
 }
 
+/// What a body can meet: one of its collidable pieces, where all of them are in one collision group, and its floor sensor (none
+/// for a body that is not a rig).
+#[derive(Clone, Copy)]
+struct Filter { piece: usize, sensor: Option<floor::Sensor> }
+
+impl Filter {
+    /// None, which meets everything: the pieces differ, or `R_ENGINE_WALK_GROUPS=0`.
+    fn of(b: &Bodies, i: BodyId, sensor: Option<floor::Sensor>) -> Option<Self> {
+        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        if !crate::env_track::cached(crate::env_track::Key::R_ENGINE_WALK_GROUPS, &ON, |v| v != Some("0")) { return None; }
+        let mut pieces = b.meta[i].shapes.clone().filter(|&s| b.shapes[s].collidable);
+        let piece = pieces.next()?;
+        let kind = |s: usize| (b.shapes[s].group, b.shapes[s].mask);
+        pieces.all(|s| kind(s) == kind(piece)).then_some(Self { piece, sensor })
+    }
+
+    /// Two bodies that can pass through each other, neither of which the other's sensor can find.
+    fn apart(b: &Bodies, first: Option<Self>, second: Option<Self>) -> bool {
+        let (Some(x), Some(y)) = (first, second) else { return false };
+        let (p, q) = (&b.shapes[x.piece], &b.shapes[y.piece]);
+        let finds = |sensor: Option<floor::Sensor>, piece| sensor.is_some_and(|s| s.allows(piece));
+        !p.allows(q) && !finds(x.sensor, q) && !finds(y.sensor, p)
+    }
+}
+
 struct Runner {
     index: usize,
     motion: Walk,
@@ -253,6 +278,7 @@ struct Runner {
     desired: Vec3,
     acceleration: f32,
     region: Bounds,
+    filter: Option<Filter>,
 }
 
 impl Runner {
@@ -384,7 +410,7 @@ impl Step<'_> {
             relative: r.relative, support: r.support_speed?, offset: r.floor_offset };
         let region = Bounds { lo: Vec3::splat(f32::INFINITY), hi: Vec3::splat(f32::NEG_INFINITY) };
         Some(Runner { index: index_in_rigs, motion: w, drive: d, root, hull, origin, half, platform,
-            reach, radius, heading, desired, acceleration, region })
+            reach, radius, heading, desired, acceleration, region, filter: Filter::of(b, i, Some(r.sensor)) })
     }
 
     // Both scalar and packed rotations take their targets here. Support, traction,
@@ -682,13 +708,13 @@ pub(in crate::world::physics) fn advance(scene: &mut Physics, state: &State, fra
         for r in rigs.iter().filter(|r| !asleep(r) && r.drive.walk.scaled() == Vec3::ZERO) {
             let Some(region) = step.vertical_region(r, first) else { return false };
             if !scene.broad.isolated(region, platform) { return false; }
-            batch.regions.push(region);
+            batch.regions.push((region, None));
         }
     }
     if !step.predict::<false>(&mut batch.results, rigs, batch.packed, &mut []) { return false; }
     for runner in &batch.results {
         if !runner.clear(&scene.broad) || listening && runner.touches(b) { return false; }
-        batch.regions.push(runner.region);
+        batch.regions.push((runner.region, runner.filter));
     }
     if mixed {
         // Only independent LinearVelocity drives may accompany the rigs.
@@ -704,10 +730,10 @@ pub(in crate::world::physics) fn advance(scene: &mut Physics, state: &State, fra
         for &i in &b.awake {
             if batch.stepping[i] { continue; }
             let Some(region) = finished_drive(b, i, frame, batch.turned) else { return false };
-            batch.regions.push(region);
+            batch.regions.push((region, None));
         }
     }
-    if !Bounds::disjoint(&mut batch.regions) { return false; }
+    if !Bounds::disjoint(&mut batch.regions, |&x, &y| Filter::apart(b, x, y)) { return false; }
     batch.full_ticks += batch.results.len() * (frame.schedule.count - frame.schedule.slice);
     if let Some(stats) = &mut batch.stats {
         if mixed { stats.tails += batch.results.len(); } else { stats.whole += batch.results.len(); }

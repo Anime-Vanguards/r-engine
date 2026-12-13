@@ -1,7 +1,7 @@
 //! Independent walking columns beside ordinary moving parts. Predict once,
 //! but never rely on a loose part's velocity surviving a contact. Recheck
 //! before each emission and every broadphase pass, including wake retries.
-use super::{Bodies, BodyId, Bounds, Controllers, Frame, H, Physics, Pose, Runner, State, Step, Walk, motion};
+use super::{Bodies, BodyId, Bounds, Controllers, Filter, Frame, H, Physics, Pose, Runner, State, Step, Walk, motion};
 use glam::Vec3;
 
 #[cfg(test)]
@@ -22,7 +22,7 @@ pub(in crate::world::physics::humanoid) struct Mixed {
     regions: Vec<Region>,
     blocked: Vec<bool>,
     obstacles: Vec<BodyId>,
-    sensors: Vec<Option<(usize, f32)>>,
+    sensors: Vec<Option<(usize, f32, super::floor::Sensor)>>,
     #[cfg(test)]
     screened: usize,
     #[cfg(test)]
@@ -39,6 +39,7 @@ pub(in crate::world::physics::humanoid) struct Mixed {
 struct Region {
     index: usize,
     bounds: Bounds,
+    filter: Option<Filter>,
 }
 
 impl Mixed {
@@ -93,18 +94,18 @@ impl Mixed {
         self.obstacles.clear();
     }
 
-    fn separate(&mut self, results: &[Runner]) {
+    fn separate(&mut self, shapes: &Bodies, results: &[Runner]) {
         self.blocked.clear();
         self.blocked.resize(results.len(), false);
         for (index, r) in results.iter().enumerate() {
-            self.regions.push(Region { index, bounds: r.region });
+            self.regions.push(Region { index, bounds: r.region, filter: r.filter });
             self.floors[r.motion.body] = Some(r.motion.floor);
         }
         self.regions.sort_unstable_by(|a, b| a.bounds.lo.x.total_cmp(&b.bounds.lo.x));
         for (i, a) in self.regions.iter().enumerate() {
             for b in &self.regions[i + 1..] {
                 if b.bounds.lo.x > a.bounds.hi.x { break; }
-                if a.bounds.lo.z <= b.bounds.hi.z && b.bounds.lo.z <= a.bounds.hi.z {
+                if a.bounds.lo.z <= b.bounds.hi.z && b.bounds.lo.z <= a.bounds.hi.z && !Filter::apart(shapes, a.filter, b.filter) {
                     self.blocked[a.index] = true;
                     self.blocked[b.index] = true;
                 }
@@ -136,7 +137,7 @@ impl Mixed {
         bounds.lo += moved.min(Vec3::ZERO) - pad;
         bounds.hi += moved.max(Vec3::ZERO) + pad;
         if !moved.is_finite() || !bounds.lo.is_finite() || !bounds.hi.is_finite() { return None; }
-        if let Some((part, radius)) = self.sensors[i] {
+        if let Some((part, radius, _)) = self.sensors[i] {
             let p = pose.compose(b.part_pose[part]).pos;
             bounds = bounds.join(Bounds { lo: p - Vec3::splat(radius), hi: p + Vec3::splat(radius) });
         }
@@ -149,10 +150,11 @@ impl Mixed {
                 self.blocked.fill(true);
                 return;
             };
+            let filter = Filter::of(b, i, self.sensors[i].map(|(_, _, sensor)| sensor));
             for r in &self.regions {
                 let a = r.bounds;
                 if a.lo.x > other.hi.x { break; }
-                if a.hi.x >= other.lo.x && a.lo.z <= other.hi.z && a.hi.z >= other.lo.z {
+                if a.hi.x >= other.lo.x && a.lo.z <= other.hi.z && a.hi.z >= other.lo.z && !Filter::apart(b, filter, r.filter) {
                     self.blocked[r.index] = true;
                 }
             }
@@ -188,12 +190,12 @@ pub(in crate::world::physics) fn start(scene: &mut Physics, state: &State, frame
         let Some((_, i, part)) = b.slot(r.drive.root) else { return };
         if activity.only_rider(i) != Some(r.id) { return; }
         let radius = super::sensor_radius(&r.drive);
-        mixed.sensors[i] = Some((part, radius));
+        mixed.sensors[i] = Some((part, radius, r.sensor));
         if start == 0 {
             let pose = Pose { pos: b.pos[i], rot: b.rot_mat[i] };
             let p = pose.compose(b.part_pose[part]).pos;
             let bounds = Bounds { lo: p - Vec3::splat(radius), hi: p + Vec3::splat(radius) };
-            mixed.regions.push(Region { index, bounds });
+            mixed.regions.push(Region { index, bounds, filter: None });
         }
     }
     if start == 0 {
@@ -212,7 +214,7 @@ pub(in crate::world::physics) fn start(scene: &mut Physics, state: &State, frame
     if !step.predict::<true>(&mut batch.results, rigs, batch.packed, &mut mixed.poses) { return; }
     batch.results.retain(|r| r.clear(&scene.broad));
     if batch.results.is_empty() { return; }
-    mixed.separate(&batch.results);
+    mixed.separate(b, &batch.results);
     for (i, m) in b.meta.iter().enumerate() {
         if !m.valid || m.anchored || mixed.floors[i].is_some() { continue; }
         if m.held || m.invalid_rotation || m.visual_parts != 0 || m.board.is_some() { return; }

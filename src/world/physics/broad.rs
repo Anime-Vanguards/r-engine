@@ -6,12 +6,13 @@ use super::{body::{Bodies, BodyId, Collider, FloorGeometry}, collide::Pose, even
 pub(super) struct Bounds { pub lo: Vec3, pub hi: Vec3 }
 
 impl Bounds {
-    pub fn disjoint(regions: &mut [Self]) -> bool {
-        regions.sort_unstable_by(|a, b| a.lo.x.total_cmp(&b.lo.x));
-        for (i, &a) in regions.iter().enumerate() {
-            for &b in &regions[i + 1..] {
+    /// Whether no two regions overlap, but for the pairs that `apart` says cannot meet.
+    pub fn disjoint<T>(regions: &mut [(Self, T)], apart: impl Fn(&T, &T) -> bool) -> bool {
+        regions.sort_unstable_by(|(a, _), (b, _)| a.lo.x.total_cmp(&b.lo.x));
+        for (i, (a, first)) in regions.iter().enumerate() {
+            for (b, second) in &regions[i + 1..] {
                 if b.lo.x > a.hi.x { break; }
-                if a.overlaps(b) { return false; }
+                if a.overlaps(*b) && !apart(first, second) { return false; }
             }
         }
         true

@@ -1833,6 +1833,51 @@ fn walking_batch_holds_each_walker_beside_a_ball_a_hinge_a_listener_and_a_jumper
 }
 
 #[test]
+fn walking_batch_lets_rigs_of_a_group_that_passes_through_itself_walk_close() {
+    // 2.5 studs apart: near enough for the sensors, and one rig turns into the others. The second crowd collides with itself.
+    for collide in [false, true] {
+        let runs = [0, 1].map(|_| walking_scene(RunContext::Server));
+        for (i, (engine, lua)) in runs.iter().enumerate() {
+            engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
+            run(lua, engine, &format!(r#"{RIG}
+                floor.Size = Vector3.new(1024, 1, 1024)
+                local groups = game:GetService("PhysicsService")
+                groups:RegisterCollisionGroup("Crowd")
+                groups:CollisionGroupSetCollidable("Crowd", "Crowd", {collide})
+                local rigs = {{model}}
+                for i = 1, 8 do
+                    local copy = model:Clone()
+                    copy:PivotTo(CFrame.new((i % 3) * 2.5, 3.05, math.floor(i / 3) * 2.5))
+                    copy.Parent = workspace
+                    table.insert(rigs, copy)
+                end
+                for _, rig in rigs do
+                    for _, p in rig:GetDescendants() do if p:IsA("BasePart") then p.CollisionGroup = "Crowd" end end
+                    rig.Humanoid:Move(Vector3.xAxis)
+                end
+                local f = 0
+                game:GetService("RunService").PreSimulation:Connect(function()
+                    f += 1
+                    if f == 50 then rigs[1].Humanoid:Move(Vector3.zAxis) end
+                end)
+            "#));
+        }
+        for frame in 1..=110 {
+            for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
+            let states = runs.each_ref().map(|(engine, _)| engine.state.borrow());
+            let [ordinary, near] = states.each_ref().map(|s| &s.physics.as_ref().unwrap().bodies);
+            for i in 0..ordinary.pos.len() {
+                use super::steady::BodyState;
+                assert_eq!(BodyState::read(ordinary, i).bits(), BodyState::read(near, i).bits(), "collide {collide}, frame {frame}, body {i}");
+            }
+        }
+        let frames = runs.each_ref().map(|(engine, _)| engine.state.borrow().humanoids.control.as_ref().unwrap().borrow().walkers.frames);
+        assert_eq!(frames[0], 0);
+        assert!(if collide { frames[1] == 0 } else { frames[1] > 90 }, "collide {collide}: {} whole frames", frames[1]);
+    }
+}
+
+#[test]
 fn walking_batch_keeps_coarse_movers_separate_and_publishes_before_queries() {
     let runs = [walking_scene(RunContext::Server), walking_scene(RunContext::Server)];
     for (i, (engine, lua)) in runs.iter().enumerate() {
