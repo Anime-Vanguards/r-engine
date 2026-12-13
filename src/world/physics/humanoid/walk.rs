@@ -263,6 +263,12 @@ impl Runner {
             && broad.isolated(self.region, self.platform)
     }
 
+    /// Whether a part of this rider or its floor listens for touches or can be touched by a listener: the only pairs that could
+    /// touch while its region holds nothing else.
+    fn touches(&self, b: &Bodies) -> bool {
+        b.shapes[b.meta[self.motion.body].shapes.clone()].iter().any(|piece| piece.interested) || b.shapes[self.platform].interested
+    }
+
     #[inline]
     fn support(&self, p: Vec3) -> Option<(Vec3, f32)> {
         let local = p - self.origin;
@@ -634,8 +640,7 @@ pub(in crate::world::physics) fn advance(scene: &mut Physics, state: &State, fra
     let Some(handle) = &state.humanoids.control else { return false };
     let mixed = frame.schedule.slice != 0;
     if frame.air.is_some() || scene.bodies.next_generation || !scene.bodies.drive_samples.is_empty()
-        || !scene.broad.pairs.is_empty() || !scene.broad.held.is_empty() || !scene.broad.touch_pairs.is_empty()
-        || scene.events.touch_groups(state, frame.workspace).is_some() { return false; }
+        || !scene.broad.pairs.is_empty() || !scene.broad.held.is_empty() || !scene.broad.touch_pairs.is_empty() { return false; }
     if mixed {
         if frame.schedule.count <= frame.schedule.slice || scene.sources.active_count() != 2
             || !scene.sources.invalid_rotations.get_mut().is_empty() { return false; }
@@ -643,6 +648,9 @@ pub(in crate::world::physics) fn advance(scene: &mut Physics, state: &State, fra
     let mut controls = handle.borrow_mut();
     let Controllers { rigs, steady, activity, translation, walkers: batch, .. } = &mut *controls;
     let b = &mut scene.bodies;
+    // A listener's touches stay with the ordinary step: so does a crowd with a rider whose parts or floor could touch.
+    let listening = scene.events.listening();
+    if listening && !batch.mixed.each { return false; }
     if batch.pending || rigs.is_empty() || !batch.enabled || steady.ordinary_rows() || translation.enabled || (activity.awake.len() != b.awake.len()) != mixed { return false; }
     if mixed {
         batch.stepping.clear();
@@ -679,7 +687,7 @@ pub(in crate::world::physics) fn advance(scene: &mut Physics, state: &State, fra
     }
     if !step.predict::<false>(&mut batch.results, rigs, batch.packed, &mut []) { return false; }
     for runner in &batch.results {
-        if !runner.clear(&scene.broad) { return false; }
+        if !runner.clear(&scene.broad) || listening && runner.touches(b) { return false; }
         batch.regions.push(runner.region);
     }
     if mixed {

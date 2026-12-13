@@ -1772,10 +1772,77 @@ fn walking_batch_takes_whole_frames_of_rigs_that_spawned_turned() {
 }
 
 #[test]
+fn walking_batch_holds_each_walker_beside_a_ball_a_hinge_a_listener_and_a_jumper() {
+    // Each of these (and a row of idle rigs) stops the whole-frame step for everyone. Walkers it does not reach keep their own frame path.
+    let extras = [
+        r#"part(workspace, "Ball", Vector3.one * 2, Vector3.new(0, 1, 60), true).Shape = Enum.PartType.Ball
+           workspace.Ball.AssemblyLinearVelocity = Vector3.new(6, 0, 0)"#,
+        r#"local post = part(workspace, "Post", Vector3.new(1, 10, 1), Vector3.new(0, 5, 60), false)
+           local door = part(workspace, "Door", Vector3.new(4, 8, 0.4), Vector3.new(3, 5, 60), false)
+           post.Anchored = true
+           local a, b = Instance.new("Attachment", post), Instance.new("Attachment", door)
+           a.Position, b.Position = Vector3.new(0.6, 0, 0), Vector3.new(-2.4, 0, 0)
+           a.Axis, b.Axis = Vector3.yAxis, Vector3.yAxis
+           local hinge = Instance.new("HingeConstraint")
+           hinge.Attachment0, hinge.Attachment1, hinge.Parent = a, b, post
+           door.AssemblyAngularVelocity = Vector3.new(0, 2, 0)"#,
+        r#"local trigger = part(workspace, "Trigger", Vector3.one * 4, Vector3.new(0, 4, 60), false)
+           trigger.Anchored, trigger.CanCollide = true, false
+           trigger.Touched:Connect(function(hit) print("touch", hit.Name) end)"#,
+        r#"game:GetService("RunService").PreSimulation:Connect(function()
+               local n = (_G.n or 0) + 1 _G.n = n
+               if n % 30 == 0 then rigs[1].Humanoid.Jump = true end
+           end)"#,
+        r#"for k = 1, 6 do
+               local idle = model:Clone()
+               idle:PivotTo(CFrame.new(k * 14, 3.05, 40))
+               idle.Parent = workspace
+               idle.Humanoid:Move(Vector3.zero)
+           end"#,
+    ];
+    for (k, extra) in extras.into_iter().enumerate() {
+        let runs = [0, 1].map(|_| walking_scene(RunContext::Server));
+        for (i, (engine, lua)) in runs.iter().enumerate() {
+            engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
+            run(lua, engine, &format!(r#"{RIG}
+                floor.Size = Vector3.new(1024, 1, 1024)
+                rigs = {{model}}
+                for i = 1, 7 do
+                    local copy = model:Clone()
+                    copy:PivotTo(CFrame.new((i % 4) * 14, 3.05, math.floor(i / 4) * 14))
+                    copy.Parent = workspace
+                    table.insert(rigs, copy)
+                end
+                for _, rig in rigs do rig.Humanoid:Move(Vector3.xAxis) end
+                {extra}
+            "#));
+        }
+        for frame in 1..=120 {
+            for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
+            let states = runs.each_ref().map(|(engine, _)| engine.state.borrow());
+            let [ordinary, each] = states.each_ref().map(|s| &s.physics.as_ref().unwrap().bodies);
+            for i in 0..ordinary.pos.len() {
+                use super::steady::BodyState;
+                assert_eq!(BodyState::read(ordinary, i).bits(), BodyState::read(each, i).bits(), "scene {k}, frame {frame}, body {i}");
+            }
+        }
+        let ticks = runs.each_ref().map(|(engine, _)| engine.state.borrow().humanoids.control.as_ref().unwrap().borrow().walkers.full_ticks);
+        assert_eq!(ticks[0], 0);
+        assert!(ticks[1] > 7 * 4 * 90, "scene {k}: only {} walker ticks on the frame path", ticks[1]);
+    }
+}
+
+#[test]
 fn walking_batch_keeps_coarse_movers_separate_and_publishes_before_queries() {
     let runs = [walking_scene(RunContext::Server), walking_scene(RunContext::Server)];
     for (i, (engine, lua)) in runs.iter().enumerate() {
-        engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
+        {
+            let state = engine.state.borrow();
+            let walkers = &mut state.humanoids.control.as_ref().unwrap().borrow_mut().walkers;
+            walkers.enabled = i != 0;
+            // (a walker that qualifies on its own takes the whole frame beside this mover, not only its last three ticks)
+            walkers.mixed.each = false;
+        }
         run(lua, engine, &format!(r#"{RIG}
             local other = part(workspace, "Other", Vector3.one * 2, Vector3.new(0, 100, -90), true)
             local velocity = Instance.new("LinearVelocity")

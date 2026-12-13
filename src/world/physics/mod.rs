@@ -2330,7 +2330,7 @@ impl Physics {
                 }
                 escaped = false;
                 let b = &mut self.bodies;
-                if !next_generation { humanoid::walk::mixed::park(b, state, &self.sources, emit_mask); }
+                if !next_generation { humanoid::walk::mixed::park(b, state, &self.sources, emit_mask, remaining.schedule.count - remaining.schedule.slice); }
                 for i in 0..b.awake.len() {
                     let id = b.awake[i];
                     if !b.meta[id].near { continue; }

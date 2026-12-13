@@ -11,9 +11,14 @@ pub(in crate::world::physics) mod tests;
 #[derive(Default)]
 pub(in crate::world::physics::humanoid) struct Mixed {
     enabled: bool,
+    /// Each walker qualifies on its own: beside other walkers that do not, beside other joints and movers, and with Touched
+    /// listeners in the world (`R_ENGINE_WALK_EACH=0`: only beside loose bodies, with no other joint, mover or listener).
+    pub(in crate::world::physics::humanoid) each: bool,
     pub(super) held: usize,
     poses: Vec<Walk>,
     floors: Vec<Option<BodyId>>,
+    /// Each held rider's Humanoid and its place in the frame's results, by body.
+    riders: Vec<Option<(crate::InstanceId, usize)>>,
     regions: Vec<Region>,
     blocked: Vec<bool>,
     obstacles: Vec<BodyId>,
@@ -40,6 +45,7 @@ impl Mixed {
     pub(super) fn new() -> Self {
         Self {
             enabled: crate::env_track::var(crate::env_track::Key::R_ENGINE_WALK_MIXED).as_deref() != Some("0"),
+            each: crate::env_track::var(crate::env_track::Key::R_ENGINE_WALK_EACH).as_deref() != Some("0"),
             ..Self::default()
         }
     }
@@ -55,6 +61,8 @@ impl Mixed {
     fn reset(&mut self, n: usize) {
         self.floors.clear();
         self.floors.resize(n, None);
+        self.riders.clear();
+        self.riders.resize(n, None);
         self.sensors.clear();
         self.sensors.resize(n, None);
         self.regions.clear();
@@ -154,16 +162,20 @@ impl Mixed {
 
 pub(in crate::world::physics) fn start(scene: &mut Physics, state: &State, frame: Frame<'_>) {
     let Some(handle) = &state.humanoids.control else { return };
-    // A separate drive could add a row on the rider after prediction.
-    // The existing completed-drive shortcut handles that case independently.
-    if !scene.sources.only_source() { return; }
+    // A separate drive could add a row on the rider after prediction: each gather releases a rider one reaches
+    // ([`guard`]), and each emission every rider when a row reaches one ([`park`]). (Before the borrow: the
+    // Humanoid's own source reads the controllers.)
+    let alone = scene.sources.only_source();
     let mut controls = handle.borrow_mut();
     let Controllers { rigs, steady, translation, walkers: batch, activity, .. } = &mut *controls;
+    let each = batch.mixed.each;
+    if !each && !alone { return; }
     let b = &mut scene.bodies;
+    // A listener's touches stay with the ordinary step: a rider whose parts or floor could touch a listening part stays there too.
+    let listening = scene.events.listening();
     if !batch.enabled || !batch.mixed.enabled || batch.pending || !batch.loose || steady.ordinary_rows() || translation.enabled
-        || activity.awake.len() >= b.awake.len() || frame.air.is_some() || !b.drive_samples.is_empty()
-        || !scene.sources.invalid_rotations.get_mut().is_empty()
-        || scene.events.touch_groups(state, frame.workspace).is_some() { return; }
+        || !each && activity.awake.len() >= b.awake.len() || frame.air.is_some() || !b.drive_samples.is_empty()
+        || !scene.sources.invalid_rotations.get_mut().is_empty() || !each && listening { return; }
     // A floor connection is valid only on the stationary, anchored box
     // checked in Step::platform. Keep all other bodies in ordinary discovery.
     let start = frame.schedule.slice;
@@ -193,7 +205,7 @@ pub(in crate::world::physics) fn start(scene: &mut Physics, state: &State, frame
         // Past changes stay in the clock to preserve its phase. Only a
         // pending non-fine interval can override a floor connection's stride.
         if b.meta[i].rate_change.is_some_and(|c| c.tick > frame.schedule.first + start && c.before != 1) { continue; }
-        if let Some(runner) = step.ready(index, r, None) { batch.results.push(runner); }
+        if let Some(runner) = step.ready(index, r, None).filter(|runner| !listening || !runner.touches(b)) { batch.results.push(runner); }
     }
     let Some(first) = batch.results.first() else { return };
     mixed.poses.resize(frame.schedule.count * rigs.len(), first.motion);
@@ -211,6 +223,7 @@ pub(in crate::world::physics) fn start(scene: &mut Physics, state: &State, frame
     let mut held = 0;
     for (index, r) in batch.results.iter().enumerate() {
         let i = r.motion.body;
+        mixed.riders[i] = Some((rigs[r.index].id, index));
         if mixed.blocked[index] {
             mixed.floors[i] = None;
             mixed.obstacles.push(i);
@@ -243,6 +256,7 @@ pub(in crate::world::physics) fn guard(scene: &mut Physics, state: &State, frame
     if mixed.held == 0 { return; }
     let b = &mut scene.bodies;
     let mut next = 0;
+    let mut linked = false;
     loop {
         let old = mixed.obstacles.len();
         mixed.block(b, frame, next..old);
@@ -261,6 +275,16 @@ pub(in crate::world::physics) fn guard(scene: &mut Physics, state: &State, frame
             batch.full_ticks -= frame.schedule.count - frame.schedule.slice;
             if batch.stats.is_some() { eprintln!("RELEASE {} {} {}", state.sched.frame, frame.schedule.slice, i); }
         }
+        if mixed.each && !linked {
+            // A joint or mover connected to a rider: release it, and every rider its region then reaches, from this tick on.
+            linked = true;
+            for link in &scene.sources.connections {
+                for &i in &link.bodies {
+                    if let Some((id, index)) = mixed.riders[i] && link.owner != id { mixed.blocked[index] = true; }
+                }
+            }
+            continue;
+        }
         // No checkpoint remains to commit. Let this same tick use the
         // ordinary per-slice selection once the last rider has left.
         if mixed.held == 0 {
@@ -275,14 +299,29 @@ pub(in crate::world::physics) fn guard(scene: &mut Physics, state: &State, frame
 
 // Keep all bodies visible to connection, contact and wake discovery.
 // Skip only the force and integration loops, after the last row wake.
-pub(in crate::world::physics) fn park(b: &mut Bodies, state: &State, sources: &super::physics::rows::Sources, mask: u8) {
+pub(in crate::world::physics) fn park(b: &mut Bodies, state: &State, sources: &super::physics::rows::Sources, mask: u8, ticks_left: usize) {
     let Some(handle) = &state.humanoids.control else { return };
-    let controls = handle.borrow();
-    let batch = &controls.walkers;
-    let mixed = &batch.mixed;
+    let mut controls = handle.borrow_mut();
+    let Controllers { rigs, walkers: batch, .. } = &mut *controls;
+    let mixed = &mut batch.mixed;
     if mixed.held == 0 { return; }
+    // A row another mechanism emitted on a rider (a constraint reaching it since the gather): every rider takes this tick and the
+    // rest of the frame on the ordinary path, which this emission already serves. Their earlier ticks are the ordinary ones.
+    if mixed.each && sources.rows.iter().any(|row| row.bodies.iter().any(|&i| mixed.floors[i].is_some()
+        && row.mechanism != mixed.riders[i].map(|(id, _)| id))) {
+        for r in &batch.results { mixed.floors[r.motion.body] = None; }
+        batch.full_ticks -= mixed.held * ticks_left;
+        mixed.held = 0;
+        batch.pending = false;
+        return;
+    }
+    let mixed = &batch.mixed;
     if batch.check {
-        assert!(mixed.expected.iter().copied().eq(sources.connections.iter().map(|edge| (edge.owner, edge.bodies))));
+        // (the humanoids' own connections: another mechanism's, a hinge beside the crowd, is no rider's, and a tail's list took
+        // every connection there was)
+        let humanoid = |owner: crate::InstanceId| rigs.iter().any(|r| r.id == owner);
+        assert!(mixed.expected.iter().copied().filter(|&(owner, _)| humanoid(owner))
+            .eq(sources.connections.iter().filter(|edge| humanoid(edge.owner)).map(|edge| (edge.owner, edge.bodies))));
         if mixed.floors.iter().any(Option::is_some) { assert_eq!(mask, 0b1111); }
     }
     for r in &batch.results {
