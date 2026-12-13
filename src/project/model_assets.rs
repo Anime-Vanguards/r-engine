@@ -1257,7 +1257,7 @@ const RECENT_RUNS: usize = 3;
 
 /// [`RECENT_RUNS`], or 1 with `R_ENGINE_RECENT_MERGE=0`: each run's imports replace the list, as before
 fn recent_runs() -> usize {
-    if std::env::var("R_ENGINE_RECENT_MERGE").as_deref() == Ok("0") { 1 } else { RECENT_RUNS }
+    if crate::env_track::var(crate::env_track::Key::R_ENGINE_RECENT_MERGE).as_deref() == Some("0") { 1 } else { RECENT_RUNS }
 }
 
 /// The mount's list after a run that imported `keys`, or None when it stays as it is (the run imported nothing, or what
