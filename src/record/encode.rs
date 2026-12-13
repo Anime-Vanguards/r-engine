@@ -180,6 +180,7 @@ pub fn to_variant(engine: &Engine, value: &Value, data_type: &DataType, refs: &d
         (VariantType::Int64, Value::Number(n)) => Variant::Int64(*n as i64),
         (VariantType::String, Value::String(s)) => Variant::String(s.to_str_lossy().into_owned()),
         (VariantType::BinaryString, Value::String(s)) => Variant::BinaryString(s.as_bytes().to_vec().into()),
+        (VariantType::MaterialColors, Value::String(s)) => Variant::MaterialColors(dom::MaterialColors::decode(s.as_bytes()).ok()?),
         (VariantType::ContentId, Value::String(s)) => Variant::ContentId(s.to_str_lossy().as_ref().into()),
         (VariantType::ContentId, Value::Content(c)) => Variant::ContentId(c.uri().map(|u| u.to_str_lossy().into_owned()).unwrap_or_default().into()),
         (VariantType::Content, Value::Content(c)) => Variant::Content(match c.location() {

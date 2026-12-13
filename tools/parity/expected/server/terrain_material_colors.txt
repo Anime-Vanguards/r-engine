@@ -1,0 +1,92 @@
+# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
+# captured: 2026-12-13
+Plastic: error Invalid terrain material
+SmoothPlastic: error Invalid terrain material
+Neon: error Invalid terrain material
+Wood: error Invalid terrain material
+WoodPlanks: Color3 139.00000691413879, 109.00000110268593, 79.000002890825272
+Marble: error Invalid terrain material
+Basalt: Color3 30.000000111758709, 30.000000111758709, 37.000001594424248
+Slate: Color3 63.000000044703484, 127.00000002980232, 107.00000122189522
+CrackedLava: Color3 232.00000137090683, 156.00000590085983, 74.000003188848495
+Concrete: Color3 127.00000002980232, 102.00000151991844, 63.000000044703484
+Limestone: Color3 206.00000292062759, 173.00000488758087, 148.00000637769699
+Granite: error Invalid terrain material
+Pavement: Color3 148.00000637769699, 148.00000637769699, 140.00000685453415
+Brick: Color3 138.00000697374344, 86.000002473592758, 62.000000104308128
+Pebble: error Invalid terrain material
+Cobblestone: Color3 132.00000733137131, 123.0000002682209, 90.000002235174179
+Rock: Color3 102.00000151991844, 108.00000116229057, 111.00000098347664
+Sandstone: Color3 137.00000703334808, 90.000002235174179, 71.00000336766243
+CorrodedMetal: error Invalid terrain material
+DiamondPlate: error Invalid terrain material
+Foil: error Invalid terrain material
+Metal: error Invalid terrain material
+Grass: Color3 106.00000128149986, 127.00000002980232, 63.000000044703484
+LeafyGrass: Color3 115.00000074505806, 132.00000733137131, 74.000003188848495
+Sand: Color3 143.00000667572021, 126.00000008940697, 95.000001937150955
+Fabric: error Invalid terrain material
+Snow: Color3 195.00000357627869, 199.00000333786011, 218.00000220537186
+Mud: Color3 58.000000342726707, 46.000001057982445, 36.000001654028893
+Ground: Color3 102.00000151991844, 92.00000211596489, 59.000000283122063
+Asphalt: Color3 115.00000074505806, 123.0000002682209, 107.00000122189522
+Salt: Color3 198.00000339746475, 189.00000393390656, 181.00000441074371
+Ice: Color3 129.00000751018524, 194.00000363588333, 224.00000184774399
+Glacier: Color3 101.00000157952309, 176.00000470876694, 234.00000125169754
+Glass: error Invalid terrain material
+ForceField: error Invalid terrain material
+Air: error Unsupported terrain material
+Water: error Unsupported terrain material
+Cardboard: error Invalid terrain material
+Carpet: error Invalid terrain material
+CeramicTiles: error Invalid terrain material
+ClayRoofTiles: error Invalid terrain material
+RoofShingles: error Invalid terrain material
+Leather: error Invalid terrain material
+Plaster: error Invalid terrain material
+Rubber: error Invalid terrain material
+set Grass 10, 20, 30: ok, 0 values; Grass Color3 10.000000353902578, 20.000000707805157, 30.000000111758709
+set Grass the same again: ok, 0 values; Grass Color3 10.000000353902578, 20.000000707805157, 30.000000111758709
+set Grass fractions: ok, 0 values; Grass Color3 128.00000756978989, 31.000000052154064, 255
+set Grass halves: ok, 0 values; Grass Color3 10.000000353902578, 11.000000294297934, 12.000000234693289
+set Grass out of range: ok, 0 values; Grass Color3 255, 0, 255
+set Grass infinite: ok, 0 values; Grass Color3 0, 0, 0
+set Grass huge and NaN: ok, 0 values; Grass Color3 0, 0, 0
+set Grass floor or round: ok, 0 values; Grass Color3 255, 128.00000756978989, 0
+set Grass just under: ok, 0 values; Grass Color3 255, 255, 1.0000000591389835
+set Grass by name: ok, 0 values; Grass Color3 1.0000000591389835, 2.000000118277967, 3.0000000586733222
+set Grass by value: ok, 0 values; Grass Color3 4.000000236555934, 5.0000001769512892, 6.0000001173466444
+set Grass, one argument more: ok, 0 values; Grass Color3 7.0000000577419996, 8.0000004731118679, 9.0000004135072231
+set Slate: ok, 0 values; Grass Color3 7.0000000577419996, 8.0000004731118679, 9.0000004135072231
+Slate: Color3 40.000001415610313, 50.000000819563866, 60.000000223517418; Mud: Color3 58.000000342726707, 46.000001057982445, 36.000001654028893
+set Plastic: error Invalid terrain material; Grass Color3 7.0000000577419996, 8.0000004731118679, 9.0000004135072231
+set Air: error Unsupported terrain material; Grass Color3 7.0000000577419996, 8.0000004731118679, 9.0000004135072231
+set Water: error Unsupported terrain material; Grass Color3 7.0000000577419996, 8.0000004731118679, 9.0000004135072231
+set Rubber: error Invalid terrain material; Grass Color3 7.0000000577419996, 8.0000004731118679, 9.0000004135072231
+set nothing: error Argument 2 missing or nil; Grass Color3 7.0000000577419996, 8.0000004731118679, 9.0000004135072231
+set no colour: error Argument 2 missing or nil; Grass Color3 7.0000000577419996, 8.0000004731118679, 9.0000004135072231
+set a nil colour: error Argument 2 missing or nil; Grass Color3 7.0000000577419996, 8.0000004731118679, 9.0000004135072231
+set a colour by text: ok, 0 values; Grass Color3 255, 255, 255
+set a colour by number: error Unable to cast double to Color3; Grass Color3 255, 255, 255
+set a colour by BrickColor: error Unable to cast BrickColor to Color3; Grass Color3 255, 255, 255
+set a colour by Vector3: error Unable to cast Vector3 to Color3; Grass Color3 255, 255, 255
+set a colour by table: error Unable to cast Array to Color3; Grass Color3 255, 255, 255
+set a nil material: error Argument 1 missing or nil; Grass Color3 255, 255, 255
+set a material of another enum: error Unable to cast PartType to Material; Grass Color3 255, 255, 255
+set no such material: error Unable to cast string to Material; Grass Color3 255, 255, 255
+set no such value: error Unable to cast double to Material; Grass Color3 255, 255, 255
+set Plastic and a colour by text: error Unable to cast string to Color3; Grass Color3 255, 255, 255
+set both wrong: error Unable to cast string to Color3; Grass Color3 255, 255, 255
+get nothing: error Argument 1 missing or nil
+get text Grass: Color3 255, 255, 255
+get text grass: error Unable to cast string to Material
+get text 1280: error Unable to cast string to Material
+get value 1280: Color3 255, 255, 255
+get value 256: error Invalid terrain material
+get value 3: error Unable to cast double to Material
+get another enum: error Unable to cast PartType to Material
+get true: error Unable to cast bool to Material
+get called with a dot: error Expected ':' not '.' calling member function GetMaterialColor
+get of a Part: error Expected ':' not '.' calling member function GetMaterialColor
+the property: error MaterialColors is not a valid member of Terrain "Workspace.Terrain"
+Changed: nothing

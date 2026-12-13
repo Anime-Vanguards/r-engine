@@ -107,7 +107,6 @@ fn an_unemulated_method_answers_a_value_of_its_type() {
 	Is("Vector2 0, 0", Instance.new("ScrollingFrame"):GetScrollVelocity())
 	Is("UDim2 {0, 0}, {0, 0}", Instance.new("UIDragDetector"):GetReferencePosition())
 	Is("CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1", game:GetService("VRService"):GetUserCFrame(Enum.UserCFrame.Head))
-	Is("Color3 0, 0, 0", Terrain:GetMaterialColor(Enum.Material.Grass))
 	assert(Instance.new("AudioRecorder"):GetTemporaryContent().SourceType == Enum.ContentSourceType.None)
 	-- a class a script can make: new, named as it, without a parent; each call's own
 	local Region = Region3int16.new(Vector3int16.new(), Vector3int16.new(1, 1, 1))
@@ -139,7 +138,7 @@ end
     assert!(other_lines(&summary).is_empty(), "{summary}");
     let counts: std::collections::HashMap<&str, u64> =
         summary["unemulated"].as_array().unwrap().iter().map(|entry| (entry["member"].as_str().unwrap(), entry["count"].as_u64().unwrap())).collect();
-    assert_eq!(counts.len(), 19, "{summary}");
+    assert_eq!(counts.len(), 18, "{summary}");
     assert_eq!((counts["AudioAnalyzer.GetSpectrum"], counts["DragDetector.AddConstraintFunction"], counts["Terrain.CopyRegion"]), (3, 2, 2));
     assert_eq!(counts["AssetService.CreateTextureAsync"], 1);
 }

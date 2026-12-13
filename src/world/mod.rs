@@ -41,6 +41,7 @@ pub mod query;
 mod region;
 pub mod sound;
 pub mod terrain;
+mod terrain_colors;
 
 #[cfg(test)]
 mod tests;
@@ -795,6 +796,7 @@ pub fn install(engine: &Rc<Engine>) {
     query::install(engine);
     region::install(engine);
     terrain::install(engine);
+    terrain_colors::install(engine);
     camera::install(engine);
     mouse::install(engine);
     keep_homes(engine);

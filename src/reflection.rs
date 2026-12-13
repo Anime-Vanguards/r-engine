@@ -846,6 +846,8 @@ const PROPERTY_SUPPLEMENT: &[(&str, &str, &str, &str, bool, bool)] = &[
     // (a StyleQuery's conditions, as a model file holds them: a BinaryString only the engine reads, styles/codec.rs; measured in
     // Studio 0.747's model file of style instances, data/reflection-security.json's type)
     ("StyleQuery", "ConditionsSerialize", "any", "BinaryString", false, true),
+    // (the Terrain's material colours, which scripts reach only through GetMaterialColor and SetMaterialColor: world/terrain_colors.rs)
+    ("Terrain", "MaterialColors", "any", "BinaryString", false, true),
     ("Workspace", "StreamingMinRadius", "number", "int", true, true),
     ("Workspace", "StreamingTargetRadius", "number", "int", true, true),
     ("Workspace", "StreamOutBehavior", "EnumItem", "StreamOutBehavior", true, true),

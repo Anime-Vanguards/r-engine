@@ -523,6 +523,8 @@ pub fn from_dom(reflection: &Reflection, value: &Variant) -> Option<Value> {
         Variant::BinaryString(s) => Value::String(Str::new(s.as_ref())),
         // (a property rbx-dom reads as attributes, StyleRule.PropertiesSerialize: kept as the bytes the file held, styles/codec.rs)
         Variant::Attributes(attributes) => Value::String(Str::new(&attribute_bytes(attributes))),
+        // (Terrain.MaterialColors: the 69 bytes a file holds, world/terrain_colors.rs)
+        Variant::MaterialColors(colors) => Value::String(Str::new(&colors.encode())),
         Variant::ContentId(s) => Value::String(Str::from(s.as_str())),
         Variant::Content(content) => Value::Content(Rc::new(match content.as_uri() {
             Some(uri) if !uri.is_empty() => ContentValue::Uri(Str::from(uri)),

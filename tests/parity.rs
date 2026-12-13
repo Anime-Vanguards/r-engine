@@ -353,6 +353,15 @@ fn loopback_joints_off(probe: &str) -> bool {
         .is_some_and(|options| options.split_whitespace().any(|word| word == "joints=off"))
 }
 
+/// Whether a paired probe's place holds a Terrain with material colours of its own (tools/parity/run.mjs `loopbackTerrainColors`):
+/// its parity line's `terrain=colors` (the place places/terrain-colors.project.json makes)
+fn loopback_terrain_colors(probe: &str) -> bool {
+    probe
+        .lines()
+        .find_map(|line| line.trim_start().strip_prefix("--").map(str::trim_start).and_then(|rest| rest.strip_prefix("parity:")))
+        .is_some_and(|options| options.split_whitespace().any(|word| word == "terrain=colors"))
+}
+
 /// A roster of `clients` real clients as the real session has them (tools/parity/run.mjs `loopbackRoster`): users 1 to n, each
 /// named Player
 fn loopback_roster(clients: usize) -> String {
@@ -418,6 +427,8 @@ fn loopback_probe_job(scratch: &Path, empty: &Path, name: &str, probe: &str, ser
     // ("joints=off": the place's StarterPlayer.AvatarJointUpgrade Disabled, a project of its own in place of the empty roots)
     if loopback_joints_off(probe) {
         args.extend(["--rojo".to_string(), parity_dir().join("places").join("joints-off.project.json").to_string_lossy().into_owned()]);
+    } else if loopback_terrain_colors(probe) {
+        args.extend(["--rojo".to_string(), parity_dir().join("places").join("terrain-colors.project.json").to_string_lossy().into_owned()]);
     } else if matches!(name, "character_tools" | "character_spawn") {
         args.extend(["--rojo".to_string(), parity_dir().join("places").join("baseplate.project.json").to_string_lossy().into_owned()]);
     } else {

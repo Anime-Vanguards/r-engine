@@ -125,6 +125,9 @@ pub(crate) const CHECKED_EMULATED: &[(&str, &str)] = &[
     ("RunService", "BindToAnimation"), ("RunService", "BindToAnimationParallel"), ("RunService", "BindToRenderStep"), ("RunService", "BindToSimulation"),
     ("RunService", "BindToSimulationParallel"),
     ("SoundService", "PlayLocalSound"),
+    // (tools/parity/probes/terrain_material_colors.luau)
+    ("Terrain", "GetMaterialColor"),
+    ("Terrain", "SetMaterialColor"),
     ("TextService", "GetTextSize"),
     ("TweenService", "GetValue"), ("TweenService", "SmoothDamp"),
     ("UIPageLayout", "JumpTo"), ("UIPageLayout", "JumpToIndex"),
@@ -543,7 +546,7 @@ fn space(byte: u8) -> bool {
 }
 
 /// How many bytes at `text`'s start C's strtod reads as a number, the space before it included; 0 for none
-fn number_length(text: &[u8]) -> usize {
+pub(crate) fn number_length(text: &[u8]) -> usize {
     let mut at = text.iter().position(|&byte| !space(byte)).unwrap_or(text.len());
     if matches!(text.get(at), Some(b'+' | b'-')) {
         at += 1;

@@ -45,6 +45,9 @@ const CLIPS = path.join(HERE, "clips");
 // A paired probe's place with StarterPlayer.AvatarJointUpgrade Disabled ("-- parity: loopback joints=off"; capture_sim.py makes the
 // real session's place so)
 const JOINTS_OFF = path.join(HERE, "places", "joints-off.project.json");
+// A paired probe's place whose Terrain saves three material colours of its own ("-- parity: loopback terrain=colors";
+// capture_sim.py makes the real session's)
+const TERRAIN_COLORS = path.join(HERE, "places", "terrain-colors.project.json");
 const BASEPLATE = path.join(HERE, "places", "baseplate.project.json");
 
 // The asset ids tools/parity/animations stands in for (its `<id>.rbxmx` files)
@@ -117,6 +120,13 @@ export function loopbackClients(name) {
 export function loopbackJointsOff(name) {
 	const probe = fs.readFileSync(path.join(PROBES_LOOPBACK, `${name}.luau`), "utf8");
 	return /--\s*parity:[^\r\n]*\bjoints=off\b/.test(probe);
+}
+
+// Whether a paired probe's place holds a Terrain with material colours of its own: "-- parity: loopback terrain=colors" (the
+// project places/terrain-colors.project.json, as capture_sim.py writes them into the real session's place)
+export function loopbackTerrainColors(name) {
+	const probe = fs.readFileSync(path.join(PROBES_LOOPBACK, `${name}.luau`), "utf8");
+	return /--\s*parity:[^\r\n]*\bterrain=colors\b/.test(probe);
 }
 
 // Whether a paired probe runs with r-engine's physics (a real session always has it): "-- parity: loopback physics=on"
@@ -252,6 +262,7 @@ export function rEngineRunLoopback(name, scratch) {
 	// The tools and spawn captures have a supporting floor with its top at Y = 0.
 	let place;
 	if (loopbackJointsOff(name)) place = ["--rojo", JOINTS_OFF];
+	else if (loopbackTerrainColors(name)) place = ["--rojo", TERRAIN_COLORS];
 	else if (name === "character_tools" || name === "character_spawn") place = ["--rojo", BASEPLATE];
 	else place = ["--roots", emptyRoot(scratch)];
 	return { harness, text, seconds: 120, args: [...place, "--seconds", "120", "--run-context", "loopback", ...roster, ...physics, "--animations", `${ANIMATIONS};${CLIPS}`] };

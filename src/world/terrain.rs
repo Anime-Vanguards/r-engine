@@ -55,7 +55,7 @@ pub fn voxels_on() -> bool {
 const CELL: f32 = 4.0;
 
 /// The terrain materials, by the index a cell stores (0, Air, is an empty cell's)
-const MATERIALS: [&str; 23] = [
+pub(super) const MATERIALS: [&str; 23] = [
     "Air", "Water", "Grass", "Slate", "Concrete", "Brick", "Sand", "WoodPlanks", "Rock", "Glacier", "Snow", "Sandstone", "Mud",
     "Basalt", "Ground", "CrackedLava", "Asphalt", "Cobblestone", "Ice", "LeafyGrass", "Salt", "Limestone", "Pavement",
 ];
