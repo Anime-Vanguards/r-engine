@@ -164,6 +164,9 @@ fn walking_batch_regathers_on_rider_and_piece_escapes() {
 }
 
 fn check_regathers(per_slice: bool) {
+    // (the escapes are the mixed path's own: its scene of loose pieces among the riders would leave its frames ordinary, R_ENGINE_WALK_MIXED_CROWDED)
+    let job = crate::env_track::Job::new([("R_ENGINE_WALK_MIXED_CROWDED", Some("0"))]).unwrap();
+    let _here = crate::env_track::enter(Some(job));
     let runs = [walking_scene(RunContext::Server), walking_scene(RunContext::Server)];
     for (index, (engine, lua)) in runs.iter().enumerate() {
         {

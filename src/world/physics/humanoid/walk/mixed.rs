@@ -177,6 +177,13 @@ impl Mixed {
     }
 }
 
+/// Whether [`start`] leaves a frame ordinary when its moving obstacles outnumber twice the riders it would hold
+/// (`R_ENGINE_WALK_MIXED_CROWDED`, on unless `0`). Off, such a frame takes the path, as before.
+fn crowded() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    crate::env_track::cached(crate::env_track::Key::R_ENGINE_WALK_MIXED_CROWDED, &ON, |value| value != Some("0"))
+}
+
 pub(in crate::world::physics) fn start(scene: &mut Physics, state: &State, frame: Frame<'_>) {
     let Some(handle) = &state.humanoids.control else { return };
     // A separate drive could add a row on the rider after prediction: each gather releases a rider one reaches
@@ -254,6 +261,17 @@ pub(in crate::world::physics) fn start(scene: &mut Physics, state: &State, frame
         }
     }
     if held == 0 { return; }
+    // (a frame with more than twice as many moving obstacles as riders it holds stays ordinary: each obstacle is looked at again
+    // on every tick of the frame ([`guard`]), and that costs more than the riders save (the speeds crowd: 47 riders held beside
+    // 153 obstacles ran 6 % slower than with the path off, a clean take). Every path gives the same bits, so where the frame goes
+    // changes no result.)
+    if crowded() && mixed.obstacles.len() > 2 * held {
+        for r in &batch.results {
+            mixed.floors[r.motion.body] = None;
+            mixed.riders[r.motion.body] = None;
+        }
+        return;
+    }
     if batch.check && start != 0 {
         // Slice zero used the real sensor for every connection.
         mixed.expected.extend(scene.sources.connections.iter().map(|edge| (edge.owner, edge.bodies)));
