@@ -841,6 +841,40 @@ fn destroy_disconnects_at_once_and_runs_what_it_queued() {
     );
 }
 
+/// A connection a Destroy disconnected can be disconnected again, by the script or from inside a handler Destroy queued, while the
+/// event has many newer connections: they all still run, and the one disconnected before its queued handler ran does not.
+#[test]
+fn a_destroyed_instances_connection_disconnects_beside_many_new_ones() {
+    let (lua, engine) = start();
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Folder = Instance.new("Folder")
+        Folder.Parent = workspace
+        local Runs = {}
+        local function Count(Name) Runs[Name] = (Runs[Name] or 0) + 1 end
+        local Early = Folder.Changed:Connect(function() Count("early") end)
+        local Inside
+        Inside = Folder.Changed:Connect(function()
+            Count("inside")
+            Inside:Disconnect()
+        end)
+        Folder:Destroy()
+        for _ = 1, 33 do
+            Folder.Changed:Connect(function() Count("late") end)
+        end
+        Early:Disconnect()
+        task.wait()
+        print(Runs.early, Runs.inside, Runs.late)
+        Folder.Name = "After"
+        task.wait()
+        print(Runs.early, Runs.inside, Runs.late)
+        "#,
+    );
+    assert_eq!(lines(&engine), vec!["print: nil 1 nil", "print: nil 1 33"]);
+}
+
 #[test]
 fn clear_all_children_destroys_the_last_child_first() {
     // Measured in a playing client (Studio 0.744): ChildRemoved fires for C3, C2, C1

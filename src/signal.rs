@@ -378,8 +378,9 @@ impl Signals {
             return;
         };
         // (a :Once() connection that fired left the signal's handlers already; a Disconnect before its queued handler runs drops
-        // that run, as for any connection: measured in a 0.747 playing client and a server, tools/parity/probes/signal_cut.luau)
-        if data.fired {
+        // that run, as for any connection: measured in a 0.747 playing client and a server, tools/parity/probes/signal_cut.luau;
+        // one of a destroyed instance left them too, at `retire_all`)
+        if data.fired || data.destroyed {
             self.release(connection.index);
             return;
         }
@@ -687,6 +688,29 @@ mod tests {
         *seed ^= *seed << 25;
         *seed ^= *seed >> 27;
         seed.wrapping_mul(0x2545_f491_4f6c_dd1d)
+    }
+
+    /// A connection a Destroy retired left its signal's handlers then: disconnected later, with more handlers on the signal than a
+    /// disconnect searches, it lets its slot go and counts no entry of the list as dead; a :Once() one the same, when its queued
+    /// handler runs.
+    #[test]
+    fn a_retired_connection_disconnects_outside_a_long_handler_list() {
+        let lua = mlua::Lua::new();
+        let callback = lua.create_function(|_, ()| Ok(())).unwrap();
+        let mut signals = Signals::default();
+        let signal = signals.create(Str::from("Probe"));
+        let retired = signals.connect(signal, callback.clone(), false);
+        let once = signals.connect(signal, callback.clone(), true);
+        signals.retire_all(signal);
+        for _ in 0..=SEARCHED_HANDLERS {
+            signals.connect(signal, callback.clone(), false);
+        }
+        signals.disconnect(retired);
+        assert!(signals.connection(retired).is_none());
+        assert!(signals.begin_handler(once).is_some(), "its queued handler still runs");
+        assert!(signals.connection(once).is_none());
+        let entry = &signals.signals[signal as usize];
+        assert_eq!((entry.dead, entry.handlers.len()), (0, SEARCHED_HANDLERS + 1));
     }
 
     /// A signal with many connections fires, freezes, counts and disconnects exactly as one whose every disconnect is
