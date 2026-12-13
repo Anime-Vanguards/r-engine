@@ -97,7 +97,7 @@ pub(super) fn start(mode: &str) -> (Lua, Rc<Engine>) {
 
 /// Runs `source` for `seconds` of play; panics with the script's error. Returns the output lines.
 #[inline(never)]
-pub(super) fn run(lua: &Lua, engine: &Rc<Engine>, source: &str, seconds: f64) -> Vec<String> {
+pub(crate) fn run(lua: &Lua, engine: &Rc<Engine>, source: &str, seconds: f64) -> Vec<String> {
     let script = {
         let mut state = engine.state.borrow_mut();
         let class = engine.reflection.class_id("ModuleScript").unwrap();
@@ -656,7 +656,7 @@ fn edit_mode_does_not_animate() {
 
 /// A KeyframeSequence file holding a two-key arm swing.
 #[inline(never)]
-fn write_sequence(path: &std::path::Path) {
+pub(crate) fn write_sequence(path: &std::path::Path) {
     use rbx_dom_weak::{InstanceBuilder, WeakDom, types::{CFrame, Enum, Matrix3, Variant, Vector3}};
     let pose = |name: &str, angle: f32, weight: f32| {
         let (s, c) = angle.sin_cos();

@@ -35,6 +35,7 @@ src/
                        paired Studio-only instances (tests in loopback_tests.rs; tests/library/alloc_counts.rs, tests/loopback_bench.rs
                        and tools/bench/loopback/ hold its allocation guard and bench)
   serve/               `r-engine serve` daemon and `--service` client
+  fetches.rs           Asset downloads beside a live host's frames, and their replay
   timing.rs, files.rs  `--profile` phase timers and cache file stamps
   watchdog.rs          Script timeout, wall-clock cap, and parent-death watchdog
   hostcall.rs          Context.HostCall: a harness's connection to the program that started the run

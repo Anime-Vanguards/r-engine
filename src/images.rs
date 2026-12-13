@@ -11,7 +11,11 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use crate::{Engine, files};
+use crate::{
+    Engine,
+    fetches::{Have, Wanted},
+    files,
+};
 
 /// An image's pixels, rows top to bottom, 4 bytes (RGBA) a pixel.
 pub struct Pixels {
@@ -32,14 +36,28 @@ pub fn load(engine: &Engine, uri: &str) -> Result<Pixels, String> {
             let asset = crate::content_id::asset(uri).ok_or_else(|| format!("{uri}: not an asset id"))?;
             let cache = crate::state_dir(&engine.options.repo).join("images");
             let cached = cache.join(asset.file_stem());
-            if !files::is_file(&cached) {
-                crate::animation::source::fetch(engine, uri, asset, &cache, &cached)?;
+            if have(engine, uri, asset, &cache, &cached, false)? == Have::Fetching {
+                return Err(crate::animation::source::on_its_way(uri));
             }
             cached
         }
     };
     let bytes = std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
     decode(&bytes).map_err(|error| format!("{uri}: {error}"))
+}
+
+fn have(engine: &Engine, uri: &str, asset: crate::content_id::AssetRef, cache: &Path, cached: &Path, again: bool) -> Result<Have, String> {
+    crate::fetches::have(engine, &Wanted { uri, asset, cached, cache, again, fresh: false }, || None)
+}
+
+/// Whether image `uri` is on its way (a live engine: [`load`] reads it once it is not). `again`: one that failed is tried again.
+pub(crate) fn fetching(engine: &Engine, uri: &str, again: bool) -> bool {
+    if engine.options.local_file(uri).is_some() {
+        return false;
+    }
+    let Some(asset) = crate::content_id::asset(uri) else { return false };
+    let cache = crate::state_dir(&engine.options.repo).join("images");
+    matches!(have(engine, uri, asset, &cache, &cache.join(asset.file_stem()), again), Ok(Have::Fetching))
 }
 
 /// A PNG's pixels as RGBA (every PNG colour type and depth).

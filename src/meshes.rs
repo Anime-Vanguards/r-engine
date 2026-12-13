@@ -46,7 +46,7 @@ use std::{
     cell::RefCell,
     collections::BTreeMap,
     hash::{Hash, Hasher},
-    path::PathBuf,
+    path::{Path, PathBuf},
     rc::Rc,
     sync::Arc,
 };
@@ -1350,8 +1350,10 @@ fn load_asset(engine: &Engine, uri: &str) -> Result<Arc<Mesh>, String> {
             let asset = crate::content_id::asset(uri).ok_or_else(|| format!("{uri}: not an asset id"))?;
             let cache = crate::state_dir(&engine.options.repo).join("meshes");
             let cached = cache.join(asset.file_stem());
-            if !files::is_file(&cached) {
-                if let Err(error) = crate::animation::source::fetch(engine, uri, asset, &cache, &cached) {
+            match have(engine, uri, asset, &cache, &cached, false) {
+                Ok(crate::fetches::Have::Here) => {}
+                Ok(crate::fetches::Have::Fetching) => return Err(crate::animation::source::on_its_way(uri)),
+                Err(error) => {
                     files::note_unchecked("a mesh failed to load");
                     return Err(error);
                 }
@@ -1360,12 +1362,45 @@ fn load_asset(engine: &Engine, uri: &str) -> Result<Arc<Mesh>, String> {
         }
     };
     files::note(&path);
-    let stamp = files::stamp(&path);
-    if let Some(stamp) = stamp {
-        if let Some(mesh) = KEPT_ASSETS.get().and_then(|cache| cache.lock().ok()?.get(&path).filter(|(kept, _)| *kept == stamp).map(|(_, mesh)| mesh.clone())) {
-            extension(engine).assets.borrow_mut().insert(key, mesh.clone());
-            return Ok(mesh);
-        }
+    let mesh = kept_mesh(&path, uri)?;
+    extension(engine).assets.borrow_mut().insert(key, mesh.clone());
+    Ok(mesh)
+}
+
+#[cfg(feature = "meshes")]
+fn have(engine: &Engine, uri: &str, asset: crate::content_id::AssetRef, cache: &Path, cached: &Path, again: bool) -> Result<crate::fetches::Have, String> {
+    let wanted = crate::fetches::Wanted { uri, asset, cached, cache, again, fresh: false };
+    crate::fetches::have(engine, &wanted, || {
+        let uri = uri.to_string();
+        Some(Box::new(move |path: &Path| drop(kept_mesh(path, &uri))))
+    })
+}
+
+/// Whether the mesh asset `uri` is on its way (a live engine: [`load_asset`] reads it once it is not). `again`: one that failed
+/// is tried again.
+#[cfg(feature = "meshes")]
+pub(crate) fn fetching(engine: &Engine, uri: &str, again: bool) -> bool {
+    if engine.options.local_file(uri).is_some() || extension(engine).assets.borrow().contains_key(&asset_key(engine, uri)) {
+        return false;
+    }
+    let Some(asset) = crate::content_id::asset(uri) else { return false };
+    let cache = crate::state_dir(&engine.options.repo).join("meshes");
+    matches!(have(engine, uri, asset, &cache, &cache.join(asset.file_stem()), again), Ok(crate::fetches::Have::Fetching))
+}
+
+#[cfg(not(feature = "meshes"))]
+pub(crate) fn fetching(_: &Engine, _: &str, _: bool) -> bool {
+    false
+}
+
+/// The mesh in file `path`, decoded once per process while the file is unchanged (on any thread)
+#[cfg(feature = "meshes")]
+fn kept_mesh(path: &Path, uri: &str) -> Result<Arc<Mesh>, String> {
+    let stamp = files::stamp(path);
+    if let Some(stamp) = stamp
+        && let Some(mesh) = KEPT_ASSETS.get().and_then(|cache| cache.lock().ok()?.get(path).filter(|(kept, _)| *kept == stamp).map(|(_, mesh)| mesh.clone()))
+    {
+        return Ok(mesh);
     }
     let bytes = std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
     let file = r_object_mesh::decode_mesh(&bytes).map_err(|error| format!("{uri}: {error}"))?;
@@ -1373,10 +1408,9 @@ fn load_asset(engine: &Engine, uri: &str) -> Result<Arc<Mesh>, String> {
     if let Some(stamp) = stamp {
         let cache = KEPT_ASSETS.get_or_init(Default::default);
         if let Ok(mut cache) = cache.lock() {
-            crate::alloc::long_lived(|| cache.insert(path, (stamp, mesh.clone())));
+            crate::alloc::long_lived(|| cache.insert(path.to_path_buf(), (stamp, mesh.clone())));
         }
     }
-    extension(engine).assets.borrow_mut().insert(key, mesh.clone());
     Ok(mesh)
 }
 

@@ -1047,6 +1047,45 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         let height = values.len() + 1;
         super::bindable::copied(lua, &e, values, height, true)
     })?)?;
+    // A live engine's downloads (crate::fetches): R.AssetFetching(kind, uri, again) whether the file of an animation, an image, a
+    // mesh, or an InsertService asset ("asset" / "version" and its number) is on its way; R.RustMethod a Rust method as a function,
+    // for the Luau that waits before it (services.luau)
+    if crate::fetches::prepared(engine) {
+        r.set("LiveFetches", true)?;
+    }
+    let e = engine.clone();
+    r.set(
+        "AssetFetching",
+        super::lua_fn(lua, move |_, (kind, uri, again): (String, String, bool)| {
+            Ok(match kind.as_str() {
+                "animation" => crate::animation::source::fetching(&e, &uri, again),
+                "image" => crate::images::fetching(&e, &uri, again),
+                "mesh" => crate::meshes::fetching(&e, &uri, again),
+                #[cfg(feature = "bundles")]
+                "asset" | "version" => uri.parse::<f64>().is_ok_and(|id| crate::project::model_assets::fetching_asset(&e, &kind, id, again)),
+                _ => false,
+            })
+        })?,
+    )?;
+    let e = engine.clone();
+    r.set(
+        "RustMethod",
+        super::lua_fn(lua, move |lua, (class, name): (String, String)| {
+            let (Some(class), Some(name)) = (e.reflection.class_id(&class), e.reflection.name_id(&name)) else { return Ok(LuaValue::Nil) };
+            let found = e.behaviors.borrow().find_method(&e.reflection, class, name).and_then(|(_, method)| match method {
+                crate::services::Method::Rust(method) => Some(method.clone()),
+                crate::services::Method::Lua(_) => None,
+            });
+            let Some(method) = found else { return Ok(LuaValue::Nil) };
+            let engine = e.clone();
+            let label = e.reflection.name(name).to_string();
+            Ok(LuaValue::Function(super::wrapped(lua, &e, &label, move |lua, values| {
+                let args = super::Args::new(values);
+                let Some(this) = args.instance(0) else { return Err(super::Flow::Error(super::ScriptError::plain("Expected ':' not '.' calling member function"))) };
+                method(lua, &engine, this, &args)
+            })?))
+        })?,
+    )?;
     // KeyframeSequenceProvider:GetKeyframeSequenceAsync's copy of an animation, else nil and the error; with `kept`, the copy it
     // gave before or nil (animation::source::kept_copy)
     let e = engine.clone();
@@ -1086,14 +1125,14 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let e = engine.clone();
     r.set(
         "PreloadAnimations",
-        super::lua_fn(lua, move |lua, items: LuaTable| {
+        super::lua_fn(lua, move |lua, (items, again): (LuaTable, Option<bool>)| {
             let mut ids = Vec::new();
             for (index, item) in items.sequence_values::<LuaValue>().enumerate() {
                 if let Ok(id) = instance_of(&item?) {
                     ids.push((index + 1, id));
                 }
             }
-            let (wait, reports) = crate::animation::preload(&e, &ids.iter().map(|&(_, id)| id).collect::<Vec<_>>());
+            let (wait, reports) = crate::animation::preload(&e, &ids.iter().map(|&(_, id)| id).collect::<Vec<_>>(), again.unwrap_or(true));
             let found = lua.create_table()?;
             for ((index, _), report) in ids.iter().zip(reports) {
                 let Some(report) = report else { continue };

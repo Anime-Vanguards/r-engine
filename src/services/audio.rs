@@ -1186,7 +1186,8 @@ pub(crate) fn step(engine: &Rc<Engine>) -> bool {
             None => return false,
         }
     };
-    let lengths: Vec<(InstanceId, Option<f64>)> = loads.into_iter().map(|(id, uri)| (id, crate::world::sound::length_of(engine, &uri).ok())).collect();
+    // (one on its way stays due: a live engine's download, crate::fetches)
+    let lengths: Vec<(InstanceId, Option<f64>)> = loads.into_iter().filter_map(|(id, uri)| Some((id, crate::world::sound::length_of(engine, &uri)?.ok()))).collect();
     let mut state = engine.state.borrow_mut();
     let state = &mut *state;
     let reflection = &engine.reflection;

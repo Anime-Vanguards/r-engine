@@ -834,7 +834,7 @@ Method("AssetService", "CreateEditableImageAsync", function(Self, Source, Settin
 		else nil
 	local Width, Height, Pixels, Problem = nil, nil, nil, nil
 	if Uri then
-		Width, Height, Pixels, Problem = R.LoadImage(Uri)
+		if R.LiveFetches then R.AwaitAsset("image", Uri) end Width, Height, Pixels, Problem = R.LoadImage(Uri)
 		if not Pixels then
 			warn(`EditableImage: {Problem}; it starts blank`)
 		end
@@ -1045,7 +1045,7 @@ local ContentIdArg -- ContentProvider (ContentIdArg, a method's ContentId argume
 -- whether it loads, for an item that is or holds Animations, measured; any other item, whose content is not looked at,
 -- its text and Success)
 Method("ContentProvider", "PreloadAsync", function(_, Items, Callback)
-	local Wait, Animations = R.PreloadAnimations(Items)
+	local Wait, Animations = R.PreloadAnimations(Items) while Wait == nil and coroutine.isyieldable() do task.wait() Wait, Animations = R.PreloadAnimations(Items, false) end Wait = Wait or 0 -- (a live engine's downloads: fetches.rs)
 	if Wait > 0 then
 		task.wait(Wait)
 	elseif coroutine.isyieldable() and (function() for _, Item in Items do if type(Item) == "string" then return true end end return false end)() then
@@ -1081,7 +1081,7 @@ Method("KeyframeSequenceProvider", "GetKeyframeSequenceAsync", function(_, Asset
 		ContentIdArg(AssetId)
 	end
 	local Sequence, Message = R.KeyframeSequence(tostring(AssetId), true)
-	if Sequence == nil then task.wait() Sequence, Message = R.KeyframeSequence(tostring(AssetId)) end
+	if Sequence == nil then task.wait() if R.LiveFetches then R.AwaitAsset("animation", tostring(AssetId)) end Sequence, Message = R.KeyframeSequence(tostring(AssetId)) end
 	if not Sequence then
 		error(Message, 0)
 	end
@@ -1099,7 +1099,7 @@ Method("AnimationClipProvider", "GetAnimationClipAsync", function(_, AssetId)
 		ContentIdArg(AssetId)
 	end
 	local Clip, Message = R.AnimationClip(AssetId, true)
-	if Clip == nil then task.wait() Clip, Message = R.AnimationClip(AssetId) end
+	if Clip == nil then task.wait() if R.LiveFetches then R.AwaitAsset("animation", AssetId) end Clip, Message = R.AnimationClip(AssetId) end
 	if Clip == false then
 		-- (measured: the id of a registered instance that is no clip never answers)
 		coroutine.yield()
@@ -3389,5 +3389,29 @@ Method("ConfigService", "GetConfigAsync", function()
 	Missing("ConfigService", "GetConfigAsync")
 	return nil
 end)
+
+-- A live engine's downloads (fetches.rs): a call that needs an asset's file on its way waits for it, a frame at a time. Without
+-- them (R.LiveFetches nil) the call downloads it itself.
+R.AwaitAsset = function(Kind, Uri)
+	if R.AssetFetching(Kind, Uri, true) and coroutine.isyieldable() then
+		repeat task.wait() until not R.AssetFetching(Kind, Uri, false)
+	end
+end
+-- The mesh members (meshes.rs, Rust) wait for their mesh's file before they run
+if R.LiveFetches then
+	for _, Name in { "CreateEditableMeshAsync", "CreateMeshPartAsync" } do
+		local Inner = R.RustMethod("AssetService", Name)
+		if Inner then
+			Method("AssetService", Name, function(Self, Source, ...)
+				local Uri = if type(Source) == "string" then Source
+					elseif type(Source) == "number" then `rbxassetid://{Source}`
+					elseif typeof(Source) == "Content" and Source.SourceType == Enum.ContentSourceType.Uri then Source.Uri
+					else nil
+				if Uri then R.AwaitAsset("mesh", Uri) end
+				return Inner(Self, Source, ...)
+			end)
+		end
+	end
+end
 
 return true

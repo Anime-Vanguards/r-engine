@@ -1340,16 +1340,18 @@ fn property_changed(engine: &Engine, state: &mut State, names: &Names, id: Insta
 }
 
 /// The length of SoundId `uri`, read once an engine: an asset id's from the download cache, `<state dir>/sounds/<id>` (fetched
-/// into it as keyframes are, crate::animation::source::fetch: not `--offline` beyond the worker's own cache).
-pub(crate) fn length_of(engine: &Engine, uri: &Str) -> Result<f64, String> {
+/// into it as keyframes are, crate::fetches::have: not `--offline` beyond the worker's own cache). None while a live engine
+/// downloads it: the Sound loads at a later step.
+pub(crate) fn length_of(engine: &Engine, uri: &Str) -> Option<Result<f64, String>> {
     let cache = {
         let mut state = engine.state.borrow_mut();
         if let Some(known) = state.sounds.lengths.get(uri) {
-            return known.clone();
+            return Some(known.clone());
         }
         state.sounds.sounds_dir.get_or_insert_with(|| crate::state_dir(&engine.options.repo).join("sounds")).clone()
     };
     let text = String::from_utf8_lossy(uri.as_bytes());
+    let mut fetching = false;
     let found = (|| {
         let trimmed = text.trim_start();
         if trimmed.len() >= 11 && trimmed.as_bytes()[..11].eq_ignore_ascii_case(b"rbxasset://") {
@@ -1359,16 +1361,25 @@ pub(crate) fn length_of(engine: &Engine, uri: &Str) -> Result<f64, String> {
         let asset = crate::content_id::asset(&text).ok_or_else(|| "not an asset id".to_string())?;
         let cached = cache.join(asset.file_stem());
         let stamp = match crate::files::stamp(&cached) {
-            Some(stamp) if !stamp.directory => stamp,
+            Some(stamp) if !stamp.directory && !crate::fetches::live(engine) => stamp,
             _ => {
-                crate::animation::source::fetch(engine, &text, asset, &cache, &cached)?;
-                crate::files::stamp(&cached).ok_or_else(|| format!("{}: not found", cached.display()))?
+                let wanted = crate::fetches::Wanted { uri: &text, asset, cached: &cached, cache: &cache, again: false, fresh: false };
+                // (read on the thread that downloaded it: sound_length keeps it)
+                let prepare = || Some(Box::new(|path: &std::path::Path| drop(crate::sound_length::of_file(path))) as crate::fetches::Prepare);
+                if crate::fetches::have(engine, &wanted, prepare)? == crate::fetches::Have::Fetching {
+                    fetching = true;
+                    return Err(String::new());
+                }
+                crate::files::stamp(&cached).filter(|stamp| !stamp.directory).ok_or_else(|| format!("{}: not found", cached.display()))?
             }
         };
         crate::sound_length::of_file_stamped(&cached, stamp).map(crate::sound_length::Length::seconds)
     })();
+    if fetching {
+        return None;
+    }
     engine.state.borrow_mut().sounds.lengths.insert(uri.clone(), found.clone());
-    found
+    Some(found)
 }
 
 /// Whether a Sound in the DataModel holds `uri` loaded now ([`Sounds::held`]): an AudioPlayer of it loads at once (services/audio.rs)
@@ -1610,8 +1621,9 @@ fn step_one(state: &mut State, reflection: &Reflection, names: &Names, game: Ins
 /// Completes a due asset load outside the state borrow, then runs the playing step if the Sound is already Playing.
 fn complete_load(engine: &Rc<Engine>, names: &Names, uri: &Str, now: f64, id: InstanceId, fired: &mut bool) -> bool {
     let reflection = &engine.reflection;
-    // (the asset's length: a file read or a download, once an id an engine, outside any state borrow)
-    let found = length_of(engine, uri);
+    // (the asset's length: a file read or a download, once an id an engine, outside any state borrow; one on its way keeps the
+    // Sound due)
+    let Some(found) = length_of(engine, uri) else { return true };
     *fired = true;
     let failure = {
         let mut state = engine.state.borrow_mut();

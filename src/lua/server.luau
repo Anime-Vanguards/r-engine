@@ -2280,7 +2280,7 @@ end
 -- web, `HttpError: ConnectFail` after 2.2 s (measured, every route, two takes alike)
 local LoadedAssets = {}
 R.LoadedAsset = function(Kind, Id)
-	local Roots = R.LoadAssetFile(Kind, Id)
+	if R.LiveFetches then R.AwaitAsset(Kind, tostring(Id)) end local Roots = R.LoadAssetFile(Kind, Id)
 	if Roots == nil then
 		task.wait(2.2)
 		error("HttpError: ConnectFail", 0)

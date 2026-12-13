@@ -10,7 +10,7 @@
 //! 3. the download cache, `<state dir>/animations/<id>.rbxm`;
 //! 4. a download through the asset worker (its `asset` command, [`crate::project::model_assets::AssetWorker`],
 //!    which handles any authentication), written into that cache (features `bundles`; not `--offline`
-//!    beyond what the worker's own cache holds).
+//!    beyond what the worker's own cache holds). A live engine's arrives some frames later ([`crate::fetches`]).
 //!
 //! Decoded clips are kept per process by file and stamp (a warm `r-engine serve` decodes each once).
 //! An id that resolves nowhere is warned about once per engine and its tracks have Length 0.
@@ -37,6 +37,7 @@ use super::clip::{self, Clip, EngineTree, FileTree, Tree};
 use crate::{
     Engine, InstanceId,
     content_id::{self, AssetRef},
+    fetches::{Have, Wanted},
     files,
     project::ModelPlan,
 };
@@ -78,8 +79,7 @@ pub(crate) struct Loader {
     fetches: FxHashMap<String, f64>,
     /// Ids already warned about
     warned: Vec<String>,
-    #[cfg(feature = "bundles")]
-    worker: Option<crate::project::model_assets::AssetWorker>,
+    worker: Option<Downloader>,
 }
 
 pub(crate) fn loader(engine: &Engine) -> &RefCell<Loader> {
@@ -123,11 +123,24 @@ fn kept_stored<T>(
     make: impl FnOnce(&WeakDom) -> Result<T, String>,
 ) -> Result<(Arc<T>, bool), String> {
     files::note(path);
+    let (made, notes) = kept_made(cache, path, stored, make)?;
+    crate::project::warn_notes(engine, &path.to_string_lossy(), &notes);
+    made.map(|value| (value, notes.is_empty()))
+}
+
+/// [`kept_stored`] on any thread: the value, and what reading the file noted, for the engine that asked to warn about.
+#[allow(clippy::type_complexity)]
+fn kept_made<T>(
+    cache: &Kept<T>,
+    path: &Path,
+    stored: Option<(&Stored<T>, Arc<crate::lua::modules::store::Store>)>,
+    make: impl FnOnce(&WeakDom) -> Result<T, String>,
+) -> Result<(Result<Arc<T>, String>, Vec<String>), String> {
     let stamp = files::stamp(path).ok_or_else(|| format!("{}: not found", path.display()))?;
-    if let Some((kept, made)) = cache.lock().unwrap().get(path) {
-        if *kept == stamp {
-            return made.clone().map(|value| (value, true));
-        }
+    if let Some((kept, made)) = cache.lock().unwrap().get(path)
+        && *kept == stamp
+    {
+        return Ok((made.clone(), Vec::new()));
     }
     let mut notes = Vec::new();
     let made = std::fs::read(path).map_err(|error| format!("{}: {error}", path.display())).and_then(|bytes| {
@@ -147,12 +160,10 @@ fn kept_stored<T>(
         Ok(value)
     });
     let made = made.map(Arc::new);
-    crate::project::warn_notes(engine, &path.to_string_lossy(), &notes);
-    let clean = notes.is_empty();
-    if clean {
+    if notes.is_empty() {
         cache.lock().unwrap().insert(path.to_path_buf(), (stamp, made.clone()));
     }
-    made.map(|value| (value, clean))
+    Ok((made, notes))
 }
 
 fn kept<T>(engine: &Engine, cache: &Kept<T>, path: &Path, make: impl FnOnce(&WeakDom) -> Result<T, String>) -> Result<Arc<T>, String> {
@@ -165,9 +176,23 @@ pub fn clip_from_file(engine: &Engine, path: &Path) -> Result<Arc<Clip>, String>
 }
 
 fn clip_from_file_checked(engine: &Engine, path: &Path) -> Result<(Arc<Clip>, bool), String> {
-    static CLIPS: std::sync::OnceLock<Kept<Clip>> = std::sync::OnceLock::new();
     let stored = clip_store(engine).map(|store| (&STORED_CLIPS, store));
-    kept_stored(engine, CLIPS.get_or_init(Default::default), path, stored, |dom| Clip::find(&FileTree(dom), dom.root_ref()))
+    kept_stored(engine, clips(), path, stored, |dom| Clip::find(&FileTree(dom), dom.root_ref()))
+}
+
+fn clips() -> &'static Kept<Clip> {
+    static CLIPS: std::sync::OnceLock<Kept<Clip>> = std::sync::OnceLock::new();
+    CLIPS.get_or_init(Default::default)
+}
+
+/// Decodes a downloaded clip into [`clips`] on the thread that downloaded it. (One whose file notes something is not kept: the
+/// engine reads it again and warns.)
+fn prepare_clip(engine: &Engine) -> crate::fetches::Prepare {
+    let store = clip_store(engine);
+    Box::new(move |path| {
+        let stored = store.map(|store| (&STORED_CLIPS, store));
+        let _ = kept_made(clips(), path, stored, |dom| Clip::find(&FileTree(dom), dom.root_ref()));
+    })
 }
 
 /// Decoded clips as the clip store keeps them ([`clip_store`])
@@ -238,12 +263,14 @@ enum Found {
     Registered(InstanceId),
     /// A model file (downloaded when it had to be)
     File(PathBuf),
+    /// The model file of this name is on its way (a live engine: crate::fetches)
+    Fetching(String),
 }
 
 /// Where the AnimationId `uri` resolves (the order above); Err when it could not load. (The files it
-/// looks for are noted: files::note.)
-fn locate(engine: &Engine, uri: &str) -> Result<Found, String> {
-    let found = locate_unnoted(engine, uri);
+/// looks for are noted: files::note.) `again`: a download that failed is tried again (crate::fetches::Wanted).
+fn locate(engine: &Engine, uri: &str, again: bool) -> Result<Found, String> {
+    let found = locate_unnoted(engine, uri, again);
     // (an id no client can read fails the same way every run, and so does one only the noted files could hold)
     let files_alone = engine.options.offline && reads_without_clip(uri);
     if !files_alone && found.as_ref().is_err_and(|error| !error.starts_with(content_id::INVALID)) {
@@ -252,7 +279,7 @@ fn locate(engine: &Engine, uri: &str) -> Result<Found, String> {
     found
 }
 
-fn locate_unnoted(engine: &Engine, uri: &str) -> Result<Found, String> {
+fn locate_unnoted(engine: &Engine, uri: &str, again: bool) -> Result<Found, String> {
     if uri.is_empty() {
         return Ok(Found::Nothing);
     }
@@ -283,14 +310,26 @@ fn locate_unnoted(engine: &Engine, uri: &str) -> Result<Found, String> {
     let cache = crate::state_dir(&engine.options.repo).join("animations");
     let cached = cache.join(format!("{id}.rbxm"));
     files::note(&cached);
-    if files::is_file(&cached) {
-        return Ok(Found::File(cached));
-    }
     if !loading.download || engine.options.offline && reads_without_clip(uri) {
+        if files::is_file(&cached) {
+            return Ok(Found::File(cached));
+        }
         return Err(format!("{uri}: not in {} or the --animations directories", cache.display()));
     }
-    download(engine, slot, AssetRef::latest(id), &cache, &cached)?;
-    Ok(Found::File(cached))
+    let wanted = Wanted { uri, asset: AssetRef::latest(id), cached: &cached, cache: &cache, again, fresh: false };
+    Ok(match crate::fetches::have(engine, &wanted, || Some(prepare_clip(engine)))? {
+        Have::Here => Found::File(cached),
+        Have::Fetching => {
+            // (the wait a client's first fetch takes counts from here: [`arrival`])
+            arrival(engine, uri);
+            Found::Fetching(crate::fetches::file_name(&cached))
+        }
+    })
+}
+
+/// Why a file that is on its way cannot be read yet, for a caller that did not wait for it
+pub(crate) fn on_its_way(uri: &str) -> String {
+    format!("{uri}: still downloading")
 }
 
 /// What stands for the content of `root` and its descendants: their classes, names, stored properties, attributes and
@@ -400,31 +439,40 @@ pub const NOT_VALID: &str = "KeyframeSequence loaded is not valid.";
 /// GetAnimationClipAsync's error for an id that never answers ([`animation_clip`]).
 pub const NEVER: &str = "never";
 
-/// What the AnimationId `uri` plays: Ok(None) when there is nothing to load (an empty id, or loading
-/// is off), Err when it could not load.
-pub(crate) fn resolve(engine: &Engine, uri: &str) -> Result<Option<Arc<Clip>>, String> {
+/// What an AnimationId plays ([`resolve`])
+pub(crate) enum Plays {
+    Nothing,
+    Clip(Arc<Clip>),
+    /// The clip of the file of this name, which is on its way (crate::fetches)
+    Fetching(String),
+}
+
+/// What the AnimationId `uri` plays: Nothing when there is nothing to load (an empty id, or loading
+/// is off), Err when it could not load. `again`: as [`locate`]'s.
+pub(crate) fn resolve(engine: &Engine, uri: &str, again: bool) -> Result<Plays, String> {
     {
         let slot = loader(engine).borrow();
         if let Some(kept) = slot.snapshots.get(uri.trim()) {
-            return Ok(kept.clone());
+            return Ok(kept.clone().map_or(Plays::Nothing, Plays::Clip));
         }
         if let Some(cached) = slot.resolved_files.get(uri) {
-            return Ok(Some(cached.clone()));
+            return Ok(Plays::Clip(cached.clone()));
         }
     }
-    match locate(engine, uri)? {
-        Found::Nothing => Ok(None),
+    match locate(engine, uri, again)? {
+        Found::Nothing => Ok(Plays::Nothing),
+        Found::Fetching(file) => Ok(Plays::Fetching(file)),
         Found::Registered(registered) => {
             let state = engine.state.borrow();
             let tree = EngineTree { state: &state, reflection: &engine.reflection };
-            Ok(Some(Arc::new(Clip::of(&tree, registered, is_curve(engine, &state, registered)))))
+            Ok(Plays::Clip(Arc::new(Clip::of(&tree, registered, is_curve(engine, &state, registered)))))
         }
         Found::File(file) => {
             let (clip, clean) = clip_from_file_checked(engine, &file)?;
             if clean {
                 loader(engine).borrow_mut().resolved_files.insert(uri.to_string(), clip.clone());
             }
-            Ok(Some(clip))
+            Ok(Plays::Clip(clip))
         }
     }
 }
@@ -539,7 +587,8 @@ pub fn sequence(engine: &Engine, uri: &str) -> Result<InstanceId, String> {
 }
 
 fn sequence_made(engine: &Engine, uri: &str) -> Result<InstanceId, String> {
-    match locate(engine, uri)? {
+    match locate(engine, uri, false)? {
+        Found::Fetching(_) => Err(on_its_way(uri)),
         Found::Nothing if uri.is_empty() => Err(content_id::null_id()),
         Found::Nothing => Err(format!("{uri}: this engine loads no animation files")),
         Found::Registered(registered) => {
@@ -590,7 +639,8 @@ pub fn animation_clip(engine: &Engine, uri: &str) -> Result<InstanceId, String> 
 }
 
 fn animation_clip_made(engine: &Engine, uri: &str) -> Result<InstanceId, String> {
-    match locate(engine, uri)? {
+    match locate(engine, uri, false)? {
+        Found::Fetching(_) => Err(on_its_way(uri)),
         Found::Nothing if uri.is_empty() => Err(content_id::null_id()),
         Found::Nothing => Err(format!("{uri}: this engine loads no animation files")),
         Found::Registered(registered) if uri.trim().starts_with("active://") => Ok(registered),
@@ -628,46 +678,78 @@ pub(crate) fn arrival(engine: &Engine, uri: &str) -> f64 {
 /// (AssetFetchStatus Success: an id that resolves, or any a client can read in an engine that loads no files).
 /// Measured in Studio 0.747's client (2026-11-24): an id the Animator cannot read fails, so does one that names no
 /// asset or one not found, and so does `rbxassetid://N#x`, whose track still loads.
-pub(crate) fn preloaded(engine: &Engine, uri: &str) -> (bool, bool) {
-    let found = locate_unnoted(engine, uri);
+/// `again`: as [`locate`]'s. None while it is on its way (a live engine).
+pub(crate) fn preloaded(engine: &Engine, uri: &str, again: bool) -> Option<(bool, bool)> {
+    let found = locate_unnoted(engine, uri, again);
+    if matches!(found, Ok(Found::Fetching(_))) {
+        return None;
+    }
     let fetched = !uri.trim().is_empty() && !is_registered(engine, uri) && matches!(found, Ok(Found::File(_)));
-    (fetched, !uri.contains('#') && found.is_ok())
+    Some((fetched, !uri.contains('#') && found.is_ok()))
+}
+
+/// Whether the AnimationId `uri` names a file that is on its way (the `...Async` members wait for it). `again`: as [`locate`]'s.
+pub(crate) fn fetching(engine: &Engine, uri: &str, again: bool) -> bool {
+    !is_registered(engine, uri) && matches!(locate_unnoted(engine, uri, again), Ok(Found::Fetching(_)))
+}
+
+/// Whether this run downloads assets
+pub(crate) fn downloads(engine: &Engine) -> bool {
+    loader(engine).borrow().loading.as_ref().is_some_and(|loading| loading.download)
 }
 
 /// Downloads `asset`, which content id `uri` names, into `cached` the way keyframes download (the same switch and
-/// worker): what other loaders fetch, such as an EditableImage's image (crate::images).
+/// worker), the call waiting for it: what [`crate::fetches::have`] does in a run without live fetches.
 pub(crate) fn fetch(engine: &Engine, uri: &str, asset: AssetRef, cache: &Path, cached: &Path) -> Result<(), String> {
-    let slot = loader(engine);
-    if !slot.borrow().loading.as_ref().is_some_and(|loading| loading.download) {
+    if !downloads(engine) {
         return Err(format!("{uri}: this run downloads no assets"));
     }
-    download(engine, slot, asset, cache, cached)
+    let mut loader = loader(engine).borrow_mut();
+    let downloader = loader.worker.get_or_insert_with(|| Downloader::new(&engine.options.repo, engine.options.offline));
+    crate::timing::time("animations: download", || downloader.download(&engine.options.repo, &asset.worker_uri(), cache, cached))
 }
 
-/// The worker is asked for `asset` by its numbers alone ([`AssetRef::worker_uri`]), never by a script's text.
-#[cfg(feature = "bundles")]
-fn download(engine: &Engine, slot: &RefCell<Loader>, asset: AssetRef, cache: &Path, cached: &Path) -> Result<(), String> {
-    // Standalone only: the worker runs in the state dir and is sent an absolute path, so compare with its reply and copy
-    // to that same path. A host's `cached` stays as it passed it, as before standalone binaries.
-    let absolute_cached = if crate::is_standalone(&engine.options.repo) { Some(crate::project::model_assets::absolute_path(cached)?) } else { None };
-    let cached = absolute_cached.as_deref().unwrap_or(cached);
-    std::fs::create_dir_all(cache).map_err(|error| format!("{}: {error}", cache.display()))?;
-    let mut loader = slot.borrow_mut();
-    let worker = loader.worker.get_or_insert_with(|| crate::project::model_assets::AssetWorker::new(&engine.options.repo, engine.options.offline));
-    let file = crate::timing::time("animations: download", || worker.fetch_asset(&asset.worker_uri(), cached))?;
-    // A standalone worker can name the file it wrote by a link or another spelling of the same path (a state dir behind a
-    // link, say). Copying a file onto itself would truncate it, so compare identity, not only the path text.
-    let is_standalone = absolute_cached.is_some();
-    let worker_wrote_it_there = file == cached || (is_standalone && crate::files::same_file(&file, cached));
-    if !worker_wrote_it_there {
-        std::fs::copy(&file, cached).map_err(|error| format!("{}: {error}", cached.display()))?;
+/// What downloads asset files into the state dir's caches: an asset worker, started at its first download
+pub(crate) struct Downloader {
+    #[cfg(feature = "bundles")]
+    worker: crate::project::model_assets::AssetWorker,
+}
+
+impl Downloader {
+    #[cfg(feature = "bundles")]
+    pub(crate) fn new(repo: &Path, offline: bool) -> Self {
+        Self { worker: crate::project::model_assets::AssetWorker::new(repo, offline) }
     }
-    Ok(())
-}
 
-#[cfg(not(feature = "bundles"))]
-fn download(_: &Engine, _: &RefCell<Loader>, asset: AssetRef, _: &Path, _: &Path) -> Result<(), String> {
-    Err(format!("{}: this build downloads no assets", asset.worker_uri()))
+    #[cfg(not(feature = "bundles"))]
+    pub(crate) fn new(_: &Path, _: bool) -> Self {
+        Self {}
+    }
+
+    /// Downloads the asset of `uri` into `cached`, in folder `cache`. The worker is asked for it by its numbers alone
+    /// ([`AssetRef::worker_uri`]), never by a script's text.
+    #[cfg(feature = "bundles")]
+    pub(crate) fn download(&mut self, repo: &Path, uri: &str, cache: &Path, cached: &Path) -> Result<(), String> {
+        // Standalone only: the worker runs in the state dir and is sent an absolute path, so compare with its reply and copy
+        // to that same path. A host's `cached` stays as it passed it, as before standalone binaries.
+        let absolute_cached = if crate::is_standalone(repo) { Some(crate::project::model_assets::absolute_path(cached)?) } else { None };
+        let cached = absolute_cached.as_deref().unwrap_or(cached);
+        std::fs::create_dir_all(cache).map_err(|error| format!("{}: {error}", cache.display()))?;
+        let file = self.worker.fetch_asset(uri, cached)?;
+        // A standalone worker can name the file it wrote by a link or another spelling of the same path (a state dir behind a
+        // link, say). Copying a file onto itself would truncate it, so compare identity, not only the path text.
+        let is_standalone = absolute_cached.is_some();
+        let worker_wrote_it_there = file == cached || (is_standalone && crate::files::same_file(&file, cached));
+        if !worker_wrote_it_there {
+            std::fs::copy(&file, cached).map_err(|error| format!("{}: {error}", cached.display()))?;
+        }
+        Ok(())
+    }
+
+    #[cfg(not(feature = "bundles"))]
+    pub(crate) fn download(&mut self, _: &Path, uri: &str, _: &Path, _: &Path) -> Result<(), String> {
+        Err(format!("{uri}: this build downloads no assets"))
+    }
 }
 
 /// Whether `uri`'s failure is new to this engine (warn once).
@@ -682,10 +764,7 @@ pub(crate) fn first_failure(engine: &Engine, uri: &str) -> bool {
 
 /// Stops the download worker (a process that exits next: record::run::release).
 pub fn stop(engine: &Engine) {
-    #[cfg(feature = "bundles")]
     if let Some(found) = engine.extension::<super::AnimationExtension>() {
         found.loader.borrow_mut().worker = None;
     }
-    #[cfg(not(feature = "bundles"))]
-    let _ = engine;
 }

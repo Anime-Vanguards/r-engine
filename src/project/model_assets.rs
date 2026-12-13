@@ -2178,6 +2178,27 @@ struct ManifestLine {
 /// (no worker, an offline run, an asset the worker cannot get, a version no line names) is the error, which the call turns into
 /// what a server that cannot reach the web raises.
 pub fn load_asset(engine: &crate::Engine, kind: &str, id: f64) -> Result<Vec<crate::InstanceId>, String> {
+    let (asset, cache, cached) = asset_file(engine, kind, id)?;
+    let wanted = crate::fetches::Wanted { uri: &asset.worker_uri(), asset, cached: &cached, cache: &cache, again: false, fresh: asset.version.is_none() };
+    if crate::fetches::have(engine, &wanted, || None)? == crate::fetches::Have::Fetching {
+        return Err(crate::animation::source::on_its_way(&asset.worker_uri()));
+    }
+    let bytes = std::fs::read(&cached).map_err(|error| format!("{}: {error}", cached.display()))?;
+    let (dom, _) = crate::project::decode_model(&bytes)?;
+    let roots = dom.root().children().to_vec();
+    Ok(crate::project::plan::convert_instances(engine, &dom, &roots, None))
+}
+
+/// Whether the asset [`load_asset`] loads is on its way (a live engine, crate::fetches: the call waits for it). `again`: a new
+/// request, which fetches an asset's latest version again.
+pub fn fetching_asset(engine: &crate::Engine, kind: &str, id: f64, again: bool) -> bool {
+    let Ok((asset, cache, cached)) = asset_file(engine, kind, id) else { return false };
+    let wanted = crate::fetches::Wanted { uri: &asset.worker_uri(), asset, cached: &cached, cache: &cache, again, fresh: asset.version.is_none() };
+    matches!(crate::fetches::have(engine, &wanted, || None), Ok(crate::fetches::Have::Fetching))
+}
+
+/// The asset [`load_asset`] loads, its cache folder and its file there
+fn asset_file(engine: &crate::Engine, kind: &str, id: f64) -> Result<(crate::content_id::AssetRef, PathBuf, PathBuf), String> {
     if !(id.is_finite() && id >= 1.0 && id.fract() == 0.0 && id < 9.007_199_254_740_992e15) {
         return Err(format!("asset {id}: no such asset"));
     }
@@ -2197,13 +2218,7 @@ pub fn load_asset(engine: &crate::Engine, kind: &str, id: f64) -> Result<Vec<cra
         Some(version) => format!("asset-{}-v{version}.rbxm", asset.id),
         None => format!("asset-{}-latest.rbxm", asset.id),
     });
-    if asset.version.is_none() || !crate::files::is_file(&cached) {
-        crate::animation::source::fetch(engine, &asset.worker_uri(), asset, &cache, &cached)?;
-    }
-    let bytes = std::fs::read(&cached).map_err(|error| format!("{}: {error}", cached.display()))?;
-    let (dom, _) = crate::project::decode_model(&bytes)?;
-    let roots = dom.root().children().to_vec();
-    Ok(crate::project::plan::convert_instances(engine, &dom, &roots, None))
+    Ok((asset, cache, cached))
 }
 
 impl Manifest {

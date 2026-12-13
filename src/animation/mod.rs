@@ -37,7 +37,7 @@ pub mod source;
 #[cfg(test)]
 mod curve_tests;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use std::{
     cell::RefCell,
@@ -95,7 +95,7 @@ struct Track {
     order: u64,
     markers: Vec<(String, SignalId)>,
     /// Its asset on the way: when it arrives and the clip it holds (until then Length 0, no pose)
-    pending: Option<(f64, Arc<Clip>)>,
+    pending: Option<Pending>,
     /// Looped / Priority written by a script (the asset's own do not replace them when it arrives)
     set_looped: bool,
     set_priority: bool,
@@ -154,6 +154,14 @@ pub struct TrackMsg {
     pub asset: Str,
     pub op: TrackOp,
     pub except: Option<InstanceId>,
+}
+
+/// An asset on its way to a track
+enum Pending {
+    /// It arrives at this time
+    At(f64, Arc<Clip>),
+    /// The file of this name is downloading (a live engine: crate::fetches)
+    File(String),
 }
 
 #[derive(Default)]
@@ -442,14 +450,14 @@ pub type Preloaded = Option<Vec<(String, bool)>>;
 
 /// ContentProvider:PreloadAsync's animations: every Animation among `items` and their descendants
 /// starts its asset's fetch (cost::ANIMATION_FETCH). Returns the seconds until the last of them arrives
-/// (0 when all are here) and, for each item that is or holds an Animation, the ids of those that have one, in tree
+/// (0 when all are here; None while a live engine downloads one of them, crate::fetches: ask again, `again` false) and, for each item that is or holds an Animation, the ids of those that have one, in tree
 /// order, with whether each loads ([`source::preloaded`]): what PreloadAsync calls back with (None for an item that
 /// holds none). Measured:
 /// PreloadAsync waits for them, then LoadAnimation has Length at once; in Studio 0.747's client
 /// (2026-11-24) it calls back once per Animation that has an id, with that id and Success or Failure,
 /// and not for the Folder holding them or an Animation without one.
-pub fn preload(engine: &Rc<Engine>, items: &[InstanceId]) -> (f64, Vec<Preloaded>) {
-    let Some((_, names)) = extension(engine).state.borrow().clone() else { return (0.0, vec![None; items.len()]) };
+pub fn preload(engine: &Rc<Engine>, items: &[InstanceId], again: bool) -> (Option<f64>, Vec<Preloaded>) {
+    let Some((_, names)) = extension(engine).state.borrow().clone() else { return (Some(0.0), vec![None; items.len()]) };
     let uris: Vec<Option<Vec<String>>> = {
         let state = engine.state.borrow();
         let mut uris = Vec::new();
@@ -468,6 +476,7 @@ pub fn preload(engine: &Rc<Engine>, items: &[InstanceId]) -> (f64, Vec<Preloaded
     };
     let now = engine.state.borrow().sched.now;
     let mut wait: f64 = 0.0;
+    let mut fetching = false;
     let mut reports = Vec::with_capacity(uris.len());
     for held in uris {
         let Some(held) = held else {
@@ -479,7 +488,11 @@ pub fn preload(engine: &Rc<Engine>, items: &[InstanceId]) -> (f64, Vec<Preloaded
             if uri.is_empty() {
                 continue;
             }
-            let (fetched, loads) = source::preloaded(engine, &uri);
+            // (every one is asked for before the first is waited for)
+            let Some((fetched, loads)) = source::preloaded(engine, &uri, again) else {
+                fetching = true;
+                continue;
+            };
             if fetched {
                 wait = wait.max(source::arrival(engine, &uri) - now);
             }
@@ -487,7 +500,7 @@ pub fn preload(engine: &Rc<Engine>, items: &[InstanceId]) -> (f64, Vec<Preloaded
         }
         reports.push(Some(report));
     }
-    (wait, reports)
+    ((!fetching).then_some(wait), reports)
 }
 
 fn load(lua: &Lua, engine: &Rc<Engine>, shared: &Shared, names: &Names, owner: InstanceId, args: &Args) -> Result<LuaMultiValue, Flow> {
@@ -519,23 +532,27 @@ fn load_track(engine: &Rc<Engine>, shared: &Shared, names: &Names, animator: Ins
     if !source::is_registered(engine, &uri) {
         crate::content_id::animation(&uri).map_err(|problem| Flow::Error(ScriptError::plain(problem)))?;
     }
-    let clip = match source::resolve(engine, &uri) {
-        Ok(clip) => clip,
+    let mut pending = None;
+    let clip = match source::resolve(engine, &uri, true) {
+        Ok(source::Plays::Clip(clip)) => Some(clip),
+        Ok(source::Plays::Nothing) => None,
+        // (Length 0 until it arrives, as a client's first fetch: [`fetched`])
+        Ok(source::Plays::Fetching(file)) => {
+            pending = Some(Pending::File(file));
+            None
+        }
         Err(error) => {
-            if !source::reads_without_clip(&uri) && source::first_failure(engine, &uri) {
-                engine.warn(format!("Failed to load animation {uri}: {error} (its tracks play without keyframes)"));
-            }
+            warn_unloaded(engine, &uri, &error);
             None
         }
     };
     // An asset not fetched yet arrives later (cost::ANIMATION_FETCH); a registered sequence is here
     let registered = source::is_registered(engine, &uri);
-    let mut pending = None;
     let clip = match clip {
         Some(found) if !registered => {
             let arrives = source::arrival(engine, &uri);
             if arrives > engine.state.borrow().sched.now + 1e-9 {
-                pending = Some((arrives, found));
+                pending = Some(Pending::At(arrives, found));
                 None
             } else {
                 Some(found)
@@ -1500,7 +1517,7 @@ fn arrive(engine: &Rc<Engine>, shared: &Shared, names: &Names) {
             if placement(&state, &engine.reflection, names, track.animator) == Placement::Outside && state.dom.get(track.animator).is_some_and(|instance| !instance.has(crate::dom::flags::DESTROYED)) {
                 return true;
             }
-            let Some((_, clip)) = track.pending.take_if(|(at, _)| *at <= now + 1e-9) else { return track.pending.is_some() };
+            let Some(Pending::At(_, clip)) = track.pending.take_if(|pending| matches!(pending, Pending::At(at, _) if *at <= now + 1e-9)) else { return track.pending.is_some() };
             track.clip = Some(clip.clone());
             track.prop_cached = false;
             if track.playing {
@@ -1523,6 +1540,42 @@ fn arrive(engine: &Rc<Engine>, shared: &Shared, names: &Names) {
         }
         if let Some(item) = names.priority_item(clip.priority).filter(|_| !set_priority) {
             set(&mut state, reflection, id, names.priority, Value::EnumItem(item));
+        }
+    }
+}
+
+fn warn_unloaded(engine: &Engine, uri: &str, error: &str) {
+    if !source::reads_without_clip(uri) && source::first_failure(engine, uri) {
+        engine.warn(format!("Failed to load animation {uri}: {error} (its tracks play without keyframes)"));
+    }
+}
+
+/// Files a live engine downloaded are here (crate::fetches): the tracks that wait for them have their clips, which they take as
+/// any other asset's ([`arrive`]), not before the time a client's first fetch takes ([`source::arrival`]). A track whose file
+/// could not be had plays without keyframes.
+pub(crate) fn fetched(engine: &Engine, arrivals: &[crate::fetches::Arrival]) {
+    let Some((shared, _)) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()) else { return };
+    let waiting: Vec<(InstanceId, Str)> = {
+        let animations = shared.borrow();
+        let arrived = |id: &InstanceId| {
+            let track = animations.tracks.get(id)?;
+            matches!(&track.pending, Some(Pending::File(file)) if arrivals.iter().any(|arrival| arrival.file == *file)).then(|| (*id, track.asset.clone()))
+        };
+        animations.pending.iter().filter_map(arrived).collect()
+    };
+    for (id, asset) in waiting {
+        let uri = String::from_utf8_lossy(asset.as_bytes()).into_owned();
+        let pending = match source::resolve(engine, &uri, false) {
+            Ok(source::Plays::Clip(clip)) => Some(Pending::At(source::arrival(engine, &uri), clip)),
+            Ok(source::Plays::Fetching(file)) => Some(Pending::File(file)),
+            Ok(source::Plays::Nothing) => None,
+            Err(error) => {
+                warn_unloaded(engine, &uri, &error);
+                None
+            }
+        };
+        if let Some(track) = shared.borrow_mut().tracks.get_mut(&id) {
+            track.pending = pending;
         }
     }
 }

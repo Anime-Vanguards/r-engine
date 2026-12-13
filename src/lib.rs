@@ -26,6 +26,7 @@ pub mod derived;
 pub mod dom;
 pub mod emulator;
 pub mod env_track;
+pub mod fetches;
 pub mod files;
 pub mod gui;
 pub mod hostcall;
@@ -75,6 +76,8 @@ mod dom_migration_tests;
 mod path2d_tests;
 #[cfg(test)]
 mod scheduler_tests;
+#[cfg(test)]
+mod fetches_tests;
 #[cfg(test)]
 mod advance_tests;
 #[cfg(test)]
