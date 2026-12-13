@@ -526,7 +526,14 @@ fn nameless_metamethods_are_named_by_their_userdata() {
     let _ = std::fs::remove_file(format!("{}.counts", path.display()));
     // (the table GetChildren returns, made under the script's `:` call on its line)
     assert!(stacks.lines().any(|line| line.contains("metamethods:") && line.contains(";__namecall [C]")), "{stacks}");
-    assert!(!stacks.contains(";anonymous [C]"), "{stacks}");
+    assert!(stacks.lines().any(|line| line.contains("@10;__index [C]")), "{stacks}");
+    // (a C frame the script's own frame called is named; the body an engine function's trampoline calls, under a C frame, is not)
+    for line in stacks.lines() {
+        let frames: Vec<&str> = line.split(';').collect();
+        for pair in frames[1..].windows(2) {
+            assert!(!(pair[1].starts_with("anonymous [C]") && !pair[0].contains(" [C]:")), "{line}\n{stacks}");
+        }
+    }
 }
 
 /// A cache profile of `source` (chunk `=name`) in a playing client, its environment made unsafe after its load when `unsafe_env`
