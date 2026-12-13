@@ -1569,6 +1569,48 @@ const REFUSED: &str = r#"
     end
 "#;
 
+/// print and warn call a value's __tostring where it cannot yield, as tostring does: task.wait there raises `thread is not
+/// yieldable` and coroutine.yield `attempt to yield across metamethod/C-call boundary`, and nothing after the yield runs
+/// (measured in a 0.747 playing client and server: tools/parity/probes/print_tostring_yield.luau). Their C function had a
+/// continuation, which let the __tostring yield and print's own C code go on past it, and the VM stopped at an assertion.
+#[test]
+fn print_and_warn_refuse_a_yield_in_tostring_as_tostring_does() {
+    let (lua, engine) = start();
+    let output = run(
+        &lua,
+        &engine,
+        r#"
+        for _, Yield in { task.wait, coroutine.yield } do
+            for _, Output in { print, warn, tostring } do
+                local After = false
+                local Value = setmetatable({}, { __tostring = function()
+                    Yield()
+                    After = true
+                    return "went on"
+                end })
+                local Result
+                task.spawn(function()
+                    Result = table.pack(pcall(Output, Value))
+                end)
+                task.wait(0.05)
+                print(Result[1], Result[2], After)
+            end
+        end
+        "#,
+    );
+    assert_eq!(
+        output,
+        vec![
+            "print: false thread is not yieldable false",
+            "print: false thread is not yieldable false",
+            "print: false thread is not yieldable false",
+            "print: false attempt to yield across metamethod/C-call boundary false",
+            "print: false attempt to yield across metamethod/C-call boundary false",
+            "print: false attempt to yield across metamethod/C-call boundary false",
+        ]
+    );
+}
+
 /// coroutine.finally's callbacks of a thread the scheduler resumed run as it ends, before its error is logged, given how it ended,
 /// and may yield; a thread that raised keeps its error, with callbacks or without, so coroutine.close answers it (and true after),
 /// and with callbacks the error is logged twice (measured in a 0.747 playing client and server: tools/parity/probes/coroutine_finally_scheduler.luau). The VM ran them
