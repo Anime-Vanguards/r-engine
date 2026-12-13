@@ -1,7 +1,7 @@
 //! Independent walking columns beside ordinary moving parts. Predict once,
 //! but never rely on a loose part's velocity surviving a contact. Recheck
 //! before each emission and every broadphase pass, including wake retries.
-use super::{Bodies, BodyId, Bounds, Controllers, Filter, Frame, H, Physics, Pose, Runner, State, Step, Walk, motion};
+use super::{Bodies, BodyId, Bounds, Controllers, Filter, Frame, Reach, H, Physics, Pose, Runner, State, Step, Walk, motion};
 use glam::Vec3;
 
 #[cfg(test)]
@@ -39,7 +39,7 @@ pub(in crate::world::physics::humanoid) struct Mixed {
 struct Region {
     index: usize,
     bounds: Bounds,
-    filter: Option<Filter>,
+    reach: Reach,
 }
 
 impl Mixed {
@@ -95,7 +95,7 @@ impl Mixed {
             for (i, a) in self.regions.iter().enumerate() {
                 for c in &self.regions[i + 1..] {
                     if c.bounds.lo.x > a.bounds.hi.x { break; }
-                    if a.bounds.lo.z <= c.bounds.hi.z && c.bounds.lo.z <= a.bounds.hi.z && !Filter::apart(b, a.filter, c.filter) {
+                    if a.bounds.lo.z <= c.bounds.hi.z && c.bounds.lo.z <= a.bounds.hi.z && !Reach::columns_apart(b, &a.reach, &c.reach) {
                         self.blocked[a.index] = true;
                         self.blocked[c.index] = true;
                     }
@@ -112,14 +112,14 @@ impl Mixed {
         self.blocked.clear();
         self.blocked.resize(results.len(), false);
         for (index, r) in results.iter().enumerate() {
-            self.regions.push(Region { index, bounds: r.region, filter: r.filter });
+            self.regions.push(Region { index, bounds: r.region, reach: r.reach() });
             self.floors[r.motion.body] = Some(r.motion.floor);
         }
         self.regions.sort_unstable_by(|a, b| a.bounds.lo.x.total_cmp(&b.bounds.lo.x));
         for (i, a) in self.regions.iter().enumerate() {
             for b in &self.regions[i + 1..] {
                 if b.bounds.lo.x > a.bounds.hi.x { break; }
-                if a.bounds.lo.z <= b.bounds.hi.z && b.bounds.lo.z <= a.bounds.hi.z && !Filter::apart(shapes, a.filter, b.filter) {
+                if a.bounds.lo.z <= b.bounds.hi.z && b.bounds.lo.z <= a.bounds.hi.z && !Reach::columns_apart(shapes, &a.reach, &b.reach) {
                     self.blocked[a.index] = true;
                     self.blocked[b.index] = true;
                 }
@@ -129,7 +129,7 @@ impl Mixed {
 
     // Every obstacle includes its sensor footprint, even if it is asleep:
     // another body's emission may wake it in this very gather.
-    fn column(&self, b: &Bodies, i: BodyId, frame: Frame<'_>) -> Option<Bounds> {
+    fn column(&self, b: &Bodies, i: BodyId, frame: Frame<'_>) -> Option<(Bounds, Bounds)> {
         let m = &b.meta[i];
         let pose = Pose { pos: b.pos[i], rot: b.rot_mat[i] };
         let mut bounds = Bounds::walker_column(b, i, pose)?;
@@ -151,24 +151,25 @@ impl Mixed {
         bounds.lo += moved.min(Vec3::ZERO) - pad;
         bounds.hi += moved.max(Vec3::ZERO) + pad;
         if !moved.is_finite() || !bounds.lo.is_finite() || !bounds.hi.is_finite() { return None; }
+        let body = bounds;
         if let Some((part, radius, _)) = self.sensors[i] {
             let p = pose.compose(b.part_pose[part]).pos;
             bounds = bounds.join(Bounds { lo: p - Vec3::splat(radius), hi: p + Vec3::splat(radius) });
         }
-        Some(bounds)
+        Some((bounds, body))
     }
 
     fn block(&mut self, b: &Bodies, frame: Frame<'_>, range: std::ops::Range<usize>) {
         for &i in &self.obstacles[range] {
-            let Some(other) = self.column(b, i, frame) else {
+            let Some((other, body)) = self.column(b, i, frame) else {
                 self.blocked.fill(true);
                 return;
             };
-            let filter = Filter::of(b, i, self.sensors[i].map(|(_, _, sensor)| sensor));
+            let reach = Reach { region: other, body, filter: Filter::of(b, i, self.sensors[i].map(|(_, _, sensor)| sensor)) };
             for r in &self.regions {
                 let a = r.bounds;
                 if a.lo.x > other.hi.x { break; }
-                if a.hi.x >= other.lo.x && a.lo.z <= other.hi.z && a.hi.z >= other.lo.z && !Filter::apart(b, filter, r.filter) {
+                if a.hi.x >= other.lo.x && a.lo.z <= other.hi.z && a.hi.z >= other.lo.z && !Reach::columns_apart(b, &reach, &r.reach) {
                     self.blocked[r.index] = true;
                 }
             }
@@ -209,7 +210,9 @@ pub(in crate::world::physics) fn start(scene: &mut Physics, state: &State, frame
             let pose = Pose { pos: b.pos[i], rot: b.rot_mat[i] };
             let p = pose.compose(b.part_pose[part]).pos;
             let bounds = Bounds { lo: p - Vec3::splat(radius), hi: p + Vec3::splat(radius) };
-            mixed.regions.push(Region { index, bounds, filter: Filter::of(b, i, Some(r.sensor)) });
+            // (its body as it stands, which its frame's sweep holds: a reach that meets it now meets it then)
+            let body = Bounds::walker_column(b, i, pose).unwrap_or(bounds);
+            mixed.regions.push(Region { index, bounds, reach: Reach { region: bounds, body, filter: Filter::of(b, i, Some(r.sensor)) } });
         }
     }
     if start == 0 {

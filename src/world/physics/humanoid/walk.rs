@@ -38,7 +38,7 @@ pub(super) struct Batch {
     rig_ticks: usize,
     stats: Option<Coverage>,
     results: Vec<Runner>,
-    regions: Vec<(Bounds, Option<Filter>)>,
+    regions: Vec<(Bounds, Reach)>,
     stepping: Vec<bool>,
     #[cfg(test)]
     pub frames: usize,
@@ -264,6 +264,27 @@ impl Filter {
     }
 }
 
+/// What two walkers' regions may share: their sensors' reaches, so long as neither reaches the other's body
+/// (`R_ENGINE_WALK_REACH=0`: no overlap at all). `body`: where the walker's collision shape sweeps this frame.
+#[derive(Clone, Copy)]
+struct Reach { region: Bounds, body: Bounds, filter: Option<Filter> }
+
+impl Reach {
+    fn apart(b: &Bodies, x: &Self, y: &Self) -> bool {
+        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        let reach = crate::env_track::cached(crate::env_track::Key::R_ENGINE_WALK_REACH, &ON, |v| v != Some("0"));
+        Filter::apart(b, x.filter, y.filter) || reach && !x.region.meets(y.body) && !y.region.meets(x.body)
+    }
+
+    /// The same in the horizontal plane only, for the mixed path's columns.
+    fn columns_apart(b: &Bodies, x: &Self, y: &Self) -> bool {
+        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        let reach = crate::env_track::cached(crate::env_track::Key::R_ENGINE_WALK_REACH, &ON, |v| v != Some("0"));
+        let meets = |p: Bounds, q: Bounds| p.lo.x <= q.hi.x && q.lo.x <= p.hi.x && p.lo.z <= q.hi.z && q.lo.z <= p.hi.z;
+        Filter::apart(b, x.filter, y.filter) || reach && !meets(x.region, y.body) && !meets(y.region, x.body)
+    }
+}
+
 struct Runner {
     index: usize,
     motion: Walk,
@@ -281,6 +302,8 @@ struct Runner {
     desired: Vec3,
     acceleration: f32,
     region: Bounds,
+    /// The part of `region` the collision shape sweeps.
+    swept: Bounds,
     filter: Option<Filter>,
 }
 
@@ -291,6 +314,8 @@ impl Runner {
         w.rot.is_finite() && w.linear.is_finite() && w.spin.is_finite() && w.pose.pos.is_finite()
             && broad.isolated(self.region, self.platform)
     }
+
+    fn reach(&self) -> Reach { Reach { region: self.region, body: self.swept, filter: self.filter } }
 
     /// Whether a part of this rider or its floor listens for touches or can be touched by a listener: the only pairs that could
     /// touch while its region holds nothing else.
@@ -428,7 +453,7 @@ impl Step<'_> {
             relative: r.relative, support: r.support_speed?, offset: r.floor_offset };
         let region = Bounds { lo: Vec3::splat(f32::INFINITY), hi: Vec3::splat(f32::NEG_INFINITY) };
         Some(Runner { index: index_in_rigs, motion: w, drive: d, root, hull, origin, half, axes, platform,
-            reach, radius, heading, desired, acceleration, region, filter: Filter::of(b, i, Some(r.sensor)) })
+            reach, radius, heading, desired, acceleration, region, swept: region, filter: Filter::of(b, i, Some(r.sensor)) })
     }
 
     // Both scalar and packed rotations take their targets here. Support, traction,
@@ -456,6 +481,7 @@ impl Step<'_> {
             else { ((v + self.frame.gravity * dt) * dt, w.spin) };
         let sweep = runner.hull.walker(m.radius, w.pose, moved, spin, dt)?;
         if sweep.lo.y <= top { return None; }
+        runner.swept = runner.swept.join(sweep);
         runner.region = runner.region.join(Bounds { lo: p - Vec3::new(radius, reach, radius), hi: p + Vec3::new(radius, half_size.y, radius) }).join(sweep);
         if SINGLE || SAVE || slice + 1 == count {
             w.feedback.sampled = true;
@@ -726,13 +752,13 @@ pub(in crate::world::physics) fn advance(scene: &mut Physics, state: &State, fra
         for r in rigs.iter().filter(|r| !asleep(r) && r.drive.walk.scaled() == Vec3::ZERO) {
             let Some(region) = step.vertical_region(r, first) else { return false };
             if !scene.broad.isolated(region, platform) { return false; }
-            batch.regions.push((region, None));
+            batch.regions.push((region, Reach { region, body: region, filter: None }));
         }
     }
     if !step.predict::<false>(&mut batch.results, rigs, batch.packed, &mut []) { return false; }
     for runner in &batch.results {
         if !runner.clear(&scene.broad) || listening && runner.touches(b) || scene.placed.iter().any(|&p| runner.region.meets(p)) { return false; }
-        batch.regions.push((runner.region, runner.filter));
+        batch.regions.push((runner.region, runner.reach()));
     }
     if mixed {
         // Only independent LinearVelocity drives may accompany the rigs.
@@ -748,10 +774,10 @@ pub(in crate::world::physics) fn advance(scene: &mut Physics, state: &State, fra
         for &i in &b.awake {
             if batch.stepping[i] { continue; }
             let Some(region) = finished_drive(b, i, frame, batch.turned) else { return false };
-            batch.regions.push((region, None));
+            batch.regions.push((region, Reach { region, body: region, filter: None }));
         }
     }
-    if !Bounds::disjoint(&mut batch.regions, |&x, &y| Filter::apart(b, x, y)) { return false; }
+    if !Bounds::disjoint(&mut batch.regions, |x, y| Reach::apart(b, x, y)) { return false; }
     batch.full_ticks += batch.results.len() * (frame.schedule.count - frame.schedule.slice);
     if let Some(stats) = &mut batch.stats {
         if mixed { stats.tails += batch.results.len(); } else { stats.whole += batch.results.len(); }
