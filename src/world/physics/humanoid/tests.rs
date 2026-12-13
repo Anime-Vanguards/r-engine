@@ -1920,6 +1920,54 @@ fn walking_batch_keeps_animated_rigs_on_the_frame_path() {
 }
 
 #[test]
+fn walking_batch_keeps_walkers_on_the_frame_path_while_others_fall_asleep_and_wake() {
+    // Rigs stop long enough to fall asleep and start again, each at its own time, beside rigs that keep walking.
+    let runs = [0, 1].map(|_| walking_scene(RunContext::Server));
+    for (i, (engine, lua)) in runs.iter().enumerate() {
+        engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
+        run(lua, engine, &format!(r#"{RIG}
+            floor.Size = Vector3.new(1024, 1, 1024)
+            local rigs = {{model}}
+            for i = 1, 9 do
+                local copy = model:Clone()
+                copy:PivotTo(CFrame.new((i % 4) * 14, 3.05, math.floor(i / 4) * 14))
+                copy.Parent = workspace
+                table.insert(rigs, copy)
+            end
+            for _, rig in rigs do rig.Humanoid:Move(Vector3.xAxis) end
+            local f = 0
+            game:GetService("RunService").PreSimulation:Connect(function()
+                f += 1
+                for k, rig in rigs do
+                    if k % 2 == 0 then
+                        local at = (f + k * 23) % 400
+                        if at == 0 then rig.Humanoid:Move(Vector3.zero) elseif at == 300 then rig.Humanoid:Move(Vector3.xAxis) end
+                    end
+                end
+            end)
+        "#));
+    }
+    let (mut was, mut turns) = (Vec::new(), 0);
+    for frame in 1..=700 {
+        for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
+        let states = runs.each_ref().map(|(engine, _)| engine.state.borrow());
+        let scenes = states.each_ref().map(|s| s.physics.as_ref().unwrap());
+        for i in 0..scenes[0].bodies.pos.len() {
+            use super::steady::BodyState;
+            assert_eq!(BodyState::read(&scenes[0].bodies, i).bits(), BodyState::read(&scenes[1].bodies, i).bits(), "frame {frame}, body {i}");
+            assert_eq!(scenes[0].sleep.sleeping(i), scenes[1].sleep.sleeping(i), "sleep, frame {frame}, body {i}");
+        }
+        let now: Vec<bool> = (0..scenes[1].bodies.pos.len()).map(|i| scenes[1].sleep.sleeping(i)).collect();
+        turns += now.iter().zip(&was).filter(|(a, b)| a != b).count();
+        was = now;
+    }
+    assert!(turns >= 8, "the stopped rigs fell asleep or woke only {turns} times");
+    let ticks = runs.each_ref().map(|(engine, _)| engine.state.borrow().humanoids.control.as_ref().unwrap().borrow().walkers.full_ticks);
+    assert_eq!(ticks[0], 0);
+    assert!(ticks[1] > 5 * 4 * 500, "only {} walker ticks on the frame path", ticks[1]);
+}
+
+#[test]
 fn walking_batch_keeps_coarse_movers_separate_and_publishes_before_queries() {
     let runs = [walking_scene(RunContext::Server), walking_scene(RunContext::Server)];
     for (i, (engine, lua)) in runs.iter().enumerate() {

@@ -759,6 +759,13 @@ pub(in crate::world::physics) fn advance(scene: &mut Physics, state: &State, fra
 }
 
 /// Whether every body a script placed since the last frame is a rig's own (`R_ENGINE_WALK_POSES=0`: never).
+/// Whether the walkers' frame paths take frames that follow a body falling asleep or waking (`R_ENGINE_WALK_SLEEP=0`: from the
+/// second tick on, as before).
+pub(in crate::world::physics) fn sleep_scene() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    crate::env_track::cached(crate::env_track::Key::R_ENGINE_WALK_SLEEP, &ON, |v| v != Some("0"))
+}
+
 pub(in crate::world::physics) fn posed_rigs(state: &State, placed: &[BodyId]) -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     if !crate::env_track::cached(crate::env_track::Key::R_ENGINE_WALK_POSES, &ON, |v| v != Some("0")) { return false; }

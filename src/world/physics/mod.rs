@@ -2179,7 +2179,8 @@ impl Physics {
     fn advance(&mut self, engine: &Engine, state: &mut State, setup: &gravity::Setup, mut schedule: rows::Schedule, edits: SceneEdits) {
         let steady_scene = edits == SceneEdits::None;
         // (the walkers' frame paths read every rig's body as it is now)
-        let walk_scene = matches!(edits, SceneEdits::None | SceneEdits::Poses);
+        // (a body that fell asleep or woke since the last frame: the broadphase files it below, before any walker reads it)
+        let walk_scene = matches!(edits, SceneEdits::None | SceneEdits::Poses) || edits == SceneEdits::Sleep && humanoid::walk::sleep_scene();
         let mut dt = schedule.frame_dt;
         let workspace = engine.world().workspace;
         if let Some(value) = state.dom.number(workspace, self.names.gravity).map(|g| g as f32).filter(|g| g.is_finite()) { self.gravity = value; }
