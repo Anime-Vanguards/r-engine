@@ -491,6 +491,336 @@
 			"why": "a client's Blockcast and Spherecast pick among exact ties (two coincident tops) by their time of impact's iteration error, which depends on where the cast starts (measured, Studio 0.747, a client and a server: three lone coincident cubes cast from 0.5 to 35 studs above them take the first, but a Spherecast from 6 studs up the second, a Blockcast from 35 the second, Distance 34.7499962); r-engine takes the first in its walk (backlog Q-EDGES-GJK)"
 		}
 	],
+	"humanoid_accessories": [
+		{
+			"line": "placed later handle 5 4.96593761 5 anchored false collide true query true touch true massless false locked false",
+			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
+		},
+		{
+			"line": "parented-placed later handle 5 4.92846918 5 anchored false collide true query true touch true massless false locked false",
+			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
+		},
+		{
+			"line": "nomatch-placed later handle 5 4.97956276 5 anchored false collide true query true touch true massless false locked false",
+			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
+		},
+		{
+			"line": "no-root-placed later handle 5 4.92846918 5 anchored false collide true query true touch true massless false locked false",
+			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
+		},
+		{
+			"line": "R15-placed later handle 5 4.92846918 5 anchored false collide true query true touch true massless false locked false",
+			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
+		},
+		{
+			"line": "R6-placed later handle 5 4.96593761 5 anchored false collide true query true touch true massless false locked false",
+			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
+		}
+	],
+	"humanoid_accessory_welds": [
+		{
+			"line": "entering now handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
+			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
+		},
+		{
+			"line": "entering later handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
+			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
+		},
+		{
+			"line": "R15-rescaled has Vector3Value OriginalSize in Workspace.RigR15.Cap.Handle 1 0.5 1.5",
+			"why": "a running client joins an R15 character's accessories at a scale write, which r-engine does not emulate (its server's joints reach a loopback client)"
+		},
+		{
+			"line": "R15-rescaled rigid AccessoryRigidConstraint in Workspace.RigR15.Cap.Handle a0 Workspace.RigR15.Cap.Handle.HatAttachment a1 Workspace.RigR15.Head.HatAttachment enabled true",
+			"why": "a running client joins an R15 character's accessories at a scale write, which r-engine does not emulate (its server's joints reach a loopback client)"
+		},
+		{
+			"line": "R15-rescaled handle at 0 0 6.02767614e-09 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
+			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
+		},
+		{
+			"line": "R15-rescaled handle size 0.968886793 0.491299987 1.45333016 anchored false collide false query true touch true massless false",
+			"why": "a running client joins an R15 character's accessories at a scale write, which r-engine does not emulate (its server's joints reach a loopback client)"
+		},
+		{
+			"line": "R15-rescaled handle HatAttachment 0 -0.245649993 0.121110849 1 0 0 0 0.866025388 -0.5 0 0.5 0.866025388",
+			"why": "a running client joins an R15 character's accessories at a scale write, which r-engine does not emulate (its server's joints reach a loopback client)"
+		},
+		{
+			"line": "R15-scaled-rescaled has Vector3Value OriginalSize in Workspace.RigR15-scaled.Cap.Handle 1 0.5 1.5",
+			"why": "a running client joins an R15 character's accessories at a scale write, which r-engine does not emulate (its server's joints reach a loopback client)"
+		},
+		{
+			"line": "R15-scaled-rescaled rigid AccessoryRigidConstraint in Workspace.RigR15-scaled.Cap.Handle a0 Workspace.RigR15-scaled.Cap.Handle.HatAttachment a1 Workspace.RigR15-scaled.Head.HatAttachment enabled true",
+			"why": "a running client joins an R15 character's accessories at a scale write, which r-engine does not emulate (its server's joints reach a loopback client)"
+		},
+		{
+			"line": "R15-scaled-rescaled handle at 0 0 -4.78007678e-09 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
+			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
+		},
+		{
+			"line": "R15-scaled-rescaled handle size 1.44792914 0.728249967 2.1718936 anchored false collide false query true touch true massless false",
+			"why": "a running client joins an R15 character's accessories at a scale write, which r-engine does not emulate (its server's joints reach a loopback client)"
+		},
+		{
+			"line": "R15-scaled-rescaled handle HatAttachment 0 -0.364124984 0.180991143 1 0 0 0 0.866025388 -0.5 0 0.5 0.866025388",
+			"why": "a running client joins an R15 character's accessories at a scale write, which r-engine does not emulate (its server's joints reach a loopback client)"
+		}
+	],
+	"humanoid_descriptions": [
+		{
+			"line": "r15 placed changes -HumanoidDescription:HumanoidDescription +HumanoidDescription:HumanoidDescription +BodyPartDescription:BodyPartDescription +BodyPartDescription:BodyPartDescription +BodyPartDescription:BodyPartDescription +BodyPartDescription:BodyPartDescription +BodyPartDescription:BodyPartDescription +BodyPartDescription:BodyPartDescription",
+			"why": "a running engine's DescendantAdded and DescendantRemoving during the apply: a description's colour writes give it BodyPartDescription children r-engine does not make, and ApplyDescriptionReset builds every body part and Animate's values again (r-engine reports that as not emulated)"
+		},
+		{
+			"line": "r15 placed hip 2.92451453 auto true",
+			"why": "the HipHeight of an R15 rig a description scales: r-engine takes the right leg's length from the root part's bottom to the foot's, a float step from a client's own computation (CHAR-DESCRIPTION-FRICTION); the default description's is as measured"
+		},
+		{
+			"line": "r15 default changes -HumanoidDescription:HumanoidDescription -BodyPartDescription:BodyPartDescription -BodyPartDescription:BodyPartDescription -BodyPartDescription:BodyPartDescription -BodyPartDescription:BodyPartDescription -BodyPartDescription:BodyPartDescription -BodyPartDescription:BodyPartDescription +HumanoidDescription:HumanoidDescription",
+			"why": "a running engine's DescendantAdded and DescendantRemoving during the apply: a description's colour writes give it BodyPartDescription children r-engine does not make, and ApplyDescriptionReset builds every body part and Animate's values again (r-engine reports that as not emulated)"
+		},
+		{
+			"line": "r15 async changes -HumanoidDescription:HumanoidDescription +HumanoidDescription:HumanoidDescription +BodyPartDescription:BodyPartDescription",
+			"why": "a running engine's DescendantAdded and DescendantRemoving during the apply: a description's colour writes give it BodyPartDescription children r-engine does not make, and ApplyDescriptionReset builds every body part and Animate's values again (r-engine reports that as not emulated)"
+		},
+		{
+			"line": "r15 async hip 1.97318089 auto true",
+			"why": "the HipHeight of an R15 rig a description scales: r-engine takes the right leg's length from the root part's bottom to the foot's, a float step from a client's own computation (CHAR-DESCRIPTION-FRICTION); the default description's is as measured"
+		},
+		{
+			"line": "r15 reset changes -MeshPart:Head -Attachment:FaceCenterAttachment -Vector3Value:OriginalPosition -Attachment:FaceFrontAttachment -Vector3Value:OriginalPosition -Attachment:HairAttachment -Vector3Value:OriginalPosition -Attachment:HatAttachment -Vector3Value:OriginalPosition -Attachment:NeckRigAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -WrapTarget:Head -FaceControls:FaceControls -NoCollisionConstraint:HumanoidRootPartNoCollision -NoCollisionConstraint:LeftUpperArmNoCollision -NoCollisionConstraint:RightUpperArmNoCollision -AnimationConstraint:Neck -BallSocketConstraint:NeckBallSocket +MeshPart:Head +Attachment:FaceCenterAttachment +Vector3Value:OriginalPosition +Attachment:FaceFrontAttachment +Vector3Value:OriginalPosition +Attachment:HairAttachment +Vector3Value:OriginalPosition +Attachment:HatAttachment +Vector3Value:OriginalPosition +Attachment:NeckRigAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +WrapTarget:Head +FaceControls:FaceControls +NoCollisionConstraint:HumanoidRootPartNoCollision +NoCollisionConstraint:LeftUpperArmNoCollision +NoCollisionConstraint:RightUpperArmNoCollision +AnimationConstraint:Neck +BallSocketConstraint:NeckBallSocket -MeshPart:LowerTorso -WrapTarget:LowerTorso -Attachment:RootRigAttachment -Vector3Value:OriginalPosition -Attachment:WaistRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftHipRigAttachment -Vector3Value:OriginalPosition -Attachment:RightHipRigAttachment -Vector3Value:OriginalPosition -Attachment:WaistBackAttachment -Vector3Value:OriginalPosition -Attachment:WaistCenterAttachment -Vector3Value:OriginalPosition -Attachment:WaistFrontAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -NoCollisionConstraint:LeftUpperArmNoCollision -NoCollisionConstraint:RightUpperArmNoCollision -NoCollisionConstraint:LeftLowerLegNoCollision -NoCollisionConstraint:RightLowerLegNoCollision -AnimationConstraint:Root +MeshPart:LowerTorso +WrapTarget:LowerTorso +Attachment:RootRigAttachment +Vector3Value:OriginalPosition +Attachment:WaistRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftHipRigAttachment +Vector3Value:OriginalPosition +Attachment:RightHipRigAttachment +Vector3Value:OriginalPosition +Attachment:WaistBackAttachment +Vector3Value:OriginalPosition +Attachment:WaistCenterAttachment +Vector3Value:OriginalPosition +Attachment:WaistFrontAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +NoCollisionConstraint:LeftUpperArmNoCollision +NoCollisionConstraint:RightUpperArmNoCollision +NoCollisionConstraint:LeftLowerLegNoCollision +NoCollisionConstraint:RightLowerLegNoCollision +AnimationConstraint:Root -MeshPart:UpperTorso -WrapTarget:UpperTorso -Attachment:WaistRigAttachment -Vector3Value:OriginalPosition -Attachment:NeckRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftShoulderRigAttachment -Vector3Value:OriginalPosition -Attachment:JointRotation -Vector3Value:OriginalPosition -Attachment:RightShoulderRigAttachment -Vector3Value:OriginalPosition -Attachment:JointRotation -Vector3Value:OriginalPosition -Attachment:BodyFrontAttachment -Vector3Value:OriginalPosition -Attachment:BodyBackAttachment -Vector3Value:OriginalPosition -Attachment:LeftCollarAttachment -Vector3Value:OriginalPosition -Attachment:NeckAttachment -Vector3Value:OriginalPosition -Attachment:RightCollarAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -NoCollisionConstraint:HumanoidRootPartNoCollision -NoCollisionConstraint:RightUpperLegNoCollision -NoCollisionConstraint:LeftUpperLegNoCollision -NoCollisionConstraint:LeftLowerLegNoCollision -NoCollisionConstraint:RightLowerLegNoCollision -NoCollisionConstraint:LeftLowerArmNoCollision -NoCollisionConstraint:RightLowerArmNoCollision -AnimationConstraint:Waist -BallSocketConstraint:WaistBallSocket +MeshPart:UpperTorso +WrapTarget:UpperTorso +Attachment:WaistRigAttachment +Vector3Value:OriginalPosition +Attachment:NeckRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftShoulderRigAttachment +Vector3Value:OriginalPosition +Attachment:JointRotation +Attachment:RightShoulderRigAttachment +Vector3Value:OriginalPosition +Attachment:JointRotation +Attachment:BodyFrontAttachment +Vector3Value:OriginalPosition +Attachment:BodyBackAttachment +Vector3Value:OriginalPosition +Attachment:LeftCollarAttachment +Vector3Value:OriginalPosition +Attachment:NeckAttachment +Vector3Value:OriginalPosition +Attachment:RightCollarAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +NoCollisionConstraint:HumanoidRootPartNoCollision +NoCollisionConstraint:RightUpperLegNoCollision +NoCollisionConstraint:LeftUpperLegNoCollision +NoCollisionConstraint:LeftLowerLegNoCollision +NoCollisionConstraint:RightLowerLegNoCollision +NoCollisionConstraint:LeftLowerArmNoCollision +NoCollisionConstraint:RightLowerArmNoCollision +AnimationConstraint:Waist +BallSocketConstraint:WaistBallSocket -MeshPart:LeftUpperArm -WrapTarget:LeftUpperArm -Attachment:LeftShoulderRigAttachment -Vector3Value:OriginalPosition -Attachment:JointRotation -Vector3Value:OriginalPosition -Attachment:LeftElbowRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftShoulderAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -NoCollisionConstraint:LeftHandNoCollision -AnimationConstraint:LeftShoulder -BallSocketConstraint:LeftShoulderBallSocket +MeshPart:LeftUpperArm +WrapTarget:LeftUpperArm +Attachment:LeftShoulderRigAttachment +Vector3Value:OriginalPosition +Attachment:JointRotation +Attachment:LeftElbowRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftShoulderAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +NoCollisionConstraint:LeftHandNoCollision +AnimationConstraint:LeftShoulder +BallSocketConstraint:LeftShoulderBallSocket -MeshPart:LeftLowerArm -WrapTarget:LeftLowerArm -Attachment:LeftElbowRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftWristRigAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:LeftElbow -BallSocketConstraint:LeftElbowBallSocket +MeshPart:LeftLowerArm +WrapTarget:LeftLowerArm +Attachment:LeftElbowRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftWristRigAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:LeftElbow +BallSocketConstraint:LeftElbowBallSocket -MeshPart:LeftHand -WrapTarget:LeftHand -Attachment:LeftWristRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftGripAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:LeftWrist -BallSocketConstraint:LeftWristBallSocket +MeshPart:LeftHand +WrapTarget:LeftHand +Attachment:LeftWristRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftGripAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:LeftWrist +BallSocketConstraint:LeftWristBallSocket -MeshPart:RightUpperArm -WrapTarget:RightUpperArm -Attachment:RightShoulderRigAttachment -Vector3Value:OriginalPosition -Attachment:JointRotation -Vector3Value:OriginalPosition -Attachment:RightElbowRigAttachment -Vector3Value:OriginalPosition -Attachment:RightShoulderAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -NoCollisionConstraint:RightHandNoCollision -AnimationConstraint:RightShoulder -BallSocketConstraint:RightShoulderBallSocket +MeshPart:RightUpperArm +WrapTarget:RightUpperArm +Attachment:RightShoulderRigAttachment +Vector3Value:OriginalPosition +Attachment:JointRotation +Attachment:RightElbowRigAttachment +Vector3Value:OriginalPosition +Attachment:RightShoulderAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +NoCollisionConstraint:RightHandNoCollision +AnimationConstraint:RightShoulder +BallSocketConstraint:RightShoulderBallSocket -MeshPart:RightLowerArm -WrapTarget:RightLowerArm -Attachment:RightElbowRigAttachment -Vector3Value:OriginalPosition -Attachment:RightWristRigAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:RightElbow -BallSocketConstraint:RightElbowBallSocket +MeshPart:RightLowerArm +WrapTarget:RightLowerArm +Attachment:RightElbowRigAttachment +Vector3Value:OriginalPosition +Attachment:RightWristRigAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:RightElbow +BallSocketConstraint:RightElbowBallSocket -MeshPart:RightHand -WrapTarget:RightHand -Attachment:RightWristRigAttachment -Vector3Value:OriginalPosition -Attachment:RightGripAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:RightWrist -BallSocketConstraint:RightWristBallSocket +MeshPart:RightHand +WrapTarget:RightHand +Attachment:RightWristRigAttachment +Vector3Value:OriginalPosition +Attachment:RightGripAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:RightWrist +BallSocketConstraint:RightWristBallSocket -MeshPart:LeftUpperLeg -WrapTarget:LeftUpperLeg -Attachment:LeftHipRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftKneeRigAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -NoCollisionConstraint:RightUpperLegNoCollision -NoCollisionConstraint:LeftFootNoCollision -AnimationConstraint:LeftHip -BallSocketConstraint:LeftHipBallSocket +MeshPart:LeftUpperLeg +WrapTarget:LeftUpperLeg +Attachment:LeftHipRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftKneeRigAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +NoCollisionConstraint:RightUpperLegNoCollision +NoCollisionConstraint:LeftFootNoCollision +AnimationConstraint:LeftHip +BallSocketConstraint:LeftHipBallSocket -MeshPart:LeftLowerLeg -WrapTarget:LeftLowerLeg -Attachment:LeftKneeRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftAnkleRigAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:LeftKnee -BallSocketConstraint:LeftKneeBallSocket +MeshPart:LeftLowerLeg +WrapTarget:LeftLowerLeg +Attachment:LeftKneeRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftAnkleRigAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:LeftKnee +BallSocketConstraint:LeftKneeBallSocket -MeshPart:LeftFoot -WrapTarget:LeftFoot -Attachment:LeftAnkleRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftFootAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:LeftAnkle -BallSocketConstraint:LeftAnkleBallSocket +MeshPart:LeftFoot +WrapTarget:LeftFoot +Attachment:LeftAnkleRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftFootAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:LeftAnkle +BallSocketConstraint:LeftAnkleBallSocket -MeshPart:RightUpperLeg -WrapTarget:RightUpperLeg -Attachment:RightHipRigAttachment -Vector3Value:OriginalPosition -Attachment:RightKneeRigAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -NoCollisionConstraint:RightFootNoCollision -AnimationConstraint:RightHip -BallSocketConstraint:RightHipBallSocket +MeshPart:RightUpperLeg +WrapTarget:RightUpperLeg +Attachment:RightHipRigAttachment +Vector3Value:OriginalPosition +Attachment:RightKneeRigAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +NoCollisionConstraint:RightFootNoCollision +AnimationConstraint:RightHip +BallSocketConstraint:RightHipBallSocket -MeshPart:RightLowerLeg -WrapTarget:RightLowerLeg -Attachment:RightKneeRigAttachment -Vector3Value:OriginalPosition -Attachment:RightAnkleRigAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:RightKnee -BallSocketConstraint:RightKneeBallSocket +MeshPart:RightLowerLeg +WrapTarget:RightLowerLeg +Attachment:RightKneeRigAttachment +Vector3Value:OriginalPosition +Attachment:RightAnkleRigAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:RightKnee +BallSocketConstraint:RightKneeBallSocket -MeshPart:RightFoot -WrapTarget:RightFoot -Attachment:RightAnkleRigAttachment -Vector3Value:OriginalPosition -Attachment:RightFootAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:RightAnkle -BallSocketConstraint:RightAnkleBallSocket +MeshPart:RightFoot +WrapTarget:RightFoot +Attachment:RightAnkleRigAttachment +Vector3Value:OriginalPosition +Attachment:RightFootAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:RightAnkle +BallSocketConstraint:RightAnkleBallSocket -StringValue:climb -Animation:ClimbAnim +StringValue:climb +Animation:ClimbAnim -StringValue:fall -Animation:FallAnim +StringValue:fall +Animation:FallAnim -StringValue:idle -Animation:Animation1 -NumberValue:Weight -Animation:Animation2 -NumberValue:Weight +StringValue:idle +Animation:Animation1 +NumberValue:Weight +Animation:Animation2 +NumberValue:Weight -StringValue:jump -Animation:JumpAnim +StringValue:jump +Animation:JumpAnim -StringValue:run -Animation:RunAnim +StringValue:run +Animation:RunAnim -StringValue:swim -Animation:Swim +StringValue:swim +Animation:Swim -StringValue:swimidle -Animation:SwimIdle +StringValue:swimidle +Animation:SwimIdle -StringValue:walk -Animation:WalkAnim +StringValue:walk +Animation:WalkAnim -StringValue:mood -Animation:Animation1 +StringValue:mood +Animation:Animation1 +Vector3Value:OriginalPosition +Vector3Value:OriginalPosition +Vector3Value:OriginalPosition +Vector3Value:OriginalPosition -HumanoidDescription:HumanoidDescription -BodyPartDescription:BodyPartDescription +HumanoidDescription:HumanoidDescription",
+			"why": "a running engine's DescendantAdded and DescendantRemoving during the apply: a description's colour writes give it BodyPartDescription children r-engine does not make, and ApplyDescriptionReset builds every body part and Animate's values again (r-engine reports that as not emulated)"
+		},
+		{
+			"line": "r15 reset part Head 1.15897763 1.18201256 1.16063833 0 0 0 HatAttachment=0 0.589560032 0 NeckRigAttachment=0 -0.575803638 0",
+			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
+		},
+		{
+			"line": "r15 reset part LowerTorso 1.39398849 0.400653392 1.00399995 0 0 0 RootRigAttachment=-8.30881888e-08 -0.200248495 -0 RightHipRigAttachment=0.348497033 -0.200248495 -1.91973395e-05",
+			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
+		},
+		{
+			"line": "r15 reset part UpperTorso 1.36024535 1.69803166 1.00399995 0 0 0 NeckRigAttachment=-4.05384704e-08 0.849033773 1.19686121e-07",
+			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
+		},
+		{
+			"line": "r15 reset part LeftLowerArm 0.700746655 1.11751246 1.0018667 0 0 0",
+			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
+		},
+		{
+			"line": "r15 reset part LeftHand 0.688986659 0.31576556 1.02826667 0 0 0",
+			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
+		},
+		{
+			"line": "r15 reset part RightLowerArm 0.700746655 1.11751246 1.0018667 0 0 0",
+			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
+		},
+		{
+			"line": "r15 reset part RightHand 0.688986659 0.31576556 1.02826667 0 0 0",
+			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
+		},
+		{
+			"line": "r15 reset part LeftLowerLeg 0.694990456 1.30066442 0.972800016 0 0 0",
+			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
+		},
+		{
+			"line": "r15 reset part LeftFoot 0.706211805 0.311993837 1.00106668 0 0 0",
+			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
+		},
+		{
+			"line": "r15 reset part RightLowerLeg 0.694990456 1.30066442 0.972800016 0 0 0",
+			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
+		},
+		{
+			"line": "r15 reset part RightFoot 0.706211805 0.311993837 1.00106668 0 0 0",
+			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
+		},
+		{
+			"line": "r15 manual part Head 1.15897763 1.18201256 1.16063833 0 0 0 HatAttachment=0 0.589560032 0 NeckRigAttachment=0 -0.575803638 0",
+			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
+		},
+		{
+			"line": "r15 manual part LowerTorso 1.39398849 0.400653392 1.00399995 0 0 0 RootRigAttachment=-8.30881888e-08 -0.200248495 -0 RightHipRigAttachment=0.348497033 -0.200248495 -1.91973395e-05",
+			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
+		},
+		{
+			"line": "r15 manual part UpperTorso 1.36024535 1.69803166 1.00399995 0 0 0 NeckRigAttachment=-4.05384704e-08 0.849033773 1.19686121e-07",
+			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
+		},
+		{
+			"line": "r15 manual part LeftLowerArm 0.700746655 1.11751246 1.0018667 0 0 0",
+			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
+		},
+		{
+			"line": "r15 manual part LeftHand 0.688986659 0.31576556 1.02826667 0 0 0",
+			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
+		},
+		{
+			"line": "r15 manual part RightLowerArm 0.700746655 1.11751246 1.0018667 0 0 0",
+			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
+		},
+		{
+			"line": "r15 manual part RightHand 0.688986659 0.31576556 1.02826667 0 0 0",
+			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
+		},
+		{
+			"line": "r15 manual part LeftLowerLeg 0.694990456 1.30066442 0.972800016 0 0 0",
+			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
+		},
+		{
+			"line": "r15 manual part LeftFoot 0.706211805 0.311993837 1.00106668 0 0 0",
+			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
+		},
+		{
+			"line": "r15 manual part RightLowerLeg 0.694990456 1.30066442 0.972800016 0 0 0",
+			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
+		},
+		{
+			"line": "r15 manual part RightFoot 0.706211805 0.311993837 1.00106668 0 0 0",
+			"why": "ApplyDescriptionReset builds every body part again, so a running engine lists them in another order from then on (r-engine keeps the parts; the sizes and colours are the same)"
+		},
+		{
+			"line": "r15 written hip 2.41166544 auto true",
+			"why": "the HipHeight of an R15 rig a description scales: r-engine takes the right leg's length from the root part's bottom to the foot's, a float step from a client's own computation (CHAR-DESCRIPTION-FRICTION); the default description's is as measured"
+		},
+		{
+			"line": "r15 written part HumanoidRootPart 2 2.20000005 1 0.639215708 0.635294139 0.647058845 RootRigAttachment=0 -1.10000002 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 written part LeftHand 0.984266639 0.347342134 1.02826667 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 written part RightHand 0.984266639 0.347342134 1.02826667 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 written part LeftLowerArm 1.00106668 1.22926378 1.0018667 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 written part RightLowerArm 1.00106668 1.22926378 1.0018667 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 written part LeftUpperArm 1.00106668 1.36575818 1.0018667 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 written part RightUpperArm 1.00106668 1.36575818 1.0018667 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 written part LeftFoot 1.00887406 0.343193233 1.00106668 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 written part LeftLowerLeg 0.992843509 1.43073094 0.972800016 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 written part UpperTorso 1.94320774 1.86783493 1.00399995 0 0 0 NeckRigAttachment=-5.79121036e-08 0.933937192 1.19686121e-07",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 written part LeftUpperLeg 0.992843509 1.49922514 0.972701669 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 written part RightFoot 1.00887406 0.343193233 1.00106668 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 written part RightLowerLeg 0.992843509 1.43073094 0.972800016 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 written part LowerTorso 1.99141216 0.44071874 1.00399995 0 0 0 RootRigAttachment=-1.18697415e-07 -0.220273346 -0 RightHipRigAttachment=0.497852921 -0.220273346 -1.91973395e-05",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 written part RightUpperLeg 0.992843509 1.49922514 0.972701669 0 0 0 RightHipRigAttachment=-0 0.518532932 -6.49150097e-05",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 stripped hip 2.41166544 auto true",
+			"why": "the HipHeight of an R15 rig a description scales: r-engine takes the right leg's length from the root part's bottom to the foot's, a float step from a client's own computation (CHAR-DESCRIPTION-FRICTION); the default description's is as measured"
+		},
+		{
+			"line": "r15 stripped part HumanoidRootPart 2 2.20000005 1 0.639215708 0.635294139 0.647058845 RootRigAttachment=0 -1.10000002 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 stripped part LeftHand 0.984266639 0.347342134 1.02826667 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 stripped part RightHand 0.984266639 0.347342134 1.02826667 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 stripped part LeftLowerArm 1.00106668 1.22926378 1.0018667 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 stripped part RightLowerArm 1.00106668 1.22926378 1.0018667 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 stripped part LeftUpperArm 1.00106668 1.36575818 1.0018667 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 stripped part RightUpperArm 1.00106668 1.36575818 1.0018667 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 stripped part LeftFoot 1.00887406 0.343193233 1.00106668 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 stripped part LeftLowerLeg 0.992843509 1.43073094 0.972800016 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 stripped part UpperTorso 1.94320774 1.86783493 1.00399995 0 0 0 NeckRigAttachment=-5.79121036e-08 0.933937192 1.19686121e-07",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 stripped part LeftUpperLeg 0.992843509 1.49922514 0.972701669 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 stripped part RightFoot 1.00887406 0.343193233 1.00106668 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 stripped part RightLowerLeg 0.992843509 1.43073094 0.972800016 0 0 0",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 stripped part LowerTorso 1.99141216 0.44071874 1.00399995 0 0 0 RootRigAttachment=-1.18697415e-07 -0.220273346 -0 RightHipRigAttachment=0.497852921 -0.220273346 -1.91973395e-05",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 stripped part RightUpperLeg 0.992843509 1.49922514 0.972701669 0 0 0 RightHipRigAttachment=-0 0.518532932 -6.49150097e-05",
+			"why": "a BodyHeightScale write resizes a live R15 body only with r-engine's physics on (world/physics/humanoid/scale.rs); the probe runs without it"
+		},
+		{
+			"line": "r15 stripped changes +NumberValue:BodyWidthScale +BodyColors:Body Colors -HumanoidDescription:HumanoidDescription +HumanoidDescription:HumanoidDescription +BodyPartDescription:BodyPartDescription",
+			"why": "a running engine's DescendantAdded and DescendantRemoving during the apply: a description's colour writes give it BodyPartDescription children r-engine does not make, and ApplyDescriptionReset builds every body part and Animate's values again (r-engine reports that as not emulated)"
+		},
+		{
+			"line": "r6 placed changes -HumanoidDescription:HumanoidDescription +HumanoidDescription:HumanoidDescription +BodyPartDescription:BodyPartDescription +BodyPartDescription:BodyPartDescription",
+			"why": "a running engine's DescendantAdded and DescendantRemoving during the apply: a description's colour writes give it BodyPartDescription children r-engine does not make, and ApplyDescriptionReset builds every body part and Animate's values again (r-engine reports that as not emulated)"
+		},
+		{
+			"line": "plain changes +BodyColors:Body Colors -HumanoidDescription:HumanoidDescription +HumanoidDescription:HumanoidDescription +BodyPartDescription:BodyPartDescription",
+			"why": "a running engine's DescendantAdded and DescendantRemoving during the apply: a description's colour writes give it BodyPartDescription children r-engine does not make, and ApplyDescriptionReset builds every body part and Animate's values again (r-engine reports that as not emulated)"
+		}
+	],
 	"lifetime": [
 		{
 			"line": "weak-values-left Closure,DelayedThread,EnumItem,HeldByHandler,HeldByOther,InWorld,String,Vector3",
