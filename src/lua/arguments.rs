@@ -128,6 +128,7 @@ pub(crate) const CHECKED_EMULATED: &[(&str, &str)] = &[
     // (tools/parity/probes/terrain_material_colors.luau)
     ("Terrain", "GetMaterialColor"),
     ("Terrain", "SetMaterialColor"),
+    ("TestService", "Check"), ("TestService", "Error"), ("TestService", "Message"), ("TestService", "Warn"),
     ("TextService", "GetTextSize"),
     ("TweenService", "GetValue"), ("TweenService", "SmoothDamp"),
     ("UIPageLayout", "JumpTo"), ("UIPageLayout", "JumpToIndex"),

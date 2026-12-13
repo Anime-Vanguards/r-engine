@@ -19600,6 +19600,68 @@ fn getclass_costs_what_a_client_spends_finding_and_answering() {
 }
 
 
+/// TestService writes its Output lines as Studio does (measured, Studio 0.750: a server Script in a play session and the edit
+/// DataModel alike): Message an info line, Error an error line, Warn a warning and Check an error line when the condition is false,
+/// each `TestService: <text>`, or `TestService.<source's Name>(<line>): <text>` with a source; the line rounded half away from
+/// zero, 0 when none is given; nothing raises, and the arguments are checked as a client checks them.
+#[test]
+fn test_service_writes_its_lines_as_studio_does() {
+    let (lua, engine) = start();
+    let output = run(
+        &lua,
+        &engine,
+        r#"
+        local TestService = game:GetService("TestService")
+        local Part = Instance.new("Part")
+        Part.Name = "Prt"
+        TestService:Message("hello")
+        TestService:Message("with a source", Part, 7)
+        TestService:Message("no line", Part)
+        TestService:Message("rounded", Part, 2.5)
+        TestService:Message("rounded down", Part, -2.7)
+        TestService:Message("past an int", Part, 1e10)
+        TestService:Message("text line", Part, "12")
+        TestService:Message(5)
+        TestService:Error("failed")
+        TestService:Error("failed here", Part, 4)
+        TestService:Warn(false, "warned")
+        TestService:Warn(true, "not warned")
+        TestService:Warn(0, "zero is false", Part, 5)
+        TestService:Check(false, "checked")
+        TestService:Check(1, "one holds")
+        TestService:Check("true", "the string true holds")
+        TestService:Check("false", "the string false fails")
+        print(select(2, pcall(TestService.Message, TestService)))
+        print(select(2, pcall(TestService.Warn, TestService, nil, "x")))
+        print(select(2, pcall(TestService.Check, TestService, "s", "x")))
+        print(select(2, pcall(TestService.Message, TestService, "x", "not an instance")))
+        "#,
+    );
+    assert_eq!(
+        output,
+        [
+            "info: TestService: hello",
+            "info: TestService.Prt(7): with a source",
+            "info: TestService.Prt(0): no line",
+            "info: TestService.Prt(3): rounded",
+            "info: TestService.Prt(-3): rounded down",
+            "info: TestService.Prt(-2147483648): past an int",
+            "info: TestService.Prt(12): text line",
+            "info: TestService: 5",
+            "error: TestService: failed",
+            "error: TestService.Prt(4): failed here",
+            "warn: TestService: warned",
+            "warn: TestService.Prt(5): zero is false",
+            "error: TestService: checked",
+            "error: TestService: the string false fails",
+            "print: Argument 1 missing or nil",
+            "print: Argument 1 missing or nil",
+            "print: Unable to cast string to bool",
+            "print: Unable to cast value to Object",
+        ]
+    );
+}
+
 /// A script's LoadCharacter of an R6 avatar, whose appearance the engine cannot get, raises under `--unemulated error` before
 /// the load starts; the engine's own load of a joining player is no script's call, so it is only recorded
 #[test]
