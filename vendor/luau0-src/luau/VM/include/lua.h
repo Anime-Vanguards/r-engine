@@ -706,7 +706,8 @@ LUA_API void lua_profilephase(lua_State* L, int phase);
 // what was charged while no instruction ran (between resumptions)
 LUA_API double lua_profileengine(lua_State* L);
 LUA_API void lua_profilefree(lua_State* L);
-// the frames of L, innermost first: function ids as lua_ProfileNode's, and their current lines (-1 for C and native frames)
+// the frames of L, innermost first: function ids as lua_ProfileNode's, and their current lines (-1 for C and native frames); a
+// nameless C function the host called, nothing below it, is left out
 LUA_API int lua_profilestack(lua_State* L, int* functions, int* lines, int max);
 // the instruction L's innermost Luau frame is at (in an interrupt: the one about to run) and its function's id; -1 for none
 // (no Luau frame, or a native one)

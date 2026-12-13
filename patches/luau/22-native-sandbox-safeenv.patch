@@ -10,7 +10,7 @@
 # Why upstream lacks it: test harnesses that run modules through debug.loadmodule and setfenv
 # would otherwise lose safeenv, disabling VM fastcalls and native codegen for every tested module.
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 9e8babe..7c97848 100644
+index 70853a2..4d19a22 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
 @@ -400,6 +400,10 @@ LUA_API void lua_workhostnanos(lua_State* L, int nanos);

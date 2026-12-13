@@ -13,7 +13,7 @@
 # on one thread's stack, which the engine's queued threads and arguments fill well past 8,000.
 
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 9a048c7..5cf304e 100644
+index 32cf71b..2a4eb3e 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
 @@ -16,9 +16,9 @@

@@ -1104,7 +1104,12 @@ static int cfunctionof(lua_ProfileState* s, Closure* cl, CallInfo* ci, CallInfo*
         caller = (ci - 1)->p;
         callpc = pcRel((ci - 1)->savedpc, caller);
     }
-    return cfunctionid(s, cl->c.f, cnameof(s, cl, method, env, caller, callpc));
+    int name = cnameof(s, cl, method, env, caller, callpc);
+    // (one nothing names that a C function called, so no call site names it either: the body an engine function's trampoline
+    // runs, the fallback an Instance's metamethod calls; it does that function's work, and is booked as it)
+    if (!caller && ci && ci > base && ttisfunction((ci - 1)->func) && clvalue((ci - 1)->func)->isC && s->names[name] == "?")
+        return cfunctionof(s, clvalue((ci - 1)->func), ci - 1, base);
+    return cfunctionid(s, cl->c.f, name);
 }
 
 // "<type>:<method>" for a NAMECALL on a value of type `type`
@@ -3188,7 +3193,12 @@ int lua_profilestack(lua_State* L, int* functions, int* lines, int max)
         Closure* cl = clvalue(ci->func);
         if (cl->isC)
         {
-            functions[n] = -2 - cfunctionof(s, cl, ci, L->base_ci);
+            int function = cfunctionof(s, cl, ci, L->base_ci);
+            // (one nothing names that the host itself called, nothing below it, as mlua runs the host's own Rust: the engine's,
+            // where the stack ends)
+            if (ci - 1 == L->base_ci && s->names[s->cfunctions[function].name] == "?")
+                continue;
+            functions[n] = -2 - function;
             lines[n] = -1;
         }
         else

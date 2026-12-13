@@ -9,7 +9,7 @@
 # random stream; implementing math.random as an external host C function paid extra FFI calls per draw
 # (lua_touserdata on an upvalue, lua_gettop, luaL_checkinteger, lua_pushinteger).
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 0c2b144..0117e7f 100644
+index 1cb379f..8884f69 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
 @@ -289,6 +289,8 @@ LUA_API int lua_getthreadglobals(lua_State* L, lua_State* thread);
