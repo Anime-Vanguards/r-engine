@@ -1438,8 +1438,9 @@ fn server_options() -> Options {
     Options { mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Options::default() }
 }
 
-/// A server lays out what its scripts read, as a client does, on an 800 x 600 screen with no inset, and measures no text; a
-/// BillboardGui is 0 x 0 there. Measured in Roblox 0.747, a server of a play session (tools/parity/probes/gui_server.luau).
+/// A server lays out what its scripts read, as a client does, on an 800 x 600 screen with no inset, its text measured as a
+/// client's; a BillboardGui is 0 x 0 there. Measured in Roblox 0.747, a server of a play session (tools/parity/probes/gui_server.luau),
+/// and 0.750, the server of a Studio play test.
 #[test]
 fn a_server_lays_out_what_its_scripts_read() {
     let (lines, _) = run_plain(
@@ -1453,6 +1454,7 @@ fn a_server_lays_out_what_its_scripts_read() {
         local L = Instance.new("TextLabel")
         L.Size = UDim2.fromScale(0.5, 0.5)
         L.Text = "Hello"
+        L.TextSize = 14
         L.Parent = F
         local S = Instance.new("Frame")
         S.Size = UDim2.fromScale(0.5, 0.25)
@@ -1476,7 +1478,7 @@ fn a_server_lays_out_what_its_scripts_read() {
         0.1,
     );
     assert!(lines.contains(&"print: read 100,50 10,20 50,25 10,20 400,150 400,300 800,600".to_string()), "{lines:#?}");
-    assert!(lines.contains(&"print: text 0,0 false".to_string()), "{lines:#?}");
+    assert!(lines.contains(&"print: text 44,21 true".to_string()), "{lines:#?}");
     assert!(lines.contains(&"print: billboard 0,0 30,30 3,4".to_string()), "{lines:#?}");
 }
 

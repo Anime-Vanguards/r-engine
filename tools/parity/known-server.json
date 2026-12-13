@@ -856,5 +856,103 @@
 			"line": "strokes on Frame unnamed 3 { #B 9 } | ::UIStroke ok 3 | ::UIStroke#B ok 9 | ::UIStroke#C error GetStyled: Selector segment 'UIStroke#C' not found (pseudo-instance does not exist)",
 			"why": "a non-text GuiObject keeps one UIStroke pseudo-instance for each name its rules give (#B, #C and the unnamed one side by side), where r-engine keeps one per class named by the last matching rule, as a client does on a TextLabel (STYLE-NAMED-PSEUDO-SEVERAL)"
 		}
+	],
+	"text_bounds": [
+		{
+			"line": "cloud 12187607287 ExtraBold Normal \"Hello world, Level 12\" 140 20",
+			"why": "a cloud family that kerns (Prompt, PT Serif, Rubik): r-engine measures its faces with per-glyph tables fitted without kerning (data/text-cloud-faces.json), 1 to 3 px wider here than a client, whose faces kern glyph pairs; open as TEXT-KERN"
+		},
+		{
+			"line": "cloud 12187607287 ExtraBold Normal \"Join Match\" 73 20",
+			"why": "a cloud family that kerns (Prompt, PT Serif, Rubik): r-engine measures its faces with per-glyph tables fitted without kerning (data/text-cloud-faces.json), 1 to 3 px wider here than a client, whose faces kern glyph pairs; open as TEXT-KERN"
+		},
+		{
+			"line": "cloud 12187607287 ExtraBold Normal wraps 59 28",
+			"why": "a cloud family that kerns (Prompt, PT Serif, Rubik): r-engine measures its faces with per-glyph tables fitted without kerning (data/text-cloud-faces.json), 1 to 3 px wider here than a client, whose faces kern glyph pairs; open as TEXT-KERN"
+		},
+		{
+			"line": "cloud 12187606624 Bold Normal \"Hello world, Level 12\" 156 20",
+			"why": "a cloud family that kerns (Prompt, PT Serif, Rubik): r-engine measures its faces with per-glyph tables fitted without kerning (data/text-cloud-faces.json), 1 to 3 px wider here than a client, whose faces kern glyph pairs; open as TEXT-KERN"
+		},
+		{
+			"line": "cloud 12187365977 ExtraBold Normal \"Hello world, Level 12\" 180 20",
+			"why": "a cloud family that kerns (Prompt, PT Serif, Rubik): r-engine measures its faces with per-glyph tables fitted without kerning (data/text-cloud-faces.json), 1 to 3 px wider here than a client, whose faces kern glyph pairs; open as TEXT-KERN"
+		},
+		{
+			"line": "cloud 12187365977 ExtraBold Normal wraps 53 42",
+			"why": "a cloud family that kerns (Prompt, PT Serif, Rubik): r-engine measures its faces with per-glyph tables fitted without kerning (data/text-cloud-faces.json), 1 to 3 px wider here than a client, whose faces kern glyph pairs; open as TEXT-KERN"
+		},
+		{
+			"line": "rich \"<b>Hello</b>\" 116 20 | 43 20",
+			"why": "rich text markup: a client reads its tags, entities and <br/>, and raises on markup that does not parse; without a host layer r-engine has no rich-text parser, measures the text as written and reports it missing"
+		},
+		{
+			"line": "rich \"a &amp; b\" 80 20 | 41 20",
+			"why": "rich text markup: a client reads its tags, entities and <br/>, and raises on markup that does not parse; without a host layer r-engine has no rich-text parser, measures the text as written and reports it missing"
+		},
+		{
+			"line": "rich \"<font size=\"30\">Big</font> small\" 276 20 | 87 30",
+			"why": "rich text markup: a client reads its tags, entities and <br/>, and raises on markup that does not parse; without a host layer r-engine has no rich-text parser, measures the text as written and reports it missing"
+		},
+		{
+			"line": "rich \"x<br/>y\" 69 20 | 10 40",
+			"why": "rich text markup: a client reads its tags, entities and <br/>, and raises on markup that does not parse; without a host layer r-engine has no rich-text parser, measures the text as written and reports it missing"
+		},
+		{
+			"line": "rich \"<b>Hello\" 75 20 | error Error parsing rich text",
+			"why": "rich text markup: a client reads its tags, entities and <br/>, and raises on markup that does not parse; without a host layer r-engine has no rich-text parser, measures the text as written and reports it missing"
+		},
+		{
+			"line": "rich \"a < b\" 39 20 | error Error parsing rich text",
+			"why": "rich text markup: a client reads its tags, entities and <br/>, and raises on markup that does not parse; without a host layer r-engine has no rich-text parser, measures the text as written and reports it missing"
+		}
+	],
+	"gui_server": [
+		{
+			"line": "StarterGui at once screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 37 21 true",
+			"why": "GUI text measured before its face loads: a server, as a client, lays a session's first two frames of Legacy text out with a fallback (\"Hello\" at 14 reads 37 x 21, then 44 x 21); r-engine models no face load for GUI text on either side and gives the loaded value"
+		},
+		{
+			"line": "StarterGui a frame later screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 37 21 true",
+			"why": "GUI text measured before its face loads: a server, as a client, lays a session's first two frames of Legacy text out with a fallback (\"Hello\" at 14 reads 37 x 21, then 44 x 21); r-engine models no face load for GUI text on either side and gives the loaded value"
+		},
+		{
+			"line": "StarterGui first read a frame later screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 37 21 true",
+			"why": "GUI text measured before its face loads: a server, as a client, lays a session's first two frames of Legacy text out with a fallback (\"Hello\" at 14 reads 37 x 21, then 44 x 21); r-engine models no face load for GUI text on either side and gives the loaded value"
+		},
+		{
+			"line": "Folder in Workspace at once screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 37 21 true",
+			"why": "GUI text measured before its face loads: a server, as a client, lays a session's first two frames of Legacy text out with a fallback (\"Hello\" at 14 reads 37 x 21, then 44 x 21); r-engine models no face load for GUI text on either side and gives the loaded value"
+		},
+		{
+			"line": "Folder in Workspace a frame later screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 37 21 true",
+			"why": "GUI text measured before its face loads: a server, as a client, lays a session's first two frames of Legacy text out with a fallback (\"Hello\" at 14 reads 37 x 21, then 44 x 21); r-engine models no face load for GUI text on either side and gives the loaded value"
+		},
+		{
+			"line": "text 80 24 @ 0 0 63 24 true automatic 168 27",
+			"why": "Legacy text at these sizes: r-engine's per-character advances (text_measure, Studio's tables) measure it 1 to 14 px off a server's, as they do a client's"
+		},
+		{
+			"line": "label too long 120 24 @ 0 0 468 27 false",
+			"why": "Legacy text at these sizes: r-engine's per-character advances (text_measure, Studio's tables) measure it 1 to 14 px off a server's, as they do a client's"
+		},
+		{
+			"line": "label wrapped 120 24 @ 0 0 119 27 false",
+			"why": "a wrapped label whose lines overflow its box: Roblox's TextBounds count the lines that fit (one line, 27 tall), r-engine's every line; on a client too"
+		},
+		{
+			"line": "label scaled 120 24 @ 0 0 113 24 true",
+			"why": "Legacy text at these sizes: r-engine's per-character advances (text_measure, Studio's tables) measure it 1 to 14 px off a server's, as they do a client's"
+		},
+		{
+			"line": "list of texts 93 42 @ 0 0 93 42",
+			"why": "Legacy text at these sizes: r-engine's per-character advances (text_measure, Studio's tables) measure it 1 to 14 px off a server's, as they do a client's"
+		}
+	],
+	"style_values": [
+		{
+			"line": "L TextBounds = Vector2:1, 1 | set ok  | get ok Vector2:1, 1 | styled ok Vector2:24, 12 | own ok Vector2:24, 12",
+			"why": "a server's TextBounds stay those of a text a StyleRule gave the label earlier (\"hello\", 24 x 12) after the rule's Text was removed and the label shows \"Label\" again (27 x 12, a client's reading); r-engine measures the label's current text"
+		}
 	]
 }

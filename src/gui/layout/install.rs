@@ -626,13 +626,12 @@ pub fn install(engine: &Rc<Engine>) {
     install_members(engine);
 }
 
-/// Installs a server's layout: its getters, setters, methods and per-frame pass, with no text measured ([`crate::gui::text::NoText`]); its
+/// Installs a server's layout: its getters, setters, methods and per-frame pass, text measured as a client's; its
 /// state and invalidation hooks come at its scripts' first read (gui::wake, [`start`]). Measured in Roblox 0.747, a server of
 /// a play session with one client (tools/parity/probes/gui_server.luau): a server lays a GUI out when a script reads it, as a
 /// client does (an 800 x 600 screen, no inset), and not otherwise: nothing it was not asked for (StarterGui, a PlayerGui, a
 /// BillboardGui or SurfaceGui in the Workspace) is laid out at a frame, with or without a Changed connection.
 pub fn install_server(engine: &Rc<Engine>) {
-    crate::gui::set_text_layouter(engine, Rc::new(crate::gui::text::NoText));
     install_members(engine);
 }
 

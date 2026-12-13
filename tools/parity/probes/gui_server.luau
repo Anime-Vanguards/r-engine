@@ -115,6 +115,43 @@ do
 	print("text", R(Text), V(Text.TextBounds), Text.TextFits, "automatic", R(Auto), V(Auto.TextBounds))
 end
 
+-- a label of a fixed size: in a ScreenGui at once and a frame later, held by nothing, and one whose text grows it and a list after it
+do
+	local Gui = Instance.new("ScreenGui")
+	local Label = Instance.new("TextLabel")
+	Label.Size = UDim2.fromOffset(120, 24)
+	Label.Text = "7"
+	print("label held by nothing", R(Label), V(Label.TextBounds), Label.TextFits)
+	Label.Parent = Gui
+	Gui.Parent = game:GetService("StarterGui")
+	print("label at once", R(Label), V(Label.TextBounds), Label.TextFits)
+	task.wait()
+	print("label a frame later", R(Label), V(Label.TextBounds), Label.TextFits)
+	Label.Text = "A sentence too long for its label at this size"
+	Label.TextSize = 18
+	print("label too long", R(Label), V(Label.TextBounds), Label.TextFits)
+	Label.TextWrapped = true
+	print("label wrapped", R(Label), V(Label.TextBounds), Label.TextFits)
+	Label.TextScaled = true
+	print("label scaled", R(Label), V(Label.TextBounds), Label.TextFits)
+	local List = Instance.new("Frame")
+	List.AutomaticSize = Enum.AutomaticSize.XY
+	List.Size = UDim2.fromOffset(0, 0)
+	local Layout = Instance.new("UIListLayout")
+	Layout.Parent = List
+	for Index, Text in { "One", "Two words" } do
+		local Item = Instance.new("TextLabel")
+		Item.AutomaticSize = Enum.AutomaticSize.XY
+		Item.Size = UDim2.fromOffset(0, 0)
+		Item.LayoutOrder = Index
+		Item.Text = Text
+		Item.TextSize = 14
+		Item.Parent = List
+	end
+	List.Parent = Gui
+	print("list of texts", R(List), V(Layout.AbsoluteContentSize))
+end
+
 -- a BillboardGui and a SurfaceGui
 do
 	local Part = Instance.new("Part")

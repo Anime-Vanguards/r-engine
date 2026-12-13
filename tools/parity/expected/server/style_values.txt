@@ -1,5 +1,5 @@
 # engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-30
+# captured: 2026-12-13
 L BackgroundColor3 = Color3:10,20,30 | set ok  | get ok Color3:10,20,30 | styled ok Color3:10,20,30 | own ok Color3:163,162,165
 L Size = UDim2:{0, 33}, {0, 44} | set ok  | get ok UDim2:{0, 33}, {0, 44} | styled ok UDim2:{0, 33}, {0, 44} | own ok UDim2:{0, 0}, {0, 0}
 L Visible = boolean:false | set ok  | get ok boolean:false | styled ok boolean:false | own ok boolean:true
@@ -10,7 +10,7 @@ L Archivable = boolean:false | set ok  | get ok boolean:false | styled ok boolea
 L ClassName = string:Frame | set ok  | get ok string:Frame | styled ok string:TextLabel | own ok string:TextLabel
 L AbsoluteSize = Vector2:1, 1 | set ok  | get ok Vector2:1, 1 | styled ok Vector2:0, 0 | own ok Vector2:0, 0
 L GuiState = EnumItem:Enum.GuiState.Hover | set ok  | get ok EnumItem:Enum.GuiState.Hover | styled ok EnumItem:Enum.GuiState.Idle | own ok EnumItem:Enum.GuiState.Idle
-L TextBounds = Vector2:1, 1 | set ok  | get ok Vector2:1, 1 | styled ok Vector2:0, 0 | own ok Vector2:0, 0
+L TextBounds = Vector2:1, 1 | set ok  | get ok Vector2:1, 1 | styled ok Vector2:24, 12 | own ok Vector2:24, 12
 L Nope = number:1 | set ok  | get ok number:1 | styled error GetStyled(): No such property named `Nope` | own error Nope is not a valid member of TextLabel "Workspace.G.L"
 L size = UDim2:{0, 1}, {0, 1} | set ok  | get ok UDim2:{0, 1}, {0, 1} | styled error GetStyled(): No such property named `size` | own ok UDim2:{0, 0}, {0, 0}
 L RobloxLocked = boolean:true | set ok  | get ok boolean:true | styled error The current thread cannot call GetStyled() on 'RobloxLocked' (lacking capability Plugin) | own error The current thread cannot read 'RobloxLocked' (lacking capability Plugin)

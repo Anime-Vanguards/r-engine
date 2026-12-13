@@ -7,7 +7,7 @@
 //! clamped, UIPageLayout navigation, with their Changed signals after each frame's layout.
 //!
 //! Every engine has it ([`install`], at Engine.Start before the host's layers): a client and an edit engine lay their GUI out
-//! as a client does, a server only for its scripts' reads, with no text measured (layout/install.rs `install_server`), and
+//! as a client does, a server only for its scripts' reads, its text measured as a client's (layout/install.rs `install_server`), and
 //! `R_ENGINE_GUI_LAYOUT=0` leaves it out (those members then keep their static values). A host that draws the GUI reads the layout's records (`Engine::layout`), lays
 //! text out with its fonts ([`set_text_layouter`]) and hears of a script's reads of an object's rectangle
 //! ([`set_laid_out`]).

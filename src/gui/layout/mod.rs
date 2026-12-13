@@ -587,7 +587,7 @@ pub struct Layout {
     /// Text objects whose new TextBounds a client's first read does not see yet (pass.rs `holds_text_bounds`): the value
     /// that read leaves for the next one, or the frame's layout (pass.rs `Pass::release_held_bounds`)
     pub(crate) held_bounds: FxHashMap<InstanceId, (f64, f64)>,
-    /// A server's layout (gui::install): an 800 x 600 screen, no text, only what its scripts read
+    /// A server's layout (gui::install): an 800 x 600 screen, only what its scripts read
     pub server: bool,
     /// The LayerCollectors a server's scripts' reads laid out, laid out again at every frame while in the DataModel
     /// ([`Layout::read_on_server`])

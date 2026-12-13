@@ -87,23 +87,48 @@ fn has_error(lines: &[String], label: &str, message: &str) -> bool {
     lines.iter().any(|line| line.starts_with(&start) && line.ends_with(message))
 }
 
-/// A server has no typesetting (measured on a Studio 0.747 server, tools/parity/probes/text_bounds.luau): GetTextSize answers (0, 0)
-/// whatever it is asked, and GetTextBoundsAsync raises once its argument is a GetTextBoundsParams. r-engine measured text there as a client.
+/// A server measures text as a client does: TextService's sizes, and a label's TextBounds, TextFits and AutomaticSize. Measured
+/// in the server of a Studio 0.750 play test with a client and of a 0.747 play session with its fonts loaded (gui_server.luau,
+/// text_bounds.luau and text_fit.luau: the server's lines are the client's). A 120 x 24 TextLabel showing "7" at its default
+/// TextSize 8 reads 6 x 12 and fits (5 x 12 in the first two frames of a session, before the Legacy face loads, on a client
+/// too); one held by nothing reads (0, 0). r-engine's servers measured no text, from a session whose server had no fonts.
 #[test]
-fn a_server_measures_no_text() {
-    let lines = run(
-        RunContext::Server,
-        r#"
+fn a_server_measures_text_as_a_client_does() {
+    let source = r#"
         local TextService = game:GetService("TextService")
         print("size", TextService:GetTextSize("Hello world", 20, Enum.Font.SourceSans, Vector2.new(1e5, 1e5)))
-        print("bounds", pcall(TextService.GetTextBoundsAsync, TextService, Instance.new("GetTextBoundsParams")))
+        local Params = Instance.new("GetTextBoundsParams")
+        Params.Text = "Hello world"
+        print("bounds", pcall(TextService.GetTextBoundsAsync, TextService, Params))
         print("nil", pcall(TextService.GetTextBoundsAsync, TextService, nil))
-        "#,
-        0.1,
-    );
-    assert!(has(&lines, "print: size 0, 0"), "{lines:?}");
-    assert!(has(&lines, "print: bounds false Typesetting is not enabled in this DataModel"), "{lines:?}");
-    assert!(has(&lines, "print: nil false Argument 1 missing or nil"), "{lines:?}");
+        local Gui = Instance.new("ScreenGui")
+        local Label = Instance.new("TextLabel")
+        Label.Size = UDim2.fromOffset(120, 24)
+        Label.Text = "7"
+        print("held by nothing", Label.TextBounds, Label.TextFits)
+        Label.Parent = Gui
+        local Auto = Instance.new("TextLabel")
+        Auto.AutomaticSize = Enum.AutomaticSize.XY
+        Auto.Size = UDim2.fromOffset(0, 0)
+        Auto.Text = "Some text here"
+        Auto.TextSize = 18
+        Auto.Parent = Gui
+        Gui.Parent = if game:GetService("RunService"):IsServer() then game:GetService("StarterGui") else game:GetService("Players").LocalPlayer.PlayerGui
+        print("label", Label.TextBounds, Label.TextFits, Label.TextSize)
+        task.wait()
+        print("a frame later", Label.TextBounds, Label.TextFits)
+        print("automatic", Auto.AbsoluteSize, Auto.TextBounds)
+        "#;
+    let prints = |lines: Vec<String>| lines.into_iter().filter(|line| line.starts_with("print: ")).collect::<Vec<_>>();
+    let server = prints(run(RunContext::Server, source, 0.1));
+    let client = prints(run(RunContext::Client, source, 0.1));
+    assert_eq!(server, client);
+    assert!(has(&server, "print: held by nothing 0, 0 false"), "{server:?}");
+    assert!(has(&server, "print: label 6, 12 true 8"), "{server:?}");
+    assert!(has(&server, "print: a frame later 6, 12 true"), "{server:?}");
+    assert!(has(&server, "print: nil false Argument 1 missing or nil"), "{server:?}");
+    assert!(!server.iter().any(|line| line.contains("size 0, 0") || line.contains("automatic 0, 0")), "{server:?}");
+    assert!(server.iter().any(|line| line.starts_with("print: bounds true ")), "{server:?}");
 }
 
 #[test]

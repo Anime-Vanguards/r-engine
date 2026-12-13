@@ -1,23 +1,23 @@
 # engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-11
+# captured: 2026-12-13
 StarterGui at once frame 100 50 @ 10 20 label 50 25 @ 10 20
-StarterGui at once screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 0 0 false
+StarterGui at once screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 37 21 true
 StarterGui a frame later frame 100 50 @ 10 20 label 50 25 @ 10 20
-StarterGui a frame later screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 0 0 false
+StarterGui a frame later screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 37 21 true
 StarterGui first read a frame later frame 100 50 @ 10 20 label 50 25 @ 10 20
-StarterGui first read a frame later screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 0 0 false
+StarterGui first read a frame later screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 37 21 true
 Folder in Workspace at once frame 100 50 @ 10 20 label 50 25 @ 10 20
-Folder in Workspace at once screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 0 0 false
+Folder in Workspace at once screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 37 21 true
 Folder in Workspace a frame later frame 100 50 @ 10 20 label 50 25 @ 10 20
-Folder in Workspace a frame later screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 0 0 false
+Folder in Workspace a frame later screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 37 21 true
 Folder in Workspace first read a frame later frame 100 50 @ 10 20 label 50 25 @ 10 20
-Folder in Workspace first read a frame later screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 0 0 false
+Folder in Workspace first read a frame later screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 44 21 true
 ReplicatedStorage at once frame 100 50 @ 10 20 label 50 25 @ 10 20
-ReplicatedStorage at once screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 0 0 false
+ReplicatedStorage at once screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 44 21 true
 ReplicatedStorage a frame later frame 100 50 @ 10 20 label 50 25 @ 10 20
-ReplicatedStorage a frame later screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 0 0 false
+ReplicatedStorage a frame later screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 44 21 true
 ReplicatedStorage first read a frame later frame 100 50 @ 10 20 label 50 25 @ 10 20
-ReplicatedStorage first read a frame later screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 0 0 false
+ReplicatedStorage first read a frame later screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 44 21 true
 no parent at once frame 100 50 @ 10 20 label 50 25 @ 10 20
 no parent at once screen 800 600 @ 0 0 scaled 400 150 @ 400 300 bounds 0 0 false
 no parent a frame later frame 100 50 @ 10 20 label 50 25 @ 10 20
@@ -27,7 +27,14 @@ no parent first read a frame later screen 800 600 @ 0 0 scaled 400 150 @ 400 300
 list 200 94 200 60 @ 5 40
 grid 160 85 50 40 3 2
 automatic 40 40 @ 5 400
-text 80 10 @ 0 0 0 0 false automatic 0 0 @ 5 100 0 0
+text 80 24 @ 0 0 63 24 true automatic 168 27 @ 5 100 168 27
+label held by nothing 120 24 @ 0 0 0 0 false
+label at once 120 24 @ 0 0 6 12 true
+label a frame later 120 24 @ 0 0 6 12 true
+label too long 120 24 @ 0 0 468 27 false
+label wrapped 120 24 @ 0 0 119 27 false
+label scaled 120 24 @ 0 0 113 24 true
+list of texts 93 42 @ 0 0 93 42
 billboard 0 0 @ 0 0 frame 30 30 @ 3 4
 surface 800 600 @ 0 0 frame 400 300 @ 3 4
 signals three frames, no read 0 0 0

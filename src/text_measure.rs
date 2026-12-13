@@ -14,8 +14,7 @@
 //! families (Roblox's font catalogue, `rbxassetid://<id>`) data/text-cloud-faces.json lists. A family file a client lacks raises
 //! "Temp read failed." once its load is done, and an `rbxassetid://` that is no asset id "Request asset was not found"; any other
 //! cloud family and rich text markup are measured as SourceSans and plain text, and reported missing. A client loads a face on its
-//! first call, which yields (the faces it starts with do not); a server has no typesetting, so GetTextBoundsAsync raises and
-//! GetTextSize answers (0, 0).
+//! first call, which yields (the faces it starts with do not). A server measures as a client does.
 
 use std::{
     cell::RefCell,
@@ -513,10 +512,6 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     let Some(name) = reflection.name_id("GetTextSize") else { return };
     // (its text read as a client reads a string parameter, on a server too: services::strings)
     behaviors.add_method(class, name, strings(FIRST, method(|lua, engine, _, args| {
-        if engine.options.server() {
-            // (a server has no typesetting: every size is (0, 0), measured)
-            return Ok(values([convert::to_lua(lua, engine, &Value::Vector2(rbx_dom_weak::types::Vector2::new(0.0, 0.0)))?]));
-        }
         let text = args.string(1).map(|text| text.to_string_lossy()).unwrap_or_default();
         let size = args.number(2).unwrap_or(14.0);
         let font = match convert::from_lua(args.get(3)) {
@@ -534,7 +529,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     })));
 }
 
-/// TextService:GetTextBoundsAsync (measured in a playing client and a server, Studio 0.747: tools/parity/probes/text_bounds.luau).
+/// TextService:GetTextBoundsAsync (measured in a playing client and a server, Studio 0.747: tools/parity/probes/text_bounds.luau). A
+/// server measures as a client does (Studio 0.747 and 0.750, a play session's server with its fonts loaded).
 fn get_text_bounds(lua: &Lua, engine: &Rc<Engine>, service: crate::InstanceId, args: &Args) -> Ret {
     // (`TextService.GetTextBoundsAsync(params)`: the params in the service's place)
     if !engine.reflection.is_a(engine.state.borrow().dom.at(service).class, "TextService") {
@@ -550,9 +546,6 @@ fn get_text_bounds(lua: &Lua, engine: &Rc<Engine>, service: crate::InstanceId, a
     let class = engine.state.borrow().dom.at(params).class;
     if !engine.reflection.is_a(class, "GetTextBoundsParams") {
         return raise("Argument 1 is invalid: expected 'GetTextBoundsParams' instance type");
-    }
-    if engine.options.server() {
-        return raise("Typesetting is not enabled in this DataModel");
     }
     let (text, font, size, width, rich) = {
         let state = engine.state.borrow();
