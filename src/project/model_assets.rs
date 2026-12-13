@@ -1228,9 +1228,10 @@ fn child_of(engine: &Engine, at: InstanceId, name: &str) -> Option<InstanceId> {
 
 /// Remembers the bundles this engine imported, for the next mount of the same bundles to decode
 /// ahead (a guess: a bundle imported differently is fetched and decoded as usual): the mount's list
-/// (what `r-engine serve --warm` and a scene's first run read) and the scene's, which an empty list
-/// replaces too (a scene that imports nothing then decodes nothing ahead: a profile's scenes ran one
-/// after another, and each decoded the last one's bundles, 470 MB in a lobby after the mesh effects).
+/// (what `r-engine serve --warm` and a scene's first run read), which keeps the last
+/// [`RECENT_RUNS`] runs' ([`merged`]), and the scene's, which an empty list replaces too (a scene
+/// that imports nothing then decodes nothing ahead: a profile's scenes ran one after another, and
+/// each decoded the last one's bundles, 470 MB in a lobby after the mesh effects).
 pub fn remember(engine: &Engine) {
     let state = engine.state.borrow();
     let assets = &state.project.model_assets;
@@ -1239,17 +1240,53 @@ pub fn remember(engine: &Engine) {
     }
     let mut seen = FxHashSet::default();
     let keys: Vec<&str> = assets.imported.iter().map(String::as_str).filter(|key| seen.insert(*key)).collect();
-    if let Some((path, previous)) = &assets.recent
-        && !keys.is_empty()
-        && !keys.iter().copied().eq(previous.iter().map(String::as_str))
+    if let Some((path, _)) = &assets.recent
+        && let Some(text) = merged(&keys, &std::fs::read_to_string(path).unwrap_or_default(), recent_runs())
     {
-        let _ = crate::files::write_atomic(path, keys.join("\n").as_bytes());
+        let _ = crate::files::write_atomic(path, text.as_bytes());
     }
     if let Some((path, previous)) = &assets.scene
         && !previous.as_ref().is_some_and(|previous| keys.iter().copied().eq(previous.iter().map(String::as_str)))
     {
         let _ = crate::files::write_atomic(path, keys.join("\n").as_bytes());
     }
+}
+
+/// How many runs a mount's list keeps the imports of ([`merged`])
+const RECENT_RUNS: usize = 3;
+
+/// [`RECENT_RUNS`], or 1 with `R_ENGINE_RECENT_MERGE=0`: each run's imports replace the list, as before
+fn recent_runs() -> usize {
+    if std::env::var("R_ENGINE_RECENT_MERGE").as_deref() == Ok("0") { 1 } else { RECENT_RUNS }
+}
+
+/// The mount's list after a run that imported `keys`, or None when it stays as it is (the run imported nothing, or what
+/// the last run did): this run's keys, then those of the `keep` - 1 runs before it ([`recent_runs`]) that this one did not
+/// import, each run's after a blank line, newest first. A short run (an app's first start after an update, a visit closed
+/// in the menu) adds to what the visits before it used instead of replacing it. Readers skip the blank lines
+/// ([`recent_lists`]), so every key is decoded ahead, this run's first.
+fn merged(keys: &[&str], previous: &str, keep: usize) -> Option<String> {
+    let mut runs: Vec<Vec<&str>> = vec![Vec::new()];
+    for line in previous.lines().map(str::trim_end) {
+        match (line.is_empty(), runs.last_mut()) {
+            (true, Some(last)) if !last.is_empty() => runs.push(Vec::new()),
+            (false, Some(last)) => last.push(line),
+            _ => {}
+        }
+    }
+    if keys.is_empty() || runs[0] == keys {
+        return None;
+    }
+    let mut seen: FxHashSet<&str> = keys.iter().copied().collect();
+    let mut text = keys.join("\n");
+    for run in runs.iter().take(keep.saturating_sub(1)) {
+        let older: Vec<&str> = run.iter().copied().filter(|key| seen.insert(key)).collect();
+        if !older.is_empty() {
+            text.push_str("\n\n");
+            text.push_str(&older.join("\n"));
+        }
+    }
+    Some(text)
 }
 
 /// How many threads make bundles ready beside a live host's frames ([`prepare_ahead`])
@@ -3575,9 +3612,41 @@ mod tests {
         assert!(run("rigs", &[]).is_empty(), "the scene imported nothing last time");
         assert_eq!(run("hud", &["Models/B"]), ["Models/A", "Models/B"]);
         assert_eq!(run("hud", &["Models/B"]), ["Models/B"]);
-        assert_eq!(run("lobby", &[]), ["Models/B"], "the mount's last run imported B");
+        assert_eq!(run("lobby", &[]), ["Models/B", "Models/A"], "the mount's last run imported B, the one before it A as well");
         let (one, other) = (recent_file(&repo, &project, "M", &prefixes, Some("a")), recent_file(&repo, &project, "M", &prefixes, Some("b")));
         assert!(one.is_some() && one != other && one != recent_file(&repo, &project, "M", &prefixes, None));
+        let _ = std::fs::remove_dir_all(&repo);
+    }
+
+    /// The owner's lobby decoded ahead what the app's 40 s first start after an update had imported, because that start
+    /// replaced the list the visits before it left. The mount's list keeps its last three runs' imports, newest first, and
+    /// a list from before (one key a line) reads as one run.
+    #[test]
+    fn a_short_run_adds_to_the_mount_list_instead_of_replacing_it() {
+        let visit = "A\nB\nC\nD";
+        assert_eq!(merged(&["A", "E"], visit, RECENT_RUNS).as_deref(), Some("A\nE\n\nB\nC\nD"), "a short run's keys first, the visit's after them");
+        assert_eq!(merged(&["A", "E"], "A\nE\n\nB\nC\nD", RECENT_RUNS), None, "the same run again leaves it");
+        assert_eq!(merged(&[], visit, RECENT_RUNS), None, "a run that imported nothing leaves it");
+        let third = merged(&["F"], "A\nE\n\nB\nC\nD", RECENT_RUNS).unwrap();
+        assert_eq!(third, "F\n\nA\nE\n\nB\nC\nD");
+        assert_eq!(merged(&["G"], &third, RECENT_RUNS).as_deref(), Some("G\n\nF\n\nA\nE"), "a fourth run drops the oldest run's keys");
+        assert_eq!(merged(&["B", "A"], "A\nE\n\nB\nC\nD", RECENT_RUNS).as_deref(), Some("B\nA\n\nE\n\nC\nD"), "a key is kept once, in its newest run");
+        assert_eq!(merged(&["X"], "A\r\n\r\nB\r\n", RECENT_RUNS).as_deref(), Some("X\n\nA\n\nB"));
+        // (R_ENGINE_RECENT_MERGE=0: a run's imports replace the list, as before)
+        assert_eq!(merged(&["A", "E"], visit, 1).as_deref(), Some("A\nE"));
+        assert_eq!(merged(&["A", "E"], "A\nE\n\nB", 1), None);
+        // (what a reader decodes ahead: every key, newest run first)
+        let repo = scratch("merged");
+        let project = repo.join("project");
+        let engine = Engine::new(crate::Options::default()).unwrap();
+        let prefixes = vec!["Models".to_string()];
+        let path = recent_file(&repo, &project, "M", &prefixes, None).unwrap();
+        std::fs::write(&path, visit).unwrap();
+        let (recent, _) = recent_lists(&repo, &project, "M", &prefixes, None);
+        engine.state.borrow_mut().project.model_assets = ModelAssets { recent, imported: vec!["E".into(), "A".into()], ..Default::default() };
+        remember(&engine);
+        let (recent, _) = recent_lists(&repo, &project, "M", &prefixes, None);
+        assert_eq!(recent.unwrap().1, ["E", "A", "B", "C", "D"]);
         let _ = std::fs::remove_dir_all(&repo);
     }
 
