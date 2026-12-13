@@ -1600,7 +1600,10 @@ pub fn destroy(_lua: &Lua, engine: &Rc<Engine>, id: InstanceId) -> Result<(), Fl
         state.sched.charge(cold);
         crate::boundary::add_cost(cold);
     }
-    destroy_subtree(engine, id)
+    let outer = engine.state.borrow_mut().dom.begin_destroy_call();
+    let destroyed = destroy_subtree(engine, id);
+    engine.state.borrow_mut().dom.end_destroy_call(outer);
+    destroyed
 }
 
 /// Destroys `id`, then each of its children's subtrees in turn, then finishes `id`: a stack of steps in place of recursion, since a

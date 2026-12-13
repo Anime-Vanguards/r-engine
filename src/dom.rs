@@ -1071,6 +1071,12 @@ pub struct Dom {
     pub defaults: Defaults,
     /// Bumped on every parent change anywhere (structure version)
     pub structure_version: u64,
+    /// The script Destroy call under way, by its number ([`Dom::begin_destroy_call`]): what a constraint pass found when that call
+    /// took its root out still holds for the moves of the root's descendants the call makes after (world/physics/constraints/
+    /// articulated.rs). None between calls.
+    pub destroy_call: Option<u64>,
+    /// How many script Destroy calls began
+    destroy_calls: u64,
     /// The epoch of shape marks ([`Dom::shape_mark`]): each slot holds the epoch in which its subtree last changed shape, so a
     /// reader that moves the epoch on ([`Dom::next_shape_epoch`]) knows which subtrees kept their shape since (the recorder's
     /// world walk, record/mod.rs). 0 until the first reader moves it on.
@@ -1437,6 +1443,17 @@ fn outgrown(capacity: usize, held: usize) -> bool {
 }
 
 impl Dom {
+    /// A script Destroy call begins ([`Dom::destroy_call`]); the call under way before it, to give back to [`Dom::end_destroy_call`]
+    pub fn begin_destroy_call(&mut self) -> Option<u64> {
+        self.destroy_calls += 1;
+        self.destroy_call.replace(self.destroy_calls)
+    }
+
+    /// The script Destroy call [`Dom::begin_destroy_call`] began has ended, done or not
+    pub fn end_destroy_call(&mut self, outer: Option<u64>) {
+        self.destroy_call = outer;
+    }
+
     pub fn new() -> Self {
         Self::default()
     }

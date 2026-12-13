@@ -964,3 +964,75 @@ fn articulated_slider_stops_keep_the_measured_pose_tolerance() {
         end
     "#);
 }
+
+/// A script's Destroy of a model whose constraints and attachments tie it to the world: the moves of the model's descendants reuse
+/// the constraint pass its root's detach made (articulated.rs destroyed_inside) and the world goes on to the bit as with a pass at
+/// every move (`R_ENGINE_DESTROY_CONSTRAINT_PASS=0`): every remaining part's position and each remaining constraint's Active over
+/// the frames after, both solvers. A constraint outside the model, with an attachment hung in a Folder under its part, stays in
+/// the solve; the model's own and the one with an end in it leave it.
+#[test]
+fn a_destroy_reuses_its_roots_constraint_pass_for_the_moves_inside() {
+    use crate::{Engine, PhysicsSolver, RunContext, world::tests::run};
+    let take = |solver: PhysicsSolver, reuse: &str| {
+        let job = crate::env_track::Job::new([("R_ENGINE_DESTROY_CONSTRAINT_PASS", Some(reuse))]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        let engine = Engine::new(Options { physics: true, physics_solver: Some(solver), mode: "play".into(),
+            run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
+        let vm = mlua::Lua::new();
+        crate::lua::start(&vm, &engine).unwrap();
+        run(&vm, &engine, r#"
+            local function part(name, position, anchored, parent)
+                local p = Instance.new("Part")
+                p.Name, p.Size, p.Position, p.Anchored = name, Vector3.one, position, anchored
+                p.Parent = parent
+                return p
+            end
+            local hook = part("Hook", Vector3.new(0, 20, 0), true, workspace)
+            local swing = part("Swing", Vector3.new(4, 16, 0), false, workspace)
+            local holder = Instance.new("Folder", swing)
+            local hung = Instance.new("Attachment", holder)
+            hung.CFrame = CFrame.new(0, 0.5, 0)
+            local rope = Instance.new("RopeConstraint")
+            rope.Attachment0, rope.Attachment1, rope.Length, rope.Parent = Instance.new("Attachment", hook), hung, 6, workspace
+            local model = Instance.new("Model")
+            model.Name = "Doomed"
+            local inner = Instance.new("Folder", model)
+            for i = 1, 4 do
+                local p = part("Link" .. i, Vector3.new(-4 - i * 2, 18, 0), false, inner)
+                local hinge = Instance.new("HingeConstraint")
+                hinge.Attachment0 = Instance.new("Attachment", if i == 1 then hook else inner:FindFirstChild("Link" .. (i - 1)))
+                hinge.Attachment1 = Instance.new("Attachment", p)
+                hinge.Parent = Instance.new("Folder", p)
+            end
+            local tie = Instance.new("SpringConstraint")
+            tie.Attachment0, tie.Attachment1, tie.Parent = Instance.new("Attachment", swing), Instance.new("Attachment", inner.Link4), workspace
+            model.Parent = workspace
+        "#);
+        let mut seen = Vec::new();
+        let before = super::articulated::PASSES.with(std::cell::Cell::get);
+        for frame in 0..90 {
+            if frame == 30 {
+                run(&vm, &engine, "workspace.Doomed:Destroy()");
+            }
+            crate::scheduler::step(&vm, &engine, Some(1.0 / 60.0)).unwrap();
+            let state = engine.state.borrow();
+            let mut parts: Vec<_> = state.dom.descendants(engine.world().workspace).into_iter()
+                .filter(|&id| engine.reflection.is_a(state.dom.at(id).class, "BasePart") && &*engine.reflection.class(state.dom.at(id).class).name == "Part")
+                .map(|id| format!("{} {:?}", state.dom.at(id).name, crate::world::world_cframe(&state, &engine, id).translation.to_array().map(f32::to_bits)))
+                .collect();
+            parts.sort();
+            drop(state);
+            let active = vm.load("local a = {} for _, c in workspace:GetDescendants() do if c:IsA('Constraint') then table.insert(a, c.ClassName .. tostring(c.Active)) end end table.sort(a) return table.concat(a, ',')")
+                .eval::<String>().unwrap_or_default();
+            seen.push(format!("{frame} {parts:?} {active}"));
+        }
+        (seen, super::articulated::PASSES.with(std::cell::Cell::get) - before)
+    };
+    for solver in [PhysicsSolver::NextGeneration, PhysicsSolver::Legacy] {
+        let (reused, fewer) = take(solver, "1");
+        let (each, passes) = take(solver, "0");
+        assert_eq!(reused, each, "{solver:?}: the world after the destroy");
+        assert!(fewer < passes, "{solver:?}: {fewer} passes with the reuse, {passes} without");
+        assert!(each[89].contains("Swing") && !each[89].contains("Link"), "{}", each[89]);
+    }
+}

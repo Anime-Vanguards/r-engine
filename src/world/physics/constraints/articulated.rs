@@ -288,6 +288,10 @@ struct Registry {
     animations: FxHashSet<InstanceId>,
     /// The constraints a legacy-solver run has listed as unemulated (`Registry::report_unsimulated`), each listed once.
     unsimulated: FxHashSet<InstanceId>,
+    /// The script Destroy call whose root's detach made the last pass over every constraint ([`Registry::update_all`]), with the
+    /// DOM's write and direct-write versions then: while that call goes on and nothing was written since, another pass finds
+    /// what that one left (`Registry::destroyed_inside`)
+    fresh: Option<(u64, u64, u64)>,
 }
 
 impl Registry {
@@ -438,6 +442,30 @@ impl Registry {
         engine.missing_unprompted_in(state, class, &member);
     }
 
+    /// Whether `id`, which a script's Destroy just took from `old_parent` (itself destroyed and taken out by the same call), moved
+    /// where no pass over every constraint can find anything new: the call's root was taken out by a pass of its own and nothing
+    /// was written since. Every instance of the subtree was out of the DataModel since then and stays out, so no constraint of it
+    /// or with an end in it can join the solve, and no other constraint read anything that changed: the pass would find each
+    /// constraint as the last one left it. (A Model's PrimaryPart let go, an engine write during the call, moves the versions
+    /// on: the next move makes a pass again.)
+    fn destroyed_inside(&self, state: &State, id: InstanceId, old_parent: Option<InstanceId>, new_parent: Option<InstanceId>) -> bool {
+        let Some(call) = state.dom.destroy_call else { return false };
+        new_parent.is_none()
+            && self.fresh == Some((call, state.dom.write_version, state.dom.direct_version))
+            && state.dom.at(id).has(crate::dom::flags::DESTROYED)
+            && old_parent.and_then(|parent| state.dom.get(parent)).is_some_and(|parent| parent.has(crate::dom::flags::DESTROYED) && parent.parent.is_none())
+            && destroy_reuses_pass()
+    }
+
+    /// After a pass over every constraint ([`Registry::update_all`]) that a script's Destroy made as it took `id` out: what the
+    /// moves of the rest of its subtree may reuse ([`Registry::destroyed_inside`])
+    fn note_pass(&mut self, state: &State, id: InstanceId, new_parent: Option<InstanceId>) {
+        self.fresh = match state.dom.destroy_call {
+            Some(call) if new_parent.is_none() && state.dom.at(id).has(crate::dom::flags::DESTROYED) => Some((call, state.dom.write_version, state.dom.direct_version)),
+            _ => None,
+        };
+    }
+
     /// Returns the removed constraint's alignment impulses.
     fn remove(&mut self, state: &mut State, id: InstanceId) -> Option<Alignment> {
         let slot = self.index.remove(&id)?;
@@ -540,6 +568,9 @@ impl Registry {
     }
 
     fn update_all(&mut self, state: &mut State, engine: &Engine) {
+        #[cfg(test)]
+        PASSES.with(|passes| passes.set(passes.get() + 1));
+        self.fresh = None;
         let mut pending = std::mem::take(&mut self.pending);
         for &(class, kind) in &self.classes {
             if let Some(slots) = state.dom.tracked_slots(class) {
@@ -604,6 +635,7 @@ impl Registry {
     }
 
     fn changed(&mut self, state: &mut State, engine: &Engine, id: InstanceId, name: NameId) {
+        self.fresh = None;
         let Some(instance) = state.dom.get(id) else { return };
         let class = instance.class;
         if let Some(kind) = self.kinds[class as usize] {
@@ -897,7 +929,7 @@ pub(super) fn install(engine: &Rc<Engine>, keys: Rc<Keys>) {
         pending: Vec::new(), part_users: FxHashMap::default(), body_users: Vec::new(), awake: Vec::new(), binding: Vec::new(),
         changed_users: Vec::new(), running: Vec::new(), emitted: Vec::new(), winches: Vec::new(), parked: FxHashMap::default(),
         animations: FxHashSet::default(),
-        unsimulated: FxHashSet::default() }));
+        unsimulated: FxHashSet::default(), fresh: None }));
     if let Some(scene) = &mut state.physics {
         scene.mechanical_links = Some(MechanicalLinks { registry: registry.clone(), engine: Rc::downgrade(engine) });
     }
@@ -933,7 +965,7 @@ pub(super) fn install(engine: &Rc<Engine>, keys: Rc<Keys>) {
     }));
     let weak = Rc::downgrade(engine);
     let tree = registry.clone();
-    hooks.hierarchy_changed.push(Box::new(move |state, id, _, _| {
+    hooks.hierarchy_changed.push(Box::new(move |state, id, old_parent, new_parent| {
         if state.physics.is_none() { return; }
         let (Some(engine), Some(obj)) = (weak.upgrade(), state.dom.get(id)) else { return };
         let mut registry = tree.borrow_mut();
@@ -949,7 +981,9 @@ pub(super) fn install(engine: &Rc<Engine>, keys: Rc<Keys>) {
             }
             if !engine.reflection.is_a(obj.class, "Attachment") { return; }
         }
+        if registry.destroyed_inside(state, id, old_parent, new_parent) { return; }
         registry.update_all(state, &engine);
+        registry.note_pass(state, id, new_parent);
     }));
     hooks.instance_freed.push(Box::new(move |state, id| {
         let mut registry = registry.borrow_mut();
@@ -957,6 +991,19 @@ pub(super) fn install(engine: &Rc<Engine>, keys: Rc<Keys>) {
         registry.parked.remove(&id);
         registry.unsimulated.remove(&id);
     }));
+}
+
+// (tests: how many passes over every constraint this thread made, Registry::update_all)
+#[cfg(test)]
+thread_local! {
+    pub(super) static PASSES: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Whether the moves inside a script's Destroy reuse the constraint pass its root's detach made (`Registry::destroyed_inside`;
+/// `R_ENGINE_DESTROY_CONSTRAINT_PASS`, on unless `0`). Off, each move that carries instances makes a pass of its own, as before.
+fn destroy_reuses_pass() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    crate::env_track::cached(crate::env_track::Key::R_ENGINE_DESTROY_CONSTRAINT_PASS, &ON, |value| value != Some("0"))
 }
 
 /// Whether a legacy-solver run lists the constraints it leaves unsimulated as unemulated (`Registry::report_unsimulated`;
