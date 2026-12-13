@@ -3,6 +3,7 @@
 //! ordinary solver owns interacting bodies. After gathering contacts it can
 //! still hand independent motor blocks to the same impulse routines.
 mod angular;
+pub(in crate::world::physics) mod flight;
 pub(in crate::world::physics) mod tick;
 pub(in crate::world::physics) mod slice;
 

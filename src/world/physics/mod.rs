@@ -183,6 +183,7 @@ pub(crate) struct Physics {
     pieces: body::Pieces,
     members: Vec<InstanceId>,
     hierarchy_scratch: Vec<InstanceId>,
+    flights: humanoid::walk::flight::Flights,
     reframed: Vec<body::BodyId>,
     rate_writes: Parts,
     /// Roots of the moving ends of joints connected this frame (`rate::note_connect_hold`).
@@ -265,6 +266,7 @@ pub(super) fn install(engine: &Rc<Engine>) {
             linear_velocity: r.class_id("LinearVelocity"),
             vector_force: r.class_id("VectorForce") }, dirty: true, masks_changed: false, written_groups: 0, exclusions_changed: true,
         pending: Parts::default(), handed: Parts::default(), candidates: Parts::default(), conveyors: Parts::default(), reanchored: Parts::default(), roots: Parts::default(), retiring: Vec::new(), departing: Vec::new(), reserved: Vec::new(), next: Vec::new(), pieces: body::Pieces::default(), members: Vec::new(),
+        flights: humanoid::walk::flight::Flights::new(),
         hierarchy_scratch: Vec::new(), reframed: Vec::new(), rate_writes: Parts::default(), rate_members: Vec::new(), driven_bodies: Vec::new(), prepared: 0, awake_parts: 0, awake_lag: Vec::new(), slept_once: false, registry_lag_wakes: Vec::new(), registry_wakes_due: Vec::new(), gravity: 196.2, clock,
         connect_holds: Parts::default(),
         bodies: Bodies::default(), aero: Vec::new(), broad: Broad::default(), sleep: Sleep::default(), sleep_changed: true,
@@ -1537,7 +1539,16 @@ impl Physics {
                 if log_cells { trim_gravity.push(g); }
                 g
             };
-            let prediction = if clocked {
+            let waits = self.flights.rides(id) && !wrote && !m.first && !clocked && single.is_none() && aero_body.is_none()
+                && board.is_none() && m.visual_parts == 0 && parts.len() > 1;
+            let waiting = body.filter(|_| waits).and_then(|body| {
+                let count = schedule.count - schedule.slice;
+                self.flights.wait((id, body), input, m.radius, clock.intervals(first, count), [frame.dt, count as f32 * FINE_DT], g)
+            });
+            let prediction = if let Some(waiting) = waiting {
+                m.flight_end = 0;
+                waiting
+            } else if clocked {
                 let mut tick = first;
                 let end = schedule.first + schedule.count;
                 let mut previous_end = m.flight_end;
@@ -2057,14 +2068,18 @@ impl Physics {
         let frame = Frame { reflection: &engine.reflection, workspace, gravity: g, stream, dt, fixed, schedule, air };
         if next_generation { self.apply_rate_writes(schedule.first); }
         self.cell_trim.clear();
+        self.flights.expect(state, &self.bodies, !next_generation && steady_scene && air.is_none());
         self.prepare(state, setup, frame, false);
+        self.flights.expect(state, &self.bodies, false);
         self.sources.notify(state, &mut self.bodies, &self.broad, schedule);
         self.sources.clear_rows();
         if !next_generation { humanoid::walk::begin(state, steps); }
         if !next_generation && steady_scene && humanoid::walk::advance(self, state, frame) {
+            self.flights.discard();
             self.finish_frame(engine, state, setup, frame, false);
             return;
         }
+        self.flights.fly(&mut self.bodies, g);
         self.sources.connect(state, &self.bodies, &self.broad, schedule);
         let parallel_step = parallel::begin_step();
         self.gather(state, setup, frame, false);

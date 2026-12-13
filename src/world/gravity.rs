@@ -926,6 +926,14 @@ pub(super) fn finite_inverse_inertia(inertia: Mat3) -> Option<Mat3> {
     inverse.is_finite().then_some(inverse)
 }
 
+/// What an assembly's turn starts from in [`flight_steps`], with no twist: its inverse inertia and its momentum. The spin it starts
+/// with is their product and not the spin it had: the round trip is part of the step.
+pub(super) fn flight_momentum(body: &Body, spin: Vec3) -> Option<(Mat3, Vec3)> {
+    let inverse = finite_inverse_inertia(body.inertia)?;
+    // (the zero is the twist's: it clears a -0)
+    Some((inverse, body.inertia * spin + Vec3::ZERO))
+}
+
 /// The body of an assembly's parts (`assembly`, its root first: joints::assembly_parts), each counted as the assembly reads count
 /// it (a Massless part but the root weighs nothing), its centre worked out about the root as they work it out (joints::mass_centre).
 pub(super) fn body_of(state: &State, setup: &Setup, assembly: &[InstanceId]) -> Body {
