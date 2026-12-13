@@ -788,6 +788,93 @@ fn destroy_and_clone() {
     );
 }
 
+/// Destroy disconnects every connection to the events of the instances it destroys at once: `Connected` reads false when it returns
+/// and a later fire reaches none of them, nor a thread waiting on one, while the handlers Destroy itself queued still run (measured,
+/// Studio 0.750; Roblox's "Deferred engine events" page says a Destroy disconnects at once yet runs the handlers of pending
+/// events). A connection made after the Destroy is an ordinary one.
+#[test]
+fn destroy_disconnects_at_once_and_runs_what_it_queued() {
+    let (lua, engine) = start();
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Folder = Instance.new("Folder")
+        local Child = Instance.new("Folder", Folder)
+        Folder.Parent = workspace
+        local Fired = {}
+        local Ancestry = Folder.AncestryChanged:Connect(function(_, Parent) table.insert(Fired, "ancestry " .. tostring(Parent)) end)
+        local Changed = Folder.Changed:Connect(function(Property) table.insert(Fired, "changed " .. Property) end)
+        local Destroying
+        Destroying = Folder.Destroying:Connect(function() table.insert(Fired, "destroying " .. tostring(Destroying.Connected)) end)
+        local ChildAncestry = Child.AncestryChanged:Connect(function(_, Parent) table.insert(Fired, "child " .. tostring(Parent)) end)
+        local Waited = "suspended"
+        task.spawn(function()
+            Folder.AttributeChanged:Wait()
+            Waited = "resumed"
+        end)
+        task.wait()
+        Folder:Destroy()
+        print(Ancestry.Connected, Changed.Connected, Destroying.Connected, ChildAncestry.Connected)
+        Folder:SetAttribute("After", 1)
+        Folder.Name = "After"
+        task.wait()
+        print(table.concat(Fired, ", "), Waited)
+        local Late = Folder.Changed:Connect(function(Property) table.insert(Fired, "late " .. Property) end)
+        Folder.Name = "Later"
+        task.wait()
+        print(Late.Connected, Fired[#Fired])
+        local Part = Instance.new("Part")
+        local Touched = Part.Touched:Connect(function() end)
+        Part:Destroy()
+        print(Touched.Connected)
+        "#,
+    );
+    assert_eq!(
+        lines(&engine),
+        vec![
+            "print: false false false false",
+            "print: destroying false, child nil, ancestry nil, changed Parent, child nil suspended",
+            "print: true late Name",
+            "print: false",
+        ]
+    );
+}
+
+/// A connection a Destroy disconnected can be disconnected again, by the script or from inside a handler Destroy queued, while the
+/// event has many newer connections: they all still run, and the one disconnected before its queued handler ran does not.
+#[test]
+fn a_destroyed_instances_connection_disconnects_beside_many_new_ones() {
+    let (lua, engine) = start();
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Folder = Instance.new("Folder")
+        Folder.Parent = workspace
+        local Runs = {}
+        local function Count(Name) Runs[Name] = (Runs[Name] or 0) + 1 end
+        local Early = Folder.Changed:Connect(function() Count("early") end)
+        local Inside
+        Inside = Folder.Changed:Connect(function()
+            Count("inside")
+            Inside:Disconnect()
+        end)
+        Folder:Destroy()
+        for _ = 1, 33 do
+            Folder.Changed:Connect(function() Count("late") end)
+        end
+        Early:Disconnect()
+        task.wait()
+        print(Runs.early, Runs.inside, Runs.late)
+        Folder.Name = "After"
+        task.wait()
+        print(Runs.early, Runs.inside, Runs.late)
+        "#,
+    );
+    assert_eq!(lines(&engine), vec!["print: nil 1 nil", "print: nil 1 33"]);
+}
+
 #[test]
 fn clear_all_children_destroys_the_last_child_first() {
     // Measured in a playing client (Studio 0.744): ChildRemoved fires for C3, C2, C1

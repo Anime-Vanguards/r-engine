@@ -2776,7 +2776,7 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
             }
         }
         JobTarget::DisconnectAll(id) => {
-            super::instance::disconnect_all(&mut engine.state.borrow_mut(), id);
+            super::instance::release_retired(&mut engine.state.borrow_mut(), id);
         }
         JobTarget::Start(key) => crate::scripts::run_start(lua, engine, key)?,
         JobTarget::DisconnectRun(key) => crate::scripts::disconnect_run(&mut engine.state.borrow_mut(), key),

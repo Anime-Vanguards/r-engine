@@ -2042,14 +2042,33 @@ pub fn begin_destroy(
     Ok(state.dom.at(id).children.to_vec())
 }
 
-/// The rest of Destroy: signals disconnect at the next resumption point. (The instance keeps its
-/// tags, as in Studio: CollectionService's removed signals fired when it left the DataModel.)
+/// The rest of Destroy: its signals' connections read disconnected at once and no later fire reaches them, while the handlers
+/// Destroy queued for them still run; their slots go at the next resumption point, after those ([`release_retired`]; the
+/// rule: signal.rs `retire_all`). (The instance keeps its tags, as in Studio: CollectionService's removed signals fired when it
+/// left the DataModel.)
 pub fn finish_destroy(state: &mut State, id: InstanceId) {
+    if let Some(signals) = state.dom.at(id).cold().signals.as_deref() {
+        let ids: Vec<SignalId> = signals.all().collect();
+        for signal in ids {
+            state.signals.retire_all(signal);
+        }
+    }
     state.sched.defer(JobTarget::DisconnectAll(id), Vec::new());
     super::services::collections::destroyed(state, id);
 }
 
-/// Disconnects every signal of an instance (Destroy's deferred cleanup).
+/// Lets the connections Destroy took out of an instance's signals go (Destroy's deferred cleanup, after the handlers it queued).
+pub fn release_retired(state: &mut State, id: InstanceId) {
+    let Some(signals) = state.dom.at(id).cold().signals.as_deref() else {
+        return;
+    };
+    let ids: Vec<SignalId> = signals.all().collect();
+    for signal in ids {
+        state.signals.release_retired(signal);
+    }
+}
+
+/// Disconnects every signal of an instance (a freed instance's).
 pub fn disconnect_all(state: &mut State, id: InstanceId) {
     let Some(signals) = state.dom.at(id).cold().signals.as_deref() else {
         return;
