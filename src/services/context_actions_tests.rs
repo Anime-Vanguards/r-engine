@@ -227,9 +227,9 @@ fn a_handler_gets_the_input_and_runs_on_a_thread_of_its_own() {
     assert_eq!(run.take(), ["print: event", "print: deferred"]);
 }
 
-/// The deferred work a host queued for an input (its LastInputTypeChanged, its GUI objects' events) runs before the handlers that
-/// take it; an input no binding takes leaves the queue to the host (measured: U01's kit, a mouse over a plain Frame, and r-engine issue
-/// 74's order.luau, two 0.747 sessions each)
+/// The deferred work a host queued for an input (its GUI objects' events) runs before the handlers that take it (a key's
+/// LastInputTypeChanged too when the host queued it before, where a client fires it after them: `context_actions::deliver`); an input no
+/// binding takes leaves the queue to the host (measured: U01's kit, a mouse over a plain Frame, and r-engine issue 74's order.luau, two 0.747 sessions each)
 #[test]
 fn the_queued_work_of_an_input_runs_before_its_handlers() {
     let run = Run::new(client());

@@ -34,8 +34,8 @@
 //!   navigation presses, a selected button's Return and ButtonA, a focused TextBox's keyboard keys) never comes here; a key released
 //!   after the focus ended does. Sunk input reaches UserInputService with gameProcessed true, and neither the legacy Mouse's button,
 //!   wheel and key events (Mouse.Move fires) nor the Input Action System. The handlers run after the input's GUI objects' events (the
-//!   deferred work queued before them runs first; a client fires a key's LastInputTypeChanged after the handlers), before a click's FocusLost of the focused TextBox, the
-//!   legacy Mouse's event and UserInputService's.
+//!   deferred work queued before them runs first; that includes a key's LastInputTypeChanged when the host queued it, where a client
+//!   fires it after the handlers: [`deliver`]), before a click's FocusLost of the focused TextBox, the legacy Mouse's event and UserInputService's.
 //! - GetBoundActionInfo answers `{}` for a name that is not bound; a binding's table has inputTypes (when it has inputs), priorityLevel,
 //!   stackOrder, createTouchButton (when true), and title, image and description (when set to a text that is not empty). SetTitle,
 //!   SetImage, SetDescription, SetPosition and GetButton of a name that is not bound warn [`NOT_BOUND`]; UnbindAction does not.
@@ -618,14 +618,14 @@ fn info(lua: &Lua, engine: &Rc<Engine>, at: usize) -> LuaResult<LuaTable> {
 /// [`super::input_actions::deliver_wheel`]. A host calls it for every input (keys, mouse buttons, movement and wheel, touches,
 /// gamepad buttons, triggers and sticks) with no engine borrow held, after the GUI had it and before it fires the input's legacy
 /// Mouse and UserInputService events. When a binding takes the input, the deferred work queued so far (the GUI objects' events of
-/// the input) runs first, as a client runs it before its handlers; a client fires a key's LastInputTypeChanged after them, so a host
-/// fires that after this call (0.747 clients: a sinking ButtonX's "CAS PlayAct Begin ButtonX; UIS LastInputType Gamepad1; UIS
-/// InputBegan", r-interface play's Input/gamepad; a bound F that is also BindActivate's key "KF:Begin, MB:Begin, LastInputType
-/// Keyboard, A.Activated, Mouse.Button1Down, ..., UIS.InputBegan", r-interface's E10 extra: there the change follows the handlers of
-/// the MouseButton1 press the key makes too, and a change the host queued after this call runs before those, as this call's flush
-/// runs it first; where a client fires it against the GUI objects' events is not recorded). A MouseButton1 press or release none
-/// sank then activates or deactivates the local player's tool (the module's "Activation"), the mouse's own and those a bound key
-/// makes ([`activations`]) alike.
+/// the input) runs first, as a client runs it before its handlers. A known difference: a client fires a key's LastInputTypeChanged
+/// after them, but a host that queues it before this call (r-interface does, for keys, mouse buttons, the wheel and sticks) gets it
+/// before them here, as the flush runs it with the rest. The client's order in 0.747: a sinking ButtonX's "CAS PlayAct Begin
+/// ButtonX; UIS LastInputType Gamepad1; UIS InputBegan" (r-interface play's Input/gamepad); a bound F that is also BindActivate's key
+/// "KF:Begin, MB:Begin, LastInputType Keyboard, A.Activated, Mouse.Button1Down, ..., UIS.InputBegan" (r-interface's E10 extra), so
+/// after the handlers of the MouseButton1 press the key makes too. Where a client fires it against the GUI objects' events is not
+/// recorded. A MouseButton1 press or release none sank then activates or deactivates the local player's tool (the module's
+/// "Activation"), the mouse's own and those a bound key makes ([`activations`]) alike.
 pub fn deliver(lua: &Lua, engine: &Rc<Engine>, input: InstanceId) -> LuaResult<bool> {
     let (names, handlers, state_item, click) = {
         let state = engine.state.borrow();
