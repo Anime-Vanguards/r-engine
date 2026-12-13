@@ -134,14 +134,12 @@ const VISUAL: &[(&str, &[(&str, Track)])] = {
             ("CFrame", Motion), ("Size", Plain), ("Transparency", Effective), ("LocalTransparencyModifier", Effective), ("Color", Plain), ("Material", Plain),
             ("MaterialVariant", Plain), ("Reflectance", Plain), ("CastShadow", Plain), ("TopSurface", Stepped), ("BottomSurface", Stepped),
             ("LeftSurface", Stepped), ("RightSurface", Stepped), ("FrontSurface", Stepped), ("BackSurface", Stepped), ("CanCollide", Plain),
-            ("CanQuery", Plain), ("PivotOffset", Plain),
+            ("CanQuery", Plain),
         ]),
         ("Part", &[("Shape", Stepped)]),
         ("TrussPart", &[("Style", Stepped)]),
         ("PartOperation", &[("UsePartColor", Plain)]),
         ("MeshPart", &[("TextureID", Plain), ("TextureContent", Plain), ("MeshContent", Plain), ("InitialSize", Plain), ("DoubleSided", Plain)]),
-        // (a model's pivot frames what is attached to it without a PrimaryPart)
-        ("Model", &[("WorldPivotData", Plain)]),
         ("SurfaceAppearance", &[
             ("Color", Plain), ("EmissiveStrength", Plain), ("EmissiveTint", Plain), ("ColorMapContent", Plain), ("NormalMapContent", Plain),
             ("RoughnessMapContent", Plain), ("MetalnessMapContent", Plain), ("EmissiveMaskContent", Plain), ("AlphaMode", Stepped),

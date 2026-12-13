@@ -1847,6 +1847,39 @@ fn drawn_properties_written_later_are_recorded() {
     }
 }
 
+/// A pivot is no set: PivotTo writes the pivot of a model and of those nested in it on every call, and the tracks of the
+/// attachments under a model already hold it (a renderer that set it too would move them twice).
+#[test]
+fn a_pivot_records_no_property_of_its_own() {
+    let (playback, _, _, _) = record(
+        r#"
+        local Outer = Instance.new("Model")
+        Outer.Name = "Outer"
+        local Inner = Instance.new("Model")
+        Inner.Name = "Inner"
+        Inner.Parent = Outer
+        local Part = Instance.new("Part")
+        Part.Name = "Block"
+        Part.Anchored = true
+        Part.Parent = Inner
+        Inner.PrimaryPart = Part
+        Outer.Parent = workspace
+        task.delay(0.1, function()
+            Part.PivotOffset = CFrame.new(0, 1, 0)
+            for Step = 1, 3 do
+                Outer:PivotTo(CFrame.new(Step, 5, 0))
+                task.wait()
+            end
+        end)
+        "#,
+        12,
+    );
+    for name in ["WorldPivotData", "PivotOffset"] {
+        let sets = find(&playback["actions"], |action| !action["set"][name].is_null());
+        assert!(sets.is_empty(), "{name}: {sets:?}");
+    }
+}
+
 /// A script that swaps a MeshPart's texture through TextureContent (the Content property r-object reads
 /// before TextureID) is recorded as a set of TextureContent, so the swap reaches the render.
 #[test]
