@@ -139,17 +139,9 @@ pub unsafe fn replace_with_copy(state: *mut ffi::lua_State) {
         for index in 1..=count {
             ffi::lua_getupvalue(state, at, index);
         }
-        // (a raw function without a resume, its second upvalue nil, has no continuation: [`raw`])
-        let raw = is_raw(body);
-        let resumable = !raw || (count >= 2 && ffi::lua_type(state, at + 2) != ffi::LUA_TNIL);
-        ffi::lua_pushcclosurek(state, body, debug.name, count, continuation_of(body).filter(|_| resumable));
+        ffi::lua_pushcclosurek(state, body, debug.name, count, continuation_of(body));
         ffi::lua_remove(state, at);
     }
-}
-
-/// Whether `function` is a raw engine function's trampoline ([`raw`])
-fn is_raw(function: ffi::lua_CFunction) -> bool {
-    std::ptr::fn_addr_eq(function, raw_library as ffi::lua_CFunction) || std::ptr::fn_addr_eq(function, raw_served as ffi::lua_CFunction)
 }
 
 /// The continuation of a C function this module makes (none for any other)
@@ -243,12 +235,7 @@ pub fn raw(lua: &Lua, name: &str, kind: Kind, body: RawBody, resume: Option<RawC
                 None => ffi::lua_pushnil(state),
             }
             ffi::lua_insert(state, -(count + 1));
-            // (only a body that can be resumed has a continuation: Luau lets what a C function with one calls yield, and a body
-            // without `resume` (print, warn: a __tostring) would go on past that yield, which stopped the VM at an assertion. Without
-            // one a yield there raises, as a client's does: `thread is not yieldable` from task.wait, `attempt to yield across
-            // metamethod/C-call boundary` from coroutine.yield; measured, 0.747, a playing client and a server:
-            // tools/parity/probes/print_tostring_yield.luau)
-            ffi::lua_pushcclosurek(state, trampoline, name, count + 2, resume.map(|_| raw_continue as ffi::lua_Continuation));
+            ffi::lua_pushcclosurek(state, trampoline, name, count + 2, Some(raw_continue));
         })
     }
 }
