@@ -21,14 +21,15 @@ impl Bounds {
     /// Include the rounding of the two pose compositions and world-space AABB.
     /// A corner traverses fewer than 32 multiply/adds. Twice that allowance
     /// covers outward rounding of both the hull and each enclosed shape.
-    pub fn walker_hull(b: &Bodies, id: BodyId) -> Option<Self> {
+    pub fn walker_hull(b: &Bodies, id: BodyId, turned: bool) -> Option<Self> {
         let m = &b.meta[id];
         let mut bounds: Option<Self> = None;
         for piece in &b.shapes[m.shapes.clone()] {
             if !piece.collidable { continue; }
             if !matches!(piece.floor_geometry, FloorGeometry::Collider) || piece.centre != Vec3::ZERO
-                || piece.from_body.rot != glam::Mat3::IDENTITY { return None; }
-            let at = Self { lo: piece.from_body.pos - piece.half, hi: piece.from_body.pos + piece.half };
+                || !turned && piece.from_body.rot != glam::Mat3::IDENTITY { return None; }
+            // (a body's frame is the world's when it is assembled, so a rig that spawned turned keeps that turn in its pieces)
+            let at = Self::at(piece.from_body, Vec3::ZERO, piece.half);
             bounds = Some(bounds.map_or(at, |all| all.join(at)));
         }
         let bounds = bounds?;

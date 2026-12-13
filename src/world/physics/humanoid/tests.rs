@@ -1732,6 +1732,46 @@ fn walking_batch_leaves_riders_walking_straight_ahead_to_the_steady_advance() {
 }
 
 #[test]
+fn walking_batch_takes_whole_frames_of_rigs_that_spawned_turned() {
+    // The first rig keeps the world's axes, every other one spawns at its own angle.
+    let runs = [0, 1].map(|_| walking_scene(RunContext::Server));
+    for (i, (engine, lua)) in runs.iter().enumerate() {
+        engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
+        run(lua, engine, &format!(r#"{RIG}
+            floor.Size = Vector3.new(1024, 1, 1024)
+            local rigs = {{model}}
+            for i = 1, 10 do
+                local copy = model:Clone()
+                copy:PivotTo(CFrame.new((i % 4) * 14 + i * 0.125, 3.05, math.floor(i / 4) * 14) * CFrame.Angles(0, i * 0.61, 0))
+                copy.Parent = workspace
+                table.insert(rigs, copy)
+            end
+            for _, rig in rigs do rig.Humanoid:Move(Vector3.xAxis) end
+            local f = 0
+            game:GetService("RunService").PreSimulation:Connect(function()
+                f += 1
+                if f == 90 then for _, rig in rigs do rig.Humanoid:Move(Vector3.new(0.3, 0, 1)) end end
+            end)
+        "#));
+    }
+    for frame in 1..=160 {
+        for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
+        let states = runs.each_ref().map(|(engine, _)| engine.state.borrow());
+        let [ordinary, walker] = states.each_ref().map(|s| &s.physics.as_ref().unwrap().bodies);
+        for i in 0..ordinary.pos.len() {
+            use super::steady::BodyState;
+            let bits = BodyState::read(ordinary, i).bits();
+            assert_eq!(bits, BodyState::read(walker, i).bits(), "frame {frame}, body {i}");
+        }
+        if frame == 160 {
+            let frames = states.each_ref().map(|s| s.humanoids.control.as_ref().unwrap().borrow().walkers.frames);
+            assert_eq!(frames[0], 0);
+            assert!(frames[1] > 140, "{frames:?} whole frames");
+        }
+    }
+}
+
+#[test]
 fn walking_batch_keeps_coarse_movers_separate_and_publishes_before_queries() {
     let runs = [walking_scene(RunContext::Server), walking_scene(RunContext::Server)];
     for (i, (engine, lua)) in runs.iter().enumerate() {

@@ -24,6 +24,8 @@ pub(super) struct Batch {
     pub(super) enabled: bool,
     packed: bool,
     per_slice: bool,
+    /// Whether rigs whose parts are turned against their body's axes step with the others.
+    turned: bool,
     loose: bool,
     pub(super) check: bool,
     pending: bool,
@@ -61,6 +63,7 @@ impl Batch {
             check: !cfg!(test) && mode.as_deref() == Some("check"),
             stats: (mode.as_deref() == Some("stats")).then(Coverage::default),
             loose: crate::env_track::var(crate::env_track::Key::R_ENGINE_WALK_LOOSE).as_deref() != Some("0"),
+            turned: crate::env_track::var(crate::env_track::Key::R_ENGINE_WALK_TURNED).as_deref() != Some("0"),
             per_slice: crate::env_track::var(crate::env_track::Key::R_ENGINE_WALK_SLICES).as_deref() != Some("0"),
             packed: cfg!(target_arch = "x86_64") && crate::env_track::var(crate::env_track::Key::R_ENGINE_WALK_LANES).as_deref() != Some("0"),
             ..Self::default()
@@ -213,6 +216,7 @@ struct Step<'a> {
     b: &'a Bodies,
     frame: Frame<'a>,
     decay: [f32; 2],
+    turned: bool,
 }
 
 struct Runner {
@@ -303,7 +307,7 @@ impl Step<'_> {
         if b.velocity.spin[i] == Vec3::ZERO && r.turning.can_skip_straight() && forward.cross(heading).y.atan2(forward.dot(heading)) == 0.0 {
             return None;
         }
-        let hull = Bounds::walker_hull(b, i)?;
+        let hull = Bounds::walker_hull(b, i, self.turned)?;
         let (floor, platform, half) = self.platform(r, i)?;
         let piece = &b.shapes[platform];
         let origin = piece.pose.pos;
@@ -446,7 +450,7 @@ impl Step<'_> {
         let dt = self.frame.schedule.count as f32 * H;
         let fall = (v.y.min(0.0) + self.frame.gravity.y * (2.0 * dt)) * dt;
         let drop = fall.min(m.predicted.moved.y) - solver::MARGIN;
-        let hull = Bounds::walker_hull(b, i)?;
+        let hull = Bounds::walker_hull(b, i, self.turned)?;
         let mut region = hull.walker(m.radius, pose, Vec3::Y * drop, Vec3::ZERO, dt)?;
         if region.lo.y <= floor.origin.y + floor.half.y { return None; }
         let radius = floor::Footprint::radius(d.size * 0.5).max(climb::reach(d.is_r15, true));
@@ -511,7 +515,7 @@ pub(in crate::world::physics) fn finish(state: &State, b: &mut Bodies, frame: Fr
 // A separate drive may have already taken its entire coarse step. Check its
 // *solved* position and velocity, including any promotion that could cut the
 // step short. Keep the ordinary first slice and all its mover feedback.
-fn finished_drive(b: &Bodies, i: BodyId, frame: Frame<'_>) -> Option<Bounds> {
+fn finished_drive(b: &Bodies, i: BodyId, frame: Frame<'_>, turned: bool) -> Option<Bounds> {
     let m = &b.meta[i];
     if m.held || !m.valid || m.contact || m.invalid_rotation || !m.constrained || m.through < frame.schedule.count
         || m.first || m.parts.len() != 1 || m.board.is_some() { return None; }
@@ -522,7 +526,7 @@ fn finished_drive(b: &Bodies, i: BodyId, frame: Frame<'_>) -> Option<Bounds> {
     if remaining.clone().any(|slice| m.clock().starting(frame.schedule.first + slice).is_some()) { return None; }
     let dt = remaining.len() as f32 * H;
     let pose = Pose { pos: b.pos[i], rot: b.rot_mat[i] };
-    Bounds::walker_hull(b, i)?.walker(m.radius, pose, (velocity + frame.gravity * dt) * dt, b.velocity.spin[i], dt)
+    Bounds::walker_hull(b, i, turned)?.walker(m.radius, pose, (velocity + frame.gravity * dt) * dt, b.velocity.spin[i], dt)
 }
 
 pub(in crate::world::physics) fn advance(scene: &mut Physics, state: &State, frame: Frame<'_>) -> bool {
@@ -546,7 +550,7 @@ pub(in crate::world::physics) fn advance(scene: &mut Physics, state: &State, fra
     batch.results.clear();
     batch.regions.clear();
     let decay = motion::turn_decay(H);
-    let step = Step { state, b, frame, decay };
+    let step = Step { state, b, frame, decay, turned: batch.turned };
     let mut split = false;
     let sleeping = activity.awake.len() != rigs.len();
     let asleep = |r: &Rig| sleeping && r.binding.body.is_some_and(|id| b.live(id) && scene.sleep.sleeping(id));
@@ -607,7 +611,7 @@ pub(in crate::world::physics) fn advance(scene: &mut Physics, state: &State, fra
         if drives == 0 { return false; }
         for &i in &b.awake {
             if batch.stepping[i] { continue; }
-            let Some(region) = finished_drive(b, i, frame) else { return false };
+            let Some(region) = finished_drive(b, i, frame, batch.turned) else { return false };
             batch.regions.push(region);
         }
     }

@@ -196,7 +196,7 @@ pub(in crate::world::physics) fn stage(scene: &mut Physics, state: &State, frame
         && r.binding.body.is_none_or(|i| activity.only_rider(i) != Some(r.id)))) { return; }
     let slices = &mut batch.slices;
     let Some(can_wake) = slices.separate(b, rigs, loose, frame) else { return };
-    let step = Step { state, b, frame, decay: motion::turn_decay(H) };
+    let step = Step { state, b, frame, decay: motion::turn_decay(H), turned: batch.turned };
     let slice = frame.schedule.slice;
     slices.goals.clear();
     for (index, r) in rigs.iter_mut().enumerate() {
