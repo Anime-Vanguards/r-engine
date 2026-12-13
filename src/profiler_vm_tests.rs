@@ -506,7 +506,7 @@ fn nameless_metamethods_are_named_by_their_userdata() {
         assert!(cold.contains(&name), "{name}: {cold:?}\n{summary}");
     }
     let calls: Vec<&str> = json["functions"].as_array().unwrap().iter().filter(|f| f["kind"] == "C").filter_map(|f| f["name"].as_str()).collect();
-    for name in ["Instance.__index", "Instance.__namecall", "Enum.__index", "Enums.__index"] {
+    for name in ["Instance.__index", "Instance.__newindex", "Instance.__namecall", "Enum.__index", "Enums.__index"] {
         assert!(calls.contains(&name), "{name}: {calls:?}\n{summary}");
     }
     assert!(!cold.iter().chain(&calls).any(|name| name.starts_with("?@") || name.contains("called at") || name.starts_with("anonymous")), "{cold:?} {calls:?}");
@@ -531,7 +531,7 @@ fn nameless_metamethods_are_named_by_their_userdata() {
     for line in stacks.lines() {
         let frames: Vec<&str> = line.split(';').collect();
         for pair in frames[1..].windows(2) {
-            assert!(!(pair[1].starts_with("anonymous [C]") && !pair[0].contains(" [C]:")), "{line}\n{stacks}");
+            assert!(!pair[1].starts_with("anonymous [C]") || pair[0].contains(" [C]:"), "{line}\n{stacks}");
         }
     }
 }
