@@ -1556,3 +1556,37 @@ fn frozen_and_zero_weight_rigs_reapply_after_script_transform_write() {
         0.5,
     );
 }
+
+/// Clips decoded ahead of the frames (source.rs warm): the clip files of the directories, ids alone, the newest first within the
+/// byte budget; each warmed clip the one a load of the file decodes, field for field; and threads asking for one file at once
+/// decode it once, the others waiting for that decode (`R_ENGINE_CLIP_WARM=0` turns both off).
+#[test]
+fn clips_decoded_ahead_are_the_ones_a_load_decodes() {
+    let directory = std::env::temp_dir().join(format!("r-engine-warm-clips-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let (older, newer) = (directory.join("4343.rbxm"), directory.join("5555.rbxm"));
+    write_sequence(&older);
+    write_sequence(&newer);
+    write_sequence(&directory.join("named.rbxm"));
+    std::fs::write(directory.join("6666.txt"), b"not a clip").unwrap();
+    let stamp = |path: &std::path::Path, seconds: u64| std::fs::File::options().write(true).open(path).unwrap().set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(seconds)).unwrap();
+    stamp(&older, 1_000_000);
+    stamp(&newer, 2_000_000);
+    let directories = [directory.clone(), directory.join("missing")];
+    assert_eq!(super::source::files_to_warm(&directories, u64::MAX), vec![newer.clone(), older.clone()], "the clip files, the newest first");
+    let one = std::fs::metadata(&newer).unwrap().len();
+    assert_eq!(super::source::files_to_warm(&directories, one), vec![newer.clone()], "within the budget");
+    assert!(super::source::files_to_warm(&directories, one - 1).is_empty());
+    let (_lua, engine) = start("play");
+    let fields = |clip: &clip::Clip| format!("{:?}", clip::Clip { id: 0, ..clip.clone() });
+    let warmed = super::source::warmed(&[newer.clone(), older.clone()]);
+    for (path, warmed) in [&newer, &older].into_iter().zip(&warmed) {
+        let warmed = warmed.as_ref().expect("warmed");
+        let store = crate::lua::modules::store::derived_store(&directory.join("state"), "clip-store", "test").expect("a store");
+        let loaded = super::source::clip_from_file_stored(&engine, path, store, |dom| clip::Clip::find(&clip::FileTree(dom), dom.root_ref())).expect("loaded");
+        assert_eq!(fields(warmed), fields(&loaded));
+        assert!(warmed.length > 0.0 && !warmed.joints.is_empty(), "the file's keyframes");
+    }
+    assert_eq!(super::source::decodes_at_once(&older, 4), 1, "one decode, the other threads waiting for it");
+    let _ = std::fs::remove_dir_all(&directory);
+}

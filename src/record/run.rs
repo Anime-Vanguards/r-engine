@@ -898,7 +898,7 @@ pub(crate) fn start(args: &RecordArgs, host: &Host, listings: bool) -> Result<(E
         modules::interpret_modules(&engine);
     }
     // AnimationTracks play their keyframes: the directories given, the download cache, the asset worker
-    crate::animation::enable(&engine, crate::animation::Loading { directories: args.animations.clone(), download: true });
+    crate::animation::enable_cold(&engine, crate::animation::Loading { directories: args.animations.clone(), download: true });
     if listings {
         engine.state.borrow_mut().project.listings = Some(Vec::new());
     }
@@ -939,7 +939,7 @@ fn start_loopback(args: &RecordArgs, host: &Host, options: &crate::Options, spec
                 engine.state.borrow_mut().project.listings = Some(Vec::new());
             }
         }
-        crate::animation::enable(engine, crate::animation::Loading { directories: args.animations.clone(), download: true });
+        crate::animation::enable_cold(engine, crate::animation::Loading { directories: args.animations.clone(), download: true });
     })?;
     crate::luau_profile::install(&client.lua);
     let (server_lua, server) = client.engine.peer_server().ok_or("not a loopback client")?;

@@ -12,7 +12,9 @@
 //!    which handles any authentication), written into that cache (features `bundles`; not `--offline`
 //!    beyond what the worker's own cache holds). A live engine's arrives some frames later ([`crate::fetches`]).
 //!
-//! Decoded clips are kept per process by file and stamp (a warm `r-engine serve` decodes each once).
+//! Decoded clips are kept per process by file and stamp (a warm `r-engine serve` decodes each once). A host's engine decodes
+//! the clips it has on disk ahead, on a thread of their own beside its frames ([`warm`]), so a script's first LoadAnimation of
+//! one finds it decoded.
 //! An id that resolves nowhere is warned about once per engine and its tracks have Length 0.
 //!
 //! The file's clip is a KeyframeSequence or a CurveAnimation ([`super::curve_clip`]).
@@ -25,9 +27,9 @@
 
 use std::{
     cell::RefCell,
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::{Arc, Condvar, Mutex},
 };
 
 use rbx_dom_weak::WeakDom;
@@ -86,11 +88,76 @@ pub(crate) fn loader(engine: &Engine) -> &RefCell<Loader> {
     &super::extension(engine).loader
 }
 
-/// Turns keyframe loading on for `engine` (before scripts load animations).
+/// Turns keyframe loading on for `engine` (before scripts load animations), and decodes the clips it has on disk ahead ([`warm`]).
 pub fn enable(engine: &Engine, loading: Loading) {
+    enable_cold(engine, loading.clone());
+    if !cfg!(test) && warming() {
+        warm(engine, &loading);
+    }
+}
+
+/// [`enable`] without decoding ahead: `r-engine record` and `r-engine run`, whose runs load what their scripts ask for and
+/// no more, and whose checkout's download cache holds every clip any run of it fetched
+pub(crate) fn enable_cold(engine: &Engine, loading: Loading) {
     let mut slot = loader(engine).borrow_mut();
     slot.loading = Some(loading);
     slot.resolved_files.clear();
+}
+
+/// [`warm`]: `R_ENGINE_CLIP_WARM=0` turns it off, and with it a decode's wait for the same file's decode on another thread
+/// ([`kept_made`]). It changes no result: only which thread decodes a clip, and when.
+fn warming() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("R_ENGINE_CLIP_WARM").is_none_or(|value| value != "0"))
+}
+
+/// How many bytes of clip files [`warm`] decodes at most, the newest first (a checkout's download cache, which every run of it
+/// filled, can hold thousands; a player's holds its place's)
+const WARM_BYTES: u64 = 48 << 20;
+
+/// Decodes the clip files `loading` reads (its directories', then the download cache's `<id>.rbxm` / `.rbxmx` / `.rbx`)
+/// into the process's clips ([`clips`]) and the clip store, on a thread of their own below the normal priority: the newest
+/// first, up to [`WARM_BYTES`]. A clip a script asks for while it is being decoded waits for that decode ([`kept_made`]); one
+/// asked for before it is reached is decoded where it is asked for, as before, and then skipped. What a file notes is not kept
+/// (the engine that reads it decodes it again, and warns), as on the download thread ([`prepare_clip`]).
+pub(crate) fn warm(engine: &Engine, loading: &Loading) {
+    let mut directories = loading.directories.clone();
+    if let Ok(state) = crate::try_state_dir(&engine.options.repo) {
+        directories.push(state.join("animations"));
+    }
+    let store = clip_store(engine);
+    let spawned = std::thread::Builder::new().name("r-engine-clip-warm".into()).spawn(move || {
+        crate::profiler::cpu::below_normal();
+        warm_into(clips(), &warm_files(&directories, WARM_BYTES), store);
+    });
+    drop(spawned);
+}
+
+/// [`warm`]'s decodes of `files` into `cache` (and `store`), in their order
+fn warm_into(cache: &Kept<Clip>, files: &[PathBuf], store: Option<Arc<crate::lua::modules::store::Store>>) {
+    for path in files {
+        let stored = store.clone().map(|store| (&STORED_CLIPS, store));
+        let _ = kept_made(cache, path, stored, |dom| Clip::find(&FileTree(dom), dom.root_ref()));
+    }
+}
+
+/// The clip files of `directories` ([`warm`]): each `<id>.<extension>` whose id is a number, the newest first, up to `budget`
+/// bytes (a file past what is left of it is skipped, and the smaller ones after it still taken while they fit)
+fn warm_files(directories: &[PathBuf], budget: u64) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for directory in directories {
+        let Ok(entries) = std::fs::read_dir(directory) else { continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let clip = path.extension().is_some_and(|extension| ["rbxm", "rbxmx", "rbx"].iter().any(|known| extension == *known))
+                && path.file_stem().and_then(|stem| stem.to_str()).is_some_and(|stem| !stem.is_empty() && stem.bytes().all(|byte| byte.is_ascii_digit()));
+            let Some(meta) = entry.metadata().ok().filter(|meta| clip && meta.is_file()) else { continue };
+            found.push((meta.modified().ok(), meta.len(), path));
+        }
+    }
+    found.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.2.cmp(&b.2)));
+    let mut left = budget;
+    found.into_iter().filter_map(|(_, len, path)| (len <= left).then(|| { left -= len; path })).collect()
 }
 
 /// What was made of model files, per process, by file and stamp.
@@ -137,11 +204,20 @@ fn kept_made<T>(
     make: impl FnOnce(&WeakDom) -> Result<T, String>,
 ) -> Result<(Result<Arc<T>, String>, Vec<String>), String> {
     let stamp = files::stamp(path).ok_or_else(|| format!("{}: not found", path.display()))?;
-    if let Some((kept, made)) = cache.lock().unwrap().get(path)
-        && *kept == stamp
-    {
-        return Ok((made.clone(), Vec::new()));
+    let cached = || cache.lock().unwrap().get(path).filter(|(kept, _)| *kept == stamp).map(|(_, made)| made.clone());
+    if let Some(made) = cached() {
+        return Ok((made, Vec::new()));
     }
+    // (a file another thread is decoding into the same cache is waited for, not decoded twice: [`warm`])
+    let _decoding = if warming() {
+        let decoding = Decoding::of(cache, path);
+        if let Some(made) = cached() {
+            return Ok((made, Vec::new()));
+        }
+        Some(decoding)
+    } else {
+        None
+    };
     let mut notes = Vec::new();
     let made = std::fs::read(path).map_err(|error| format!("{}: {error}", path.display())).and_then(|bytes| {
         let key = stored.as_ref().map(|(how, _)| (how.key)(&bytes));
@@ -164,6 +240,42 @@ fn kept_made<T>(
         cache.lock().unwrap().insert(path.to_path_buf(), (stamp, made.clone()));
     }
     Ok((made, notes))
+}
+
+/// The files being decoded into a cache ([`kept_made`]), by the cache's address and the file, and the signal that one is done
+static DECODING: (Mutex<Option<HashSet<DecodingKey>>>, Condvar) = (Mutex::new(None), Condvar::new());
+
+/// A file being decoded into a cache: the cache's address and the file
+type DecodingKey = (usize, PathBuf);
+
+/// A thread's claim to decode a file into a cache: taken once no other thread holds it (waiting for that one's decode to end),
+/// given up when dropped
+struct Decoding {
+    key: DecodingKey,
+}
+
+impl Decoding {
+    fn of<T>(cache: &Kept<T>, path: &Path) -> Self {
+        let key = (cache as *const Kept<T> as usize, path.to_path_buf());
+        let (lock, done) = &DECODING;
+        let mut held = lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        while held.as_ref().is_some_and(|held| held.contains(&key)) {
+            held = done.wait(held).unwrap_or_else(|poisoned| poisoned.into_inner());
+        }
+        held.get_or_insert_with(HashSet::new).insert(key.clone());
+        Decoding { key }
+    }
+}
+
+impl Drop for Decoding {
+    fn drop(&mut self) {
+        let (lock, done) = &DECODING;
+        let mut held = lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(held) = held.as_mut() {
+            held.remove(&self.key);
+        }
+        done.notify_all();
+    }
 }
 
 fn kept<T>(engine: &Engine, cache: &Kept<T>, path: &Path, make: impl FnOnce(&WeakDom) -> Result<T, String>) -> Result<Arc<T>, String> {
@@ -219,6 +331,43 @@ fn clip_store(engine: &Engine) -> Option<Arc<crate::lua::modules::store::Store>>
 #[cfg(test)]
 pub(super) fn clip_from_file_stored(engine: &Engine, path: &Path, store: Arc<crate::lua::modules::store::Store>, make: impl FnOnce(&WeakDom) -> Result<Clip, String>) -> Result<Arc<Clip>, String> {
     kept_stored(engine, &Kept::default(), path, Some((&STORED_CLIPS, store)), make).map(|(clip, _)| clip)
+}
+
+/// [`warm_files`] (tests)
+#[cfg(test)]
+pub(super) fn files_to_warm(directories: &[PathBuf], budget: u64) -> Vec<PathBuf> {
+    warm_files(directories, budget)
+}
+
+/// `files` decoded as [`warm`] decodes them, into a cache of their own, and each one's clip there (tests)
+#[cfg(test)]
+pub(super) fn warmed(files: &[PathBuf]) -> Vec<Option<Arc<Clip>>> {
+    let cache = Kept::default();
+    warm_into(&cache, files, None);
+    let kept = cache.lock().unwrap();
+    files.iter().map(|path| kept.get(path).and_then(|(_, made)| made.as_ref().ok().cloned())).collect()
+}
+
+/// How often `threads` threads asking at once for `path`'s clip in one cache decode it, each decode taking a while (tests)
+#[cfg(test)]
+pub(super) fn decodes_at_once(path: &Path, threads: usize) -> usize {
+    let cache: Kept<Clip> = Kept::default();
+    let decodes = std::sync::atomic::AtomicUsize::new(0);
+    let ready = std::sync::Barrier::new(threads);
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| {
+                ready.wait();
+                let made = kept_made(&cache, path, None, |dom| {
+                    decodes.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                    Clip::find(&FileTree(dom), dom.root_ref())
+                });
+                assert!(made.is_ok_and(|(made, _)| made.is_ok()), "every thread gets the clip");
+            });
+        }
+    });
+    decodes.into_inner()
 }
 
 /// Isolated in its own leaf module, so a change of `OUT_DIR/clip_identity.rs` rebuilds one small codegen unit
