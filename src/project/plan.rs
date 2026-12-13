@@ -1708,6 +1708,19 @@ impl PlanProps {
         PlanProps { plan, values, names, attributes, reflection: Some(reflection), texts: Default::default() }
     }
 
+    /// What a loopback batch carries of the table (loopback/sendable.rs): its plan and reflection, which another thread can own
+    pub(crate) fn sent(&self) -> (Arc<ModelPlan>, Option<Arc<Reflection>>) {
+        (self.plan.clone(), self.reflection.clone())
+    }
+
+    /// A table made again of [`PlanProps::sent`]: the same plan and reflection, its values made when read, as any table's
+    pub(crate) fn of_sent(plan: Arc<ModelPlan>, reflection: Option<Arc<Reflection>>) -> PlanProps {
+        let values = (0..plan.values.len()).map(|_| std::cell::OnceCell::new()).collect();
+        let names = (0..plan.nodes.len()).map(|_| std::cell::OnceCell::new()).collect();
+        let attributes = (0..plan.extras.len()).map(|_| std::cell::OnceCell::new()).collect();
+        PlanProps { plan, values, names, attributes, reflection, texts: Default::default() }
+    }
+
     /// Node `node`'s attributes, made now when they were not (a node read through it has some and
     /// none references an instance: [`fill`]).
     pub(crate) fn attributes(&self, node: u32) -> &[(Str, Value)] {

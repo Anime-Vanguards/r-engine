@@ -122,6 +122,9 @@ pub type Shared = Vec<(u64, Msg)>;
 pub(super) struct Batch {
     due: u64,
     pub(super) messages: Vec<Msg>,
+    /// The messages in the form another thread can own (sendable.rs), when the batch crosses so (`R_ENGINE_LOOPBACK_THREADS`):
+    /// made again when it is taken, before `messages` (empty then)
+    crossing: Vec<super::sendable::SMsg>,
     pub(super) shared: Option<(std::rc::Rc<Shared>, u64)>,
 }
 
@@ -136,6 +139,17 @@ pub(super) enum Due {
 }
 
 impl Batch {
+    /// Its crossing messages made again on the receiver's side ([`Batch::crossing`])
+    fn arrive(mut self, making: &mut super::sendable::Making<'_>) -> Self {
+        if !self.crossing.is_empty() {
+            let mut made: Vec<Msg> = self.crossing.iter().map(|message| message.made(making)).collect();
+            made.append(&mut self.messages);
+            self.messages = made;
+            self.crossing = Vec::new();
+        }
+        self
+    }
+
     /// The batch's messages for its receiver: a shared list's are its client's, moved out of the list when this was the last
     /// stream that held it, else copied
     fn take(self) -> Vec<Msg> {
@@ -169,7 +183,9 @@ impl Stream {
         }
         let mut messages = std::mem::take(&mut self.open);
         messages.append(&mut self.unreliable);
-        self.sealed.push_back(Batch { due, messages, shared: None });
+        // (a batch crosses in its Send form: what the receiver's thread makes again when it takes it)
+        let crossing = if crosses() { std::mem::take(&mut messages).iter().map(super::sendable::SMsg::of).collect() } else { Vec::new() };
+        self.sealed.push_back(Batch { due, messages, shared: None, crossing });
     }
 
     /// The batches due by the receiver's frame `frame`, oldest first
@@ -177,21 +193,22 @@ impl Stream {
         if self.sealed.front().is_none_or(|batch| batch.due > frame) {
             return None;
         }
-        let mut out = self.sealed.pop_front().map(Batch::take).unwrap_or_default();
+        let mut making = super::sendable::Making::new(None);
+        let mut out = self.sealed.pop_front().map(|batch| batch.arrive(&mut making).take()).unwrap_or_default();
         while self.sealed.front().is_some_and(|batch| batch.due <= frame) {
             if let Some(batch) = self.sealed.pop_front() {
-                out.append(&mut batch.take());
+                out.append(&mut batch.arrive(&mut making).take());
             }
         }
         Some(out)
     }
 
     /// The batches due by the receiver's frame `frame`, oldest first, without cloning shared server lists
-    fn take_due_raw(&mut self, frame: u64) -> Option<Due> {
+    fn take_due_raw(&mut self, frame: u64, making: &mut super::sendable::Making<'_>) -> Option<Due> {
         if self.sealed.front().is_none_or(|batch| batch.due > frame) {
             return None;
         }
-        let first = self.sealed.pop_front()?;
+        let first = self.sealed.pop_front()?.arrive(making);
         if self.sealed.front().is_none_or(|batch| batch.due > frame) {
             return Some(match first.shared {
                 None => Due::Owned(first.messages),
@@ -199,14 +216,14 @@ impl Stream {
                     Ok(list) => Due::OwnedShared { list, bit },
                     Err(shared) => Due::Shared { shared, bit },
                 },
-                Some(shared) => Due::Batches(vec![Batch { due: first.due, messages: first.messages, shared: Some(shared) }]),
+                Some(shared) => Due::Batches(vec![Batch { due: first.due, messages: first.messages, shared: Some(shared), crossing: Vec::new() }]),
             });
         }
         let mut batches = Vec::with_capacity(2);
         batches.push(first);
         while self.sealed.front().is_some_and(|batch| batch.due <= frame) {
             if let Some(batch) = self.sealed.pop_front() {
-                batches.push(batch);
+                batches.push(batch.arrive(making));
             }
         }
         Some(Due::Batches(batches))
@@ -214,7 +231,7 @@ impl Stream {
 
     pub fn pending(&self) -> usize {
         let shared = |batch: &Batch| batch.shared.as_ref().map_or(0, |(list, bit)| list.iter().filter(|(mask, _)| mask & bit != 0).count());
-        self.sealed.iter().map(|batch| batch.messages.len() + shared(batch)).sum::<usize>() + self.open.len() + self.unreliable.len()
+        self.sealed.iter().map(|batch| batch.messages.len() + batch.crossing.len() + shared(batch)).sum::<usize>() + self.open.len() + self.unreliable.len()
     }
 }
 
@@ -454,11 +471,11 @@ impl Bridge {
         self.stats.borrow_mut().messages[Side::Server.index()] += total as u64;
         if count > 0 || !open.is_empty() {
             let shared = (count > 0).then(|| (shared.clone(), self.bit.get()));
-            stream.sealed.push_back(Batch { due, messages: open, shared });
+            stream.sealed.push_back(Batch { due, messages: open, shared, crossing: Vec::new() });
         }
         // (the unreliable events after the frame's reliable ones, as a lone client's: Stream::seal)
         if !unreliable.is_empty() {
-            stream.sealed.push_back(Batch { due, messages: unreliable, shared: None });
+            stream.sealed.push_back(Batch { due, messages: unreliable, shared: None, crossing: Vec::new() });
         }
     }
 
@@ -470,14 +487,21 @@ impl Bridge {
     }
 
     /// `side` starts a frame: the messages due for it now without cloning shared server lists (none: one compare, no allocation)
-    pub(super) fn take_due(&self, side: Side) -> Option<Due> {
+    pub(super) fn take_due(&self, side: Side, state: &crate::State) -> Option<Due> {
         let frame = self.frames[side.index()].get() + 1;
         self.frames[side.index()].set(frame);
-        self.streams[side.other().index()].borrow_mut().take_due_raw(frame)
+        self.streams[side.other().index()].borrow_mut().take_due_raw(frame, &mut super::sendable::Making::new(Some(state)))
     }
 
     /// Messages on their way, both ways (tests)
     pub fn in_flight(&self) -> usize {
         self.streams.iter().map(|stream| stream.borrow().pending()).sum()
     }
+}
+
+/// Whether a sealed batch crosses in the form another thread can own (sendable.rs; `R_ENGINE_LOOPBACK_THREADS`, on unless `0`).
+/// Off, a batch keeps its messages as they were sent, as before; both give the receiver the same messages.
+fn crosses() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    crate::env_track::cached(crate::env_track::Key::R_ENGINE_LOOPBACK_THREADS, &ON, |value| value != Some("0"))
 }

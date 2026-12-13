@@ -7,8 +7,18 @@ use rustc_hash::FxHashMap;
 
 use super::{Bounds, Moments, Piece};
 
-#[derive(Clone, Copy, Hash, Eq, PartialEq)]
-pub(super) enum Fidelity { Box, Hull, Default, Precise }
+#[derive(Clone, Copy, Debug, Hash, Eq, PartialEq)]
+pub(crate) enum Fidelity { Box, Hull, Default, Precise }
+
+/// [`Created::parts`]
+#[derive(Clone, Debug)]
+pub(crate) struct CreatedParts {
+    points: std::sync::Arc<[Vec3]>,
+    faces: std::sync::Arc<[[usize; 3]]>,
+    min: Vec3,
+    max: Vec3,
+    fidelity: Fidelity,
+}
 
 pub(super) struct Created {
     points: Vec<Vec3>,
@@ -56,6 +66,16 @@ impl Created {
         let min = points.iter().copied().reduce(Vec3::min).unwrap_or_default();
         let max = points.iter().copied().reduce(Vec3::max).unwrap_or_default();
         Self { points, faces, min, max, fidelity, topology: OnceCell::new() }
+    }
+
+    /// Its geometry as plain parts another thread can own: points, faces, bounds and fidelity ([`Created::of_parts`])
+    pub(super) fn parts(&self) -> CreatedParts {
+        CreatedParts { points: self.points.clone().into(), faces: self.faces.clone().into(), min: self.min, max: self.max, fidelity: self.fidelity }
+    }
+
+    /// The same geometry made again of [`Created::parts`] (its topology worked out when first asked, as for any)
+    pub(super) fn of_parts(parts: &CreatedParts) -> Self {
+        Self { points: parts.points.to_vec(), faces: parts.faces.to_vec(), min: parts.min, max: parts.max, fidelity: parts.fidelity, topology: OnceCell::new() }
     }
 
     fn offset_box(&self) -> bool { self.min != -self.max }

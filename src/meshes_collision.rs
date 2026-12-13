@@ -222,6 +222,54 @@ pub(crate) fn binding(state: &State, part: InstanceId) -> Option<Binding> {
     meshes.source(state, part).map(Binding)
 }
 
+/// A [`Binding`] another thread can own (loopback/sendable.rs): the geometry's input, which the receiving engine makes a source of
+/// again, its stream interned with its own, a created mesh pooled with its own by the same key
+#[derive(Clone, Debug)]
+pub(crate) enum SentBinding {
+    Empty,
+    File(Unmodeled),
+    Created { key: (Arc<str>, Fidelity), parts: created::CreatedParts },
+}
+
+impl Binding {
+    pub(crate) fn sent(&self) -> SentBinding {
+        match &self.0.input {
+            Input::Empty => SentBinding::Empty,
+            Input::File { data, .. } => SentBinding::File(data.clone()),
+            Input::Created { shape, key, .. } => SentBinding::Created { key: (Arc::from(&*key.0), key.1), parts: shape.parts() },
+        }
+    }
+}
+
+/// [`SentBinding`] made a binding of the engine of `state` again: the same input, its decoded geometry that engine's own
+pub(crate) fn received(state: Option<&State>, sent: &SentBinding) -> Binding {
+    let meshes = state.and_then(|state| state.mesh_collision.as_deref());
+    Binding(match sent {
+        SentBinding::Empty => match meshes {
+            Some(meshes) => meshes.empty.get_or_init(|| Source::new(Input::Empty)).clone(),
+            None => Source::new(Input::Empty),
+        },
+        SentBinding::File(data) => {
+            let streams = meshes.map_or_else(Rc::default, |meshes| meshes.surfaces.get_or_init(Rc::default).clone());
+            Source::new(Input::File { data: data.clone(), streams })
+        }
+        SentBinding::Created { key, parts } => {
+            let key = (Rc::<str>::from(&*key.0), key.1);
+            let Some(meshes) = meshes else {
+                return Binding(Source::new(Input::Created { shape: Created::of_parts(parts), key, pool: Weak::new() }));
+            };
+            let pool = meshes.created.get_or_init(Rc::default);
+            let mut created = pool.borrow_mut();
+            let slot = created.entry(key.clone()).or_default();
+            slot.upgrade().unwrap_or_else(|| {
+                let source = Source::new(Input::Created { shape: Created::of_parts(parts), key, pool: Rc::downgrade(pool) });
+                *slot = Rc::downgrade(&source);
+                source
+            })
+        }
+    })
+}
+
 pub(crate) fn cached(state: &State, part: InstanceId) -> Option<Binding> {
     state.mesh_collision.as_ref()?.parts.borrow().get(part.index as usize)?.clone().map(Binding)
 }

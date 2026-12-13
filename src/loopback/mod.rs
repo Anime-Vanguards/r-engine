@@ -24,6 +24,7 @@ pub mod copier;
 pub mod lazy;
 pub mod remotes;
 pub mod replicate;
+pub(crate) mod sendable;
 pub mod wire;
 
 use std::{cell::RefCell, rc::Rc};
@@ -889,7 +890,7 @@ pub(crate) fn receive(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         if endpoint.side == Side::Client && !endpoint.bridge.joined.get() {
             return Ok(());
         }
-        let due = endpoint.bridge.take_due(endpoint.side);
+        let due = endpoint.bridge.take_due(endpoint.side, &engine.state.borrow());
         let links_ref = endpoint.links.borrow();
         let count = links_ref.len();
         if let Some(due) = due {
@@ -898,7 +899,7 @@ pub(crate) fn receive(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             // (idle server frame across several clients: scan links[1..] in one borrow, zero Rc clones unless a link has work)
             let mut hit = None;
             for place in 1..count {
-                if let Some(other_due) = links_ref[place].take_due(Side::Server) {
+                if let Some(other_due) = links_ref[place].take_due(Side::Server, &engine.state.borrow()) {
                     hit = Some((place, endpoint.clone(), links_ref[place].clone(), other_due, count));
                     break;
                 }
@@ -921,7 +922,7 @@ pub(crate) fn receive(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     for place in start + 1..count {
         let next_work = {
             let links_ref = endpoint.links.borrow();
-            links_ref.get(place).and_then(|link| link.take_due(Side::Server).map(|due| (link.clone(), due)))
+            links_ref.get(place).and_then(|link| link.take_due(Side::Server, &engine.state.borrow()).map(|due| (link.clone(), due)))
         };
         if let Some((link, due)) = next_work {
             apply_due(lua, engine, &endpoint, &link, due)?;
