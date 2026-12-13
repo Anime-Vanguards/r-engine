@@ -490,6 +490,8 @@ pub fn batch_cli(args: &[String], host: &Host) -> i32 {
     let queue = Arc::new(Mutex::new(spec.jobs.into_iter().enumerate().collect::<VecDeque<_>>()));
     let results: Arc<Mutex<Vec<Option<Json>>>> = Arc::new(Mutex::new(vec![None; total]));
     let mut handles = Vec::with_capacity(workers);
+    // (a failed assertion of the VM's writes the results so far before the process stops: vm_assert.rs)
+    let assert_results = crate::vm_assert::batch_results(&results, &ids);
     let host_name = host.name;
     let host_repo = host.repo.clone();
     for worker_index in 0..workers {
@@ -506,6 +508,8 @@ pub fn batch_cli(args: &[String], host: &Host) -> i32 {
                     let next = queue.lock().ok().and_then(|mut q| q.pop_front());
                     let Some((index, mut job)) = next else { break };
                     let started = std::time::Instant::now();
+                    // (the job a failed assertion of the VM's names: vm_assert.rs)
+                    let _job_id = crate::vm_assert::Job::enter(&job.id);
                     // (a panic in a job is that job's failure: the batch's other results are printed all the same, and this worker
                     // takes no more jobs, its thread's state being the panicked job's)
                     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| batch_job(&job.args, job.harness.take(), job.dependencies, &host, started)));
@@ -560,6 +564,7 @@ pub fn batch_cli(args: &[String], host: &Host) -> i32 {
             eprintln!("{} run --batch: a batch worker panicked", host.name);
         }
     }
+    drop(assert_results);
     // (a job no worker ran, the workers having stopped at a panic, says so: every job has its result)
     let final_results: Vec<Json> = results
         .lock()

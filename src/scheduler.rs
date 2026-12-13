@@ -2325,6 +2325,8 @@ fn resume_core(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMult
     let log_errors = super::lua::stubs::log_error_texts();
     let resumed = {
         let _resuming = super::lua::refs::Resuming::enter();
+        // (the script a failed assertion of the VM's names: vm_assert.rs)
+        let _resumed = crate::vm_assert::Resumed::enter(thread.state());
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| resume_raw(lua, thread, args, log_errors, keep)))
     };
     if !nested {

@@ -208,4 +208,18 @@ fn main() {
     emit_clip_identity(&root, &out_dir, &material);
     emit_luau_identity(&root, &out_dir);
     build_cpp_heap(&root, &out_dir);
+    build_vm_assert(&root);
+}
+
+/// Compiles `src/vm_assert.cpp`, which hands Luau's assertion hook to the engine (src/vm_assert.rs), into the library: every
+/// build and every host has it.
+fn build_vm_assert(root: &Path) {
+    println!("cargo:rerun-if-changed=src/vm_assert.cpp");
+    cc::Build::new()
+        .cpp(true)
+        .std("c++17")
+        .file(root.join("src/vm_assert.cpp"))
+        .include(root.join("vendor/luau0-src/luau/Common/include"))
+        .warnings(true)
+        .compile("r_engine_vm_assert");
 }

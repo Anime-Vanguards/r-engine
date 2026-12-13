@@ -65,6 +65,7 @@ pub mod text_measure;
 pub mod timing;
 pub mod trace;
 pub mod value;
+pub mod vm_assert;
 pub mod watchdog;
 pub mod world;
 
@@ -1456,6 +1457,8 @@ impl Engine {
     pub fn with_layers(options: Options, layers: Vec<Rc<dyn Layer>>) -> Result<Rc<Engine>, String> {
         // an engine made without `launch::prepare` still reports a missing standalone cache
         try_state_dir(&options.repo)?;
+        // (a failed assertion of the VM's says what and where before the process stops: vm_assert.rs)
+        vm_assert::install();
         let reflection = Reflection::shared()?;
         let mut output = output::Output::default();
         output.verbose = options.verbose;
