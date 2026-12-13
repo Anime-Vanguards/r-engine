@@ -2006,6 +2006,49 @@ fn walking_batch_walks_on_floors_turned_about_the_vertical() {
 }
 
 #[test]
+fn walking_batch_keeps_walkers_on_the_frame_path_beside_parts_a_script_moves() {
+    // A part spinning far away, a door that a script slides through the crowd, and a loose crate it teleports.
+    let runs = [0, 1].map(|_| walking_scene(RunContext::Server));
+    for (i, (engine, lua)) in runs.iter().enumerate() {
+        engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
+        run(lua, engine, &format!(r#"{RIG}
+            floor.Size = Vector3.new(1024, 1, 1024)
+            local rigs = {{model}}
+            for i = 1, 11 do
+                local copy = model:Clone()
+                copy:PivotTo(CFrame.new((i % 4) * 14, 3.05, math.floor(i / 4) * 14))
+                copy.Parent = workspace
+                table.insert(rigs, copy)
+            end
+            for _, rig in rigs do rig.Humanoid:Move(Vector3.xAxis) end
+            local fan = part(workspace, "Fan", Vector3.new(8, 1, 1), Vector3.new(0, 20, -80), true)
+            local door = part(workspace, "Door", Vector3.new(1, 6, 4), Vector3.new(30, 3, -20), true)
+            local crate = part(workspace, "Crate", Vector3.new(2, 2, 2), Vector3.new(-60, 1, -60), true)
+            fan.Anchored, door.Anchored = true, true
+            local f = 0
+            game:GetService("RunService").PreSimulation:Connect(function()
+                f += 1
+                fan.CFrame = CFrame.new(0, 20, -80) * CFrame.Angles(0, f * 0.1, 0)
+                door.CFrame = CFrame.new(30, 3, -20 + f * 0.5)
+                if f % 40 == 0 then crate.CFrame = CFrame.new(-60, 1, -60 + f * 0.1) end
+            end)
+        "#));
+    }
+    for frame in 1..=150 {
+        for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
+        let states = runs.each_ref().map(|(engine, _)| engine.state.borrow());
+        let [ordinary, placed] = states.each_ref().map(|s| &s.physics.as_ref().unwrap().bodies);
+        for i in 0..ordinary.pos.len() {
+            use super::steady::BodyState;
+            assert_eq!(BodyState::read(ordinary, i).bits(), BodyState::read(placed, i).bits(), "frame {frame}, body {i}");
+        }
+    }
+    let ticks = runs.each_ref().map(|(engine, _)| engine.state.borrow().humanoids.control.as_ref().unwrap().borrow().walkers.full_ticks);
+    assert_eq!(ticks[0], 0);
+    assert!(ticks[1] > 9 * 4 * 120, "only {} walker ticks on the frame path", ticks[1]);
+}
+
+#[test]
 fn walking_batch_keeps_coarse_movers_separate_and_publishes_before_queries() {
     let runs = [walking_scene(RunContext::Server), walking_scene(RunContext::Server)];
     for (i, (engine, lua)) in runs.iter().enumerate() {

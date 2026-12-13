@@ -186,6 +186,8 @@ pub(crate) struct Physics {
     members: Vec<InstanceId>,
     hierarchy_scratch: Vec<InstanceId>,
     flights: humanoid::walk::flight::Flights,
+    /// Where the parts a script placed since the last frame were before it (none but on a frame of motion edits).
+    placed: Vec<broad::Bounds>,
     reframed: Vec<body::BodyId>,
     rate_writes: Parts,
     /// Roots of the moving ends of joints connected this frame (`rate::note_connect_hold`).
@@ -269,6 +271,7 @@ pub(super) fn install(engine: &Rc<Engine>) {
             vector_force: r.class_id("VectorForce") }, dirty: true, masks_changed: false, written_groups: 0, exclusions_changed: true,
         pending: Parts::default(), handed: Parts::default(), candidates: Parts::default(), conveyors: Parts::default(), reanchored: Parts::default(), roots: Parts::default(), retiring: Vec::new(), departing: Vec::new(), reserved: Vec::new(), next: Vec::new(), pieces: body::Pieces::default(), members: Vec::new(),
         flights: humanoid::walk::flight::Flights::new(),
+        placed: Vec::new(),
         hierarchy_scratch: Vec::new(), reframed: Vec::new(), rate_writes: Parts::default(), rate_members: Vec::new(), driven_bodies: Vec::new(), prepared: 0, awake_parts: 0, awake_lag: Vec::new(), slept_once: false, registry_lag_wakes: Vec::new(), registry_wakes_due: Vec::new(), gravity: 196.2, clock,
         connect_holds: Parts::default(),
         bodies: Bodies::default(), aero: Vec::new(), broad: Broad::default(), sleep: Sleep::default(), sleep_changed: true,
@@ -2180,7 +2183,8 @@ impl Physics {
         let steady_scene = edits == SceneEdits::None;
         // (the walkers' frame paths read every rig's body as it is now)
         // (a body that fell asleep or woke since the last frame: the broadphase files it below, before any walker reads it)
-        let walk_scene = matches!(edits, SceneEdits::None | SceneEdits::Poses) || edits == SceneEdits::Sleep && humanoid::walk::sleep_scene();
+        let walk_scene = matches!(edits, SceneEdits::None | SceneEdits::Poses) || edits == SceneEdits::Sleep && humanoid::walk::sleep_scene()
+            || edits == SceneEdits::Motion && humanoid::walk::placed_scene();
         let mut dt = schedule.frame_dt;
         let workspace = engine.world().workspace;
         if let Some(value) = state.dom.number(workspace, self.names.gravity).map(|g| g as f32).filter(|g| g.is_finite()) { self.gravity = value; }
@@ -2911,8 +2915,26 @@ fn simulate(engine: &Engine, delta: f64) -> (bool, bool) {
                 SceneEdits::Poses
             } else { SceneEdits::Motion }
         } else if scene.sleep_changed { SceneEdits::Sleep } else { SceneEdits::None };
+        scene.placed.clear();
+        if edits == SceneEdits::Motion && humanoid::walk::placed_scene() {
+            // A part a script moved still holds the place it left: a walker whose region reaches either place stays off its frame
+            // path this frame (a touch there ends, and a gather would still see it there).
+            for &id in &scene.reframed {
+                if humanoid::walk::rider_body(&state, id) { continue; }
+                let shapes = &scene.bodies.shapes[scene.bodies.meta[id].shapes.clone()];
+                if let Some(bounds) = shapes.iter().map(broad::Bounds::of_collider).reduce(broad::Bounds::join) { scene.placed.push(bounds); }
+            }
+        }
         scene.edits(engine, &mut state, &setup);
         scene.update_poses(engine, &mut state, &setup);
+        if !scene.placed.is_empty() {
+            // and the place it went to (a body that moves on from there is an obstacle as any moving body is)
+            for &id in &scene.reframed {
+                if !scene.bodies.live(id) || humanoid::walk::rider_body(&state, id) { continue; }
+                let shapes = &scene.bodies.shapes[scene.bodies.meta[id].shapes.clone()];
+                if let Some(bounds) = shapes.iter().map(broad::Bounds::of_collider).reduce(broad::Bounds::join) { scene.placed.push(bounds); }
+            }
+        }
         scene.resolve_endpoints(engine, &mut state);
         if schedule.count > 0 {
             if !scene.conveyors.items.is_empty() { scene.keep_conveyor_motion(engine, &mut state, &setup); }

@@ -64,6 +64,7 @@ impl Bounds {
     fn finite(self) -> bool { self.lo.is_finite() && self.hi.is_finite() }
     fn area(self) -> f32 { let d = self.hi - self.lo; d.x * d.y + d.x * d.z + d.y * d.z }
     pub fn join(self, other: Self) -> Self { Self { lo: self.lo.min(other.lo), hi: self.hi.max(other.hi) } }
+    pub fn meets(self, b: Self) -> bool { self.overlaps(b) }
     fn overlaps(self, b: Self) -> bool { self.lo.cmple(b.hi).all() && b.lo.cmple(self.hi).all() }
     fn shares_contact_cell(self, other: Self) -> bool {
         // Studio 0.749 retains one old support start when the expanded bounds touch
@@ -77,6 +78,8 @@ impl Bounds {
         (((self.lo - pad) * 0.125).ceil() - Vec3::ONE, ((self.hi + pad) * 0.125).floor())
     }
     fn contains(self, b: Self) -> bool { self.lo.cmple(b.lo).all() && self.hi.cmpge(b.hi).all() }
+
+    pub fn of_collider(shape: &Collider) -> Self { Self::of(shape) }
 
     fn of(shape: &Collider) -> Self {
         Self::at(shape.pose, shape.centre, shape.half)

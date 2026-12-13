@@ -731,7 +731,7 @@ pub(in crate::world::physics) fn advance(scene: &mut Physics, state: &State, fra
     }
     if !step.predict::<false>(&mut batch.results, rigs, batch.packed, &mut []) { return false; }
     for runner in &batch.results {
-        if !runner.clear(&scene.broad) || listening && runner.touches(b) { return false; }
+        if !runner.clear(&scene.broad) || listening && runner.touches(b) || scene.placed.iter().any(|&p| runner.region.meets(p)) { return false; }
         batch.regions.push((runner.region, runner.filter));
     }
     if mixed {
@@ -782,6 +782,17 @@ pub(in crate::world::physics) fn advance(scene: &mut Physics, state: &State, fra
 pub(in crate::world::physics) fn sleep_scene() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_WALK_SLEEP, &ON, |v| v != Some("0"))
+}
+
+/// Whether the walkers' frame paths take frames after a script placed parts that are no rig's (`R_ENGINE_WALK_PLACED=0`: the
+/// ordinary solver takes every walker then).
+pub(in crate::world::physics) fn placed_scene() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    crate::env_track::cached(crate::env_track::Key::R_ENGINE_WALK_PLACED, &ON, |v| v != Some("0"))
+}
+
+pub(in crate::world::physics) fn rider_body(state: &State, id: BodyId) -> bool {
+    state.humanoids.control.as_ref().is_some_and(|handle| handle.borrow().activity.only_rider(id).is_some())
 }
 
 pub(in crate::world::physics) fn posed_rigs(state: &State, placed: &[BodyId]) -> bool {
