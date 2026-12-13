@@ -13,22 +13,22 @@ r15 start kept 1
 r15 start kept #7 HumanoidDescription HeightScale=1 WidthScale=1 DepthScale=1 HeadScale=1 BodyTypeScale=0.300000012 ProportionScale=1 HeadColor=0 0 0 TorsoColor=0 0 0 LeftArmColor=0 0 0 RightArmColor=0 0 0 LeftLegColor=0 0 0 RightLegColor=0 0 0
 r15 start applied #8 HumanoidDescription HumanoidDescription in nil HeightScale=1 WidthScale=1 DepthScale=1 HeadScale=1 BodyTypeScale=0.300000012 ProportionScale=1 HeadColor=0 0 0 TorsoColor=0 0 0 LeftArmColor=0 0 0 RightArmColor=0 0 0 LeftLegColor=0 0 0 RightLegColor=0 0 0
 r15 start colors #9 Body Colors 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0
-r15 start part HumanoidRootPart 2 2 1 0.639215708 0.635294139 0.647058845 RootRigAttachment=0 -1 0
-r15 start part LeftHand 0.984266639 0.31576556 1.02826667 0 0 0
-r15 start part RightHand 0.984266639 0.31576556 1.02826667 0 0 0
-r15 start part LeftLowerArm 1.00106668 1.11751246 1.0018667 0 0 0
-r15 start part RightLowerArm 1.00106668 1.11751246 1.0018667 0 0 0
-r15 start part LeftUpperArm 1.00106668 1.24159837 1.0018667 0 0 0
-r15 start part RightUpperArm 1.00106668 1.24159837 1.0018667 0 0 0
-r15 start part LeftFoot 1.00887406 0.311993837 1.00106668 0 0 0
-r15 start part LeftLowerLeg 0.992843509 1.30066442 0.972800016 0 0 0
-r15 start part UpperTorso 1.94320774 1.69803166 1.00399995 0 0 0 NeckRigAttachment=-5.79121036e-08 0.849033773 1.19686121e-07
-r15 start part LeftUpperLeg 0.992843509 1.36293197 0.972701669 0 0 0
-r15 start part RightFoot 1.00887406 0.311993837 1.00106668 0 0 0
-r15 start part RightLowerLeg 0.992843509 1.30066442 0.972800016 0 0 0
-r15 start part LowerTorso 1.99141216 0.400653392 1.00399995 0 0 0 RootRigAttachment=-1.18697415e-07 -0.200248495 -0 RightHipRigAttachment=0.497852921 -0.200248495 -1.91973395e-05
-r15 start part RightUpperLeg 0.992843509 1.36293197 0.972701669 0 0 0 RightHipRigAttachment=-0 0.471393555 -6.49150097e-05
 r15 start part Head 1.15897763 1.18201256 1.16063833 0 0 0 HatAttachment=0 0.589560032 0 NeckRigAttachment=0 -0.575803638 0
+r15 start part HumanoidRootPart 2 2 1 0.639215708 0.635294139 0.647058845 RootRigAttachment=0 -1 0
+r15 start part LeftFoot 1.00887406 0.311993837 1.00106668 0 0 0
+r15 start part LeftHand 0.984266639 0.31576556 1.02826667 0 0 0
+r15 start part LeftLowerArm 1.00106668 1.11751246 1.0018667 0 0 0
+r15 start part LeftLowerLeg 0.992843509 1.30066442 0.972800016 0 0 0
+r15 start part LeftUpperArm 1.00106668 1.24159837 1.0018667 0 0 0
+r15 start part LeftUpperLeg 0.992843509 1.36293197 0.972701669 0 0 0
+r15 start part LowerTorso 1.99141216 0.400653392 1.00399995 0 0 0 RootRigAttachment=-1.18697415e-07 -0.200248495 -0 RightHipRigAttachment=0.497852921 -0.200248495 -1.91973395e-05
+r15 start part RightFoot 1.00887406 0.311993837 1.00106668 0 0 0
+r15 start part RightHand 0.984266639 0.31576556 1.02826667 0 0 0
+r15 start part RightLowerArm 1.00106668 1.11751246 1.0018667 0 0 0
+r15 start part RightLowerLeg 0.992843509 1.30066442 0.972800016 0 0 0
+r15 start part RightUpperArm 1.00106668 1.24159837 1.0018667 0 0 0
+r15 start part RightUpperLeg 0.992843509 1.36293197 0.972701669 0 0 0 RightHipRigAttachment=-0 0.471393555 -6.49150097e-05
+r15 start part UpperTorso 1.94320774 1.69803166 1.00399995 0 0 0 NeckRigAttachment=-5.79121036e-08 0.849033773 1.19686121e-07
 r15 start same false
 r15 unplaced ApplyDescription error Humanoid::ApplyDescription() DataModel was not available frames 0
 r15 unplaced changes 
@@ -39,22 +39,22 @@ r15 unplaced kept 1
 r15 unplaced kept #7 HumanoidDescription HeightScale=1 WidthScale=1 DepthScale=1 HeadScale=1 BodyTypeScale=0.300000012 ProportionScale=1 HeadColor=0 0 0 TorsoColor=0 0 0 LeftArmColor=0 0 0 RightArmColor=0 0 0 LeftLegColor=0 0 0 RightLegColor=0 0 0
 r15 unplaced applied #10 HumanoidDescription HumanoidDescription in nil HeightScale=1 WidthScale=1 DepthScale=1 HeadScale=1 BodyTypeScale=0.300000012 ProportionScale=1 HeadColor=0 0 0 TorsoColor=0 0 0 LeftArmColor=0 0 0 RightArmColor=0 0 0 LeftLegColor=0 0 0 RightLegColor=0 0 0
 r15 unplaced colors #9 Body Colors 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0
-r15 unplaced part HumanoidRootPart 2 2 1 0.639215708 0.635294139 0.647058845 RootRigAttachment=0 -1 0
-r15 unplaced part LeftHand 0.984266639 0.31576556 1.02826667 0 0 0
-r15 unplaced part RightHand 0.984266639 0.31576556 1.02826667 0 0 0
-r15 unplaced part LeftLowerArm 1.00106668 1.11751246 1.0018667 0 0 0
-r15 unplaced part RightLowerArm 1.00106668 1.11751246 1.0018667 0 0 0
-r15 unplaced part LeftUpperArm 1.00106668 1.24159837 1.0018667 0 0 0
-r15 unplaced part RightUpperArm 1.00106668 1.24159837 1.0018667 0 0 0
-r15 unplaced part LeftFoot 1.00887406 0.311993837 1.00106668 0 0 0
-r15 unplaced part LeftLowerLeg 0.992843509 1.30066442 0.972800016 0 0 0
-r15 unplaced part UpperTorso 1.94320774 1.69803166 1.00399995 0 0 0 NeckRigAttachment=-5.79121036e-08 0.849033773 1.19686121e-07
-r15 unplaced part LeftUpperLeg 0.992843509 1.36293197 0.972701669 0 0 0
-r15 unplaced part RightFoot 1.00887406 0.311993837 1.00106668 0 0 0
-r15 unplaced part RightLowerLeg 0.992843509 1.30066442 0.972800016 0 0 0
-r15 unplaced part LowerTorso 1.99141216 0.400653392 1.00399995 0 0 0 RootRigAttachment=-1.18697415e-07 -0.200248495 -0 RightHipRigAttachment=0.497852921 -0.200248495 -1.91973395e-05
-r15 unplaced part RightUpperLeg 0.992843509 1.36293197 0.972701669 0 0 0 RightHipRigAttachment=-0 0.471393555 -6.49150097e-05
 r15 unplaced part Head 1.15897763 1.18201256 1.16063833 0 0 0 HatAttachment=0 0.589560032 0 NeckRigAttachment=0 -0.575803638 0
+r15 unplaced part HumanoidRootPart 2 2 1 0.639215708 0.635294139 0.647058845 RootRigAttachment=0 -1 0
+r15 unplaced part LeftFoot 1.00887406 0.311993837 1.00106668 0 0 0
+r15 unplaced part LeftHand 0.984266639 0.31576556 1.02826667 0 0 0
+r15 unplaced part LeftLowerArm 1.00106668 1.11751246 1.0018667 0 0 0
+r15 unplaced part LeftLowerLeg 0.992843509 1.30066442 0.972800016 0 0 0
+r15 unplaced part LeftUpperArm 1.00106668 1.24159837 1.0018667 0 0 0
+r15 unplaced part LeftUpperLeg 0.992843509 1.36293197 0.972701669 0 0 0
+r15 unplaced part LowerTorso 1.99141216 0.400653392 1.00399995 0 0 0 RootRigAttachment=-1.18697415e-07 -0.200248495 -0 RightHipRigAttachment=0.497852921 -0.200248495 -1.91973395e-05
+r15 unplaced part RightFoot 1.00887406 0.311993837 1.00106668 0 0 0
+r15 unplaced part RightHand 0.984266639 0.31576556 1.02826667 0 0 0
+r15 unplaced part RightLowerArm 1.00106668 1.11751246 1.0018667 0 0 0
+r15 unplaced part RightLowerLeg 0.992843509 1.30066442 0.972800016 0 0 0
+r15 unplaced part RightUpperArm 1.00106668 1.24159837 1.0018667 0 0 0
+r15 unplaced part RightUpperLeg 0.992843509 1.36293197 0.972701669 0 0 0 RightHipRigAttachment=-0 0.471393555 -6.49150097e-05
+r15 unplaced part UpperTorso 1.94320774 1.69803166 1.00399995 0 0 0 NeckRigAttachment=-5.79121036e-08 0.849033773 1.19686121e-07
 r15 placed ApplyDescription ok  frames 0
 r15 placed changes -HumanoidDescription:HumanoidDescription +HumanoidDescription:HumanoidDescription +BodyPartDescription:BodyPartDescription +BodyPartDescription:BodyPartDescription +BodyPartDescription:BodyPartDescription +BodyPartDescription:BodyPartDescription +BodyPartDescription:BodyPartDescription +BodyPartDescription:BodyPartDescription
 r15 placed given in nil
@@ -64,22 +64,22 @@ r15 placed kept 1
 r15 placed kept #11 HumanoidDescription HeightScale=1.20000005 WidthScale=0.800000012 DepthScale=0.899999976 HeadScale=1.10000002 BodyTypeScale=0.5 ProportionScale=0.25 HeadColor=1 0 0 TorsoColor=0.0392156877 0.784313738 0.117647059 LeftArmColor=0 0 1 RightArmColor=1 1 0 LeftLegColor=0 1 1 RightLegColor=1 0 1
 r15 placed applied #12 HumanoidDescription HumanoidDescription in nil HeightScale=1.20000005 WidthScale=0.800000012 DepthScale=0.899999976 HeadScale=1.10000002 BodyTypeScale=0.5 ProportionScale=0.25 HeadColor=1 0 0 TorsoColor=0.0392156877 0.784313738 0.117647059 LeftArmColor=0 0 1 RightArmColor=1 1 0 LeftLegColor=0 1 1 RightLegColor=1 0 1
 r15 placed colors #9 Body Colors 1 0 0 / 0.0392156877 0.784313738 0.117647059 / 0 0 1 / 1 1 0 / 0 1 1 / 1 0 1
-r15 placed part HumanoidRootPart 1.60000002 2.4000001 0.899999976 0.639215708 0.635294139 0.647058845 RootRigAttachment=0 -1.20000005 0
-r15 placed part LeftHand 0.814555585 0.391450912 0.988562465 0 0 1
-r15 placed part RightHand 0.814555585 0.391450912 0.988562465 1 1 0
-r15 placed part LeftLowerArm 0.839055538 1.45697284 0.945249915 0 0 1
-r15 placed part RightLowerArm 0.839055538 1.45697284 0.945249915 1 1 0
-r15 placed part LeftUpperArm 0.839055538 1.61875153 0.945249915 0 0 1
-r15 placed part RightUpperArm 0.839055538 1.61875153 0.945249915 1 1 0
-r15 placed part LeftFoot 0.82665807 0.402041286 0.94393748 0 1 1
-r15 placed part LeftLowerLeg 0.804514527 1.75717103 0.897562504 0 1 1
-r15 placed part UpperTorso 1.60086918 2.19149613 0.948749959 0.0392156877 0.784313738 0.117647059 NeckRigAttachment=-4.77096194e-08 1.09577131 1.13099809e-07
-r15 placed part LeftUpperLeg 0.804514527 1.81010616 0.897471786 0 1 1
-r15 placed part RightFoot 0.82665807 0.402041286 0.94393748 1 0 1
-r15 placed part RightLowerLeg 0.804514527 1.75717103 0.897562504 1 0 1
-r15 placed part LowerTorso 1.61693752 0.536031187 0.948749959 0.0392156877 0.784313738 0.117647059 RootRigAttachment=-9.63769864e-08 -0.267910987 -0 RightHipRigAttachment=0.40423426 -0.267910987 -1.81409123e-05
-r15 placed part RightUpperLeg 0.804514527 1.81010616 0.897471786 1 0 1 RightHipRigAttachment=-0 0.626056492 -5.98943989e-05
 r15 placed part Head 1.27013767 1.28486431 1.27195764 1 0 0 HatAttachment=0 0.640860021 0 NeckRigAttachment=0 -0.625906646 0
+r15 placed part HumanoidRootPart 1.60000002 2.4000001 0.899999976 0.639215708 0.635294139 0.647058845 RootRigAttachment=0 -1.20000005 0
+r15 placed part LeftFoot 0.82665807 0.402041286 0.94393748 0 1 1
+r15 placed part LeftHand 0.814555585 0.391450912 0.988562465 0 0 1
+r15 placed part LeftLowerArm 0.839055538 1.45697284 0.945249915 0 0 1
+r15 placed part LeftLowerLeg 0.804514527 1.75717103 0.897562504 0 1 1
+r15 placed part LeftUpperArm 0.839055538 1.61875153 0.945249915 0 0 1
+r15 placed part LeftUpperLeg 0.804514527 1.81010616 0.897471786 0 1 1
+r15 placed part LowerTorso 1.61693752 0.536031187 0.948749959 0.0392156877 0.784313738 0.117647059 RootRigAttachment=-9.63769864e-08 -0.267910987 -0 RightHipRigAttachment=0.40423426 -0.267910987 -1.81409123e-05
+r15 placed part RightFoot 0.82665807 0.402041286 0.94393748 1 0 1
+r15 placed part RightHand 0.814555585 0.391450912 0.988562465 1 1 0
+r15 placed part RightLowerArm 0.839055538 1.45697284 0.945249915 1 1 0
+r15 placed part RightLowerLeg 0.804514527 1.75717103 0.897562504 1 0 1
+r15 placed part RightUpperArm 0.839055538 1.61875153 0.945249915 1 1 0
+r15 placed part RightUpperLeg 0.804514527 1.81010616 0.897471786 1 0 1 RightHipRigAttachment=-0 0.626056492 -5.98943989e-05
+r15 placed part UpperTorso 1.60086918 2.19149613 0.948749959 0.0392156877 0.784313738 0.117647059 NeckRigAttachment=-4.77096194e-08 1.09577131 1.13099809e-07
 r15 placed applied is given false
 r15 copy written kept 1.20000005
 r15 default ApplyDescription ok  frames 0
@@ -91,22 +91,22 @@ r15 default kept 1
 r15 default kept #13 HumanoidDescription HeightScale=1 WidthScale=1 DepthScale=1 HeadScale=1 BodyTypeScale=0.300000012 ProportionScale=1 HeadColor=0 0 0 TorsoColor=0 0 0 LeftArmColor=0 0 0 RightArmColor=0 0 0 LeftLegColor=0 0 0 RightLegColor=0 0 0
 r15 default applied #14 HumanoidDescription HumanoidDescription in nil HeightScale=1 WidthScale=1 DepthScale=1 HeadScale=1 BodyTypeScale=0.300000012 ProportionScale=1 HeadColor=0 0 0 TorsoColor=0 0 0 LeftArmColor=0 0 0 RightArmColor=0 0 0 LeftLegColor=0 0 0 RightLegColor=0 0 0
 r15 default colors #9 Body Colors 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0
-r15 default part HumanoidRootPart 2 2 1 0.639215708 0.635294139 0.647058845 RootRigAttachment=0 -1 0
-r15 default part LeftHand 0.984266639 0.31576556 1.02826667 0 0 0
-r15 default part RightHand 0.984266639 0.31576556 1.02826667 0 0 0
-r15 default part LeftLowerArm 1.00106668 1.11751246 1.0018667 0 0 0
-r15 default part RightLowerArm 1.00106668 1.11751246 1.0018667 0 0 0
-r15 default part LeftUpperArm 1.00106668 1.24159837 1.0018667 0 0 0
-r15 default part RightUpperArm 1.00106668 1.24159837 1.0018667 0 0 0
-r15 default part LeftFoot 1.00887406 0.311993837 1.00106668 0 0 0
-r15 default part LeftLowerLeg 0.992843509 1.30066442 0.972800016 0 0 0
-r15 default part UpperTorso 1.94320774 1.69803166 1.00399995 0 0 0 NeckRigAttachment=-5.79121036e-08 0.849033773 1.19686121e-07
-r15 default part LeftUpperLeg 0.992843509 1.36293197 0.972701669 0 0 0
-r15 default part RightFoot 1.00887406 0.311993837 1.00106668 0 0 0
-r15 default part RightLowerLeg 0.992843509 1.30066442 0.972800016 0 0 0
-r15 default part LowerTorso 1.99141216 0.400653392 1.00399995 0 0 0 RootRigAttachment=-1.18697415e-07 -0.200248495 -0 RightHipRigAttachment=0.497852921 -0.200248495 -1.91973395e-05
-r15 default part RightUpperLeg 0.992843509 1.36293197 0.972701669 0 0 0 RightHipRigAttachment=-0 0.471393555 -6.49150097e-05
 r15 default part Head 1.15897763 1.18201256 1.16063833 0 0 0 HatAttachment=0 0.589560032 0 NeckRigAttachment=0 -0.575803638 0
+r15 default part HumanoidRootPart 2 2 1 0.639215708 0.635294139 0.647058845 RootRigAttachment=0 -1 0
+r15 default part LeftFoot 1.00887406 0.311993837 1.00106668 0 0 0
+r15 default part LeftHand 0.984266639 0.31576556 1.02826667 0 0 0
+r15 default part LeftLowerArm 1.00106668 1.11751246 1.0018667 0 0 0
+r15 default part LeftLowerLeg 0.992843509 1.30066442 0.972800016 0 0 0
+r15 default part LeftUpperArm 1.00106668 1.24159837 1.0018667 0 0 0
+r15 default part LeftUpperLeg 0.992843509 1.36293197 0.972701669 0 0 0
+r15 default part LowerTorso 1.99141216 0.400653392 1.00399995 0 0 0 RootRigAttachment=-1.18697415e-07 -0.200248495 -0 RightHipRigAttachment=0.497852921 -0.200248495 -1.91973395e-05
+r15 default part RightFoot 1.00887406 0.311993837 1.00106668 0 0 0
+r15 default part RightHand 0.984266639 0.31576556 1.02826667 0 0 0
+r15 default part RightLowerArm 1.00106668 1.11751246 1.0018667 0 0 0
+r15 default part RightLowerLeg 0.992843509 1.30066442 0.972800016 0 0 0
+r15 default part RightUpperArm 1.00106668 1.24159837 1.0018667 0 0 0
+r15 default part RightUpperLeg 0.992843509 1.36293197 0.972701669 0 0 0 RightHipRigAttachment=-0 0.471393555 -6.49150097e-05
+r15 default part UpperTorso 1.94320774 1.69803166 1.00399995 0 0 0 NeckRigAttachment=-5.79121036e-08 0.849033773 1.19686121e-07
 r15 async ApplyDescriptionAsync ok  frames 0
 r15 async changes -HumanoidDescription:HumanoidDescription +HumanoidDescription:HumanoidDescription +BodyPartDescription:BodyPartDescription
 r15 async given in nil
@@ -116,22 +116,22 @@ r15 async kept 1
 r15 async kept #15 HumanoidDescription HeightScale=0.899999976 WidthScale=1 DepthScale=1 HeadScale=1.25 BodyTypeScale=0.300000012 ProportionScale=1 HeadColor=0.5 0.25 0.75 TorsoColor=0 0 0 LeftArmColor=0 0 0 RightArmColor=0 0 0 LeftLegColor=0 0 0 RightLegColor=0 0 0
 r15 async applied #16 HumanoidDescription HumanoidDescription in nil HeightScale=0.899999976 WidthScale=1 DepthScale=1 HeadScale=1.25 BodyTypeScale=0.300000012 ProportionScale=1 HeadColor=0.5 0.25 0.75 TorsoColor=0 0 0 LeftArmColor=0 0 0 RightArmColor=0 0 0 LeftLegColor=0 0 0 RightLegColor=0 0 0
 r15 async colors #9 Body Colors 0.5 0.25 0.75 / 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0
-r15 async part HumanoidRootPart 2 1.79999995 1 0.639215708 0.635294139 0.647058845 RootRigAttachment=0 -0.899999976 0
-r15 async part LeftHand 0.984266639 0.284188986 1.02826667 0 0 0
-r15 async part RightHand 0.984266639 0.284188986 1.02826667 0 0 0
-r15 async part LeftLowerArm 1.00106668 1.00576115 1.0018667 0 0 0
-r15 async part RightLowerArm 1.00106668 1.00576115 1.0018667 0 0 0
-r15 async part LeftUpperArm 1.00106668 1.11743855 1.0018667 0 0 0
-r15 async part RightUpperArm 1.00106668 1.11743855 1.0018667 0 0 0
-r15 async part LeftFoot 1.00887406 0.280794442 1.00106668 0 0 0
-r15 async part LeftLowerLeg 0.992843509 1.17059791 0.972800016 0 0 0
-r15 async part UpperTorso 1.94320774 1.5282284 1.00399995 0 0 0 NeckRigAttachment=-5.79121036e-08 0.764130354 1.19686121e-07
-r15 async part LeftUpperLeg 0.992843509 1.22663879 0.972701669 0 0 0
-r15 async part RightFoot 1.00887406 0.280794442 1.00106668 0 0 0
-r15 async part RightLowerLeg 0.992843509 1.17059791 0.972800016 0 0 0
-r15 async part LowerTorso 1.99141216 0.360588044 1.00399995 0 0 0 RootRigAttachment=-1.18697415e-07 -0.180223644 -0 RightHipRigAttachment=0.497852921 -0.180223644 -1.91973395e-05
-r15 async part RightUpperLeg 0.992843509 1.22663879 0.972701669 0 0 0 RightHipRigAttachment=-0 0.424254179 -6.49150097e-05
 r15 async part Head 1.448722 1.4775157 1.45079792 0.498039216 0.247058824 0.749019623 HatAttachment=0 0.73695004 0 NeckRigAttachment=0 -0.719754577 0
+r15 async part HumanoidRootPart 2 1.79999995 1 0.639215708 0.635294139 0.647058845 RootRigAttachment=0 -0.899999976 0
+r15 async part LeftFoot 1.00887406 0.280794442 1.00106668 0 0 0
+r15 async part LeftHand 0.984266639 0.284188986 1.02826667 0 0 0
+r15 async part LeftLowerArm 1.00106668 1.00576115 1.0018667 0 0 0
+r15 async part LeftLowerLeg 0.992843509 1.17059791 0.972800016 0 0 0
+r15 async part LeftUpperArm 1.00106668 1.11743855 1.0018667 0 0 0
+r15 async part LeftUpperLeg 0.992843509 1.22663879 0.972701669 0 0 0
+r15 async part LowerTorso 1.99141216 0.360588044 1.00399995 0 0 0 RootRigAttachment=-1.18697415e-07 -0.180223644 -0 RightHipRigAttachment=0.497852921 -0.180223644 -1.91973395e-05
+r15 async part RightFoot 1.00887406 0.280794442 1.00106668 0 0 0
+r15 async part RightHand 0.984266639 0.284188986 1.02826667 0 0 0
+r15 async part RightLowerArm 1.00106668 1.00576115 1.0018667 0 0 0
+r15 async part RightLowerLeg 0.992843509 1.17059791 0.972800016 0 0 0
+r15 async part RightUpperArm 1.00106668 1.11743855 1.0018667 0 0 0
+r15 async part RightUpperLeg 0.992843509 1.22663879 0.972701669 0 0 0 RightHipRigAttachment=-0 0.424254179 -6.49150097e-05
+r15 async part UpperTorso 1.94320774 1.5282284 1.00399995 0 0 0 NeckRigAttachment=-5.79121036e-08 0.764130354 1.19686121e-07
 r15 reset ApplyDescriptionReset ok  frames 0
 r15 reset changes -MeshPart:Head -Attachment:FaceCenterAttachment -Vector3Value:OriginalPosition -Attachment:FaceFrontAttachment -Vector3Value:OriginalPosition -Attachment:HairAttachment -Vector3Value:OriginalPosition -Attachment:HatAttachment -Vector3Value:OriginalPosition -Attachment:NeckRigAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -WrapTarget:Head -FaceControls:FaceControls -NoCollisionConstraint:HumanoidRootPartNoCollision -NoCollisionConstraint:LeftUpperArmNoCollision -NoCollisionConstraint:RightUpperArmNoCollision -AnimationConstraint:Neck -BallSocketConstraint:NeckBallSocket +MeshPart:Head +Attachment:FaceCenterAttachment +Vector3Value:OriginalPosition +Attachment:FaceFrontAttachment +Vector3Value:OriginalPosition +Attachment:HairAttachment +Vector3Value:OriginalPosition +Attachment:HatAttachment +Vector3Value:OriginalPosition +Attachment:NeckRigAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +WrapTarget:Head +FaceControls:FaceControls +NoCollisionConstraint:HumanoidRootPartNoCollision +NoCollisionConstraint:LeftUpperArmNoCollision +NoCollisionConstraint:RightUpperArmNoCollision +AnimationConstraint:Neck +BallSocketConstraint:NeckBallSocket -MeshPart:LowerTorso -WrapTarget:LowerTorso -Attachment:RootRigAttachment -Vector3Value:OriginalPosition -Attachment:WaistRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftHipRigAttachment -Vector3Value:OriginalPosition -Attachment:RightHipRigAttachment -Vector3Value:OriginalPosition -Attachment:WaistBackAttachment -Vector3Value:OriginalPosition -Attachment:WaistCenterAttachment -Vector3Value:OriginalPosition -Attachment:WaistFrontAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -NoCollisionConstraint:LeftUpperArmNoCollision -NoCollisionConstraint:RightUpperArmNoCollision -NoCollisionConstraint:LeftLowerLegNoCollision -NoCollisionConstraint:RightLowerLegNoCollision -AnimationConstraint:Root +MeshPart:LowerTorso +WrapTarget:LowerTorso +Attachment:RootRigAttachment +Vector3Value:OriginalPosition +Attachment:WaistRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftHipRigAttachment +Vector3Value:OriginalPosition +Attachment:RightHipRigAttachment +Vector3Value:OriginalPosition +Attachment:WaistBackAttachment +Vector3Value:OriginalPosition +Attachment:WaistCenterAttachment +Vector3Value:OriginalPosition +Attachment:WaistFrontAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +NoCollisionConstraint:LeftUpperArmNoCollision +NoCollisionConstraint:RightUpperArmNoCollision +NoCollisionConstraint:LeftLowerLegNoCollision +NoCollisionConstraint:RightLowerLegNoCollision +AnimationConstraint:Root -MeshPart:UpperTorso -WrapTarget:UpperTorso -Attachment:WaistRigAttachment -Vector3Value:OriginalPosition -Attachment:NeckRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftShoulderRigAttachment -Vector3Value:OriginalPosition -Attachment:JointRotation -Vector3Value:OriginalPosition -Attachment:RightShoulderRigAttachment -Vector3Value:OriginalPosition -Attachment:JointRotation -Vector3Value:OriginalPosition -Attachment:BodyFrontAttachment -Vector3Value:OriginalPosition -Attachment:BodyBackAttachment -Vector3Value:OriginalPosition -Attachment:LeftCollarAttachment -Vector3Value:OriginalPosition -Attachment:NeckAttachment -Vector3Value:OriginalPosition -Attachment:RightCollarAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -NoCollisionConstraint:HumanoidRootPartNoCollision -NoCollisionConstraint:RightUpperLegNoCollision -NoCollisionConstraint:LeftUpperLegNoCollision -NoCollisionConstraint:LeftLowerLegNoCollision -NoCollisionConstraint:RightLowerLegNoCollision -NoCollisionConstraint:LeftLowerArmNoCollision -NoCollisionConstraint:RightLowerArmNoCollision -AnimationConstraint:Waist -BallSocketConstraint:WaistBallSocket +MeshPart:UpperTorso +WrapTarget:UpperTorso +Attachment:WaistRigAttachment +Vector3Value:OriginalPosition +Attachment:NeckRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftShoulderRigAttachment +Vector3Value:OriginalPosition +Attachment:JointRotation +Attachment:RightShoulderRigAttachment +Vector3Value:OriginalPosition +Attachment:JointRotation +Attachment:BodyFrontAttachment +Vector3Value:OriginalPosition +Attachment:BodyBackAttachment +Vector3Value:OriginalPosition +Attachment:LeftCollarAttachment +Vector3Value:OriginalPosition +Attachment:NeckAttachment +Vector3Value:OriginalPosition +Attachment:RightCollarAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +NoCollisionConstraint:HumanoidRootPartNoCollision +NoCollisionConstraint:RightUpperLegNoCollision +NoCollisionConstraint:LeftUpperLegNoCollision +NoCollisionConstraint:LeftLowerLegNoCollision +NoCollisionConstraint:RightLowerLegNoCollision +NoCollisionConstraint:LeftLowerArmNoCollision +NoCollisionConstraint:RightLowerArmNoCollision +AnimationConstraint:Waist +BallSocketConstraint:WaistBallSocket -MeshPart:LeftUpperArm -WrapTarget:LeftUpperArm -Attachment:LeftShoulderRigAttachment -Vector3Value:OriginalPosition -Attachment:JointRotation -Vector3Value:OriginalPosition -Attachment:LeftElbowRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftShoulderAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -NoCollisionConstraint:LeftHandNoCollision -AnimationConstraint:LeftShoulder -BallSocketConstraint:LeftShoulderBallSocket +MeshPart:LeftUpperArm +WrapTarget:LeftUpperArm +Attachment:LeftShoulderRigAttachment +Vector3Value:OriginalPosition +Attachment:JointRotation +Attachment:LeftElbowRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftShoulderAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +NoCollisionConstraint:LeftHandNoCollision +AnimationConstraint:LeftShoulder +BallSocketConstraint:LeftShoulderBallSocket -MeshPart:LeftLowerArm -WrapTarget:LeftLowerArm -Attachment:LeftElbowRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftWristRigAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:LeftElbow -BallSocketConstraint:LeftElbowBallSocket +MeshPart:LeftLowerArm +WrapTarget:LeftLowerArm +Attachment:LeftElbowRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftWristRigAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:LeftElbow +BallSocketConstraint:LeftElbowBallSocket -MeshPart:LeftHand -WrapTarget:LeftHand -Attachment:LeftWristRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftGripAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:LeftWrist -BallSocketConstraint:LeftWristBallSocket +MeshPart:LeftHand +WrapTarget:LeftHand +Attachment:LeftWristRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftGripAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:LeftWrist +BallSocketConstraint:LeftWristBallSocket -MeshPart:RightUpperArm -WrapTarget:RightUpperArm -Attachment:RightShoulderRigAttachment -Vector3Value:OriginalPosition -Attachment:JointRotation -Vector3Value:OriginalPosition -Attachment:RightElbowRigAttachment -Vector3Value:OriginalPosition -Attachment:RightShoulderAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -NoCollisionConstraint:RightHandNoCollision -AnimationConstraint:RightShoulder -BallSocketConstraint:RightShoulderBallSocket +MeshPart:RightUpperArm +WrapTarget:RightUpperArm +Attachment:RightShoulderRigAttachment +Vector3Value:OriginalPosition +Attachment:JointRotation +Attachment:RightElbowRigAttachment +Vector3Value:OriginalPosition +Attachment:RightShoulderAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +NoCollisionConstraint:RightHandNoCollision +AnimationConstraint:RightShoulder +BallSocketConstraint:RightShoulderBallSocket -MeshPart:RightLowerArm -WrapTarget:RightLowerArm -Attachment:RightElbowRigAttachment -Vector3Value:OriginalPosition -Attachment:RightWristRigAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:RightElbow -BallSocketConstraint:RightElbowBallSocket +MeshPart:RightLowerArm +WrapTarget:RightLowerArm +Attachment:RightElbowRigAttachment +Vector3Value:OriginalPosition +Attachment:RightWristRigAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:RightElbow +BallSocketConstraint:RightElbowBallSocket -MeshPart:RightHand -WrapTarget:RightHand -Attachment:RightWristRigAttachment -Vector3Value:OriginalPosition -Attachment:RightGripAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:RightWrist -BallSocketConstraint:RightWristBallSocket +MeshPart:RightHand +WrapTarget:RightHand +Attachment:RightWristRigAttachment +Vector3Value:OriginalPosition +Attachment:RightGripAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:RightWrist +BallSocketConstraint:RightWristBallSocket -MeshPart:LeftUpperLeg -WrapTarget:LeftUpperLeg -Attachment:LeftHipRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftKneeRigAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -NoCollisionConstraint:RightUpperLegNoCollision -NoCollisionConstraint:LeftFootNoCollision -AnimationConstraint:LeftHip -BallSocketConstraint:LeftHipBallSocket +MeshPart:LeftUpperLeg +WrapTarget:LeftUpperLeg +Attachment:LeftHipRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftKneeRigAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +NoCollisionConstraint:RightUpperLegNoCollision +NoCollisionConstraint:LeftFootNoCollision +AnimationConstraint:LeftHip +BallSocketConstraint:LeftHipBallSocket -MeshPart:LeftLowerLeg -WrapTarget:LeftLowerLeg -Attachment:LeftKneeRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftAnkleRigAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:LeftKnee -BallSocketConstraint:LeftKneeBallSocket +MeshPart:LeftLowerLeg +WrapTarget:LeftLowerLeg +Attachment:LeftKneeRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftAnkleRigAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:LeftKnee +BallSocketConstraint:LeftKneeBallSocket -MeshPart:LeftFoot -WrapTarget:LeftFoot -Attachment:LeftAnkleRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftFootAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:LeftAnkle -BallSocketConstraint:LeftAnkleBallSocket +MeshPart:LeftFoot +WrapTarget:LeftFoot +Attachment:LeftAnkleRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftFootAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:LeftAnkle +BallSocketConstraint:LeftAnkleBallSocket -MeshPart:RightUpperLeg -WrapTarget:RightUpperLeg -Attachment:RightHipRigAttachment -Vector3Value:OriginalPosition -Attachment:RightKneeRigAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -NoCollisionConstraint:RightFootNoCollision -AnimationConstraint:RightHip -BallSocketConstraint:RightHipBallSocket +MeshPart:RightUpperLeg +WrapTarget:RightUpperLeg +Attachment:RightHipRigAttachment +Vector3Value:OriginalPosition +Attachment:RightKneeRigAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +NoCollisionConstraint:RightFootNoCollision +AnimationConstraint:RightHip +BallSocketConstraint:RightHipBallSocket -MeshPart:RightLowerLeg -WrapTarget:RightLowerLeg -Attachment:RightKneeRigAttachment -Vector3Value:OriginalPosition -Attachment:RightAnkleRigAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:RightKnee -BallSocketConstraint:RightKneeBallSocket +MeshPart:RightLowerLeg +WrapTarget:RightLowerLeg +Attachment:RightKneeRigAttachment +Vector3Value:OriginalPosition +Attachment:RightAnkleRigAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:RightKnee +BallSocketConstraint:RightKneeBallSocket -MeshPart:RightFoot -WrapTarget:RightFoot -Attachment:RightAnkleRigAttachment -Vector3Value:OriginalPosition -Attachment:RightFootAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:RightAnkle -BallSocketConstraint:RightAnkleBallSocket +MeshPart:RightFoot +WrapTarget:RightFoot +Attachment:RightAnkleRigAttachment +Vector3Value:OriginalPosition +Attachment:RightFootAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:RightAnkle +BallSocketConstraint:RightAnkleBallSocket -StringValue:climb -Animation:ClimbAnim +StringValue:climb +Animation:ClimbAnim -StringValue:fall -Animation:FallAnim +StringValue:fall +Animation:FallAnim -StringValue:idle -Animation:Animation1 -NumberValue:Weight -Animation:Animation2 -NumberValue:Weight +StringValue:idle +Animation:Animation1 +NumberValue:Weight +Animation:Animation2 +NumberValue:Weight -StringValue:jump -Animation:JumpAnim +StringValue:jump +Animation:JumpAnim -StringValue:run -Animation:RunAnim +StringValue:run +Animation:RunAnim -StringValue:swim -Animation:Swim +StringValue:swim +Animation:Swim -StringValue:swimidle -Animation:SwimIdle +StringValue:swimidle +Animation:SwimIdle -StringValue:walk -Animation:WalkAnim +StringValue:walk +Animation:WalkAnim -StringValue:mood -Animation:Animation1 +StringValue:mood +Animation:Animation1 +Vector3Value:OriginalPosition +Vector3Value:OriginalPosition +Vector3Value:OriginalPosition +Vector3Value:OriginalPosition -HumanoidDescription:HumanoidDescription -BodyPartDescription:BodyPartDescription +HumanoidDescription:HumanoidDescription
 r15 reset given in nil
@@ -141,22 +141,22 @@ r15 reset kept 1
 r15 reset kept #17 HumanoidDescription HeightScale=1 WidthScale=0.699999988 DepthScale=1 HeadScale=1 BodyTypeScale=0.300000012 ProportionScale=1 HeadColor=0 0 0 TorsoColor=0 0 0 LeftArmColor=0 0 0 RightArmColor=0 0 0 LeftLegColor=0 0 0 RightLegColor=0 0 0
 r15 reset applied #18 HumanoidDescription HumanoidDescription in nil HeightScale=1 WidthScale=0.699999988 DepthScale=1 HeadScale=1 BodyTypeScale=0.300000012 ProportionScale=1 HeadColor=0 0 0 TorsoColor=0 0 0 LeftArmColor=0 0 0 RightArmColor=0 0 0 LeftLegColor=0 0 0 RightLegColor=0 0 0
 r15 reset colors #9 Body Colors 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0
-r15 reset part HumanoidRootPart 1.39999998 2 1 0.639215708 0.635294139 0.647058845 RootRigAttachment=0 -1 0
 r15 reset part Head 1.15897763 1.18201256 1.16063833 0 0 0 HatAttachment=0 0.589560032 0 NeckRigAttachment=0 -0.575803638 0
-r15 reset part LowerTorso 1.39398849 0.400653392 1.00399995 0 0 0 RootRigAttachment=-8.30881888e-08 -0.200248495 -0 RightHipRigAttachment=0.348497033 -0.200248495 -1.91973395e-05
-r15 reset part UpperTorso 1.36024535 1.69803166 1.00399995 0 0 0 NeckRigAttachment=-4.05384704e-08 0.849033773 1.19686121e-07
-r15 reset part LeftUpperArm 0.700746655 1.24159837 1.0018667 0 0 0
-r15 reset part LeftLowerArm 0.700746655 1.11751246 1.0018667 0 0 0
-r15 reset part LeftHand 0.688986659 0.31576556 1.02826667 0 0 0
-r15 reset part RightUpperArm 0.700746655 1.24159837 1.0018667 0 0 0
-r15 reset part RightLowerArm 0.700746655 1.11751246 1.0018667 0 0 0
-r15 reset part RightHand 0.688986659 0.31576556 1.02826667 0 0 0
-r15 reset part LeftUpperLeg 0.694990456 1.36293197 0.972701669 0 0 0
-r15 reset part LeftLowerLeg 0.694990456 1.30066442 0.972800016 0 0 0
+r15 reset part HumanoidRootPart 1.39999998 2 1 0.639215708 0.635294139 0.647058845 RootRigAttachment=0 -1 0
 r15 reset part LeftFoot 0.706211805 0.311993837 1.00106668 0 0 0
-r15 reset part RightUpperLeg 0.694990456 1.36293197 0.972701669 0 0 0 RightHipRigAttachment=-0 0.471393555 -6.49150097e-05
-r15 reset part RightLowerLeg 0.694990456 1.30066442 0.972800016 0 0 0
+r15 reset part LeftHand 0.688986659 0.31576556 1.02826667 0 0 0
+r15 reset part LeftLowerArm 0.700746655 1.11751246 1.0018667 0 0 0
+r15 reset part LeftLowerLeg 0.694990456 1.30066442 0.972800016 0 0 0
+r15 reset part LeftUpperArm 0.700746655 1.24159837 1.0018667 0 0 0
+r15 reset part LeftUpperLeg 0.694990456 1.36293197 0.972701669 0 0 0
+r15 reset part LowerTorso 1.39398849 0.400653392 1.00399995 0 0 0 RootRigAttachment=-8.30881888e-08 -0.200248495 -0 RightHipRigAttachment=0.348497033 -0.200248495 -1.91973395e-05
 r15 reset part RightFoot 0.706211805 0.311993837 1.00106668 0 0 0
+r15 reset part RightHand 0.688986659 0.31576556 1.02826667 0 0 0
+r15 reset part RightLowerArm 0.700746655 1.11751246 1.0018667 0 0 0
+r15 reset part RightLowerLeg 0.694990456 1.30066442 0.972800016 0 0 0
+r15 reset part RightUpperArm 0.700746655 1.24159837 1.0018667 0 0 0
+r15 reset part RightUpperLeg 0.694990456 1.36293197 0.972701669 0 0 0 RightHipRigAttachment=-0 0.471393555 -6.49150097e-05
+r15 reset part UpperTorso 1.36024535 1.69803166 1.00399995 0 0 0 NeckRigAttachment=-4.05384704e-08 0.849033773 1.19686121e-07
 r15 nil error Argument 1 missing or nil
 r15 folder error Argument 1 is invalid: expected 'HumanoidDescription' instance type
 r15 manual ApplyDescription ok  frames 0
@@ -168,64 +168,64 @@ r15 manual kept 1
 r15 manual kept #19 HumanoidDescription HeightScale=1.29999995 WidthScale=1 DepthScale=1 HeadScale=1 BodyTypeScale=0.300000012 ProportionScale=1 HeadColor=0 0 0 TorsoColor=0 0 0 LeftArmColor=0 0 0 RightArmColor=0 0 0 LeftLegColor=0 0 0 RightLegColor=0 0 0
 r15 manual applied #20 HumanoidDescription HumanoidDescription in nil HeightScale=1.29999995 WidthScale=1 DepthScale=1 HeadScale=1 BodyTypeScale=0.300000012 ProportionScale=1 HeadColor=0 0 0 TorsoColor=0 0 0 LeftArmColor=0 0 0 RightArmColor=0 0 0 LeftLegColor=0 0 0 RightLegColor=0 0 0
 r15 manual colors #9 Body Colors 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0
-r15 manual part HumanoidRootPart 1.39999998 2 1 0.639215708 0.635294139 0.647058845 RootRigAttachment=0 -1 0
 r15 manual part Head 1.15897763 1.18201256 1.16063833 0 0 0 HatAttachment=0 0.589560032 0 NeckRigAttachment=0 -0.575803638 0
-r15 manual part LowerTorso 1.39398849 0.400653392 1.00399995 0 0 0 RootRigAttachment=-8.30881888e-08 -0.200248495 -0 RightHipRigAttachment=0.348497033 -0.200248495 -1.91973395e-05
-r15 manual part UpperTorso 1.36024535 1.69803166 1.00399995 0 0 0 NeckRigAttachment=-4.05384704e-08 0.849033773 1.19686121e-07
-r15 manual part LeftUpperArm 0.700746655 1.24159837 1.0018667 0 0 0
-r15 manual part LeftLowerArm 0.700746655 1.11751246 1.0018667 0 0 0
-r15 manual part LeftHand 0.688986659 0.31576556 1.02826667 0 0 0
-r15 manual part RightUpperArm 0.700746655 1.24159837 1.0018667 0 0 0
-r15 manual part RightLowerArm 0.700746655 1.11751246 1.0018667 0 0 0
-r15 manual part RightHand 0.688986659 0.31576556 1.02826667 0 0 0
-r15 manual part LeftUpperLeg 0.694990456 1.36293197 0.972701669 0 0 0
-r15 manual part LeftLowerLeg 0.694990456 1.30066442 0.972800016 0 0 0
+r15 manual part HumanoidRootPart 1.39999998 2 1 0.639215708 0.635294139 0.647058845 RootRigAttachment=0 -1 0
 r15 manual part LeftFoot 0.706211805 0.311993837 1.00106668 0 0 0
-r15 manual part RightUpperLeg 0.694990456 1.36293197 0.972701669 0 0 0 RightHipRigAttachment=-0 0.471393555 -6.49150097e-05
-r15 manual part RightLowerLeg 0.694990456 1.30066442 0.972800016 0 0 0
+r15 manual part LeftHand 0.688986659 0.31576556 1.02826667 0 0 0
+r15 manual part LeftLowerArm 0.700746655 1.11751246 1.0018667 0 0 0
+r15 manual part LeftLowerLeg 0.694990456 1.30066442 0.972800016 0 0 0
+r15 manual part LeftUpperArm 0.700746655 1.24159837 1.0018667 0 0 0
+r15 manual part LeftUpperLeg 0.694990456 1.36293197 0.972701669 0 0 0
+r15 manual part LowerTorso 1.39398849 0.400653392 1.00399995 0 0 0 RootRigAttachment=-8.30881888e-08 -0.200248495 -0 RightHipRigAttachment=0.348497033 -0.200248495 -1.91973395e-05
 r15 manual part RightFoot 0.706211805 0.311993837 1.00106668 0 0 0
+r15 manual part RightHand 0.688986659 0.31576556 1.02826667 0 0 0
+r15 manual part RightLowerArm 0.700746655 1.11751246 1.0018667 0 0 0
+r15 manual part RightLowerLeg 0.694990456 1.30066442 0.972800016 0 0 0
+r15 manual part RightUpperArm 0.700746655 1.24159837 1.0018667 0 0 0
+r15 manual part RightUpperLeg 0.694990456 1.36293197 0.972701669 0 0 0 RightHipRigAttachment=-0 0.471393555 -6.49150097e-05
+r15 manual part UpperTorso 1.36024535 1.69803166 1.00399995 0 0 0 NeckRigAttachment=-4.05384704e-08 0.849033773 1.19686121e-07
 r15 written values BodyTypeScale=#21:0.300000012 BodyProportionScale=#22:1 BodyWidthScale=#23:1 BodyHeightScale=#24:1.1 BodyDepthScale=#25:1 HeadScale=#26:1
 r15 written hip 2.41166544 auto true
 r15 written kept 1
 r15 written kept #27 HumanoidDescription HeightScale=1 WidthScale=1 DepthScale=1 HeadScale=1 BodyTypeScale=0.300000012 ProportionScale=1 HeadColor=0 0 0 TorsoColor=0 0 0 LeftArmColor=0 0 0 RightArmColor=0 0 0 LeftLegColor=0 0 0 RightLegColor=0 0 0
 r15 written applied #28 HumanoidDescription HumanoidDescription in nil HeightScale=1 WidthScale=1 DepthScale=1 HeadScale=1 BodyTypeScale=0.300000012 ProportionScale=1 HeadColor=0 0 0 TorsoColor=0 0 0 LeftArmColor=0 0 0 RightArmColor=0 0 0 LeftLegColor=0 0 0 RightLegColor=0 0 0
 r15 written colors #29 Body Colors 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0
-r15 written part HumanoidRootPart 2 2.20000005 1 0.639215708 0.635294139 0.647058845 RootRigAttachment=0 -1.10000002 0
-r15 written part LeftHand 0.984266639 0.347342134 1.02826667 0 0 0
-r15 written part RightHand 0.984266639 0.347342134 1.02826667 0 0 0
-r15 written part LeftLowerArm 1.00106668 1.22926378 1.0018667 0 0 0
-r15 written part RightLowerArm 1.00106668 1.22926378 1.0018667 0 0 0
-r15 written part LeftUpperArm 1.00106668 1.36575818 1.0018667 0 0 0
-r15 written part RightUpperArm 1.00106668 1.36575818 1.0018667 0 0 0
-r15 written part LeftFoot 1.00887406 0.343193233 1.00106668 0 0 0
-r15 written part LeftLowerLeg 0.992843509 1.43073094 0.972800016 0 0 0
-r15 written part UpperTorso 1.94320774 1.86783493 1.00399995 0 0 0 NeckRigAttachment=-5.79121036e-08 0.933937192 1.19686121e-07
-r15 written part LeftUpperLeg 0.992843509 1.49922514 0.972701669 0 0 0
-r15 written part RightFoot 1.00887406 0.343193233 1.00106668 0 0 0
-r15 written part RightLowerLeg 0.992843509 1.43073094 0.972800016 0 0 0
-r15 written part LowerTorso 1.99141216 0.44071874 1.00399995 0 0 0 RootRigAttachment=-1.18697415e-07 -0.220273346 -0 RightHipRigAttachment=0.497852921 -0.220273346 -1.91973395e-05
-r15 written part RightUpperLeg 0.992843509 1.49922514 0.972701669 0 0 0 RightHipRigAttachment=-0 0.518532932 -6.49150097e-05
 r15 written part Head 1.15897763 1.18201256 1.16063833 0 0 0 HatAttachment=0 0.589560032 0 NeckRigAttachment=0 -0.575803638 0
+r15 written part HumanoidRootPart 2 2.20000005 1 0.639215708 0.635294139 0.647058845 RootRigAttachment=0 -1.10000002 0
+r15 written part LeftFoot 1.00887406 0.343193233 1.00106668 0 0 0
+r15 written part LeftHand 0.984266639 0.347342134 1.02826667 0 0 0
+r15 written part LeftLowerArm 1.00106668 1.22926378 1.0018667 0 0 0
+r15 written part LeftLowerLeg 0.992843509 1.43073094 0.972800016 0 0 0
+r15 written part LeftUpperArm 1.00106668 1.36575818 1.0018667 0 0 0
+r15 written part LeftUpperLeg 0.992843509 1.49922514 0.972701669 0 0 0
+r15 written part LowerTorso 1.99141216 0.44071874 1.00399995 0 0 0 RootRigAttachment=-1.18697415e-07 -0.220273346 -0 RightHipRigAttachment=0.497852921 -0.220273346 -1.91973395e-05
+r15 written part RightFoot 1.00887406 0.343193233 1.00106668 0 0 0
+r15 written part RightHand 0.984266639 0.347342134 1.02826667 0 0 0
+r15 written part RightLowerArm 1.00106668 1.22926378 1.0018667 0 0 0
+r15 written part RightLowerLeg 0.992843509 1.43073094 0.972800016 0 0 0
+r15 written part RightUpperArm 1.00106668 1.36575818 1.0018667 0 0 0
+r15 written part RightUpperLeg 0.992843509 1.49922514 0.972701669 0 0 0 RightHipRigAttachment=-0 0.518532932 -6.49150097e-05
+r15 written part UpperTorso 1.94320774 1.86783493 1.00399995 0 0 0 NeckRigAttachment=-5.79121036e-08 0.933937192 1.19686121e-07
 r15 stripped values BodyTypeScale=#21:0.300000012 BodyProportionScale=#22:1 BodyHeightScale=#24:1.1 BodyDepthScale=#25:1 HeadScale=#26:1
 r15 stripped hip 2.41166544 auto true
 r15 stripped kept 0
 r15 stripped applied #30 HumanoidDescription HumanoidDescription in nil HeightScale=1 WidthScale=1 DepthScale=1 HeadScale=1 BodyTypeScale=0.300000012 ProportionScale=1 HeadColor=0 0 0 TorsoColor=0 0 0 LeftArmColor=0 0 0 RightArmColor=0 0 0 LeftLegColor=0 0 0 RightLegColor=0 0 0
-r15 stripped part HumanoidRootPart 2 2.20000005 1 0.639215708 0.635294139 0.647058845 RootRigAttachment=0 -1.10000002 0
-r15 stripped part LeftHand 0.984266639 0.347342134 1.02826667 0 0 0
-r15 stripped part RightHand 0.984266639 0.347342134 1.02826667 0 0 0
-r15 stripped part LeftLowerArm 1.00106668 1.22926378 1.0018667 0 0 0
-r15 stripped part RightLowerArm 1.00106668 1.22926378 1.0018667 0 0 0
-r15 stripped part LeftUpperArm 1.00106668 1.36575818 1.0018667 0 0 0
-r15 stripped part RightUpperArm 1.00106668 1.36575818 1.0018667 0 0 0
-r15 stripped part LeftFoot 1.00887406 0.343193233 1.00106668 0 0 0
-r15 stripped part LeftLowerLeg 0.992843509 1.43073094 0.972800016 0 0 0
-r15 stripped part UpperTorso 1.94320774 1.86783493 1.00399995 0 0 0 NeckRigAttachment=-5.79121036e-08 0.933937192 1.19686121e-07
-r15 stripped part LeftUpperLeg 0.992843509 1.49922514 0.972701669 0 0 0
-r15 stripped part RightFoot 1.00887406 0.343193233 1.00106668 0 0 0
-r15 stripped part RightLowerLeg 0.992843509 1.43073094 0.972800016 0 0 0
-r15 stripped part LowerTorso 1.99141216 0.44071874 1.00399995 0 0 0 RootRigAttachment=-1.18697415e-07 -0.220273346 -0 RightHipRigAttachment=0.497852921 -0.220273346 -1.91973395e-05
-r15 stripped part RightUpperLeg 0.992843509 1.49922514 0.972701669 0 0 0 RightHipRigAttachment=-0 0.518532932 -6.49150097e-05
 r15 stripped part Head 1.15897763 1.18201256 1.16063833 0 0 0 HatAttachment=0 0.589560032 0 NeckRigAttachment=0 -0.575803638 0
+r15 stripped part HumanoidRootPart 2 2.20000005 1 0.639215708 0.635294139 0.647058845 RootRigAttachment=0 -1.10000002 0
+r15 stripped part LeftFoot 1.00887406 0.343193233 1.00106668 0 0 0
+r15 stripped part LeftHand 0.984266639 0.347342134 1.02826667 0 0 0
+r15 stripped part LeftLowerArm 1.00106668 1.22926378 1.0018667 0 0 0
+r15 stripped part LeftLowerLeg 0.992843509 1.43073094 0.972800016 0 0 0
+r15 stripped part LeftUpperArm 1.00106668 1.36575818 1.0018667 0 0 0
+r15 stripped part LeftUpperLeg 0.992843509 1.49922514 0.972701669 0 0 0
+r15 stripped part LowerTorso 1.99141216 0.44071874 1.00399995 0 0 0 RootRigAttachment=-1.18697415e-07 -0.220273346 -0 RightHipRigAttachment=0.497852921 -0.220273346 -1.91973395e-05
+r15 stripped part RightFoot 1.00887406 0.343193233 1.00106668 0 0 0
+r15 stripped part RightHand 0.984266639 0.347342134 1.02826667 0 0 0
+r15 stripped part RightLowerArm 1.00106668 1.22926378 1.0018667 0 0 0
+r15 stripped part RightLowerLeg 0.992843509 1.43073094 0.972800016 0 0 0
+r15 stripped part RightUpperArm 1.00106668 1.36575818 1.0018667 0 0 0
+r15 stripped part RightUpperLeg 0.992843509 1.49922514 0.972701669 0 0 0 RightHipRigAttachment=-0 0.518532932 -6.49150097e-05
+r15 stripped part UpperTorso 1.94320774 1.86783493 1.00399995 0 0 0 NeckRigAttachment=-5.79121036e-08 0.933937192 1.19686121e-07
 r15 stripped ApplyDescription ok  frames 0
 r15 stripped changes +NumberValue:BodyWidthScale +BodyColors:Body Colors -HumanoidDescription:HumanoidDescription +HumanoidDescription:HumanoidDescription +BodyPartDescription:BodyPartDescription
 r15 stripped given in nil
@@ -235,22 +235,22 @@ r15 restored kept 1
 r15 restored kept #32 HumanoidDescription HeightScale=1 WidthScale=1.10000002 DepthScale=1 HeadScale=1 BodyTypeScale=0.300000012 ProportionScale=1 HeadColor=0 0 0 TorsoColor=0.25 0.5 0.75 LeftArmColor=0 0 0 RightArmColor=0 0 0 LeftLegColor=0 0 0 RightLegColor=0 0 0
 r15 restored applied #33 HumanoidDescription HumanoidDescription in nil HeightScale=1 WidthScale=1.10000002 DepthScale=1 HeadScale=1 BodyTypeScale=0.300000012 ProportionScale=1 HeadColor=0 0 0 TorsoColor=0.25 0.5 0.75 LeftArmColor=0 0 0 RightArmColor=0 0 0 LeftLegColor=0 0 0 RightLegColor=0 0 0
 r15 restored colors #34 Body Colors 0 0 0 / 0.25 0.5 0.75 / 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0
-r15 restored part HumanoidRootPart 2.20000005 2 1 0.639215708 0.635294139 0.647058845 RootRigAttachment=0 -1 0
-r15 restored part LeftHand 1.08269334 0.31576556 1.02826667 0 0 0
-r15 restored part RightHand 1.08269334 0.31576556 1.02826667 0 0 0
-r15 restored part LeftLowerArm 1.1011734 1.11751246 1.0018667 0 0 0
-r15 restored part RightLowerArm 1.1011734 1.11751246 1.0018667 0 0 0
-r15 restored part LeftUpperArm 1.1011734 1.24159837 1.0018667 0 0 0
-r15 restored part RightUpperArm 1.1011734 1.24159837 1.0018667 0 0 0
-r15 restored part LeftFoot 1.10976148 0.311993837 1.00106668 0 0 0
-r15 restored part LeftLowerLeg 1.09212792 1.30066442 0.972800016 0 0 0
-r15 restored part UpperTorso 2.13752866 1.69803166 1.00399995 0.247058824 0.498039216 0.749019623 NeckRigAttachment=-6.37033182e-08 0.849033773 1.19686121e-07
-r15 restored part LeftUpperLeg 1.09212792 1.36293197 0.972701669 0 0 0
-r15 restored part RightFoot 1.10976148 0.311993837 1.00106668 0 0 0
-r15 restored part RightLowerLeg 1.09212792 1.30066442 0.972800016 0 0 0
-r15 restored part LowerTorso 2.19055343 0.400653392 1.00399995 0.247058824 0.498039216 0.749019623 RootRigAttachment=-1.30567159e-07 -0.200248495 -0 RightHipRigAttachment=0.547638237 -0.200248495 -1.91973395e-05
-r15 restored part RightUpperLeg 1.09212792 1.36293197 0.972701669 0 0 0 RightHipRigAttachment=-0 0.471393555 -6.49150097e-05
 r15 restored part Head 1.15897763 1.18201256 1.16063833 0 0 0 HatAttachment=0 0.589560032 0 NeckRigAttachment=0 -0.575803638 0
+r15 restored part HumanoidRootPart 2.20000005 2 1 0.639215708 0.635294139 0.647058845 RootRigAttachment=0 -1 0
+r15 restored part LeftFoot 1.10976148 0.311993837 1.00106668 0 0 0
+r15 restored part LeftHand 1.08269334 0.31576556 1.02826667 0 0 0
+r15 restored part LeftLowerArm 1.1011734 1.11751246 1.0018667 0 0 0
+r15 restored part LeftLowerLeg 1.09212792 1.30066442 0.972800016 0 0 0
+r15 restored part LeftUpperArm 1.1011734 1.24159837 1.0018667 0 0 0
+r15 restored part LeftUpperLeg 1.09212792 1.36293197 0.972701669 0 0 0
+r15 restored part LowerTorso 2.19055343 0.400653392 1.00399995 0.247058824 0.498039216 0.749019623 RootRigAttachment=-1.30567159e-07 -0.200248495 -0 RightHipRigAttachment=0.547638237 -0.200248495 -1.91973395e-05
+r15 restored part RightFoot 1.10976148 0.311993837 1.00106668 0 0 0
+r15 restored part RightHand 1.08269334 0.31576556 1.02826667 0 0 0
+r15 restored part RightLowerArm 1.1011734 1.11751246 1.0018667 0 0 0
+r15 restored part RightLowerLeg 1.09212792 1.30066442 0.972800016 0 0 0
+r15 restored part RightUpperArm 1.1011734 1.24159837 1.0018667 0 0 0
+r15 restored part RightUpperLeg 1.09212792 1.36293197 0.972701669 0 0 0 RightHipRigAttachment=-0 0.471393555 -6.49150097e-05
+r15 restored part UpperTorso 2.13752866 1.69803166 1.00399995 0.247058824 0.498039216 0.749019623 NeckRigAttachment=-6.37033182e-08 0.849033773 1.19686121e-07
 r6 start values 
 r6 start hip 0 auto true
 r6 start kept 1
@@ -258,12 +258,12 @@ r6 start kept #35 HumanoidDescription HeightScale=1 WidthScale=1 DepthScale=1 He
 r6 start applied #36 HumanoidDescription HumanoidDescription in nil HeightScale=1 WidthScale=1 DepthScale=1 HeadScale=1 BodyTypeScale=0.300000012 ProportionScale=1 HeadColor=0 0 0 TorsoColor=0 0 0 LeftArmColor=0 0 0 RightArmColor=0 0 0 LeftLegColor=0 0 0 RightLegColor=0 0 0
 r6 start colors #37 Body Colors 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0 / 0 0 0
 r6 start part Head 2 1 1 0 0 0 HatAttachment=0 0.600000024 0
-r6 start part Torso 2 2 1 0 0 0
-r6 start part Left Arm 1 2 1 0 0 0
-r6 start part Right Arm 1 2 1 0 0 0
-r6 start part Left Leg 1 2 1 0 0 0
-r6 start part Right Leg 1 2 1 0 0 0
 r6 start part HumanoidRootPart 2 2 1 0.639215708 0.635294139 0.647058845
+r6 start part Left Arm 1 2 1 0 0 0
+r6 start part Left Leg 1 2 1 0 0 0
+r6 start part Right Arm 1 2 1 0 0 0
+r6 start part Right Leg 1 2 1 0 0 0
+r6 start part Torso 2 2 1 0 0 0
 r6 placed ApplyDescription ok  frames 0
 r6 placed changes -HumanoidDescription:HumanoidDescription +HumanoidDescription:HumanoidDescription +BodyPartDescription:BodyPartDescription +BodyPartDescription:BodyPartDescription
 r6 placed given in nil
@@ -274,12 +274,12 @@ r6 placed kept #38 HumanoidDescription HeightScale=1.20000005 WidthScale=1 Depth
 r6 placed applied #39 HumanoidDescription HumanoidDescription in nil HeightScale=1.20000005 WidthScale=1 DepthScale=1 HeadScale=1 BodyTypeScale=0.300000012 ProportionScale=1 HeadColor=1 0 0 TorsoColor=0 0 0 LeftArmColor=0 0 0 RightArmColor=0 0 0 LeftLegColor=0 1 1 RightLegColor=0 0 0
 r6 placed colors #37 Body Colors 1 0 0 / 0 0 0 / 0 0 0 / 0 0 0 / 0 1 1 / 0 0 0
 r6 placed part Head 2 1 1 1 0 0 HatAttachment=0 0.600000024 0
-r6 placed part Torso 2 2 1 0 0 0
-r6 placed part Left Arm 1 2 1 0 0 0
-r6 placed part Right Arm 1 2 1 0 0 0
-r6 placed part Left Leg 1 2 1 0 1 1
-r6 placed part Right Leg 1 2 1 0 0 0
 r6 placed part HumanoidRootPart 2 2 1 0.639215708 0.635294139 0.647058845
+r6 placed part Left Arm 1 2 1 0 0 0
+r6 placed part Left Leg 1 2 1 0 1 1
+r6 placed part Right Arm 1 2 1 0 0 0
+r6 placed part Right Leg 1 2 1 0 0 0
+r6 placed part Torso 2 2 1 0 0 0
 plain start values 
 plain start hip 0 auto true
 plain start kept 0

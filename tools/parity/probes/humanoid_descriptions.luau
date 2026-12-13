@@ -82,8 +82,18 @@ local function Show(Label, Model, Humanoid)
 			print(Label .. " colors " .. Id(X) .. " " .. X.Name .. " " .. C3(X.HeadColor3) .. " / " .. C3(X.TorsoColor3) .. " / " .. C3(X.LeftArmColor3) .. " / " .. C3(X.RightArmColor3) .. " / " .. C3(X.LeftLegColor3) .. " / " .. C3(X.RightLegColor3))
 		end
 	end
+	-- (by name: ApplyDescriptionReset builds every body part again, which a running engine then lists last)
+	local Parts = {}
 	for _, X in Model:GetChildren() do
 		if X:IsA("BasePart") then
+			table.insert(Parts, X)
+		end
+	end
+	table.sort(Parts, function(A, B)
+		return A.Name < B.Name
+	end)
+	for _, X in Parts do
+		do
 			local Line = { Label, "part", X.Name, V(X.Size), C3(X.Color) }
 			for _, A in X:GetChildren() do
 				if A:IsA("Attachment") and (A.Name == "HatAttachment" or A.Name == "NeckRigAttachment" or A.Name == "RightHipRigAttachment" or A.Name == "RootRigAttachment") then
