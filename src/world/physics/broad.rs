@@ -442,6 +442,18 @@ impl Broad {
         clear && supported
     }
 
+    /// [`Self::isolated`], but for fixed pieces `allowed` accepts.
+    pub fn isolated_on(&self, bodies: &Bodies, region: Bounds, floor: usize, allowed: impl Fn(&Collider) -> bool) -> bool {
+        let mut supported = false;
+        let mut clear = true;
+        self.fixed.overlaps(region, |index| {
+            if index == floor { supported = true; } else if clear { clear = allowed(&bodies.shapes[index]); }
+        });
+        self.resting.overlaps(region, |_| clear = false);
+        self.moving_geometry.borrow().mesh_floors.overlaps(region, |_| clear = false);
+        clear && supported
+    }
+
     pub fn prepare_geometry(&self, bodies: &Bodies) { self.moving_geometry.borrow_mut().prepare(bodies); }
 
     pub fn geometry_bounds(&self, bodies: &Bodies, owner: BodyId) -> Option<(Vec3, Vec3)> {

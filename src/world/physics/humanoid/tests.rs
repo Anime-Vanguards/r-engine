@@ -2088,6 +2088,51 @@ fn walking_batch_lets_walkers_pass_within_each_others_sensor_reach() {
 }
 
 #[test]
+fn walking_batch_crosses_tiled_floors_on_the_frame_path() {
+    // 16-stud tiles, one a little lower and one turned about the vertical; walkers cross their seams at an angle.
+    let runs = [0, 1].map(|_| walking_scene(RunContext::Server));
+    for (i, (engine, lua)) in runs.iter().enumerate() {
+        engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
+        run(lua, engine, &format!(r#"{RIG}
+            floor.Size = Vector3.new(16, 1, 16)
+            for x = -2, 8 do
+                for z = -2, 4 do
+                    if x ~= 0 or z ~= 0 then
+                        local tile = floor:Clone()
+                        tile.CFrame = CFrame.new(x * 16, if x == 3 and z == 1 then -0.6 else -0.5, z * 16)
+                            * (if x == 5 and z == 0 then CFrame.Angles(0, math.rad(90), 0) else CFrame.identity)
+                        tile.Parent = workspace
+                    end
+                end
+            end
+            local rigs = {{model}}
+            for i = 1, 9 do
+                local copy = model:Clone()
+                copy:PivotTo(CFrame.new((i % 3) * 7, 3.05, math.floor(i / 3) * 7))
+                copy.Parent = workspace
+                table.insert(rigs, copy)
+            end
+            for _, rig in rigs do rig.Humanoid:Move(Vector3.new(1, 0, 0.3)) end
+        "#));
+    }
+    for frame in 1..=240 {
+        for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
+        let states = runs.each_ref().map(|(engine, _)| engine.state.borrow());
+        let [ordinary, tiles] = states.each_ref().map(|s| &s.physics.as_ref().unwrap().bodies);
+        for i in 0..ordinary.pos.len() {
+            use super::steady::BodyState;
+            assert_eq!(BodyState::read(ordinary, i).bits(), BodyState::read(tiles, i).bits(), "frame {frame}, body {i}");
+        }
+        let a = states[0].humanoids.control.as_ref().unwrap().borrow();
+        let c = states[1].humanoids.control.as_ref().unwrap().borrow();
+        for (l, r) in a.rigs.iter().zip(&c.rigs) { assert_eq!((l.floor_part, l.floor), (r.floor_part, r.floor), "frame {frame}"); }
+    }
+    let ticks = runs.each_ref().map(|(engine, _)| engine.state.borrow().humanoids.control.as_ref().unwrap().borrow().walkers.full_ticks);
+    assert_eq!(ticks[0], 0);
+    assert!(ticks[1] > 10 * 4 * 150, "only {} walker ticks on the frame path", ticks[1]);
+}
+
+#[test]
 fn walking_batch_keeps_coarse_movers_separate_and_publishes_before_queries() {
     let runs = [walking_scene(RunContext::Server), walking_scene(RunContext::Server)];
     for (i, (engine, lua)) in runs.iter().enumerate() {

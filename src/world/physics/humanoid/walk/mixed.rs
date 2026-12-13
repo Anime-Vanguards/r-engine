@@ -229,7 +229,7 @@ pub(in crate::world::physics) fn start(scene: &mut Physics, state: &State, frame
     let Some(first) = batch.results.first() else { return };
     mixed.poses.resize(frame.schedule.count * rigs.len(), first.motion);
     if !step.predict::<true>(&mut batch.results, rigs, batch.packed, &mut mixed.poses) { return; }
-    batch.results.retain(|r| r.clear(&scene.broad));
+    batch.results.retain(|r| r.clear(b, &scene.broad));
     if batch.results.is_empty() { return; }
     mixed.separate(b, &batch.results);
     for (i, m) in b.meta.iter().enumerate() {

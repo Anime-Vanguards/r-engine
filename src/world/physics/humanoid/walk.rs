@@ -304,15 +304,31 @@ struct Runner {
     region: Bounds,
     /// The part of `region` the collision shape sweeps.
     swept: Bounds,
+    /// Where the root's sensor stands at each tick's start.
+    roots: Bounds,
     filter: Option<Filter>,
 }
 
 impl Runner {
     #[inline(always)]
-    fn clear(&self, broad: &super::super::broad::Broad) -> bool {
+    fn clear(&self, b: &Bodies, broad: &super::super::broad::Broad) -> bool {
         let w = &self.motion;
         w.rot.is_finite() && w.linear.is_finite() && w.spin.is_finite() && w.pose.pos.is_finite()
-            && broad.isolated(self.region, self.platform)
+            && broad.isolated_on(b, self.region, self.platform, |piece| self.level_tile(b, piece))
+    }
+
+    /// Another floor piece the sensor may reach but never stands on this frame: a plain box no higher than this rider's floor and
+    /// level with the world, square or turned about the vertical, with no listener, and under none of the root's positions. Its
+    /// rays then meet it no higher than the floor the rider keeps (Footprint::sense keeps the first of equal heights), and it is no
+    /// wall for the ladder probe (`R_ENGINE_WALK_TILES=0`: no other piece in reach).
+    fn level_tile(&self, b: &Bodies, piece: &physics::body::Collider) -> bool {
+        if !tiles() { return false; }
+        let Shape::Box { half } = &piece.shape else { return false };
+        let under = Bounds::of_collider(piece);
+        let top = self.origin.y + self.half.y;
+        b.meta[piece.body].anchored && piece.pose.rot.y_axis == Vec3::Y && piece.pose.pos.y + half.y <= top && !piece.interested
+            && matches!(piece.floor_geometry, FloorGeometry::Collider)
+            && (under.hi.x < self.roots.lo.x || self.roots.hi.x < under.lo.x || under.hi.z < self.roots.lo.z || self.roots.hi.z < under.lo.z)
     }
 
     fn reach(&self) -> Reach { Reach { region: self.region, body: self.swept, filter: self.filter } }
@@ -330,9 +346,19 @@ impl Runner {
     }
 
     #[inline]
-    fn support(&self, p: Vec3) -> Option<(Vec3, f32)> {
+    fn support(&self, pose: Pose) -> Option<(Vec3, f32)> {
+        let p = pose.pos;
         let local = self.floor_local(p);
-        if local.x.abs() + self.radius >= self.half.x || local.z.abs() + self.radius >= self.half.z { return None; }
+        // Footprint::sense takes the floor flat when the five rays' extent, turned with the root, lies inside its box: the same
+        // sums here (`R_ENGINE_WALK_TILES=0`: the extent of every turn, which keeps walkers further from the floor's edges).
+        let extent = if tiles() {
+            let footprint = floor::Footprint::from_pose(pose, self.drive.size, self.reach, 0.0);
+            let inverse = self.axes.unwrap_or(Mat3::IDENTITY).transpose();
+            let x = inverse * (footprint.right * footprint.half.x);
+            let z = inverse * (footprint.back * footprint.half.z);
+            (x.abs() + z.abs()) * 0.8
+        } else { Vec3::splat(self.radius) };
+        if local.x.abs() + extent.x >= self.half.x || local.z.abs() + extent.z >= self.half.z { return None; }
         // Keep both subtractions from Footprint::sense. Substituting the
         // box top directly changes float32 rounding on high floors.
         let depth = local.y - self.half.y;
@@ -349,6 +375,11 @@ impl Runner {
 }
 
 // Every yaw of the five floor rays and the forward ladder probe of Rig::observe.
+fn tiles() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    crate::env_track::cached(crate::env_track::Key::R_ENGINE_WALK_TILES, &ON, |v| v != Some("0"))
+}
+
 fn turned_floors() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_WALK_FLOORS, &ON, |v| v != Some("0"))
@@ -453,7 +484,7 @@ impl Step<'_> {
             relative: r.relative, support: r.support_speed?, offset: r.floor_offset };
         let region = Bounds { lo: Vec3::splat(f32::INFINITY), hi: Vec3::splat(f32::NEG_INFINITY) };
         Some(Runner { index: index_in_rigs, motion: w, drive: d, root, hull, origin, half, axes, platform,
-            reach, radius, heading, desired, acceleration, region, swept: region, filter: Filter::of(b, i, Some(r.sensor)) })
+            reach, radius, heading, desired, acceleration, region, swept: region, roots: region, filter: Filter::of(b, i, Some(r.sensor)) })
     }
 
     // Both scalar and packed rotations take their targets here. Support, traction,
@@ -473,7 +504,7 @@ impl Step<'_> {
         let frame = self.state.sched.frame;
         let pose = if root.rot == Mat3::IDENTITY { Pose { pos: w.pose.pos + w.pose.rot * root.pos, rot: w.pose.rot } } else { w.pose.compose(root) };
         let p = pose.pos;
-        let (point, lift) = runner.support(p)?;
+        let (point, lift) = runner.support(pose)?;
         let w = &mut runner.motion;
         let v = w.linear;
         let dt = if slice == 0 { self.frame.dt } else { (count - slice) as f32 * H };
@@ -482,6 +513,7 @@ impl Step<'_> {
         let sweep = runner.hull.walker(m.radius, w.pose, moved, spin, dt)?;
         if sweep.lo.y <= top { return None; }
         runner.swept = runner.swept.join(sweep);
+        runner.roots = runner.roots.join(Bounds { lo: p, hi: p });
         runner.region = runner.region.join(Bounds { lo: p - Vec3::new(radius, reach, radius), hi: p + Vec3::new(radius, half_size.y, radius) }).join(sweep);
         if SINGLE || SAVE || slice + 1 == count {
             w.feedback.sampled = true;
@@ -757,7 +789,7 @@ pub(in crate::world::physics) fn advance(scene: &mut Physics, state: &State, fra
     }
     if !step.predict::<false>(&mut batch.results, rigs, batch.packed, &mut []) { return false; }
     for runner in &batch.results {
-        if !runner.clear(&scene.broad) || listening && runner.touches(b) || scene.placed.iter().any(|&p| runner.region.meets(p)) { return false; }
+        if !runner.clear(b, &scene.broad) || listening && runner.touches(b) || scene.placed.iter().any(|&p| runner.region.meets(p)) { return false; }
         batch.regions.push((runner.region, runner.reach()));
     }
     if mixed {

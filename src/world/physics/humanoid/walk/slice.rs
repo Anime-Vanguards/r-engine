@@ -71,7 +71,7 @@ impl super::Runner {
     fn observation(&self, b: &Bodies, r: &Rig) -> Option<floor::Observation> {
         let piece = &b.shapes[self.platform];
         let pose = self.motion.pose.compose(self.root);
-        let (point, _) = self.support(pose.pos)?;
+        let (point, _) = self.support(pose)?;
         let floor = floor::Surface { body: piece.body, part: piece.part, point, height: point.y,
             normal: Vec3::Y, friction: floor::walking_friction(piece.material), material: r.floor };
         let mut observation = floor::Observation { floor: Some(floor), clear: true, ..Default::default() };
