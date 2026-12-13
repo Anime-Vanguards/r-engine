@@ -1878,6 +1878,48 @@ fn walking_batch_lets_rigs_of_a_group_that_passes_through_itself_walk_close() {
 }
 
 #[test]
+fn walking_batch_keeps_animated_rigs_on_the_frame_path() {
+    // Every limb swings each frame (Motor6D.Transform), one rig is moved by script once, and one swing grows wide.
+    let runs = [0, 1].map(|_| walking_scene(RunContext::Server));
+    for (i, (engine, lua)) in runs.iter().enumerate() {
+        engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
+        run(lua, engine, &format!(r#"{RIG}
+            floor.Size = Vector3.new(1024, 1, 1024)
+            local rigs = {{model}}
+            for i = 1, 9 do
+                local copy = model:Clone()
+                copy:PivotTo(CFrame.new((i % 4) * 14, 3.05, math.floor(i / 4) * 14) * CFrame.Angles(0, i, 0))
+                copy.Parent = workspace
+                table.insert(rigs, copy)
+            end
+            local motors = {{}}
+            for _, rig in rigs do
+                rig.Humanoid:Move(Vector3.xAxis)
+                for _, m in rig:GetDescendants() do if m:IsA("Motor6D") and m.Name ~= "RootJoint" then table.insert(motors, m) end end
+            end
+            local f = 0
+            game:GetService("RunService").PreSimulation:Connect(function()
+                f += 1
+                for k, m in motors do m.Transform = CFrame.Angles(0, 0, (if f > 80 and k == 1 then 1.4 else 0.5) * math.sin(f / 10 + k)) end
+                if f == 40 then rigs[3]:PivotTo(rigs[3]:GetPivot() + Vector3.new(0, 0, 3)) end
+            end)
+        "#));
+    }
+    for frame in 1..=120 {
+        for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
+        let states = runs.each_ref().map(|(engine, _)| engine.state.borrow());
+        let [ordinary, posed] = states.each_ref().map(|s| &s.physics.as_ref().unwrap().bodies);
+        for i in 0..ordinary.pos.len() {
+            use super::steady::BodyState;
+            assert_eq!(BodyState::read(ordinary, i).bits(), BodyState::read(posed, i).bits(), "frame {frame}, body {i}");
+        }
+    }
+    let ticks = runs.each_ref().map(|(engine, _)| engine.state.borrow().humanoids.control.as_ref().unwrap().borrow().walkers.full_ticks);
+    assert_eq!(ticks[0], 0);
+    assert!(ticks[1] > 10 * 4 * 90, "only {} walker ticks on the frame path", ticks[1]);
+}
+
+#[test]
 fn walking_batch_keeps_coarse_movers_separate_and_publishes_before_queries() {
     let runs = [walking_scene(RunContext::Server), walking_scene(RunContext::Server)];
     for (i, (engine, lua)) in runs.iter().enumerate() {

@@ -112,7 +112,9 @@ const FINE_DT: f32 = 1.0 / 240.0;
 // A motion write needs a fresh first observation. Other changes can
 // invalidate the connections and geometry used throughout a frame.
 #[derive(PartialEq)]
-enum SceneEdits { None, Motion, Sleep, Other }
+/// What changed in the scene since the last frame. `Poses`: only rigs' own parts moved against their bodies (an animation's
+/// Motor6D.Transform), which a walker's frame path reads afresh.
+enum SceneEdits { None, Poses, Motion, Sleep, Other }
 
 #[derive(Clone, Copy)]
 struct Frame<'a> {
@@ -2176,6 +2178,8 @@ impl Physics {
 
     fn advance(&mut self, engine: &Engine, state: &mut State, setup: &gravity::Setup, mut schedule: rows::Schedule, edits: SceneEdits) {
         let steady_scene = edits == SceneEdits::None;
+        // (the walkers' frame paths read every rig's body as it is now)
+        let walk_scene = matches!(edits, SceneEdits::None | SceneEdits::Poses);
         let mut dt = schedule.frame_dt;
         let workspace = engine.world().workspace;
         if let Some(value) = state.dom.number(workspace, self.names.gravity).map(|g| g as f32).filter(|g| g.is_finite()) { self.gravity = value; }
@@ -2239,19 +2243,19 @@ impl Physics {
         let frame = Frame { reflection: &engine.reflection, workspace, gravity: g, stream, dt, fixed, schedule, air };
         if next_generation { self.apply_rate_writes(schedule.first); }
         self.cell_trim.clear();
-        self.flights.expect(state, &self.bodies, !next_generation && steady_scene && air.is_none());
+        self.flights.expect(state, &self.bodies, !next_generation && walk_scene && air.is_none());
         self.prepare(state, setup, frame, false);
         self.flights.expect(state, &self.bodies, false);
         self.sources.notify(state, &mut self.bodies, &self.broad, schedule);
         self.sources.clear_rows();
         if !next_generation { humanoid::walk::begin(state, steps); }
-        if !next_generation && steady_scene && humanoid::walk::advance(self, state, frame) {
+        if !next_generation && walk_scene && humanoid::walk::advance(self, state, frame) {
             self.flights.discard();
             self.finish_frame(engine, state, setup, frame, false);
             return;
         }
         self.flights.fly(&mut self.bodies, g);
-        if !next_generation && steady_scene { humanoid::walk::mixed::start(self, state, frame); }
+        if !next_generation && walk_scene { humanoid::walk::mixed::start(self, state, frame); }
         self.sources.connect(state, &self.bodies, &self.broad, schedule);
         let parallel_step = parallel::begin_step();
         self.gather(state, setup, frame, false);
@@ -2901,7 +2905,10 @@ fn simulate(engine: &Engine, delta: f64) -> (bool, bool) {
         let edits = if !steady_assemblies {
             SceneEdits::Other
         } else if !scene.reframed.is_empty() || scene.bodies.awake.iter().any(|&id| scene.bodies.meta[id].refresh) {
-            if scene.sleep_changed { SceneEdits::Other } else { SceneEdits::Motion }
+            if scene.sleep_changed { SceneEdits::Other }
+            else if humanoid::walk::posed_rigs(&state, &scene.reframed) && !scene.bodies.awake.iter().any(|&id| scene.bodies.meta[id].refresh) {
+                SceneEdits::Poses
+            } else { SceneEdits::Motion }
         } else if scene.sleep_changed { SceneEdits::Sleep } else { SceneEdits::None };
         scene.edits(engine, &mut state, &setup);
         scene.update_poses(engine, &mut state, &setup);

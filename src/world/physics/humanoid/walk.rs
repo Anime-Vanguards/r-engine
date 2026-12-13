@@ -758,6 +758,15 @@ pub(in crate::world::physics) fn advance(scene: &mut Physics, state: &State, fra
     true
 }
 
+/// Whether every body a script placed since the last frame is a rig's own (`R_ENGINE_WALK_POSES=0`: never).
+pub(in crate::world::physics) fn posed_rigs(state: &State, placed: &[BodyId]) -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if !crate::env_track::cached(crate::env_track::Key::R_ENGINE_WALK_POSES, &ON, |v| v != Some("0")) { return false; }
+    let Some(handle) = &state.humanoids.control else { return false };
+    let controls = handle.borrow();
+    !placed.is_empty() && placed.iter().all(|&id| controls.activity.only_rider(id).is_some())
+}
+
 fn record_control(r: &mut Rig, w: &Walk, number: u64) {
     r.relative = w.relative;
     r.turning = w.turning;
