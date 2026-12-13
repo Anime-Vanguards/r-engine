@@ -221,6 +221,16 @@ pub fn time_critical() {
     }
 }
 
+/// Lowers the calling thread below the normal priority (Windows; elsewhere nothing), for work done beside a player's frames: it
+/// takes the time their threads leave
+pub fn below_normal() {
+    #[cfg(windows)]
+    unsafe {
+        const THREAD_PRIORITY_BELOW_NORMAL: i32 = -1;
+        sys::SetThreadPriority(sys::GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+    }
+}
+
 fn process_times() -> Option<(f64, f64)> {
     #[cfg(windows)]
     unsafe {

@@ -60,6 +60,11 @@ pub trait BundleSource {
     fn fetch_many(&mut self, project: &Path, keys: &[String]) -> Vec<Result<PathBuf, String>> {
         keys.iter().map(|key| self.bundle(project, key)).collect()
     }
+    /// Another source of the same bundles, for a thread that has them ready before a script looks ([`prepare_ahead`]). None
+    /// when the source cannot be used beside itself (the default).
+    fn beside(&self) -> Option<Box<dyn BundleSource + Send>> {
+        None
+    }
 }
 
 /// How many asset workers fetch bundles at once for a CollectionService lookup's tags ([`BundleSource::fetch_many`])
@@ -102,6 +107,8 @@ pub struct ModelAssets {
     pending: FxHashMap<InstanceId, Vec<String>>,
     /// Bundles decoded ahead (the last run's imports)
     decoding: Option<Arc<Decoding>>,
+    /// A live host's bundles made ready beside its frames ([`prepare_ahead`])
+    preparing: Option<Arc<Preparing>>,
     /// Where this mount's imports are remembered, and those of the last run
     recent: Option<(PathBuf, Vec<String>)>,
     /// Where the scene's imports are remembered ([`ModelAssetsOverride::scene`]), and those of its last
@@ -221,7 +228,7 @@ pub fn mount(engine: &Engine, roots: &[String], chosen: &ModelAssetsOverride) {
         Decoding::start(files, reflection)
     });
     let policy = config["policy"].as_str().map(str::to_string);
-    engine.state.borrow_mut().project.model_assets = ModelAssets { source: Some(source), shape, project: project.into(), pending, decoding, recent, scene, imported: Vec::new(), root: Some(parent), aliases, remote: FxHashMap::default(), tags: None, policy: policy.clone(), policy_setting: policy };
+    engine.state.borrow_mut().project.model_assets = ModelAssets { source: Some(source), shape, project: project.into(), pending, decoding, preparing: None, recent, scene, imported: Vec::new(), root: Some(parent), aliases, remote: FxHashMap::default(), tags: None, policy: policy.clone(), policy_setting: policy };
     // (an instance freed takes the bundles waiting at it along: nothing imports them, or reads their tags, any more)
     engine.hooks.borrow_mut().instance_freed.push(Box::new(|state, id| {
         let assets = &mut state.project.model_assets;
@@ -1245,9 +1252,146 @@ pub fn remember(engine: &Engine) {
     }
 }
 
+/// How many threads make bundles ready beside a live host's frames ([`prepare_ahead`])
+const PREPARERS: usize = 2;
+
+/// Bundles made ready on other threads: each downloaded where its file is missing and its plan written beside it, so the import
+/// a script's look causes reads both from disk. Nothing is kept in memory.
+struct Preparing {
+    state: Mutex<PreparingState>,
+    done: Condvar,
+}
+
+#[derive(Default)]
+struct PreparingState {
+    queue: VecDeque<String>,
+    running: FxHashSet<String>,
+}
+
+impl Preparing {
+    /// Whether a thread is making `key` ready: its file may be half written
+    fn running(&self, key: &str) -> bool {
+        self.state.lock().is_ok_and(|state| state.running.contains(key))
+    }
+
+    /// The engine needs `key` now: waited for while a thread makes it ready, taken out of the queue when none has yet
+    fn claim(&self, key: &str) {
+        let Ok(mut state) = self.state.lock() else { return };
+        state.queue.retain(|queued| queued != key);
+        while state.running.contains(key) {
+            let Ok(next) = self.done.wait(state) else { return };
+            state = next;
+        }
+    }
+
+    fn work(&self, source: &mut dyn BundleSource, project: &Path, reflection: &Reflection) {
+        loop {
+            let key = {
+                let Ok(mut state) = self.state.lock() else { return };
+                let Some(key) = state.queue.pop_front() else { return };
+                state.running.insert(key.clone());
+                key
+            };
+            // (what fails here fails at the import again, which says so; a panic must not leave the import waiting)
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                if let Ok(file) = source.bundle(project, &key) {
+                    drop(convert_file(reflection, &file));
+                }
+            }));
+            let Ok(mut state) = self.state.lock() else { return };
+            state.running.remove(&key);
+            self.done.notify_all();
+        }
+    }
+}
+
+/// The engine's own source while [`Preparing`] has its bundles made ready: no file is read or downloaded on both sides at once
+struct Claiming {
+    source: Box<dyn BundleSource>,
+    preparing: Arc<Preparing>,
+}
+
+impl BundleSource for Claiming {
+    fn catalog(&mut self, project: &Path) -> Result<Vec<String>, String> {
+        self.source.catalog(project)
+    }
+
+    fn bundle(&mut self, project: &Path, key: &str) -> Result<PathBuf, String> {
+        self.preparing.claim(key);
+        self.source.bundle(project, key)
+    }
+
+    fn cached(&mut self, project: &Path, key: &str) -> Option<PathBuf> {
+        if self.preparing.running(key) { None } else { self.source.cached(project, key) }
+    }
+
+    fn shape(&self) -> BundleShape {
+        self.source.shape()
+    }
+
+    fn expected(&mut self, project: &Path, key: &str) -> Option<PathBuf> {
+        self.source.expected(project, key)
+    }
+
+    fn fetch_many(&mut self, project: &Path, keys: &[String]) -> Vec<Result<PathBuf, String>> {
+        for key in keys {
+            self.preparing.claim(key);
+        }
+        self.source.fetch_many(project, keys)
+    }
+
+    fn beside(&self) -> Option<Box<dyn BundleSource + Send>> {
+        self.source.beside()
+    }
+}
+
+/// A host that shows its frames to a player has every bundle that waits made ready beside them: a script's first look at one
+/// downloaded and converted it on the engine's thread, for as long as that took (two of 12 MB of plans: 190 ms of a 226 ms
+/// frame). Those whose file is here come first. An import that comes before its bundle's turn does it as before, and what an
+/// import makes is the same either way. Nothing for a source that cannot be used beside itself ([`BundleSource::beside`]).
+pub fn prepare_ahead(engine: &Engine) {
+    let (project, queue, sources) = {
+        let mut state = engine.state.borrow_mut();
+        let assets = &mut state.project.model_assets;
+        let project = assets.project.clone();
+        if assets.preparing.is_some() {
+            return;
+        }
+        let Some(source) = assets.source.as_mut() else { return };
+        let mut keys: Vec<String> = assets.pending.values().flatten().cloned().collect();
+        crate::sort::by_key(&mut keys, |key| key.clone());
+        let (here, missing): (Vec<String>, Vec<String>) = keys.into_iter().partition(|key| source.cached(&project, key).is_some());
+        let queue: VecDeque<String> = here.into_iter().chain(missing).collect();
+        let sources: Vec<_> = (0..PREPARERS.min(queue.len())).filter_map(|_| source.beside()).collect();
+        (project, queue, sources)
+    };
+    if sources.is_empty() {
+        return;
+    }
+    let preparing = Arc::new(Preparing { state: Mutex::new(PreparingState { queue, running: FxHashSet::default() }), done: Condvar::new() });
+    {
+        let mut state = engine.state.borrow_mut();
+        let assets = &mut state.project.model_assets;
+        assets.preparing = Some(preparing.clone());
+        assets.source = assets.source.take().map(|source| Box::new(Claiming { source, preparing: preparing.clone() }) as Box<dyn BundleSource>);
+    }
+    for mut source in sources {
+        let (shared, project, reflection) = (preparing.clone(), project.clone(), engine.reflection.clone());
+        let _ = std::thread::Builder::new().name("r-engine-bundles-ahead".into()).spawn(move || {
+            crate::profiler::cpu::below_normal();
+            shared.work(source.as_mut(), &project, &reflection);
+        });
+    }
+}
+
 /// Stops the engine's bundle source (the asset worker) ahead of a process exit that skips the
 /// engine's teardown.
 pub fn stop(engine: &Engine) {
+    if let Some(preparing) = engine.state.borrow_mut().project.model_assets.preparing.take()
+        && let Ok(mut state) = preparing.state.lock()
+    {
+        state.queue.clear();
+    }
     let source = engine.state.borrow_mut().project.model_assets.source.take();
     drop(source);
 }
@@ -2071,6 +2215,10 @@ impl BundleSource for AssetWorker {
 
     fn shape(&self) -> BundleShape {
         BundleShape::Uploaded
+    }
+
+    fn beside(&self) -> Option<Box<dyn BundleSource + Send>> {
+        Some(Box::new(AssetWorker::new(&self.repo, self.offline)))
     }
 
     fn expected(&mut self, project: &Path, key: &str) -> Option<PathBuf> {
@@ -3070,6 +3218,126 @@ mod tests {
         crate::sort::ord(&mut fetched);
         assert_eq!(fetched, ["Machines/Called", "Machines/Read", "Machines/Written"], "a name read fetched nothing");
         engine.state.borrow_mut().project.model_assets.source = None;
+        let _ = std::fs::remove_dir_all(directory);
+    }
+
+    /// Bundles "downloaded" from one model into a folder, with the thread each download ran on
+    #[derive(Clone)]
+    struct Downloads {
+        model: PathBuf,
+        folder: PathBuf,
+        #[allow(clippy::type_complexity)]
+        ran: Arc<Mutex<Vec<(String, Option<String>)>>>,
+        gate: Arc<(Mutex<bool>, Condvar)>,
+    }
+
+    impl Downloads {
+        fn file(&self, key: &str) -> PathBuf {
+            self.folder.join(format!("{}.rbxm", key.replace('/', "-")))
+        }
+    }
+
+    impl BundleSource for Downloads {
+        fn catalog(&mut self, _: &Path) -> Result<Vec<String>, String> {
+            Ok(Vec::new())
+        }
+
+        fn bundle(&mut self, _: &Path, key: &str) -> Result<PathBuf, String> {
+            let file = self.file(key);
+            if !file.is_file() {
+                self.ran.lock().unwrap().push((key.into(), std::thread::current().name().map(str::to_string)));
+                let mut open = self.gate.0.lock().unwrap();
+                while !*open {
+                    open = self.gate.1.wait(open).unwrap();
+                }
+                drop(open);
+                std::fs::copy(&self.model, &file).map_err(|error| error.to_string())?;
+            }
+            Ok(file)
+        }
+
+        fn cached(&mut self, _: &Path, key: &str) -> Option<PathBuf> {
+            Some(self.file(key)).filter(|file| file.is_file())
+        }
+
+        fn shape(&self) -> BundleShape {
+            BundleShape::Uploaded
+        }
+
+        fn beside(&self) -> Option<Box<dyn BundleSource + Send>> {
+            Some(Box::new(self.clone()))
+        }
+    }
+
+    /// A live host's bundles are downloaded and converted beside its frames: the import a script's look causes does neither, one
+    /// whose download is under way is waited for and not started again, and the instances are those of an import that did it all
+    /// itself.
+    #[test]
+    fn bundles_are_ready_before_a_script_looks() {
+        use crate::{Options, lua};
+        let directory = scratch("prepared-ahead");
+        let model = directory.join("machine.rbxm");
+        write_model(&model, &machine("Machine File"));
+        let keys: Vec<String> = (0..6).map(|index| format!("Machines/M{index}")).collect();
+        let made = |name: &str, ahead: bool| {
+            let kept = directory.join(name);
+            std::fs::create_dir_all(&kept).unwrap();
+            let source = Downloads { model: model.clone(), folder: kept, ran: Default::default(), gate: Arc::new((Mutex::new(!ahead), Condvar::new())) };
+            let engine = Engine::new(Options::default()).unwrap();
+            let vm = mlua::Lua::new();
+            lua::start(&vm, &engine).unwrap();
+            let root = folder(&engine, engine.world().game, "Assets");
+            let pending = place_all(&engine, root, keys.iter().map(String::as_str), BundleShape::Uploaded);
+            engine.state.borrow_mut().project.model_assets = ModelAssets { source: Some(Box::new(source.clone())), shape: BundleShape::Uploaded, project: directory.clone(), pending, ..Default::default() };
+            let child = |at: InstanceId, name: &str| {
+                let state = engine.state.borrow();
+                state.dom.find_child(at, name.as_bytes()).unwrap()
+            };
+            let machines = child(root, "Machines");
+            if ahead {
+                prepare_ahead(&engine);
+                // (each thread holds a download: M0's and M1's)
+                while source.ran.lock().unwrap().len() < PREPARERS {
+                    std::thread::yield_now();
+                }
+                let gate = source.gate.clone();
+                let opener = std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(50));
+                    *gate.0.lock().unwrap() = true;
+                    gate.1.notify_all();
+                });
+                materialize(&engine, child(machines, "M0"));
+                opener.join().unwrap();
+                let preparing = engine.state.borrow().project.model_assets.preparing.clone().unwrap();
+                let mut state = preparing.state.lock().unwrap();
+                while !state.queue.is_empty() || !state.running.is_empty() {
+                    state = preparing.done.wait(state).unwrap();
+                }
+                drop(state);
+                for key in &keys {
+                    let file = source.file(key);
+                    assert!(converted_path(&file, &converted_key(&file).unwrap()).is_file(), "{key}'s plan is written");
+                }
+            }
+            let mut looks = Vec::new();
+            for index in 0..keys.len() {
+                let id = child(machines, &format!("M{index}"));
+                materialize(&engine, id);
+                let state = engine.state.borrow();
+                let children: Vec<String> = state.dom.at(id).children.iter().map(|&child| format!("{:?}", state.dom.at(child).name)).collect();
+                looks.push(format!("{:?} {} {children:?}", state.dom.at(id).name, engine.reflection.class(state.dom.at(id).class).name));
+            }
+            stop(&engine);
+            let ran = source.ran.lock().unwrap().clone();
+            (looks, ran)
+        };
+        let (plain, at_the_look) = made("plain", false);
+        let (ready, ahead) = made("ahead", true);
+        assert_eq!(plain, ready);
+        assert!(plain[0].contains(" Model [\""), "{plain:?}");
+        assert_eq!((at_the_look.len(), ahead.len()), (keys.len(), keys.len()), "each downloaded once");
+        let beside = |ran: &[(String, Option<String>)]| ran.iter().filter(|(_, thread)| thread.as_deref() == Some("r-engine-bundles-ahead")).count();
+        assert_eq!((beside(&at_the_look), beside(&ahead)), (0, keys.len()), "{ahead:?}");
         let _ = std::fs::remove_dir_all(directory);
     }
 
