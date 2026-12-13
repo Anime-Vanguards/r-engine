@@ -1441,6 +1441,34 @@ impl Dom {
         Self::default()
     }
 
+    /// Trims boot-spike vector capacities and clears lazily rebuilt ancestry/walk caches before
+    /// an idle standby process parks. Leaves live instances, generations, and versions unchanged.
+    pub(crate) fn compact_for_standby(&mut self) {
+        if self.slots.capacity() > self.slots.len() + 256 {
+            self.slots.shrink_to(self.slots.len() + 256);
+        }
+        if self.free_slots.capacity() > self.free_slots.len() + 64 {
+            self.free_slots.shrink_to_fit();
+        }
+        {
+            let mut ancestry = self.ancestry.borrow_mut();
+            ancestry.1.clear();
+            ancestry.1.shrink_to_fit();
+        }
+        if self.home_walk.capacity() > 64 {
+            self.home_walk.clear();
+            self.home_walk.shrink_to_fit();
+        }
+        if self.above_walk.capacity() > 64 {
+            self.above_walk.clear();
+            self.above_walk.shrink_to_fit();
+        }
+        if self.world_walk.capacity() > 64 {
+            self.world_walk.clear();
+            self.world_walk.shrink_to_fit();
+        }
+    }
+
     /// Whether `id` is one of the harness's own scripts ([`Dom::set_harness_owned`]): its slot's bit, for its live generation (a
     /// word and a bit on a cached require's path, the slot read only for a marked one)
     #[inline]

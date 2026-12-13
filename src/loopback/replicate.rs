@@ -1044,6 +1044,67 @@ fn set_attribute_ref(state: &mut State, copy: InstanceId, name: &Str, target: Op
 /// (a `fresh` copy, made for it, takes them as one vector in the server's name order, as Clone gives a copy its own; a
 /// paired one of the client's keeps what it has, a service's camera say; `tag` notes each of its tags: the join's
 /// [`crate::services::tag_added`], a bundle import's copy [`crate::services::note_tag`], as the import itself notes them)
+/// Whether loopback replication shares immutable server `Props::Plan` and `Attributes::Plan`
+/// handles zero-copy with the client when all entries replicate bit-identically
+/// (`R_ENGINE_LOOPBACK_SHARE_PLAN=0` disables).
+fn loopback_share_plan_enabled() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    crate::env_track::cached(crate::env_track::Key::R_ENGINE_LOOPBACK_SHARE_PLAN, &ENABLED, |v| v.map(str::trim) != Some("0"))
+}
+
+#[inline]
+fn cframe_bits_eq(a: &rbx_dom_weak::types::CFrame, b: &rbx_dom_weak::types::CFrame) -> bool {
+    let ap = a.position;
+    let bp = b.position;
+    let ao = a.orientation;
+    let bo = b.orientation;
+    ap.x.to_bits() == bp.x.to_bits()
+        && ap.y.to_bits() == bp.y.to_bits()
+        && ap.z.to_bits() == bp.z.to_bits()
+        && ao.x.x.to_bits() == bo.x.x.to_bits()
+        && ao.x.y.to_bits() == bo.x.y.to_bits()
+        && ao.x.z.to_bits() == bo.x.z.to_bits()
+        && ao.y.x.to_bits() == bo.y.x.to_bits()
+        && ao.y.y.to_bits() == bo.y.y.to_bits()
+        && ao.y.z.to_bits() == bo.y.z.to_bits()
+        && ao.z.x.to_bits() == bo.z.x.to_bits()
+        && ao.z.y.to_bits() == bo.z.y.to_bits()
+        && ao.z.z.to_bits() == bo.z.z.to_bits()
+}
+
+fn can_share_plan_props(
+    state: &State,
+    reflection: &Reflection,
+    filter: &Filter,
+    class: ClassId,
+    id: InstanceId,
+    table: &crate::project::PlanProps,
+    node: u32,
+) -> bool {
+    if crate::world::sound::has_copy_read(state, class, id) {
+        return false;
+    }
+    for (name, value) in table.iter(node) {
+        if !filter.replicates(reflection, class, name) {
+            return false;
+        }
+        if matches!(value, Value::Lua(_) | Value::Instance(_)) {
+            return false;
+        }
+        if let Value::Dom(variant) = value
+            && let rbx_dom_weak::types::Variant::CFrame(cframe) = &**variant
+        {
+            let rep = crate::project::received::replicated_cframe(cframe, false);
+            if !cframe_bits_eq(&rep, cframe)
+                || crate::lua::instance::stored_cframe(reflection, class, name, &rep).is_some_and(|stored| !cframe_bits_eq(&stored, cframe))
+            {
+                return false;
+            }
+        }
+    }
+    true
+}
+
 #[allow(clippy::too_many_arguments)]
 fn copy_values(
     server: &State, client: &mut State, reflection: &Reflection, filter: &Filter, from: InstanceId, to: InstanceId, fresh: bool,
@@ -1052,32 +1113,52 @@ fn copy_values(
     let source = server.dom.at(from);
     let class = source.class;
     let script = script_source(reflection, source);
-    let mut props: Vec<(NameId, Value)> = Vec::with_capacity(source.props.len());
-    for (name, value) in source.props.iter() {
-        if !filter.replicates(reflection, class, name) {
-            continue;
-        }
-        if let Some(target) = value.as_instance() {
-            refs.push((to, name, target));
-            continue;
-        }
-        if let Some(value) = super::wire::portable_property(reflection, class, name, value) {
-            props.push((name, value));
-        }
-    }
-    crate::world::sound::put_read(server, class, from, &mut props);
-    let (attributes, tags) = if source.has_cold() {
-        let cold = source.cold();
-        let attributes: crate::dom::Attributes = if cold.attributes.is_empty() {
-            Default::default()
-        } else {
-            cold.attributes.iter().filter_map(|(name, value)| super::wire::portable_attribute(value).map(|value| (name.clone(), value))).collect::<Vec<_>>().into()
-        };
-        for (name, value) in attributes.iter() {
-            if let Value::Instance(target) = value {
-                attribute_refs.push((to, name.clone(), *target));
+    let share = loopback_share_plan_enabled();
+    let shared_props = if fresh && share
+        && let crate::dom::Props::Plan(table, node) = &source.props
+        && can_share_plan_props(server, reflection, filter, class, from, table, *node)
+    {
+        Some(crate::dom::Props::Plan(table.clone(), *node))
+    } else {
+        None
+    };
+    let props = if shared_props.is_some() {
+        Vec::new()
+    } else {
+        let mut props: Vec<(NameId, Value)> = Vec::with_capacity(source.props.len());
+        for (name, value) in source.props.iter() {
+            if !filter.replicates(reflection, class, name) {
+                continue;
+            }
+            if let Some(target) = value.as_instance() {
+                refs.push((to, name, target));
+                continue;
+            }
+            if let Some(value) = super::wire::portable_property(reflection, class, name, value) {
+                props.push((name, value));
             }
         }
+        crate::world::sound::put_read(server, class, from, &mut props);
+        props
+    };
+    let (attributes, tags) = if source.has_cold() {
+        let cold = source.cold();
+        let attributes: crate::dom::Attributes = if share
+            && let crate::dom::Attributes::Plan(table, node) = &cold.attributes
+            && table.attributes_portable_unchanged(*node)
+        {
+            crate::dom::Attributes::Plan(table.clone(), *node)
+        } else if cold.attributes.is_empty() {
+            Default::default()
+        } else {
+            let own: crate::dom::Attributes = cold.attributes.iter().filter_map(|(name, value)| super::wire::portable_attribute(value).map(|value| (name.clone(), value))).collect::<Vec<_>>().into();
+            for (name, value) in own.iter() {
+                if let Value::Instance(target) = value {
+                    attribute_refs.push((to, name.clone(), *target));
+                }
+            }
+            own
+        };
         (attributes, cold.tags.clone())
     } else {
         (Default::default(), Default::default())
@@ -1087,7 +1168,9 @@ fn copy_values(
     let target = client.dom.at_mut(to);
     target.set_studio_node(studio);
     target.flags |= studio_flags;
-    if fresh {
+    if let Some(plan_props) = shared_props {
+        target.props = plan_props;
+    } else if fresh {
         target.props = crate::dom::Props::from(props);
     } else {
         for (name, value) in props {
@@ -2119,27 +2202,47 @@ fn re_enter(server: &Engine, state: &mut State, reflection: &Reflection, filter:
 fn node_of(state: &State, reflection: &Reflection, filter: &Filter, id: InstanceId, parent: Option<u32>) -> Node {
     let instance = state.dom.at(id);
     let class = instance.class;
-    // (in name order, as the instance stores them: the client's copy takes the vector as it is)
-    let mut props: Vec<(NameId, Value)> = Vec::with_capacity(instance.props.len());
-    for (name, value) in instance.props.iter() {
-        if filter.replicates(reflection, class, name)
-            && let Some(value) = super::wire::portable_property(reflection, class, name, value)
-        {
-            props.push((name, value));
+    let share = loopback_share_plan_enabled();
+    let plan_props = if share
+        && let crate::dom::Props::Plan(table, node) = &instance.props
+        && can_share_plan_props(state, reflection, filter, class, id, table, *node)
+    {
+        Some((table.clone(), *node))
+    } else {
+        None
+    };
+    let props = if plan_props.is_some() {
+        Vec::new()
+    } else {
+        // (in name order, as the instance stores them: the client's copy takes the vector as it is)
+        let mut props: Vec<(NameId, Value)> = Vec::with_capacity(instance.props.len());
+        for (name, value) in instance.props.iter() {
+            if filter.replicates(reflection, class, name)
+                && let Some(value) = super::wire::portable_property(reflection, class, name, value)
+            {
+                props.push((name, value));
+            }
         }
-    }
-    crate::world::sound::put_read(state, class, id, &mut props);
-    let (attributes, tags) = if instance.has_cold() {
+        crate::world::sound::put_read(state, class, id, &mut props);
+        props
+    };
+    let (attributes, plan_attributes, tags) = if instance.has_cold() {
         let cold = instance.cold();
-        let attributes = if cold.attributes.is_empty() {
-            Vec::new()
+        let (attributes, plan_attributes) = if share
+            && let crate::dom::Attributes::Plan(table, node) = &cold.attributes
+            && table.attributes_portable_unchanged(*node)
+        {
+            (Vec::new(), Some((table.clone(), *node)))
+        } else if cold.attributes.is_empty() {
+            (Vec::new(), None)
         } else {
-            cold.attributes.iter().filter_map(|(name, value)| super::wire::portable_attribute(value).map(|value| (name.clone(), value))).collect()
+            let own = cold.attributes.iter().filter_map(|(name, value)| super::wire::portable_attribute(value).map(|value| (name.clone(), value))).collect();
+            (own, None)
         };
         let tags = if cold.tags.is_empty() { Vec::new() } else { cold.tags.iter().cloned().collect() };
-        (attributes, tags)
+        (attributes, plan_attributes, tags)
     } else {
-        (Vec::new(), Vec::new())
+        (Vec::new(), None, Vec::new())
     };
     let (studio, studio_flags) = studio_of(instance);
     Node {
@@ -2147,7 +2250,9 @@ fn node_of(state: &State, reflection: &Reflection, filter: &Filter, id: Instance
         class,
         parent,
         props,
+        plan_props,
         attributes,
+        plan_attributes,
         tags,
         source: script_source(reflection, instance),
         mesh: crate::meshes_collision::binding(state, id),
@@ -2268,16 +2373,23 @@ fn take_deferred(client: &Engine, bridge: &Bridge, copy: InstanceId, deferred: s
 /// [`fill_copy`] from a shared `&Node` (avoids cloning `node.props` and empty attributes/tags per client of a session)
 fn fill_copy_ref(state: &mut State, copy: InstanceId, node: &Node, (refs, attribute_refs): RefLists<'_>) {
     if let Some(mesh) = &node.mesh { crate::meshes_collision::receive(state, copy, mesh.clone()); }
-    let mut props: Vec<(NameId, Value)> = Vec::with_capacity(node.props.len());
-    for (name, value) in &node.props {
-        match value.as_instance() {
-            Some(instance) => refs.push((copy, *name, instance)),
-            None => props.push((*name, value.clone())),
+    let next_props = if let Some((table, idx)) = &node.plan_props {
+        crate::dom::Props::Plan(table.clone(), *idx)
+    } else {
+        let mut props: Vec<(NameId, Value)> = Vec::with_capacity(node.props.len());
+        for (name, value) in &node.props {
+            match value.as_instance() {
+                Some(instance) => refs.push((copy, *name, instance)),
+                None => props.push((*name, value.clone())),
+            }
         }
-    }
+        crate::dom::Props::from(props)
+    };
     let target = state.dom.at_mut(copy);
-    target.props = crate::dom::Props::from(props);
-    if !node.attributes.is_empty() {
+    target.props = next_props;
+    if let Some((table, idx)) = &node.plan_attributes {
+        target.set_attributes(crate::dom::Attributes::Plan(table.clone(), *idx));
+    } else if !node.attributes.is_empty() {
         for (name, value) in node.attributes.iter() {
             if let Value::Instance(instance) = value {
                 attribute_refs.push((copy, name.clone(), *instance));
@@ -2302,22 +2414,32 @@ fn fill_copy_ref(state: &mut State, copy: InstanceId, node: &Node, (refs, attrib
 /// vector in the server's name order, its attributes, tags, source and flags
 fn fill_copy(state: &mut State, copy: InstanceId, node: &mut Node, (refs, attribute_refs): RefLists<'_>) {
     if let Some(mesh) = node.mesh.take() { crate::meshes_collision::receive(state, copy, mesh); }
-    let mut props = std::mem::take(&mut node.props);
-    props.retain(|(name, value)| match value.as_instance() {
-        Some(instance) => {
-            refs.push((copy, *name, instance));
-            false
-        }
-        None => true,
-    });
-    for (name, value) in node.attributes.iter() {
-        if let Value::Instance(instance) = value {
-            attribute_refs.push((copy, name.clone(), *instance));
+    let next_props = if let Some((table, idx)) = node.plan_props.take() {
+        crate::dom::Props::Plan(table, idx)
+    } else {
+        let mut props = std::mem::take(&mut node.props);
+        props.retain(|(name, value)| match value.as_instance() {
+            Some(instance) => {
+                refs.push((copy, *name, instance));
+                false
+            }
+            None => true,
+        });
+        crate::dom::Props::from(props)
+    };
+    let plan_attrs = node.plan_attributes.take();
+    if plan_attrs.is_none() {
+        for (name, value) in node.attributes.iter() {
+            if let Value::Instance(instance) = value {
+                attribute_refs.push((copy, name.clone(), *instance));
+            }
         }
     }
     let target = state.dom.at_mut(copy);
-    target.props = crate::dom::Props::from(props);
-    if !node.attributes.is_empty() {
+    target.props = next_props;
+    if let Some((table, idx)) = plan_attrs {
+        target.set_attributes(crate::dom::Attributes::Plan(table, idx));
+    } else if !node.attributes.is_empty() {
         target.set_attributes(std::mem::take(&mut node.attributes).into());
     }
     if !node.tags.is_empty() {

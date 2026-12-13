@@ -1483,6 +1483,10 @@ pub(crate) fn put_read(state: &State, class: ClassId, original: InstanceId, prop
     }
 }
 
+pub(crate) fn has_copy_read(state: &State, class: ClassId, original: InstanceId) -> bool {
+    copy_read(state, class, original).is_some()
+}
+
 /// Outcome of one Sound's in-state step.
 enum StepOut {
     Keep,

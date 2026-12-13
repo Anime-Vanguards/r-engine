@@ -347,52 +347,67 @@ pub(super) fn sync_interest(engine: &Engine, state: &mut State, part: InstanceId
     let can_touch = state.dom.boolean(part, names.can_touch) != Some(false);
     let enabled = can_touch && (change == InterestChange::Connect
         || instance::has_event_handlers(state, part, names.begin) || instance::has_event_handlers(state, part, names.end));
-    let scene = state.physics.as_mut().expect("installed physics state");
-    let was_listening = scene.events.listening();
+    let mut owned = state.physics.take().expect("installed physics state");
+    let was_listening = owned.events.listening();
     // Both 0.747 events/touch-mute takes: the muted contact remains known to the other
     // endpoint. Only the part whose CanTouch returned to true receives the second Touched.
-    if change == InterestChange::CanTouch && !can_touch { scene.events.mute_part(part); }
-    let changed = if enabled { scene.events.interested.insert(part) } else { scene.events.interested.remove(&part) };
-    if !changed && (change != InterestChange::CanTouch || !was_listening) { return Ok(()); }
+    if change == InterestChange::CanTouch && !can_touch { owned.events.mute_part(part); }
+    let changed = if enabled { owned.events.interested.insert(part) } else { owned.events.interested.remove(&part) };
+    if !changed && (change != InterestChange::CanTouch || !was_listening) {
+        state.physics = Some(owned);
+        return Ok(());
+    }
     // events/touch-sleep: connecting the floor at frame 48 reopens its resting
     // contact. Both endpoints receive TouchEnded followed by Touched.
-    if change == InterestChange::Connect { scene.events.reset_part(part); } else { scene.events.invalidate(part); }
-    if let Some((_, body, index)) = scene.bodies.slot(part) {
-        scene.events.changed_parts.push(part);
-        let shapes = scene.bodies.part_shapes[index].clone();
-        if changed && change != InterestChange::CanTouch && scene.next_generation() {
-            scene.broad.sleeping_changed(&scene.bodies, &mut scene.sleep);
-            scene.broad.touch_interest_wakes(&scene.bodies, &scene.sleep, body, shapes.clone());
-            for &id in &scene.broad.wake {
-                if scene.sleep.sleeping(id) { scene.sleep_changed |= scene.sleep.wake(&mut scene.bodies, id, &mut scene.events); }
+    if change == InterestChange::Connect { owned.events.reset_part(part); } else { owned.events.invalidate(part); }
+    if let Some((_, body, index)) = owned.bodies.slot(part) {
+        owned.events.changed_parts.push(part);
+        let mut shapes = owned.bodies.part_shapes[index].clone();
+        if changed && change != InterestChange::CanTouch && owned.next_generation() {
+            owned.broad.sleeping_changed(&owned.bodies, &mut owned.sleep);
+            if owned.bodies.deferred_count != 0 {
+                let mut to_expand = Vec::new();
+                if owned.bodies.meta[body].has_deferred {
+                    to_expand.push(body);
+                }
+                if owned.sleep.sleeping(body) {
+                    owned.broad.deferred_overlapping_fixed(&owned.bodies, shapes.clone(), &mut to_expand);
+                }
+                if owned.expand_deferred_bodies(&engine.reflection, state, &mut to_expand) {
+                    shapes = owned.bodies.part_shapes[index].clone();
+                }
+            }
+            owned.broad.touch_interest_wakes(&owned.bodies, &owned.sleep, body, shapes.clone());
+            for &id in &owned.broad.wake {
+                if owned.sleep.sleeping(id) { owned.sleep_changed |= owned.sleep.wake(&mut owned.bodies, id, &mut owned.events); }
             }
         }
-        if can_touch && shapes.is_empty() && scene.events.listening() {
-            scene.bodies.meta[body].resized_asleep |= scene.sleep.sleeping(body);
-            scene.pending.add(part);
+        if can_touch && shapes.is_empty() && owned.events.listening() {
+            owned.bodies.meta[body].resized_asleep |= owned.sleep.sleeping(body);
+            owned.pending.add(part);
         }
-        for collider in &mut scene.bodies.shapes[shapes] {
+        for collider in &mut owned.bodies.shapes[shapes] {
             collider.can_touch = can_touch;
             collider.interested = enabled;
         }
     }
     // The first listener admits touch-only shapes. The last one releases them.
-    let listening = scene.events.listening();
-    if was_listening != listening && !scene.dirty {
-        let b = &mut scene.bodies;
+    let listening = owned.events.listening();
+    if was_listening != listening && !owned.dirty {
+        let b = &mut owned.bodies;
         for (body, meta) in b.meta.iter_mut().enumerate() {
             if !meta.valid { continue; }
             for index in meta.parts.clone() {
                 let part = b.parts[index];
                 let shapes = b.part_shapes[index].clone();
-                let collidable = state.dom.boolean(part, scene.names.participation.collide) != Some(false);
+                let collidable = state.dom.boolean(part, owned.names.participation.collide) != Some(false);
                 let can_touch = listening && state.dom.boolean(part, names.can_touch) != Some(false);
                 let has_shapes = !shapes.is_empty();
                 if !collidable && has_shapes != can_touch {
-                    meta.resized_asleep |= scene.sleep.sleeping(body);
-                    scene.pending.add(part);
+                    meta.resized_asleep |= owned.sleep.sleeping(body);
+                    owned.pending.add(part);
                 } else if listening {
-                    let interested = scene.events.interested.contains(&part);
+                    let interested = owned.events.interested.contains(&part);
                     for collider in &mut b.shapes[shapes] {
                         collider.can_touch = can_touch;
                         collider.interested = interested;
@@ -401,6 +416,7 @@ pub(super) fn sync_interest(engine: &Engine, state: &mut State, part: InstanceId
             }
         }
     }
+    state.physics = Some(owned);
     if !changed { return Ok(()); }
     let child = state.dom.find_child_of_class(part, names.transmitter);
     if enabled && child.is_none() {
@@ -1002,7 +1018,7 @@ mod tests {
             bodies.meta[body].stride = stride;
             bodies.shapes.push(Collider { body, part: id, serial: id.index, entered: 0, shape: Shape::Ball { r: 0.5 }, floor_geometry: crate::world::physics::body::FloorGeometry::Collider, local: Pose::IDENTITY,
                 from_body: Pose::IDENTITY, pose, part_index: i, centre: pose.pos, half: Vec3::splat(0.5), group: 0, mask: 0,
-                collidable: true, can_touch: true, interested: true, material: Material::from_properties([1.0; 6]) });
+                collidable: true, can_touch: true, interested: true, deferred_mesh: false, material: Material::from_properties([1.0; 6]) });
         }
         let mut events = Events::new(&Reflection::shared().unwrap());
         let mut broad = Broad::default();

@@ -110,7 +110,7 @@ pub(super) fn find(step: &Step<'_>, body: BodyId, footprint: &Footprint, clearan
     let mut below = None;
     let mut above = None;
     step.visit_geometry(body, lo, hi, |piece| {
-        if !sensor.allows(piece) { return; }
+        if piece.deferred_mesh || !sensor.allows(piece) { return; }
         let Shape::Box { half } = &piece.shape else { return };
         let axes = piece.pose.rot;
         let height = axes.x_axis.y.abs() * half.x + axes.y_axis.y.abs() * half.y + axes.z_axis.y.abs() * half.z;

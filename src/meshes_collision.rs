@@ -181,9 +181,11 @@ struct Surface {
     file: Option<FileStream>,
     bounds: OnceCell<Option<(Vec3, Vec3)>>,
     /// None is the stored BLOCK or an unreadable stream. An empty slice is a decoded empty surface.
-    pieces: OnceCell<Option<Rc<[Piece]>>>,
+    /// Wrapped in `RefCell<Option<_>>` so idle standby can shed decoded hulls from `Input::File`
+    /// surfaces and decode them lazily again on demand.
+    pieces: RefCell<Option<Option<Rc<[Piece]>>>>,
     /// The pieces' box tree for rays, made at the first ray that asks ([`ray_geometry`]; None: a few pieces)
-    tree: OnceCell<Option<Rc<ray::PieceTree>>>,
+    tree: RefCell<Option<Option<Rc<ray::PieceTree>>>>,
 }
 
 impl Drop for Surface {
@@ -248,8 +250,8 @@ impl Source {
         self.surface.get_or_init(|| match &self.input {
             Input::Empty => None,
             Input::File { data, streams } => Streams::surface(streams, data),
-            Input::Created { .. } => Some(Rc::new(Surface { file: None, bounds: OnceCell::new(), pieces: OnceCell::new(),
-                tree: OnceCell::new(),
+            Input::Created { .. } => Some(Rc::new(Surface { file: None, bounds: OnceCell::new(), pieces: RefCell::new(None),
+                tree: RefCell::new(None),
             })),
         }).as_ref()
     }
@@ -339,6 +341,29 @@ impl Meshes {
         (scale.is_finite() && scale.min_element() > 0.0).then_some((original, scale))
     }
 
+    /// Drops decoded convex hulls and ray piece trees cached on file-backed [`Surface`]s so an idle
+    /// standby process returns them to the OS. Active physics colliders keep their own `Arc<Hull>`s;
+    /// any later query or lazy collider expansion decodes the surface identically from its `FileStream`.
+    pub(crate) fn shed_decoded(&self) {
+        let Some(streams) = self.surfaces.get() else { return };
+        let pool = streams.borrow();
+        let clear = |weak: &Weak<Surface>| {
+            if let Some(surface) = weak.upgrade()
+                && surface.file.is_some()
+            {
+                *surface.pieces.borrow_mut() = None;
+                *surface.tree.borrow_mut() = None;
+            }
+        };
+        for weak in pool.by_address.values() {
+            clear(weak);
+        }
+        for bucket in pool.by_content.values() {
+            for weak in bucket {
+                clear(weak);
+            }
+        }
+    }
 }
 
 impl Streams {
@@ -355,8 +380,8 @@ impl Streams {
             return Some(found);
         }
         let surface = Rc::new(Surface { file: Some(FileStream { data: file.clone(), hash, address, pool: Rc::downgrade(surfaces) }),
-            bounds: OnceCell::new(), pieces: OnceCell::new(),
-            tree: OnceCell::new(),
+            bounds: OnceCell::new(), pieces: RefCell::new(None),
+            tree: RefCell::new(None),
         });
         bucket.push(Rc::downgrade(&surface));
         // Only index bytes pinned by this surface itself. A separate import with the same contents
@@ -418,6 +443,38 @@ pub(crate) fn has_hull_bounds(state: &State, part: InstanceId) -> bool {
         .and_then(|source| source.collision_bounds()).is_some_and(|bounds| matches!(bounds, Bounds::Local { .. }))
 }
 
+/// Conservative part-local `(centre, half)` for deferring convex hull decoding of an anchored
+/// MeshPart/Union until its first broadphase overlap. Returns `None` for non-meshes, Box-fidelity
+/// meshes, empty sources, or legacy thin sheets whose contact scale expands past saved bounds.
+pub(crate) fn deferred_bounds(state: &State, part: InstanceId, size: Vec3, next_generation: bool) -> Option<(Vec3, Vec3)> {
+    let meshes = state.mesh_collision.as_ref()?;
+    let source = meshes.source(state, part)?;
+    let Bounds::Local { min, max } = source.collision_bounds()? else { return None };
+    let (original, scale) = meshes.dimensions(state, part, &source, size)?;
+    if !next_generation && original.min_element() <= 0.001 && fidelity_name(state, part) == Some("Hull") {
+        return None;
+    }
+    let centre = (min * 0.5 + max * 0.5) * scale;
+    let extent = (max - min) * scale;
+    let extent = if next_generation {
+        extent * core_fraction(size) + Vec3::splat(2.0 * Shape::CONTACT_RIM)
+    } else {
+        extent
+    };
+    if !centre.is_finite() || !extent.is_finite() {
+        return None;
+    }
+    // Enclose both the scaled hull bounds (+ small rounding pad) and the nominal fallback box so
+    // any candidate pair that could overlap an expanded hull or fallback box overlaps this box first.
+    let pad = Vec3::splat(0.01);
+    let hull_lo = centre - extent * 0.5 - pad;
+    let hull_hi = centre + extent * 0.5 + pad;
+    let box_h = box_half(state, part, size * 0.5).max(Vec3::splat(0.025));
+    let lo = hull_lo.min(-box_h);
+    let hi = hull_hi.max(box_h);
+    Some(((lo + hi) * 0.5, (hi - lo) * 0.5))
+}
+
 pub(crate) fn geometry(state: &State, part: InstanceId, size: Vec3) -> Option<(Rc<[Piece]>, Vec3)> {
     let (_, pieces, scale) = surface_geometry(state, part, size)?;
     Some((pieces, scale))
@@ -430,7 +487,13 @@ type RayGeometry = (Rc<[Piece]>, Option<Rc<ray::PieceTree>>, Vec3);
 /// surface; None for a few pieces)
 fn ray_geometry(state: &State, part: InstanceId, size: Vec3) -> Option<RayGeometry> {
     let (surface, pieces, scale) = surface_geometry(state, part, size)?;
-    let tree = surface.tree.get_or_init(|| ray::PieceTree::new(&pieces).map(Rc::new)).clone();
+    let tree = if let Some(cached) = surface.tree.borrow().as_ref() {
+        cached.clone()
+    } else {
+        let built = ray::PieceTree::new(&pieces).map(Rc::new);
+        *surface.tree.borrow_mut() = Some(built.clone());
+        built
+    };
     Some((pieces, tree, scale))
 }
 
@@ -440,15 +503,21 @@ fn surface_geometry(state: &State, part: InstanceId, size: Vec3) -> Option<(Rc<S
     let source = meshes.source(state, part)?;
     let (_, scale) = meshes.dimensions(state, part, &source, size)?;
     let surface = source.surface()?;
-    let pieces = surface.pieces.get_or_init(|| match &source.input {
-        Input::File { data: file, .. } => match saved::decode(stream(file)?)? {
-            saved::Geometry::Pieces(groups) => Some(groups.iter().filter_map(|v| Piece::new(v)).collect()),
-            saved::Geometry::Box => None,
-        },
-        Input::Created { shape, .. } => shape.pieces(),
-        Input::Empty => None,
-    });
-    Some((surface.clone(), pieces.clone()?, scale))
+    let pieces = if let Some(cached) = surface.pieces.borrow().as_ref() {
+        cached.clone()
+    } else {
+        let decoded = match &source.input {
+            Input::File { data: file, .. } => match saved::decode(stream(file)?)? {
+                saved::Geometry::Pieces(groups) => Some(groups.iter().filter_map(|v| Piece::new(v)).collect()),
+                saved::Geometry::Box => None,
+            },
+            Input::Created { shape, .. } => shape.pieces(),
+            Input::Empty => None,
+        };
+        *surface.pieces.borrow_mut() = Some(decoded.clone());
+        decoded
+    };
+    Some((surface.clone(), pieces?, scale))
 }
 
 fn core_fraction(size: Vec3) -> Vec3 {

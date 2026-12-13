@@ -95,7 +95,12 @@ pub struct Node {
     pub class: crate::ClassId,
     pub parent: Option<u32>,
     pub props: Vec<(NameId, Value)>,
+    /// Shared immutable `PlanProps` handle carried zero-copy from server to client when every
+    /// property replicates unchanged (`R_ENGINE_LOOPBACK_SHARE_PLAN`).
+    pub plan_props: Option<(std::rc::Rc<crate::project::PlanProps>, u32)>,
     pub attributes: Vec<(Str, Value)>,
+    /// Shared immutable `PlanProps` attribute handle carried zero-copy from server to client.
+    pub plan_attributes: Option<(std::rc::Rc<crate::project::PlanProps>, u32)>,
     pub tags: Vec<Str>,
     pub source: Option<crate::dom::ScriptSource>,
     pub mesh: Option<crate::meshes_collision::Binding>,

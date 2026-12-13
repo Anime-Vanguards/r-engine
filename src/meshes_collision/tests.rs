@@ -89,7 +89,7 @@ fn file_mass_and_collision_are_independent_and_scaled_in_the_original_part_frame
     let boxed = (12.0, Mat3::from_diagonal(Vec3::new(17.0, 25.0, 9.999999)), Vec3::ZERO);
     assert_eq!(mass(&state, legacy, size, 1.0), Some(boxed));
     let cache = state.mesh_collision.as_ref().unwrap().surfaces.get().unwrap();
-    assert!(cache.borrow().by_content.values().flatten().filter_map(Weak::upgrade).all(|s| s.pieces.get().is_none()),
+    assert!(cache.borrow().by_content.values().flatten().filter_map(Weak::upgrade).all(|s| s.pieces.borrow().is_none()),
         "mass reads constructed the collision hulls");
     let (a, scale) = geometry(&state, mesh, size).unwrap();
     let (b, original) = geometry(&state, union, Vec3::splat(2.0)).unwrap();
@@ -505,6 +505,35 @@ fn a_saved_tetrahedron_keeps_its_sharp_query_vertices_when_admitted_to_either_so
     let (again, scale) = geometry(&state, mesh, size).unwrap();
     assert!(Rc::ptr_eq(&pieces, &again));
     assert_eq!(scale, query_scale);
+}
+
+#[test]
+fn shed_decoded_releases_cached_hulls_and_rebuilds_identically() {
+    let engine = Engine::new(Options { physics: true, ..Default::default() }).unwrap();
+    let lua = Lua::new();
+    lua::start(&lua, &engine).unwrap();
+    let mesh = tetra(&engine, "MeshPart", true);
+    let state = engine.state.borrow();
+    let size = Vec3::new(3.0, 1.0, 4.0);
+    let (before_pieces, before_tree, before_scale) = ray_geometry(&state, mesh, size).unwrap();
+    let before_verts: Vec<Vec<[u32; 3]>> = before_pieces
+        .iter()
+        .map(|p| p.hull.vertices().iter().map(|v| [v.x.to_bits(), v.y.to_bits(), v.z.to_bits()]).collect())
+        .collect();
+    let weak_pieces = Rc::downgrade(&before_pieces);
+    drop((before_pieces, before_tree));
+    assert!(weak_pieces.upgrade().is_some(), "surface should hold decoded pieces before shedding");
+
+    state.mesh_collision.as_ref().unwrap().shed_decoded();
+    assert!(weak_pieces.upgrade().is_none(), "shed_decoded should release cached file-backed pieces");
+
+    let (after_pieces, _, after_scale) = ray_geometry(&state, mesh, size).unwrap();
+    let after_verts: Vec<Vec<[u32; 3]>> = after_pieces
+        .iter()
+        .map(|p| p.hull.vertices().iter().map(|v| [v.x.to_bits(), v.y.to_bits(), v.z.to_bits()]).collect())
+        .collect();
+    assert_eq!(after_scale, before_scale);
+    assert_eq!(after_verts, before_verts);
 }
 
 #[test]

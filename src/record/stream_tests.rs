@@ -1459,6 +1459,14 @@ fn busy_takes(frames: u32) -> [(Vec<String>, Vec<usize>); 2] {
     }
     let dir = std::env::temp_dir().join(format!("r-engine-keep-none-{}", std::process::id()));
     assert!(recorders[1].write(&engine, &dir, Map::new()).is_err(), "a recorder that keeps no history writes no recording");
+    assert!(
+        recorders[1].inner.borrow().records.iter().all(|r| r.properties.is_empty() && r.references.is_empty()),
+        "keep_no_history sheds already-streamed record properties and references"
+    );
+    assert!(
+        recorders[1].inner.borrow().records.iter().all(|r| r.file.is_empty()),
+        "keep_no_history compacts already-streamed record file maps into file_hashes"
+    );
     drop(recorders);
     drop(lua);
     engine.teardown();

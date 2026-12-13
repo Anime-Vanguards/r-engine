@@ -32,6 +32,9 @@ pub(super) struct Assembly {
     pub group_written: bool,
     pub first: bool,
     pub anchored: bool,
+    /// True while this anchored body holds conservative placeholder box collider(s) awaiting
+    /// lazy convex-hull expansion on first broadphase overlap.
+    pub has_deferred: bool,
     pub visual_parts: usize,
     pub prepared: bool,
     pub near: bool,
@@ -261,6 +264,9 @@ pub struct Collider {
     pub collidable: bool,
     pub can_touch: bool,
     pub interested: bool,
+    /// Placeholder box collider for an anchored MeshPart whose convex hulls are decoded lazily on
+    /// first broadphase overlap.
+    pub deferred_mesh: bool,
     pub(super) material: Material,
 }
 
@@ -514,6 +520,8 @@ pub(super) struct Bodies {
     part_space: Ranges,
     shape_space: Ranges,
     pub by_part: Vec<Option<(InstanceId, BodyId, usize)>>,
+    /// Number of live anchored assemblies currently holding deferred mesh placeholder colliders.
+    pub deferred_count: usize,
     /// The world steps with the Next Generation solver: a pose-corrected link turns by the settled turn, and
     /// [`trapezoidal_turn`] converges its root.
     pub next_generation: bool,
@@ -591,7 +599,7 @@ impl Bodies {
             band_hold: None,
             root, mass: body.mass, mass_before, joint_pose_scale: if inverse_mass > 0.0 { body.mass.powf(0.7) } else { 1.0 },
             valid, invalid_rotation: false, visual_parts: 0, world, parts: parts.clone(), shapes: shapes.clone(),
-            first, anchored, refresh: true, prepared: false, near: false, unkicked: None, unkicked_fresh: false, unfolded: None, rate_link: super::rate::RateLink::Free, last_source_width: 0, mechanism_seen, requested_source_width: 4, source_change: None, gravity_samples: Default::default(), pair_epoch: 0, stride: 1, driven_rate: Default::default(), rate_change, min_edge: f32::INFINITY, through: 0, born, flight_end: 0, contact: false, constrained: false, held: false, humanoid: false, driven_awake: false,
+            first, anchored, has_deferred: false, refresh: true, prepared: false, near: false, unkicked: None, unkicked_fresh: false, unfolded: None, rate_link: super::rate::RateLink::Free, last_source_width: 0, mechanism_seen, requested_source_width: 4, source_change: None, gravity_samples: Default::default(), pair_epoch: 0, stride: 1, driven_rate: Default::default(), rate_change, min_edge: f32::INFINITY, through: 0, born, flight_end: 0, contact: false, constrained: false, held: false, humanoid: false, driven_awake: false,
             mover_driven: false, mover_before: false, mover_start: false,
             reframe: false, changed: false, quiet, recheck, resized_asleep: false, keep_resize_asleep: false, radius: 0.0,
             last_pose_dt: 0.0, flight_shape: super::FlightShape::Other, flight_drift: Default::default(), flight_spin: Default::default(), early_half_step, start: body.centre, start_rot: Quat::IDENTITY, last_linear: Vec3::ZERO, last_spin: Vec3::ZERO, board: None, board_flight: None,
@@ -680,10 +688,15 @@ impl Bodies {
         self.drive_samples.discard(id);
         self.deactivate(id);
         let m = &mut self.meta[id];
+        if m.has_deferred {
+            m.has_deferred = false;
+            self.deferred_count = self.deferred_count.saturating_sub(1);
+        }
         for &part in &self.parts[m.parts.clone()] { self.by_part[part.index as usize] = None; }
         for s in &mut self.shapes[m.shapes.clone()] {
             s.shape = Shape::Box { half: Vec3::ZERO };
             s.floor_geometry = FloorGeometry::Collider;
+            s.deferred_mesh = false;
         }
         m.valid = false;
         if !reserved {
@@ -691,6 +704,33 @@ impl Bodies {
             self.shape_space.give(std::mem::replace(&mut m.shapes, 0..0));
             self.vacant.push(id);
         }
+    }
+
+    /// Replaces the collider range of an anchored deferred-mesh body with its expanded real hulls.
+    pub fn replace_shapes(&mut self, id: BodyId, pieces: &mut Pieces) {
+        let old_shapes = self.meta[id].shapes.clone();
+        for s in &mut self.shapes[old_shapes.clone()] {
+            s.shape = Shape::Box { half: Vec3::ZERO };
+            s.floor_geometry = FloorGeometry::Collider;
+            s.deferred_mesh = false;
+        }
+        let shapes = self.shape_space.resize(old_shapes, pieces.colliders.len(), self.shapes.len());
+        let parts = self.meta[id].parts.clone();
+        self.meta[id].shapes = shapes.clone();
+        if self.meta[id].has_deferred {
+            self.meta[id].has_deferred = false;
+            self.deferred_count = self.deferred_count.saturating_sub(1);
+        }
+        for (index, r) in parts.clone().zip(pieces.ranges.drain(..)) {
+            put(&mut self.part_shapes, index, shapes.start + r.start..shapes.start + r.end);
+        }
+        for (index, mut c) in shapes.zip(pieces.colliders.drain(..)) {
+            c.body = id;
+            c.part_index += parts.start;
+            c.deferred_mesh = false;
+            put(&mut self.shapes, index, c);
+        }
+        self.place_shapes(id);
     }
 
     pub fn find(&self, part: InstanceId) -> Option<BodyId> {
@@ -1275,6 +1315,7 @@ mod tests {
             collidable: true,
             can_touch: true,
             interested: false,
+            deferred_mesh: false,
             body: id,
             shape: Shape::Ball { r: 1.0 },
             floor_geometry: FloorGeometry::Collider,

@@ -1036,6 +1036,9 @@ pub(crate) struct MeshExtension {
     /// Decoded asset meshes by what their content id names ([`asset_key`]; cached per engine for session wait parity)
     #[cfg_attr(not(feature = "meshes"), allow(dead_code))]
     assets: RefCell<FxHashMap<String, Arc<Mesh>>>,
+    /// Asset keys already fetched in this engine whose decoded `Arc<Mesh>` was shed during standby compaction,
+    /// preserving exact `fetching()` and `CreateEditableMeshAsync` first-fetch wait parity.
+    seen_assets: RefCell<FxHashSet<String>>,
 }
 
 impl crate::Extension for MeshExtension {
@@ -1045,7 +1048,39 @@ impl crate::Extension for MeshExtension {
         self.bound.borrow_mut().clear();
         self.dirty.borrow_mut().clear();
         self.assets.borrow_mut().clear();
+        self.seen_assets.borrow_mut().clear();
     }
+}
+
+fn asset_seen(engine: &Engine, key: &str) -> bool {
+    let ext = extension(engine);
+    ext.assets.borrow().contains_key(key) || ext.seen_assets.borrow().contains(key)
+}
+
+/// Sheds decoded asset meshes held per engine and per process before a standby process parks,
+/// recording shed keys in `seen_assets` so session wait parity stays identical on wake.
+pub(crate) fn compact_for_standby(engine: &Engine) {
+    #[cfg(feature = "meshes")]
+    {
+        if let Some(ext) = engine.extension::<MeshExtension>() {
+            let mut assets = ext.assets.borrow_mut();
+            if !assets.is_empty() {
+                let mut seen = ext.seen_assets.borrow_mut();
+                for (key, _) in assets.drain() {
+                    seen.insert(key);
+                }
+                assets.shrink_to_fit();
+            }
+        }
+        if let Some(cache) = KEPT_ASSETS.get()
+            && let Ok(mut cache) = cache.lock()
+        {
+            cache.clear();
+            cache.shrink_to_fit();
+        }
+    }
+    #[cfg(not(feature = "meshes"))]
+    let _ = engine;
 }
 
 fn extension(engine: &Engine) -> &MeshExtension {
@@ -1380,7 +1415,7 @@ fn have(engine: &Engine, uri: &str, asset: crate::content_id::AssetRef, cache: &
 /// is tried again.
 #[cfg(feature = "meshes")]
 pub(crate) fn fetching(engine: &Engine, uri: &str, again: bool) -> bool {
-    if engine.options.local_file(uri).is_some() || extension(engine).assets.borrow().contains_key(&asset_key(engine, uri)) {
+    if engine.options.local_file(uri).is_some() || asset_seen(engine, &asset_key(engine, uri)) {
         return false;
     }
     let Some(asset) = crate::content_id::asset(uri) else { return false };
@@ -2107,7 +2142,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             return Err(err(format!("Failed to load mesh {uri}")));
         }
         // Studio's wait (crate::cost): the asset's first fetch in the session, else its decode
-        let first = !extension(engine).assets.borrow().contains_key(&asset_key(engine, &uri));
+        let first = !asset_seen(engine, &asset_key(engine, &uri));
         let mesh = match load_asset(engine, &uri) {
             Ok(mesh) => (*mesh).clone(),
             Err(problem) => {
@@ -3497,5 +3532,19 @@ mod tests {
             assert_eq!(face_vertex(&mesh, &integer).ok(), vertex_of_number, "face vertex {id}");
         }
         assert!(integers >= 5, "{integers} ids as Integers");
+    }
+
+    #[cfg(feature = "meshes")]
+    #[test]
+    fn compact_for_standby_sheds_decoded_meshes_and_preserves_seen_keys() {
+        let engine = Engine::new(crate::Options::default()).expect("engine");
+        let uri = "rbxassetid://999888777";
+        let key = asset_key(&engine, uri);
+        extension(&engine).assets.borrow_mut().insert(key.clone(), Arc::new(Mesh::default()));
+        assert!(asset_seen(&engine, &key));
+        compact_for_standby(&engine);
+        assert!(extension(&engine).assets.borrow().is_empty());
+        assert!(asset_seen(&engine, &key), "shed key must remain marked seen for wait parity");
+        assert!(!fetching(&engine, uri, false), "shed key must not appear as fetching");
     }
 }

@@ -1834,6 +1834,32 @@ impl Engine {
     pub fn class_id(&self, name: &str) -> Option<ClassId> {
         self.reflection.class_id(name)
     }
+
+    /// Whether idle standby compaction (`Engine::compact_for_standby`) is enabled
+    /// (`R_ENGINE_STANDBY_COMPACT=0` disables).
+    pub fn standby_compact_enabled() -> bool {
+        static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        crate::env_track::cached(crate::env_track::Key::R_ENGINE_STANDBY_COMPACT, &ENABLED, |v| v.map(str::trim) != Some("0"))
+    }
+
+    /// Sheds lazily rebuildable caches (file-backed decoded mesh collision hulls/ray trees,
+    /// decoded asset meshes, and transient module/JSON compilation caches) and trims boot-spike
+    /// vector capacities on `Dom` before an idle standby process parks.
+    pub fn compact_for_standby(&self) {
+        if !Self::standby_compact_enabled() {
+            return;
+        }
+        {
+            let mut state = self.state.borrow_mut();
+            if let Some(meshes) = &state.mesh_collision {
+                meshes.shed_decoded();
+            }
+            state.dom.compact_for_standby();
+        }
+        crate::meshes::compact_for_standby(self);
+        self.modules.borrow_mut().compact_for_standby();
+        crate::lua::modules::clear_standby_caches();
+    }
 }
 
 #[cfg(test)]

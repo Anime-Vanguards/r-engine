@@ -348,6 +348,9 @@ struct Record {
     references: Vec<(Ustr, InstanceId)>,
     /// Encoded values: as in the file, and as last recorded
     file: FxHashMap<NameId, Json>,
+    /// Compact 128-bit structural hashes of `file` values once streamed under `keep_none`,
+    /// replacing owned `serde_json::Value` allocations while preserving unchanged-value checks.
+    file_hashes: Box<[(NameId, [u64; 2])]>,
     last: FxHashMap<NameId, Json>,
     /// Changes per property: how it plays back, (frame, encoded value)
     changes: Vec<(NameId, Track, Vec<(u32, Json)>)>,
@@ -3329,11 +3332,126 @@ pub(crate) fn attribute_variant(engine: &Engine, value: &Value) -> Option<Varian
     })
 }
 
+/// Deterministic 128-bit structural hash of a `serde_json::Value`, matching `serde_json::Value::eq`
+/// (`PosInt` vs `NegInt` vs `Float`, canonicalizing `-0.0` to `0.0`).
+fn hash_json(value: &Json) -> [u64; 2] {
+    struct Hasher128 {
+        h0: u64,
+        h1: u64,
+    }
+    impl Hasher128 {
+        #[inline]
+        fn mix_u64(&mut self, x: u64) {
+            self.h0 = (self.h0 ^ x).wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(27);
+            self.h1 = (self.h1 ^ x.wrapping_add(0xBF58_476D_1CE4_E5B9)).wrapping_mul(0x94D0_49BB_1331_11EB).rotate_left(31);
+        }
+
+        fn mix_bytes(&mut self, bytes: &[u8]) {
+            self.mix_u64(bytes.len() as u64);
+            let mut chunks = bytes.chunks_exact(8);
+            for chunk in &mut chunks {
+                self.mix_u64(u64::from_le_bytes(chunk.try_into().unwrap()));
+            }
+            let rem = chunks.remainder();
+            if !rem.is_empty() {
+                let mut tail = [0u8; 8];
+                tail[..rem.len()].copy_from_slice(rem);
+                self.mix_u64(u64::from_le_bytes(tail));
+            }
+        }
+
+        fn hash_value(&mut self, value: &Json) {
+            match value {
+                Json::Null => self.mix_u64(0x10),
+                Json::Bool(b) => {
+                    self.mix_u64(0x20);
+                    self.mix_u64(u64::from(*b));
+                }
+                Json::Number(n) => {
+                    if let Some(u) = n.as_u64() {
+                        self.mix_u64(0x30);
+                        self.mix_u64(u);
+                    } else if let Some(i) = n.as_i64() {
+                        self.mix_u64(0x31);
+                        self.mix_u64(i as u64);
+                    } else if let Some(f) = n.as_f64() {
+                        self.mix_u64(0x32);
+                        let bits = if f == 0.0 { 0.0f64.to_bits() } else { f.to_bits() };
+                        self.mix_u64(bits);
+                    } else {
+                        self.mix_u64(0x33);
+                        self.mix_bytes(n.to_string().as_bytes());
+                    }
+                }
+                Json::String(s) => {
+                    self.mix_u64(0x40);
+                    self.mix_bytes(s.as_bytes());
+                }
+                Json::Array(arr) => {
+                    self.mix_u64(0x50);
+                    self.mix_u64(arr.len() as u64);
+                    for elem in arr {
+                        self.hash_value(elem);
+                    }
+                }
+                Json::Object(map) => {
+                    self.mix_u64(0x60);
+                    self.mix_u64(map.len() as u64);
+                    for (k, v) in map {
+                        self.mix_bytes(k.as_bytes());
+                        self.hash_value(v);
+                    }
+                }
+            }
+        }
+
+        fn finish(self) -> [u64; 2] {
+            let avalanche = |mut z: u64| {
+                z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+                z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+                z ^ (z >> 31)
+            };
+            [avalanche(self.h0 ^ self.h1.rotate_left(13)), avalanche(self.h1 ^ self.h0.rotate_left(19))]
+        }
+    }
+    let mut state = Hasher128 { h0: 0x243F_6A88_85A3_08D3, h1: 0x1319_8A2E_0370_7344 };
+    state.hash_value(value);
+    state.finish()
+}
+
+impl Record {
+    /// Replaces owned `serde_json::Value` entries in `file` with sorted 128-bit structural hashes.
+    /// Used under `keep_none` once a record has been handed over by a streaming take.
+    fn compact_file(&mut self) {
+        if self.file.is_empty() {
+            return;
+        }
+        let mut hashes: Vec<(NameId, [u64; 2])> = self.file.drain().map(|(name, value)| (name, hash_json(&value))).collect();
+        hashes.sort_unstable_by_key(|(name, _)| *name);
+        self.file = FxHashMap::default();
+        self.file_hashes = hashes.into_boxed_slice();
+    }
+
+    #[inline]
+    fn file_matches(&self, name: NameId, value: &Json) -> bool {
+        if let Some(prev) = self.file.get(&name) {
+            return prev == value;
+        }
+        if let Ok(idx) = self.file_hashes.binary_search_by_key(&name, |(k, _)| *k) {
+            return self.file_hashes[idx].1 == hash_json(value);
+        }
+        false
+    }
+}
+
 /// Records a change of `name` at the current frame (the latest value in a frame wins),
 /// without mutating entries already handed over by a streaming take (`index < handed`).
 fn change_with_cursor(record: &mut Record, name: NameId, track: Track, value: Json, frame: u32, cursor: Option<&stream::Cursor>) -> bool {
-    let previous = record.last.get(&name).or_else(|| record.file.get(&name));
-    if previous == Some(&value) {
+    let unchanged = match record.last.get(&name) {
+        Some(prev) => prev == &value,
+        None => record.file_matches(name, &value),
+    };
+    if unchanged {
         return false;
     }
     record.last.insert(name, value.clone());
@@ -3587,6 +3705,7 @@ fn appear(inner: &mut Inner, state: &State, engine: &Engine, id: InstanceId, par
         properties,
         references,
         file: FxHashMap::default(),
+        file_hashes: Box::default(),
         last: FxHashMap::default(),
         changes: Vec::new(),
         emits: Vec::new(),
@@ -3617,6 +3736,20 @@ fn appear(inner: &mut Inner, state: &State, engine: &Engine, id: InstanceId, par
     if rest.is_some_and(|r| !finite_affine(&r)) {
         inner.warnings.push(format!("{} appeared at a NaN or infinite CFrame: it is drawn where it next moves", record.path));
     }
+    let compact_file = inner.keep_none && stream::compact_file_enabled();
+    let mut pending_hashes: Vec<(NameId, [u64; 2])> = Vec::new();
+    let put_file = |record: &mut Record, hashes: &mut Vec<(NameId, [u64; 2])>, name: NameId, value: Json| {
+        if compact_file {
+            let hash = hash_json(&value);
+            if let Some(slot) = hashes.iter_mut().find(|(n, _)| *n == name) {
+                slot.1 = hash;
+            } else {
+                hashes.push((name, hash));
+            }
+        } else {
+            record.file.insert(name, value);
+        }
+    };
     // a ViewportFrame's camera as Roblox files keep it: its CameraCFrame and CameraFieldOfView (the
     // CurrentCamera reference is not saved), followed as the camera moves (sample_changes)
     if plan.is_viewport {
@@ -3627,10 +3760,11 @@ fn appear(inner: &mut Inner, state: &State, engine: &Engine, id: InstanceId, par
                 let key = ustr(engine.reflection.name(name));
                 record.properties.retain(|(property, _)| *property != key);
                 record.properties.push((key, variant));
-                record.file.insert(name, json);
+                put_file(&mut record, &mut pending_hashes, name, json);
             }
         }
     }
+    let face_controls = is_a(engine, class, "FaceControls");
     // the file's values of what is tracked
     for prop in &plan.tracked {
         let value = if prop.track == Track::Effective {
@@ -3661,33 +3795,39 @@ fn appear(inner: &mut Inner, state: &State, engine: &Engine, id: InstanceId, par
             None
         };
         if let Some(value) = value {
-            record.file.insert(prop.file_key, value);
+            // a FaceControls' values are set by the playback at the frame it appears: the scene file keeps none (Roblox does
+            // not save them), so r-object reads 0 for each until a set
+            if face_controls && value.as_f64().is_some_and(|v| v != 0.0) {
+                change(&mut record, prop.file_key, Track::Plain, value, frame);
+            } else {
+                put_file(&mut record, &mut pending_hashes, prop.file_key, value);
+            }
         }
     }
     // a player's DisplayName is set by the playback at the frame it appears: the scene file keeps none (rbx-dom does not
     // serialize it)
     let player = held_root == Some(PLAYERS);
     if player && let Some(display) = engine.reflection.name_id("DisplayName") {
-        record.file.remove(&display);
+        if compact_file {
+            pending_hashes.retain(|(n, _)| *n != display);
+        } else {
+            record.file.remove(&display);
+        }
         if let Some(value) = state.dom.raw_get(id, display).and_then(|raw| to_json(engine, raw)) {
             change(&mut record, display, Track::Plain, value, frame);
         }
     }
-    // a FaceControls' values are set by the playback at the frame it appears: the scene file keeps none (Roblox does
-    // not save them), so r-object reads 0 for each until a set
-    if is_a(engine, class, "FaceControls") {
-        for prop in &plan.tracked {
-            if record.file.get(&prop.file_key).and_then(Json::as_f64).is_some_and(|value| value != 0.0)
-                && let Some(value) = record.file.remove(&prop.file_key)
-            {
-                change(&mut record, prop.file_key, Track::Plain, value, frame);
-            }
-        }
-    }
     // hidden in the file until it appears, then shown by the playback (a Lighting child is kept in the
     // file's ~Lighting folder, so the playback moves it into Lighting even from the first frame)
-    if frame > 0 || matches!(record.visibility, Visibility::Lighting) {
-        hide_in_file(&mut record, engine);
+    let hidden_initially = frame > 0 || matches!(record.visibility, Visibility::Lighting);
+    if hidden_initially {
+        hide_in_file(&mut record, engine, compact_file.then_some(&mut pending_hashes));
+    }
+    if compact_file && !pending_hashes.is_empty() {
+        pending_hashes.sort_unstable_by_key(|(name, _)| *name);
+        record.file_hashes = pending_hashes.into_boxed_slice();
+    }
+    if hidden_initially {
         show(&mut record, state, engine, frame, None);
     }
     if plan.is_explosion && frame > 0 {
@@ -3723,12 +3863,21 @@ fn visible_name() -> NameId {
 }
 
 /// The file holds the copy hidden (it appears later).
-fn hide_in_file(record: &mut Record, engine: &Engine) {
-    let set = |record: &mut Record, property: &str, variant: Variant, name: NameId, encoded: Json| {
+fn hide_in_file(record: &mut Record, engine: &Engine, mut pending_hashes: Option<&mut Vec<(NameId, [u64; 2])>>) {
+    let mut set = |record: &mut Record, property: &str, variant: Variant, name: NameId, encoded: Json| {
         let key = ustr(property);
         record.properties.retain(|(p, _)| *p != key);
         record.properties.push((key, variant));
-        record.file.insert(name, encoded);
+        if let Some(hashes) = pending_hashes.as_deref_mut() {
+            let hash = hash_json(&encoded);
+            if let Some(slot) = hashes.iter_mut().find(|(n, _)| *n == name) {
+                slot.1 = hash;
+            } else {
+                hashes.push((name, hash));
+            }
+        } else {
+            record.file.insert(name, encoded);
+        }
     };
     match record.visibility {
         Visibility::Transparency => set(record, "Transparency", Variant::Float32(1.0), transparency_name(engine), json!(1.0)),
@@ -5181,6 +5330,7 @@ fn pseudo_appear(inner: &mut Inner, state: &State, engine: &Engine, owner: Insta
         properties,
         references: Vec::new(),
         file,
+        file_hashes: Box::default(),
         last: FxHashMap::default(),
         changes: Vec::new(),
         emits: Vec::new(),
@@ -5203,7 +5353,14 @@ fn pseudo_appear(inner: &mut Inner, state: &State, engine: &Engine, owner: Insta
         is_sampled: false,
     };
     if frame > 0 {
-        hide_in_file(&mut record, engine);
+        if inner.keep_none && stream::compact_file_enabled() {
+            let mut hashes = Vec::new();
+            hide_in_file(&mut record, engine, Some(&mut hashes));
+            hashes.sort_unstable_by_key(|(name, _)| *name);
+            record.file_hashes = hashes.into_boxed_slice();
+        } else {
+            hide_in_file(&mut record, engine, None);
+        }
         show(&mut record, state, engine, frame, None);
     }
     inner.records.push(record);
@@ -5228,6 +5385,7 @@ fn stage_record(id: InstanceId, class: ClassId, class_name: &str, path: &str) ->
         properties: Vec::new(),
         references: Vec::new(),
         file: FxHashMap::default(),
+        file_hashes: Box::default(),
         last: FxHashMap::default(),
         changes: Vec::new(),
         emits: Vec::new(),

@@ -38,6 +38,22 @@ pub fn typed_delta_enabled() -> bool {
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_TYPED_DELTA, &ENABLED, |v| v.map(str::trim) != Some("0"))
 }
 
+/// Whether a streaming recorder with [`Recorder::keep_no_history`] frees already-streamed
+/// `Record::properties` / `Record::references` and shrinks drained history vectors after each take
+/// (`R_ENGINE_RECORDER_SHED_STREAMED=0` disables).
+fn shed_streamed_enabled() -> bool {
+    static ENABLED: OnceLock<bool> = OnceLock::new();
+    crate::env_track::cached(crate::env_track::Key::R_ENGINE_RECORDER_SHED_STREAMED, &ENABLED, |v| v.map(str::trim) != Some("0"))
+}
+
+/// Whether a streaming recorder with [`Recorder::keep_no_history`] stores compact 128-bit hashes
+/// instead of `Record::file` JSON maps and trims boot-spike recorder table capacities
+/// (`R_ENGINE_RECORDER_COMPACT_FILE=0` disables).
+pub(super) fn compact_file_enabled() -> bool {
+    static ENABLED: OnceLock<bool> = OnceLock::new();
+    crate::env_track::cached(crate::env_track::Key::R_ENGINE_RECORDER_COMPACT_FILE, &ENABLED, |v| v.map(str::trim) != Some("0"))
+}
+
 /// Options for [`Recorder::stream_with`].
 #[derive(Clone, Copy, Debug, Default)]
 pub struct StreamOptions {
@@ -303,6 +319,14 @@ impl Default for ActionLog {
 pub(super) struct Stream {
     /// The records handed over: records are only ever appended, so a take's new ones are those from here
     records: usize,
+    /// High-water record index whose already-streamed `properties` and `references` have been shed under `keep_none`
+    shed_records: usize,
+    /// Whether `lighting` and `clouds` initial `properties` / `references` were shed after the first take under `keep_none`
+    shed_file_roots: bool,
+    /// High-water record index whose `Record::file` map has been compacted to `file_hashes` under `keep_none`
+    compacted_records: usize,
+    /// Whether `lighting` and `clouds` `file` maps were compacted after the first take under `keep_none`
+    compacted_file_roots: bool,
     cursors: Vec<Cursor>,
     lighting: Cursor,
     clouds: Cursor,
@@ -453,16 +477,17 @@ impl Recorder {
 /// weighed against; a property's last value is in `Record::last`); the camera's and the listener's keys but the last;
 /// the actions.
 fn forget_handed(inner: &mut Inner, stream: &mut Stream) {
+    let shed = shed_streamed_enabled();
     for &index in &stream.grown {
         if let (Some(record), Some(cursor)) = (inner.records.get_mut(index), stream.cursors.get_mut(index)) {
-            forget_record(record, cursor);
+            forget_record(record, cursor, shed);
         }
     }
     if let Some(record) = inner.lighting.as_mut() {
-        forget_record(record, &mut stream.lighting);
+        forget_record(record, &mut stream.lighting, shed);
     }
     if let Some(record) = inner.clouds.as_mut() {
-        forget_record(record, &mut stream.clouds);
+        forget_record(record, &mut stream.clouds, shed);
     }
     let camera = stream.camera.min(inner.camera.len());
     if camera > 1 {
@@ -474,13 +499,91 @@ fn forget_handed(inner: &mut Inner, stream: &mut Stream) {
         inner.listener.drain(..listener - 1);
     }
     match &mut stream.action_log {
-        ActionLog::Lazy(log) => log.clear(),
-        ActionLog::Eager(log) => log.clear(),
+        ActionLog::Lazy(log) => {
+            log.clear();
+            if shed && log.capacity() > 256 {
+                log.shrink_to_fit();
+            }
+        }
+        ActionLog::Eager(log) => {
+            log.clear();
+            if shed && log.capacity() > 256 {
+                log.shrink_to_fit();
+            }
+        }
+    }
+    if shed {
+        let up_to = stream.records.min(inner.records.len());
+        if stream.shed_records < up_to {
+            for record in &mut inner.records[stream.shed_records..up_to] {
+                record.properties = Vec::new();
+                record.references = Vec::new();
+            }
+            stream.shed_records = up_to;
+        }
+        if !stream.shed_file_roots && stream.first_take.is_some() {
+            if let Some(record) = inner.lighting.as_mut() {
+                record.properties = Vec::new();
+                record.references = Vec::new();
+            }
+            if let Some(record) = inner.clouds.as_mut() {
+                record.properties = Vec::new();
+                record.references = Vec::new();
+            }
+            stream.shed_file_roots = true;
+        }
+        if inner.camera.capacity() > inner.camera.len().max(4) * 4 {
+            inner.camera.shrink_to_fit();
+        }
+        if inner.listener.capacity() > inner.listener.len().max(4) * 4 {
+            inner.listener.shrink_to_fit();
+        }
+    }
+    if compact_file_enabled() {
+        let up_to = stream.records.min(inner.records.len());
+        if stream.compacted_records < up_to {
+            for record in &mut inner.records[stream.compacted_records..up_to] {
+                record.compact_file();
+            }
+            stream.compacted_records = up_to;
+        }
+        if !stream.compacted_file_roots && stream.first_take.is_some() {
+            if let Some(record) = inner.lighting.as_mut() {
+                record.compact_file();
+            }
+            if let Some(record) = inner.clouds.as_mut() {
+                record.compact_file();
+            }
+            stream.compacted_file_roots = true;
+        }
+        if inner.records.capacity() > inner.records.len() + 4096 {
+            inner.records.shrink_to(inner.records.len() + 1024);
+        }
+        if inner.by_id.capacity() > inner.by_id.len() + 4096 {
+            inner.by_id.shrink_to(inner.by_id.len() + 1024);
+        }
+        if inner.present.capacity() > inner.present.len() + 4096 {
+            inner.present.shrink_to(inner.present.len() + 1024);
+        }
+        if inner.seen.capacity() > inner.seen.len() + 4096 {
+            inner.seen.shrink_to(inner.seen.len() + 1024);
+        }
+        if stream.cursors.capacity() > stream.cursors.len() + 4096 {
+            stream.cursors.shrink_to(stream.cursors.len() + 1024);
+        }
+    }
+}
+
+/// Shrinks a drained vector when its boot-time capacity far exceeds its retained length.
+#[inline]
+fn shrink_if_excess<T>(vec: &mut Vec<T>) {
+    if vec.capacity() > vec.len().max(4) * 4 {
+        vec.shrink_to_fit();
     }
 }
 
 /// A record's lists cut to what the next samples read ([`forget_handed`]).
-fn forget_record(record: &mut Record, cursor: &mut Cursor) {
+fn forget_record(record: &mut Record, cursor: &mut Cursor, shed: bool) {
     let handed = cursor.motion.min(record.motion.len());
     if handed > 1 {
         record.motion.drain(..handed - 1);
@@ -490,6 +593,9 @@ fn forget_record(record: &mut Record, cursor: &mut Cursor) {
         let count = (*handed).min(list.len());
         list.drain(..count);
         *handed -= count;
+        if shed {
+            shrink_if_excess(list);
+        }
     }
     let count = cursor.emits.min(record.emits.len());
     record.emits.drain(..count);
@@ -503,6 +609,13 @@ fn forget_record(record: &mut Record, cursor: &mut Cursor) {
     let count = cursor.parents.min(record.parents.len());
     record.parents.drain(..count);
     cursor.parents -= count;
+    if shed {
+        shrink_if_excess(&mut record.motion);
+        shrink_if_excess(&mut record.emits);
+        shrink_if_excess(&mut record.clears);
+        shrink_if_excess(&mut record.ref_changes);
+        shrink_if_excess(&mut record.parents);
+    }
 }
 
 /// The frame's moment for a streaming recorder ([`Recorder::sample`]): the engine clock since frame 0.

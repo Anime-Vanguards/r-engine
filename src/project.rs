@@ -5065,13 +5065,21 @@ fn snapshot_plan_key(path: &Path, stamp: crate::files::Stamp) -> Vec<u8> {
     format!("snapshot {}|{}|{}|{}", model_assets::conversion_digest(), snapshot_plan_norm(path), stamp.len, stamp.modified).into_bytes()
 }
 
+/// Whether `SnapshotPlan::instantiate` shares memory-mapped `ModelPlan` tables via `Props::Plan`
+/// and `Attributes::Plan` instead of materializing owned property vectors per instance
+/// (`R_ENGINE_SNAPSHOT_SHARE_PLAN=0` disables).
+fn snapshot_share_plan_enabled() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    crate::env_track::cached(crate::env_track::Key::R_ENGINE_SNAPSHOT_SHARE_PLAN, &ENABLED, |v| v.map(str::trim) != Some("0"))
+}
+
 struct SnapshotRoot {
     name: String,
     stepping: WorkspaceStart,
     http: Option<bool>,
     class: String,
     is_service: bool,
-    plan: ModelPlan,
+    plan: std::sync::Arc<ModelPlan>,
 }
 
 struct SnapshotPlan {
@@ -5095,7 +5103,7 @@ impl SnapshotPlan {
                     http: place_http(source),
                     class: source.class.to_string(),
                     is_service,
-                    plan,
+                    plan: std::sync::Arc::new(plan),
                 }
             })
             .collect();
@@ -5112,7 +5120,7 @@ impl SnapshotPlan {
                 http: root.http,
                 class: root.class,
                 is_service: root.is_service,
-                plan: ModelPlan::clone_compacted(&root.plan),
+                plan: std::sync::Arc::new(ModelPlan::clone_compacted(&root.plan)),
             })
             .collect();
         SnapshotPlan { roots }
@@ -5264,7 +5272,7 @@ impl SnapshotPlan {
                 Some(file) => ModelPlan::decode_mapped_slice(file.clone(), plan_offset, plan_len, SNAPSHOT_ROOT_KEY)?,
                 None => ModelPlan::decode(plan_bytes, SNAPSHOT_ROOT_KEY)?,
             };
-            roots.push(SnapshotRoot { name, stepping, http, class, is_service, plan });
+            roots.push(SnapshotRoot { name, stepping, http, class, is_service, plan: std::sync::Arc::new(plan) });
         }
         if cursor != bytes.len() {
             return None;
@@ -5296,7 +5304,13 @@ impl SnapshotPlan {
                 mount_stepping(engine, existing, root.stepping);
                 mount_http(engine, existing, root.http);
                 mount_lighting(engine, existing, &root.plan);
-                result.extend(root.plan.instantiate_root_children(engine, existing));
+                if snapshot_share_plan_enabled() {
+                    result.extend(root.plan.instantiate_root_children_shared(engine, existing));
+                } else {
+                    result.extend(root.plan.instantiate_root_children(engine, existing));
+                }
+            } else if snapshot_share_plan_enabled() {
+                result.extend(root.plan.instantiate_shared(engine, Some(parent)));
             } else {
                 result.extend(root.plan.instantiate(engine, Some(parent)));
             }

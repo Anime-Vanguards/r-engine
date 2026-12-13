@@ -557,6 +557,41 @@ impl Broad {
 
     pub fn has_resting_shapes(&self) -> bool { self.resting.root != NONE }
 
+    /// Appends every deferred anchored body in `self.fixed` whose placeholder AABB overlaps any
+    /// collidable shape in `shapes`.
+    pub fn deferred_overlapping_fixed(&self, bodies: &Bodies, shapes: std::ops::Range<usize>, out: &mut Vec<BodyId>) {
+        if bodies.deferred_count == 0 { return; }
+        for a in &bodies.shapes[shapes] {
+            if !a.collidable { continue; }
+            let bounds = Bounds::of(a);
+            self.fixed.overlaps(bounds, |slot| {
+                let b = &bodies.shapes[slot];
+                if b.deferred_mesh && bodies.live(b.body) && bodies.meta[b.body].world == bodies.meta[a.body].world {
+                    out.push(b.body);
+                }
+            });
+        }
+    }
+
+    /// Whether any resting sleeping shape overlaps any shape of `body` (padded by wake_at's 0.05).
+    pub fn has_resting_overlap(&self, bodies: &Bodies, body: BodyId) -> bool {
+        if !self.has_resting_shapes() { return false; }
+        let m = &bodies.meta[body];
+        let mut hit = false;
+        for shape in &bodies.shapes[m.shapes.clone()] {
+            if !shape.collidable { continue; }
+            let bounds = Bounds::of(shape).swept(Vec3::ZERO, 0.05);
+            self.resting.overlaps(bounds, |slot| {
+                let other = &bodies.shapes[slot];
+                if other.collidable && bodies.meta[other.body].world == m.world {
+                    hit = true;
+                }
+            });
+            if hit { return true; }
+        }
+        false
+    }
+
     pub fn touch_interest_wakes(&mut self, bodies: &Bodies, sleep: &Sleep, body: BodyId, shapes: std::ops::Range<usize>) {
         self.wake.clear();
         if !self.has_resting_shapes() { return; }
@@ -941,6 +976,7 @@ mod tests {
         pieces.ranges.extend([0..0, 0..1]);
         pieces.colliders.push(Collider {
             part: sheet, serial: sheet.index, entered: 0, body: 0, part_index: 1, collidable: true, can_touch: true, interested: false,
+            deferred_mesh: false,
             shape: Shape::Box { half }, local: Pose::IDENTITY,
             pose: offset, from_body: offset, centre: Vec3::ZERO, half, group: 0, mask: 0,
             material: Material::from_properties([0.0; 6]),

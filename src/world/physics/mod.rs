@@ -610,6 +610,14 @@ fn impact_relative() -> bool {
     crate::env_track::cached_os(crate::env_track::Key::R_ENGINE_IMPACT_RELATIVE, &ON, |v| v.is_none_or(|v| v != "0"))
 }
 
+/// Anchored MeshParts enter physics as one conservative placeholder box collider and lazily
+/// decode/expand into their exact convex hulls on first broadphase overlap before narrowphase.
+/// `R_ENGINE_PHYSICS_LAZY_MESH_COLLIDERS=0` eagerly builds all anchored convex hulls at assembly.
+fn lazy_mesh_colliders_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    crate::env_track::cached(crate::env_track::Key::R_ENGINE_PHYSICS_LAZY_MESH_COLLIDERS, &ON, |value| value != Some("0"))
+}
+
 /// Emit each convex piece with its pose relative to the part and its own local bounds centre and half extents, with the
 /// Next Generation solver's mesh and union surfaces when `next_generation`. With `floor`, a Block collides at least
 /// [`COLLISION_MIN_HALF`] along each axis.
@@ -809,6 +817,27 @@ impl Physics {
             .then_some((Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)));
         let mut min_edge = f32::INFINITY;
         let mut aero_body = (!anchored && valid && names.fluid.active(state, world)).then(crate::world::aero::AeroBody::default);
+        let mut defer_meshes = anchored && valid && lazy_mesh_colliders_enabled();
+        let mut any_deferred_candidate = false;
+        if defer_meshes {
+            for &member in parts {
+                let collidable = state.dom.boolean(member, flags.collide) != Some(false);
+                let (can_touch, _) = self.events.flags(state, member);
+                if !(collidable || can_touch) { continue; }
+                let solid = query::solid_with(state, &engine.reflection, &names.shape, member);
+                let frame_pos = Vec3::from(solid.frame.translation) - mass.centre;
+                let frame_rot = Mat3::from(solid.frame.matrix3);
+                if !(frame_pos.is_finite() && frame_rot.is_finite() && solid.half_extents().is_finite()) { continue; }
+                if crate::meshes_collision::deferred_bounds(state, member, solid.half_extents() * 2.0, next_generation).is_some() {
+                    any_deferred_candidate = true;
+                } else {
+                    defer_meshes = false;
+                    break;
+                }
+            }
+            defer_meshes &= any_deferred_candidate;
+        }
+        let mut has_deferred = false;
         for (index, &member) in parts.iter().enumerate() {
             let solid = query::solid_with(state, &engine.reflection, &names.shape, member);
             if assembly.len() == 1 {
@@ -850,15 +879,29 @@ impl Physics {
                 let (group, mask) = collision_filter(state, member, names.group, &masks);
                 let material = Material::from_properties(gravity::physical_properties(state, setup, member));
                 let entered = if can_touch { super::broadphase::entered_at(state, member) } else { 0 };
-                solver_colliders(state, &solid, next_generation, next_generation && thin_floor(), |shape, local, centre, half| {
-                    let at = frame.compose(local);
-                    let extent = if let Shape::Ball { r } = &shape { *r } else { half.length() };
-                    radius = radius.max((at.pos + at.rot * centre).length() + extent);
-                    let pose = Pose { pos: mass.centre + at.pos, rot: at.rot };
-                    p.colliders.push(Collider { body: 0, part: member, serial: state.dom.at(member).serial, entered, part_index: index, shape, local,
-                        from_body: at, pose, centre, half, group, mask, material, floor_geometry: body::FloorGeometry::Collider,
-                        collidable, can_touch, interested });
-                });
+                if defer_meshes
+                    && let Some((centre, half)) = crate::meshes_collision::deferred_bounds(state, member, solid.half_extents() * 2.0, next_generation)
+                {
+                    radius = radius.max((frame.pos + frame.rot * centre).length() + half.length());
+                    let pose = Pose { pos: mass.centre + frame.pos, rot: frame.rot };
+                    p.colliders.push(Collider {
+                        body: 0, part: member, serial: state.dom.at(member).serial, entered, part_index: index,
+                        shape: Shape::Box { half }, local: Pose::IDENTITY, from_body: frame, pose, centre, half,
+                        group, mask, material, floor_geometry: body::FloorGeometry::Collider,
+                        collidable, can_touch, interested, deferred_mesh: true,
+                    });
+                    has_deferred = true;
+                } else {
+                    solver_colliders(state, &solid, next_generation, next_generation && thin_floor(), |shape, local, centre, half| {
+                        let at = frame.compose(local);
+                        let extent = if let Shape::Ball { r } = &shape { *r } else { half.length() };
+                        radius = radius.max((at.pos + at.rot * centre).length() + extent);
+                        let pose = Pose { pos: mass.centre + at.pos, rot: at.rot };
+                        p.colliders.push(Collider { body: 0, part: member, serial: state.dom.at(member).serial, entered, part_index: index, shape, local,
+                            from_body: at, pose, centre, half, group, mask, material, floor_geometry: body::FloorGeometry::Collider,
+                            collidable, can_touch, interested, deferred_mesh: false });
+                    });
+                }
                 body::MeshFloor::bind(state, &solid, &mut p.colliders[start..]);
             }
             p.ranges.push(start..p.colliders.len());
@@ -867,6 +910,10 @@ impl Physics {
         let b = &mut self.bodies;
         let fixed = anchored || super::ownership::remote(engine, state, root);
         let id = b.install(reuse, world, parts, mass, fixed.then_some(root), p);
+        if has_deferred {
+            b.meta[id].has_deferred = true;
+            b.deferred_count += 1;
+        }
         b.meta[id].board = board;
         b.meta[id].rank = body::Rank::of(state, &engine.reflection, root, parts.len(), &mass);
         b.visual_count(id, assembly.len() - parts.len());
@@ -897,6 +944,98 @@ impl Physics {
             if !followers.is_empty() && (input.linear != Vec3::ZERO || input.spin != Vec3::ZERO) { gravity::hold(state, setup, root, followers); }
         }
         id
+    }
+
+    /// Expands deferred anchored MeshPart bodies in place into their exact convex hull colliders
+    /// and updates `Broad::fixed` and `Broad::moving_geometry.mesh_floors`.
+    pub(super) fn expand_deferred_bodies(&mut self, reflection: &crate::Reflection, state: &State, to_expand: &mut Vec<body::BodyId>) -> bool {
+        if to_expand.is_empty() || self.bodies.deferred_count == 0 {
+            to_expand.clear();
+            return false;
+        }
+        to_expand.sort_unstable();
+        to_expand.dedup();
+        let next_generation = self.next_generation();
+        let floor = next_generation && thin_floor();
+        let mut expanded = false;
+        for &id in to_expand.iter() {
+            if !self.bodies.live(id) || !self.bodies.meta[id].has_deferred {
+                continue;
+            }
+            let old_shapes = self.bodies.meta[id].shapes.clone();
+            self.broad.remove(old_shapes);
+            let part_range = self.bodies.meta[id].parts.clone();
+            let body_pos = self.bodies.pos[id];
+            let valid = self.bodies.meta[id].valid;
+            let p = &mut self.pieces;
+            p.clear();
+            let mut radius = self.bodies.meta[id].radius;
+            for (local_idx, part_idx) in part_range.enumerate() {
+                let member = self.bodies.parts[part_idx];
+                let existing_range = self.bodies.part_shapes[part_idx].clone();
+                let start = p.colliders.len();
+                if valid && !existing_range.is_empty() && state.dom.get(member).is_some() {
+                    let old = &self.bodies.shapes[existing_range.start];
+                    let (serial, entered, group, mask, material, collidable, can_touch, interested) = (
+                        old.serial, old.entered, old.group, old.mask, old.material,
+                        old.collidable, old.can_touch, old.interested,
+                    );
+                    let solid = query::solid_with(state, reflection, &self.names.shape, member);
+                    let frame = self.bodies.part_pose[part_idx];
+                    if frame.pos.is_finite() && frame.rot.is_finite() && solid.half_extents().is_finite() {
+                        solver_colliders(state, &solid, next_generation, floor, |shape, local, centre, half| {
+                            let at = frame.compose(local);
+                            let extent = if let Shape::Ball { r } = &shape { *r } else { half.length() };
+                            radius = radius.max((at.pos + at.rot * centre).length() + extent);
+                            let pose = Pose { pos: body_pos + at.pos, rot: at.rot };
+                            p.colliders.push(Collider {
+                                body: id, part: member, serial, entered, part_index: local_idx,
+                                shape, local, from_body: at, pose, centre, half,
+                                group, mask, material, floor_geometry: body::FloorGeometry::Collider,
+                                collidable, can_touch, interested, deferred_mesh: false,
+                            });
+                        });
+                        body::MeshFloor::bind(state, &solid, &mut p.colliders[start..]);
+                    }
+                }
+                p.ranges.push(start..p.colliders.len());
+            }
+            self.bodies.meta[id].radius = radius;
+            self.bodies.replace_shapes(id, p);
+            self.broad.reserve(self.bodies.shapes.len());
+            self.broad.fixed_body(&self.bodies, id);
+            expanded = true;
+        }
+        to_expand.clear();
+        expanded
+    }
+
+    fn expand_deferred_in_pairs(&mut self, reflection: &crate::Reflection, state: &State) -> bool {
+        if self.bodies.deferred_count == 0 {
+            return false;
+        }
+        let mut to_expand = Vec::new();
+        for pair in self.broad.pairs.iter().chain(&self.broad.held).chain(&self.broad.touch_pairs) {
+            let a = &self.bodies.shapes[pair.0];
+            let b = &self.bodies.shapes[pair.1];
+            if a.deferred_mesh { to_expand.push(a.body); }
+            if b.deferred_mesh { to_expand.push(b.body); }
+        }
+        self.expand_deferred_bodies(reflection, state, &mut to_expand)
+    }
+
+    fn expand_deferred_in_touch_pairs(&mut self, reflection: &crate::Reflection, state: &State) -> bool {
+        if self.bodies.deferred_count == 0 {
+            return false;
+        }
+        let mut to_expand = Vec::new();
+        for pair in &self.broad.touch_pairs {
+            let a = &self.bodies.shapes[pair.0];
+            let b = &self.bodies.shapes[pair.1];
+            if a.deferred_mesh { to_expand.push(a.body); }
+            if b.deferred_mesh { to_expand.push(b.body); }
+        }
+        self.expand_deferred_bodies(reflection, state, &mut to_expand)
     }
 
     pub(super) fn conveyor_changed(&mut self, root: InstanceId) { self.conveyors.add(root); }
@@ -1076,7 +1215,8 @@ impl Physics {
             }
         }
         self.broad.wake.clear();
-        for &id in &self.retiring {
+        for i in 0..self.retiring.len() {
+            let id = self.retiring[i];
             // Taken on every retire, the kept-asleep resize below too, so no later retire reads an old write.
             let group_written = std::mem::take(&mut self.bodies.meta[id].group_written);
             let meta = &self.bodies.meta[id];
@@ -1095,6 +1235,10 @@ impl Physics {
             if meta.invalid_rotation && state.dom.get(meta.root).is_some()
                 && !super::frame::affine_of(state.dom.raw_get(meta.root, self.names.shape.cframe)).is_finite() {
                 self.fallen.retire_invalid(engine, state, setup, &self.bodies, id);
+            }
+            if self.bodies.deferred_count != 0 && self.bodies.meta[id].has_deferred && self.broad.has_resting_overlap(&self.bodies, id) {
+                let mut to_expand = vec![id];
+                self.expand_deferred_bodies(&engine.reflection, state, &mut to_expand);
             }
             if self.next_generation() { self.broad.wake_overlapping(&self.bodies, id); }
             else { self.broad.wake_neighbours(&self.bodies, id); }
@@ -1142,6 +1286,10 @@ impl Physics {
             self.bodies.notice(id, if reuse.is_some() { rows::BodyChangeKind::Changed } else { rows::BodyChangeKind::Added });
             if !initial {
                 self.broad.fixed_body(&self.bodies, id);
+                if self.bodies.deferred_count != 0 && self.bodies.meta[id].has_deferred && self.broad.has_resting_overlap(&self.bodies, id) {
+                    let mut to_expand = vec![id];
+                    self.expand_deferred_bodies(&engine.reflection, state, &mut to_expand);
+                }
                 self.broad.wake.clear();
                 if self.next_generation() { self.broad.wake_overlapping(&self.bodies, id); }
                 else { self.broad.wake_neighbours(&self.bodies, id); }
@@ -1228,8 +1376,19 @@ impl Physics {
         self.broad.wake.clear();
         let next_generation = self.next_generation();
         let welded_mass = next_generation || self.legacy_welded_mass;
-        let b = &mut self.bodies;
         let moved_load = next_generation && moved_load_rule();
+        if self.bodies.deferred_count != 0 {
+            let mut to_expand = Vec::new();
+            for &id in &self.reframed {
+                if self.bodies.meta[id].has_deferred && self.broad.has_resting_overlap(&self.bodies, id) {
+                    to_expand.push(id);
+                } else if moved_load && self.bodies.meta[id].moved_asleep && self.bodies.inv_mass[id] > 0.0 {
+                    self.broad.deferred_overlapping_fixed(&self.bodies, self.bodies.meta[id].shapes.clone(), &mut to_expand);
+                }
+            }
+            self.expand_deferred_bodies(&engine.reflection, state, &mut to_expand);
+        }
+        let b = &mut self.bodies;
         let mut held = Vec::new();
         for &id in &self.reframed {
             b.endpoints.mark_root(b.meta[id].root);
@@ -1661,7 +1820,12 @@ impl Physics {
                 self.sleep_changed = true;
                 continue;
             }
-            self.broad.find(&self.bodies, frame.dt, solver::MARGIN, updated.then_some(frame.gravity), self.events.touch_groups(state, frame.workspace));
+            loop {
+                self.broad.find(&self.bodies, frame.dt, solver::MARGIN, updated.then_some(frame.gravity), self.events.touch_groups(state, frame.workspace));
+                if !self.expand_deferred_in_pairs(frame.reflection, state) {
+                    break;
+                }
+            }
             if next_generation && !self.broad.wake.is_empty() {
                 self.broad.wake.clear();
                 let relative = impact_relative();
@@ -2031,7 +2195,12 @@ impl Physics {
         self.events.substep = 0;
         self.events.glimpsed.clear();
         if !self.events.changed_parts.is_empty() {
-            self.broad.changed_touches(&self.bodies, &self.sleep, &self.events.changed_parts, self.events.touch_groups(state, workspace));
+            loop {
+                self.broad.changed_touches(&self.bodies, &self.sleep, &self.events.changed_parts, self.events.touch_groups(state, workspace));
+                if !self.expand_deferred_in_touch_pairs(&engine.reflection, state) {
+                    break;
+                }
+            }
             let next_generation = self.next_generation();
             self.events.sample(&self.bodies, &self.broad, state.sched.frame, events::TouchSample::Start, None, next_generation.then_some(&*state));
             self.events.changed_parts.clear();
@@ -2799,7 +2968,7 @@ mod tests {
             let body = bodies.add(world, &[part], gravity::Body { mass: 8.0, centre: pos, inertia: Mat3::IDENTITY }, false);
             Collider { body, part, serial: index, entered: 0, shape: Shape::Box { half }, floor_geometry: body::FloorGeometry::Collider, local: Pose::IDENTITY, from_body: Pose::IDENTITY,
                 pose: Pose { pos, rot: Mat3::IDENTITY }, part_index: 0, centre: Vec3::ZERO, half, group: 0, mask: 0,
-                collidable: true, can_touch: true, interested: false, material: Material::from_properties([0.0; 6]) }
+                collidable: true, can_touch: true, interested: false, deferred_mesh: false, material: Material::from_properties([0.0; 6]) }
         };
         let mut base = make_box(1, Vec3::new(2.5, 0.3, 2.5), Vec3::ZERO);
         let mut cargo = make_box(2, Vec3::splat(0.9), Vec3::new(0.1, 1.22, 0.0));
@@ -3341,5 +3510,76 @@ mod tests {
         assert_eq!(physics.awake_parts, 0);
         assert!(samples.len() >= 650);
         assert!(samples[samples.len() - 200..].iter().all(|sample| sample.skipped));
+    }
+
+    /// Anchored MeshParts start as 1 deferred placeholder collider when `R_ENGINE_PHYSICS_LAZY_MESH_COLLIDERS`
+    /// is on, stay unexpanded when untouched, and lazily expand into exact hulls on first broadphase
+    /// overlap to produce bit-identical poses and velocities to eager hull construction.
+    #[test]
+    fn lazy_anchored_mesh_colliders_match_eager_bit_for_bit() {
+        let simulate = |lazy: bool| -> (usize, usize, Vec<[u32; 6]>) {
+            let job = crate::env_track::Job::new([(
+                "R_ENGINE_PHYSICS_LAZY_MESH_COLLIDERS",
+                Some(if lazy { "1" } else { "0" }),
+            )])
+            .unwrap();
+            let _entered = crate::env_track::enter(Some(job));
+            let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
+            let vm = mlua::Lua::new();
+            lua::start(&vm, &engine).unwrap();
+            run(&vm, &engine, r#"
+                local asset = game:GetService("AssetService")
+                local edit = asset:CreateEditableMesh()
+                local v0 = edit:AddVertex(Vector3.new(-4, -1, -4))
+                local v1 = edit:AddVertex(Vector3.new( 4, -1, -4))
+                local v2 = edit:AddVertex(Vector3.new( 4, -1,  4))
+                local v3 = edit:AddVertex(Vector3.new(-4, -1,  4))
+                local v4 = edit:AddVertex(Vector3.new( 0,  2,  0))
+                edit:AddTriangle(v0, v1, v2)
+                edit:AddTriangle(v0, v2, v3)
+                edit:AddTriangle(v0, v1, v4)
+                edit:AddTriangle(v1, v2, v4)
+                edit:AddTriangle(v2, v3, v4)
+                edit:AddTriangle(v3, v0, v4)
+                local near = asset:CreateMeshPartAsync(Content.fromObject(edit), { CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition })
+                near.Name, near.Anchored, near.Size, near.CFrame, near.Parent = "NearMesh", true, Vector3.new(8, 3, 8), CFrame.new(0, 0, 0), workspace
+                local far = asset:CreateMeshPartAsync(Content.fromObject(edit), { CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition })
+                far.Name, far.Anchored, far.Size, far.CFrame, far.Parent = "FarMesh", true, Vector3.new(8, 3, 8), CFrame.new(500, 0, 0), workspace
+                local ball = Instance.new("Part")
+                ball.Name, ball.Shape, ball.Size, ball.CFrame, ball.Parent = "Ball", Enum.PartType.Ball, Vector3.new(2, 2, 2), CFrame.new(0.8, 6, 0.4), workspace
+            "#);
+            let mut trace = Vec::new();
+            let mut deferred_after_step0 = 0;
+            let ball = {
+                let state = engine.state.borrow();
+                let ws = engine.world().workspace;
+                state.dom.at(ws).children.iter().copied()
+                    .find(|&id| state.dom.at(id).name.as_bytes() == b"Ball")
+                    .expect("Ball in workspace")
+            };
+            let cframe_name = engine.reflection.name_id("CFrame").unwrap();
+            let vel_name = engine.reflection.name_id("AssemblyLinearVelocity").unwrap();
+            for step in 0..45 {
+                crate::scheduler::step(&vm, &engine, Some(1.0 / 60.0)).unwrap();
+                let state = engine.state.borrow();
+                if step == 0 {
+                    deferred_after_step0 = state.physics.as_ref().unwrap().bodies.deferred_count;
+                }
+                let pos = crate::world::frame::affine_of(state.dom.raw_get(ball, cframe_name)).translation;
+                let vel = state.dom.raw_get(ball, vel_name).and_then(crate::world::frame::vector_of).unwrap_or(Vec3::ZERO);
+                trace.push([
+                    pos.x.to_bits(), pos.y.to_bits(), pos.z.to_bits(),
+                    vel.x.to_bits(), vel.y.to_bits(), vel.z.to_bits(),
+                ]);
+            }
+            let deferred_after_hit = engine.state.borrow().physics.as_ref().unwrap().bodies.deferred_count;
+            (deferred_after_step0, deferred_after_hit, trace)
+        };
+        let (eager_0, eager_end, eager_trace) = simulate(false);
+        let (lazy_0, lazy_end, lazy_trace) = simulate(true);
+        assert_eq!((eager_0, eager_end), (0, 0), "eager mode never defers");
+        assert_eq!(lazy_0, 2, "both anchored meshes start deferred before ball reaches near mesh");
+        assert_eq!(lazy_end, 1, "near mesh expands on contact while far mesh stays deferred");
+        assert_eq!(lazy_trace, eager_trace, "lazy mesh expansion must match eager physics bit-for-bit");
     }
 }

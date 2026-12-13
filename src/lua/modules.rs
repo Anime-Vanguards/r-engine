@@ -145,6 +145,20 @@ impl ModuleRecords {
         self.loadmodule_templates.remove(&script);
         self.json_loadmodule_templates.remove(&script);
     }
+
+    /// Drops transient boot caches (`prefetch`, compiled bytecode, parsed JSON) while preserving
+    /// loaded module records, pinned bytecode, chunk names, and alias configs.
+    pub(crate) fn compact_for_standby(&mut self) {
+        self.prefetch = None;
+        self.bytecode.clear();
+        self.bytecode.shrink_to_fit();
+        self.loadmodule_bytecode.clear();
+        self.loadmodule_bytecode.shrink_to_fit();
+        self.json_cache.clear();
+        self.json_cache.shrink_to_fit();
+        self.bjson_cache.clear();
+        self.bjson_cache.shrink_to_fit();
+    }
 }
 
 impl Drop for ModuleRecords {
@@ -926,6 +940,49 @@ pub fn forget_stale_modules() {
         }
     }
     store::flush_all();
+}
+
+/// Clears process-wide compiled source, bytecode, and JSON caches before a single-session standby
+/// process parks; later requires reload transparently from the disk module store or recompile.
+pub(crate) fn clear_standby_caches() {
+    if let Some(compiled) = COMPILED.get()
+        && let Ok(mut entries) = compiled.entries.write()
+    {
+        entries.clear();
+        entries.shrink_to_fit();
+    }
+    if let Some(loadmodule) = LOADMODULE_COMPILED.get()
+        && let Ok(mut entries) = loadmodule.write()
+    {
+        entries.clear();
+        entries.shrink_to_fit();
+    }
+    if let Some(json) = JSON_CACHE.get()
+        && let Ok(mut entries) = json.write()
+    {
+        entries.clear();
+        entries.shrink_to_fit();
+    }
+    if let Some(bjson) = BJSON_CACHE.get()
+        && let Ok(mut entries) = bjson.write()
+    {
+        entries.clear();
+        entries.shrink_to_fit();
+    }
+    if let Some(patched) = PATCHED_BYTECODE.get()
+        && let Ok(mut entries) = patched.write()
+    {
+        entries.clear();
+        entries.shrink_to_fit();
+    }
+    if let Ok(mut kept) = ENGINE_BYTECODE.lock() {
+        kept.clear();
+        kept.shrink_to_fit();
+    }
+    if let Ok(mut kept) = TINY_ENGINE_BYTECODE.lock() {
+        kept.clear();
+        kept.shrink_to_fit();
+    }
 }
 
 fn kept_loadmodule_bytecode(engine: &Engine, script: InstanceId, source: &[u8]) -> Option<StoredBytes> {

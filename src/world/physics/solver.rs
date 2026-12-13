@@ -4617,6 +4617,7 @@ mod tests {
                 bodies.part_pose.push(Pose::IDENTITY);
                 bodies.shapes.push(Collider {
                     body: floor_id, part: floor_part, serial: floor_part.index, entered: 0, collidable: true, can_touch: true, interested: false,
+                    deferred_mesh: false,
                     shape: Shape::Box { half: Vec3::new(200.0, 0.5, 200.0) },
                     floor_geometry: super::super::body::FloorGeometry::Collider,
                     local: Pose::IDENTITY, from_body: Pose::IDENTITY, pose: Pose { pos: Vec3::new(0.0, -0.5, 0.0), rot: Mat3::IDENTITY },
@@ -4641,6 +4642,7 @@ mod tests {
                     let shape = if idx % 17 == 0 { Shape::Wedge { half } } else { Shape::Box { half } };
                     bodies.shapes.push(Collider {
                         body: id, part, serial: part.index, entered: 0, collidable: idx != 0 && idx != 2, can_touch: true, interested: idx <= 2,
+                        deferred_mesh: false,
                         shape, local: Pose::IDENTITY, from_body: Pose::IDENTITY,
                         floor_geometry: super::super::body::FloorGeometry::Collider,
                         pose: Pose { pos, rot: Mat3::IDENTITY }, part_index: part_idx, centre: Vec3::ZERO, half,

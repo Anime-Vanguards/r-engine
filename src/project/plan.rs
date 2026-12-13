@@ -1272,7 +1272,17 @@ impl ModelPlan {
 
     /// Makes the plan's instances in `engine` (the roots children of `parent` when given), as
     /// ConvertLune makes them; returns the roots.
+    /// Instantiates the plan with shared [`PlanProps`] so unchanged nodes without instance references
+    /// read properties and attributes through the memory-mapped plan instead of owned vectors.
+    pub(crate) fn instantiate_shared(self: &Arc<Self>, engine: &Engine, parent: Option<InstanceId>) -> Vec<InstanceId> {
+        self.instantiate_with_table(engine, parent, Some(Rc::new(PlanProps::new_with(self.clone(), engine.reflection.clone()))))
+    }
+
     pub fn instantiate(&self, engine: &Engine, parent: Option<InstanceId>) -> Vec<InstanceId> {
+        self.instantiate_with_table(engine, parent, None)
+    }
+
+    fn instantiate_with_table(&self, engine: &Engine, parent: Option<InstanceId>, table: Option<Rc<PlanProps>>) -> Vec<InstanceId> {
         let reflection = &engine.reflection;
         let mut texts = Texts::default();
         let mut ids: Vec<InstanceId> = Vec::with_capacity(self.nodes.len());
@@ -1299,7 +1309,7 @@ impl ModelPlan {
         }
         let mut state = engine.state.borrow_mut();
         for (index, &id) in ids.iter().enumerate() {
-            fill(&mut state, reflection, self, index as u32, id, &mut texts, None, |target| ids[target as usize]);
+            fill(&mut state, reflection, self, index as u32, id, &mut texts, table.as_ref(), |target| ids[target as usize]);
         }
         // (the instances holding Rojo's Ref attributes, which a project's mount resolves: project::resolve_rojo_refs)
         for (index, &id) in ids.iter().enumerate() {
@@ -1311,9 +1321,19 @@ impl ModelPlan {
     }
 
     /// Instantiates only the children (and descendants) of the plan's single root directly under
+    /// `parent` using shared [`PlanProps`].
+    pub(crate) fn instantiate_root_children_shared(self: &Arc<Self>, engine: &Engine, parent: InstanceId) -> Vec<InstanceId> {
+        self.instantiate_root_children_with_table(engine, parent, Some(Rc::new(PlanProps::new_with(self.clone(), engine.reflection.clone()))))
+    }
+
+    /// Instantiates only the children (and descendants) of the plan's single root directly under
     /// `parent`, skipping node 0 itself. Any property reference targeting node 0 resolves to `Nil`,
     /// matching converting `source.children()` into an existing service root.
     pub(crate) fn instantiate_root_children(&self, engine: &Engine, parent: InstanceId) -> Vec<InstanceId> {
+        self.instantiate_root_children_with_table(engine, parent, None)
+    }
+
+    fn instantiate_root_children_with_table(&self, engine: &Engine, parent: InstanceId, table: Option<Rc<PlanProps>>) -> Vec<InstanceId> {
         if self.nodes.len() <= 1 {
             return Vec::new();
         }
@@ -1342,7 +1362,7 @@ impl ModelPlan {
         }
         let mut state = engine.state.borrow_mut();
         for (index, &id) in ids.iter().enumerate().skip(1) {
-            fill(&mut state, reflection, self, index as u32, id, &mut texts, None, |target| ids[target as usize]);
+            fill(&mut state, reflection, self, index as u32, id, &mut texts, table.as_ref(), |target| ids[target as usize]);
         }
         for (index, &id) in ids.iter().enumerate().skip(1) {
             if self.holds_rojo_ref(index) {
@@ -1681,6 +1701,13 @@ impl PlanProps {
         PlanProps { plan, values, names, attributes, reflection: Reflection::shared().ok(), texts: Default::default() }
     }
 
+    fn new_with(plan: Arc<ModelPlan>, reflection: Arc<Reflection>) -> PlanProps {
+        let values = (0..plan.values.len()).map(|_| std::cell::OnceCell::new()).collect();
+        let names = (0..plan.nodes.len()).map(|_| std::cell::OnceCell::new()).collect();
+        let attributes = (0..plan.extras.len()).map(|_| std::cell::OnceCell::new()).collect();
+        PlanProps { plan, values, names, attributes, reflection: Some(reflection), texts: Default::default() }
+    }
+
     /// Node `node`'s attributes, made now when they were not (a node read through it has some and
     /// none references an instance: [`fill`]).
     pub(crate) fn attributes(&self, node: u32) -> &[(Str, Value)] {
@@ -1708,6 +1735,19 @@ impl PlanProps {
     pub(crate) fn attribute_count(&self, node: u32) -> usize {
         let extra = self.plan.nodes[node as usize].extra;
         if extra == NO_EXTRA { 0 } else { self.plan.extras[extra as usize].attributes.len as usize }
+    }
+
+    /// Whether every attribute of `node` is guaranteed unchanged by `loopback::wire::portable_attribute`
+    /// (no instance references and no `CFrame`/`Other` variants), checked on packed metadata without
+    /// forcing `OnceCell` materialization.
+    pub(crate) fn attributes_portable_unchanged(&self, node: u32) -> bool {
+        let extra = self.plan.nodes[node as usize].extra;
+        if extra == NO_EXTRA {
+            return true;
+        }
+        self.plan.attributes[self.plan.extras[extra as usize].attributes.range()]
+            .iter()
+            .all(|attr| attr.kind == 0 && attr.value.kind != 12 && attr.value.kind != 13)
     }
 
     /// Node `node`'s stored value of property `name`.
@@ -2111,5 +2151,33 @@ mod tests {
         assert!(value_key(&PlanVal::Number(-0.0), &mut key));
         assert_ne!(zero, key, "-0 is not 0");
         assert!(!variant_key(&Variant::Ray(dom::Ray::new(dom::Vector3::new(0.0, 0.0, 0.0), dom::Vector3::new(1.0, 0.0, 0.0))), &mut key), "floats a key leaves out");
+    }
+
+    /// Shared plan instantiation attaches `Props::Plan` backed by `Rc<PlanProps>` while preserving
+    /// unmodeled properties on the instantiated instances.
+    #[test]
+    fn instantiate_shared_uses_plan_props_and_preserves_unmodeled() {
+        use rbx_dom_weak::{InstanceBuilder, types::BinaryString};
+
+        let dom = WeakDom::new(
+            InstanceBuilder::new("DataModel")
+                .with_child(
+                    InstanceBuilder::new("Part")
+                        .with_name("PlainPart")
+                        .with_property("Transparency", Variant::Float32(0.5)),
+                )
+                .with_child(
+                    InstanceBuilder::new("MeshPart")
+                        .with_name("CollMesh")
+                        .with_property("PhysicalConfigData", Variant::BinaryString(BinaryString::from(b"CSGPHS".to_vec()))),
+                ),
+        );
+
+        let engine = Engine::new(crate::Options::default()).unwrap();
+        let plan = Arc::new(ModelPlan::new(&engine.reflection, &dom, dom.root().children()));
+        let ids = plan.instantiate_shared(&engine, None);
+        let state = engine.state.borrow();
+        assert!(matches!(state.dom.at(ids[0]).props, crate::dom::Props::Plan(..)), "instantiate_shared uses Props::Plan");
+        assert!(state.dom.at(ids[1]).cold().unmodeled.as_ref().and_then(|u| u.bytes("PhysicalConfigData")).is_some());
     }
 }
