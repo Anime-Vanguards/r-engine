@@ -1,7 +1,8 @@
 //! Engine values as a recording writes them: playback JSON (r-object's README "Playback": numbers,
 //! booleans, strings and content URIs, `[x, y, z]` vectors and colours, 12-number CFrames,
 //! `[min, max]` ranges, `[[t, v, envelope]...]` / `[[t, r, g, b]...]` sequences, `[xs, xo, ys, yo]`
-//! UDim2s, `[scale, offset]` UDims, `[minX, minY, maxX, maxY]` Rects, enum items by value), and
+//! UDim2s, `[scale, offset]` UDims, `[minX, minY, maxX, maxY]` Rects, enum items by value, fonts as
+//! `{"family": uri, "weight": n, "style": n}`), and
 //! rbx-dom variants for the scene file (by the type rbx-dom's reflection gives the property).
 
 use glam::Affine3A;
@@ -99,7 +100,7 @@ pub fn localize(engine: &Engine, variant: &mut Variant) {
     }
 }
 
-/// `value` as a playback value; None when playback cannot set it (instances, fonts, script values).
+/// `value` as a playback value; None when playback cannot set it (instances, script values).
 pub fn to_json(engine: &Engine, value: &Value) -> Option<Json> {
     Some(match value {
         Value::Bool(b) => json!(b),
@@ -121,6 +122,13 @@ pub fn to_json(engine: &Engine, value: &Value) -> Option<Json> {
             Some(uri) => json!(uri.to_str_lossy()),
             None => json!(""),
         },
+        // a text's FontFace: its family's URI and its weight and style by their items' values, as the scene file's
+        // Font holds them (Enum.FontWeight 100..900, Enum.FontStyle Normal 0, Italic 1)
+        Value::Font(font) => json!({
+            "family": font.family.to_str_lossy(),
+            "weight": engine.reflection.enum_item_info(font.weight).value as i64,
+            "style": engine.reflection.enum_item_info(font.style).value as i64,
+        }),
         Value::Dom(variant) => match &**variant {
             Variant::CFrame(cframe) => cframe_json(&frame::to_affine(cframe)),
             // (its number, what a BrickColor is: a colour names one only as the palette's nearest)

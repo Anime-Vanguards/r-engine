@@ -2724,9 +2724,9 @@ fn every_gui_property() -> bool {
 /// Every other property a GUI class (a GuiBase2d or a UIComponent) saves, appended to `list` (its [`VISUAL`] tracks): a
 /// world GUI's content is laid out anew from the values it holds, so a write to one the list left out was never drawn (a
 /// player's name tag that turns its frames' AutomaticSize off once its layout is measured kept auto-sizing in r-object, its
-/// name drawn 118 GUI pixels right of the head). An enum is stepped (no value lies between two of its items); a value
-/// playback cannot set (a font) is left out where it is read ([`current`]); a reference is a reference's, and a Content is
-/// its string sibling's view, which the list names where it is drawn.
+/// name drawn 118 GUI pixels right of the head). An enum is stepped (no value lies between two of its items), and so is a
+/// font (a FontFace: `encode::to_json`); a value playback cannot set is left out where it is read ([`current`]); a
+/// reference is a reference's, and a Content is its string sibling's view, which the list names where it is drawn.
 fn gui_properties(inner: &mut Inner, engine: &Engine, class: ClassId, list: &mut Vec<(NameId, Track, Option<NameId>)>) {
     let reserved = |property: &str| matches!(property, "Parent" | "Name" | "ClassName" | "Tags" | "Attributes" | "Source");
     for (property, data_type) in encode::serialized_properties(class_name(engine, class)) {
@@ -2734,7 +2734,7 @@ fn gui_properties(inner: &mut Inner, engine: &Engine, class: ClassId, list: &mut
         let track = match data_type {
             rbx_reflection::DataType::Enum(_) => Track::Stepped,
             rbx_reflection::DataType::Value(dom::VariantType::Ref | dom::VariantType::Content) => continue,
-            rbx_reflection::DataType::Value(dom::VariantType::Enum) => Track::Stepped,
+            rbx_reflection::DataType::Value(dom::VariantType::Enum | dom::VariantType::Font) => Track::Stepped,
             _ => Track::Plain,
         };
         if reserved(property) {
