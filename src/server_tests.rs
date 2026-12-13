@@ -2389,3 +2389,183 @@ fn changing_avatar_joint_upgrade_at_runtime_switches_rigs_immediately() {
     assert_eq!(missing_assets.len(), 1, "asset warning only when non-empty: {lines:?}");
     assert!(missing_assets[0].contains("Head, HatAccessory"), "{missing_assets:?}");
 }
+
+/// Humanoid:AddAccessory and an accessory coming into a character in the Workspace (services.luau, services/accessories.rs; measured,
+/// a 0.747 server and client: tools/parity/probes/humanoid_accessories.luau, humanoid_accessory_welds.luau, humanoid_accessory_match.luau).
+/// A server joins it at once: an AccessoryWeld in the Handle from the Handle's attachment to the character's of the same name (the
+/// last such attachment of the first part holding one), the Handle placed by it and no longer colliding, an OriginalSize kept; a
+/// HeadWeld in the Head without a match; an R15 body's RigidConstraint and its scales on the Handle. Anything but an accessory is
+/// refused, and one in another character stays there. Leaving the character takes the joint away.
+#[test]
+fn a_server_joins_an_accessory_to_its_character() {
+    let lines = run(
+        RunContext::Server,
+        r#"
+        local Players = game:GetService("Players")
+        local function Rig(Name)
+            local Model = Instance.new("Model")
+            Model.Name = Name
+            local Head = Instance.new("Part")
+            Head.Name, Head.Size, Head.CFrame, Head.Anchored = "Head", Vector3.new(2, 1.6, 1), CFrame.new(0, 10, 0), true
+            Head.Parent = Model
+            for Index, Name in { "HatAttachment", "HairAttachment" } do
+                local A = Instance.new("Attachment")
+                A.Name, A.Position = Name, Vector3.new(0, 0.5 * Index, 0)
+                A.Parent = Head
+            end
+            Instance.new("Humanoid").Parent = Model
+            Model.Parent = workspace
+            return Model, Model.Humanoid
+        end
+        local function Hat(Names)
+            local Accessory = Instance.new("Accessory")
+            local Handle = Instance.new("Part")
+            Handle.Name, Handle.Size, Handle.CFrame = "Handle", Vector3.new(1, 0.5, 1.5), CFrame.new(5, 5, 5)
+            Handle.Parent = Accessory
+            for _, Name in Names do
+                local A = Instance.new("Attachment")
+                A.Name, A.Position = Name, Vector3.new(0, -0.25, 0)
+                A.Parent = Handle
+            end
+            return Accessory, Handle
+        end
+        local Model, Humanoid = Rig("Basic")
+        local Accessory, Handle = Hat({ "HatAttachment", "HairAttachment" })
+        Humanoid:AddAccessory(Accessory)
+        local Weld = Handle:FindFirstChild("AccessoryWeld")
+        print("weld", Accessory.Parent == Model, Weld.ClassName, Weld.Part0 == Handle, Weld.Part1 == Model.Head, Weld.C0.Y, Weld.C1.Y)
+        print("handle", Handle.Position, Handle.CanCollide, Handle.OriginalSize.Value)
+        Accessory.Parent = nil
+        print("left", Handle:FindFirstChild("AccessoryWeld"), Handle.CanCollide)
+        local Odd, OddHandle = Hat({ "NoSuchAttachment" })
+        Odd.AttachmentPoint = CFrame.new(0, -0.25, 0)
+        Odd.Parent = Model
+        local HeadWeld = Model.Head:FindFirstChild("HeadWeld")
+        print("head", HeadWeld.Part0 == Model.Head, HeadWeld.Part1 == OddHandle, HeadWeld.C0.Y, HeadWeld.C1.Y, OddHandle.Position)
+        local Other = Rig("Other")
+        Humanoid:AddAccessory(Accessory)
+        Other.Humanoid:AddAccessory(Accessory)
+        print("stays", Accessory.Parent == Model)
+        print("folder", pcall(Humanoid.AddAccessory, Humanoid, Instance.new("Folder")))
+        print("nil", pcall(Humanoid.AddAccessory, Humanoid, nil))
+        local Description = Instance.new("HumanoidDescription")
+        Description.HeadScale, Description.WidthScale = 1.5, 0.8
+        local R15 = Players:CreateHumanoidModelFromDescriptionAsync(Description, Enum.HumanoidRigType.R15)
+        R15.Parent = workspace
+        local Cap, CapHandle = Hat({ "HatAttachment" })
+        R15.Humanoid:AddAccessory(Cap)
+        local Rigid = CapHandle.AccessoryRigidConstraint
+        print("r15", Rigid.Attachment0 == CapHandle.HatAttachment, Rigid.Attachment1 == R15.Head.HatAttachment, CapHandle.Size)
+        "#,
+        0.5,
+    );
+    for wanted in [
+        "print: weld true Weld true true -0.25 1",
+        "print: handle 0, 11.25, 0 false 1, 0.5, 1.5",
+        "print: left nil true",
+        "print: head true true 0.5 -0.25 0, 10.75, 0",
+        "print: stays true",
+        "print: folder false AddAccessory should be passed a valid Accessory object.",
+        "print: nil false AddAccessory should be passed a valid Accessory object.",
+        "print: r15 true true 1.453330159187317, 0.7369499802589417, 2.17999529838562",
+    ] {
+        assert!(has(&lines, wanted), "{wanted}: {lines:?}");
+    }
+}
+
+/// A client joins no accessory that comes into a character (its server's joint reaches it), but joins those a character holds as the
+/// character comes into the Workspace, as a server does (measured as above).
+#[test]
+fn a_client_joins_the_accessories_a_character_brings() {
+    let lines = run(
+        RunContext::Client,
+        r#"
+        local function Rig()
+            local Model = Instance.new("Model")
+            local Head = Instance.new("Part")
+            Head.Name, Head.CFrame, Head.Anchored = "Head", CFrame.new(0, 10, 0), true
+            Head.Parent = Model
+            local A = Instance.new("Attachment")
+            A.Name, A.Position = "HatAttachment", Vector3.new(0, 0.5, 0)
+            A.Parent = Head
+            Instance.new("Humanoid").Parent = Model
+            return Model, Model.Humanoid
+        end
+        local function Hat()
+            local Accessory = Instance.new("Accessory")
+            local Handle = Instance.new("Part")
+            Handle.Name = "Handle"
+            Handle.Parent = Accessory
+            local A = Instance.new("Attachment")
+            A.Name = "HatAttachment"
+            A.Parent = Handle
+            return Accessory, Handle
+        end
+        local Placed, Humanoid = Rig()
+        Placed.Parent = workspace
+        local Accessory, Handle = Hat()
+        Humanoid:AddAccessory(Accessory)
+        print("placed", Accessory.Parent == Placed, #Handle:GetChildren())
+        local Entering, Other = Rig()
+        local Brought, BroughtHandle = Hat()
+        Other:AddAccessory(Brought)
+        print("before", #BroughtHandle:GetChildren())
+        Entering.Parent = workspace
+        print("entering", BroughtHandle.AccessoryWeld.Part1 == Entering.Head, BroughtHandle:FindFirstChild("OriginalSize"), BroughtHandle.CanCollide)
+        "#,
+        0.5,
+    );
+    for wanted in ["print: placed true 1", "print: before 1", "print: entering true nil false"] {
+        assert!(has(&lines, wanted), "{wanted}: {lines:?}");
+    }
+}
+
+/// Humanoid:ApplyDescription(Async/Reset) of a description that names no asset, and GetAppliedDescription (rigs.luau; measured, a
+/// 0.747 server and client alike: tools/parity/probes/humanoid_descriptions.luau): out of the DataModel it raises; in it the R15
+/// scale values (the same NumberValues) take the description's scales and the body is sized from its originals, Body Colors and
+/// every body part take its colours (black too), and the Humanoid keeps a copy, which GetAppliedDescription copies again each call.
+#[test]
+fn apply_description_sets_scales_colours_and_the_applied_description() {
+    let lines = run(
+        RunContext::Server,
+        r#"
+        local Players = game:GetService("Players")
+        local Rig = Players:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+        for _, X in Rig:GetChildren() do
+            if X:IsA("BasePart") then X.Anchored = true end
+        end
+        local Humanoid = Rig.Humanoid
+        local Given = Instance.new("HumanoidDescription")
+        Given.HeightScale, Given.WidthScale, Given.DepthScale, Given.HeadScale, Given.BodyTypeScale, Given.ProportionScale = 1.2, 0.8, 0.9, 1.1, 0.5, 0.25
+        Given.HeadColor, Given.TorsoColor = Color3.new(1, 0, 0), Color3.fromRGB(10, 200, 30)
+        print("unplaced", pcall(Humanoid.ApplyDescription, Humanoid, Given))
+        Rig.Parent = workspace
+        local Height, Colours = Humanoid.BodyHeightScale, Rig["Body Colors"]
+        Humanoid:ApplyDescription(Given)
+        local Kept = Humanoid:FindFirstChildOfClass("HumanoidDescription")
+        print("values", Humanoid.BodyHeightScale == Height, Height.Value, Humanoid.BodyTypeScale.Value, Humanoid.HipHeight)
+        print("sizes", Rig.UpperTorso.Size, Rig.Head.Size, Rig.HumanoidRootPart.Size)
+        print("colours", Rig["Body Colors"] == Colours, Colours.HeadColor3, Rig.Head.Color, Rig.LeftHand.Color)
+        print("kept", Kept ~= Given, Kept.Name, Kept.HeightScale, Given.Parent)
+        local Applied = Humanoid:GetAppliedDescription()
+        print("applied", Applied ~= Kept, Applied ~= Humanoid:GetAppliedDescription(), Applied.Parent, Applied.WidthScale)
+        Humanoid:ApplyDescription(Instance.new("HumanoidDescription"))
+        print("default", Rig.UpperTorso.Size, Rig.HumanoidRootPart.Size, Humanoid.HipHeight, Rig.Head.Color)
+        print("loose", Instance.new("Humanoid"):GetAppliedDescription().BodyTypeScale)
+        "#,
+        0.5,
+    );
+    for wanted in [
+        "print: unplaced false Humanoid::ApplyDescription() DataModel was not available",
+        // (HipHeight a float step from the measured 2.92451453: the right leg's length, as a description's rig takes it)
+        "print: values true 1.2000000476837158 0.5 2.9245150089263916",
+        "print: sizes 1.6008691787719727, 2.1914961338043213, 0.9487499594688416 1.2701376676559448, 1.2848643064498901, 1.2719576358795166 1.600000023841858, 2.4000000953674316, 0.8999999761581421",
+        "print: colours true 1, 0, 0 1, 0, 0 0, 0, 0",
+        "print: kept true HumanoidDescription 1.2000000476837158 nil",
+        "print: applied true true nil 0.800000011920929",
+        "print: default 1.9432077407836914, 1.6980316638946533, 1.003999948501587 2, 2, 1 2.192423105239868 0, 0, 0",
+        "print: loose 0.30000001192092896",
+    ] {
+        assert!(has(&lines, wanted), "{wanted}: {lines:?}");
+    }
+}

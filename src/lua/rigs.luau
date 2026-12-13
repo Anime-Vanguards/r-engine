@@ -1130,4 +1130,140 @@ function Rigs.Dress(Model, Humanoid, Description, R6)
 	end
 end
 
+-- A live R15 body sized by its six scales from its saved originals (Humanoid:ApplyDescription, below): each body part's Size is
+-- (OriginalSize * factor) * (WidthScale, HeightScale, DepthScale) (the Head's HeadScale on every axis) and each attachment in it at
+-- (OriginalPosition * factor) * the same, HumanoidRootPart's factor 1, as Scale above makes a description's body; the originals are
+-- saved first where they are missing (the part's Size, the attachment's position), the joints follow their attachments and HipHeight
+-- the right leg. Unlike Scale it starts from the originals every time, so a body scaled before comes back to its default size.
+-- HumanoidRootPart's attachments move as its Size does, from where they are (their position over Size / OriginalSize, times the
+-- scales): its root attachment's OriginalPosition is no unscaled position (measured (0, -0.35, 0) against (0, -1, 0)), and the
+-- probe's root attachment reads (0, -1, 0) times BodyHeightScale after each apply.
+local function Rescale(Model, Humanoid, BodyType, Proportion, Width, Height, Depth, HeadScale)
+	local Type, ProportionClamped = math.clamp(BodyType, 0, 1), math.clamp(Proportion, 0, 1)
+	local Default = BodyType == DEFAULT_BODY_TYPE and Proportion == 1 and Width == 1 and Height == 1 and Depth == 1 and HeadScale == 1
+	local Body = V(Width, Height, Depth)
+	local Root = Model:FindFirstChild("HumanoidRootPart")
+	for _, Part in Model:GetChildren() do
+		local Kind = KindOf(Part.Name)
+		if not Part:IsA("BasePart") or (Kind == nil and Part ~= Root) then
+			continue
+		end
+		local Factor, Axes = Vector3.one, Body
+		if Kind then
+			Factor = BodyFactor(Kind, Type, ProportionClamped)
+			if Kind == "Head" then
+				Axes = V(HeadScale, HeadScale, HeadScale)
+			end
+		end
+		for _, X in Part:GetDescendants() do
+			if X:IsA("Attachment") then
+				KeepVector(X, "OriginalPosition", PositionOf(X))
+			end
+		end
+		local Before = Part.Size
+		local Original = KeepVector(Part, "OriginalSize", Before)
+		local Size = (Original * Factor) * Axes
+		local Was = Before / Original
+		if Size ~= Before then
+			Part.Size = Size
+		end
+		for _, X in Part:GetChildren() do
+			if X:IsA("Attachment") then
+				local To = if Kind then (KeepVector(X, "OriginalPosition", PositionOf(X)) * Factor) * Axes else (PositionOf(X) / Was) * Axes
+				if RawGet(X, "CFrame").Position ~= To then
+					MoveTo(X, To, true)
+				end
+			elseif X:IsA("BallSocketConstraint") and Size ~= Before then
+				X.MaxFrictionTorque = if Default and DEFAULT_FRICTION[Kind] then DEFAULT_FRICTION[Kind] else X.MaxFrictionTorque * Volume(Size) / Volume(Before)
+			end
+		end
+	end
+	UpdateMotorOffsets(Model, true)
+	local Foot = Model:FindFirstChild("RightFoot")
+	if Default then
+		Humanoid.HipHeight = DEFAULT_HIP_HEIGHT
+	elseif Root and Foot then
+		Humanoid.HipHeight = LegHipHeight(Model, Root, Foot)
+	end
+end
+
+-- Humanoid:ApplyDescription, ApplyDescriptionAsync, ApplyDescriptionReset and ApplyDescriptionResetAsync with what a description
+-- holds that needs no asset. Measured in a 0.747 server and a playing client, alike, two takes of each
+-- (tools/parity/probes/humanoid_descriptions.luau): the call does not yield; a Humanoid out of the DataModel raises
+-- "Humanoid::ApplyDescription() DataModel was not available". An R15 Humanoid's six scale values (BodyTypeScale, BodyProportionScale,
+-- BodyWidthScale, BodyHeightScale, BodyDepthScale, HeadScale) take the description's scales, the same NumberValues when they are
+-- there and new ones when not, and its automatic scaling sizes the body from them (none when AutomaticScalingEnabled is off; an R6
+-- Humanoid has no scale values). The model's BodyColors (a new "Body Colors" when it has none) and each body part take the
+-- description's six colours, black too. The Humanoid's HumanoidDescription is replaced by a copy of the description named
+-- HumanoidDescription. What needs an asset (body parts, accessories, clothes, animations, the face) is reported, not loaded; so is
+-- the body ApplyDescriptionReset builds again.
+function Rigs.ApplyDescription(Humanoid, Description, Method)
+	if not Humanoid:IsDescendantOf(game) then
+		error("Humanoid::ApplyDescription() DataModel was not available", 0)
+	end
+	local Named = R.DescriptionAssets(Description)
+	if Named then
+		Missing("Humanoid", `{Method} (the description's assets: {Named})`)
+	end
+	if Method == "ApplyDescriptionReset" or Method == "ApplyDescriptionResetAsync" then
+		Missing("Humanoid", `{Method} (the default body parts and Animate built again)`)
+	end
+	local Model = Humanoid.Parent
+	if Humanoid.RigType == Enum.HumanoidRigType.R15 then
+		local Values = {}
+		for Index, Scale in SCALES do
+			local Value = Humanoid:FindFirstChild(Scale[1])
+			if not Value or not Value:IsA("NumberValue") then
+				Value = Create("NumberValue")
+				Value.Name = Scale[1]
+				Value.Parent = Humanoid
+			end
+			Value.Value = Description[Scale[2]]
+			Values[Index] = Value.Value
+		end
+		if Model and Humanoid.AutomaticScalingEnabled then
+			Rescale(Model, Humanoid, Values[1], Values[2], Values[3], Values[4], Values[5], Values[6])
+		end
+	end
+	if Model then
+		local Colours = Model:FindFirstChildOfClass("BodyColors")
+		if not Colours then
+			Colours = Create("BodyColors")
+			Colours.Name = "Body Colors"
+			Colours.Parent = Model
+		end
+		Colours.HeadColor3 = Description.HeadColor
+		Colours.TorsoColor3 = Description.TorsoColor
+		Colours.LeftArmColor3 = Description.LeftArmColor
+		Colours.RightArmColor3 = Description.RightArmColor
+		Colours.LeftLegColor3 = Description.LeftLegColor
+		Colours.RightLegColor3 = Description.RightLegColor
+		for _, Part in Model:GetChildren() do
+			local Field = COLOURS[Part.Name]
+			if Field and Part:IsA("BasePart") then
+				Part.Color = Description[Field]
+			end
+		end
+	end
+	local Old = Humanoid:FindFirstChildOfClass("HumanoidDescription")
+	if Old then
+		Old:Destroy()
+	end
+	local Copy = Description:Clone()
+	Copy.Name = "HumanoidDescription"
+	Copy.Parent = Humanoid
+end
+
+-- Humanoid:GetAppliedDescription (measured as above): a new copy of the Humanoid's HumanoidDescription each call, out of the
+-- DataModel and named HumanoidDescription, or a new blank description when it has none
+function Rigs.AppliedDescription(Humanoid)
+	local Kept = Humanoid:FindFirstChildOfClass("HumanoidDescription")
+	local Copy = if Kept then Kept:Clone() else nil
+	if not Copy then
+		return Create("HumanoidDescription")
+	end
+	Copy.Name = "HumanoidDescription"
+	return Copy
+end
+
 return Rigs

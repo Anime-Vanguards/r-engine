@@ -168,6 +168,12 @@ impl Tools {
         !self.outgoing.is_empty()
     }
 
+    /// Whether a loopback client is taking its server's changes now (what arrives so comes as the server made it: accessories.rs)
+    #[inline]
+    pub(crate) fn receiving(&self) -> bool {
+        self.link.as_ref().is_some_and(|link| link.receiving.get())
+    }
+
     /// Whether a subtree coming into the DataModel may bring tools to equip ([`entered_data_model`]): none on a loopback client,
     /// whose copies' tools come in one by one
     #[inline]

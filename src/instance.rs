@@ -1612,6 +1612,9 @@ fn reparent(
     // Joints and parts entering a WorldRoot link up, and those leaving every world leave their parts' lists of active joints
     // (world::joints)
     super::world::joints::reparented(state, reflection, hooks, id, old_parent, new_parent);
+    // (an accessory coming into a character in the Workspace, or leaving one, and a character coming into the Workspace with its
+    // accessories: their joints, services/accessories.rs)
+    super::services::accessories::moved(state, reflection, hooks, id, [old_parent, new_parent], [&old_chain, &new_chain]);
     if workspace_crossing == Some(true) { super::world::physics::events::withdraw_tree(state, reflection, id, true); }
     if !state.joints.grid_links.is_empty() || state.spatial.has_pending() {
         super::world::broadphase::settle(state, reflection);

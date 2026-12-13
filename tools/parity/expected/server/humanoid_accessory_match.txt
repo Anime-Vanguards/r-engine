@@ -1,0 +1,95 @@
+# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
+# captured: 2026-12-13
+server true
+hat-hair/hat-hair joints 1
+hat-hair/hat-hair joint Weld AccessoryWeld in Workspace.hat-hair/hat-hair.Hat.Handle p1 Workspace.hat-hair/hat-hair.Head c0y -0.200000003 c1y 2
+hat-hair/hat-hair handle 1 1 1 collide false original 1 1 1 children 4
+hair-hat/hat-hair joints 1
+hair-hat/hat-hair joint Weld AccessoryWeld in Workspace.hair-hat/hat-hair.Hat.Handle p1 Workspace.hair-hat/hat-hair.Head c0y -0.100000001 c1y 2
+hair-hat/hat-hair handle 1 1 1 collide false original 1 1 1 children 4
+hair-hat/hair-hat joints 1
+hair-hat/hair-hat joint Weld AccessoryWeld in Workspace.hair-hat/hair-hat.Hat.Handle p1 Workspace.hair-hat/hair-hat.Head c0y -0.200000003 c1y 2
+hair-hat/hair-hat handle 1 1 1 collide false original 1 1 1 children 4
+hat-hair/hair-hat joints 1
+hat-hair/hair-hat joint Weld AccessoryWeld in Workspace.hat-hair/hair-hat.Hat.Handle p1 Workspace.hat-hair/hair-hat.Head c0y -0.100000001 c1y 2
+hat-hair/hair-hat handle 1 1 1 collide false original 1 1 1 children 4
+z-y/z-y joints 1
+z-y/z-y joint Weld AccessoryWeld in Workspace.z-y/z-y.Hat.Handle p1 Workspace.z-y/z-y.Head c0y -0.200000003 c1y 2
+z-y/z-y handle 1 1 1 collide false original 1 1 1 children 4
+y-z/z-y joints 1
+y-z/z-y joint Weld AccessoryWeld in Workspace.y-z/z-y.Hat.Handle p1 Workspace.y-z/z-y.Head c0y -0.100000001 c1y 2
+y-z/z-y handle 1 1 1 collide false original 1 1 1 children 4
+z-y/y-z joints 1
+z-y/y-z joint Weld AccessoryWeld in Workspace.z-y/y-z.Hat.Handle p1 Workspace.z-y/y-z.Head c0y -0.100000001 c1y 2
+z-y/y-z handle 1 1 1 collide false original 1 1 1 children 4
+y-z/y-z joints 1
+y-z/y-z joint Weld AccessoryWeld in Workspace.y-z/y-z.Hat.Handle p1 Workspace.y-z/y-z.Head c0y -0.200000003 c1y 2
+y-z/y-z handle 1 1 1 collide false original 1 1 1 children 4
+a-b-c/c-a joints 1
+a-b-c/c-a joint Weld AccessoryWeld in Workspace.a-b-c/c-a.Hat.Handle p1 Workspace.a-b-c/c-a.Head c0y -0.100000001 c1y 3
+a-b-c/c-a handle 1 1 1 collide false original 1 1 1 children 4
+c-b-a/a-c joints 1
+c-b-a/a-c joint Weld AccessoryWeld in Workspace.c-b-a/a-c.Hat.Handle p1 Workspace.c-b-a/a-c.Head c0y -0.100000001 c1y 3
+c-b-a/a-c handle 1 1 1 collide false original 1 1 1 children 4
+plain-names joints 1
+plain-names joint Weld AccessoryWeld in Workspace.plain-names.Hat.Handle p1 Workspace.plain-names.Head c0y -0.100000001 c1y 2
+plain-names handle 1 1 1 collide false original 1 1 1 children 4
+torso-after joints 1
+torso-after joint Weld AccessoryWeld in Workspace.torso-after.Hat.Handle p1 Workspace.torso-after.Torso c0y -0.100000001 c1y 3
+torso-after handle 1 1 1 collide false original 1 1 1 children 3
+same-Tail joints 1
+same-Tail joint Weld AccessoryWeld in Workspace.same-Tail.Belt.Handle p1 Workspace.same-Tail.Tail c0y -0.100000001 c1y 3
+same-Tail handle 1 1 1 collide false original 1 1 1 children 3
+same-Torso joints 1
+same-Torso joint Weld AccessoryWeld in Workspace.same-Torso.Belt.Handle p1 Workspace.same-Torso.Torso c0y -0.100000001 c1y 3
+same-Torso handle 1 1 1 collide false original 1 1 1 children 3
+elsewhere-first joints 1
+elsewhere-first joint Weld HeadWeld in Workspace.elsewhere.Head p1 Workspace.elsewhere.First.Handle c0y 0.5 c1y 0
+elsewhere-first handle 1 1 1 collide false original 1 1 1 children 3
+elsewhere-folder joints 2
+elsewhere-folder joint Weld HeadWeld in Workspace.elsewhere.Head p1 Workspace.elsewhere.First.Handle c0y 0.5 c1y 0
+elsewhere-folder joint Weld HeadWeld in Workspace.elsewhere.Head p1 Workspace.elsewhere.Belt.Handle c0y 0.5 c1y 0
+elsewhere-folder handle 1 1 1 collide false original 1 1 1 children 2
+elsewhere-pin joints 3
+elsewhere-pin joint Weld HeadWeld in Workspace.elsewhere.Head p1 Workspace.elsewhere.First.Handle c0y 0.5 c1y 0
+elsewhere-pin joint Weld HeadWeld in Workspace.elsewhere.Head p1 Workspace.elsewhere.Belt.Handle c0y 0.5 c1y 0
+elsewhere-pin joint Weld HeadWeld in Workspace.elsewhere.Head p1 Workspace.elsewhere.Pin.Handle c0y 0.5 c1y 0
+elsewhere-pin handle 1 1 1 collide false original 1 1 1 children 2
+left-model joints 2
+left-model joint Weld HeadWeld in Workspace.elsewhere.Head p1 Workspace.elsewhere.Belt.Handle c0y 0.5 c1y 0
+left-model joint Weld HeadWeld in Workspace.elsewhere.Head p1 Workspace.elsewhere.Pin.Handle c0y 0.5 c1y 0
+left-model handle 1 1 1 collide false original 1 1 1 children 4
+left-first joints 0
+left-first handle 1 1 1 collide false original 1 1 1 children 4
+left-later joints 0
+left-later handle 1 1 1 collide false original 1 1 1 children 4
+back joints 3
+back joint Weld HeadWeld in Workspace.elsewhere.Head p1 Workspace.elsewhere.Belt.Handle c0y 0.5 c1y 0
+back joint Weld HeadWeld in Workspace.elsewhere.Head p1 Workspace.elsewhere.Pin.Handle c0y 0.5 c1y 0
+back joint Weld HeadWeld in Workspace.elsewhere.Head p1 Workspace.elsewhere.First.Handle c0y 0.5 c1y 0
+back handle 1 1 1 collide false original 1 1 1 children 3
+entering-before joints 1
+entering-before joint Weld AccessoryWeld in entering.Joined.Handle p1 entering.Head c0y 0 c1y 0
+entering-before handle 1 1 1 collide true original none children 2
+entering-joined joints 2
+entering-joined joint Weld HeadWeld in Workspace.entering.Head p1 Workspace.entering.Odd.Handle c0y 0.5 c1y 0
+entering-joined joint Weld AccessoryWeld in Workspace.entering.Joined.Handle p1 Workspace.entering.Head c0y -0.100000001 c1y 0.5
+entering-joined handle 1 1 1 collide false original none children 2
+entering-odd joints 0
+entering-odd handle 1 1 1 collide false original none children 1
+R15-entering-cap joints 1
+R15-entering-cap joint RigidConstraint AccessoryRigidConstraint a0 Workspace.Player.Cap.Handle.HatAttachment a1 Workspace.Player.Head.HatAttachment
+R15-entering-cap handle 1.45333016 1.47389996 1.45333016 collide false original 1 1 1 children 3
+R15-entering-odd joints 0
+R15-entering-odd handle 0.800000012 1 1 collide false original 1 1 1 children 2
+R15-entering-cap-later joints 1
+R15-entering-cap-later joint RigidConstraint AccessoryRigidConstraint a0 Workspace.Player.Cap.Handle.HatAttachment a1 Workspace.Player.Head.HatAttachment
+R15-entering-cap-later handle 1.45333016 1.47389996 1.45333016 collide false original 1 1 1 children 3
+R6-entering-cap joints 1
+R6-entering-cap joint Weld AccessoryWeld in Workspace.Player.Cap.Handle p1 Workspace.Player.Head c0y -0.100000001 c1y 0.600000024
+R6-entering-cap handle 1 1 1 collide false original none children 2
+R6-entering-odd joints 0
+R6-entering-odd handle 1 1 1 collide false original none children 1
+R6-entering-cap-later joints 1
+R6-entering-cap-later joint Weld AccessoryWeld in Workspace.Player.Cap.Handle p1 Workspace.Player.Head c0y -0.100000001 c1y 0.600000024
+R6-entering-cap-later handle 1 1 1 collide false original none children 2
