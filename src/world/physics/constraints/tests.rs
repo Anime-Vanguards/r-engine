@@ -1036,3 +1036,73 @@ fn a_destroy_reuses_its_roots_constraint_pass_for_the_moves_inside() {
         assert!(each[89].contains("Swing") && !each[89].contains("Link"), "{}", each[89]);
     }
 }
+
+/// Welded models put into the Workspace while other parts fall: each assembly's offset is worked out once for the move, not once
+/// for each of its parts (gravity.rs assemblies_changed, `R_ENGINE_REGROUP_ONCE`), and the world goes on to the bit as before:
+/// every part's position over the frames after, with physics on (both solvers) and off. The walks taken drop.
+#[test]
+fn a_moved_assembly_is_regrouped_once_for_all_its_parts() {
+    use crate::{Engine, PhysicsSolver, RunContext, world::tests::run};
+    let take = |physics: Option<PhysicsSolver>, once: &str| {
+        let job = crate::env_track::Job::new([("R_ENGINE_REGROUP_ONCE", Some(once))]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        let engine = Engine::new(Options { physics: physics.is_some(), physics_solver: physics, mode: "play".into(),
+            run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
+        let vm = mlua::Lua::new();
+        crate::lua::start(&vm, &engine).unwrap();
+        run(&vm, &engine, r#"
+            for i = 1, 3 do
+                local p = Instance.new("Part")
+                p.Name, p.Size, p.Position = "Falling" .. i, Vector3.one, Vector3.new(i * 3, 30, 0)
+                p.Parent = workspace
+            end
+            local stock = Instance.new("Folder")
+            stock.Name = "Stock"
+            for m = 1, 3 do
+                local model = Instance.new("Model")
+                model.Name = "Unit" .. m
+                local first
+                for i = 1, 4 do
+                    local p = Instance.new(if i == 4 then "MeshPart" else "Part")
+                    p.Name, p.Size, p.Position = "Piece" .. i, Vector3.one, Vector3.new(m * 10, 20 + i, 0)
+                    p.Parent = model
+                    if first then
+                        local weld = Instance.new("WeldConstraint")
+                        weld.Part0, weld.Part1, weld.Parent = first, p, p
+                    else
+                        first = p
+                    end
+                end
+                model.PrimaryPart = first
+                model.Parent = stock
+            end
+            stock.Parent = game:GetService("ReplicatedStorage")
+        "#);
+        let mut seen = Vec::new();
+        let before = crate::world::joints::steps();
+        for frame in 0..60 {
+            if frame % 10 == 5 && frame < 40 {
+                run(&vm, &engine, &format!("local s = game:GetService('ReplicatedStorage').Stock local m = s:FindFirstChild('Unit{}') if m then m.Parent = workspace end", frame / 10 + 1));
+            }
+            crate::scheduler::step(&vm, &engine, Some(1.0 / 60.0)).unwrap();
+            let state = engine.state.borrow();
+            let mut parts: Vec<_> = state.dom.descendants(engine.world().workspace).into_iter()
+                .filter(|&id| engine.reflection.is_a(state.dom.at(id).class, "BasePart") && state.dom.at(id).name.as_bytes() != b"Terrain")
+                .map(|id| format!("{} {:?}", state.dom.at(id).name, crate::world::world_cframe(&state, &engine, id).translation.to_array().map(f32::to_bits)))
+                .collect();
+            parts.sort();
+            seen.push(format!("{frame} {parts:?}"));
+        }
+        (seen, crate::world::joints::steps() - before)
+    };
+    let mut fewer_somewhere = false;
+    for physics in [Some(PhysicsSolver::NextGeneration), Some(PhysicsSolver::Legacy), None] {
+        let (once, steps_once) = take(physics, "1");
+        let (each, steps_each) = take(physics, "0");
+        assert_eq!(once, each, "{physics:?}: the world after the moves");
+        assert!(steps_once <= steps_each, "{physics:?}: {steps_once} steps once, {steps_each} each");
+        fewer_somewhere |= steps_once < steps_each;
+        assert!(each[59].contains("Piece4"), "{}", each[59]);
+    }
+    assert!(fewer_somewhere, "the moves were regrouped once somewhere");
+}

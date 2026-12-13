@@ -1356,6 +1356,13 @@ pub(crate) fn placed_read(state: &mut State, reflection: &Reflection, part: Inst
 /// else nothing: a piece split off in the frame a script set the velocity reads zero) and the piece that keeps the root keeps the
 /// motion, its centre's velocity worked out again; a part that becomes its assembly's root (anchored, or ranked above the root) gives
 /// the assembly its own body's motion. While no part moves, nothing is looked at.
+/// Whether [`assemblies_changed`] works out each assembly's offset once, passing over the other parts of it the move named
+/// (`R_ENGINE_REGROUP_ONCE`, on unless `0`). Off, each such part's works it out again, as before.
+fn regroup_once() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    crate::env_track::cached(crate::env_track::Key::R_ENGINE_REGROUP_ONCE, &ON, |value| value != Some("0"))
+}
+
 pub(crate) fn assemblies_changed(state: &mut State, reflection: &Reflection) {
     if state.joints.regrouped.is_empty() {
         return;
@@ -1363,6 +1370,11 @@ pub(crate) fn assemblies_changed(state: &mut State, reflection: &Reflection) {
     let seeds = std::mem::take(&mut state.joints.regrouped);
     let Some(setup) = state.gravity.setup.clone() else { return };
     let mut done: FxHashSet<InstanceId> = FxHashSet::default();
+    // (the parts of the assemblies looked at so far: another seed among them is in one of those, whose offset is not worked out
+    // again only to be passed over; joints::assembly_offset gives each part of an assembly the same parts, root first, from its
+    // memo, and a second call changes nothing)
+    let once = regroup_once();
+    let mut covered: FxHashSet<InstanceId> = FxHashSet::default();
     for &seed in &seeds {
         if state.gravity.moving.is_empty() {
             break;
@@ -1370,9 +1382,15 @@ pub(crate) fn assemblies_changed(state: &mut State, reflection: &Reflection) {
         if state.dom.get(seed).is_none() || !reflection.class(state.dom.at(seed).class).is_a(setup.base_part) || super::world_root_of(state, reflection, setup.world_root, seed).is_none() {
             continue;
         }
+        if once && covered.contains(&seed) {
+            continue;
+        }
         let (parts, offset) = joints::assembly_offset(state, reflection, seed, |state, part| part_point(state, &setup, part));
         if !done.insert(parts[0]) {
             continue;
+        }
+        if once && parts.len() > 1 {
+            covered.extend(parts.iter().copied());
         }
         let offset = from_root(state, &setup, parts[0], offset);
         // (an assembly that does not move and holds no part that moved has nothing to change)
