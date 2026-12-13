@@ -88,6 +88,20 @@ impl Mixed {
             }
         }
         self.block(b, frame, 0..self.obstacles.len());
+        // Two riders whose sensors already reach each other's: each region holds its sensor's reach at the start, so both would be
+        // blocked after predicting their frames (`R_ENGINE_WALK_SCREEN=0`: predict them anyway).
+        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        if crate::env_track::cached(crate::env_track::Key::R_ENGINE_WALK_SCREEN, &ON, |v| v != Some("0")) {
+            for (i, a) in self.regions.iter().enumerate() {
+                for c in &self.regions[i + 1..] {
+                    if c.bounds.lo.x > a.bounds.hi.x { break; }
+                    if a.bounds.lo.z <= c.bounds.hi.z && c.bounds.lo.z <= a.bounds.hi.z && !Filter::apart(b, a.filter, c.filter) {
+                        self.blocked[a.index] = true;
+                        self.blocked[c.index] = true;
+                    }
+                }
+            }
+        }
         #[cfg(test)]
         { self.screened += self.blocked.iter().filter(|&&blocked| blocked).count(); }
         self.regions.clear();
@@ -195,7 +209,7 @@ pub(in crate::world::physics) fn start(scene: &mut Physics, state: &State, frame
             let pose = Pose { pos: b.pos[i], rot: b.rot_mat[i] };
             let p = pose.compose(b.part_pose[part]).pos;
             let bounds = Bounds { lo: p - Vec3::splat(radius), hi: p + Vec3::splat(radius) };
-            mixed.regions.push(Region { index, bounds, filter: None });
+            mixed.regions.push(Region { index, bounds, filter: Filter::of(b, i, Some(r.sensor)) });
         }
     }
     if start == 0 {
