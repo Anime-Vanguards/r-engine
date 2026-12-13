@@ -94,7 +94,7 @@ index a13390c..2f7a50e 100644
          L->base = L->ci->base;
          restore_stack_limit(L);
 diff --git a/luau/VM/src/lprofile.cpp b/luau/VM/src/lprofile.cpp
-index 72b3296..2dfa681 100644
+index 23e5042..21f0f82 100644
 --- a/luau/VM/src/lprofile.cpp
 +++ b/luau/VM/src/lprofile.cpp
 @@ -444,6 +444,31 @@ const BuiltinShape kBuiltins[] = {
@@ -144,7 +144,7 @@ index 72b3296..2dfa681 100644
  };
  
  static lua_ProfileState* stateof(lua_State* L)
-@@ -2274,6 +2307,16 @@ void luaP_threadgone(lua_State* L, lua_State* L1)
+@@ -2287,6 +2320,16 @@ void luaP_threadgone(lua_State* L, lua_State* L1)
              s->namecalls.erase(s->namecalls.begin() + i);
      s->threads.erase(L1);
      s->resumes.erase(L1);
@@ -161,7 +161,7 @@ index 72b3296..2dfa681 100644
  }
  
  void luaP_resumed(lua_State* L)
-@@ -2658,9 +2701,119 @@ void lua_profilefree(lua_State* L)
+@@ -2671,9 +2714,119 @@ void lua_profilefree(lua_State* L)
      if (!s)
          return;
      luaP_state = NULL;

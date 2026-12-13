@@ -168,7 +168,7 @@ index 54f2d1e..157b82c 100644
  
  void* luaM_new_(lua_State* L, size_t nsize, uint8_t memcat)
 diff --git a/luau/VM/src/lprofile.cpp b/luau/VM/src/lprofile.cpp
-index 2dfa681..ead5499 100644
+index 21f0f82..060de89 100644
 --- a/luau/VM/src/lprofile.cpp
 +++ b/luau/VM/src/lprofile.cpp
 @@ -37,6 +37,9 @@
@@ -319,7 +319,7 @@ index 2dfa681..ead5499 100644
      std::unordered_map<uint64_t, ColdTotal> coldtotals;
      std::unordered_map<const void*, uint64_t> tablesites;
      // the host's hook around the calls it samples (lua_setprofilecalls), and each function's sampling, by function id
-@@ -1084,21 +1197,32 @@ static void addmask(double* kinds, signed char mask, double moved)
+@@ -1097,21 +1210,32 @@ static void addmask(double* kinds, signed char mask, double moved)
  }
  
  // the arrays of `f` for the profile's current phase (lines per phase)
@@ -355,7 +355,7 @@ index 2dfa681..ead5499 100644
  // a cold charge that is the function's own (its code's first run, its closure's and prototype's first touch): cutting the function saves
  // it, whatever else ran in the frame
  static void addexclusive(lua_ProfileState* s, int function, int pc, int node, double cost)
-@@ -1121,18 +1245,33 @@ static void addkinds(lua_ProfileState* s, int function, int pc, int node, const
+@@ -1134,18 +1258,33 @@ static void addkinds(lua_ProfileState* s, int function, int pc, int node, const
  {
      if (!kinds)
          return;
@@ -394,7 +394,7 @@ index 2dfa681..ead5499 100644
  }
  
  static void add(lua_ProfileState* s, double delta, const double* kinds = NULL)
-@@ -1186,18 +1325,47 @@ static bool isFastPathCounter(int slot)
+@@ -1199,18 +1338,47 @@ static bool isFastPathCounter(int slot)
             hostop == LUA_WORK_HASHREHASHED || hostop == LUA_WORK_STRBYTES;
  }
  
@@ -447,7 +447,7 @@ index 2dfa681..ead5499 100644
          s->lasthost = host;
      }
      if (s->splitting && s->hostkinds)
-@@ -1208,8 +1376,6 @@ static void book(lua_ProfileState* s, lua_State* L)
+@@ -1221,8 +1389,6 @@ static void book(lua_ProfileState* s, lua_State* L)
              s->lasthostkinds[kind] = s->hostkinds[kind];
          }
      }
@@ -456,7 +456,7 @@ index 2dfa681..ead5499 100644
      if (s->nativeseen && (L != s->lastL || L->ci != s->lastci))
      {
          for (int i = 0; i < LOP__COUNT; ++i)
-@@ -1244,17 +1410,40 @@ static void book(lua_ProfileState* s, lua_State* L)
+@@ -1257,17 +1423,40 @@ static void book(lua_ProfileState* s, lua_State* L)
      // inside the library include the fast path's object and byte prices too.
      double fastwork = double(s->callstored) * s->prices[kStoredSlot];
      s->callstored = 0;
@@ -506,7 +506,7 @@ index 2dfa681..ead5499 100644
          }
      }
      if ((dispatch + rest != 0 || fastwork != 0) && s->target >= 0 && s->targetpc >= 0)
-@@ -1306,12 +1495,115 @@ static void book(lua_ProfileState* s, lua_State* L)
+@@ -1319,12 +1508,115 @@ static void book(lua_ProfileState* s, lua_State* L)
      s->owntouch = 0;
  }
  
@@ -625,7 +625,7 @@ index 2dfa681..ead5499 100644
      const uint64_t* now = reinterpret_cast<const uint64_t*>(&s->g->work);
      uint64_t* last = reinterpret_cast<uint64_t*>(&s->last);
      double delta = 0;
-@@ -1333,6 +1625,16 @@ static void bookcallee(lua_ProfileState* s)
+@@ -1346,6 +1638,16 @@ static void bookcallee(lua_ProfileState* s)
      }
  }
  
@@ -642,7 +642,7 @@ index 2dfa681..ead5499 100644
  static bool slothit(LuaNode* n, const TValue* kv)
  {
      return ttisstring(gkey(n)) && tsvalue(gkey(n)) == tsvalue(kv) && !ttisnil(gval(n));
-@@ -1974,6 +2276,25 @@ static void markfresh(lua_ProfileState* s, lua_State* L)
+@@ -1987,6 +2289,25 @@ static void markfresh(lua_ProfileState* s, lua_State* L)
          frames->back().returning = true;
  }
  
@@ -668,7 +668,7 @@ index 2dfa681..ead5499 100644
  void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
  {
      lua_ProfileState* s = luaP_state;
-@@ -2153,12 +2474,18 @@ void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
+@@ -2166,12 +2487,18 @@ void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
          }
          if (touched)
          {
@@ -692,7 +692,7 @@ index 2dfa681..ead5499 100644
              }
          }
      }
-@@ -2396,11 +2723,23 @@ void luaP_cold(lua_State* L, GCObject* o, int kind, int slot)
+@@ -2409,11 +2736,23 @@ void luaP_cold(lua_State* L, GCObject* o, int kind, int slot)
      else
          record.sitefunction = functionof(s, gco2cl(o)->l.p);
      s->coldframe[o] = record;
@@ -716,7 +716,7 @@ index 2dfa681..ead5499 100644
      for (auto& entry : s->coldframe)
      {
          const ColdRecord& r = entry.second;
-@@ -2417,6 +2756,12 @@ static void coldsettle(lua_ProfileState* s)
+@@ -2430,6 +2769,12 @@ static void coldsettle(lua_ProfileState* s)
              addexclusive(s, r.payer, r.pc, r.node, r.cost);
      }
      s->coldframe.clear();
@@ -729,7 +729,7 @@ index 2dfa681..ead5499 100644
  }
  
  void luaP_coldframe(lua_State* L)
-@@ -2454,6 +2799,7 @@ void lua_profilesplit(lua_State* L, const signed char* kinds, int nkinds, const
+@@ -2467,6 +2812,7 @@ void lua_profilesplit(lua_State* L, const signed char* kinds, int nkinds, const
          if (slot != s->coldcodeslot && std::find(s->calleeslots.begin(), s->calleeslots.end(), slot) == s->calleeslots.end())
              scalars.push_back(slot);
      s->scalars = scalars;
@@ -737,7 +737,7 @@ index 2dfa681..ead5499 100644
  }
  
  int lua_profilecoldobjects(lua_State* L, void (*each)(void* ud, const lua_ProfileColdObject* o), void* ud)
-@@ -2570,8 +2916,10 @@ int lua_profilestart(lua_State* L, int stepping, const double* prices, int npric
+@@ -2583,8 +2929,10 @@ int lua_profilestart(lua_State* L, int stepping, const double* prices, int npric
          s->hostwork = hostwork;
          s->hostdrained = hostdrained;
          s->lasthost = hostwork && hostdrained ? *hostwork + *hostdrained : 0;

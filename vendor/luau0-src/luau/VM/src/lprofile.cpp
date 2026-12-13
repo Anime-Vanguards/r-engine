@@ -1040,16 +1040,29 @@ static int cnameof(lua_ProfileState* s, Closure* cl, int method, LuaTable* env, 
     return nameid(s, std::string("?"));
 }
 
+// the userdata a C function's frame holds as its first argument, NULL for none
+static const TValue* selfof(const Closure* cl, const CallInfo* ci)
+{
+    if (!cl->isC || ci->func + 1 >= ci->top)
+        return NULL;
+    const TValue* self = ci->func + 1;
+    // (an engine function's trampoline calls its body with the body put below the arguments: the userdata is the next slot)
+    if (ttisfunction(self) && cl->nupvalues > 0 && ttisfunction(&cl->c.upvals[0]) && clvalue(self) == clvalue(&cl->c.upvals[0]) && self + 1 < ci->top)
+        self++;
+    return ttisuserdata(self) ? self : NULL;
+}
+
 // the metamethod of its first argument, a userdata, that the C function `cl` a frame holds is, NULL for none: by its debug name
 // (__index, __newindex, ...), else, for one with no name, as debug.info reads those of a client's types, by the userdata's
 // metatable holding that very function. Reads only, so an allocation callback can ask
 static const TString* metamethodof(global_State* g, Closure* cl, const CallInfo* ci)
 {
-    if (!cl->isC || ci->func + 1 >= ci->top || !ttisuserdata(ci->func + 1))
+    const TValue* self = selfof(cl, ci);
+    if (!self)
         return NULL;
     if (cl->c.debugname && cl->c.debugname->len > 0)
         return strncmp(getstr(cl->c.debugname), "__", 2) == 0 ? cl->c.debugname : NULL;
-    LuaTable* metatable = uvalue(ci->func + 1)->metatable;
+    LuaTable* metatable = uvalue(self)->metatable;
     if (!metatable)
         return NULL;
     for (TMS event : {TM_INDEX, TM_NEWINDEX, TM_NAMECALL})
@@ -1080,7 +1093,7 @@ static int cfunctionof(lua_ProfileState* s, Closure* cl, CallInfo* ci, CallInfo*
     int method = -1;
     if (const TString* metamethod = ci ? metamethodof(s->g, cl, ci) : NULL)
     {
-        const TString* type = luaT_objtypenamestr(s->g->mainthread, ci->func + 1);
+        const TString* type = luaT_objtypenamestr(s->g->mainthread, selfof(cl, ci));
         method = nameid(s, std::string(getstr(type), type->len) + "." + getstr(metamethod));
     }
     // (the Luau function below it called it: its call site names an unnamed one)
