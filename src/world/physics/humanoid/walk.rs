@@ -227,6 +227,7 @@ struct Platform {
     body: BodyId,
     shape: usize,
     half: Vec3,
+    axes: Option<Mat3>,
 }
 
 struct Step<'a> {
@@ -271,6 +272,8 @@ struct Runner {
     hull: Bounds,
     origin: Vec3,
     half: Vec3,
+    /// The floor's turn about the vertical; none when it is square to the world.
+    axes: Option<Mat3>,
     platform: usize,
     reach: f32,
     radius: f32,
@@ -295,9 +298,15 @@ impl Runner {
         b.shapes[b.meta[self.motion.body].shapes.clone()].iter().any(|piece| piece.interested) || b.shapes[self.platform].interested
     }
 
+    /// `p` in the floor's axes, as Footprint::sense works it out: the offset turned back, or the offset alone on a square floor.
+    #[inline]
+    fn floor_local(&self, p: Vec3) -> Vec3 {
+        match self.axes { None => p - self.origin, Some(rot) => rot.transpose() * (p - self.origin) }
+    }
+
     #[inline]
     fn support(&self, p: Vec3) -> Option<(Vec3, f32)> {
-        let local = p - self.origin;
+        let local = self.floor_local(p);
         if local.x.abs() + self.radius >= self.half.x || local.z.abs() + self.radius >= self.half.z { return None; }
         // Keep both subtractions from Footprint::sense. Substituting the
         // box top directly changes float32 rounding on high floors.
@@ -315,6 +324,11 @@ impl Runner {
 }
 
 // Every yaw of the five floor rays and the forward ladder probe of Rig::observe.
+fn turned_floors() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    crate::env_track::cached(crate::env_track::Key::R_ENGINE_WALK_FLOORS, &ON, |v| v != Some("0"))
+}
+
 fn sensor_radius(d: &super::Drive) -> f32 {
     floor::Footprint::radius(d.size * 0.5).max(climb::reach(d.is_r15, true))
 }
@@ -349,11 +363,15 @@ impl Step<'_> {
             if b.velocity.linear[body] != Vec3::ZERO || b.velocity.spin[body] != Vec3::ZERO { return None; }
             let piece = &b.shapes[shapes.start];
             let Shape::Box { half } = &piece.shape else { return None };
-            if piece.pose.rot != Mat3::IDENTITY || !piece.collidable || !matches!(piece.floor_geometry, FloorGeometry::Collider) {
+            // A floor turned about the vertical is flat as well: the sensor reads it in its own axes, as `Runner::floor_local` does
+            // (`R_ENGINE_WALK_FLOORS=0`: only a floor square to the world).
+            let axes = (piece.pose.rot != Mat3::IDENTITY).then_some(piece.pose.rot);
+            if axes.is_some_and(|rot| rot.y_axis != Vec3::Y || !turned_floors()) || !piece.collidable
+                || !matches!(piece.floor_geometry, FloorGeometry::Collider) {
                 return None;
             }
             let material = self.state.dom.raw_get(part, material_name).and_then(Value::as_enum);
-            self.platform = Some(Platform { part, material_name, material, body, shape: shapes.start, half: *half });
+            self.platform = Some(Platform { part, material_name, material, body, shape: shapes.start, half: *half, axes });
         }
         let p = self.platform?;
         // These checks depend on the rider even if the floor is unchanged.
@@ -398,7 +416,7 @@ impl Step<'_> {
             return None;
         }
         let hull = Bounds::walker_hull(b, i, self.turned)?;
-        let Platform { body: floor, shape: platform, half, .. } = self.platform(r, i)?;
+        let Platform { body: floor, shape: platform, half, axes, .. } = self.platform(r, i)?;
         let piece = &b.shapes[platform];
         let origin = piece.pose.pos;
         let reach = d.material_reach(true).max(d.clearance);
@@ -409,7 +427,7 @@ impl Step<'_> {
             linear: b.velocity.linear[i], spin: b.velocity.spin[i], turning: r.turning, feedback: r.feedback,
             relative: r.relative, support: r.support_speed?, offset: r.floor_offset };
         let region = Bounds { lo: Vec3::splat(f32::INFINITY), hi: Vec3::splat(f32::NEG_INFINITY) };
-        Some(Runner { index: index_in_rigs, motion: w, drive: d, root, hull, origin, half, platform,
+        Some(Runner { index: index_in_rigs, motion: w, drive: d, root, hull, origin, half, axes, platform,
             reach, radius, heading, desired, acceleration, region, filter: Filter::of(b, i, Some(r.sensor)) })
     }
 
@@ -579,7 +597,7 @@ impl Step<'_> {
         let drop = fall.min(m.predicted.moved.y) - solver::MARGIN;
         let hull = Bounds::walker_hull(b, i, self.turned)?;
         let mut region = hull.walker(m.radius, pose, Vec3::Y * drop, Vec3::ZERO, dt)?;
-        if region.lo.y <= floor.origin.y + floor.half.y { return None; }
+        if floor.axes.is_some() || region.lo.y <= floor.origin.y + floor.half.y { return None; }
         let radius = sensor_radius(&d);
         region = region.join(Bounds { lo: root.pos - Vec3::splat(radius), hi: root.pos + Vec3::splat(radius) });
         let edge = (region.hi - floor.origin).max(floor.origin - region.lo);

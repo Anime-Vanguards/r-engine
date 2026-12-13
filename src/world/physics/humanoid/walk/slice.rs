@@ -76,7 +76,7 @@ impl super::Runner {
             normal: Vec3::Y, friction: floor::walking_friction(piece.material), material: r.floor };
         let mut observation = floor::Observation { floor: Some(floor), clear: true, ..Default::default() };
         if r.sensor.pair_margin {
-            let local = pose.pos - self.origin;
+            let local = self.floor_local(pose.pos);
             observation.flat_margin = (self.half.x - local.x.abs()).min(self.half.z - local.z.abs())
                 - floor::Footprint::radius(r.drive.size * 0.5);
         }
