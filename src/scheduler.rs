@@ -3866,6 +3866,31 @@ pub(crate) fn share_frame(a: &Rc<Engine>, b: &Rc<Engine>, durations: [Option<f64
     }
 }
 
+/// One side of [`share_frame`] alone, for a pair whose sides keep to themselves (loopback/mod.rs step_ahead, each side's half on
+/// its own thread): this engine's frame work begins, and its share of the frame's lead comes back. None when it does not run on
+/// its work: then the frame is not shared, and the other side's work does not begin either. Both sides' shares, in the order
+/// [`share_frame`] takes them, then [`take_lead`] on each, make what [`share_frame`] makes.
+pub(crate) fn frame_lead(engine: &Engine, duration: Option<f64>) -> Option<f64> {
+    let mut state = engine.state.borrow_mut();
+    let sched = &mut state.sched;
+    sched.begin_frame_work();
+    if !sched.runs_on_work() {
+        return None;
+    }
+    let target = sched.now + duration.unwrap_or(sched.frame_duration);
+    Some(sched.stretch.max(sched.carry - target))
+}
+
+/// The frame's `lead` (the larger of the two sides' [`frame_lead`]) taken by one side, as [`share_frame`] gives it
+pub(crate) fn take_lead(engine: &Engine, duration: Option<f64>, lead: f64) {
+    let mut state = engine.state.borrow_mut();
+    let sched = &mut state.sched;
+    if lead > sched.stretch + 1e-9 {
+        let target = sched.now + duration.unwrap_or(sched.frame_duration);
+        sched.carry = sched.carry.max(target + lead);
+    }
+}
+
 /// What [`share_frames`] gives each engine it visits
 pub(crate) type EngineVisit<'a> = dyn FnMut(&Rc<Engine>) + 'a;
 

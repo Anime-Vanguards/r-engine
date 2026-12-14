@@ -337,12 +337,27 @@ fn make_terrain(state: &mut State, reflection: &Reflection, camera: InstanceId, 
 /// the copy pairs them, and the client makes none of its own. (Under a place's hierarchy snapshot each side makes the
 /// snapshot's, paired as those are: loopback/lazy.rs.)
 pub fn share(server: &Engine, client: &Engine) {
+    if share_server(server) {
+        share_client(client);
+    }
+}
+
+/// [`share`]'s part on the server, for a pair whose sides keep apart (loopback/replicate.rs join_split): whether it shared (none
+/// under a place's hierarchy snapshot), so the client takes its part ([`share_client`])
+pub fn share_server(server: &Engine) -> bool {
     if server.state.borrow().project.has_studio() {
-        return;
+        return false;
     }
     for name in SHARED {
         let Some(original) = service(&mut server.state.borrow_mut(), &server.reflection, server.world().game, name) else { continue };
         make(server, original);
+    }
+    true
+}
+
+/// [`share`]'s part on the client
+pub fn share_client(client: &Engine) {
+    for name in SHARED {
         let mut state = client.state.borrow_mut();
         if let Some(copy) = service(&mut state, &client.reflection, client.world().game, name) {
             state.starting.take(copy);

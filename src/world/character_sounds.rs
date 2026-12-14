@@ -389,7 +389,11 @@ fn own_script(engine: &Engine) -> bool {
     let Some(starter) = crate::services::find_service(engine, game, "StarterPlayer") else { return false };
     // (Roblox's own, which the run's server put in with the default player scripts, is this module's to stand in for:
     // player_scripts.rs)
-    let default = engine.peer_server().is_some_and(|(_, server)| server.default_sounds.get());
+    // (a split pair's client has it from the join: loopback/mod.rs join)
+    let default = match engine.loopback() {
+        Some(endpoint) if endpoint.bridge.split() => endpoint.bridge.server_default_sounds.get(),
+        _ => engine.peer_server().is_some_and(|(_, server)| server.default_sounds.get()),
+    };
     !default && child(starter, b"StarterPlayerScripts").is_some_and(|scripts| child(scripts, b"RbxCharacterSounds").is_some())
 }
 

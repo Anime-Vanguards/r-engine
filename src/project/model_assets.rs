@@ -163,18 +163,25 @@ fn made_here(engine: &Engine, parent: InstanceId, before: usize) {
 /// does on a client (a copy of the model of its own, the model's bundle imported on the server first: loopback/lazy.rs), while
 /// a server script's request makes the server's, which replicates. Each side's aliases not asked for yet are its own.
 pub fn share_aliases(server: &Engine, client: &Engine, to_client: &dyn Fn(InstanceId) -> Option<InstanceId>) {
-    let (root, project) = {
-        let state = server.state.borrow();
-        let assets = &state.project.model_assets;
-        (assets.root, assets.project.clone())
-    };
-    let Some(copy) = root.and_then(to_client) else { return };
-    let aliases = aliases_in(&project);
+    let (root, project, policy) = alias_source(server);
+    take_aliases(client, root.and_then(to_client), &project, policy);
+}
+
+/// What [`share_aliases`] reads of the server: its mount's root, the project's folder, its policy setting
+pub fn alias_source(server: &Engine) -> (Option<InstanceId>, PathBuf, Option<String>) {
+    let state = server.state.borrow();
+    let assets = &state.project.model_assets;
+    (assets.root, assets.project.clone(), assets.policy_setting.clone())
+}
+
+/// What [`share_aliases`] gives the client: `copy`, its copy of the server's mount root (none: nothing)
+pub fn take_aliases(client: &Engine, copy: Option<InstanceId>, project: &Path, policy: Option<String>) {
+    let Some(copy) = copy else { return };
+    let aliases = aliases_in(project);
     if aliases.is_empty() {
         return;
     }
     // (each side asks the policy module in its own VM, as each side's installer does)
-    let policy = server.state.borrow().project.model_assets.policy_setting.clone();
     let mut state = client.state.borrow_mut();
     state.project.model_assets.root = Some(copy);
     state.project.model_assets.aliases = aliases;

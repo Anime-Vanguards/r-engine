@@ -166,7 +166,7 @@ pub fn install_ranks(server: &Rc<Engine>, bridge: &Rc<Bridge>) {
 /// Pushes `node`'s children onto the join's copy `stack` (each with `copy`, its client copy), so they pop in the order the copy
 /// lists them in: by rank ([`Ranks`]), a child with none right after the child before it in the server's list. `keyed` is
 /// scratch.
-fn push_joined(state: &State, ranks: &Ranks, node: InstanceId, copy: InstanceId, keyed: &mut Vec<(u64, InstanceId)>, stack: &mut Vec<(InstanceId, InstanceId)>) {
+fn push_joined<P: Copy>(state: &State, ranks: &Ranks, node: InstanceId, copy: P, keyed: &mut Vec<(u64, InstanceId)>, stack: &mut Vec<(InstanceId, P)>) {
     rank_children(state, ranks, node, keyed);
     stack.extend(keyed.iter().rev().map(|&(_, child)| (child, copy)));
 }
@@ -177,7 +177,8 @@ fn push_joined(state: &State, ranks: &Ranks, node: InstanceId, copy: InstanceId,
 /// a later player after them; tools/parity/probes/loopback/clients_order.luau, clients_join_lists.luau. Measured up to three players
 /// before a client; the other lists a later client is sent come in an order of the session's join stream that follows no rule of
 /// the list, which a roster joining at one boundary does not have: clients_join_lists.luau, known-loopback.json)
-fn push_players(state: &State, ranks: &Ranks, players: InstanceId, copy: InstanceId, own: InstanceId, keyed: &mut Vec<(u64, InstanceId)>, stack: &mut Vec<(InstanceId, InstanceId)>) {
+#[allow(clippy::too_many_arguments)]
+fn push_players<P: Copy>(state: &State, ranks: &Ranks, players: InstanceId, copy: P, own: InstanceId, keyed: &mut Vec<(u64, InstanceId)>, stack: &mut Vec<(InstanceId, P)>) {
     rank_children(state, ranks, players, keyed);
     if let Some(at) = keyed.iter().position(|&(_, child)| child == own).filter(|&at| at > 1) {
         keyed[..at].rotate_right(1);
@@ -540,6 +541,390 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Tests: a split pair joins by [`join`]'s one-bridge copy instead of [`join_split`], to compare the two
+#[cfg(test)]
+pub(crate) struct JoinByCopy(bool);
+
+#[cfg(test)]
+thread_local! {
+    static JOIN_BY_COPY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+impl JoinByCopy {
+    pub(crate) fn force(on: bool) -> JoinByCopy {
+        JoinByCopy(JOIN_BY_COPY.with(|cell| cell.replace(on)))
+    }
+}
+
+#[cfg(test)]
+impl Drop for JoinByCopy {
+    fn drop(&mut self) {
+        JOIN_BY_COPY.with(|cell| cell.set(self.0));
+    }
+}
+
+/// Whether a split pair joins by [`join`] (tests only)
+pub(super) fn join_by_copy() -> bool {
+    #[cfg(test)]
+    return JOIN_BY_COPY.with(std::cell::Cell::get);
+    #[cfg(not(test))]
+    false
+}
+
+/// A split pair's join ([`Bridge::split`]): [`join`] for its one client in two parts that each touch one side alone, the server's
+/// read into a [`JoinCopy`] ([`read_join`]), then the client's copy made of it ([`make_join`]). The same copy, pairs and hooks as
+/// [`join`] makes.
+pub fn join_split(server: &Rc<Engine>, joiner: &Joining) -> Result<(), String> {
+    let copy = read_join(server, joiner.server_bridge, joiner.server_player);
+    make_join(joiner.client, joiner.bridge, joiner.client_player, copy)
+}
+
+/// What a split pair's join reads of its server ([`read_join`]) for its client to make its copy of ([`make_join`]): the server's
+/// part of [`join`], each value as the server held it
+pub struct JoinCopy {
+    /// The server's Players, which the client's filter names as the server's does
+    players: Option<InstanceId>,
+    /// The server made the starting children both sides hold (services/starting.rs share): the client takes them too
+    shared_starting: bool,
+    studio: crate::project::StudioShare,
+    /// The containers in the copy's order: name, the server's instance, its values, and what the copy makes or pairs below it
+    containers: Vec<(&'static str, InstanceId, Node, Vec<Joined>)>,
+    migrated: crate::project::MigratedLighting,
+    groups: Option<crate::services::physics::Snapshot>,
+    model_groups: Vec<(InstanceId, crate::services::physics::Snapshot)>,
+    /// The mount's root, the project's folder and its policy setting (project::model_assets share_aliases)
+    #[cfg(feature = "bundles")]
+    aliases: (Option<InstanceId>, std::path::PathBuf, Option<String>),
+    /// The server's instances where bundles wait, with what waits there (mirror_waiting)
+    #[cfg(feature = "bundles")]
+    waiting: Vec<(InstanceId, Option<Vec<String>>)>,
+    /// The tracks the server's replicated Animators play that the client's copies play on
+    tracks: Vec<crate::animation::TrackMsg>,
+}
+
+/// One instance the join's copy makes or pairs below a container, in the order [`copy_into`] takes them
+struct Joined {
+    /// What it goes under: the container (None) or one before it in the list
+    parent: Option<u32>,
+    pairing: Pairing,
+    /// One of what both sides hold from the start (its serial)
+    starting: bool,
+    node: Node,
+}
+
+/// Which of the client's own instances a joined instance pairs with ([`copy_into`])
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Pairing {
+    /// The client's player
+    Player,
+    /// One of the client's starting children under the copy's parent, of its class, not paired yet
+    Starting,
+    /// One of the client player's children of its class not paired yet
+    UnderPlayer,
+    /// None: the client makes it
+    Made,
+}
+
+/// The server's part of a split pair's join ([`join_split`]), in [`join`]'s order: the filter, its starting children shared, its lazy
+/// regions made, its containers read as [`copy_into`] walks them (flagged sent; another player's PlayerGui noted hidden), its
+/// containers marked replicated, its groups, aliases and tracks read, and its hooks installed
+pub(super) fn read_join(server: &Rc<Engine>, server_bridge: &Rc<Bridge>, server_player: InstanceId) -> JoinCopy {
+    let reflection = &server.reflection;
+    let mut filter = Filter::new(reflection);
+    filter.players = crate::services::find_service(server, server.world().game, "Players");
+    let players = filter.players;
+    let filter = Rc::new(filter);
+    let excluded = excluded(server);
+    let shared_starting = crate::services::starting::share_server(server);
+    let services = containers(server);
+    for &(_, service) in &services {
+        crate::timing::time("loopback: join: make the server's lazy regions", || make_lazy_regions(server, service, &excluded));
+    }
+    let ranks = std::mem::take(&mut *server_bridge.ranks.borrow_mut());
+    let private: Vec<InstanceId> = player_guis(server).into_iter().filter(|&(player, _)| player != server_player).map(|(_, gui)| gui).collect();
+    let server_end = server.loopback();
+    let (studio, containers_read) = {
+        let mut state = server.state.borrow_mut();
+        let studio = crate::project::studio_share(&state);
+        let mut containers_read = Vec::with_capacity(services.len());
+        let mut keyed: Vec<(u64, InstanceId)> = Vec::new();
+        let mut stack: Vec<(InstanceId, Option<u32>)> = Vec::new();
+        for &(name, service) in &services {
+            let node = joined_node(&state, reflection, &filter, service, true);
+            state.dom.at_mut(service).flags |= flags::SENT;
+            if name == "Players" {
+                push_players(&state, &ranks, service, None, server_player, &mut keyed, &mut stack);
+            } else {
+                push_joined(&state, &ranks, service, None, &mut keyed, &mut stack);
+            }
+            let mut list: Vec<Joined> = Vec::new();
+            while let Some((id, parent)) = stack.pop() {
+                if excluded.contains(&id) {
+                    continue;
+                }
+                if private.contains(&id) {
+                    if let Some(end) = &server_end {
+                        end.hidden.borrow_mut().hide_tree(&state, id, server_bridge.bit.get(), Hidden::Lacks);
+                    }
+                    continue;
+                }
+                let instance = state.dom.at(id);
+                let starting = instance.serial >= crate::dom::STARTING_SERIALS;
+                let pairing = if id == server_player {
+                    Pairing::Player
+                } else if starting {
+                    Pairing::Starting
+                } else if instance.parent == Some(server_player) {
+                    Pairing::UnderPlayer
+                } else {
+                    Pairing::Made
+                };
+                let node = joined_node(&state, reflection, &filter, id, pairing != Pairing::Made);
+                state.dom.at_mut(id).flags |= flags::SENT;
+                let at = list.len() as u32;
+                list.push(Joined { parent, pairing, starting, node });
+                push_joined(&state, &ranks, id, Some(at), &mut keyed, &mut stack);
+            }
+            containers_read.push((name, service, node, list));
+        }
+        (studio, containers_read)
+    };
+    #[cfg(feature = "bundles")]
+    let waiting: Vec<(InstanceId, Option<Vec<String>>)> = {
+        let state = server.state.borrow();
+        let assets = &state.project.model_assets;
+        assets.waiting().map(|original| (original, assets.waiting_keys(original).cloned())).collect()
+    };
+    let migrated = server.state.borrow().project.migrated_lighting;
+    {
+        let mut state = server.state.borrow_mut();
+        for &(name, service) in &services {
+            if name == "ReplicatedFirst" {
+                continue;
+            }
+            mark(&mut state, service, true, &excluded);
+        }
+    }
+    let groups = crate::services::physics::snapshot(server);
+    let model_groups = crate::services::physics::model_snapshots(server);
+    #[cfg(feature = "bundles")]
+    let aliases = crate::project::model_assets::alias_source(server);
+    server.state.borrow_mut().loopback_log = Some(Vec::new());
+    install(server, std::slice::from_ref(server_bridge), filter, excluded);
+    let tracks = {
+        let state = server.state.borrow();
+        crate::animation::carried(server, &state, |animator| state.dom.get(animator).is_some_and(|instance| instance.flags & flags::REPLICATED != 0))
+    };
+    let tracks = tracks.into_iter().filter(|track| track.except != Some(server_player)).collect();
+    JoinCopy {
+        players,
+        shared_starting,
+        studio,
+        containers: containers_read,
+        migrated,
+        groups,
+        model_groups,
+        #[cfg(feature = "bundles")]
+        aliases,
+        #[cfg(feature = "bundles")]
+        waiting,
+        tracks,
+    }
+}
+
+/// An instance's values as the join's copy takes them ([`copy_values`]): [`node_of`]'s, and the replicated properties one by one too
+/// when a plan table holds them and the copy may pair with an instance the client has (`listed`), which takes them so
+fn joined_node(state: &State, reflection: &Reflection, filter: &Filter, id: InstanceId, listed: bool) -> Node {
+    let mut node = node_of(state, reflection, filter, id, None);
+    if listed && node.plan_props.is_some() {
+        node.props = replicated_props(state, reflection, filter, id);
+    }
+    node
+}
+
+/// The client's part of a split pair's join ([`join_split`]), in [`join`]'s order: its starting children, its containers, what they
+/// held before, the copy made and paired as [`copy_into`] makes it, the lighting, groups and aliases, its filter and hook, and the
+/// server's tracks played on
+pub(super) fn make_join(client: &Rc<Engine>, bridge: &Rc<Bridge>, client_player: InstanceId, copy: JoinCopy) -> Result<(), String> {
+    if copy.shared_starting {
+        crate::services::starting::share_client(client);
+    }
+    let game = client.world().game;
+    let names: Vec<&'static str> = copy.containers.iter().map(|(name, ..)| *name).collect();
+    let mut pairs = Vec::with_capacity(copy.containers.len());
+    for (name, _, _, _) in &copy.containers {
+        pairs.push(crate::services::get_service(client, game, name).map_err(|_| format!("the client cannot make {name}"))?);
+    }
+    {
+        let state = client.state.borrow();
+        let held = names.iter().zip(&pairs).filter(|(name, _)| **name != "ReplicatedFirst").map(|(_, &service)| Held::of(&state, service)).collect();
+        *bridge.before_join.borrow_mut() = held;
+    }
+    let copying = crate::timing::start("loopback: join: copy");
+    let reflection = &client.reflection;
+    {
+        let mut state = client.state.borrow_mut();
+        crate::project::take_studio(&mut state, game, copy.studio);
+        let mut ids = bridge.ids.borrow_mut();
+        let mut refs: Vec<(InstanceId, NameId, InstanceId)> = Vec::new();
+        let mut attribute_refs: Vec<(InstanceId, Str, InstanceId)> = Vec::new();
+        let mut created = 0u64;
+        for ((_, service, node, list), &service_copy) in copy.containers.into_iter().zip(&pairs) {
+            ids.pair(service, service_copy);
+            fill_joined(&mut state, reflection, service_copy, node, false, (&mut refs, &mut attribute_refs));
+            let mut made_list: Vec<InstanceId> = Vec::with_capacity(list.len());
+            for joined in list {
+                let parent = joined.parent.map_or(service_copy, |at| made_list[at as usize]);
+                let class = joined.node.class;
+                let paired = match joined.pairing {
+                    Pairing::Player => Some(client_player),
+                    Pairing::Starting => state.dom.at(parent).children.iter().copied().find(|&child| {
+                        let held = state.dom.at(child);
+                        held.class == class && held.serial >= crate::dom::STARTING_SERIALS && ids.to_server.get(child).is_none()
+                    }),
+                    Pairing::UnderPlayer => state.dom.at(client_player).children.iter().copied().find(|&child| state.dom.at(child).class == class && ids.to_server.get(child).is_none()),
+                    Pairing::Made => None,
+                };
+                let made = match paired {
+                    Some(existing) => existing,
+                    None => {
+                        let made = if joined.starting {
+                            core::create_starting(&mut state, reflection, class)
+                        } else {
+                            created += 1;
+                            core::create(&mut state, reflection, class)
+                        };
+                        state.dom.attach(made, parent);
+                        made
+                    }
+                };
+                ids.pair(joined.node.id, made);
+                fill_joined(&mut state, reflection, made, joined.node, paired.is_none(), (&mut refs, &mut attribute_refs));
+                made_list.push(made);
+            }
+        }
+        for (made, name, target) in refs {
+            let value = ids.to_client.get(target).map_or(Value::Nil, Value::Instance);
+            state.dom.at_mut(made).store(name, value);
+        }
+        for (made, name, target) in attribute_refs {
+            set_attribute_ref(&mut state, made, &name, ids.to_client.get(target));
+        }
+        #[cfg(feature = "bundles")]
+        for (original, keys) in copy.waiting {
+            if let Some(made) = ids.to_client.get(original)
+                && state.dom.get(made).is_some()
+            {
+                state.project.model_assets.set_remote(made, keys);
+            }
+        }
+        for &service_copy in &pairs {
+            crate::styles::attached(&mut state, service_copy);
+        }
+        crate::world::sound::joined(&mut state);
+        bridge.stats.borrow_mut().created += created;
+    }
+    if copy.migrated != Default::default()
+        && let Some(&lighting) = names.iter().zip(&pairs).find(|(name, _)| **name == "Lighting").map(|(_, lighting)| lighting)
+    {
+        crate::project::give_migrated_lighting(client, lighting, copy.migrated);
+    }
+    copying.stop();
+    if let Some(snapshot) = copy.groups {
+        crate::services::physics::apply_snapshot(client, snapshot);
+    }
+    for (id, snapshot) in copy.model_groups {
+        let made = bridge.ids.borrow().to_client.get(id);
+        if let Some(made) = made {
+            crate::services::physics::apply_model_snapshot(client, made, snapshot);
+        }
+    }
+    #[cfg(feature = "bundles")]
+    {
+        let (root, project, policy) = copy.aliases;
+        let made = root.and_then(|root| bridge.ids.borrow().to_client.get(root));
+        crate::project::model_assets::take_aliases(client, made, &project, policy);
+    }
+    let mut filter = Filter::new(reflection);
+    filter.players = copy.players;
+    *bridge.filter.borrow_mut() = Some(Rc::new(filter));
+    install_client(client, bridge);
+    for track in copy.tracks {
+        let made = bridge.ids.borrow().to_client.get(track.animator);
+        if let Some(made) = made {
+            crate::animation::receive(client, made, &track.asset, &track.op, None);
+        }
+    }
+    Ok(())
+}
+
+/// A copy's values from its node, as [`copy_values`] gives them from the server's instance (`fresh`: a copy made now, else one the
+/// client had, whose values are written over one by one)
+fn fill_joined(state: &mut State, reflection: &Reflection, to: InstanceId, node: Node, fresh: bool, (refs, attribute_refs): RefLists<'_>) {
+    let Node { props, plan_props, attributes, plan_attributes, tags, source, mesh, json, studio, studio_flags, .. } = node;
+    let shared = if fresh { plan_props } else { None };
+    let mut own: Vec<(NameId, Value)> = Vec::new();
+    if shared.is_none() {
+        own.reserve(props.len());
+        for (name, value) in props {
+            if let Some(target) = value.as_instance() {
+                refs.push((to, name, target));
+                continue;
+            }
+            own.push((name, value));
+        }
+    }
+    let attributes: crate::dom::Attributes = match plan_attributes {
+        Some((table, at)) => crate::dom::Attributes::Plan(table, at),
+        None if attributes.is_empty() => Default::default(),
+        None => {
+            for (name, value) in &attributes {
+                if let Value::Instance(target) = value {
+                    attribute_refs.push((to, name.clone(), *target));
+                }
+            }
+            attributes.into()
+        }
+    };
+    let target = state.dom.at_mut(to);
+    target.set_studio_node(studio);
+    target.flags |= studio_flags;
+    if let Some((table, at)) = shared {
+        target.set_props(crate::dom::Props::Plan(table, at));
+    } else if fresh {
+        target.set_props(crate::dom::Props::from(own));
+    } else {
+        for (name, value) in own {
+            target.store(name, value);
+        }
+    }
+    if !fresh || !attributes.is_empty() {
+        target.set_attributes(attributes);
+    }
+    for tag in tags.iter() {
+        if !target.cold().tags.contains(tag) {
+            target.cold_mut().tags.push(tag.clone());
+        }
+    }
+    if json {
+        target.flags |= flags::JSON_MODULE;
+    }
+    if let Some(script) = source {
+        target.cold_mut().script = Some(Box::new(script));
+    }
+    if !fresh {
+        state.dom.note_written(to);
+    }
+    state.dom.refresh_name(reflection, to);
+    if let Some(mesh) = mesh {
+        crate::meshes_collision::receive(state, to, mesh);
+    }
+    for name in tags.iter() {
+        crate::services::tag_added(state, to, name);
+    }
 }
 
 /// A client service's values and attributes as it held them before the join's copy ([`stage`])
@@ -2205,6 +2590,23 @@ fn re_enter(server: &Engine, state: &mut State, reflection: &Reflection, filter:
     made
 }
 
+/// Instance `id`'s replicated properties as a client copy takes them, in name order, as the instance stores them (the copy takes the
+/// vector as it is)
+fn replicated_props(state: &State, reflection: &Reflection, filter: &Filter, id: InstanceId) -> Vec<(NameId, Value)> {
+    let instance = state.dom.at(id);
+    let class = instance.class;
+    let mut props: Vec<(NameId, Value)> = Vec::with_capacity(instance.props().len());
+    for (name, value) in instance.props().iter() {
+        if filter.replicates(reflection, class, name)
+            && let Some(value) = super::wire::portable_property(reflection, class, name, value)
+        {
+            props.push((name, value));
+        }
+    }
+    crate::world::sound::put_read(state, class, id, &mut props);
+    props
+}
+
 /// Instance `id` as a client copy is made of it (`parent`: its parent's index among the nodes made with it)
 fn node_of(state: &State, reflection: &Reflection, filter: &Filter, id: InstanceId, parent: Option<u32>) -> Node {
     let instance = state.dom.at(id);
@@ -2218,21 +2620,7 @@ fn node_of(state: &State, reflection: &Reflection, filter: &Filter, id: Instance
     } else {
         None
     };
-    let props = if plan_props.is_some() {
-        Vec::new()
-    } else {
-        // (in name order, as the instance stores them: the client's copy takes the vector as it is)
-        let mut props: Vec<(NameId, Value)> = Vec::with_capacity(instance.props().len());
-        for (name, value) in instance.props().iter() {
-            if filter.replicates(reflection, class, name)
-                && let Some(value) = super::wire::portable_property(reflection, class, name, value)
-            {
-                props.push((name, value));
-            }
-        }
-        crate::world::sound::put_read(state, class, id, &mut props);
-        props
-    };
+    let props = if plan_props.is_some() { Vec::new() } else { replicated_props(state, reflection, filter, id) };
     let (attributes, plan_attributes, tags) = if instance.has_cold() {
         let cold = instance.cold();
         let (attributes, plan_attributes) = if share

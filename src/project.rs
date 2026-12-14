@@ -948,6 +948,29 @@ pub fn share_studio(server: &State, client: &mut State, client_game: InstanceId)
     client.project.hierarchy_path = server.project.hierarchy_path.clone();
 }
 
+/// What [`share_studio`] gives a client, read off its server, in a form another thread can own (loopback/replicate.rs join_split)
+pub struct StudioShare {
+    index: Option<std::sync::Arc<StudioIndex>>,
+    stand_in_sources: Vec<(String, Box<[u8]>)>,
+    hierarchy_path: Option<String>,
+}
+
+/// [`share_studio`]'s read of the server
+pub fn studio_share(server: &State) -> StudioShare {
+    StudioShare {
+        index: server.project.studio.as_ref().map(|studio| studio.index.clone()),
+        stand_in_sources: server.project.stand_in_sources.iter().map(|(path, source)| (path.clone(), Box::from(&**source))).collect(),
+        hierarchy_path: server.project.hierarchy_path.clone(),
+    }
+}
+
+/// [`share_studio`]'s write of the client
+pub fn take_studio(client: &mut State, client_game: InstanceId, share: StudioShare) {
+    client.project.studio = share.index.map(|index| Studio { game: client_game, index });
+    client.project.stand_in_sources = share.stand_in_sources.into_iter().map(|(path, source)| (path, Rc::from(source))).collect();
+    client.project.hierarchy_path = share.hierarchy_path;
+}
+
 /// Whether a manifest bundle waits to import at `id`: its placeholder ([`flags::BUNDLE_ROOT`]), or the instance a bundle's
 /// roots or a loose bundle's members go into (model_assets.rs). A loopback join leaves it so (loopback/lazy.rs).
 pub fn bundle_waits(state: &State, id: InstanceId) -> bool {

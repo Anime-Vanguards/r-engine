@@ -411,7 +411,11 @@ pub fn join(client_lua: &Lua, client: &Rc<Engine>) -> Result<(), String> {
     // (the containers a server makes for a joining player pair with the client's: by class, made where it has none)
     // (the join's copy is the client's boot: its scripts are the harness's to start, scripts.rs)
     let quiets: Vec<crate::scripts::Quiet> = clients.iter().map(|(_, engine)| crate::scripts::Quiet::enter(&mut engine.state.borrow_mut())).collect();
-    let joined = replicate::join(&server, &joining);
+    // (a split pair's join: each side's part apart, replicate.rs join_split)
+    let joined = match joining.as_slice() {
+        [joiner] if joiner.bridge.split() && !replicate::join_by_copy() => replicate::join_split(&server, joiner),
+        _ => replicate::join(&server, &joining),
+    };
     for (quiet, (_, engine)) in quiets.into_iter().zip(&clients) {
         quiet.leave(&mut engine.state.borrow_mut());
     }
@@ -423,6 +427,7 @@ pub fn join(client_lua: &Lua, client: &Rc<Engine>) -> Result<(), String> {
     {
         trade(&server_end.bridge, bridge);
         lazy::exchange(&server_end, &client_end);
+        bridge.server_default_sounds.set(server.default_sounds.get());
     }
     // (instance streaming is not emulated: a client gets the whole Workspace, said once)
     let streaming = server.reflection.name_id("StreamingEnabled").is_some_and(|name| server.state.borrow().dom.boolean(server.world().workspace, name) == Some(true));
@@ -888,8 +893,14 @@ fn step_ahead(lua: &Lua, client: &Rc<Engine>, link: &Link, server: Option<Option
     let client_steps = stepping(&link.bridge);
     if let Some(server) = server {
         // (a frame of the pair lasts as long as the longer side's work)
-        if client_steps {
-            crate::scheduler::share_frame(&link.server.engine, client, [server, duration]);
+        // (each side's share of it, the server's first: what share_frame makes, with the two sides apart)
+        if client_steps
+            && let Some(server_lead) = crate::scheduler::frame_lead(&link.server.engine, server)
+            && let Some(client_lead) = crate::scheduler::frame_lead(client, duration)
+        {
+            let lead = server_lead.max(client_lead);
+            crate::scheduler::take_lead(&link.server.engine, server, lead);
+            crate::scheduler::take_lead(client, duration, lead);
         }
         crate::scheduler::step_one(&link.server.lua, &link.server.engine, server)?;
     }

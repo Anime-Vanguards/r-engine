@@ -514,6 +514,9 @@ pub struct Bridge {
     /// What the client's services held before the join's copy (its values, its attributes), which a client booting the place's
     /// own scripts shows its ReplicatedFirst scripts until its load (replicate.rs [`super::replicate::stage`])
     pub before_join: RefCell<Vec<super::replicate::Held>>,
+    /// A split pair's client: its server put Roblox's default RbxCharacterSounds in (player_scripts.rs), as the join found it
+    /// (world/character_sounds.rs)
+    pub server_default_sounds: Cell<bool>,
 }
 
 /// What a bundle import made below a server instance whose client copy is on its way, as it was at the import: the copy takes it
@@ -566,6 +569,7 @@ impl Bridge {
             looking: Cell::new(false),
             imported: Default::default(),
             before_join: Default::default(),
+            server_default_sounds: Cell::new(false),
         }
     }
 

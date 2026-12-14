@@ -4447,6 +4447,89 @@ return {
     assert!((58..=61).contains(&frame) && words.collect::<Vec<_>>() == ["false", "Players", "Body"], "{last}: {lines:?}");
 }
 
+/// A split pair's join (R_ENGINE_LOOPBACK_CLIENT_LATENCY=2: each side's part apart, replicate.rs join_split) makes the client the
+/// same DataModel the one-bridge copy makes: every instance, its class, values (a plan table's shared or not), attributes, tags and
+/// flags, and the pairs, over a place with starting children, a player's containers and a tool, scripts, instance values and
+/// attributes, tags, and a project's planned models
+#[test]
+fn a_split_join_copies_as_one_bridge_does() {
+    let root = project("split-join");
+    let harness = r##"
+local Storage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+return {
+	Server = function(Context)
+		local Folder = Instance.new("Folder")
+		Folder.Name = "Things"
+		local Part = Instance.new("Part")
+		Part.Name = "Block"
+		Part.Size = Vector3.new(2, 3, 4)
+		Part:SetAttribute("Speed", 12)
+		Part:SetAttribute("Label", "fast")
+		CollectionService:AddTag(Part, "Moving")
+		Part.Parent = Folder
+		local Link = Instance.new("ObjectValue")
+		Link.Name = "Link"
+		Link.Value = Part
+		Link.Parent = Folder
+		local Module = Instance.new("ModuleScript")
+		Module.Name = "Mod"
+		Module.Parent = Folder
+		Folder.Parent = Storage
+		local Tool = Instance.new("Tool")
+		Tool.Name = "Sword"
+		Tool.Parent = game:GetService("StarterPack")
+		workspace.Gravity = 100
+		Context.Player:SetAttribute("Coins", 5)
+	end,
+	Client = function()
+		print("@done")
+	end,
+}
+"##;
+    let dump = |name: &str, by_copy: bool| {
+        let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2"))]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        let _forced = crate::loopback::replicate::JoinByCopy::force(by_copy);
+        let dir = scratch(name);
+        let harness_file = dir.join("SplitJoin.luau");
+        std::fs::write(&harness_file, harness).unwrap();
+        let words: Vec<String> = ["--harness", &harness_file.to_string_lossy(), "--roots", &root.to_string_lossy(), "--seconds", "0.05", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
+        let (_, emulator) = run::execute(&run::parse(&words, false).unwrap(), &Host::default(), false).unwrap();
+        let engine = &emulator.engine;
+        let endpoint = engine.loopback().unwrap();
+        assert!(endpoint.bridge.split());
+        let state = engine.state.borrow();
+        let ids = endpoint.bridge.ids.borrow();
+        let mut out = Vec::new();
+        for id in state.dom.descendants(engine.world().game) {
+            let instance = state.dom.at(id);
+            let class = &engine.reflection.class(instance.class).name;
+            let plan = matches!(instance.props(), crate::dom::Props::Plan(..));
+            let props: Vec<String> = instance.props().iter().map(|(name, value)| format!("{name}={value:?}")).collect();
+            let (attributes, tags) = if instance.has_cold() {
+                let cold = instance.cold();
+                (cold.attributes.iter().map(|(name, value)| format!("{name:?}={value:?}")).collect::<Vec<_>>(), cold.tags.iter().map(|tag| format!("{tag:?}")).collect::<Vec<_>>())
+            } else {
+                (Vec::new(), Vec::new())
+            };
+            out.push(format!("{id:?} {class} {:?} plan={plan} flags={} props={props:?} attrs={attributes:?} tags={tags:?} server={:?}", instance.name, instance.flags, ids.to_server.get(id)));
+        }
+        drop(ids);
+        drop(state);
+        let _ = std::fs::remove_dir_all(&dir);
+        out
+    };
+    let split = dump("split-join-a", false);
+    let copied = dump("split-join-b", true);
+    assert!(split.iter().any(|line| line.contains("\"Block\"")), "{split:#?}");
+    assert_eq!(split.len(), copied.len(), "{split:#?}\n{copied:#?}");
+    for (a, b) in split.iter().zip(&copied) {
+        assert_eq!(a, b);
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// A server's Kick in a pair that steps ahead (R_ENGINE_LOOPBACK_CLIENT_LATENCY=2): the connection closes in the same server frame as
 /// at one frame each way, and the client learns it at that frame's end boundary. It hears the same last message, its content intact
 /// (the server's frame number it carried), one frame later than at one frame each way, as all it hears from the server; what it
