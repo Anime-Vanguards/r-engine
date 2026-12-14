@@ -1912,6 +1912,28 @@ fn a_place_snapshot_carries_its_http_setting() {
     assert!(lines.iter().any(|line| line == "print: false"), "{lines:?}");
 }
 
+/// A place snapshot's service gives the service already there its saved values, not only its children (Studio loads a place's
+/// services whole): a StarterPlayer saved with LoadCharacterAppearance off spawns the plain default R15 body (HipHeight 2), not
+/// the offline avatar's stand-in, whose blank HumanoidDescription (BodyTypeScale 0.3) raises it to 2.19242311. Workspace keeps the
+/// run's streaming: the place saves StreamingEnabled on, the run has no `--streaming`
+#[test]
+fn a_place_snapshot_carries_its_services_values() {
+    let saved = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/starter-player-appearance-off.rbxlx");
+    let (lua, engine) = start(RunContext::Server);
+    // (the service there before the snapshot, as in every run: the snapshot's service merges into it)
+    super::services::get_service(&engine, engine.world().game, "StarterPlayer").expect("StarterPlayer");
+    super::project::load_snapshot(&engine, &saved, engine.world().game).unwrap();
+    let lines = run_in(&lua, &engine, r#"
+        print("appearance", game:GetService("StarterPlayer").LoadCharacterAppearance, "streaming", workspace.StreamingEnabled)
+        local Player = Context.Join()
+        local Character = Player.CharacterAdded:Wait()
+        local Humanoid = Character:WaitForChild("Humanoid")
+        print("body", string.format("%.4f", Humanoid.HipHeight), Humanoid:FindFirstChildOfClass("HumanoidDescription") ~= nil)
+    "#, 3.0);
+    assert!(has(&lines, "print: appearance false streaming false"), "{lines:?}");
+    assert!(has(&lines, "print: body 2.0000 false"), "{lines:?}");
+}
+
 /// A harness's request handler (Context.OnRequest, the one lua::stubs::on_request gives a host) answers HttpService's requests:
 /// a response's Body for a 2xx code, `HTTP <code> (<reason>)` for another, RequestAsync's table; a string fails the request, nil
 /// leaves it unanswered as before; a response that is not one is the harness's error; HttpEnabled off refuses before asking
