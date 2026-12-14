@@ -268,6 +268,8 @@ pub(crate) struct SNode {
     parent: Option<u32>,
     props: Vec<(crate::NameId, SValue)>,
     plan_props: Option<(SPlan, u32)>,
+    /// The Name the node's instance stores, which the sender's table holds ([`crate::project::PlanProps::sent_name`])
+    plan_name: Option<SValue>,
     attributes: Vec<(SStr, SValue)>,
     plan_attributes: Option<(SPlan, u32)>,
     tags: Vec<SStr>,
@@ -305,6 +307,7 @@ impl SNode {
             parent: node.parent,
             props: node.props.iter().map(|(name, value)| (*name, SValue::of(value))).collect(),
             plan_props: node.plan_props.as_ref().map(|(table, at)| (table.sent(), *at)),
+            plan_name: node.plan_props.as_ref().and_then(|(table, at)| table.sent_name(*at)).map(|name| SValue::of(&name)),
             attributes: node.attributes.iter().map(|(name, value)| (SStr::of(name), SValue::of(value))).collect(),
             plan_attributes: node.plan_attributes.as_ref().map(|(table, at)| (table.sent(), *at)),
             tags: node.tags.iter().map(SStr::of).collect(),
@@ -323,7 +326,12 @@ impl SNode {
             class: self.class,
             parent: self.parent,
             props: self.props.iter().map(|(name, value)| (*name, value.made())).collect(),
-            plan_props: self.plan_props.as_ref().map(|(plan, at)| (making.table(plan), *at)),
+            // (the receiver's table takes the node as the sender's had it: its Name and values)
+            plan_props: self.plan_props.as_ref().map(|(plan, at)| {
+                let table = making.table(plan);
+                table.take_sent(*at, self.plan_name.as_ref().map(SValue::made));
+                (table, *at)
+            }),
             attributes: self.attributes.iter().map(|(name, value)| (name.made(), value.made())).collect(),
             plan_attributes: self.plan_attributes.as_ref().map(|(plan, at)| (making.table(plan), *at)),
             tags: self.tags.iter().map(SStr::made).collect(),

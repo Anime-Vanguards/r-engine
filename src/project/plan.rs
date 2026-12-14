@@ -1713,6 +1713,33 @@ impl PlanProps {
         (self.plan.clone(), self.reflection.clone())
     }
 
+    /// What a loopback batch carries of a node read through the table besides the table itself ([`PlanProps::sent`]): the Name its
+    /// instance stores, which the table holds only once that instance was made ([`fill`])
+    pub(crate) fn sent_name(&self, node: u32) -> Option<Value> {
+        self.names[node as usize].get().cloned()
+    }
+
+    /// A table made again of [`PlanProps::sent`] takes node `node` of a batch as the sender's table had it once its instance was
+    /// made ([`fill`]): the Name sent with it, and its values, made now. Without them, a read through the table finds neither.
+    pub(crate) fn take_sent(&self, node: u32, name: Option<Value>) {
+        if let Some(name) = name {
+            let _ = self.names[node as usize].set(name);
+        }
+        let shared;
+        let reflection = match self.reflection.as_deref() {
+            Some(reflection) => reflection,
+            None => {
+                shared = Reflection::shared().ok();
+                let Some(reflection) = shared.as_deref() else { return };
+                reflection
+            }
+        };
+        let mut texts = self.texts.borrow_mut();
+        for prop in &self.plan.props[self.plan.nodes[node as usize].props.range()] {
+            self.value(reflection, &mut texts, prop.value);
+        }
+    }
+
     /// A table made again of [`PlanProps::sent`]: the same plan and reflection, its values made when read, as any table's
     pub(crate) fn of_sent(plan: Arc<ModelPlan>, reflection: Option<Arc<Reflection>>) -> PlanProps {
         let values = (0..plan.values.len()).map(|_| std::cell::OnceCell::new()).collect();
