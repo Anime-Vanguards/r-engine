@@ -787,6 +787,13 @@ LUA_API int lua_gcstate(lua_State* L);
 */
 
 LUA_API void lua_setmemcat(lua_State* L, int category);
+// Light userdata keys inside the module registered so far keep their place; any first used from now on hashes into one shared slot
+// (r-engine closes it once its first engine VM is made: ltable.cpp)
+LUA_API void lua_closelightudkeys(void);
+// How many hashes of a key inside the module used that shared slot (a key the host did not register before it closed)
+LUA_API unsigned int lua_lightudfallbacks(void);
+// Tests: `hook` is told each key that hashes into that shared slot
+LUA_API void lua_setlightudfallbackhook(void (*hook)(const void* key));
 LUA_API size_t lua_totalbytes(lua_State* L, int category);
 
 // measure the allocation rate in bytes/sec

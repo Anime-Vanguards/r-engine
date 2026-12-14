@@ -4389,6 +4389,46 @@ return {
     assert!(!lines.iter().any(|line| line.contains("heard after the cut")), "{lines:?}");
 }
 
+/// The light userdata keys a session's VMs key their registries by were all registered before the first engine VM ran
+/// (lua/light_keys.rs): none of a session's (remotes both ways, a RemoteFunction, errors raised and caught, a coroutine, attributes and
+/// tags) hashes into the shared slot the vendored Luau keeps for a key first used after registration closed
+#[test]
+fn a_sessions_light_userdata_keys_are_registered() {
+    let harness = r##"
+local Storage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+return {
+	Server = function(Context)
+		local Ping = Instance.new("RemoteEvent") Ping.Name = "Ping" Ping.Parent = Storage
+		local Ask = Instance.new("RemoteFunction") Ask.Name = "Ask" Ask.Parent = Storage
+		Ask.OnServerInvoke = function(_, n) if n < 0 then error("negative") end return n * 2 end
+		Ping.OnServerEvent:Connect(function(player, n) Ping:FireClient(player, n + 1) end)
+		local Part = Instance.new("Part") Part:SetAttribute("A", 1) CollectionService:AddTag(Part, "T") Part.Parent = workspace
+		print(pcall(error, "caught"), select("#", xpcall(function() error({}) end, debug.traceback)))
+	end,
+	Client = function(Context)
+		local Ping = Storage:WaitForChild("Ping")
+		local Ask = Storage:WaitForChild("Ask")
+		Ping.OnClientEvent:Connect(function(n) print("heard", n) end)
+		Ping:FireServer(1)
+		print(Ask:InvokeServer(4), pcall(function() return Ask:InvokeServer(-1) end))
+		local Wrapped = coroutine.wrap(function() coroutine.yield(1) end)
+		Wrapped()
+		task.wait(0.1)
+		print("@done")
+	end,
+}
+"##;
+    // (the first run registers the keys and closes registration; the second must use none past it)
+    run_pair("light-keys-first", harness, None, &[]);
+    let seen = crate::lua::light_keys::watch_fallbacks();
+    let before = crate::lua::light_keys::fallbacks();
+    let lines = lines(&run_pair("light-keys", harness, None, &[]));
+    assert!(has(&lines, "client print: heard 2"), "{lines:?}");
+    let keys: Vec<String> = seen.lock().unwrap().iter().map(|(at, trace)| format!("key {at:#x} first used at:\n{}", trace.lines().filter(|line| line.contains("mlua") || line.contains("r_engine")).take(14).collect::<Vec<_>>().join("\n"))).collect();
+    assert_eq!(crate::lua::light_keys::fallbacks(), before, "light userdata keys first used after registration closed:\n{}", keys.join("\n\n"));
+}
+
 /// A kicked loopback client hears the server until its connection closes (the first server frame that starts more than a second
 /// after the call), then nothing: never its own leave (no PlayerRemoving, its player still in Players, its character still set),
 /// as a real kicked client heard (services/players.rs kick). It used to see its leave at the next resumption point and go on

@@ -71,7 +71,10 @@ impl Emulator {
     pub fn from_template(engine: Rc<Engine>, template: &mount::DomTemplate) -> Result<Emulator, String> {
         let lua = Lua::new();
         match template.mount(&lua, &engine, Instant::now()) {
-            Ok(project) => Ok(Emulator { engine, project, lua: ManuallyDrop::new(lua) }),
+            Ok(project) => {
+                crate::lua::light_keys::keys_registered();
+                Ok(Emulator { engine, project, lua: ManuallyDrop::new(lua) })
+            }
             Err(error) => {
                 drop(lua);
                 engine.teardown();
@@ -87,7 +90,11 @@ impl Emulator {
     ) -> Result<Emulator, String> {
         let lua = Lua::new();
         match mount::mount_project_with_prescan(&lua, &engine, spec, Instant::now(), prescan) {
-            Ok(project) => Ok(Emulator { engine, project, lua: ManuallyDrop::new(lua) }),
+            Ok(project) => {
+                // (the light userdata keys its registry is keyed by, registered now: lua/light_keys.rs)
+                crate::lua::light_keys::keys_registered();
+                Ok(Emulator { engine, project, lua: ManuallyDrop::new(lua) })
+            }
             Err(error) => {
                 drop(lua);
                 engine.teardown();
