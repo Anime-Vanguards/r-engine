@@ -309,7 +309,7 @@ pub struct Bridge {
     /// its next frame, the measured minimum of a local session)
     pub latency: u32,
     /// Frames from the client to the server: [`Bridge::latency`] unless `R_ENGINE_LOOPBACK_CLIENT_LATENCY` names more (2: the
-    /// server's next frame no longer waits on the client's, so the two can step at once; an app's choice, never parity's)
+    /// pair steps ahead, [`Bridge::ahead`]; an app's choice, never parity's)
     pub client_latency: u32,
     /// Its place among the server's bridges, as a bit (a session of several clients: [`Shared`] lists name their clients so)
     pub bit: std::cell::Cell<u64>,
@@ -447,11 +447,21 @@ impl Bridge {
         self.streams[Side::Server.index()].borrow_mut().sealed.clear();
     }
 
+    /// The pair steps ahead (`R_ENGINE_LOOPBACK_CLIENT_LATENCY` above the link's latency): in a frame of the pair neither side
+    /// takes what the other sent in that frame. Both step, then both seal (loopback/mod.rs step_ahead), each due at the other's
+    /// next frame: the client hears the server a frame later and the server the client as before, so a round trip takes a
+    /// frame more, and the two sides of a frame need nothing from each other (they may step at once). A pair of one client
+    /// only: a session of several clients keeps [`Bridge::latency`] each way.
+    #[inline]
+    pub fn ahead(&self) -> bool {
+        self.client_latency > self.latency
+    }
+
     /// The sender's frame ended: what it sent goes out, due at the other side's frame `latency` frames after its last
     /// started one
     pub fn seal(&self, from: Side) {
         let receiver = from.other();
-        let latency = if from == Side::Client { self.client_latency } else { self.latency };
+        let latency = self.latency;
         let due = self.frames[receiver.index()].get() + u64::from(latency);
         let mut stream = self.streams[from.index()].borrow_mut();
         let count = stream.open.len() + stream.unreliable.len();
@@ -512,9 +522,9 @@ fn client_latency(latency: u32) -> u32 {
         .map_or(latency, |frames| frames.max(latency))
 }
 
-/// Whether a sealed batch crosses in the form another thread can own (sendable.rs; `R_ENGINE_LOOPBACK_THREADS`, on unless `0`).
-/// Off, a batch keeps its messages as they were sent, as before; both give the receiver the same messages.
+/// Whether a sealed batch crosses in the form another thread can own (sendable.rs; `R_ENGINE_LOOPBACK_THREADS=1`, off by
+/// default). Off, a batch keeps its messages as they were sent, as before; both give the receiver the same messages.
 fn crosses() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_LOOPBACK_THREADS, &ON, |value| value != Some("0"))
+    crate::env_track::cached(crate::env_track::Key::R_ENGINE_LOOPBACK_THREADS, &ON, |value| value == Some("1"))
 }

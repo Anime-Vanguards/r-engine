@@ -722,6 +722,9 @@ fn step_both(lua: &Lua, client: &Rc<Engine>, server: Option<Option<f64>>, durati
         return crate::scheduler::step_one(lua, client, duration);
     };
     let bridge = &link.bridge;
+    if link.others.is_empty() && bridge.ahead() {
+        return step_ahead(lua, client, link, server, duration);
+    }
     if link.others.is_empty() {
         bridge.seal(Side::Client);
         if let Some(server) = server {
@@ -807,6 +810,41 @@ fn step_both(lua: &Lua, client: &Rc<Engine>, server: Option<Option<f64>>, durati
     Ok(())
 }
 
+/// A frame of a pair that steps ahead ([`Bridge::ahead`]): what the client sent between frames goes out, then the server steps and
+/// the client steps, neither taking what the other sends in this frame; then the server's changes and messages are sealed, the
+/// client is cut off if the server took its player out in this frame, and the client's messages are sealed: each side's due at the
+/// other's next frame. The server's step comes first, so whatever the client reads of the server during its step (lazy.rs, bundles)
+/// is the server after its frame, as when the two step at once and the client waits for the server's frame to end.
+fn step_ahead(lua: &Lua, client: &Rc<Engine>, link: &Link, server: Option<Option<f64>>, duration: Option<f64>) -> LuaResult<()> {
+    let bridge = &link.bridge;
+    bridge.seal(Side::Client);
+    let client_steps = stepping(bridge);
+    if let Some(server) = server {
+        // (a frame of the pair lasts as long as the longer side's work)
+        if client_steps {
+            crate::scheduler::share_frame(&link.server.engine, client, [server, duration]);
+        }
+        crate::scheduler::step_one(&link.server.lua, &link.server.engine, server)?;
+    }
+    if client_steps {
+        crate::scheduler::step_one(lua, client, duration)?;
+    }
+    if server.is_some() {
+        if !replicate::flush_and_seal(&link.server.engine, bridge) {
+            bridge.seal(Side::Server);
+        }
+        // (the server took the player out in this frame: what the client sent in it goes nowhere, and it hears the frame, its own
+        // leave in it, then nothing more)
+        if client_steps && !bridge.let_go.get() && player_gone(&link.server.engine, bridge) {
+            cut(&link.server.lua, &link.server.engine, bridge)?;
+        }
+    }
+    if client_steps {
+        bridge.seal(Side::Client);
+    }
+    Ok(())
+}
+
 /// Whether the server's player of the pair has left Players (one parent compare a frame)
 fn player_gone(server: &Engine, bridge: &Bridge) -> bool {
     player_gone_in(&server.state.borrow(), bridge)
@@ -874,7 +912,7 @@ pub(crate) fn kicked_itself(client: &Engine) {
     }
     bridge.close();
     if let (Some((player, _)), Some((_, server))) = (bridge.player.get(), client.peer_server()) {
-        crate::services::players::kicked_itself(&mut server.state.borrow_mut(), player, bridge.client_latency);
+        crate::services::players::kicked_itself(&mut server.state.borrow_mut(), player, bridge.latency);
     }
 }
 
