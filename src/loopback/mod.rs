@@ -1256,6 +1256,8 @@ fn link_server_side(lua: &Lua, server: &Rc<Engine>, spec: Spec, name: Vec<u8>, c
     server.state.borrow_mut().ownership.receive_buffer = spec.receive_buffer;
     *server.loopback.borrow_mut() = Some(Rc::new(Endpoint::new(Side::Server, &bridge)));
     server.state.borrow_mut().output.side = Some(Side::Server.name());
+    // (what it wrote before the link stays its own: link's forward starts at the link)
+    server.state.borrow_mut().output.keep_own_lines();
     remotes::install(lua, server, Side::Server).map_err(|error| error.to_string())?;
     replicate::install_ranks(server, &bridge);
     let profile = server.options.profile.clone();

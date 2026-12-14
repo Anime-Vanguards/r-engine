@@ -105,6 +105,9 @@ pub struct Output {
     /// A loopback client whose server steps on a thread of its own: the lines it writes during a frame, kept until the server's
     /// lines of that frame went in before them ([`Output::hold`], [`Output::release`])
     held: Option<Vec<Entry>>,
+    /// A loopback server on a thread of its own: how many of its lines are its own, written before it was linked, which stay here as an
+    /// unlinked server's do ([`Output::take_lines`])
+    own_lines: usize,
 }
 
 /// The engine whose list a loopback server's lines go to ([`Output::forward`])
@@ -171,9 +174,17 @@ impl Output {
         }
     }
 
-    /// A loopback server on a thread of its own: the lines it kept since the last take, for its client's list
+    /// A loopback server on a thread of its own: the lines it kept since the last take, for its client's list (not those it wrote
+    /// before it was linked: [`Output::keep_own_lines`])
     pub(crate) fn take_lines(&mut self) -> Vec<Entry> {
-        std::mem::take(&mut self.entries)
+        let from = self.own_lines.min(self.entries.len());
+        self.entries.split_off(from)
+    }
+
+    /// A loopback server on a thread of its own is linked: the lines it wrote so far stay here, as a server on its client's thread
+    /// keeps the lines it wrote before its link (its later ones go to the client's list)
+    pub(crate) fn keep_own_lines(&mut self) {
+        self.own_lines = self.entries.len();
     }
 
     /// Keeps a line written (a loopback server's, forwarded: its `done` counts here too)
