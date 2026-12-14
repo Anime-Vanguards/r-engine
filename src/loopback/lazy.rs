@@ -31,6 +31,19 @@ pub struct Lazy {
     origin: FxHashMap<InstanceId, (InstanceId, u32)>,
     /// (the instance made under, the node) to the made instance
     made: FxHashMap<(InstanceId, u32), InstanceId>,
+    /// A pair that steps ahead ([`super::Bridge::ahead`]): the other side's `origin` as of the last boundary, which this side pairs
+    /// from at its receive point ([`exchange`])
+    other: FxHashMap<InstanceId, (InstanceId, u32)>,
+    /// This side's `origin` entries since the last boundary, for the other side's `other`
+    fresh: Vec<(InstanceId, (InstanceId, u32))>,
+}
+
+/// A boundary of a pair that steps ahead: each side learns what the other made of the snapshot since the last one
+pub(super) fn exchange(server: &Endpoint, client: &Endpoint) {
+    let from_server = std::mem::take(&mut server.lazy.borrow_mut().fresh);
+    let from_client = std::mem::take(&mut client.lazy.borrow_mut().fresh);
+    client.lazy.borrow_mut().other.extend(from_server);
+    server.lazy.borrow_mut().other.extend(from_client);
 }
 
 impl Lazy {
@@ -57,6 +70,7 @@ pub fn materialized(engine: &Engine, id: InstanceId, before: usize) {
         return;
     }
     let shared = !server || parent_flags & flags::SENT != 0;
+    let ahead = endpoint.bridge.ahead();
     let mut lazy = endpoint.lazy.borrow_mut();
     for child in made {
         let node = match state.dom.at(child).studio_node() {
@@ -67,6 +81,9 @@ pub fn materialized(engine: &Engine, id: InstanceId, before: usize) {
             (true, Some(node)) => {
                 lazy.origin.insert(child, (id, node));
                 lazy.made.insert((id, node), child);
+                if ahead {
+                    lazy.fresh.push((child, (id, node)));
+                }
                 if server {
                     state.dom.at_mut(child).flags |= flags::REPLICATED | flags::SENT;
                 }
@@ -93,6 +110,9 @@ pub fn to_client(client: &Engine, endpoint: &Endpoint, id: InstanceId) -> Option
     if let Some(copy) = endpoint.bridge.ids.borrow().to_client.get(id) {
         return Some(copy);
     }
+    if endpoint.bridge.ahead() {
+        return pair_here(client, endpoint, id, Side::Client);
+    }
     let (_, server) = client.peer_server()?;
     let server_end = server.loopback()?;
     pair_lazily(&server, &server_end, client, endpoint, id, Side::Client)
@@ -107,6 +127,39 @@ pub fn to_server(client: &Engine, endpoint: &Endpoint, id: InstanceId) -> Option
     let (_, server) = client.peer_server()?;
     let server_end = server.loopback()?;
     pair_lazily(client, endpoint, &server, &server_end, id, Side::Server)
+}
+
+/// The server's instance for its client's `id` at the server's receive point, in a pair that steps ahead: the paired one, or the one
+/// the server makes of the snapshot where the client had made `id` by the last boundary (paired now). Elsewhere the paired one: a
+/// client pairs what it sends as it sends it ([`pair_sent`]).
+pub fn to_server_here(server: &Engine, server_end: &Endpoint, id: InstanceId) -> Option<InstanceId> {
+    if let Some(original) = server_end.bridge.ids.borrow().view(Side::Server).to_server.get(id) {
+        return Some(original);
+    }
+    if !server_end.bridge.ahead() {
+        return None;
+    }
+    pair_here(server, server_end, id, Side::Server)
+}
+
+/// A pair that steps ahead: the other side's `id`, which it made of the snapshot (as this side learnt at the last boundary,
+/// [`exchange`]), paired at this side's receive point with this side's instance of the same node under the counterpart of what it
+/// was made under (made now if this side has not made it), never touching the other side
+fn pair_here(engine: &Engine, end: &Endpoint, id: InstanceId, side: Side) -> Option<InstanceId> {
+    let (under, node) = end.lazy.borrow().other.get(&id).copied()?;
+    let under = match side {
+        Side::Client => to_client(engine, end, under)?,
+        Side::Server => to_server_here(engine, end, under)?,
+    };
+    crate::lua::instance::materialize(engine, under);
+    let made = end.lazy.borrow().made.get(&(under, node)).copied()?;
+    engine.state.borrow().dom.get(made)?;
+    let mut ids = end.bridge.ids.borrow_mut();
+    match side {
+        Side::Client => ids.pair(id, made),
+        Side::Server => ids.pair_on_server(made, id),
+    }
+    Some(made)
 }
 
 /// `id` of `from`, made of the snapshot, paired with `to`'s instance of the same node under the counterpart of what it was
@@ -352,7 +405,8 @@ pub fn import_tagged_on_server(client: &Engine, tag: Option<&str>) {
 /// A client's message about to go: every instance it names that the client made of the snapshot is paired with the
 /// server's now (the server's mapping reads only the pairs)
 pub fn pair_sent(client: &Engine, endpoint: &Rc<Endpoint>, message: &Msg) {
-    if endpoint.side != Side::Client || endpoint.lazy.borrow().origin.is_empty() {
+    // (a pair that steps ahead pairs at the server's receive point: to_server_here)
+    if endpoint.side != Side::Client || endpoint.bridge.ahead() || endpoint.lazy.borrow().origin.is_empty() {
         return;
     }
     let mut pair = |id: InstanceId| {

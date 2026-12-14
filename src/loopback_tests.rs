@@ -4786,3 +4786,25 @@ return {
         assert!(has(&lines, wanted), "{wanted}: {lines:#?}");
     }
 }
+
+/// The Studio-only and bundle cases above in a pair that steps ahead (R_ENGINE_LOOPBACK_CLIENT_LATENCY=2): each side pairs the
+/// other's Studio-only instances at its receive point, and the server's imports reach the client's copies as messages
+#[test]
+fn a_pair_stepping_ahead_pairs_studio_instances_and_takes_bundle_imports() {
+    let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2"))]).unwrap();
+    let _here = crate::env_track::enter(Some(job));
+    studio_only_instances_stay_lazy_and_pair_as_they_are_named();
+    a_places_studio_only_instances_arrive_with_the_load();
+    #[cfg(feature = "bundles")]
+    ahead_bundles();
+}
+
+#[cfg(feature = "bundles")]
+fn ahead_bundles() {
+    bundles_stay_lazy_and_the_server_imports_what_either_side_looks_at();
+    a_bundle_waiting_in_a_world_is_imported_at_the_join();
+    a_script_child_in_a_bundle_folder_arrives_as_a_change_after_the_bundles_members();
+    a_bundle_imported_before_its_tree_reaches_the_client_arrives_with_it();
+    a_bundle_entering_a_world_after_the_join_is_imported_on_either_side();
+    collection_service_finds_the_tags_waiting_bundles_hold();
+}

@@ -390,6 +390,7 @@ fn mapper<'a>(engine: &'a Engine, endpoint: &'a Endpoint, bridge: &'a Bridge) ->
     move |id| match endpoint.side {
         // (a client pairs the server's Studio-only instances as it meets them: lazy.rs)
         Side::Client => super::lazy::to_client(engine, endpoint, id),
+        Side::Server if bridge.ahead() => super::lazy::to_server_here(engine, endpoint, id),
         Side::Server => bridge.ids.borrow().map(Side::Server, id),
     }
 }

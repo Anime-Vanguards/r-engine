@@ -377,6 +377,12 @@ pub fn join(client_lua: &Lua, client: &Rc<Engine>) -> Result<(), String> {
     for bridge in &bridges {
         bridge.ids.borrow_mut().exchange();
     }
+    if let (Some(server_end), [bridge]) = (server.loopback(), bridges.as_slice())
+        && bridge.ahead()
+        && let Some(client_end) = client.loopback()
+    {
+        lazy::exchange(&server_end, &client_end);
+    }
     // (instance streaming is not emulated: a client gets the whole Workspace, said once)
     let streaming = server.reflection.name_id("StreamingEnabled").is_some_and(|name| server.state.borrow().dom.boolean(server.world().workspace, name) == Some(true));
     let frames = server.state.borrow().sched.frame;
@@ -825,7 +831,7 @@ fn step_both(lua: &Lua, client: &Rc<Engine>, server: Option<Option<f64>>, durati
 fn step_ahead(lua: &Lua, client: &Rc<Engine>, link: &Link, server: Option<Option<f64>>, duration: Option<f64>) -> LuaResult<()> {
     let bridge = &link.bridge;
     // (what either side changed of the pairs between frames: a host's, a harness's)
-    bridge.ids.borrow_mut().exchange();
+    boundary(link, client);
     bridge.seal(Side::Client);
     let client_steps = stepping(bridge);
     if let Some(server) = server {
@@ -851,8 +857,16 @@ fn step_ahead(lua: &Lua, client: &Rc<Engine>, link: &Link, server: Option<Option
     if client_steps {
         bridge.seal(Side::Client);
     }
-    bridge.ids.borrow_mut().exchange();
+    boundary(link, client);
     Ok(())
+}
+
+/// A boundary of a pair that steps ahead: each side learns the pairs the other made, and what it made of the snapshot
+fn boundary(link: &Link, client: &Engine) {
+    link.bridge.ids.borrow_mut().exchange();
+    if let (Some(server_end), Some(client_end)) = (link.server.engine.loopback(), client.loopback()) {
+        lazy::exchange(&server_end, &client_end);
+    }
 }
 
 /// Whether the server's player of the pair has left Players (one parent compare a frame)
