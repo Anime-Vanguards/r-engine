@@ -417,7 +417,10 @@ fn excluded(server: &Engine) -> Vec<InstanceId> {
 /// A client joining ([`join`]): its engine, its bridge, its player on the server and its own local player
 pub struct Joining<'a> {
     pub client: &'a Rc<Engine>,
+    /// The client's bridge
     pub bridge: &'a Rc<Bridge>,
+    /// The server's side of it: `bridge`, or the server's own of a split pair ([`Bridge::split`])
+    pub server_bridge: &'a Rc<Bridge>,
     pub server_player: InstanceId,
     pub client_player: InstanceId,
 }
@@ -465,7 +468,7 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
     }
     let copying = crate::timing::start("loopback: join: copy");
     // (each list in the order its children came into the containers: Ranks, which stop here)
-    let ranks = std::mem::take(&mut *joining[0].bridge.ranks.borrow_mut());
+    let ranks = std::mem::take(&mut *joining[0].server_bridge.ranks.borrow_mut());
     // (the players' PlayerGuis: each client is sent its own alone)
     let guis = player_guis(server);
     let server_end = server.loopback();
@@ -513,7 +516,11 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
         crate::project::model_assets::share_aliases(server, client, &|id| bridge.ids.borrow().to_client.get(id));
     }
     server.state.borrow_mut().loopback_log = Some(Vec::new());
-    let bridges: Vec<Rc<Bridge>> = joining.iter().map(|joiner| joiner.bridge.clone()).collect();
+    // (a split pair's client reads the filter too, at its load: [`stage`])
+    for joiner in joining.iter().filter(|joiner| !Rc::ptr_eq(joiner.bridge, joiner.server_bridge)) {
+        *joiner.bridge.filter.borrow_mut() = Some(filter.clone());
+    }
+    let bridges: Vec<Rc<Bridge>> = joining.iter().map(|joiner| joiner.server_bridge.clone()).collect();
     install(server, &bridges, filter, excluded);
     for joiner in joining {
         install_client(joiner.client, joiner.bridge);

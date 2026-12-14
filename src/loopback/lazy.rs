@@ -203,16 +203,21 @@ pub fn import_on_server(client: &Engine, id: InstanceId, own_only: bool) {
     match (original, server) {
         (Some(original), Some(server)) if server.state.borrow().dom.get(original).is_some_and(|instance| copy_destroyed || instance.flags & flags::DESTROYED == 0) => {
             let endpoint = client.loopback();
-            let looking = endpoint.as_ref().map(|endpoint| endpoint.bridge.looking.replace(true));
+            // (the server's side of the link: a split pair's server has a bridge of its own)
+            let server_bridge = endpoint.as_ref().map(|endpoint| match server.loopback() {
+                Some(server_end) if endpoint.bridge.split() => server_end.bridge.clone(),
+                _ => endpoint.bridge.clone(),
+            });
+            let looking = server_bridge.as_ref().map(|bridge| bridge.looking.replace(true));
             if own_only {
                 crate::project::model_assets::reveal(&server, original);
             } else {
                 crate::project::model_assets::materialize(&server, original);
             }
             // (a pair that steps ahead: what the import made goes to the copies now, as the server's call returns)
-            if let (Some(endpoint), Some(looking)) = (&endpoint, looking) {
-                endpoint.bridge.looking.set(looking);
-                let imported = std::mem::take(&mut *endpoint.bridge.imported.borrow_mut());
+            if let (Some(endpoint), Some(server_bridge), Some(looking)) = (&endpoint, &server_bridge, looking) {
+                server_bridge.looking.set(looking);
+                let imported = std::mem::take(&mut *server_bridge.imported.borrow_mut());
                 for (at, import) in imported {
                     super::replicate::take_import(client, endpoint, at, import);
                 }

@@ -1412,16 +1412,18 @@ fn run_loopback(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, recorder: Opt
     let (server_lua, server) = engine.peer_server().ok_or("not a loopback client")?;
     let endpoint = engine.loopback().ok_or("not a loopback client")?;
     let bridge = endpoint.bridge.clone();
+    // (the server's side of the link, where its harness holds the join: a split pair's server has a bridge of its own)
+    let server_bridge = server.loopback().ok_or("not a loopback server")?.bridge.clone();
     // (a run with no harness on either side is a play session's pair: it gets Roblox's default player scripts unless its profile
     // says not: player_scripts.rs)
     let session = args.harness.is_empty();
     let server_begun = begin_side(&server_lua, &server, args, Side::Server, session)?;
     let mut held = Steps::default();
     let schedule = args.frame_schedule();
-    if bridge.hold_join.get() && !bridge.join_asked.get() {
+    if server_bridge.hold_join.get() && !server_bridge.join_asked.get() {
         // the server alone, until its harness lets the player in
         scheduler::flush_deferred(&server_lua, &server).map_err(|error| error.to_string())?;
-        while held.next < schedule.len() && !bridge.join_asked.get() && !engine.state.borrow().output.done {
+        while held.next < schedule.len() && !server_bridge.join_asked.get() && !engine.state.borrow().output.done {
             if wall_cap_exceeded(engine, args, held.started).is_some() || engine.state.borrow().output.cap_exceeded {
                 break;
             }
@@ -1430,12 +1432,12 @@ fn run_loopback(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, recorder: Opt
             held.previous = at;
             held.next += 1;
             scheduler::step_one(&server_lua, &server, Some(delta)).map_err(|error| error.to_string())?;
-            loopback::replicate::flush(&server, &bridge);
+            loopback::replicate::flush(&server, &server_bridge);
             held.stepped = held.next as u32;
         }
     }
     let ahead = held.next > 0;
-    if !ahead || bridge.join_asked.get() {
+    if !ahead || server_bridge.join_asked.get() {
         crate::timing::time("loopback: join", || loopback::join(lua, engine))?;
     }
     // (a session's other clients: each one's harness started as the first's is, its deferred flush after it; a harness that
@@ -1566,7 +1568,8 @@ fn entry_failure(side: &Rc<Engine>, call: &crate::lua::globals::Call) -> Result<
 fn begin_server_entry(client_lua: &Lua, client: &Rc<Engine>, harness: Option<&std::path::Path>, frame: f64, max_frames: u32) -> Result<(RecordArgs, Rc<Engine>, Begun), String> {
     use crate::loopback::{self, Side};
     let (server_lua, server) = client.peer_server().ok_or("not a loopback client")?;
-    let bridge = client.loopback().ok_or("not a loopback client")?.bridge.clone();
+    // (the server's side of the link, where its harness holds the join: a split pair's server has a bridge of its own)
+    let bridge = server.loopback().ok_or("not a loopback server")?.bridge.clone();
     let mut words: Vec<String> = vec!["--run-context".into(), "loopback".into(), "--roots".into(), String::new()];
     if let Some(harness) = harness {
         words.extend(["--harness".into(), harness.to_string_lossy().into_owned()]);

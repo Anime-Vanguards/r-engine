@@ -276,30 +276,20 @@ impl IdMap {
     }
 }
 
-/// Server instances and their client copies, both ways: the client's view, which is both sides' unless the pair steps ahead
-/// ([`Bridge::ahead`]). Then the server reads a view of its own ([`Ids::view`]), and what one side changes reaches the other
-/// side's view at the end of the pair's frame ([`Ids::exchange`]), never during it: in a frame of the pair neither side sees
-/// the pairs the other made in it, nor its frees.
+/// Server instances and their client copies, both ways, as one side sees them. A pair that steps ahead ([`Bridge::ahead`]) keeps a
+/// bridge for each side ([`Bridge::split`]), so each side has its own: a side's own changes are its own at once and are journaled,
+/// and reach the other side's at the next boundary of the pair's frames ([`Bridge::arrive`]), never during a frame. In a frame of the
+/// pair neither side sees the pairs the other made in it, nor its frees.
 #[derive(Default)]
 pub struct Ids {
     pub to_client: IdMap,
     pub to_server: IdMap,
-    ahead: Option<Box<Ahead>>,
+    /// This side's changes since the last boundary, for the other side's (a split bridge's; none otherwise)
+    journal: Option<Vec<Edit>>,
 }
 
-/// The server's view of a pair that steps ahead, and what each side changed in the pair's frame so far
-#[derive(Default)]
-struct Ahead {
-    to_client: IdMap,
-    to_server: IdMap,
-    /// The client's changes, for the server's view
-    from_client: Vec<Edit>,
-    /// The server's changes, for the client's view
-    from_server: Vec<Edit>,
-}
-
-#[derive(Clone, Copy)]
-enum Edit {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Edit {
     Pair(InstanceId, InstanceId),
     /// A server instance freed
     Server(InstanceId),
@@ -325,97 +315,82 @@ impl View<'_> {
     }
 }
 
-fn edit(to_client: &mut IdMap, to_server: &mut IdMap, edit: Edit) {
-    match edit {
-        Edit::Pair(server, client) => {
-            to_client.set(server, client);
-            to_server.set(client, server);
-        }
-        Edit::Server(id) => to_client.remove(id),
-        Edit::Client(id) => to_server.remove(id),
-    }
-}
-
 impl Ids {
-    /// The pairs of a link, with a view for each side when the pair steps ahead
+    /// The pairs of a link, journaling its changes for the other side's when the pair steps ahead
     pub fn new(ahead: bool) -> Ids {
-        Ids { ahead: ahead.then(Default::default), ..Default::default() }
+        Ids { journal: ahead.then(Vec::new), ..Default::default() }
     }
 
-    /// One view for both sides from now on (a link that no longer steps ahead: a session of several clients)
+    /// No journal from now on (a link that no longer steps ahead: a session of several clients)
     pub(super) fn single(&mut self) {
-        self.exchange();
-        self.ahead = None;
+        self.journal = None;
     }
 
-    /// `side`'s view
+    /// The view of the side whose bridge this is (`side` names the reader; a bridge holds one side's view, or both sides' when it
+    /// is not split)
     #[inline]
-    pub fn view(&self, side: Side) -> View<'_> {
-        match (&self.ahead, side) {
-            (Some(ahead), Side::Server) => View { to_client: &ahead.to_client, to_server: &ahead.to_server },
-            _ => View { to_client: &self.to_client, to_server: &self.to_server },
-        }
+    pub fn view(&self, _side: Side) -> View<'_> {
+        View { to_client: &self.to_client, to_server: &self.to_server }
     }
 
-    /// A pair the client made (a copy it made of a server instance): the server's view has it at the frame's end
+    /// A pair the client made (a copy it made of a server instance)
     pub fn pair(&mut self, server: InstanceId, client: InstanceId) {
-        self.change(Side::Client, Edit::Pair(server, client));
+        self.change(Edit::Pair(server, client));
     }
 
-    /// A pair the server made (its copy of a client's instance, replicate.rs adopt): the client's view has it at the frame's end
+    /// A pair the server made (its copy of a client's instance, replicate.rs adopt)
     pub fn pair_on_server(&mut self, server: InstanceId, client: InstanceId) {
-        self.change(Side::Server, Edit::Pair(server, client));
+        self.change(Edit::Pair(server, client));
     }
 
-    /// A pair both sides know at once: made at a boundary (the link, the join) or by both together (lazy.rs)
+    /// A pair both sides know at once, made at a boundary (the link, the join) or by both together (lazy.rs): this bridge's, with
+    /// nothing journaled (a split pair makes it in both bridges)
     pub fn pair_both(&mut self, server: InstanceId, client: InstanceId) {
-        edit(&mut self.to_client, &mut self.to_server, Edit::Pair(server, client));
-        if let Some(ahead) = &mut self.ahead {
-            edit(&mut ahead.to_client, &mut ahead.to_server, Edit::Pair(server, client));
-        }
+        self.edit(Edit::Pair(server, client));
     }
 
     /// The server freed `id`
     pub fn forget_server(&mut self, id: InstanceId) {
-        self.change(Side::Server, Edit::Server(id));
+        self.change(Edit::Server(id));
     }
 
     /// The client freed `id`
     pub fn forget_client(&mut self, id: InstanceId) {
-        self.change(Side::Client, Edit::Client(id));
+        self.change(Edit::Client(id));
     }
 
-    /// `side` changed the pairs: its view now, the other's at the frame's end
-    fn change(&mut self, side: Side, change: Edit) {
-        let Some(ahead) = &mut self.ahead else {
-            edit(&mut self.to_client, &mut self.to_server, change);
-            return;
-        };
-        match side {
-            Side::Client => {
-                edit(&mut self.to_client, &mut self.to_server, change);
-                ahead.from_client.push(change);
+    /// This side changed the pairs: its view now, the other's at the next boundary
+    fn change(&mut self, change: Edit) {
+        self.edit(change);
+        if let Some(journal) = &mut self.journal {
+            journal.push(change);
+        }
+    }
+
+    fn edit(&mut self, edit: Edit) {
+        match edit {
+            Edit::Pair(server, client) => {
+                self.to_client.set(server, client);
+                self.to_server.set(client, server);
             }
-            Side::Server => {
-                edit(&mut ahead.to_client, &mut ahead.to_server, change);
-                ahead.from_server.push(change);
-            }
+            Edit::Server(id) => self.to_client.remove(id),
+            Edit::Client(id) => self.to_server.remove(id),
         }
     }
 
-    /// A boundary of a pair that steps ahead: each side's view takes what the other changed, in order
-    pub fn exchange(&mut self) {
-        let Some(ahead) = &mut self.ahead else { return };
-        for change in ahead.from_client.drain(..) {
-            edit(&mut ahead.to_client, &mut ahead.to_server, change);
-        }
-        for change in ahead.from_server.drain(..) {
-            edit(&mut self.to_client, &mut self.to_server, change);
+    /// This side's changes since the last boundary, for the other side
+    pub(super) fn take_journal(&mut self) -> Vec<Edit> {
+        self.journal.as_mut().map(std::mem::take).unwrap_or_default()
+    }
+
+    /// The other side's changes since the last boundary, in order
+    pub(super) fn apply(&mut self, edits: &[Edit]) {
+        for &edit in edits {
+            self.edit(edit);
         }
     }
 
-    /// The instance on `to` side of one on the other side, in `to`'s view (the side that maps an instance to its own is the one
-    /// that reads)
+    /// The instance on `to` side of one on the other side
     #[inline]
     pub fn map(&self, to: Side, id: InstanceId) -> Option<InstanceId> {
         self.view(to).map(to, id)
@@ -430,6 +405,46 @@ pub struct Stats {
     pub writes: u64,
 }
 
+impl Stats {
+    /// What `self` counted since `before`
+    fn since(self, before: Stats) -> Stats {
+        Stats {
+            messages: [self.messages[0] - before.messages[0], self.messages[1] - before.messages[1]],
+            created: self.created - before.created,
+            writes: self.writes - before.writes,
+        }
+    }
+
+    fn add(&mut self, more: Stats) {
+        self.messages[0] += more.messages[0];
+        self.messages[1] += more.messages[1];
+        self.created += more.created;
+        self.writes += more.writes;
+    }
+}
+
+/// What one side of a split pair ([`Bridge::split`]) hands the other at a boundary of the pair's frames ([`Bridge::depart`],
+/// [`Bridge::arrive`]): the batches it sealed since the last one, its changes of the pairs, its counts and its flags
+pub(super) struct Departure {
+    from: Side,
+    batches: Vec<Batch>,
+    edits: Vec<Edit>,
+    stats: Stats,
+    flags: Flags,
+}
+
+/// The flags a side of a split pair sets that the other side takes at a boundary
+#[derive(Clone, Copy, Default)]
+struct Flags {
+    hold_join: bool,
+    join_asked: bool,
+    leave_asked: bool,
+    left: bool,
+    let_go: bool,
+    cut: bool,
+    closed: bool,
+}
+
 pub struct Bridge {
     /// Frames each way: a batch sealed at a frame's end is delivered at the receiver's frame start this many frames on (1:
     /// its next frame, the measured minimum of a local session)
@@ -439,6 +454,12 @@ pub struct Bridge {
     pub client_latency: u32,
     /// [`Bridge::ahead`]: `client_latency` above `latency`, in a pair of one client
     ahead: Cell<bool>,
+    /// [`Bridge::split`]: this is one side's bridge of a pair that steps ahead
+    split: Cell<bool>,
+    /// The client closed its own connection ([`Bridge::close`]): what its server sends from now on goes nowhere
+    closed: Cell<bool>,
+    /// A split bridge's counts as the other side last had them ([`Bridge::depart`])
+    reported: Cell<Stats>,
     /// Its place among the server's bridges, as a bit (a session of several clients: [`Shared`] lists name their clients so)
     pub bit: std::cell::Cell<u64>,
     /// The server, as its clients reach it (lazy.rs, bundles): the session's first client holds it ([`super::Link`]), the others
@@ -517,6 +538,9 @@ impl Bridge {
             latency: latency.max(1),
             client_latency,
             ahead: Cell::new(ahead),
+            split: Cell::new(false),
+            closed: Cell::new(false),
+            reported: Cell::new(Stats::default()),
             bit: std::cell::Cell::new(1),
             server: RefCell::new(None),
             streams: Default::default(),
@@ -582,7 +606,81 @@ impl Bridge {
     /// frame's end.
     pub fn close(&self) {
         self.cut_off();
+        self.closed.set(true);
         self.streams[Side::Server.index()].borrow_mut().sealed.clear();
+    }
+
+    /// One side's bridge of a pair that steps ahead: the server's engine holds one and its client's another, each changed only by
+    /// its own side during a frame, and what one side sealed, paired or set reaches the other at the boundaries of the pair's
+    /// frames ([`Bridge::depart`], [`Bridge::arrive`]; loopback/mod.rs step_ahead)
+    #[inline]
+    pub fn split(&self) -> bool {
+        self.split.get()
+    }
+
+    /// Makes this bridge one side's of a split pair (loopback/mod.rs link), or a bridge of both sides again (a session of several
+    /// clients, before anything ran)
+    pub(super) fn set_split(&self, split: bool) {
+        self.split.set(split);
+    }
+
+    /// A boundary of a split pair: what `from` (this bridge's side) hands the other side's bridge, taken out of this one
+    pub(super) fn depart(&self, from: Side) -> Departure {
+        let batches = self.streams[from.index()].borrow_mut().sealed.drain(..).collect();
+        let edits = self.ids.borrow_mut().take_journal();
+        let now = *self.stats.borrow();
+        let stats = now.since(self.reported.replace(now));
+        let flags = Flags {
+            hold_join: self.hold_join.get(),
+            join_asked: self.join_asked.get(),
+            leave_asked: self.leave_asked.get(),
+            left: self.left.get(),
+            let_go: self.let_go.get(),
+            cut: self.cut.get(),
+            closed: self.closed.get(),
+        };
+        Departure { from, batches, edits, stats, flags }
+    }
+
+    /// A boundary of a split pair: what the other side's bridge handed over ([`Bridge::depart`]) taken in. Its batches are due at this
+    /// side's frame `latency` frames after its last started one (the frame a batch sealed now in an unsplit bridge would be due at),
+    /// and go nowhere when this side's client closed its connection; a cut-off on the other side cuts this one off (what this side
+    /// has not sealed is dropped). True when the client closed its connection since the last boundary (its Kick of itself), which the
+    /// server's side takes now (loopback/mod.rs kicked_itself).
+    pub(super) fn arrive(&self, departure: Departure) -> bool {
+        let Departure { from, batches, edits, stats, flags } = departure;
+        let to = from.other();
+        let or = |cell: &Cell<bool>, value: bool| {
+            if value {
+                cell.set(true);
+            }
+        };
+        or(&self.hold_join, flags.hold_join);
+        or(&self.join_asked, flags.join_asked);
+        or(&self.leave_asked, flags.leave_asked);
+        or(&self.left, flags.left);
+        or(&self.let_go, flags.let_go);
+        let closed_now = flags.closed && !self.closed.get();
+        if closed_now {
+            self.closed.set(true);
+        }
+        if flags.cut && !self.cut.get() {
+            self.cut_off();
+        }
+        if !self.closed.get() && !batches.is_empty() {
+            let due = self.frames[to.index()].get() + u64::from(self.latency);
+            let mut stream = self.streams[from.index()].borrow_mut();
+            for mut batch in batches {
+                batch.due = due;
+                stream.sealed.push_back(batch);
+            }
+        }
+        self.ids.borrow_mut().apply(&edits);
+        self.stats.borrow_mut().add(stats);
+        let mut reported = self.reported.get();
+        reported.add(stats);
+        self.reported.set(reported);
+        closed_now && to == Side::Server
     }
 
     /// The pair steps ahead (`R_ENGINE_LOOPBACK_CLIENT_LATENCY` above the link's latency): in a frame of the pair neither side
@@ -701,29 +799,97 @@ mod tests {
         assert_eq!(ids.view(Side::Client).to_client.get(id(1)), None);
     }
 
-    /// Ahead: a side's change is its own at once and the other side's at the exchange (the frame's end), in order
+    /// A split pair's two bridges, as loopback/mod.rs link makes them at CLIENT_LATENCY=2
+    fn halves() -> (Bridge, Bridge) {
+        let (server, client) = (Bridge::new(1), Bridge::new(1));
+        for half in [&server, &client] {
+            half.set_split(true);
+            half.ids.borrow_mut().journal = Some(Vec::new());
+        }
+        (server, client)
+    }
+
+    /// A boundary: the server's bridge hands over first, then the client's (loopback/mod.rs boundary)
+    fn boundary(server: &Bridge, client: &Bridge) -> bool {
+        client.arrive(server.depart(Side::Server));
+        server.arrive(client.depart(Side::Client))
+    }
+
+    /// Split: a side's change of the pairs is its own at once and the other side's at the boundary, in order
     #[test]
-    fn ahead_views_take_the_other_sides_changes_at_the_exchange() {
-        let mut ids = Ids::new(true);
-        ids.pair_both(id(9), id(9));
-        ids.pair(id(1), id(2));
-        ids.forget_server(id(9));
-        assert_eq!(ids.view(Side::Client).to_server.get(id(2)), Some(id(1)));
-        assert_eq!(ids.view(Side::Server).to_server.get(id(2)), None);
-        assert_eq!(ids.view(Side::Server).to_client.get(id(9)), None);
-        assert_eq!(ids.view(Side::Client).to_client.get(id(9)), Some(id(9)));
+    fn split_views_take_the_other_sides_changes_at_the_boundary() {
+        let (server, client) = halves();
+        for half in [&server, &client] {
+            half.ids.borrow_mut().pair_both(id(9), id(9));
+        }
+        client.ids.borrow_mut().pair(id(1), id(2));
+        server.ids.borrow_mut().forget_server(id(9));
+        assert_eq!(client.ids.borrow().view(Side::Client).to_server.get(id(2)), Some(id(1)));
+        assert_eq!(server.ids.borrow().view(Side::Server).to_server.get(id(2)), None);
+        assert_eq!(server.ids.borrow().view(Side::Server).to_client.get(id(9)), None);
+        assert_eq!(client.ids.borrow().view(Side::Client).to_client.get(id(9)), Some(id(9)));
         // (a client slot freed and made again in one frame: the server's view takes both, in order)
-        ids.forget_client(id(2));
+        client.ids.borrow_mut().forget_client(id(2));
         let again = InstanceId { index: 2, generation: 2 };
-        ids.pair(id(3), again);
-        ids.exchange();
-        for side in [Side::Server, Side::Client] {
-            let view = ids.view(side);
+        client.ids.borrow_mut().pair(id(3), again);
+        boundary(&server, &client);
+        for half in [&server, &client] {
+            let ids = half.ids.borrow();
+            let view = ids.view(Side::Server);
             assert_eq!(view.to_server.get(id(2)), None);
             assert_eq!(view.to_server.get(again), Some(id(3)));
             assert_eq!(view.to_client.get(id(9)), None);
         }
-        ids.single();
-        assert_eq!(ids.view(Side::Server).to_client.get(id(3)), Some(again));
+    }
+
+    /// Split: what a side sealed is due at the other side's frame after its last started one, as in one bridge; the counts add up
+    #[test]
+    fn split_batches_are_due_as_in_one_bridge() {
+        let (server, client) = halves();
+        let message = || Msg::Destroy { id: id(5) };
+        // (frame 1: each side takes what is due, the server sends, both seal)
+        assert!(server.begin_frame(Side::Server).is_none());
+        assert!(client.begin_frame(Side::Client).is_none());
+        server.send(Side::Server, message());
+        client.send(Side::Client, message());
+        server.seal(Side::Server);
+        client.seal(Side::Client);
+        assert!(!boundary(&server, &client));
+        // (frame 2: each takes the other's frame-1 batch)
+        for (half, side) in [(&server, Side::Server), (&client, Side::Client)] {
+            assert_eq!(half.begin_frame(side).map(|messages| messages.len()), Some(1), "{side:?}");
+        }
+        for half in [&server, &client] {
+            assert_eq!(half.stats.borrow().messages, [1, 1]);
+        }
+    }
+
+    /// Split: a cut-off the server makes reaches the client at the boundary, dropping what the client sent in that frame; batches
+    /// sealed before still arrive. A client that closes its own connection hears nothing the server sealed after, and the server
+    /// learns it at the boundary (once).
+    #[test]
+    fn split_cut_offs_cross_at_the_boundary() {
+        let (server, client) = halves();
+        server.send(Side::Server, Msg::Destroy { id: id(1) });
+        server.seal(Side::Server);
+        server.cut_off();
+        client.send(Side::Client, Msg::Destroy { id: id(2) });
+        assert!(!client.cut.get());
+        client.arrive(server.depart(Side::Server));
+        assert!(client.cut.get());
+        client.seal(Side::Client);
+        server.arrive(client.depart(Side::Client));
+        assert!(client.begin_frame(Side::Client).is_some());
+        assert!(server.begin_frame(Side::Server).is_none());
+
+        let (server, client) = halves();
+        client.close();
+        server.send(Side::Server, Msg::Destroy { id: id(1) });
+        server.seal(Side::Server);
+        client.arrive(server.depart(Side::Server));
+        assert!(server.arrive(client.depart(Side::Client)));
+        assert!(server.cut.get());
+        assert!(client.begin_frame(Side::Client).is_none());
+        assert!(!boundary(&server, &client));
     }
 }

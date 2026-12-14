@@ -4447,6 +4447,81 @@ return {
     assert!((58..=61).contains(&frame) && words.collect::<Vec<_>>() == ["false", "Players", "Body"], "{last}: {lines:?}");
 }
 
+/// A server's Kick in a pair that steps ahead (R_ENGINE_LOOPBACK_CLIENT_LATENCY=2): the connection closes in the same server frame as
+/// at one frame each way, and the client learns it at that frame's end boundary. It hears the same last message, its content intact
+/// (the server's frame number it carried), one frame later than at one frame each way, as all it hears from the server; what it
+/// sent in the closing frame never reaches the server, and it steps on alone. The same every run.
+#[test]
+fn a_kick_reaches_a_client_stepping_ahead_at_the_next_boundary() {
+    let harness = r##"
+local Players = game:GetService("Players")
+local Storage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+return {
+	Server = function(Context)
+		local Player = Context.Player
+		local Tick = Instance.new("RemoteEvent")
+		Tick.Name = "Tick"
+		Tick.Parent = Storage
+		local Back = Instance.new("RemoteEvent")
+		Back.Name = "Back"
+		Back.Parent = Storage
+		local Heard = 0
+		Back.OnServerEvent:Connect(function(_, Frame) Heard = Frame end)
+		task.wait(0.2)
+		local Frame = 0
+		RunService.Heartbeat:Connect(function()
+			Frame += 1
+			if Player.Parent == Players then Tick:FireClient(Player, "tick-" .. Frame) end
+		end)
+		task.wait()
+		Frame = 0
+		Player:Kick("bye")
+		while Player.Parent ~= nil do task.wait() end
+		print("left", Frame, "heard", Heard)
+	end,
+	Client = function(Context)
+		local Tick = Storage:WaitForChild("Tick")
+		local Back = Storage:WaitForChild("Back")
+		local Frame, Last, At = 0, nil, 0
+		Tick.OnClientEvent:Connect(function(Message) Last, At = Message, Frame end)
+		RunService.Heartbeat:Connect(function()
+			Frame += 1
+			Back:FireServer(Frame)
+		end)
+		task.wait(1.6)
+		print("last", Last, "at", At, "stepping", Frame > At + 10)
+		print("@done")
+	end,
+}
+"##;
+    let run = |name: &str, ahead: bool| {
+        let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", ahead.then_some("2"))]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        let lines = lines(&run_pair(name, harness, None, &[]));
+        let field = |prefix: &str| lines.iter().find_map(|line| line.strip_prefix(prefix)).map(str::to_string).unwrap_or_else(|| panic!("{prefix}: {lines:?}"));
+        (field("server print: left "), field("client print: last "))
+    };
+    let (left_one, last_one) = run("kick-l1", false);
+    let (left_ahead, last_ahead) = run("kick-l2", true);
+    assert_eq!(run("kick-l2-again", true), (left_ahead.clone(), last_ahead.clone()));
+    // (the server's side: the same leave, and at one frame each way, the client frame the server heard last)
+    let words = |text: &str| text.split(' ').map(str::to_string).collect::<Vec<_>>();
+    let (one, ahead) = (words(&left_one), words(&left_ahead));
+    assert_eq!((one[0].as_str(), ahead[0].as_str()), ("62", "62"), "{left_one} / {left_ahead}");
+    // (the client's: the same last message, one client frame later; it steps on)
+    let (one, ahead) = (words(&last_one), words(&last_ahead));
+    assert_eq!(one[0], ahead[0], "{last_one} / {last_ahead}");
+    assert!(one[0].starts_with("tick-"), "{last_one}");
+    let at = |words: &[String]| words[2].parse::<u32>().unwrap();
+    assert_eq!(at(&ahead), at(&one) + 1, "{last_one} / {last_ahead}");
+    assert_eq!((one[4].as_str(), ahead[4].as_str()), ("true", "true"), "{last_one} / {last_ahead}");
+    // (what the client sent reached the server up to the frame before the one the cut-off reached it in, a round trip a frame
+    // longer: the server heard a client frame no later than at one frame each way)
+    let heard = |text: &str| words(text)[2].parse::<u32>().unwrap();
+    assert!(heard(&left_ahead) <= heard(&left_one), "{left_one} / {left_ahead}");
+}
+
 /// A client's Kick of its own player (services.luau, loopback/mod.rs kicked_itself), as measured in real sessions
 /// (tools/parity/probes/loopback/own_kick.luau, client_kick.luau): the call returns nothing, a second one too, and a message that is
 /// no string only warns; what the client sent in the call's frame never reaches the server, what it sent the frame before does;
