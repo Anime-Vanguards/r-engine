@@ -126,6 +126,9 @@ pub struct Link {
     in_frame: std::cell::Cell<bool>,
     /// The lines the server wrote in calls during the client's frame, which go into the list with the server's frame's
     frame_lines: RefCell<Vec<crate::output::Entry>>,
+    /// The client's calls to a server on a thread of its own that waited for the server's frame to end (a bundle frame's: lazy.rs
+    /// import_on_server), since the host last took them ([`Engine::take_server_waits`])
+    waits: std::cell::Cell<u32>,
 }
 
 /// A link's server: on the client's thread, or on a thread of its own (R_ENGINE_LOOPBACK_THREADS=1, [`start_threaded`]), where only
@@ -312,7 +315,7 @@ pub fn link(server: Emulator, client_lua: &Lua, client: &Rc<Engine>, spec: Spec)
     // (who the player is, is the client profile's, as the client's own player)
     let profile = server.engine.options.profile.clone();
     connect(&server.lua, &server.engine, client_lua, client, [&server_bridge, &bridge], &profile)?;
-    *client.peer.borrow_mut() = Some(Box::new(Link { others: Vec::new(), other_bridges: Vec::new(), server: Server::Here(server), bridge, server_bridge, record: std::cell::Cell::new(None), in_frame: std::cell::Cell::new(false), frame_lines: Default::default() }));
+    *client.peer.borrow_mut() = Some(Box::new(Link { others: Vec::new(), other_bridges: Vec::new(), server: Server::Here(server), bridge, server_bridge, record: std::cell::Cell::new(None), in_frame: std::cell::Cell::new(false), frame_lines: Default::default(), waits: std::cell::Cell::new(0) }));
     Ok(())
 }
 
@@ -1080,6 +1083,7 @@ impl Link {
             return f(&here.lua, &here.engine);
         };
         if self.in_frame.get() {
+            self.waits.set(self.waits.get() + 1);
             let (answer, lines) = thread.call(move |lua, server| {
                 let answer = f(lua, server);
                 (answer, server.state.borrow_mut().output.take_lines())
@@ -1126,6 +1130,12 @@ impl Engine {
         }
         let (lua, server) = self.peer_server()?;
         Some(f(&lua, &server))
+    }
+
+    /// The times this loopback client's frames waited for its server on a thread of its own since the last take (a look into a
+    /// bundle of its server's during the client's step: [`Link::on_server`]); 0 for any other engine. A frame with any is a bundle frame.
+    pub fn take_server_waits(&self) -> u32 {
+        self.peer.borrow().as_ref().map_or(0, |link| link.waits.replace(0))
     }
 
     /// Whether this loopback client's server steps on a thread of its own
@@ -1260,6 +1270,7 @@ pub fn link_threaded(server: thread::EngineThread, client_lua: &Lua, client: &Rc
         record: std::cell::Cell::new(None),
         in_frame: std::cell::Cell::new(false),
         frame_lines: Default::default(),
+        waits: std::cell::Cell::new(0),
     };
     *client.peer.borrow_mut() = Some(Box::new(link));
     Ok(())
