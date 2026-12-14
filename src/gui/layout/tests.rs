@@ -1661,3 +1661,46 @@ fn a_gui_object_taken_out_of_a_gui_keeps_its_last_placement() {
         }
     }
 }
+
+#[test]
+fn a_change_moves_the_subtree_stamp_of_its_screen_gui_only() {
+    let (lua, engine) = start(1.0);
+    let script = {
+        let mut state = engine.state.borrow_mut();
+        let class = engine.reflection.class_id("ModuleScript").unwrap();
+        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
+    };
+    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
+    lua.load(
+        r#"
+        local CoreGui = game:GetService("CoreGui")
+        local A = Instance.new("ScreenGui")
+        A.Name = "StampA"
+        local Inner = Instance.new("Frame")
+        Inner.Name = "StampInner"
+        Inner.Parent = A
+        A.Parent = CoreGui
+        local B = Instance.new("ScreenGui")
+        B.Name = "StampB"
+        Instance.new("Frame").Parent = B
+        B.Parent = CoreGui
+        "#,
+    )
+    .set_environment(env.clone())
+    .exec()
+    .expect("guis");
+    let game = engine.world().game;
+    let find = |name: &[u8]| crate::lua::instance::find_first_child(&engine, game, Some(name), true).expect("named");
+    let (a, b) = (find(b"StampA"), find(b"StampB"));
+    let stamps = || {
+        let layout = engine.layout().borrow();
+        let layout = layout.as_ref().expect("layout");
+        (layout.subtree_stamp(a), layout.subtree_stamp(b))
+    };
+    let (a0, b0) = stamps();
+    assert_eq!(stamps(), (a0, b0), "a read changes no stamp");
+    lua.load(r#"game:GetService("CoreGui").StampA.StampInner.Size = UDim2.fromOffset(10, 20)"#).set_environment(env).exec().expect("write");
+    let (a1, b1) = stamps();
+    assert!(a1 > a0, "a descendant's write stamps its ScreenGui: {a0} -> {a1}");
+    assert_eq!(b1, b0, "another ScreenGui's stamp stays");
+}

@@ -900,6 +900,13 @@ impl Layout {
         self.scroll_marks.get(&id).is_some_and(|&seq| seq > self.frame_scroll_seq)
     }
 
+    /// The clock value of the last change marked in `id`'s tree (`mark_changed` stamps an object and every ancestor): two equal
+    /// reads mean nothing in the tree was marked changed between them. A host keeps per-tree work by it (r-interface's draw order
+    /// for hit testing, one ScreenGui at a time).
+    pub fn subtree_stamp(&self, id: InstanceId) -> u64 {
+        self.stamps.get(id).copied().unwrap_or(0)
+    }
+
     /// Whether `root`'s tree changed after the frame's layout point (`mark_frame_layout`)
     pub fn changed_since_frame_layout(&self, root: InstanceId) -> bool {
         self.stamps.get(root).copied().unwrap_or(0) > self.frame_layout_clock
