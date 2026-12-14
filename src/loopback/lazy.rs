@@ -46,6 +46,16 @@ pub(super) fn exchange(server: &Endpoint, client: &Endpoint) {
     server.lazy.borrow_mut().other.extend(from_client);
 }
 
+/// A side on a thread of its own: what it made of the snapshot since the last boundary, for the other side ([`exchange`])
+pub(super) fn take_fresh(end: &Endpoint) -> Vec<(InstanceId, (InstanceId, u32))> {
+    std::mem::take(&mut end.lazy.borrow_mut().fresh)
+}
+
+/// What the other side made of the snapshot, taken at a boundary ([`take_fresh`])
+pub(super) fn take_other(end: &Endpoint, fresh: Vec<(InstanceId, (InstanceId, u32))>) {
+    end.lazy.borrow_mut().other.extend(fresh);
+}
+
 impl Lazy {
     /// How many instances this side made of the snapshot since the join
     pub fn made(&self) -> usize {

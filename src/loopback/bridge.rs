@@ -433,6 +433,46 @@ pub(super) struct Departure {
     flags: Flags,
 }
 
+/// A [`Departure`] in the form another thread can own (a side on a thread of its own, loopback/thread.rs): its batches' messages
+/// in their Send form (sendable.rs), made again when the receiver takes them, as a crossing batch's are
+pub struct SentDeparture {
+    from: Side,
+    batches: Vec<(u64, Vec<super::sendable::SMsg>)>,
+    edits: Vec<Edit>,
+    stats: Stats,
+    flags: Flags,
+}
+
+const _: fn() = || {
+    fn send<T: Send>() {}
+    send::<SentDeparture>();
+};
+
+impl Departure {
+    /// This departure in its Send form (a batch of a lone client's link holds no shared list)
+    pub(super) fn sent(self) -> SentDeparture {
+        let Departure { from, batches, edits, stats, flags } = self;
+        let batches = batches
+            .into_iter()
+            .map(|batch| {
+                let mut crossing = batch.crossing;
+                crossing.extend(batch.messages.iter().map(super::sendable::SMsg::of));
+                (batch.due, crossing)
+            })
+            .collect();
+        SentDeparture { from, batches, edits, stats, flags }
+    }
+}
+
+impl SentDeparture {
+    /// The departure again, on the receiver's thread
+    pub(super) fn arrived(self) -> Departure {
+        let SentDeparture { from, batches, edits, stats, flags } = self;
+        let batches = batches.into_iter().map(|(due, crossing)| Batch { due, messages: Vec::new(), crossing, shared: None }).collect();
+        Departure { from, batches, edits, stats, flags }
+    }
+}
+
 /// The flags a side of a split pair sets that the other side takes at a boundary
 #[derive(Clone, Copy, Default)]
 struct Flags {
@@ -771,6 +811,10 @@ fn client_latency(latency: u32) -> u32 {
 /// Whether a sealed batch crosses in the form another thread can own (sendable.rs; `R_ENGINE_LOOPBACK_THREADS=1`, off by
 /// default). Off, a batch keeps its messages as they were sent, as before; both give the receiver the same messages (a whole
 /// lobby recording replays the same either way, checkpoint for checkpoint).
+pub(super) fn threads_on() -> bool {
+    crosses()
+}
+
 fn crosses() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_LOOPBACK_THREADS, &ON, |value| value == Some("1"))

@@ -299,8 +299,18 @@ impl<'a> Making<'a> {
     }
 }
 
+impl STrack {
+    pub(super) fn of(track: &crate::animation::TrackMsg) -> Self {
+        STrack { animator: track.animator, asset: SStr::of(&track.asset), op: track.op.clone(), except: track.except }
+    }
+
+    pub(super) fn made(&self) -> crate::animation::TrackMsg {
+        crate::animation::TrackMsg { animator: self.animator, asset: self.asset.made(), op: self.op.clone(), except: self.except }
+    }
+}
+
 impl SNode {
-    fn of(node: &Node) -> Self {
+    pub(super) fn of(node: &Node) -> Self {
         SNode {
             id: node.id,
             class: node.class,
@@ -320,7 +330,7 @@ impl SNode {
         }
     }
 
-    fn made(&self, making: &mut Making<'_>) -> Node {
+    pub(super) fn made(&self, making: &mut Making<'_>) -> Node {
         Node {
             id: self.id,
             class: self.class,

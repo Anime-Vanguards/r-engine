@@ -4487,6 +4487,95 @@ return {
     assert!((58..=61).contains(&frame) && words.collect::<Vec<_>>() == ["false", "Players", "Body"], "{last}: {lines:?}");
 }
 
+/// A pair that steps ahead plays the same with its server on a thread of its own (R_ENGINE_LOOPBACK_THREADS=1, loopback/thread.rs) as
+/// with both sides on one thread: the place's own scripts on both sides, instances made and moved, remote events both ways and a
+/// RemoteFunction, every line of the run's output in the same order, the client's world the same
+#[test]
+fn a_server_on_its_own_thread_plays_as_on_the_clients() {
+    use crate::{Emulator, Engine, Options, RunContext, loopback, mount::ProjectSpec};
+    let root = project("threaded");
+    for (path, text) in [
+        (
+            "ServerScriptService/Main.server.luau",
+            r##"
+local Storage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Ping = Instance.new("RemoteEvent") Ping.Name = "Ping" Ping.Parent = Storage
+local Ask = Instance.new("RemoteFunction") Ask.Name = "Ask" Ask.Parent = Storage
+Ask.OnServerInvoke = function(_, n) return n * 2, os.clock() > 0 end
+Ping.OnServerEvent:Connect(function(player, n) print("server heard", player.Name, n) Ping:FireClient(player, n + 1) end)
+local Frame = 0
+RunService.Heartbeat:Connect(function()
+	Frame += 1
+	if Frame % 7 == 0 then
+		local Part = Instance.new("Part") Part.Name = "P" .. Frame Part.Position = Vector3.new(Frame, 5, 0) Part:SetAttribute("Frame", Frame) Part.Parent = workspace
+	end
+	if Frame % 11 == 0 then
+		for _, Child in workspace:GetChildren() do if Child:IsA("Part") and Child.Name:sub(1, 1) == "P" then Child.Position += Vector3.new(0, 1, 0) end end
+	end
+	if Frame == 40 then print("server frame 40", #workspace:GetChildren()) end
+end)
+"##,
+        ),
+        (
+            "StarterPlayer/StarterPlayerScripts/Main.client.luau",
+            r##"
+local Storage = game:GetService("ReplicatedStorage")
+local Ping = Storage:WaitForChild("Ping")
+local Ask = Storage:WaitForChild("Ask")
+Ping.OnClientEvent:Connect(function(n) print("client heard", n) if n < 9 then Ping:FireServer(n + 1) end end)
+Ping:FireServer(1)
+print("asked", Ask:InvokeServer(21))
+workspace.ChildAdded:Connect(function(Child) print("client sees", Child.Name, Child:GetAttribute("Frame")) end)
+"##,
+        ),
+    ] {
+        let file = root.join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    }
+    let options = Options { mode: "play".into(), run_context: RunContext::Loopback, ..Options::default() };
+    let spec = ProjectSpec { roots: vec![root.to_string_lossy().into_owned()], ..ProjectSpec::default() };
+    let run = |threaded: bool| -> (Vec<String>, Vec<String>) {
+        let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2")), ("R_ENGINE_LOOPBACK_THREADS", Some("1"))]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        assert!(loopback::threads_wanted(&options, 1));
+        let client = if threaded {
+            let server = loopback::start_threaded(loopback::ThreadedServer { new_engine: std::sync::Arc::new(Engine::new), setup: Box::new(|_| {}) }, &options, &spec).unwrap();
+            let engine = Engine::new(loopback::side_options(&options, loopback::Side::Client)).unwrap();
+            loopback::ready_client(&engine);
+            let client = Emulator::start(engine, &ProjectSpec::default()).unwrap();
+            loopback::link_threaded(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
+            client
+        } else {
+            loopback::start(&Engine::new, &options, &spec, loopback::Spec::default(), &|_, _| {}).unwrap()
+        };
+        assert_eq!(client.engine.server_threaded(), threaded);
+        client.engine.with_server(|lua, server| loopback::boot(lua, server, loopback::Side::Server)).unwrap().unwrap();
+        loopback::join(&client.lua, &client.engine).unwrap();
+        loopback::boot(&client.lua, &client.engine, loopback::Side::Client).unwrap();
+        for _ in 0..60 {
+            crate::scheduler::step(&client.lua, &client.engine, Some(1.0 / 60.0)).unwrap();
+        }
+        let lines = client.engine.state.borrow().output.entries.iter().map(|entry| format!("{} {}: {}", entry.side.unwrap_or("-"), entry.kind, entry.message)).collect();
+        let world = {
+            let state = client.engine.state.borrow();
+            state.dom.descendants(client.engine.world().workspace).into_iter().map(|id| {
+                let instance = state.dom.at(id);
+                format!("{:?} {:?}", instance.name, instance.props().iter().map(|(name, value)| format!("{name}={value:?}")).collect::<Vec<_>>())
+            }).collect()
+        };
+        (lines, world)
+    };
+    let one = run(false);
+    let two = run(true);
+    assert!(one.0.iter().any(|line| line == "client print: client heard 10"), "{:#?}", one.0);
+    assert!(one.0.iter().any(|line| line.starts_with("server print: server frame 40")), "{:#?}", one.0);
+    assert_eq!(one.0, two.0);
+    assert_eq!(one.1, two.1);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// A split pair's join (R_ENGINE_LOOPBACK_CLIENT_LATENCY=2: each side's part apart, replicate.rs join_split) makes the client the
 /// same DataModel the one-bridge copy makes: every instance, its class, values (a plan table's shared or not), attributes, tags and
 /// flags, and the pairs, over a place with starting children, a player's containers and a tool, scripts, instance values and

@@ -605,6 +605,85 @@ pub struct JoinCopy {
     tracks: Vec<crate::animation::TrackMsg>,
 }
 
+/// One of [`JoinCopy`]'s containers in its Send form: its name, the server's instance, its values, and each [`Joined`] below it
+type SentContainer = (&'static str, InstanceId, super::sendable::SNode, Vec<(Option<u32>, Pairing, bool, super::sendable::SNode)>);
+
+/// A [`JoinCopy`] in the form another thread can own (a server on a thread of its own, loopback/mod.rs join_threaded): its nodes and
+/// tracks in their Send form (sendable.rs), made again on the client's thread
+pub struct SentJoin {
+    players: Option<InstanceId>,
+    shared_starting: bool,
+    studio: crate::project::StudioShare,
+    containers: Vec<SentContainer>,
+    migrated: crate::project::MigratedLighting,
+    groups: Option<crate::services::physics::Snapshot>,
+    model_groups: Vec<(InstanceId, crate::services::physics::Snapshot)>,
+    #[cfg(feature = "bundles")]
+    aliases: (Option<InstanceId>, std::path::PathBuf, Option<String>),
+    #[cfg(feature = "bundles")]
+    waiting: Vec<(InstanceId, Option<Vec<String>>)>,
+    tracks: Vec<super::sendable::STrack>,
+}
+
+const _: fn() = || {
+    fn send<T: Send>() {}
+    send::<SentJoin>();
+};
+
+impl JoinCopy {
+    /// This copy in its Send form
+    pub(super) fn sent(self) -> SentJoin {
+        use super::sendable::{SNode, STrack};
+        SentJoin {
+            players: self.players,
+            shared_starting: self.shared_starting,
+            studio: self.studio,
+            containers: self
+                .containers
+                .into_iter()
+                .map(|(name, id, node, list)| (name, id, SNode::of(&node), list.into_iter().map(|joined| (joined.parent, joined.pairing, joined.starting, SNode::of(&joined.node))).collect()))
+                .collect(),
+            migrated: self.migrated,
+            groups: self.groups,
+            model_groups: self.model_groups,
+            #[cfg(feature = "bundles")]
+            aliases: self.aliases,
+            #[cfg(feature = "bundles")]
+            waiting: self.waiting,
+            tracks: self.tracks.iter().map(STrack::of).collect(),
+        }
+    }
+}
+
+impl SentJoin {
+    /// The copy again, on the client's thread (`state`: the client's, which the meshes are made in)
+    pub(super) fn made(self, state: &State) -> JoinCopy {
+        let mut making = super::sendable::Making::new(Some(state));
+        JoinCopy {
+            players: self.players,
+            shared_starting: self.shared_starting,
+            studio: self.studio,
+            containers: self
+                .containers
+                .into_iter()
+                .map(|(name, id, node, list)| {
+                    let node = node.made(&mut making);
+                    let list = list.into_iter().map(|(parent, pairing, starting, node)| Joined { parent, pairing, starting, node: node.made(&mut making) }).collect();
+                    (name, id, node, list)
+                })
+                .collect(),
+            migrated: self.migrated,
+            groups: self.groups,
+            model_groups: self.model_groups,
+            #[cfg(feature = "bundles")]
+            aliases: self.aliases,
+            #[cfg(feature = "bundles")]
+            waiting: self.waiting,
+            tracks: self.tracks.iter().map(super::sendable::STrack::made).collect(),
+        }
+    }
+}
+
 /// One instance the join's copy makes or pairs below a container, in the order [`copy_into`] takes them
 struct Joined {
     /// What it goes under: the container (None) or one before it in the list

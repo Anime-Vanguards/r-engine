@@ -102,6 +102,9 @@ pub struct Output {
     bytes_used: usize,
     /// True once `bytes_used` exceeded `byte_cap`.
     pub cap_exceeded: bool,
+    /// A loopback client whose server steps on a thread of its own: the lines it writes during a frame, kept until the server's
+    /// lines of that frame went in before them ([`Output::hold`], [`Output::release`])
+    held: Option<Vec<Entry>>,
 }
 
 /// The engine whose list a loopback server's lines go to ([`Output::forward`])
@@ -154,8 +157,31 @@ impl Output {
         self.byte_cap = Some(cap);
     }
 
+    /// A loopback client's frame begins beside its server's on another thread: its lines are kept back until [`Output::release`]
+    pub(crate) fn hold(&mut self) {
+        self.held.get_or_insert_with(Vec::new);
+    }
+
+    /// The frame ended: `first` (its server's lines of the frame, written before the client's as when the server steps first) go
+    /// into the list, then the lines kept back
+    pub(crate) fn release(&mut self, first: Vec<Entry>) {
+        let held = self.held.take().unwrap_or_default();
+        for entry in first.into_iter().chain(held) {
+            self.push(entry);
+        }
+    }
+
+    /// A loopback server on a thread of its own: the lines it kept since the last take, for its client's list
+    pub(crate) fn take_lines(&mut self) -> Vec<Entry> {
+        std::mem::take(&mut self.entries)
+    }
+
     /// Keeps a line written (a loopback server's, forwarded: its `done` counts here too)
     fn push(&mut self, entry: Entry) {
+        if let Some(held) = &mut self.held {
+            held.push(entry);
+            return;
+        }
         if entry.kind == "print" && entry.message == DONE {
             self.done = true;
         }
