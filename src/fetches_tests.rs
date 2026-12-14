@@ -285,3 +285,41 @@ fn a_sound_stays_unloaded_while_its_file_downloads() {
     assert_eq!(lines.iter().filter(|line| line.contains("Failed to load sound rbxassetid://31: no such asset")).count(), 1, "{lines:?}");
     let _ = std::fs::remove_dir_all(&repo);
 }
+
+/// Each engine's test downloads run on fetchers of their own. Two engines whose downloads each wait until four of them run at
+/// once, asked for in turns, both get their files. Sharing the process's four fetchers, the first two files of each took them
+/// all and both engines waited for good: two tests run side by side did that on a CI runner.
+#[test]
+fn engines_under_test_download_on_fetchers_of_their_own() {
+    let engines: Vec<_> = ["own-a", "own-b"]
+        .into_iter()
+        .map(|name| {
+            let (lua, engine, repo) = start(name);
+            let gate = Arc::new(Gate::default());
+            let held = gate.clone();
+            begin_for_test(&engine, Mode::Live, move |_, path| {
+                held.pass(4)?;
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                write_sequence(path);
+                Ok(())
+            });
+            engine_lua::start(&lua, &engine).expect("start");
+            (lua, engine, repo, gate)
+        })
+        .collect();
+    for (turn, (which, ids)) in [(0, "{41, 42}"), (1, "{51, 52, 53, 54}"), (0, "{43, 44}")].into_iter().enumerate() {
+        let (lua, engine, ..) = &engines[which];
+        let source = format!(
+            r#"local Model, Animator = Rig() for _, Id in {ids} do local Animation = Instance.new("Animation") Animation.AnimationId = `rbxassetid://{{Id}}` Animator:LoadAnimation(Animation) end"#
+        );
+        run(lua, engine, &source, 0.1 * (turn + 1) as f64);
+    }
+    for (_, _, _, gate) in &engines {
+        gate.open();
+    }
+    for (_, engine, repo, _) in &engines {
+        let arrived = take_all(engine, 4);
+        assert!(arrived.iter().all(|arrival| arrival.error.is_none()), "{arrived:?}");
+        let _ = std::fs::remove_dir_all(repo);
+    }
+}

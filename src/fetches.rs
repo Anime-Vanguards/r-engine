@@ -80,6 +80,8 @@ struct Live {
     asked: Vec<String>,
     /// A test's downloads
     download: Option<Arc<Download>>,
+    /// The fetchers its downloads run on: the process's, or a test's own ([`tests::begin_for_test`])
+    fetchers: Arc<Fetchers>,
 }
 
 enum Known {
@@ -120,7 +122,15 @@ impl Fetch {
 /// Readies `engine` for live fetches, before its Luau VM starts (the prelude asks [`prepared`] as it loads). Downloads still
 /// happen at the call until [`begin`].
 pub fn prepare(engine: &Engine) {
-    let live = Live { begun: false, replay: None, files: FxHashMap::default(), waiting: Vec::new(), asked: Vec::new(), download: None };
+    let live = Live {
+        begun: false,
+        replay: None,
+        files: FxHashMap::default(),
+        waiting: Vec::new(),
+        asked: Vec::new(),
+        download: None,
+        fetchers: process_fetchers().clone(),
+    };
     *engine.extension_or_insert_with(Fetches::default).live.borrow_mut() = Some(live);
 }
 
@@ -175,16 +185,17 @@ pub(crate) struct Wanted<'a> {
 /// cannot be had.
 pub(crate) fn have(engine: &Engine, wanted: &Wanted, prepare: impl FnOnce() -> Option<Prepare>) -> Result<Have, String> {
     // (one on its way for another engine of the process may be half written)
-    let there = || !wanted.fresh && !running(wanted.cached) && crate::files::is_file(wanted.cached);
+    let there = |fetchers: &Arc<Fetchers>| !wanted.fresh && !fetchers.running(wanted.cached) && crate::files::is_file(wanted.cached);
     let fetches = engine.extension::<Fetches>();
     let mut slot = fetches.map(|fetches| fetches.live.borrow_mut());
     let Some(live) = slot.as_mut().and_then(|slot| slot.as_mut()).filter(|live| live.begun) else {
         drop(slot);
-        if !there() {
+        if !there(process_fetchers()) {
             crate::animation::source::fetch(engine, wanted.uri, wanted.asset, wanted.cache, wanted.cached)?;
         }
         return Ok(Have::Here);
     };
+    let fetchers = live.fetchers.clone();
     let name = name_of(wanted.cached);
     match live.files.get(&name) {
         Some(Known::Fetching(_)) => return Ok(Have::Fetching),
@@ -194,13 +205,13 @@ pub(crate) fn have(engine: &Engine, wanted: &Wanted, prepare: impl FnOnce() -> O
     }
     // (a replay asks where its run asked, though the file is here by now)
     let asked_then = live.replay.as_ref().map(|files| files.contains(&name));
-    if asked_then != Some(true) && there() {
+    if asked_then != Some(true) && there(&fetchers) {
         return Ok(Have::Here);
     }
     if !crate::animation::source::downloads(engine) {
         return Err(format!("{}: this run downloads no assets", wanted.uri));
     }
-    let fetch = if live.replay.is_some() && there() {
+    let fetch = if live.replay.is_some() && there(&fetchers) {
         let fetch = Arc::new(Fetch::default());
         fetch.end(Ok(()));
         fetch
@@ -214,7 +225,7 @@ pub(crate) fn have(engine: &Engine, wanted: &Wanted, prepare: impl FnOnce() -> O
             prepare: prepare(),
             download: live.download.clone(),
         };
-        start(request)?
+        start(&fetchers, request)?
     };
     if asked_then == Some(false) {
         // (its run had the file at this call)
@@ -313,7 +324,16 @@ struct Request {
     download: Option<Arc<Download>>,
 }
 
-/// The process's downloads: one per file, however many engines want it
+/// Downloads, one per file however many engines want it, run by up to [`FETCHERS`] threads. A process has one for all its
+/// engines ([`process_fetchers`]); an engine under test has its own, so no test waits for another test's downloads (two tests
+/// whose downloads each waited until four of them ran at once shared the process's four fetchers and waited for good).
+#[derive(Default)]
+struct Fetchers {
+    pool: Mutex<Pool>,
+    /// A request was queued
+    more: Condvar,
+}
+
 #[derive(Default)]
 struct Pool {
     queue: VecDeque<(Request, Arc<Fetch>)>,
@@ -322,19 +342,25 @@ struct Pool {
     idle: usize,
 }
 
-fn pool() -> &'static (Mutex<Pool>, Condvar) {
-    static POOL: OnceLock<(Mutex<Pool>, Condvar)> = OnceLock::new();
-    POOL.get_or_init(Default::default)
+/// The process's fetchers, shared by every engine that downloads for real
+fn process_fetchers() -> &'static Arc<Fetchers> {
+    static PROCESS: OnceLock<Arc<Fetchers>> = OnceLock::new();
+    PROCESS.get_or_init(Default::default)
 }
 
-/// Whether `cached` is being downloaded
-fn running(cached: &Path) -> bool {
-    pool().0.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).running.contains_key(cached)
+impl Fetchers {
+    fn lock(&self) -> std::sync::MutexGuard<'_, Pool> {
+        self.pool.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Whether `cached` is being downloaded
+    fn running(&self, cached: &Path) -> bool {
+        self.lock().running.contains_key(cached)
+    }
 }
 
-fn start(request: Request) -> Result<Arc<Fetch>, String> {
-    let (lock, more) = pool();
-    let mut pool = lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+fn start(fetchers: &Arc<Fetchers>, request: Request) -> Result<Arc<Fetch>, String> {
+    let mut pool = fetchers.lock();
     if let Some(fetch) = pool.running.get(&request.cached) {
         return Ok(fetch.clone());
     }
@@ -342,7 +368,8 @@ fn start(request: Request) -> Result<Arc<Fetch>, String> {
     let cached = request.cached.clone();
     pool.queue.push_back((request, fetch.clone()));
     if pool.idle < pool.queue.len() && pool.threads < FETCHERS {
-        match std::thread::Builder::new().name("r-engine-fetch".into()).spawn(serve) {
+        let serving = fetchers.clone();
+        match std::thread::Builder::new().name("r-engine-fetch".into()).spawn(move || serve(&serving)) {
             Ok(_) => pool.threads += 1,
             Err(error) if pool.threads == 0 => {
                 pool.queue.pop_back();
@@ -352,15 +379,14 @@ fn start(request: Request) -> Result<Arc<Fetch>, String> {
         }
     }
     pool.running.insert(cached, fetch.clone());
-    more.notify_one();
+    fetchers.more.notify_one();
     Ok(fetch)
 }
 
 /// A fetcher: downloads what is asked for, one file after another, until nothing was for [`IDLE`].
-fn serve() {
-    let (lock, more) = pool();
+fn serve(fetchers: &Fetchers) {
     let mut worker = None;
-    let mut pool = lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut pool = fetchers.lock();
     loop {
         if let Some((request, fetch)) = pool.queue.pop_front() {
             drop(pool);
@@ -370,13 +396,13 @@ fn serve() {
                 worker = None;
                 Err("the download failed inside r-engine".into())
             });
-            pool = lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            pool = fetchers.lock();
             pool.running.remove(&cached);
             fetch.end(result);
             continue;
         }
         pool.idle += 1;
-        let (back, waited) = more.wait_timeout(pool, IDLE).unwrap_or_else(|poisoned| poisoned.into_inner());
+        let (back, waited) = fetchers.more.wait_timeout(pool, IDLE).unwrap_or_else(|poisoned| poisoned.into_inner());
         pool = back;
         pool.idle -= 1;
         if waited.timed_out() && pool.queue.is_empty() {
@@ -410,11 +436,15 @@ fn download(worker: &mut Worker, request: Request) -> Result<(), String> {
 pub(crate) mod tests {
     use super::*;
 
-    /// Live fetches whose downloads are `download`
+    /// Live fetches whose downloads are `download`, on fetchers of the engine's own: tests run side by side in one process, and
+    /// one whose downloads are held must not hold another's
     pub(crate) fn begin_for_test(engine: &Engine, mode: Mode, download: impl Fn(&str, &Path) -> Result<(), String> + Send + Sync + 'static) {
         prepare(engine);
         begin(engine, mode);
-        engine.extension::<Fetches>().unwrap().live.borrow_mut().as_mut().unwrap().download = Some(Arc::new(download));
+        let mut slot = engine.extension::<Fetches>().unwrap().live.borrow_mut();
+        let live = slot.as_mut().unwrap();
+        live.download = Some(Arc::new(download));
+        live.fetchers = Arc::new(Fetchers::default());
     }
 
     /// Takes arrivals until `count` files arrived
