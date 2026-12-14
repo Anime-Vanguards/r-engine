@@ -1,0 +1,20 @@
+# engine: Roblox Studio 0.747.0.7471481, a rendered desktop playing client (script identity 2; Workspace.SignalBehavior Deferred)
+# captured: 2026-12-14
+sibling [Child,Low,Base] [High,Mid,Low,Base] [Base] []
+global [GBase,GTop,GKid] [GBase,GKid]
+display [F1,F2,F3] [] []
+display after [F4,F1,F3,F2]
+hidden [] clip [Clipped,Clip] []
+clear off [UnderOff,Off,Clear] [Off,Clear]
+classes [TextLabel] [TextButton] [TextBox] [ImageLabel] [ImageButton] [ScrollingFrame] [ViewportFrame] [VideoFrame] [CanvasGroup]
+folder [InFolder] inner [Holder,InInner] [Clip] []
+inset [Normal] [Ignore] [Normal] []
+edges 999 405=[] 1000 405=[Edge] 1009 405=[Edge] 1010 405=[Edge] 1005 399=[] 1005 400=[Edge] 1005 409=[Edge] 1005 410=[Edge] 999.39999999999998 405=[] 999.5 405=[Edge] 1009.5 405=[Edge] 1010.4 405=[Edge] 1005 409.60000000000002=[Edge] 1005 -1.0000000000000001e-09=[]
+top [Top] [Top] [] [Top] [Top]
+turned [TurnedKid,Turned] [Turned] [] [Turned] [Turned]
+round [] [Round] [Round]
+change now [] [] [Moving] [] []
+change read [] [Moving]
+change later [Fresh] [] [Moving] [] []
+world [OnBoard] [] [OnBoard] [OutsideFrame]
+args [Child,Low,Base,OnBoard] error Argument 2 missing or nil ok 0 ok 0

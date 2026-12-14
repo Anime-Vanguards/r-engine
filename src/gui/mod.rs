@@ -13,6 +13,7 @@
 //! ([`set_laid_out`]).
 
 pub mod cache_counts;
+pub mod hit;
 pub mod layers;
 pub mod layout;
 pub mod num;
@@ -41,6 +42,8 @@ pub struct Gui {
     pub layer_order: RefCell<layers::LayerOrder>,
     /// Where the parents of Path2Ds were at the last frame's layout
     pub path_frames: RefCell<path2d_layout::Frames>,
+    /// What GetGuiObjectsAtPosition reads: the ScreenGuis' draw order, and what the last frame drew
+    pub hits: hit::Hits,
     /// Who lays text out for the layout: [`text::StudioText`] unless a host gave its own
     text: RefCell<Rc<dyn text::TextLayouter>>,
     /// A host's handler of a script's read of an object's AbsolutePosition, AbsoluteSize or AbsoluteRotation
@@ -57,6 +60,7 @@ impl Default for Gui {
             layout: RefCell::new(None),
             layer_order: RefCell::default(),
             path_frames: RefCell::default(),
+            hits: hit::Hits::default(),
             text: RefCell::new(Rc::new(text::StudioText)),
             laid_out: Cell::new(None),
             asleep: RefCell::new(None),
@@ -71,6 +75,7 @@ impl Gui {
         drop(self.layout.borrow_mut().take());
         drop(std::mem::take(&mut *self.layer_order.borrow_mut()));
         drop(std::mem::take(&mut *self.path_frames.borrow_mut()));
+        self.hits.teardown();
         let r_engine: Rc<dyn text::TextLayouter> = Rc::new(text::StudioText);
         drop(std::mem::replace(&mut *self.text.borrow_mut(), r_engine));
         self.laid_out.set(None);
@@ -99,6 +104,7 @@ pub fn install(engine: &Rc<Engine>) {
     }
     if engine.options.server() {
         layout::install_server(engine);
+        hit::install(engine);
         *engine.gui.asleep.borrow_mut() = Some(Rc::downgrade(engine));
         engine.gui.sleeping.set(true);
         return;
@@ -106,6 +112,7 @@ pub fn install(engine: &Rc<Engine>) {
     layout::install(engine);
     path2d_layout::install(engine);
     layers::install(engine);
+    hit::install(engine);
 }
 
 /// A script reads or writes what a server lays out: its layout starts (state and invalidation hooks; once, and nothing on a

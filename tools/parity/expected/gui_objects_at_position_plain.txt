@@ -1,0 +1,5 @@
+# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
+# captured: 2026-12-14
+now [] []
+later [PlainKid,PlainFrame] [PlainFrame] [] [PlainKid,PlainFrame]
+size 100 100 [PlainKid,PlainFrame]
