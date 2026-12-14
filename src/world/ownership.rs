@@ -694,6 +694,7 @@ pub(crate) fn receive(engine: &Engine, bridge: &Bridge, side: Side, msg: &Packet
     }
     let Some((player, _)) = bridge.player.get() else { return };
     let ids = bridge.ids.borrow();
+    let ids = ids.view(Side::Server);
     match *msg {
         Packet::Pose { root, serial, motion } => {
             let Some(root) = ids.to_server.get(root) else { return };

@@ -719,7 +719,7 @@ pub(crate) fn from_client(engine: &Engine, bridge: &crate::loopback::Bridge, too
             }
         }
         ToolAct::Activate(on) => {
-            let Some(tool) = bridge.ids.borrow().to_server.get(tool) else { return };
+            let Some(tool) = bridge.ids.borrow().view(crate::loopback::Side::Server).to_server.get(tool) else { return };
             let mut state = engine.state.borrow_mut();
             let Some(names) = state.collection.tools.names else { return };
             let event = if on { names.activated } else { names.deactivated };
@@ -738,6 +738,7 @@ pub(crate) fn from_client(engine: &Engine, bridge: &crate::loopback::Bridge, too
 /// The server's instances of a client's `a` and `b`
 fn server_ids(bridge: &crate::loopback::Bridge, a: InstanceId, b: InstanceId) -> (Option<InstanceId>, Option<InstanceId>) {
     let ids = bridge.ids.borrow();
+    let ids = ids.view(crate::loopback::Side::Server);
     (ids.to_server.get(a), ids.to_server.get(b))
 }
 
@@ -747,6 +748,7 @@ fn server_ids(bridge: &crate::loopback::Bridge, a: InstanceId, b: InstanceId) ->
 fn client_moved(engine: &Engine, bridge: &crate::loopback::Bridge, tool: InstanceId, from: InstanceId, to: InstanceId) {
     let (Some(tool), Some(from), Some(to)) = ({
         let ids = bridge.ids.borrow();
+        let ids = ids.view(crate::loopback::Side::Server);
         (ids.to_server.get(tool), ids.to_server.get(from), ids.to_server.get(to))
     }) else {
         return;
@@ -787,6 +789,7 @@ fn client_moved(engine: &Engine, bridge: &crate::loopback::Bridge, tool: Instanc
 pub(crate) fn grip_arrived(engine: &Engine, bridge: &crate::loopback::Bridge, tool: InstanceId, holder: InstanceId, grip: InstanceId) {
     let (Some(tool), Some(holder)) = ({
         let ids = bridge.ids.borrow();
+        let ids = ids.view(crate::loopback::Side::Server);
         (ids.to_server.get(tool), ids.to_server.get(holder))
     }) else {
         return;

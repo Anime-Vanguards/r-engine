@@ -285,7 +285,7 @@ fn connect(server_lua: &Lua, server: &Rc<Engine>, client_lua: &Lua, client: &Rc<
         player
     };
     bridge.player.set(Some((server_player, client_player)));
-    bridge.ids.borrow_mut().pair(server_player, client_player);
+    bridge.ids.borrow_mut().pair_both(server_player, client_player);
     // (the client's own player leaves as any player when the server's removal of it arrives: services/players.rs)
     crate::services::players::set_loopback_client(&mut client.state.borrow_mut());
     crate::services::tools::set_loopback_client(&mut client.state.borrow_mut(), bridge.clone());
@@ -300,6 +300,9 @@ pub fn link_other(first: &Rc<Engine>, other: Emulator, latency: u32) -> Result<(
     let (server_lua, server) = first.peer_server().ok_or("not a loopback client")?;
     let server_end = server.loopback().ok_or("not a loopback server")?;
     let bridge = Rc::new(Bridge::new(latency));
+    // (a session of several clients keeps one frame each way: it never steps ahead)
+    bridge.not_ahead();
+    server_end.bridge.not_ahead();
     let place = server_end.links.borrow().len();
     if place >= 64 {
         return Err("a loopback session has 64 clients at most".into());
@@ -370,6 +373,10 @@ pub fn join(client_lua: &Lua, client: &Rc<Engine>) -> Result<(), String> {
         quiet.leave(&mut engine.state.borrow_mut());
     }
     joined?;
+    // (a pair that steps ahead: the join's pairs are both sides' from its first frame)
+    for bridge in &bridges {
+        bridge.ids.borrow_mut().exchange();
+    }
     // (instance streaming is not emulated: a client gets the whole Workspace, said once)
     let streaming = server.reflection.name_id("StreamingEnabled").is_some_and(|name| server.state.borrow().dom.boolean(server.world().workspace, name) == Some(true));
     let frames = server.state.borrow().sched.frame;
@@ -817,6 +824,8 @@ fn step_both(lua: &Lua, client: &Rc<Engine>, server: Option<Option<f64>>, durati
 /// is the server after its frame, as when the two step at once and the client waits for the server's frame to end.
 fn step_ahead(lua: &Lua, client: &Rc<Engine>, link: &Link, server: Option<Option<f64>>, duration: Option<f64>) -> LuaResult<()> {
     let bridge = &link.bridge;
+    // (what either side changed of the pairs between frames: a host's, a harness's)
+    bridge.ids.borrow_mut().exchange();
     bridge.seal(Side::Client);
     let client_steps = stepping(bridge);
     if let Some(server) = server {
@@ -842,6 +851,7 @@ fn step_ahead(lua: &Lua, client: &Rc<Engine>, link: &Link, server: Option<Option
     if client_steps {
         bridge.seal(Side::Client);
     }
+    bridge.ids.borrow_mut().exchange();
     Ok(())
 }
 

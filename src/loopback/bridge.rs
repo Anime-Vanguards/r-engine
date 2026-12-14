@@ -273,19 +273,45 @@ impl IdMap {
     }
 }
 
-/// Server instances and their client copies, both ways.
+/// Server instances and their client copies, both ways: the client's view, which is both sides' unless the pair steps ahead
+/// ([`Bridge::ahead`]). Then the server reads a view of its own ([`Ids::view`]), and what one side changes reaches the other
+/// side's view at the end of the pair's frame ([`Ids::exchange`]), never during it: in a frame of the pair neither side sees
+/// the pairs the other made in it, nor its frees.
 #[derive(Default)]
 pub struct Ids {
     pub to_client: IdMap,
     pub to_server: IdMap,
+    ahead: Option<Box<Ahead>>,
 }
 
-impl Ids {
-    pub fn pair(&mut self, server: InstanceId, client: InstanceId) {
-        self.to_client.set(server, client);
-        self.to_server.set(client, server);
-    }
+/// The server's view of a pair that steps ahead, and what each side changed in the pair's frame so far
+#[derive(Default)]
+struct Ahead {
+    to_client: IdMap,
+    to_server: IdMap,
+    /// The client's changes, for the server's view
+    from_client: Vec<Edit>,
+    /// The server's changes, for the client's view
+    from_server: Vec<Edit>,
+}
 
+#[derive(Clone, Copy)]
+enum Edit {
+    Pair(InstanceId, InstanceId),
+    /// A server instance freed
+    Server(InstanceId),
+    /// A client instance freed
+    Client(InstanceId),
+}
+
+/// One side's view of the pairs ([`Ids::view`])
+#[derive(Clone, Copy)]
+pub struct View<'a> {
+    pub to_client: &'a IdMap,
+    pub to_server: &'a IdMap,
+}
+
+impl View<'_> {
     /// The instance on `to` side of one on the other side
     #[inline]
     pub fn map(&self, to: Side, id: InstanceId) -> Option<InstanceId> {
@@ -293,6 +319,103 @@ impl Ids {
             Side::Client => self.to_client.get(id),
             Side::Server => self.to_server.get(id),
         }
+    }
+}
+
+fn edit(to_client: &mut IdMap, to_server: &mut IdMap, edit: Edit) {
+    match edit {
+        Edit::Pair(server, client) => {
+            to_client.set(server, client);
+            to_server.set(client, server);
+        }
+        Edit::Server(id) => to_client.remove(id),
+        Edit::Client(id) => to_server.remove(id),
+    }
+}
+
+impl Ids {
+    /// The pairs of a link, with a view for each side when the pair steps ahead
+    pub fn new(ahead: bool) -> Ids {
+        Ids { ahead: ahead.then(Default::default), ..Default::default() }
+    }
+
+    /// One view for both sides from now on (a link that no longer steps ahead: a session of several clients)
+    pub(super) fn single(&mut self) {
+        self.exchange();
+        self.ahead = None;
+    }
+
+    /// `side`'s view
+    #[inline]
+    pub fn view(&self, side: Side) -> View<'_> {
+        match (&self.ahead, side) {
+            (Some(ahead), Side::Server) => View { to_client: &ahead.to_client, to_server: &ahead.to_server },
+            _ => View { to_client: &self.to_client, to_server: &self.to_server },
+        }
+    }
+
+    /// A pair the client made (a copy it made of a server instance): the server's view has it at the frame's end
+    pub fn pair(&mut self, server: InstanceId, client: InstanceId) {
+        self.change(Side::Client, Edit::Pair(server, client));
+    }
+
+    /// A pair the server made (its copy of a client's instance, replicate.rs adopt): the client's view has it at the frame's end
+    pub fn pair_on_server(&mut self, server: InstanceId, client: InstanceId) {
+        self.change(Side::Server, Edit::Pair(server, client));
+    }
+
+    /// A pair both sides know at once: made at a boundary (the link, the join) or by both together (lazy.rs)
+    pub fn pair_both(&mut self, server: InstanceId, client: InstanceId) {
+        edit(&mut self.to_client, &mut self.to_server, Edit::Pair(server, client));
+        if let Some(ahead) = &mut self.ahead {
+            edit(&mut ahead.to_client, &mut ahead.to_server, Edit::Pair(server, client));
+        }
+    }
+
+    /// The server freed `id`
+    pub fn forget_server(&mut self, id: InstanceId) {
+        self.change(Side::Server, Edit::Server(id));
+    }
+
+    /// The client freed `id`
+    pub fn forget_client(&mut self, id: InstanceId) {
+        self.change(Side::Client, Edit::Client(id));
+    }
+
+    /// `side` changed the pairs: its view now, the other's at the frame's end
+    fn change(&mut self, side: Side, change: Edit) {
+        let Some(ahead) = &mut self.ahead else {
+            edit(&mut self.to_client, &mut self.to_server, change);
+            return;
+        };
+        match side {
+            Side::Client => {
+                edit(&mut self.to_client, &mut self.to_server, change);
+                ahead.from_client.push(change);
+            }
+            Side::Server => {
+                edit(&mut ahead.to_client, &mut ahead.to_server, change);
+                ahead.from_server.push(change);
+            }
+        }
+    }
+
+    /// A boundary of a pair that steps ahead: each side's view takes what the other changed, in order
+    pub fn exchange(&mut self) {
+        let Some(ahead) = &mut self.ahead else { return };
+        for change in ahead.from_client.drain(..) {
+            edit(&mut ahead.to_client, &mut ahead.to_server, change);
+        }
+        for change in ahead.from_server.drain(..) {
+            edit(&mut self.to_client, &mut self.to_server, change);
+        }
+    }
+
+    /// The instance on `to` side of one on the other side, in `to`'s view (the side that maps an instance to its own is the one
+    /// that reads)
+    #[inline]
+    pub fn map(&self, to: Side, id: InstanceId) -> Option<InstanceId> {
+        self.view(to).map(to, id)
     }
 }
 
@@ -311,6 +434,8 @@ pub struct Bridge {
     /// Frames from the client to the server: [`Bridge::latency`] unless `R_ENGINE_LOOPBACK_CLIENT_LATENCY` names more (2: the
     /// pair steps ahead, [`Bridge::ahead`]; an app's choice, never parity's)
     pub client_latency: u32,
+    /// [`Bridge::ahead`]: `client_latency` above `latency`, in a pair of one client
+    ahead: Cell<bool>,
     /// Its place among the server's bridges, as a bit (a session of several clients: [`Shared`] lists name their clients so)
     pub bit: std::cell::Cell<u64>,
     /// The server, as its clients reach it (lazy.rs, bundles): the session's first client holds it ([`super::Link`]), the others
@@ -378,14 +503,17 @@ pub struct Deferred {
 
 impl Bridge {
     pub fn new(latency: u32) -> Bridge {
+        let client_latency = client_latency(latency.max(1));
+        let ahead = client_latency > latency.max(1);
         Bridge {
             latency: latency.max(1),
-            client_latency: client_latency(latency.max(1)),
+            client_latency,
+            ahead: Cell::new(ahead),
             bit: std::cell::Cell::new(1),
             server: RefCell::new(None),
             streams: Default::default(),
             frames: Default::default(),
-            ids: Default::default(),
+            ids: RefCell::new(Ids::new(ahead)),
             player: Cell::new(None),
             joined: Cell::new(false),
             hold_join: Cell::new(false),
@@ -454,7 +582,13 @@ impl Bridge {
     /// only: a session of several clients keeps [`Bridge::latency`] each way.
     #[inline]
     pub fn ahead(&self) -> bool {
-        self.client_latency > self.latency
+        self.ahead.get()
+    }
+
+    /// The link is one of a session of several clients: one frame each way, one view of the pairs
+    pub(super) fn not_ahead(&self) {
+        self.ahead.set(false);
+        self.ids.borrow_mut().single();
     }
 
     /// The sender's frame ended: what it sent goes out, due at the other side's frame `latency` frames after its last
@@ -527,4 +661,49 @@ fn client_latency(latency: u32) -> u32 {
 fn crosses() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_LOOPBACK_THREADS, &ON, |value| value == Some("1"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn id(index: u32) -> InstanceId {
+        InstanceId { index, generation: 1 }
+    }
+
+    /// One frame each way: one view, every change seen at once by both sides
+    #[test]
+    fn one_view_sees_changes_at_once() {
+        let mut ids = Ids::new(false);
+        ids.pair(id(1), id(2));
+        assert_eq!(ids.view(Side::Server).to_server.get(id(2)), Some(id(1)));
+        ids.forget_server(id(1));
+        assert_eq!(ids.view(Side::Client).to_client.get(id(1)), None);
+    }
+
+    /// Ahead: a side's change is its own at once and the other side's at the exchange (the frame's end), in order
+    #[test]
+    fn ahead_views_take_the_other_sides_changes_at_the_exchange() {
+        let mut ids = Ids::new(true);
+        ids.pair_both(id(9), id(9));
+        ids.pair(id(1), id(2));
+        ids.forget_server(id(9));
+        assert_eq!(ids.view(Side::Client).to_server.get(id(2)), Some(id(1)));
+        assert_eq!(ids.view(Side::Server).to_server.get(id(2)), None);
+        assert_eq!(ids.view(Side::Server).to_client.get(id(9)), None);
+        assert_eq!(ids.view(Side::Client).to_client.get(id(9)), Some(id(9)));
+        // (a client slot freed and made again in one frame: the server's view takes both, in order)
+        ids.forget_client(id(2));
+        let again = InstanceId { index: 2, generation: 2 };
+        ids.pair(id(3), again);
+        ids.exchange();
+        for side in [Side::Server, Side::Client] {
+            let view = ids.view(side);
+            assert_eq!(view.to_server.get(id(2)), None);
+            assert_eq!(view.to_server.get(again), Some(id(3)));
+            assert_eq!(view.to_client.get(id(9)), None);
+        }
+        ids.single();
+        assert_eq!(ids.view(Side::Server).to_client.get(id(3)), Some(again));
+    }
 }

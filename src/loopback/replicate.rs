@@ -785,7 +785,7 @@ pub(crate) fn track_changed(engine: &Engine, endpoint: &super::Endpoint, message
 /// sent no tree of it and takes the server's later changes to it; the session's other clients lack it, and take it whole as it
 /// enters ([`route`])
 pub(crate) fn adopt(server: &Engine, bridge: &Bridge, id: InstanceId, copy: InstanceId) {
-    bridge.ids.borrow_mut().pair(id, copy);
+    bridge.ids.borrow_mut().pair_on_server(id, copy);
     let mut state = server.state.borrow_mut();
     state.dom.at_mut(id).flags |= flags::REPLICATED | flags::SENT;
     if let Some(endpoint) = server.loopback() {
@@ -799,7 +799,7 @@ pub(crate) fn adopt(server: &Engine, bridge: &Bridge, id: InstanceId, copy: Inst
 pub(super) fn track(engine: &Rc<Engine>, endpoint: &Rc<super::Endpoint>, bridge: &Bridge, message: &crate::animation::TrackMsg) {
     let (animator, from) = match endpoint.side {
         Side::Client => (super::lazy::to_client(engine, endpoint, message.animator), None),
-        Side::Server => (bridge.ids.borrow().to_server.get(message.animator), bridge.player.get().map(|(player, _)| player)),
+        Side::Server => (bridge.ids.borrow().view(Side::Server).to_server.get(message.animator), bridge.player.get().map(|(player, _)| player)),
     };
     if let Some(animator) = animator {
         crate::animation::receive(engine, animator, &message.asset, &message.op, from);
@@ -1319,7 +1319,7 @@ fn install(server: &Rc<Engine>, bridges: &[Rc<Bridge>], filter: Rc<Filter>, excl
                 if let Some(end) = &server_end {
                     end.hidden.borrow_mut().remove(id);
                 }
-                log.ids.borrow_mut().to_client.remove(id);
+                log.ids.borrow_mut().forget_server(id);
             }));
         }
         _ => {
@@ -1330,7 +1330,7 @@ fn install(server: &Rc<Engine>, bridges: &[Rc<Bridge>], filter: Rc<Filter>, excl
                     end.hidden.borrow_mut().remove(id);
                 }
                 for log in &logs {
-                    log.ids.borrow_mut().to_client.remove(id);
+                    log.ids.borrow_mut().forget_server(id);
                 }
             }));
         }
@@ -1341,7 +1341,7 @@ fn install(server: &Rc<Engine>, bridges: &[Rc<Bridge>], filter: Rc<Filter>, excl
 pub fn install_client(client: &Rc<Engine>, bridge: &Rc<Bridge>) {
     let ids = bridge.clone();
     client.hooks.borrow_mut().instance_freed.push(Box::new(move |state, id| {
-        ids.ids.borrow_mut().to_server.remove(id);
+        ids.ids.borrow_mut().forget_client(id);
         let _ = &state;
         #[cfg(feature = "bundles")]
         state.project.model_assets.set_remote(id, None);

@@ -127,8 +127,8 @@ fn pair_lazily(from: &Engine, from_end: &Endpoint, to: &Engine, to_end: &Endpoin
     };
     let mut ids = bridge.ids.borrow_mut();
     match side {
-        Side::Client => ids.pair(id, made),
-        Side::Server => ids.pair(made, id),
+        Side::Client => ids.pair_both(id, made),
+        Side::Server => ids.pair_both(made, id),
     }
     Some(made)
 }
