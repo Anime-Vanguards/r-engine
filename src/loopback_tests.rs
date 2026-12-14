@@ -1861,6 +1861,12 @@ return {
     assert!(has(&plain, "client print: round trip 0"), "{plain:?}");
     let slow = lines(&run_pair("latency2", harness, None, &["--latency", "2"]));
     assert!(has(&slow, "client print: round trip 2"), "{slow:?}");
+    // (R_ENGINE_LOOPBACK_CLIENT_LATENCY=2: only the way to the server takes a frame more)
+    let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2"))]).unwrap();
+    let here = crate::env_track::enter(Some(job));
+    let uplink = lines(&run_pair("latency-client2", harness, None, &[]));
+    drop(here);
+    assert!(has(&uplink, "client print: round trip 1"), "{uplink:?}");
 }
 
 /// Context.HoldJoin keeps the player out until the server's harness calls Context.Join: the server steps alone meanwhile,

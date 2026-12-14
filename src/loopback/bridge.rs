@@ -308,6 +308,9 @@ pub struct Bridge {
     /// Frames each way: a batch sealed at a frame's end is delivered at the receiver's frame start this many frames on (1:
     /// its next frame, the measured minimum of a local session)
     pub latency: u32,
+    /// Frames from the client to the server: [`Bridge::latency`] unless `R_ENGINE_LOOPBACK_CLIENT_LATENCY` names more (2: the
+    /// server's next frame no longer waits on the client's, so the two can step at once; an app's choice, never parity's)
+    pub client_latency: u32,
     /// Its place among the server's bridges, as a bit (a session of several clients: [`Shared`] lists name their clients so)
     pub bit: std::cell::Cell<u64>,
     /// The server, as its clients reach it (lazy.rs, bundles): the session's first client holds it ([`super::Link`]), the others
@@ -377,6 +380,7 @@ impl Bridge {
     pub fn new(latency: u32) -> Bridge {
         Bridge {
             latency: latency.max(1),
+            client_latency: client_latency(latency.max(1)),
             bit: std::cell::Cell::new(1),
             server: RefCell::new(None),
             streams: Default::default(),
@@ -447,7 +451,8 @@ impl Bridge {
     /// started one
     pub fn seal(&self, from: Side) {
         let receiver = from.other();
-        let due = self.frames[receiver.index()].get() + u64::from(self.latency);
+        let latency = if from == Side::Client { self.client_latency } else { self.latency };
+        let due = self.frames[receiver.index()].get() + u64::from(latency);
         let mut stream = self.streams[from.index()].borrow_mut();
         let count = stream.open.len() + stream.unreliable.len();
         if count > 0 {
@@ -497,6 +502,14 @@ impl Bridge {
     pub fn in_flight(&self) -> usize {
         self.streams.iter().map(|stream| stream.borrow().pending()).sum()
     }
+}
+
+/// Frames from the client to the server for a link of `latency` frames each way: `R_ENGINE_LOOPBACK_CLIENT_LATENCY` when it names
+/// a whole number above `latency`, else `latency` (read when the link is made, so a profile's env replays it)
+fn client_latency(latency: u32) -> u32 {
+    crate::env_track::var(crate::env_track::Key::R_ENGINE_LOOPBACK_CLIENT_LATENCY)
+        .and_then(|value| value.trim().parse::<u32>().ok())
+        .map_or(latency, |frames| frames.max(latency))
 }
 
 /// Whether a sealed batch crosses in the form another thread can own (sendable.rs; `R_ENGINE_LOOPBACK_THREADS`, on unless `0`).

@@ -874,7 +874,7 @@ pub(crate) fn kicked_itself(client: &Engine) {
     }
     bridge.close();
     if let (Some((player, _)), Some((_, server))) = (bridge.player.get(), client.peer_server()) {
-        crate::services::players::kicked_itself(&mut server.state.borrow_mut(), player, bridge.latency);
+        crate::services::players::kicked_itself(&mut server.state.borrow_mut(), player, bridge.client_latency);
     }
 }
 
