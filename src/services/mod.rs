@@ -2124,6 +2124,11 @@ fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, opt
                 behaviors.add_getter(input, n, getter(move |_, _, _| Ok(LuaValue::Boolean(value))));
             }
         }
+        // (a playing client refuses a game script a VirtualInput, whatever the target, after the argument's cast: measured in a
+        // 0.747 rendered desktop client at identity 2, tools/parity/probes/virtual_input.luau; a server and a plugin unmeasured)
+        if !options.server() && !options.edit_mode() && let Some(n) = name(reflection, "CreateVirtualInput") {
+            behaviors.add_method(input, n, method(|_, _, _, _| raise("UserInputService::CreateVirtualInput: VirtualInput is not supported in this context.")));
+        }
         // (inputs the profile sets that the device's kind does not decide: else the properties' defaults)
         for (member, value) in [("AccelerometerEnabled", device.inputs.accelerometer), ("GyroscopeEnabled", device.inputs.gyroscope), ("VREnabled", device.inputs.vr)] {
             if let (Some(value), Some(n)) = (value, name(reflection, member)) {

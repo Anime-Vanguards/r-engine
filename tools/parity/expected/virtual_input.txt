@@ -1,0 +1,10 @@
+# engine: Roblox Studio 0.747.0.7471481, a rendered desktop playing client (script identity 2; Workspace.SignalBehavior Deferred)
+# captured: 2026-12-14
+create none error UserInputService::CreateVirtualInput: VirtualInput is not supported in this context.
+create nil error UserInputService::CreateVirtualInput: VirtualInput is not supported in this context.
+create PlayerGui error UserInputService::CreateVirtualInput: VirtualInput is not supported in this context.
+create ScreenGui error UserInputService::CreateVirtualInput: VirtualInput is not supported in this context.
+create Workspace error UserInputService::CreateVirtualInput: VirtualInput is not supported in this context.
+create Frame error UserInputService::CreateVirtualInput: VirtualInput is not supported in this context.
+create string error Unable to cast value to Object
+no virtual input
