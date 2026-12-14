@@ -205,6 +205,9 @@ fn pair_lazily(from: &Engine, from_end: &Endpoint, to: &Engine, to_end: &Endpoin
 /// either side.
 #[cfg(feature = "bundles")]
 pub fn import_on_server(client: &Engine, id: InstanceId, own_only: bool) {
+    if client.server_threaded() {
+        return import_on_own_thread(client, id, own_only);
+    }
     let original = client.loopback().and_then(|endpoint| endpoint.bridge.ids.borrow().to_server.get(id));
     let server = client.peer_server().map(|(_, server)| server);
     // (a destroyed server instance still imports for a destroyed copy: its root, which the copy takes; a copy that is not
@@ -268,6 +271,83 @@ pub fn import_on_server(client: &Engine, id: InstanceId, own_only: bool) {
                         instance.set_flag(flags::BUNDLE_ROOT, false);
                     }
                 }
+            }
+        }
+    }
+}
+
+/// [`import_on_server`] of a client whose server is on a thread of its own: the server's import in a call there, after its frame (a
+/// bundle frame), what it made coming back in its Send form for the copies to take here; a server instance that is gone has the
+/// copy import from the server's source, its plans read there
+#[cfg(feature = "bundles")]
+fn import_on_own_thread(client: &Engine, id: InstanceId, own_only: bool) {
+    use super::sendable::{Making, SMsg};
+    let Some(endpoint) = client.loopback() else { return };
+    let original = endpoint.bridge.ids.borrow().to_server.get(id);
+    let copy_destroyed = client.state.borrow().dom.get(id).is_some_and(|instance| instance.flags & flags::DESTROYED != 0);
+    let answer = original.and_then(|original| {
+        client
+            .with_server(move |_, server| -> Option<(Vec<SMsg>, Option<Vec<String>>, bool)> {
+                if !server.state.borrow().dom.get(original).is_some_and(|instance| copy_destroyed || instance.flags & flags::DESTROYED == 0) {
+                    return None;
+                }
+                let bridge = server.loopback()?.bridge.clone();
+                let looking = bridge.looking.replace(true);
+                if own_only {
+                    crate::project::model_assets::reveal(server, original);
+                } else {
+                    crate::project::model_assets::materialize(server, original);
+                }
+                bridge.looking.set(looking);
+                let imported = std::mem::take(&mut *bridge.imported.borrow_mut());
+                let imported = imported.into_iter().map(|(at, import)| SMsg::of(&Msg::Import { id: at, import: Box::new(import) })).collect();
+                let state = server.state.borrow();
+                let keys = state.project.model_assets.waiting_keys(original).cloned();
+                let placeholder = state.dom.get(original).is_some_and(|instance| instance.has(flags::BUNDLE_ROOT));
+                Some((imported, keys, placeholder))
+            })
+            .flatten()
+    });
+    match answer {
+        Some((imported, keys, placeholder)) => {
+            let made: Vec<Msg> = {
+                let state = client.state.borrow();
+                let mut making = Making::new(Some(&state));
+                imported.iter().map(|message| message.made(&mut making)).collect()
+            };
+            for message in made {
+                if let Msg::Import { id: at, import } = message {
+                    super::replicate::take_import(client, &endpoint, at, *import);
+                }
+            }
+            let mut state = client.state.borrow_mut();
+            state.project.model_assets.set_remote(id, keys);
+            if let Some(instance) = state.dom.get_mut(id)
+                && !placeholder
+            {
+                instance.set_flag(flags::BUNDLE_ROOT, false);
+            }
+        }
+        None => {
+            let keys = {
+                let mut state = client.state.borrow_mut();
+                let keys = state.project.model_assets.waiting_keys(id).cloned().unwrap_or_default();
+                state.project.model_assets.set_remote(id, None);
+                keys
+            };
+            let (destroyed, alive) = match client.state.borrow().dom.get(id) {
+                Some(instance) => (instance.flags & flags::DESTROYED != 0 && instance.has(flags::BUNDLE_ROOT), instance.flags & flags::DESTROYED == 0),
+                None => (false, false),
+            };
+            if destroyed {
+                let plans = client.with_server(move |_, server| crate::project::model_assets::root_plans(server, &keys)).flatten();
+                crate::project::model_assets::import_root_plans(client, id, plans);
+            } else if alive && !keys.is_empty() {
+                crate::project::model_assets::clear_root(client, id);
+                let plans = client.with_server(move |_, server| crate::project::model_assets::plans_in_order(server, &keys)).flatten();
+                crate::project::model_assets::import_from_plans(client, id, plans);
+            } else if let Some(instance) = client.state.borrow_mut().dom.get_mut(id) {
+                instance.set_flag(flags::BUNDLE_ROOT, false);
             }
         }
     }
@@ -401,10 +481,17 @@ fn imported_for(server: &Engine, bridge: &super::Bridge, id: InstanceId, made: &
 /// waiting bundles that carry it and that the client holds copies of import, and the copies take them
 #[cfg(feature = "bundles")]
 pub fn import_tagged_on_server(client: &Engine, tag: Option<&str>) {
-    let (Some((_, server)), Some(endpoint)) = (client.peer_server(), client.loopback()) else { return };
+    let Some(endpoint) = client.loopback() else { return };
     // (only the server's instances the client holds copies of: one under a container that does not replicate to it is not its)
     let sent = |state: &crate::State, id: InstanceId| state.dom.at(id).flags & flags::SENT != 0;
-    for original in crate::project::model_assets::tagged_waiting(&server, tag, &sent) {
+    let originals = if client.server_threaded() {
+        let tag = tag.map(str::to_string);
+        client.with_server(move |_, server| crate::project::model_assets::tagged_waiting(server, tag.as_deref(), &sent)).unwrap_or_default()
+    } else {
+        let Some((_, server)) = client.peer_server() else { return };
+        crate::project::model_assets::tagged_waiting(&server, tag, &sent)
+    };
+    for original in originals {
         let copy = endpoint.bridge.ids.borrow().to_client.get(original);
         // (a copy out of the client's DataModel, or destroyed, is not one its lookup lists)
         let listed = copy.is_some_and(|copy| {

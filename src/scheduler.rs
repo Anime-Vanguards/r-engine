@@ -676,6 +676,12 @@ pub(crate) fn pin_hour(hour: f64) -> HourPin {
     HourPin(PINNED_HOUR.with(|cell| cell.replace(Some(hour))))
 }
 
+/// The hour this thread's engines start their wall clocks at ([`pin_hour`]), for a thread that makes one of them for it
+/// (loopback/thread.rs)
+pub(crate) fn pinned_hour() -> Option<f64> {
+    PINNED_HOUR.with(std::cell::Cell::get)
+}
+
 /// [`pin_hour`]'s pin: the thread's hour before it comes back when it drops
 pub(crate) struct HourPin(Option<f64>);
 

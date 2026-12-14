@@ -20,18 +20,23 @@ use crate::{Emulator, Engine};
 
 type Call = Box<dyn FnOnce(&Emulator) + Send>;
 
-/// What a thread of an engine takes from the thread that made it ([`EngineThread::spawn`])
+/// What a thread of an engine takes from the thread that made it ([`EngineThread::spawn`]): what decides what an engine does. The
+/// thread's own profiles (luau_profile, profiler, timing, files' notes) and caches (a kept bundle store, template files) are its own:
+/// they change what is measured or how soon something loads, never what an engine does.
 struct Inherited {
+    /// Its env job (a profile's switches, a test's)
     job: Option<std::sync::Arc<crate::env_track::Job>>,
+    /// The hour its engines' wall clocks start at (a batch's: scheduler.rs pin_hour)
+    hour: Option<f64>,
 }
 
 impl Inherited {
     fn here() -> Inherited {
-        Inherited { job: crate::env_track::current() }
+        Inherited { job: crate::env_track::current(), hour: crate::scheduler::pinned_hour() }
     }
 
-    fn enter(self) -> crate::env_track::Entered {
-        crate::env_track::enter(self.job)
+    fn enter(self) -> (crate::env_track::Entered, Option<crate::scheduler::HourPin>) {
+        (crate::env_track::enter(self.job), self.hour.map(crate::scheduler::pin_hour))
     }
 }
 

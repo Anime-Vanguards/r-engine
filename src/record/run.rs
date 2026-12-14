@@ -1499,7 +1499,19 @@ pub fn begin_server(client_lua: &Lua, client: &Rc<Engine>, harness: Option<&std:
 pub struct SessionCalls {
     /// The clients' entries, in roster order (the first's first)
     clients: Vec<(Rc<Engine>, crate::lua::globals::Call)>,
-    server: (Rc<Engine>, crate::lua::globals::Call),
+    server: ServerEntry,
+}
+
+/// The server's harness entry of a host's loopback run: here, or kept on the server's own thread ([`SERVER_ENTRY`]), reached through
+/// its client
+enum ServerEntry {
+    Here(Rc<Engine>, crate::lua::globals::Call),
+    Thread(Rc<Engine>),
+}
+
+thread_local! {
+    /// A loopback server on a thread of its own: its harness entry, kept there for [`SessionCalls::finish`]
+    static SERVER_ENTRY: std::cell::RefCell<Option<crate::lua::globals::Call>> = const { std::cell::RefCell::new(None) };
 }
 
 impl SessionCalls {
@@ -1507,10 +1519,22 @@ impl SessionCalls {
     /// clients' in roster order, then the server's), and the first one's message; None when none has
     pub fn finish(self) -> Result<Option<String>, String> {
         let mut failure = None;
-        for (side, call) in self.clients.iter().chain(std::iter::once(&self.server)) {
+        for (side, call) in &self.clients {
             if let Some(message) = entry_failure(side, call)? {
                 failure.get_or_insert(message);
             }
+        }
+        let server = match &self.server {
+            ServerEntry::Here(side, call) => entry_failure(side, call)?,
+            ServerEntry::Thread(client) => client
+                .with_server(|_, server| match SERVER_ENTRY.with(|entry| entry.borrow_mut().take()) {
+                    Some(call) => entry_failure(server, &call),
+                    None => Ok(None),
+                })
+                .ok_or("not a loopback client")??,
+        };
+        if let Some(message) = server {
+            failure.get_or_insert(message);
         }
         Ok(failure)
     }
@@ -1527,7 +1551,7 @@ impl SessionCalls {
 /// [`loopback::start_others`]: crate::loopback::start_others
 pub fn begin_session(client_lua: &Lua, client: &Rc<Engine>, harness: Option<&std::path::Path>, frame: f64, max_frames: u32) -> Result<SessionCalls, String> {
     use crate::loopback::Side;
-    let (args, server, server_begun) = begin_server_entry(client_lua, client, harness, frame, max_frames)?;
+    let (args, server) = begin_server_entry(client_lua, client, harness, frame, max_frames)?;
     let bridge = client.loopback().ok_or("not a loopback client")?.bridge.clone();
     if !bridge.joined.get() {
         return Err(format!("the server's harness held the join (Context.HoldJoin) for {max_frames} frames without calling Context.Join: the players never joined"));
@@ -1537,7 +1561,7 @@ pub fn begin_session(client_lua: &Lua, client: &Rc<Engine>, harness: Option<&std
     let first = begin_side(client_lua, client, &args, Side::Client, false)?;
     scheduler::flush_deferred(client_lua, client).map_err(|error| error.to_string())?;
     let clients = std::iter::once((client.clone(), first.harness_call)).chain(others.into_iter().zip(others_begun).map(|((_, engine), begun)| (engine, begun.harness_call))).collect();
-    Ok(SessionCalls { clients, server: (server, server_begun.harness_call) })
+    Ok(SessionCalls { clients, server })
 }
 
 /// A loopback session's other clients' harness entries ([`begin_side`]: their part of the harness, or the place's client scripts;
@@ -1564,17 +1588,46 @@ fn entry_failure(side: &Rc<Engine>, call: &crate::lua::globals::Call) -> Result<
     }
 }
 
-/// [`begin_server`]: the arguments it ran the server's entry with, the server, and that entry
-fn begin_server_entry(client_lua: &Lua, client: &Rc<Engine>, harness: Option<&std::path::Path>, frame: f64, max_frames: u32) -> Result<(RecordArgs, Rc<Engine>, Begun), String> {
+/// [`begin_server`]: the arguments it ran the server's entry with, and that entry
+fn begin_server_entry(client_lua: &Lua, client: &Rc<Engine>, harness: Option<&std::path::Path>, frame: f64, max_frames: u32) -> Result<(RecordArgs, ServerEntry), String> {
     use crate::loopback::{self, Side};
-    let (server_lua, server) = client.peer_server().ok_or("not a loopback client")?;
-    // (the server's side of the link, where its harness holds the join: a split pair's server has a bridge of its own)
-    let bridge = server.loopback().ok_or("not a loopback server")?.bridge.clone();
     let mut words: Vec<String> = vec!["--run-context".into(), "loopback".into(), "--roots".into(), String::new()];
     if let Some(harness) = harness {
         words.extend(["--harness".into(), harness.to_string_lossy().into_owned()]);
     }
     let args = parse(&words, false)?;
+    // (a server on a thread of its own: its entry and its steps alone while its harness holds the join, in one call there; the entry
+    // stays there)
+    if client.server_threaded() {
+        let server_args = args.clone();
+        let joins = client
+            .with_server(move |server_lua, server| -> Result<bool, String> {
+                let bridge = server.loopback().ok_or("not a loopback server")?.bridge.clone();
+                let begun = begin_side(server_lua, server, &server_args, Side::Server, false)?;
+                if let CallOutcome::Failed(message, _) = begun.harness_call.outcome().map_err(|error| error.to_string())? {
+                    return Err(message);
+                }
+                SERVER_ENTRY.with(|entry| *entry.borrow_mut() = Some(begun.harness_call));
+                if bridge.hold_join.get() && !bridge.join_asked.get() {
+                    scheduler::flush_deferred(server_lua, server).map_err(|error| error.to_string())?;
+                    let mut stepped = 0;
+                    while stepped < max_frames && !bridge.join_asked.get() {
+                        scheduler::step_one(server_lua, server, Some(frame)).map_err(|error| error.to_string())?;
+                        loopback::replicate::flush(server, &bridge);
+                        stepped += 1;
+                    }
+                }
+                Ok(!bridge.hold_join.get() || bridge.join_asked.get())
+            })
+            .ok_or("not a loopback client")??;
+        if joins {
+            crate::timing::time("loopback: join", || loopback::join(client_lua, client))?;
+        }
+        return Ok((args, ServerEntry::Thread(client.clone())));
+    }
+    let (server_lua, server) = client.peer_server().ok_or("not a loopback client")?;
+    // (the server's side of the link, where its harness holds the join: a split pair's server has a bridge of its own)
+    let bridge = server.loopback().ok_or("not a loopback server")?.bridge.clone();
     let begun = begin_side(&server_lua, &server, &args, Side::Server, false)?;
     if let CallOutcome::Failed(message, _) = begun.harness_call.outcome().map_err(|error| error.to_string())? {
         return Err(message);
@@ -1591,7 +1644,7 @@ fn begin_server_entry(client_lua: &Lua, client: &Rc<Engine>, harness: Option<&st
     if !bridge.hold_join.get() || bridge.join_asked.get() {
         crate::timing::time("loopback: join", || loopback::join(client_lua, client))?;
     }
-    Ok((args, server, begun))
+    Ok((args, ServerEntry::Here(server, begun.harness_call)))
 }
 
 /// A loopback run's side's harness started: its part of a `{ Server, Client }` harness, or the place's own scripts with no

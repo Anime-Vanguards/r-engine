@@ -567,9 +567,17 @@ fn crossing_listened(engine: &Engine, id: InstanceId, tags: &[Str]) {
     crate::sort::ord(&mut keys);
     keys.dedup();
     let remote = engine.state.borrow().project.model_assets.waits_remotely(waiting[0].0);
-    let known = match remote.then(|| engine.peer_server()).flatten() {
-        Some((_, server)) => tags_for(&server, &keys),
-        None => tags_for(engine, &keys),
+    // (a server on a thread of its own: asked there, after its frame: loopback/mod.rs on_server)
+    let known = if !remote {
+        tags_for(engine, &keys)
+    } else if engine.server_threaded() {
+        let asked = keys.clone();
+        engine.with_server(move |_, server| tags_for(server, &asked)).unwrap_or_default()
+    } else {
+        match engine.peer_server() {
+            Some((_, server)) => tags_for(&server, &keys),
+            None => tags_for(engine, &keys),
+        }
     };
     let wanted: Vec<String> = tags.iter().map(|tag| String::from_utf8_lossy(tag.as_bytes()).into_owned()).collect();
     for (node, keys) in waiting {
@@ -935,13 +943,24 @@ pub fn import_tagged(engine: &Engine, tag: Option<&str>) {
 /// it made, no event (a bundle that is no one instance, or a source's members, leave the folder as it is). `from` is `target`
 /// itself, or a loopback client's server, whose source the client's bundles come from.
 pub(crate) fn import_root(from: &Engine, target: &Engine, id: InstanceId, keys: &[String]) {
+    import_root_plans(target, id, root_plans(from, keys));
+}
+
+/// [`import_root`]'s read of the server's source `from`: the plan of the bundle the copy stands for (none: no such bundle, or
+/// its plan cannot be had), in a form another thread can own
+pub(crate) fn root_plans(from: &Engine, keys: &[String]) -> Option<(KeyedPlans, BundleShape)> {
+    let key = keys.iter().find(|key| !is_loose(key))?;
+    plans_from(from, std::slice::from_ref(key))
+}
+
+/// [`import_root`]'s write of the copy `id` of `target`, from [`root_plans`]
+pub(crate) fn import_root_plans(target: &Engine, id: InstanceId, plans: Option<(KeyedPlans, BundleShape)>) {
     let clear = || {
         if let Some(instance) = target.state.borrow_mut().dom.get_mut(id) {
             instance.set_flag(flags::BUNDLE_ROOT, false);
         }
     };
-    let Some(key) = keys.iter().find(|key| !is_loose(key)) else { return clear() };
-    let Some((plans, shape)) = plans_from(from, std::slice::from_ref(key)) else { return clear() };
+    let Some((plans, shape)) = plans else { return clear() };
     match plans.first() {
         Some((_, plan)) if shape == BundleShape::Uploaded && plan.root_count() == 1 => {
             let mut state = target.state.borrow_mut();
@@ -956,12 +975,27 @@ pub(crate) fn import_root(from: &Engine, target: &Engine, id: InstanceId, keys: 
 /// server's ([`import`]), so the copy is whole as the game's client holds it (its leaving fires the CollectionService signals of
 /// what they hold: [`before_leaving`])
 pub(crate) fn import_from(from: &Engine, target: &Engine, id: InstanceId, keys: &[String]) {
+    clear_root(target, id);
+    import_from_plans(target, id, plans_in_order(from, keys));
+}
+
+/// [`import_from`]'s read of the server's source `from`: the bundles' plans, the one the copy stands for first
+pub(crate) fn plans_in_order(from: &Engine, keys: &[String]) -> Option<(KeyedPlans, BundleShape)> {
+    let mut keys = keys.to_vec();
+    crate::sort::by_key(&mut keys, |key| is_loose(key));
+    plans_from(from, &keys)
+}
+
+/// [`import_from`]'s first write of the copy `id` of `target`: it stands for no bundle of its own from now on
+pub(crate) fn clear_root(target: &Engine, id: InstanceId) {
     if let Some(instance) = target.state.borrow_mut().dom.get_mut(id) {
         instance.set_flag(flags::BUNDLE_ROOT, false);
     }
-    let mut keys = keys.to_vec();
-    crate::sort::by_key(&mut keys, |key| is_loose(key));
-    let Some((plans, shape)) = plans_from(from, &keys) else { return };
+}
+
+/// [`import_from`]'s import at the copy `id` of `target`, from [`plans_in_order`]
+pub(crate) fn import_from_plans(target: &Engine, id: InstanceId, plans: Option<(KeyedPlans, BundleShape)>) {
+    let Some((plans, shape)) = plans else { return };
     for (key, plan) in plans {
         if target.state.borrow().dom.get(id).is_none() {
             return;
@@ -971,7 +1005,7 @@ pub(crate) fn import_from(from: &Engine, target: &Engine, id: InstanceId, keys: 
 }
 
 /// Bundles' plans by key ([`plans_from`])
-type KeyedPlans = Vec<(String, Arc<ModelPlan>)>;
+pub(crate) type KeyedPlans = Vec<(String, Arc<ModelPlan>)>;
 
 /// The plans of bundles `keys` from `from`'s source (fetched when it does not hold them), with the source's shape: one that cannot
 /// be loaded is warned of and left out; none while an import under way holds the source
