@@ -666,16 +666,12 @@ fn client_latency(latency: u32) -> u32 {
         .map_or(latency, |frames| frames.max(latency))
 }
 
-/// Whether a sealed batch crosses in the form another thread can own (sendable.rs): not yet. The form does not yet make every
-/// message again as it was sent, so `R_ENGINE_LOOPBACK_THREADS=1` is refused (said once) and a batch keeps its messages as
-/// they were sent, as with the switch off.
+/// Whether a sealed batch crosses in the form another thread can own (sendable.rs; `R_ENGINE_LOOPBACK_THREADS=1`, off by
+/// default). Off, a batch keeps its messages as they were sent, as before; both give the receiver the same messages (a whole
+/// lobby recording replays the same either way, checkpoint for checkpoint).
 fn crosses() -> bool {
-    static ASKED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    if crate::env_track::cached(crate::env_track::Key::R_ENGINE_LOOPBACK_THREADS, &ASKED, |value| value == Some("1")) {
-        static SAID: std::sync::Once = std::sync::Once::new();
-        SAID.call_once(|| eprintln!("r-engine: R_ENGINE_LOOPBACK_THREADS=1 is not available yet; the loopback pair steps as with 0"));
-    }
-    false
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    crate::env_track::cached(crate::env_track::Key::R_ENGINE_LOOPBACK_THREADS, &ON, |value| value == Some("1"))
 }
 
 #[cfg(test)]
@@ -686,12 +682,13 @@ mod tests {
         InstanceId { index, generation: 1 }
     }
 
-    /// `R_ENGINE_LOOPBACK_THREADS=1` is refused: no batch crosses in the Send form yet
+    /// `R_ENGINE_LOOPBACK_THREADS=1` seals batches in the Send form; unset, they keep their messages
     #[test]
-    fn the_threads_switch_is_refused() {
+    fn the_threads_switch_turns_the_send_form_on() {
+        assert!(!crosses());
         let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_THREADS", Some("1"))]).unwrap();
         let _here = crate::env_track::enter(Some(job));
-        assert!(!crosses());
+        assert!(crosses());
     }
 
     /// One frame each way: one view, every change seen at once by both sides
