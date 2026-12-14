@@ -1169,8 +1169,50 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         "Combine",
         super::lua_fn(lua, |_, (pixels, offset, kind, red, green, blue, alpha, solid, coverage): (mlua::Buffer, usize, LuaString, f32, f32, f32, f32, Option<bool>, Option<f32>)| {
             let target = pixels.read_bytes::<4>(offset);
-            pixels.write_bytes(offset, &crate::images::combine(&kind.to_string_lossy(), [red, green, blue, alpha], target, solid.unwrap_or(false), coverage.unwrap_or(1.0)));
+            pixels.write_bytes(offset, &crate::images::combine_as(crate::images::CombineType::named(&kind.as_bytes()), [red, green, blue, alpha], target, solid.unwrap_or(false), coverage.unwrap_or(1.0)));
             Ok(())
+        })?,
+    )?;
+    // EditableImage draws (crate::images draw_colour, draw_image, draw_transformed): every pixel of the area the draw's Luau
+    // clipped (x1, y1, x2, y2 of a target `width` pixels wide) combined by an ImageCombineType's name into the target's
+    // bytes, in one call: no Luau work and nothing allocated a pixel
+    r.set(
+        "DrawColour",
+        super::lua_fn(lua, |lua, (pixels, width, kind, x1, y1, x2, y2, red, green, blue, alpha): (mlua::Buffer, usize, LuaString, f64, f64, f64, f64, f32, f32, f32, f32)| {
+            with_pixels(lua, &pixels, &pixels, |target, _| {
+                if let Some(area) = crate::images::Area::new(width, target.len(), [x1, y1, x2, y2]) {
+                    crate::images::draw_colour(target, area, crate::images::CombineType::named(&kind.as_bytes()), [red, green, blue, alpha]);
+                }
+            })
+        })?,
+    )?;
+    r.set(
+        "DrawImage",
+        super::lua_fn(lua, |lua, (pixels, width, kind, x1, y1, x2, y2, image, image_width, image_height, x0, y0): (mlua::Buffer, usize, LuaString, f64, f64, f64, f64, mlua::Buffer, usize, usize, f64, f64)| {
+            with_pixels(lua, &pixels, &image, |target, rgba| {
+                let area = crate::images::Area::new(width, target.len(), [x1, y1, x2, y2]);
+                let source = crate::images::Source::new(rgba, rgba.map_or(target.len(), <[u8]>::len), image_width, image_height);
+                if let (Some(area), Some(source)) = (area, source) {
+                    crate::images::draw_image(target, area, crate::images::CombineType::named(&kind.as_bytes()), source, [x0, y0]);
+                }
+            })
+        })?,
+    )?;
+    // (the transform's numbers: position x and y, the angle's cosine and sine, scale x and y, pivot x and y)
+    r.set(
+        "DrawImageTransformed",
+        super::lua_fn(lua, |lua, (pixels, width, kind, x1, y1, x2, y2, image, image_width, image_height, nearest, numbers): TransformedDraw| {
+            let &[px, py, cos, sin, sx, sy, pivot_x, pivot_y] = numbers.as_slice() else {
+                return Err(LuaError::runtime("DrawImageTransformed: a transform is 8 numbers"));
+            };
+            let transform = crate::images::Transform { position: [px, py], cos, sin, scale: [sx, sy], pivot: [pivot_x, pivot_y], nearest };
+            with_pixels(lua, &pixels, &image, |target, rgba| {
+                let area = crate::images::Area::new(width, target.len(), [x1, y1, x2, y2]);
+                let source = crate::images::Source::new(rgba, rgba.map_or(target.len(), <[u8]>::len), image_width, image_height);
+                if let (Some(area), Some(source)) = (area, source) {
+                    crate::images::draw_transformed(target, area, crate::images::CombineType::named(&kind.as_bytes()), source, &transform);
+                }
+            })
         })?,
     )?;
     // AssetService:CreateDataModelContentAsync (lua/services.luau): a copy of an EditableMesh as it is now (its file URI,
@@ -1687,4 +1729,28 @@ fn part_low_y(dom: &crate::dom::Dom, instance: &crate::dom::Instance, cframe_pro
     };
     let half_y = (r10.abs() * sx + r11.abs() * sy + r12.abs() * sz) / 2.0;
     y - half_y
+}
+
+/// R.DrawImageTransformed's arguments: the target's pixels, width and combine type's name, the clipped area (x1, y1, x2, y2), the
+/// image's pixels, width and height, whether it samples the nearest pixel, and the transform's numbers
+type TransformedDraw = (mlua::Buffer, usize, LuaString, f64, f64, f64, f64, mlua::Buffer, usize, usize, bool, mlua::Variadic<f64>);
+
+/// Runs `draw` over the bytes of the buffer `target` and of `source` (None when the two are one buffer: an image drawn into
+/// itself reads what the draw has written). Luau never moves a buffer and the handles keep both alive; nothing here
+/// allocates on the VM's heap while the slices are in use.
+fn with_pixels<T>(lua: &Lua, target: &mlua::Buffer, source: &mlua::Buffer, draw: impl FnOnce(&mut [u8], Option<&[u8]>) -> T) -> LuaResult<T> {
+    let mut parts = [(0usize, 0usize); 2];
+    unsafe {
+        lua.exec_raw::<()>((target.clone(), source.clone()), |state| {
+            for (index, part) in parts.iter_mut().enumerate() {
+                let mut len = 0usize;
+                let data = mlua::ffi::lua_tobuffer(state, index as std::ffi::c_int + 1, &mut len);
+                *part = (data as usize, if data.is_null() { 0 } else { len });
+            }
+        })?;
+    }
+    let [(target_data, target_len), (source_data, source_len)] = parts;
+    let target = if target_len == 0 { &mut [][..] } else { unsafe { std::slice::from_raw_parts_mut(target_data as *mut u8, target_len) } };
+    let source = (source_data != target_data).then(|| if source_len == 0 { &[][..] } else { unsafe { std::slice::from_raw_parts(source_data as *const u8, source_len) } });
+    Ok(draw(target, source))
 }

@@ -323,6 +323,38 @@ fn allocations_are_typed_and_found_by_their_stack() {
     assert_eq!(at("strings", 9, "string"), 300.0);
 }
 
+/// A transformed image draw allocates nothing a pixel: a 256x256 DrawImageTransformed (each of its pixels' bilinear sample
+/// was a closure, 65,536 functions and about 5 MB a draw) makes a few functions at most (the call's own, 9 when measured) and nothing pixel-sized.
+#[test]
+fn a_transformed_image_draw_allocates_nothing_a_pixel() {
+    let (lua, engine) = start();
+    let config = Config::new(Kinds::ALLOC, temp_dir("draw-alloc"));
+    let session = profiler::Session::begin(config.clone());
+    crate::luau_profile::install(&lua);
+    // (both images' pixels made before the draws, by a 1x1 read; each draw a function of its own, in a table so the compiler
+    // does not inline it, found by its line)
+    run(&lua, &engine, "draw", "local AssetService = game:GetService(\"AssetService\")\nlocal Source = AssetService:CreateEditableImage({ Size = Vector2.new(256, 256) })\nlocal Target = AssetService:CreateEditableImage({ Size = Vector2.new(256, 256) })\nSource:ReadPixelsBuffer(Vector2.zero, Vector2.one)\nTarget:ReadPixelsBuffer(Vector2.zero, Vector2.one)\nlocal Draws = {}\nfunction Draws.bilinear()\n\tTarget:DrawImageTransformed(Vector2.new(128, 128), Vector2.new(1.5, 1.5), 30, Source)\nend\nfunction Draws.nearest()\n\tTarget:DrawImageTransformed(Vector2.new(128, 128), Vector2.one, 0, Source, { SamplingMode = Enum.ResamplerMode.Pixelated })\nend\nfunction Draws.image()\n\tTarget:DrawImage(Vector2.zero, Source, Enum.ImageCombineType.AlphaBlend)\nend\nDraws.bilinear()\nDraws.nearest()\nDraws.image()\n");
+    profiler::collect(&lua);
+    session.finish(profiler::Run { command: "test".into(), status: "ok".into(), ..Default::default() }).unwrap();
+    let json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(config.out.join("profile.json")).unwrap()).unwrap();
+    let _ = std::fs::remove_dir_all(&config.out);
+    let stacks = json["alloc"]["by_stack"].as_array().unwrap();
+    let functions = json["functions"].as_array().unwrap();
+    let id_of = |name: &str| functions.iter().find(|f| f["name"] == name).and_then(|f| f["id"].as_i64()).unwrap_or_else(|| panic!("{name}"));
+    // (count, bytes) allocated under `name`'s line, of one type or all
+    let under = |name: &str, line: i64, ty: Option<&str>| -> (f64, f64) {
+        stacks
+            .iter()
+            .filter(|row| ty.is_none_or(|ty| row["type"] == ty) && row["frames"].as_array().unwrap().iter().any(|frame| frame[0].as_i64() == Some(id_of(name)) && frame[1].as_i64() == Some(line)))
+            .fold((0.0, 0.0), |(count, bytes), row| (count + row["count"].as_f64().unwrap(), bytes + row["bytes"].as_f64().unwrap_or(0.0)))
+    };
+    for (name, line) in [("bilinear", 8), ("nearest", 11), ("image", 14)] {
+        let (functions, _) = under(name, line, Some("function"));
+        let (count, bytes) = under(name, line, None);
+        assert!(functions <= 32.0 && count <= 128.0 && bytes <= 16384.0, "{name}: {functions} functions, {count} allocations, {bytes} bytes\n{stacks:?}");
+    }
+}
+
 thread_local! {
     /// What this thread's allocation callback was last told by lua_allocblock: the block's address and the kind
     static LAST_ALLOCATION: std::cell::Cell<(usize, i32)> = const { std::cell::Cell::new((0, -1)) };

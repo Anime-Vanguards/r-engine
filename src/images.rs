@@ -90,37 +90,42 @@ pub fn decode(bytes: &[u8]) -> Result<Pixels, String> {
 /// bytes: each colour channel the target's plus or minus the source's times its alpha over 255 (truncated), the alpha the
 /// target's plus or minus the source's, clamped. Multiply: every channel `s * d / 255` rounded up. Overwrite: the source.
 pub fn combine(kind: &str, source: [f32; 4], target: [u8; 4], solid: bool, coverage: f32) -> [u8; 4] {
+    combine_as(CombineType::named(kind.as_bytes()), source, target, solid, coverage)
+}
+
+/// `combine` by an ImageCombineType already named
+pub fn combine_as(kind: CombineType, source: [f32; 4], target: [u8; 4], solid: bool, coverage: f32) -> [u8; 4] {
     let byte = |x: f32| (x * 255.0).clamp(0.0, 255.0) as u8;
     let unit = |b: u8| f32::from(b) / 255.0;
     // (a shape's edge pixel, covered in part: Overwrite mixes the pixel toward the source by the share, the others take the
     // source's alpha times it; measured in a 0.747 client on circles)
     if coverage < 1.0 {
-        if kind == "Overwrite" {
+        if kind == CombineType::Overwrite {
             return [0, 1, 2, 3].map(|i| byte(unit(target[i]) + (source[i] - unit(target[i])) * coverage));
         }
-        return combine(kind, [source[0], source[1], source[2], source[3] * coverage], target, solid, 1.0);
+        return combine_as(kind, [source[0], source[1], source[2], source[3] * coverage], target, solid, 1.0);
     }
     let d = target.map(unit);
     let (sa, da) = (source[3], d[3]);
     // (the byte modes read the source back as the bytes it was made from)
     let source_bytes = || source.map(|x| (x * 255.0).round().clamp(0.0, 255.0) as u8);
     match kind {
-        "Overwrite" => source_bytes(),
-        "AlphaBlend" => {
+        CombineType::Overwrite => source_bytes(),
+        CombineType::AlphaBlend => {
             let inverse = 1.0 - sa;
             [0, 1, 2, 3].map(|i| byte(d[i].mul_add(inverse, source[i] * sa)))
         }
-        "Add" | "Subtract" => {
+        CombineType::Add | CombineType::Subtract => {
             let s = source_bytes();
-            let sign = if kind == "Add" { 1 } else { -1 };
+            let sign = if kind == CombineType::Add { 1 } else { -1 };
             let colour = |i: usize| (i32::from(target[i]) + sign * (i32::from(s[i]) * i32::from(s[3]) / 255)).clamp(0, 255) as u8;
             [colour(0), colour(1), colour(2), (i32::from(target[3]) + sign * i32::from(s[3])).clamp(0, 255) as u8]
         }
-        "Multiply" => {
+        CombineType::Multiply => {
             let s = source_bytes();
             [0, 1, 2, 3].map(|i| ((u32::from(s[i]) * u32::from(target[i]) + 254) / 255) as u8)
         }
-        _ => {
+        CombineType::BlendSourceOver => {
             let inverse = 1.0 - sa;
             let alpha = da.mul_add(inverse, sa);
             if alpha <= 0.0 {
@@ -129,6 +134,159 @@ pub fn combine(kind: &str, source: [f32; 4], target: [u8; 4], solid: bool, cover
             }
             let colour = |i: usize| byte((d[i] * da).mul_add(inverse, source[i] * sa) / alpha);
             [colour(0), colour(1), colour(2), byte(alpha)]
+        }
+    }
+}
+
+/// An ImageCombineType as an EditableImage draw combines by it (`combine_as`): a name it does not know combines as
+/// BlendSourceOver, the default.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CombineType {
+    BlendSourceOver,
+    AlphaBlend,
+    Overwrite,
+    Add,
+    Subtract,
+    Multiply,
+}
+
+impl CombineType {
+    pub fn named(name: &[u8]) -> CombineType {
+        match name {
+            b"AlphaBlend" => CombineType::AlphaBlend,
+            b"Overwrite" => CombineType::Overwrite,
+            b"Add" => CombineType::Add,
+            b"Subtract" => CombineType::Subtract,
+            b"Multiply" => CombineType::Multiply,
+            _ => CombineType::BlendSourceOver,
+        }
+    }
+}
+
+/// The pixels an EditableImage draw covers, clipped to its target by the draw's Luau: columns `x1..x2` and rows `y1..y2` of
+/// a target `width` pixels wide.
+#[derive(Clone, Copy, Debug)]
+pub struct Area {
+    width: usize,
+    x1: usize,
+    y1: usize,
+    x2: usize,
+    y2: usize,
+}
+
+impl Area {
+    /// The area of a target `width` pixels wide whose bytes are `len` long, from the clip's numbers; None, nothing to draw,
+    /// unless they are whole, in order and inside the target (a clip of a box with an infinite or NaN side: the Luau loop
+    /// over its bounds drew no pixel)
+    pub fn new(width: usize, len: usize, [x1, y1, x2, y2]: [f64; 4]) -> Option<Area> {
+        let whole = |value: f64| (value.is_finite() && value >= 0.0 && value.fract() == 0.0 && value <= u32::MAX as f64).then_some(value as usize);
+        let area = Area { width, x1: whole(x1)?, y1: whole(y1)?, x2: whole(x2)?, y2: whole(y2)? };
+        (area.x1 < area.x2 && area.y1 < area.y2 && area.x2 <= width && area.y2.checked_mul(width)?.checked_mul(4)? <= len).then_some(area)
+    }
+
+    fn offset(&self, x: usize, y: usize) -> usize {
+        (y * self.width + x) * 4
+    }
+}
+
+/// The image a draw reads: its bytes (None: the target's own, an image drawn into itself, read as the draw writes it), its
+/// size.
+#[derive(Clone, Copy, Debug)]
+pub struct Source<'a> {
+    rgba: Option<&'a [u8]>,
+    width: usize,
+    height: usize,
+}
+
+impl<'a> Source<'a> {
+    /// None, nothing to draw, when the image is empty or its bytes are short of its size
+    pub fn new(rgba: Option<&'a [u8]>, len: usize, width: usize, height: usize) -> Option<Source<'a>> {
+        (width > 0 && height > 0 && width.checked_mul(height)?.checked_mul(4)? <= len).then_some(Source { rgba, width, height })
+    }
+
+    /// The pixel at x, y (inside the image), as the Luau read it: each byte over 255, in double precision
+    fn texel(&self, target: &[u8], x: usize, y: usize) -> [f64; 4] {
+        let rgba = self.rgba.unwrap_or(target);
+        let offset = (y * self.width + x) * 4;
+        [0, 1, 2, 3].map(|i| f64::from(rgba[offset + i]) / 255.0)
+    }
+}
+
+/// One pixel of a draw combined into the target (its channels in 0-1, single precision as `combine_as` takes them)
+fn put(target: &mut [u8], offset: usize, kind: CombineType, colour: [f64; 4], solid: bool) {
+    let pixel = &mut target[offset..offset + 4];
+    let combined = combine_as(kind, colour.map(|channel| channel as f32), [pixel[0], pixel[1], pixel[2], pixel[3]], solid, 1.0);
+    pixel.copy_from_slice(&combined);
+}
+
+/// DrawRectangle: every pixel of the area combined with one colour (a shape's: `solid`)
+pub fn draw_colour(target: &mut [u8], area: Area, kind: CombineType, colour: [f32; 4]) {
+    for y in area.y1..area.y2 {
+        for x in area.x1..area.x2 {
+            let pixel = &mut target[area.offset(x, y)..area.offset(x, y) + 4];
+            pixel.copy_from_slice(&combine_as(kind, colour, [pixel[0], pixel[1], pixel[2], pixel[3]], true, 1.0));
+        }
+    }
+}
+
+/// DrawImage: the image with its top left corner at `origin` (whole pixels), each of its pixels in the area combined into
+/// the target's, row by row
+pub fn draw_image(target: &mut [u8], area: Area, kind: CombineType, source: Source, origin: [f64; 2]) {
+    for y in area.y1..area.y2 {
+        for x in area.x1..area.x2 {
+            let (u, v) = (x as f64 - origin[0], y as f64 - origin[1]);
+            // (inside the image by the clip; a pixel outside it is left)
+            if !(u >= 0.0 && v >= 0.0 && u < source.width as f64 && v < source.height as f64) {
+                continue;
+            }
+            let colour = source.texel(target, u as usize, v as usize);
+            put(target, area.offset(x, y), kind, colour, false);
+        }
+    }
+}
+
+/// How DrawImageTransformed maps a target pixel back into its image: the image's `pivot` placed at `position`, turned by the
+/// angle whose cosine and sine these are, scaled by `scale`; `nearest`: SamplingMode Pixelated, else bilinear
+#[derive(Clone, Copy, Debug)]
+pub struct Transform {
+    pub position: [f64; 2],
+    pub cos: f64,
+    pub sin: f64,
+    pub scale: [f64; 2],
+    pub pivot: [f64; 2],
+    pub nearest: bool,
+}
+
+/// DrawImageTransformed: each pixel of the area whose centre maps back inside the image combined with its sample there,
+/// row by row. The arithmetic is the Luau's that drew it pixel by pixel before, operation for operation in double precision
+/// (the sample a byte, rounded, before it is combined: measured), so the bytes are that loop's.
+pub fn draw_transformed(target: &mut [u8], area: Area, kind: CombineType, source: Source, t: &Transform) {
+    let (width, height) = (source.width as f64, source.height as f64);
+    // (math.clamp to the image, of a whole number)
+    let column = |u: f64| u.clamp(0.0, width - 1.0) as usize;
+    let row = |v: f64| v.clamp(0.0, height - 1.0) as usize;
+    for y in area.y1..area.y2 {
+        for x in area.x1..area.x2 {
+            let (dx, dy) = (x as f64 + 0.5 - t.position[0], y as f64 + 0.5 - t.position[1]);
+            let u = (dx * t.cos + dy * t.sin) / t.scale[0] + t.pivot[0];
+            let v = (-dx * t.sin + dy * t.cos) / t.scale[1] + t.pivot[1];
+            // (NaN only from an infinite scale, which the Luau read past the image with and raised on: left)
+            if u < 0.0 || v < 0.0 || u >= width || v >= height || u.is_nan() || v.is_nan() {
+                continue;
+            }
+            let colour = if t.nearest {
+                source.texel(target, column(u.floor()), row(v.floor()))
+            } else {
+                let (fu, fv) = (u - 0.5, v - 0.5);
+                let (iu, iv) = (fu.floor(), fv.floor());
+                let (tu, tv) = (fu - iu, fv - iv);
+                let p = source.texel(target, column(iu), row(iv));
+                let q = source.texel(target, column(iu + 1.0), row(iv));
+                let r = source.texel(target, column(iu), row(iv + 1.0));
+                let s = source.texel(target, column(iu + 1.0), row(iv + 1.0));
+                [0, 1, 2, 3].map(|i| (((p[i] * (1.0 - tu) + q[i] * tu) * (1.0 - tv) + (r[i] * (1.0 - tu) + s[i] * tu) * tv) * 255.0 + 0.5).floor() / 255.0)
+            };
+            put(target, area.offset(x, y), kind, colour, false);
         }
     }
 }
@@ -210,6 +368,26 @@ mod tests {
         // a solid draw keeps its own colour where the alpha comes out 0, and an edge pixel's share mixes Overwrite
         assert_eq!(combine("BlendSourceOver", unit([204, 51, 25, 0]), [10, 100, 230, 0], true, 1.0), [204, 51, 25, 0]);
         assert_eq!(combine("BlendSourceOver", [1.0, 1.0, 1.0, 1.0], [0, 0, 0, 0], true, 0.625), [255, 255, 255, 159]);
+    }
+
+    /// A draw's area and image are refused, nothing drawn, unless they lie inside the bytes they name: a clip of a box with a
+    /// NaN or infinite side (the Luau loop over it drew nothing), out of order, past the target, or an image short of its size.
+    #[test]
+    fn a_draw_outside_its_pixels_draws_nothing() {
+        assert!(Area::new(4, 64, [0.0, 0.0, 4.0, 4.0]).is_some());
+        for bad in [[f64::NAN, 0.0, 4.0, 4.0], [0.0, 0.0, f64::INFINITY, 4.0], [2.0, 0.0, 2.0, 4.0], [0.0, 0.0, 5.0, 1.0], [0.0, 0.0, 4.0, 5.0], [0.5, 0.0, 4.0, 4.0], [-1.0, 0.0, 4.0, 4.0]] {
+            assert!(Area::new(4, 64, bad).is_none(), "{bad:?}");
+        }
+        assert!(Source::new(None, 64, 4, 4).is_some());
+        assert!(Source::new(None, 60, 4, 4).is_none() && Source::new(None, 64, 0, 4).is_none());
+        // an image drawn into itself reads what the draw has written: a 2x1 image moved right by one, its first pixel twice
+        let mut pixels = [10, 20, 30, 255, 40, 50, 60, 255];
+        let area = Area::new(2, 8, [0.0, 0.0, 2.0, 1.0]).unwrap();
+        draw_image(&mut pixels, area, CombineType::Overwrite, Source::new(None, 8, 2, 1).unwrap(), [0.0, 0.0]);
+        assert_eq!(pixels, [10, 20, 30, 255, 40, 50, 60, 255]);
+        let area = Area::new(2, 8, [1.0, 0.0, 2.0, 1.0]).unwrap();
+        draw_image(&mut pixels, area, CombineType::Overwrite, Source::new(None, 8, 2, 1).unwrap(), [1.0, 0.0]);
+        assert_eq!(pixels, [10, 20, 30, 255, 10, 20, 30, 255]);
     }
 
     #[test]

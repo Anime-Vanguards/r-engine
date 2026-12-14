@@ -15349,6 +15349,145 @@ fn editable_image_refuses_the_blends_studio_does_not_play_yet() {
     );
 }
 
+/// The draws that copy pixels (DrawImageTransformed, DrawImage, DrawRectangle) give the bytes the Luau loop that drew them
+/// pixel by pixel gave, for every option they take: each combine type (and a name where an item is wanted), both sampling
+/// modes, a pivot or none, turned, scaled, flipped (a negative scale), partly and wholly off the image, and an image drawn into
+/// itself. Each group's digest folds the target's bytes after every draw of it; the digests are that loop's, kept from the
+/// commit before the draws moved to Rust (images.rs draw_transformed).
+#[test]
+fn editable_image_draws_keep_their_pixels() {
+    let (lua, engine) = start();
+    let output = run(
+        &lua,
+        &engine,
+        r#"
+        local AssetService = game:GetService("AssetService")
+        local function Pattern(Width, Height, Seed)
+            local Pixels = buffer.create(Width * Height * 4)
+            for Index = 0, Width * Height * 4 - 1 do
+                buffer.writeu8(Pixels, Index, (Index * Seed + (Index // 4) * 37 + (Index // 7) * 11) % 256)
+            end
+            -- (some pixels wholly clear, some wholly solid)
+            for Index = 3, Width * Height * 4 - 1, 20 do
+                buffer.writeu8(Pixels, Index, 0)
+            end
+            for Index = 11, Width * Height * 4 - 1, 28 do
+                buffer.writeu8(Pixels, Index, 255)
+            end
+            return Pixels
+        end
+        local function Image(Width, Height, Pixels)
+            local Made = AssetService:CreateEditableImage({ Size = Vector2.new(Width, Height) })
+            Made:WritePixelsBuffer(Vector2.zero, Vector2.new(Width, Height), Pixels)
+            return Made
+        end
+        local Background = Pattern(20, 16, 13)
+        local Target = Image(20, 16, Background)
+        local Source = Image(9, 6, Pattern(9, 6, 29))
+        local Digests = {}
+        local function Fold(Group)
+            local Pixels = Target:ReadPixelsBuffer(Vector2.zero, Target.Size)
+            local Hash = Digests[Group] or 0
+            for Offset = 0, buffer.len(Pixels) - 4, 4 do
+                Hash = (Hash * 1000003 + buffer.readu32(Pixels, Offset)) % 4294967291
+            end
+            Digests[Group] = Hash
+            Target:WritePixelsBuffer(Vector2.zero, Target.Size, Background)
+        end
+        local Combines = { "default", "name", "AlphaBlend", "BlendSourceOver", "Overwrite", "Add", "Subtract", "Multiply" }
+        local function CombineOf(Name)
+            if Name == "default" then return nil elseif Name == "name" then return "Overwrite" end
+            return Enum.ImageCombineType[Name]
+        end
+        local Samplings = { false, Enum.ResamplerMode.Default, Enum.ResamplerMode.Pixelated }
+        local Pivots = { false, Vector2.zero, Vector2.new(7.25, -1.5) }
+        local Rotations = { 0, 30, 90, -135.5 }
+        local Scales = { Vector2.new(1, 1), Vector2.new(2.5, 0.75), Vector2.new(-1, 1), Vector2.new(1, -1.5), Vector2.new(-0.6, -0.6), Vector2.new(0.3, 3) }
+        local Positions = { Vector2.new(8, 8), Vector2.new(-3, 2.5), Vector2.new(19.7, 14.2) }
+        for _, Name in Combines do
+            for _, Sampling in Samplings do
+                for _, Pivot in Pivots do
+                    for _, Rotation in Rotations do
+                        for _, Scale in Scales do
+                            for _, Position in Positions do
+                                Target:DrawImageTransformed(Position, Scale, Rotation, Source, {
+                                    CombineType = CombineOf(Name),
+                                    SamplingMode = Sampling or nil,
+                                    PivotPoint = Pivot or nil,
+                                })
+                                Fold(`transformed {Name}`)
+                            end
+                        end
+                    end
+                end
+            end
+            -- into itself, wholly off the image, and at no scale
+            Target:DrawImageTransformed(Vector2.new(6.5, 9), Vector2.new(-1.25, 0.8), 17, Target, { CombineType = CombineOf(Name) })
+            Fold(`transformed {Name} itself`)
+            Target:DrawImageTransformed(Vector2.new(4, 3), Vector2.new(0.5, 2), 200, Target, { CombineType = CombineOf(Name), SamplingMode = Enum.ResamplerMode.Pixelated })
+            Fold(`transformed {Name} itself`)
+            Target:DrawImageTransformed(Vector2.new(-40, 3), Vector2.one, 10, Source, { CombineType = CombineOf(Name) })
+            Target:DrawImageTransformed(Vector2.new(5, 5), Vector2.new(0, 2), 10, Source, { CombineType = CombineOf(Name) })
+            Fold(`transformed {Name} itself`)
+            if Name ~= "default" then
+                for _, Position in { Vector2.zero, Vector2.new(-4, -2), Vector2.new(14.7, 12.2), Vector2.new(3.5, 5.9), Vector2.new(-20, 0) } do
+                    Target:DrawImage(Position, Source, CombineOf(Name))
+                    Fold(`image {Name}`)
+                    Target:DrawRectangle(Position, Vector2.new(9.6, 4.2), Color3.new(0.9, 0.35, 0.1), 0.4, CombineOf(Name))
+                    Fold(`rectangle {Name}`)
+                    Target:DrawRectangle(Position, Vector2.new(30, 30), Color3.new(0.2, 0.7, 1), 1.25, CombineOf(Name))
+                    Fold(`rectangle {Name}`)
+                end
+                Target:DrawImage(Vector2.new(3, 2), Target, CombineOf(Name))
+                Fold(`image {Name}`)
+                Target:DrawImage(Vector2.new(-5, -3), Target, CombineOf(Name))
+                Fold(`image {Name}`)
+            end
+        end
+        local Groups = {}
+        for Group in Digests do table.insert(Groups, Group) end
+        table.sort(Groups)
+        for _, Group in Groups do print(`{Group}={Digests[Group]}`) end
+        "#,
+    );
+    let got: Vec<&str> = output.iter().filter_map(|line| line.strip_prefix("print: ")).collect();
+    // (a name where an item is wanted draws as the default: BlendSourceOver for DrawImage and DrawRectangle, AlphaBlend for
+    // DrawImageTransformed)
+    let want: &[&str] = &[
+        "image Add=2269660828",
+        "image AlphaBlend=468396153",
+        "image BlendSourceOver=3617544449",
+        "image Multiply=3236024349",
+        "image Overwrite=1135678816",
+        "image Subtract=1736961973",
+        "image name=3617544449",
+        "rectangle Add=2839443309",
+        "rectangle AlphaBlend=1035032287",
+        "rectangle BlendSourceOver=2706517492",
+        "rectangle Multiply=1793615859",
+        "rectangle Overwrite=3677603437",
+        "rectangle Subtract=2168553562",
+        "rectangle name=2706517492",
+        "transformed Add=2322750026",
+        "transformed Add itself=3296789610",
+        "transformed AlphaBlend=74721276",
+        "transformed AlphaBlend itself=2509181715",
+        "transformed BlendSourceOver=2570190486",
+        "transformed BlendSourceOver itself=3401244472",
+        "transformed Multiply=3256059564",
+        "transformed Multiply itself=304041207",
+        "transformed Overwrite=1589967747",
+        "transformed Overwrite itself=2000901318",
+        "transformed Subtract=3296888576",
+        "transformed Subtract itself=1114034376",
+        "transformed default=74721276",
+        "transformed default itself=2509181715",
+        "transformed name=74721276",
+        "transformed name itself=2509181715",
+    ];
+    assert_eq!(got, want, "{output:?}");
+}
+
 /// The streaming and player settings Studio 0.747's ReflectionService lists no more are still stored (a place file's
 /// values, the engine's own reads), and a game script may neither read nor write them (a playing client, Studio 0.746:
 /// tools/parity/probes/api_747.luau).
