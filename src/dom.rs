@@ -137,8 +137,9 @@ pub struct Instance {
     pub children: Children,
     /// Its place in its parent's [`Children`]
     place: u32,
-    /// Explicitly stored properties, sorted by name; `Value::Nil` is a stored nil
-    pub props: Props,
+    /// Explicitly stored properties, sorted by name; `Value::Nil` is a stored nil. Read with [`Instance::props`]; every write
+    /// goes through [`Instance::props_mut`] or [`Instance::set_props`], which count it in [`Instance::props_written`]
+    props: Props,
     pub flags: u16,
     /// Where it sits in the place's Studio hierarchy snapshot ([`Instance::studio_node`]), in four bytes
     studio: u32,
@@ -146,6 +147,13 @@ pub struct Instance {
     pub version: u32,
     /// Bumped when the child list changes
     pub child_version: u32,
+    /// Bumped on every write of the stored properties ([`Instance::props_mut`], [`Instance::set_props`]), a change to scripts
+    /// or not (the class default stored where nothing was, an equal value in place of the held one, an engine step's
+    /// write): what a cache of the stored properties keys on. [`Instance::version`] is what scripts see change (the work
+    /// clock prices a write by it), and stays as it was. Sixteen bits, in the two the instance's layout leaves free (it stays
+    /// 112 bytes): a cache keys on it together with `version`, so it holds unless 65,536 writes that changed nothing for
+    /// scripts came between two of its reads.
+    props_written: u16,
     /// What few instances have ([`Cold`]: attributes, tags, a script's source, signals, callbacks, what a model file
     /// held that the engine does not model), in a block of its own once an instance has any of it
     cold: Option<Box<Cold>>,
@@ -182,6 +190,34 @@ const STUDIO_UNKNOWN: u32 = u32::MAX;
 const STUDIO_NONE: u32 = u32::MAX - 1;
 
 impl Instance {
+    /// The stored properties ([`Instance::props_mut`] to write them)
+    #[inline]
+    pub fn props(&self) -> &Props {
+        &self.props
+    }
+
+    /// The stored properties, to write: counted in [`Instance::props_written`] (the only way to write them besides
+    /// [`Instance::set_props`])
+    #[inline]
+    pub fn props_mut(&mut self) -> &mut Props {
+        self.props_written = self.props_written.wrapping_add(1);
+        &mut self.props
+    }
+
+    /// Replaces the stored properties, counted in [`Instance::props_written`]
+    #[inline]
+    pub fn set_props(&mut self, props: Props) {
+        self.props_written = self.props_written.wrapping_add(1);
+        self.props = props;
+    }
+
+    /// How many times the stored properties were written ([`Instance::props_mut`], [`Instance::set_props`]): the same count,
+    /// the same stored properties
+    #[inline]
+    pub fn props_written(&self) -> u16 {
+        self.props_written
+    }
+
     /// Its rarely held parts, to read: an instance without any reads empty ones.
     #[inline]
     pub fn cold(&self) -> &Cold {
@@ -496,7 +532,7 @@ impl Instance {
         if value.references_instance() {
             self.flags |= flags::HOLDS_REFS;
         }
-        let props = self.props.own_mut();
+        let props = self.props_mut().own_mut();
         match props.binary_search_by_key(&name, |(n, _)| *n) {
             Ok(index) => Some(std::mem::replace(&mut props[index].1, value)),
             Err(index) => {
@@ -508,7 +544,7 @@ impl Instance {
 
     pub fn unstore(&mut self, name: NameId) -> Option<Value> {
         self.props.get(name)?;
-        let props = self.props.own_mut();
+        let props = self.props_mut().own_mut();
         match props.binary_search_by_key(&name, |(n, _)| *n) {
             Ok(index) => Some(props.remove(index).1),
             Err(_) => None,
@@ -1631,6 +1667,7 @@ impl Dom {
             studio: STUDIO_UNKNOWN,
             version: 0,
             child_version: 0,
+            props_written: 0,
             cold: None,
         };
         if let Some(index) = self.free_slots.pop() {
@@ -2907,6 +2944,7 @@ impl Dom {
         if value.references_instance() {
             instance.flags |= flags::HOLDS_REFS;
         }
+        // (written below only where a value is stored: an equal held value written again stores nothing)
         let props = instance.props.own_mut();
         match props.binary_search_by_key(&name, |(n, _)| *n) {
             Ok(index) => {
@@ -2922,10 +2960,13 @@ impl Dom {
                 // each way; tools/parity/probes/cframe_stores.luau `equal`. Another equal value is stored, as a cache may know its
                 // own by pointer: services/localization.rs)
                 if !same {
-                    return (true, std::mem::replace(stored, value));
+                    let old = std::mem::replace(stored, value);
+                    instance.props_written = instance.props_written.wrapping_add(1);
+                    return (true, old);
                 }
                 if !keeps_held(&value) {
                     *stored = value;
+                    instance.props_written = instance.props_written.wrapping_add(1);
                 }
                 (false, Value::Nil)
             }
@@ -2941,6 +2982,7 @@ impl Dom {
                     _ => value,
                 };
                 props.insert(index, (name, value));
+                instance.props_written = instance.props_written.wrapping_add(1);
                 (!same, old)
             }
         }
@@ -3093,6 +3135,7 @@ impl Dom {
             self.motion_changed(id, changed_mask, [cframe_name, vel_name, al, aa, rv]);
             return (changed_mask, velocity);
         }
+        // (counted in props_written by motion_changed when something changed)
         let props = instance.props.own_mut();
 
         // 1. CFrame update (in-place when Rc::strong_count == 1, 3-add translation fast path when !centre)
@@ -3297,6 +3340,7 @@ impl Dom {
             let class = instance.class;
             let changes = changed_mask.count_ones();
             instance.version = instance.version.wrapping_add(changes);
+            instance.props_written = instance.props_written.wrapping_add(1);
             let indexed = instance.flags & flags::INDEXED != 0;
             self.write_version = self.write_version.wrapping_add(u64::from(changes));
             if !self.rig_watch.is_empty() {
@@ -3318,6 +3362,41 @@ impl Dom {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every write of an instance's stored properties moves [`Instance::props_written`], also one that is no change to
+    /// scripts (the class default stored where nothing was: an Animator's first identity Transform; an equal string in place
+    /// of the held one), and a write that stores nothing (an equal held value) leaves it: a cache of the stored properties
+    /// keyed on it (r-interface's viewport snapshots) holds exactly while they are the same. [`Instance::version`] keeps
+    /// its meaning: it does not move for the writes that are no change.
+    #[test]
+    fn every_write_of_the_stored_properties_is_counted() {
+        let reflection = Reflection::shared().unwrap();
+        let part_class = reflection.class_id("Part").unwrap();
+        let mut dom = Dom::default();
+        let part = dom.create(&reflection, part_class);
+        let (transparency, name) = (reflection.name_id("Transparency").unwrap(), K::Name as NameId);
+        let default = dom.defaults.get(part_class, transparency).cloned().expect("a part's default Transparency");
+        let stored = |dom: &Dom| dom.at(part).props().iter().map(|(name, value)| (name, format!("{value:?}"))).collect::<Vec<_>>();
+        // (writes, whether the stored properties change, whether scripts see a change)
+        let check = |dom: &mut Dom, what: &str, write: &dyn Fn(&mut Dom), stores: bool| {
+            let (written, version, before) = (dom.at(part).props_written(), dom.at(part).version, stored(dom));
+            write(dom);
+            let after = stored(dom);
+            assert_eq!(after != before || stores, dom.at(part).props_written() != written, "{what}: counted as written");
+            if !stores {
+                assert_eq!(dom.at(part).version, version, "{what}: no change to scripts");
+            }
+        };
+        check(&mut dom, "the default where nothing was stored", &|dom| assert!(!dom.exchange(part, transparency, default.clone()).0), true);
+        assert!(dom.at(part).stored(transparency).is_some());
+        check(&mut dom, "an equal held value again", &|dom| assert!(!dom.exchange(part, transparency, default.clone()).0), false);
+        check(&mut dom, "a new name", &|dom| assert!(dom.exchange(part, name, Value::String(Str::new(b"Kept"))).0), true);
+        check(&mut dom, "an equal string in place of the held one", &|dom| assert!(!dom.exchange(part, name, Value::String(Str::new(b"Kept"))).0), true);
+        check(&mut dom, "a new value", &|dom| assert!(dom.exchange(part, transparency, Value::Number(0.5)).0), true);
+        check(&mut dom, "Instance::store", &|dom| { dom.at_mut(part).store(transparency, Value::Number(0.25)); }, true);
+        check(&mut dom, "Instance::unstore", &|dom| { dom.at_mut(part).unstore(transparency); }, true);
+        check(&mut dom, "Instance::set_props", &|dom| dom.at_mut(part).set_props(Props::default()), true);
+    }
 
     /// A subtree's shape mark: an instance's is never earlier than a descendant's, also when a subtree marked while it was
     /// detached is attached under instances marked before (its marks say nothing of its new ancestors); an epoch moved on leaves

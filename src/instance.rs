@@ -1657,7 +1657,7 @@ pub fn clone_instance_mapped(state: &mut State, reflection: &Reflection, root: I
                 let remapped: Vec<(usize, InstanceId)> = state
                     .dom
                     .at(copy)
-                    .props
+                    .props()
                     .iter()
                     .enumerate()
                     .filter_map(|(index, (_, value))| copies.get(&value.as_instance()?).map(|c| (index, *c)))
@@ -1665,7 +1665,7 @@ pub fn clone_instance_mapped(state: &mut State, reflection: &Reflection, root: I
                 if remapped.is_empty() {
                     continue;
                 }
-                let props = state.dom.at_mut(copy).props.own_mut();
+                let props = state.dom.at_mut(copy).props_mut().own_mut();
                 for (index, target) in remapped {
                     props[index].1 = Value::Instance(target);
                 }
@@ -1766,7 +1766,7 @@ fn copy_one(
     if !archivable(state, original) || reflection.class(class).uncopied {
         return None;
     }
-    let mut props = source.props.copied_without(K::Parent as NameId);
+    let mut props = source.props().copied_without(K::Parent as NameId);
     // (what a place does not save of it: a Humanoid's, world/humanoid.rs)
     let unsaved = crate::world::humanoid::unsaved(state, class);
     if unsaved.iter().any(|&name| props.get(name).is_some()) {
@@ -1794,7 +1794,7 @@ fn copy_one(
     let copy = create(state, reflection, class);
     {
         let target = state.dom.at_mut(copy);
-        target.props = props;
+        target.set_props(props);
         target.flags |= copied_flags;
         target.set_studio_node(studio_node);
         if let Some((attributes, tags, script, callbacks, unmodeled)) = cold_data {
@@ -1859,7 +1859,7 @@ impl KeptTree {
             nodes.push(KeptNode {
                 class: source.class,
                 name: source.name.clone(),
-                props: source.props.copied_without(K::Parent as NameId),
+                props: source.props().copied_without(K::Parent as NameId),
                 children: Vec::new(),
                 parent,
                 attributes: source.cold().attributes.copied(),
@@ -1886,7 +1886,7 @@ impl KeptTree {
             let bare = bare && made.is_empty();
             {
                 let target = state.dom.at_mut(copy);
-                target.props = node.props.copied_without(if bare { K::Name as NameId } else { K::Parent as NameId });
+                target.set_props(node.props.copied_without(if bare { K::Name as NameId } else { K::Parent as NameId }));
                 if !bare {
                     target.set_attributes(node.attributes.copied());
                     target.set_tags(node.tags.clone());

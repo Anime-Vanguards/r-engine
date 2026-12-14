@@ -2085,7 +2085,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     if engine.options.physics && let Some(union) = reflection.class_id("PartOperation") {
         behaviors.add_getter(union, mesh_size, crate::services::getter(move |lua, engine, id| {
             let state = engine.state.borrow();
-            let value = state.dom.at(id).props.get(initial_size).or_else(|| state.dom.raw_get(id, mesh_size));
+            let value = state.dom.at(id).props().get(initial_size).or_else(|| state.dom.raw_get(id, mesh_size));
             Ok(convert::to_lua(lua, engine, value.unwrap_or(&Value::Nil))?)
         }));
     }

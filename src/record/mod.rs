@@ -5473,7 +5473,7 @@ fn unplaced_lighting(engine: &Rc<Engine>) -> bool {
     let class = instance.class;
     // (what the place's Technology became in a run of one side is no value the place gave: project.rs migrate_place_lighting)
     let migrated = if state.project.migrated_lighting == Default::default() { [None; 2] } else { ["LightingStyle", "PrioritizeLightingQuality"].map(|name| place.reflection.name_id(name)) };
-    if instance.props.iter().any(|(name, value)| !migrated.contains(&Some(name)) && !crate::dom::compute_default(&place.reflection, class, name).is_some_and(|default| default.same(value))) {
+    if instance.props().iter().any(|(name, value)| !migrated.contains(&Some(name)) && !crate::dom::compute_default(&place.reflection, class, name).is_some_and(|default| default.same(value))) {
         return false;
     }
     let (Some(terrain), Some(clouds)) = (place.reflection.class_id("Terrain"), place.reflection.class_id("Clouds")) else { return true };
@@ -5493,7 +5493,7 @@ fn joined_lighting(engine: &Rc<Engine>) -> bool {
     let instance = state.dom.at(lighting);
     !state.project.has_studio()
         || state.project.place_lighting
-        || instance.props.iter().any(|(name, value)| !crate::dom::compute_default(&server.reflection, instance.class, name).is_some_and(|default| default.same(value)))
+        || instance.props().iter().any(|(name, value)| !crate::dom::compute_default(&server.reflection, instance.class, name).is_some_and(|default| default.same(value)))
 }
 
 /// The scene's [`LIGHTING`]: Lighting's values as a place file holds them, those Studio's dump serializes (not ClockTime, a

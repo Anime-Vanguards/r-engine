@@ -1855,20 +1855,20 @@ fn fill(state: &mut State, reflection: &Reflection, plan: &ModelPlan, index: u32
     }
     let own = &plan.props[node.props.range()];
     let instance = state.dom.at_mut(id);
-    let only_name = matches!(&instance.props, Props::Own(stored) if stored.len() == 1 && stored[0].0 == K::Name as NameId);
+    let only_name = matches!(instance.props(), Props::Own(stored) if stored.len() == 1 && stored[0].0 == K::Name as NameId);
     match table {
         Some(table) if node.refs == 0 && only_name && table.names[index as usize].get().is_none() && own.iter().all(|prop| prop.name != K::Name as NameId) => {
-            if let Props::Own(stored) = std::mem::take(&mut instance.props) {
+            if let Props::Own(stored) = std::mem::take(instance.props_mut()) {
                 let _ = table.names[index as usize].set(stored.into_iter().next().map(|(_, name)| name).unwrap_or_default());
             }
             for prop in own {
                 table.value(reflection, texts, prop.value);
             }
-            instance.props = Props::Plan(table.clone(), index);
+            instance.set_props(Props::Plan(table.clone(), index));
         }
         _ => {
             // (what storing them one by one makes: the stored Name merged in)
-            let stored = std::mem::take(instance.props.own_mut());
+            let stored = std::mem::take(instance.props_mut().own_mut());
             let mut props = Vec::with_capacity(stored.len() + own.len());
             let mut stored = stored.into_iter().peekable();
             for &Prop { name, value } in own {
@@ -1887,7 +1887,7 @@ fn fill(state: &mut State, reflection: &Reflection, plan: &ModelPlan, index: u32
                 props.push((name, value));
             }
             props.extend(stored);
-            instance.props = Props::Own(props);
+            instance.set_props(Props::Own(props));
         }
     }
     if node.refs != 0 {
@@ -2217,7 +2217,7 @@ mod tests {
         let plan = Arc::new(ModelPlan::new(&engine.reflection, &dom, dom.root().children()));
         let ids = plan.instantiate_shared(&engine, None);
         let state = engine.state.borrow();
-        assert!(matches!(state.dom.at(ids[0]).props, crate::dom::Props::Plan(..)), "instantiate_shared uses Props::Plan");
+        assert!(matches!(state.dom.at(ids[0]).props(), crate::dom::Props::Plan(..)), "instantiate_shared uses Props::Plan");
         assert!(state.dom.at(ids[1]).cold().unmodeled.as_ref().and_then(|u| u.bytes("PhysicalConfigData")).is_some());
     }
 }

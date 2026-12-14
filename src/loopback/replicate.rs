@@ -545,7 +545,7 @@ pub struct Held {
 impl Held {
     fn of(state: &State, service: InstanceId) -> Held {
         let instance = state.dom.at(service);
-        let props = instance.props.iter().map(|(name, value)| (name, value.clone())).collect();
+        let props = instance.props().iter().map(|(name, value)| (name, value.clone())).collect();
         Held { service, props, attributes: attributes_of(instance) }
     }
 }
@@ -629,7 +629,7 @@ pub fn stage(engine: &Rc<Engine>) -> Option<Load> {
             let class = instance.class;
             let mut props = props;
             if let Some(name) = signal_behavior
-                && let Some(value) = instance.props.get(name)
+                && let Some(value) = instance.props().get(name)
             {
                 match props.binary_search_by_key(&name, |&(n, _)| n) {
                     Ok(at) => props[at].1 = value.clone(),
@@ -638,7 +638,7 @@ pub fn stage(engine: &Rc<Engine>) -> Option<Load> {
             }
             let before = |name: NameId| props.binary_search_by_key(&name, |&(n, _)| n).ok().map(|at| &props[at].1);
             let values: Vec<(NameId, Value)> = instance
-                .props
+                .props()
                 .iter()
                 .filter(|&(name, value)| filter.replicates(reflection, class, name) && !before(name).is_some_and(|held| held.same(value)))
                 .map(|(name, value)| (name, value.clone()))
@@ -648,7 +648,7 @@ pub fn stage(engine: &Rc<Engine>) -> Option<Load> {
             let children: Vec<InstanceId> = instance.children.iter().copied().filter(|&child| Some(child) != player && child != world.camera).collect();
             let order = rank(&reflection.class(class).name);
             let target = state.dom.at_mut(service);
-            target.props = crate::dom::Props::from(props);
+            target.set_props(crate::dom::Props::from(props));
             if differ {
                 target.set_attributes(attributes.into());
             }
@@ -1115,7 +1115,7 @@ fn copy_values(
     let script = script_source(reflection, source);
     let share = loopback_share_plan_enabled();
     let shared_props = if fresh && share
-        && let crate::dom::Props::Plan(table, node) = &source.props
+        && let crate::dom::Props::Plan(table, node) = source.props()
         && can_share_plan_props(server, reflection, filter, class, from, table, *node)
     {
         Some(crate::dom::Props::Plan(table.clone(), *node))
@@ -1125,8 +1125,8 @@ fn copy_values(
     let props = if shared_props.is_some() {
         Vec::new()
     } else {
-        let mut props: Vec<(NameId, Value)> = Vec::with_capacity(source.props.len());
-        for (name, value) in source.props.iter() {
+        let mut props: Vec<(NameId, Value)> = Vec::with_capacity(source.props().len());
+        for (name, value) in source.props().iter() {
             if !filter.replicates(reflection, class, name) {
                 continue;
             }
@@ -1169,9 +1169,9 @@ fn copy_values(
     target.set_studio_node(studio);
     target.flags |= studio_flags;
     if let Some(plan_props) = shared_props {
-        target.props = plan_props;
+        target.set_props(plan_props);
     } else if fresh {
-        target.props = crate::dom::Props::from(props);
+        target.set_props(crate::dom::Props::from(props));
     } else {
         for (name, value) in props {
             target.store(name, value);
@@ -1211,7 +1211,7 @@ fn script_source(reflection: &Reflection, instance: &crate::dom::Instance) -> Op
         "LocalScript" | "ModuleScript" => true,
         "Script" => {
             let client = reflection.enum_item("RunContext", "Client");
-            reflection.name_id("RunContext").and_then(|name| instance.props.get(name)).and_then(Value::as_enum).is_some_and(|item| Some(item) == client)
+            reflection.name_id("RunContext").and_then(|name| instance.props().get(name)).and_then(Value::as_enum).is_some_and(|item| Some(item) == client)
         }
         _ => false,
     };
@@ -2058,7 +2058,7 @@ fn reveal(server: &Engine, state: &State, reflection: &Reflection, filter: &Filt
 fn whole_state(state: &State, reflection: &Reflection, filter: &Filter, id: InstanceId, out: &mut Vec<Msg>) {
     if let Some(binding) = crate::meshes_collision::binding(state, id) { out.push(Msg::Mesh { id, binding }); }
     let class = state.dom.at(id).class;
-    for (name, value) in state.dom.at(id).props.iter() {
+    for (name, value) in state.dom.at(id).props().iter() {
         if filter.replicates(reflection, class, name)
             && let Some(value) = super::wire::portable_property(reflection, class, name, value)
         {
@@ -2204,7 +2204,7 @@ fn node_of(state: &State, reflection: &Reflection, filter: &Filter, id: Instance
     let class = instance.class;
     let share = loopback_share_plan_enabled();
     let plan_props = if share
-        && let crate::dom::Props::Plan(table, node) = &instance.props
+        && let crate::dom::Props::Plan(table, node) = instance.props()
         && can_share_plan_props(state, reflection, filter, class, id, table, *node)
     {
         Some((table.clone(), *node))
@@ -2215,8 +2215,8 @@ fn node_of(state: &State, reflection: &Reflection, filter: &Filter, id: Instance
         Vec::new()
     } else {
         // (in name order, as the instance stores them: the client's copy takes the vector as it is)
-        let mut props: Vec<(NameId, Value)> = Vec::with_capacity(instance.props.len());
-        for (name, value) in instance.props.iter() {
+        let mut props: Vec<(NameId, Value)> = Vec::with_capacity(instance.props().len());
+        for (name, value) in instance.props().iter() {
             if filter.replicates(reflection, class, name)
                 && let Some(value) = super::wire::portable_property(reflection, class, name, value)
             {
@@ -2406,7 +2406,7 @@ fn fill_copy_ref(state: &mut State, copy: InstanceId, node: &Node, (refs, attrib
         crate::dom::Props::from(props)
     };
     let target = state.dom.at_mut(copy);
-    target.props = next_props;
+    target.set_props(next_props);
     if let Some((table, idx)) = &node.plan_attributes {
         target.set_attributes(crate::dom::Attributes::Plan(table.clone(), *idx));
     } else if !node.attributes.is_empty() {
@@ -2456,7 +2456,7 @@ fn fill_copy(state: &mut State, copy: InstanceId, node: &mut Node, (refs, attrib
         }
     }
     let target = state.dom.at_mut(copy);
-    target.props = next_props;
+    target.set_props(next_props);
     if let Some((table, idx)) = plan_attrs {
         target.set_attributes(crate::dom::Attributes::Plan(table, idx));
     } else if !node.attributes.is_empty() {

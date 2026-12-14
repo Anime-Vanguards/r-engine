@@ -632,7 +632,7 @@ pub(crate) fn fidelity_name(state: &State, part: InstanceId) -> Option<&'static 
 
 pub(crate) fn created(engine: &Engine, state: &State, part: InstanceId, key: &str, mesh: &crate::meshes::Mesh, fidelity: NameId) {
     let Some(meshes) = &state.mesh_collision else { return };
-    let name = state.dom.at(part).props.get(fidelity).and_then(crate::value::Value::as_enum)
+    let name = state.dom.at(part).props().get(fidelity).and_then(crate::value::Value::as_enum)
         .map(|item| engine.reflection.enum_item_info(item).name.as_ref());
     let fidelity = match name {
         Some("Box") => Fidelity::Box,

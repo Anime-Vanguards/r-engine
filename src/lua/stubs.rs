@@ -1500,7 +1500,7 @@ fn install_rig_helpers(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> LuaR
             let id = instance_of(&target)?;
             let state = e.state.borrow();
             let instance = state.dom.at(id);
-            if instance.props.is_empty() {
+            if instance.props().is_empty() {
                 return Ok(LuaValue::Nil);
             }
             let mut named: Vec<&'static str> = Vec::new();

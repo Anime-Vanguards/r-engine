@@ -426,7 +426,7 @@ pub fn report(lua: &Lua, engine: &Rc<Engine>, filters: Vec<String>, examples: us
             if !instance.has(flags::HOLDS_REFS) {
                 continue;
             }
-            for (name, value) in instance.props.iter() {
+            for (name, value) in instance.props().iter() {
                 let mut referenced = Vec::new();
                 value.visit_instances(&mut |target| referenced.push(target));
                 for target in referenced {

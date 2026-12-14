@@ -3249,7 +3249,7 @@ fn find_garbage(engine: &Engine, api: &Api, state: &State, dead: &[u32], orphans
             continue;
         }
         let mut targets = Vec::new();
-        for (_, value) in state.dom.at(id).props.iter() {
+        for (_, value) in state.dom.at(id).props().iter() {
             value.visit_instances(&mut |target| targets.push(target));
         }
         // (an attribute holding an Instance keeps it too)
@@ -3262,7 +3262,7 @@ fn find_garbage(engine: &Engine, api: &Api, state: &State, dead: &[u32], orphans
     }
     while let Some(id) = pending.pop() {
         let mut targets = Vec::new();
-        for (_, value) in state.dom.at(id).props.iter() {
+        for (_, value) in state.dom.at(id).props().iter() {
             value.visit_instances(&mut |target| targets.push(target));
         }
         for (_, value) in state.dom.at(id).cold().attributes.iter() {

@@ -127,6 +127,9 @@ impl Dom {
             } else {
                 let changes = mask.count_ones();
                 ins.version = ins.version.wrapping_add(changes);
+                if mask != 0 {
+                    ins.props_written = ins.props_written.wrapping_add(1);
+                }
                 total += u64::from(changes);
                 if mask != 0 && ins.flags & super::flags::INDEXED != 0 && self.watch.is_some() {
                     self.note_written_inner(id, false);

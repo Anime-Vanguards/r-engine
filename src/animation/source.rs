@@ -493,7 +493,7 @@ fn digest(state: &crate::State, reflection: &crate::Reflection, root: InstanceId
         let instance = state.dom.at(id);
         text.clear();
         let _ = write!(text, "{depth}|{}|{:?}|", reflection.class(instance.class).name, instance.name);
-        for entry in instance.props.iter() {
+        for entry in instance.props().iter() {
             let _ = match entry.1.as_instance() {
                 Some(_) => write!(text, "{}=instance;", entry.0),
                 None => write!(text, "{}={:?};", entry.0, entry.1),
@@ -701,7 +701,7 @@ fn keep_copy(engine: &Engine, uri: &str, sequences: bool, copy: InstanceId) -> I
 fn bare_root(engine: &Engine, copy: InstanceId) -> InstanceId {
     let mut state = engine.state.borrow_mut();
     let target = state.dom.at_mut(copy);
-    target.props = target.props.copied_without(crate::K::Name as crate::NameId);
+    target.set_props(target.props().copied_without(crate::K::Name as crate::NameId));
     target.set_attributes(Default::default());
     target.set_tags(Default::default());
     state.dom.refresh_name(&engine.reflection, copy);

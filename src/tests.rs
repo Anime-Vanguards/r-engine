@@ -5425,10 +5425,10 @@ fn lazily_made_instances_share_their_nodes_properties_until_written() {
             let state = engine.state.borrow();
             let unit = state.dom.find_child(folder, b"Unit0").unwrap();
             let torso = state.dom.find_child(unit, b"Torso").unwrap();
-            assert!(matches!(state.dom.at(unit).props, Props::Plan(..)));
-            assert!(matches!(state.dom.at(torso).props, Props::Plan(..)));
+            assert!(matches!(state.dom.at(unit).props(), Props::Plan(..)));
+            assert!(matches!(state.dom.at(torso).props(), Props::Plan(..)));
             assert!(matches!(state.dom.at(torso).cold().attributes, super::dom::Attributes::Plan(..)), "attributes read through the import");
-            assert!(matches!(state.dom.at(state.dom.find_child(torso, b"Self").unwrap()).props, Props::Own(_)), "a node with a reference has its own");
+            assert!(matches!(state.dom.at(state.dom.find_child(torso, b"Self").unwrap()).props(), Props::Own(_)), "a node with a reference has its own");
         } else {
             plan.instantiate(&engine, Some(folder));
         }
@@ -5436,31 +5436,31 @@ fn lazily_made_instances_share_their_nodes_properties_until_written() {
         let state = engine.state.borrow();
         if lazy {
             let unit = state.dom.find_child(folder, b"Unit1").unwrap();
-            assert!(matches!(state.dom.at(state.dom.find_child(unit, b"Torso").unwrap()).props, Props::Plan(..)), "untouched by its copy's writes");
+            assert!(matches!(state.dom.at(state.dom.find_child(unit, b"Torso").unwrap()).props(), Props::Plan(..)), "untouched by its copy's writes");
             let copy = state.dom.find_child(engine.world().workspace, b"Copy").unwrap();
-            assert!(matches!(state.dom.at(copy).props, Props::Own(_)), "renamed");
+            assert!(matches!(state.dom.at(copy).props(), Props::Own(_)), "renamed");
             let copied_torso = state.dom.find_child(copy, b"Torso").unwrap();
             assert!(matches!(state.dom.at(copied_torso).cold().attributes, super::dom::Attributes::Own(_)), "an attribute set");
             assert!(matches!(state.dom.at(state.dom.find_child(unit, b"Torso").unwrap()).cold().attributes, super::dom::Attributes::Plan(..)), "untouched by its copy's");
             let grip = state.dom.find_child(state.dom.find_child(copy, b"Torso").unwrap(), b"Grip").unwrap();
-            assert!(matches!(state.dom.at(grip).props, Props::Plan(..)), "an unchanged copy shares");
+            assert!(matches!(state.dom.at(grip).props(), Props::Plan(..)), "an unchanged copy shares");
         }
         let mut listing = vec![output.join("\n")];
         for index in 0..state.dom.slot_count() as u32 {
-            if let Some(id) = state.dom.id_at_slot(index) {
-                if state.dom.is_descendant_of(id, folder) || state.dom.is_descendant_of(id, engine.world().workspace) {
-                    let instance = state.dom.at(id);
-                    let props: Vec<String> = instance
-                        .props
-                        .iter()
-                        .map(|(name, value)| match value.as_instance() {
-                            Some(target) => format!("{}={}", engine.reflection.name(name), state.dom.full_name(&engine.reflection, target)),
-                            None => format!("{}={value:?}", engine.reflection.name(name)),
-                        })
-                        .collect();
-                    let attributes: Vec<String> = instance.cold().attributes.iter().map(|(name, value)| format!("{}={value:?}", name.to_str_lossy())).collect();
-                    listing.push(format!("{} {} {} [{}] {}", state.dom.full_name(&engine.reflection, id), props.join(" "), instance.props.len(), attributes.join(" "), instance.cold().attributes.len()));
-                }
+            if let Some(id) = state.dom.id_at_slot(index)
+                && (state.dom.is_descendant_of(id, folder) || state.dom.is_descendant_of(id, engine.world().workspace))
+            {
+                let instance = state.dom.at(id);
+                let props: Vec<String> = instance
+                    .props()
+                    .iter()
+                    .map(|(name, value)| match value.as_instance() {
+                        Some(target) => format!("{}={}", engine.reflection.name(name), state.dom.full_name(&engine.reflection, target)),
+                        None => format!("{}={value:?}", engine.reflection.name(name)),
+                    })
+                    .collect();
+                let attributes: Vec<String> = instance.cold().attributes.iter().map(|(name, value)| format!("{}={value:?}", name.to_str_lossy())).collect();
+                listing.push(format!("{} {} {} [{}] {}", state.dom.full_name(&engine.reflection, id), props.join(" "), instance.props().len(), attributes.join(" "), instance.cold().attributes.len()));
             }
         }
         crate::sort::ord(&mut listing);
