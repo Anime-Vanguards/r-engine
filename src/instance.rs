@@ -731,6 +731,10 @@ fn notify_changed_events(state: &mut State, reflection: &Reflection, hooks: &Hoo
 
 /// NotifyChanged's hooks (the PropertyChanged hooks, rigid assemblies).
 fn notify_changed_hooks(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, name: NameId, old: Option<Value>) {
+    // (a text object's ContentText follows its Text with its own events: gui/rich_text.rs)
+    if name == K::Text as NameId {
+        crate::gui::rich_text::text_changed(state, reflection, id);
+    }
     hooks.run_property_changed(state, id, name);
     if name == K::Name as NameId
         && !state.sched.child_waiters_empty()

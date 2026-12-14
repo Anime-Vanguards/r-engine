@@ -325,6 +325,12 @@ fn cloud_id(named: &str) -> Option<CloudId> {
 /// case, `\` as `/`, empty and `.` parts skipped, `..` a step back, spaces at the end dropped (measured, Studio 0.747:
 /// "roboto.json", "Roboto.json ", "../families/Roboto.json", "fonts//families" and "fontsamilies" read Roboto; "RBXASSET://"
 /// and "Roboto" raise).
+/// Whether a client has the family file `named` names (read as [`family_file`] reads it): rich text's `<font face>` takes one
+/// (gui/rich_text.rs)
+pub(crate) fn has_family_file(named: &str) -> bool {
+    family_file(named).is_some()
+}
+
 fn family_file(named: &str) -> Option<(&'static str, &'static [Option<Measured>; 18])> {
     let families = &faces().families;
     if let Some((family, slots)) = families.get_key_value(named) {

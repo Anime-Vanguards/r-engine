@@ -1414,5 +1414,11 @@
 			"line": "L TextBounds = Vector2:1, 1 | set ok  | get ok Vector2:1, 1 | styled ok Vector2:24, 12 | own ok Vector2:24, 12",
 			"why": "a server's TextBounds stay those of a text a StyleRule gave the label earlier (\"hello\", 24 x 12) after the rule's Text was removed and the label shows \"Label\" again (27 x 12, a client's reading); r-engine measures the label's current text"
 		}
+	],
+	"content_text": [
+		{
+			"line": "focused true ",
+			"why": "TextBox:IsFocused() after CaptureFocus: a client (and its server) reads true, r-engine's core false (focus is an input layer's: r-interface's TextBox input); the ContentText the line checks matches"
+		}
 	]
 }

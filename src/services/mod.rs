@@ -7,8 +7,8 @@
 //! input's live state is phase 5), StarterGui, ContextActionService, Debris, Sound, Bindable* /
 //! Remote*, HttpService (GUIDs, URL / JSON encoding, disabled requests); TweenService (tween.rs),
 //! QueryDescendants (query.rs), PhysicsService's collision groups (physics.rs), LocalizationTable and Translator (localization.rs); derived property views are engine::derived. The GUI's
-//! layout (Absolute*, TextBounds, CanvasPosition clamping, UIPageLayout navigation) is crate::gui; ContentText, a
-//! host's own text measurement and live input are a host layer's (crate::Layer; r-interface installs them). The script-data stubs (Player methods, 3D model helpers,
+//! layout (Absolute*, TextBounds, CanvasPosition clamping, UIPageLayout navigation) and ContentText (rich text read) are
+//! crate::gui; a host's own text measurement and live input are a host layer's (crate::Layer; r-interface installs them). The script-data stubs (Player methods, 3D model helpers,
 //! humanoid stand-ins (AnimationTracks: crate::animation), EditableImage, ContentProvider, marketplace / policy /
 //! social mocks) are Luau (lua/services.luau). The UI Labs package is the Luau
 //! runtime's own file (runtime/engine/packages/ui-labs.luau, mounted by project.rs).
@@ -2712,7 +2712,7 @@ fn fire_frame_event(lua: &Lua, engine: &Rc<Engine>, event: NameId, args: &[Value
 /// TextScaled / TextWrapped, UICorner radii, Tween* methods, the static GuiState and TextBox
 /// answers). The geometry parts (Absolute* / TextBounds getters, CanvasPosition clamping,
 /// ApplyLayout, UIPageLayout navigation, the layout pass and its invalidation hooks) are crate::gui's;
-/// ContentText and live input are a host layer's (crate::Layer).
+/// Live input is a host layer's (crate::Layer); ContentText is gui/rich_text.rs's.
 /// A Player's movement, camera and mouse-lock modes, which a server's scripts set: (property, the name a client's refusal gives it)
 const PLAYER_MODES: &[(&str, &str)] = &[
     ("DevCameraOcclusionMode", "DevCameraOcclusionMode"),
@@ -2876,7 +2876,11 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
 
     for class_name in ["TextLabel", "TextButton", "TextBox"] {
         let Some(class) = class(&reflection, class_name) else { continue };
-        // (ContentText needs rich-text parsing: a host layer's)
+        // (its Text as it shows, rich markup read: gui/rich_text.rs; a host layer that parses rich text may give its own)
+        behaviors.add_getter(class, K::ContentText as NameId, getter(|lua, engine, id| {
+            let shown = crate::gui::rich_text::content_text(&engine.state.borrow(), &engine.reflection, id);
+            Ok(LuaValue::String(lua.create_string(shown)?))
+        }));
         // (empty until the text object is in the DataModel: measured, 0.747, tools/parity/probes/readonly_properties.luau)
         if let Some(name) = n("LocalizedText") {
             behaviors.add_getter(class, name, getter(|lua, engine, id| {

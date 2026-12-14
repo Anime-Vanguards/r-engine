@@ -19118,7 +19118,8 @@ fn service_answers_follow_a_clients_casts_and_rules() {
 
 /// IsPropertyModified is whether the own value differs from the class's default, as a 0.747 client and server answer it
 /// (tools/parity/probes/style_modified.luau): a written default is none, nor a value set back to it, and a clone's copy is as its
-/// original; ResetPropertyToDefault of a value that is the default fires no Changed. Before, any stored value was a modification.
+/// original; ResetPropertyToDefault of a value that is the default fires no Changed (Text's counted: a change of Text fires
+/// ContentText's too, content_text.luau). Before, any stored value was a modification.
 #[test]
 fn is_property_modified_is_a_value_that_differs_from_the_default() {
     let (lua, engine) = start();
@@ -19128,7 +19129,7 @@ fn is_property_modified_is_a_value_that_differs_from_the_default() {
         r#"
         local Label = Instance.new("TextLabel")
         local Changes = 0
-        Label.Changed:Connect(function() Changes += 1 end)
+        Label.Changed:Connect(function(Name) if Name == "Text" then Changes += 1 end end)
         Label.BackgroundTransparency = 0
         Label.Text = "Label"
         Label.Visible = true

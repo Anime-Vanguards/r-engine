@@ -1426,5 +1426,11 @@
 			"line": "strokes on Frame unnamed 3 { #B 9 } | ::UIStroke ok 3 | ::UIStroke#B ok 9 | ::UIStroke#C error GetStyled: Selector segment 'UIStroke#C' not found (pseudo-instance does not exist)",
 			"why": "a non-text GuiObject keeps one UIStroke pseudo-instance for each name its rules give (#B, #C and the unnamed one side by side), where r-engine keeps one per class named by the last matching rule, as a client does on a TextLabel (STYLE-NAMED-PSEUDO-SEVERAL)"
 		}
+	],
+	"content_text": [
+		{
+			"line": "focused true ",
+			"why": "TextBox:IsFocused() after CaptureFocus: a client (and its server) reads true, r-engine's core false (focus is an input layer's: r-interface's TextBox input); the ContentText the line checks matches"
+		}
 	]
 }

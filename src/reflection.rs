@@ -146,6 +146,8 @@ known_names!(
     Scale,
     // Humanoid
     Health, MaxHealth, WalkToPoint,
+    // A text object's ContentText (gui/rich_text.rs)
+    ContentText,
 );
 
 /// A property's script-visible type as `Coerce` distinguishes it.

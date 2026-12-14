@@ -17,6 +17,7 @@ pub mod layers;
 pub mod layout;
 pub mod num;
 pub mod path2d_layout;
+pub mod rich_text;
 pub mod styled;
 pub mod text;
 pub mod world;
