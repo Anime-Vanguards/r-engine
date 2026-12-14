@@ -69,6 +69,9 @@ pub enum Msg {
     /// mapped at delivery: [`crate::services::tools::from_client`])
     Tool { tool: InstanceId, act: ToolAct },
     Physics(Box<crate::world::ownership::Packet>),
+    /// What a bundle import the server made by itself made at its instance `id` (a pair that steps ahead: lazy.rs imported_for),
+    /// as it was at the import: the client's copy takes it here, in its place among the server's changes, which follow
+    Import { id: InstanceId, import: Box<Deferred> },
 }
 
 /// A client's act on its player's own tool, for its server ([`Msg::Tool`]; services/tools.rs "A client's own tools")
@@ -483,6 +486,10 @@ pub struct Bridge {
     /// The client is taking its server's messages (its receive point, loopback/mod.rs receive): a move it makes then is the
     /// server's, never its own (services/tools.rs)
     pub receiving: Cell<bool>,
+    /// A pair that steps ahead: the client looks into a bundle of its server's (lazy.rs import_on_server), and what the import
+    /// made, as it was then, goes to its copy at once ([`Bridge::imported`])
+    pub looking: Cell<bool>,
+    pub imported: RefCell<Vec<(InstanceId, Deferred)>>,
     /// What the client's services held before the join's copy (its values, its attributes), which a client booting the place's
     /// own scripts shows its ReplicatedFirst scripts until its load (replicate.rs [`super::replicate::stage`])
     pub before_join: RefCell<Vec<super::replicate::Held>>,
@@ -490,6 +497,7 @@ pub struct Bridge {
 
 /// What a bundle import made below a server instance whose client copy is on its way, as it was at the import: the copy takes it
 /// when its tree arrives, before the tree enters, and the server's changes after the import follow as messages
+#[derive(Clone)]
 pub struct Deferred {
     /// The instance itself (its class and values: a copy that stood for the bundle's root takes them)
     pub root: Node,
@@ -531,6 +539,8 @@ impl Bridge {
             client: RefCell::new(std::rc::Weak::new()),
             deferred: Default::default(),
             receiving: Cell::new(false),
+            looking: Cell::new(false),
+            imported: Default::default(),
             before_join: Default::default(),
         }
     }

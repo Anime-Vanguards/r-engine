@@ -149,10 +149,20 @@ pub fn import_on_server(client: &Engine, id: InstanceId, own_only: bool) {
     let copy_destroyed = client.state.borrow().dom.get(id).is_some_and(|instance| instance.flags & flags::DESTROYED != 0);
     match (original, server) {
         (Some(original), Some(server)) if server.state.borrow().dom.get(original).is_some_and(|instance| copy_destroyed || instance.flags & flags::DESTROYED == 0) => {
+            let endpoint = client.loopback();
+            let looking = endpoint.as_ref().map(|endpoint| endpoint.bridge.looking.replace(true));
             if own_only {
                 crate::project::model_assets::reveal(&server, original);
             } else {
                 crate::project::model_assets::materialize(&server, original);
+            }
+            // (a pair that steps ahead: what the import made goes to the copies now, as the server's call returns)
+            if let (Some(endpoint), Some(looking)) = (&endpoint, looking) {
+                endpoint.bridge.looking.set(looking);
+                let imported = std::mem::take(&mut *endpoint.bridge.imported.borrow_mut());
+                for (at, import) in imported {
+                    super::replicate::take_import(client, endpoint, at, import);
+                }
             }
             // (an import that made nothing gave the copy nothing: it takes the flag and the waiting the server's has now)
             let (keys, placeholder) = {
@@ -261,6 +271,21 @@ pub fn bundle_imported(server: &Engine, id: InstanceId, before: &[InstanceId]) {
 #[cfg(feature = "bundles")]
 fn imported_for(server: &Engine, bridge: &super::Bridge, id: InstanceId, made: &[InstanceId], removed: &[InstanceId]) {
     if bridge.left.get() {
+        return;
+    }
+    // (a pair that steps ahead: the server never writes into the client's DataModel. What the import made, as it is now, goes to
+    // the copy at once when the client's look made it (the client takes it as the server's call returns: import_on_server), else
+    // in its place among the server's changes)
+    if bridge.ahead() {
+        let Some(filter) = bridge.filter.borrow().clone() else { return };
+        let import = super::replicate::snapshot_import(server, &filter, id, made, removed.to_vec());
+        let mut state = server.state.borrow_mut();
+        super::replicate::mark_sent(&mut state, id, made);
+        if bridge.looking.get() {
+            bridge.imported.borrow_mut().push((id, import));
+        } else if let Some(log) = state.loopback_log.as_mut() {
+            log.push(super::replicate::Change::Message(Msg::Import { id, import: Box::new(import) }, super::replicate::To::All));
+        }
         return;
     }
     let Some(client) = bridge.client.borrow().upgrade() else { return };

@@ -367,6 +367,7 @@ pub(crate) enum SMsg {
     Track(Box<STrack>),
     Tool { tool: InstanceId, act: super::bridge::ToolAct },
     Physics(Box<crate::world::ownership::Packet>),
+    Import { id: InstanceId, root: Box<SNode>, nodes: Vec<SNode>, groups: Vec<(u32, crate::services::physics::Snapshot)>, removed: Vec<InstanceId> },
 }
 
 impl SMsg {
@@ -391,6 +392,13 @@ impl SMsg {
             Msg::Track(track) => SMsg::Track(Box::new(STrack { animator: track.animator, asset: SStr::of(&track.asset), op: track.op.clone(), except: track.except })),
             Msg::Tool { tool, act } => SMsg::Tool { tool: *tool, act: *act },
             Msg::Physics(packet) => SMsg::Physics(packet.clone()),
+            Msg::Import { id, import } => SMsg::Import {
+                id: *id,
+                root: Box::new(SNode::of(&import.root)),
+                nodes: import.nodes.iter().map(SNode::of).collect(),
+                groups: import.groups.clone(),
+                removed: import.removed.clone(),
+            },
         }
     }
 
@@ -415,6 +423,15 @@ impl SMsg {
             SMsg::Track(track) => Msg::Track(Box::new(crate::animation::TrackMsg { animator: track.animator, asset: track.asset.made(), op: track.op.clone(), except: track.except })),
             SMsg::Tool { tool, act } => Msg::Tool { tool: *tool, act: *act },
             SMsg::Physics(packet) => Msg::Physics(packet.clone()),
+            SMsg::Import { id, root, nodes, groups, removed } => Msg::Import {
+                id: *id,
+                import: Box::new(super::bridge::Deferred {
+                    root: root.made(making),
+                    nodes: nodes.iter().map(|node| node.made(making)).collect(),
+                    groups: groups.clone(),
+                    removed: removed.clone(),
+                }),
+            },
         }
     }
 }

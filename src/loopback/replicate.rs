@@ -1952,7 +1952,7 @@ fn route(server: &Engine, endpoint: &Endpoint, state: &State, links: &[Rc<Bridge
                 let mask = views.mask(state, id);
                 if moves { mask & !hidden.any_bits(id) } else { mask }
             }
-            Msg::Prop { id, .. } | Msg::Mesh { id, .. } | Msg::Attr { id, .. } | Msg::Attributes { id, .. } | Msg::Tag { id, .. } | Msg::WorldGroups { id, .. } | Msg::Fire { id, .. } => {
+            Msg::Prop { id, .. } | Msg::Mesh { id, .. } | Msg::Attr { id, .. } | Msg::Attributes { id, .. } | Msg::Tag { id, .. } | Msg::WorldGroups { id, .. } | Msg::Fire { id, .. } | Msg::Import { id, .. } => {
                 let mask = views.mask(state, *id);
                 if moves { mask & !hidden.any_bits(*id) } else { mask }
             }
@@ -2368,6 +2368,26 @@ fn take_deferred(client: &Engine, bridge: &Bridge, copy: InstanceId, deferred: s
     let count = made.len() as u64;
     bridge.stats.borrow_mut().created += count;
     count
+}
+
+/// What a bundle import made at the server's instance `id`, as it was at the import (a pair that steps ahead: [`Msg::Import`], or
+/// at once when the client's look made it, lazy.rs): the client's copy of `id` takes it as a copy on its way would
+/// ([`take_deferred`]), but in the DataModel. A destroyed copy a script holds takes the root alone, as the game's destroyed
+/// instance holds it; a copy gone takes nothing.
+pub(super) fn take_import(client: &Engine, endpoint: &Endpoint, id: InstanceId, mut import: super::bridge::Deferred) {
+    let Some(copy) = super::lazy::to_client(client, endpoint, id) else { return };
+    let destroyed = match client.state.borrow().dom.get(copy) {
+        None => return,
+        Some(instance) => instance.flags & flags::DESTROYED != 0,
+    };
+    if destroyed {
+        import.nodes.clear();
+        import.groups.clear();
+        import.removed.clear();
+    }
+    take_deferred(client, &endpoint.bridge, copy, import);
+    // (made in place: the client's style pass takes what is below the copy whole, as copy_import's)
+    crate::styles::attached(&mut client.state.borrow_mut(), copy);
 }
 
 /// [`fill_copy`] from a shared `&Node` (avoids cloning `node.props` and empty attributes/tags per client of a session)
@@ -2789,6 +2809,7 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
             crate::world::sound::replicated_event(client, &mut state, copy, name);
             crate::instance::fire_event(&mut state, copy, name, values);
         }
+        Msg::Import { id, import } => take_import(client, endpoint, id, *import),
         Msg::Event { .. } | Msg::Invoke { .. } | Msg::Return { .. } | Msg::Track(_) | Msg::Tool { .. } | Msg::Physics(_) => {}
     }
     Ok(())
@@ -3138,6 +3159,7 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
             crate::world::sound::replicated_event(client, &mut state, copy, *name);
             crate::instance::fire_event(&mut state, copy, *name, values.clone());
         }
+        Msg::Import { id, import } => take_import(client, endpoint, *id, (**import).clone()),
         Msg::Event { .. } | Msg::Invoke { .. } | Msg::Return { .. } | Msg::Track(_) | Msg::Tool { .. } | Msg::Physics(_) => {}
     }
     Ok(())
