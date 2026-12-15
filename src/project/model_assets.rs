@@ -1427,7 +1427,9 @@ impl BundleSource for Claiming {
 /// downloaded and converted it on the engine's thread, for as long as that took (two of 12 MB of plans: 190 ms of a 226 ms
 /// frame). Those whose file is here come first. An import that comes before its bundle's turn does it as before, and what an
 /// import makes is the same either way. Nothing for a source that cannot be used beside itself ([`BundleSource::beside`]).
+/// The models earlier runs loaded by their id have their plans made ready too ([`plan_loaded_ahead`]).
 pub fn prepare_ahead(engine: &Engine) {
+    plan_loaded_ahead(engine);
     let (project, queue, sources) = {
         let mut state = engine.state.borrow_mut();
         let assets = &mut state.project.model_assets;
@@ -2406,13 +2408,195 @@ struct ManifestLine {
 pub fn load_asset(engine: &crate::Engine, kind: &str, id: f64) -> Result<Vec<crate::InstanceId>, String> {
     let (asset, cache, cached) = asset_file(engine, kind, id)?;
     let wanted = crate::fetches::Wanted { uri: &asset.worker_uri(), asset, cached: &cached, cache: &cache, again: false, fresh: asset.version.is_none() };
-    if crate::fetches::have(engine, &wanted, || None)? == crate::fetches::Have::Fetching {
+    if crate::fetches::have(engine, &wanted, || plan_downloaded(engine))? == crate::fetches::Have::Fetching {
         return Err(crate::animation::source::on_its_way(&asset.worker_uri()));
     }
-    let bytes = std::fs::read(&cached).map_err(|error| format!("{}: {error}", cached.display()))?;
-    let (dom, _) = crate::project::decode_model(&bytes)?;
-    let roots = dom.root().children().to_vec();
-    Ok(crate::project::plan::convert_instances(engine, &dom, &roots, None))
+    Ok(loaded_plan(&engine.reflection, &cached)?.instantiate(engine, None))
+}
+
+/// The plans of the models [`load_asset`] loaded, by their files' content, shared by the process's engines. A call's model was
+/// read, decoded and planned on the engine's thread each time, though its file was nearly always there already (each of the 18
+/// the owner profile 150646 loaded: one took 27 of a 63 ms frame, two another frame 54 ms). Now its plan is kept beside the
+/// file too ([`loaded_plan_file`]), so a call reads that one, and makes the same instances from it.
+#[derive(Default)]
+struct LoadedPlans {
+    /// The content of each file last read, as it was then
+    files: FxHashMap<PathBuf, (Stamp, Content)>,
+    plans: FxHashMap<Content, LoadedPlan>,
+    /// The plans' bytes, and how often one was asked for
+    bytes: usize,
+    clock: u64,
+}
+
+/// A file's content: its SHA-256
+type Content = [u8; 32];
+
+struct LoadedPlan {
+    plan: Arc<ModelPlan>,
+    bytes: usize,
+    used: u64,
+}
+
+/// How many bytes of plans [`LoadedPlans`] keeps, the last used first
+const LOADED_PLANS_KEPT: usize = 64 << 20;
+
+fn loaded_plans() -> std::sync::MutexGuard<'static, LoadedPlans> {
+    static LOADED: std::sync::LazyLock<Mutex<LoadedPlans>> = std::sync::LazyLock::new(Default::default);
+    LOADED.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+impl LoadedPlans {
+    /// The plan of `file` as `stamp` has it, when its content was read in that state and its plan is kept
+    fn of_file(&mut self, file: &Path, stamp: Stamp) -> Option<Arc<ModelPlan>> {
+        let (read, content) = self.files.get(file)?;
+        let content = (*read == stamp).then_some(*content)?;
+        self.of_content(&content)
+    }
+
+    fn of_content(&mut self, content: &Content) -> Option<Arc<ModelPlan>> {
+        self.clock += 1;
+        let kept = self.plans.get_mut(content)?;
+        kept.used = self.clock;
+        kept.plan.whole().then(|| kept.plan.clone())
+    }
+
+    fn keep(&mut self, content: Content, plan: &Arc<ModelPlan>) {
+        let bytes = plan.held_bytes();
+        if bytes > LOADED_PLANS_KEPT {
+            return;
+        }
+        self.clock += 1;
+        if let Some(before) = self.plans.insert(content, LoadedPlan { plan: plan.clone(), bytes, used: self.clock }) {
+            self.bytes -= before.bytes;
+        }
+        self.bytes += bytes;
+        while self.bytes > LOADED_PLANS_KEPT {
+            let Some(oldest) = self.plans.iter().min_by_key(|(_, kept)| kept.used).map(|(content, _)| *content) else { break };
+            self.bytes -= self.plans.remove(&oldest).map_or(0, |kept| kept.bytes);
+        }
+    }
+}
+
+/// R_ENGINE_LOADED_PLANS=0: each load reads, decodes and plans its model's file again
+fn loaded_plans_kept() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    crate::env_track::cached(crate::env_track::Key::R_ENGINE_LOADED_PLANS, &ON, |value| value != Some("0"))
+}
+
+/// The plan of model file `file` as [`load_asset`] makes it: kept in memory, else read from the file kept for its content,
+/// else made now, which another thread then keeps beside the file. Never waits for another thread: two that want one plan
+/// make the same one.
+fn loaded_plan(reflection: &Reflection, file: &Path) -> Result<Arc<ModelPlan>, String> {
+    let unread = |error: std::io::Error| format!("{}: {error}", file.display());
+    let convert = |bytes: &[u8]| -> Result<ModelPlan, String> {
+        let (dom, _) = crate::project::decode_model(bytes)?;
+        Ok(ModelPlan::new(reflection, &dom, dom.root().children()))
+    };
+    if !loaded_plans_kept() {
+        return Ok(Arc::new(convert(&std::fs::read(file).map_err(unread)?)?));
+    }
+    if let Some(plan) = file_stamp(file).and_then(|stamp| loaded_plans().of_file(file, stamp)) {
+        return Ok(plan);
+    }
+    let read = crate::files::read_stamped(file).map_err(unread)?;
+    let content = crate::lua::modules::store::sha256(&read.bytes);
+    let stamp = file_stamp(file).filter(|stamp| read.stamp.is_some() && stamp.len == read.bytes.len() as u64);
+    let remember = |plan: &Arc<ModelPlan>| {
+        crate::alloc::long_lived(|| {
+            let mut loaded = loaded_plans();
+            if let Some(stamp) = stamp {
+                loaded.files.insert(file.to_path_buf(), (stamp, content));
+            }
+            loaded.keep(content, plan);
+        });
+    };
+    let kept = loaded_plans().of_content(&content);
+    if let Some(plan) = kept {
+        remember(&plan);
+        return Ok(plan);
+    }
+    let key = loaded_key(&content);
+    let cache = loaded_plan_file(file, &key);
+    if let Some(plan) = read_plan(&cache, &key).filter(ModelPlan::whole) {
+        used(&cache);
+        let plan = crate::alloc::long_lived(|| Arc::new(plan.compacted()));
+        remember(&plan);
+        return Ok(plan);
+    }
+    // (a plan kept across runs is copied to the long-lived heap: crate::alloc)
+    let plan = convert(&read.bytes)?;
+    let plan = crate::alloc::long_lived(|| Arc::new(plan.compacted()));
+    remember(&plan);
+    let written = plan.clone();
+    // (a plan that cannot be written is made again by the next process that loads it)
+    let _ = std::thread::Builder::new().name("r-engine-loaded-plan".into()).spawn(move || {
+        crate::profiler::cpu::below_normal();
+        if let Some(encoded) = written.encode(&key) {
+            drop(written);
+            write_atomic(&cache, &encoded);
+            sweep_plans_once(&cache);
+        }
+    });
+    Ok(plan)
+}
+
+/// What a kept plan of a loaded model must have been made for: the conversion ([`converted_key`]), and the file's content,
+/// as an asset's latest version is downloaded over the one before. (A bundle's plan of the same file differs: its
+/// rotations are as a client receives them.)
+fn loaded_key(content: &Content) -> Vec<u8> {
+    let mut key = format!("loaded {}|", conversion_digest::get()).into_bytes();
+    key.extend_from_slice(content);
+    key
+}
+
+/// Where a loaded model's plan made for `key` is kept: `<file>.load.<digest of the key>.plan`
+fn loaded_plan_file(file: &Path, key: &[u8]) -> PathBuf {
+    let mut name = file.as_os_str().to_owned();
+    name.push(".load");
+    converted_path(Path::new(&name), key)
+}
+
+/// Makes a downloaded model's plan on the thread that downloaded it: the file arrives with its plan made, so the call that
+/// waited for it finds the plan and never waits for it on the engine's thread.
+fn plan_downloaded(engine: &Engine) -> Option<crate::fetches::Prepare> {
+    loaded_plans_kept().then(|| {
+        let reflection = engine.reflection.clone();
+        // (what fails here fails at the call again, which says so)
+        Box::new(move |file: &Path| drop(loaded_plan(&reflection, file))) as crate::fetches::Prepare
+    })
+}
+
+/// Makes the plans of the models earlier runs loaded ready beside a live host's first frames, on a thread of their own: a
+/// build that converts differently finds no plan of its own for them, and would make each at the call that loads it.
+fn plan_loaded_ahead(engine: &Engine) {
+    if !loaded_plans_kept() {
+        return;
+    }
+    let folder = crate::state_dir(&engine.options.repo).join("model-bundles");
+    let reflection = engine.reflection.clone();
+    let _ = std::thread::Builder::new().name("r-engine-loaded-ahead".into()).spawn(move || {
+        crate::profiler::cpu::below_normal();
+        for file in loaded_before(&folder) {
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(loaded_plan(&reflection, &file))));
+        }
+    });
+}
+
+/// The model files in `folder` whose plan a run's [`load_asset`] kept, in the order of their names
+fn loaded_before(folder: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(folder) else { return Vec::new() };
+    let mut files: Vec<PathBuf> = entries
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name().into_string().ok()?;
+            let (file, _) = name.strip_suffix(".plan")?.rsplit_once('.')?;
+            Some(folder.join(file.strip_suffix(".load")?))
+        })
+        .filter(|file| crate::files::is_file(file))
+        .collect();
+    crate::sort::by_key(&mut files, |file| file.clone());
+    files.dedup();
+    files
 }
 
 /// Whether the asset [`load_asset`] loads is on its way (a live engine, crate::fetches: the call waits for it). `again`: a new
@@ -2420,7 +2604,7 @@ pub fn load_asset(engine: &crate::Engine, kind: &str, id: f64) -> Result<Vec<cra
 pub fn fetching_asset(engine: &crate::Engine, kind: &str, id: f64, again: bool) -> bool {
     let Ok((asset, cache, cached)) = asset_file(engine, kind, id) else { return false };
     let wanted = crate::fetches::Wanted { uri: &asset.worker_uri(), asset, cached: &cached, cache: &cache, again, fresh: asset.version.is_none() };
-    matches!(crate::fetches::have(engine, &wanted, || None), Ok(crate::fetches::Have::Fetching))
+    matches!(crate::fetches::have(engine, &wanted, || plan_downloaded(engine)), Ok(crate::fetches::Have::Fetching))
 }
 
 /// The asset [`load_asset`] loads, its cache folder and its file there
@@ -3821,4 +4005,141 @@ mod tests {
         assert!(!plain_msg.contains("standalone mode"), "{plain_msg}");
     }
 
+
+    /// A model file loaded by its id: a Model of parts with rotations, references, attributes, tags and a class no build knows
+    fn loaded_model(directory: &Path, name: &str, parts: usize) -> PathBuf {
+        use rbx_dom_weak::InstanceBuilder;
+        let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
+        let root = dom.root_ref();
+        let model = dom.insert(root, InstanceBuilder::new("Model").with_name("Loaded"));
+        let mut first = None;
+        for index in 0..parts {
+            let turn = index as f32 * 0.7;
+            let part = dom.insert(
+                model,
+                InstanceBuilder::new("Part")
+                    .with_name(format!("Part{index}"))
+                    .with_property("Size", rbx_dom_weak::types::Vector3::new(1.0 + index as f32, 2.0, 0.1 + 0.2))
+                    .with_property(
+                        "CFrame",
+                        rbx_dom_weak::types::CFrame::new(
+                            rbx_dom_weak::types::Vector3::new(turn, -0.0, 3.0),
+                            rbx_dom_weak::types::Matrix3::new(
+                                rbx_dom_weak::types::Vector3::new(turn.cos(), 0.0, turn.sin()),
+                                rbx_dom_weak::types::Vector3::new(0.0, 1.0, 0.0),
+                                rbx_dom_weak::types::Vector3::new(-turn.sin(), 0.0, turn.cos()),
+                            ),
+                        ),
+                    )
+                    .with_property("Tags", rbx_dom_weak::types::Tags::from(vec![format!("Tag{}", index % 3)])),
+            );
+            let first = *first.get_or_insert(part);
+            dom.insert(part, InstanceBuilder::new("ObjectValue").with_name("Link").with_property("Value", rbx_dom_weak::types::Variant::Ref(first)));
+        }
+        let mut bytes = Vec::new();
+        rbx_binary::to_writer(&mut bytes, &dom, &[model]).unwrap();
+        let file = directory.join(name);
+        std::fs::write(&file, bytes).unwrap();
+        file
+    }
+
+    /// Every instance under `roots`, a root before its children: its class, name, place of its parent, stored properties (a
+    /// reference as its target's place), tags and attributes
+    fn shown(engine: &Engine, roots: &[InstanceId]) -> Vec<String> {
+        let state = engine.state.borrow();
+        let mut order = Vec::new();
+        let mut stack: Vec<InstanceId> = roots.iter().rev().copied().collect();
+        while let Some(id) = stack.pop() {
+            order.push(id);
+            stack.extend(state.dom.children_of(id).into_iter().rev().copied());
+        }
+        let place = |id: InstanceId| order.iter().position(|other| *other == id);
+        order
+            .iter()
+            .map(|id| {
+                let instance = state.dom.at(*id);
+                let properties: Vec<String> = instance
+                    .props()
+                    .iter()
+                    .map(|(name, value)| match value {
+                        crate::value::Value::Instance(target) => format!("{}=-> {:?}", engine.reflection.name(name), place(*target)),
+                        value => format!("{}={value:?}", engine.reflection.name(name)),
+                    })
+                    .collect();
+                let parent = state.dom.parent_of(*id).and_then(place);
+                format!("{:?} {:?} in {parent:?}: {} tags {:?} attributes {:?}", state.dom.class_of(*id), instance.name, properties.join(", "), &instance.cold().tags[..], instance.cold().attributes)
+            })
+            .collect()
+    }
+
+    /// A kept plan, read back from its file or from memory, makes the instances the file's own decoding makes: the plan made on
+    /// another thread is the one the engine's thread makes, byte for byte, and a script sees the same tree
+    #[test]
+    fn a_loaded_models_kept_plan_makes_what_its_file_does() {
+        let directory = scratch("loaded-plans");
+        let engine = Engine::new(crate::Options::default()).unwrap();
+        let file = loaded_model(&directory, "asset-5-v1.rbxm", 12);
+        let bytes = std::fs::read(&file).unwrap();
+        let (dom, _) = crate::project::decode_model(&bytes).unwrap();
+        let own = crate::project::plan::convert_instances(&engine, &dom, dom.root().children(), None);
+        let expected = shown(&engine, &own);
+        assert!(expected.len() == 25 && expected.iter().any(|line| line.contains("=-> Some(1)")), "{expected:?}");
+        let own_plan = format!("{:?}", ModelPlan::new(&engine.reflection, &dom, dom.root().children()));
+
+        let made = loaded_plan(&engine.reflection, &file).unwrap();
+        assert_eq!(format!("{made:?}"), own_plan);
+        assert_eq!(shown(&engine, &made.instantiate(&engine, None)), expected, "made at the call");
+        assert!(Arc::ptr_eq(&made, &loaded_plan(&engine.reflection, &file).unwrap()), "kept in memory");
+        let content = crate::lua::modules::store::sha256(&bytes);
+        let cache = loaded_plan_file(&file, &loaded_key(&content));
+        let waited = std::time::Instant::now();
+        while !cache.is_file() && waited.elapsed() < Duration::from_secs(20) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(loaded_before(&directory), std::slice::from_ref(&file), "known to a later run");
+
+        // another process: no plan in memory, its thread reads the kept one
+        let reflection = engine.reflection.clone();
+        let (from, key) = (cache.clone(), loaded_key(&content));
+        let read = std::thread::spawn(move || {
+            let plan = read_plan(&from, &key).expect("kept beside the file");
+            (format!("{plan:?}"), plan, reflection)
+        });
+        let (debug, plan, _) = read.join().unwrap();
+        assert_eq!(debug, own_plan, "the plan another thread reads");
+        assert_eq!(shown(&engine, &plan.instantiate(&engine, None)), expected, "made from the kept plan");
+
+        // the file's content changes under the same name, as an asset's latest version does: its own plan, and the other stays
+        loaded_model(&directory, "asset-5-v1.rbxm", 3);
+        let newer = loaded_plan(&engine.reflection, &file).unwrap();
+        assert_eq!(shown(&engine, &newer.instantiate(&engine, None)).len(), 7);
+        // the same content under another name: the same plan, without reading it again
+        let copy = directory.join("asset-6-latest.rbxm");
+        std::fs::write(&copy, &bytes).unwrap();
+        assert!(Arc::ptr_eq(&loaded_plan(&engine.reflection, &copy).unwrap(), &made), "by content");
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    /// The plans kept in memory stay under their cap, the last used kept
+    #[test]
+    fn loaded_plans_keep_the_last_used_under_their_cap() {
+        let directory = scratch("loaded-cap");
+        let reflection = crate::Reflection::shared().unwrap();
+        let bytes = std::fs::read(loaded_model(&directory, "model.rbxm", 40)).unwrap();
+        let (dom, _) = crate::project::decode_model(&bytes).unwrap();
+        let plan = Arc::new(ModelPlan::new(&reflection, &dom, dom.root().children()));
+        let (mut loaded, count) = (LoadedPlans::default(), LOADED_PLANS_KEPT / plan.held_bytes() + 5);
+        assert!(plan.held_bytes() > 4096, "{}", plan.held_bytes());
+        for index in 0..count {
+            let mut content = [0; 32];
+            content[..8].copy_from_slice(&index.to_le_bytes());
+            loaded.keep(content, &plan);
+            assert!(loaded.of_content(&[0; 32]).is_some(), "the first, used each time, stays");
+        }
+        assert!(loaded.bytes <= LOADED_PLANS_KEPT && loaded.plans.len() == LOADED_PLANS_KEPT / plan.held_bytes(), "{} plans", loaded.plans.len());
+        let mut dropped = [0; 32];
+        dropped[..8].copy_from_slice(&1usize.to_le_bytes());
+        assert!(loaded.of_content(&dropped).is_none(), "the longest unused went first");
+        let _ = std::fs::remove_dir_all(&directory);
+    }
 }

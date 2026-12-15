@@ -1239,6 +1239,28 @@ impl ModelPlan {
         panic!("a converted model changed in memory: instance {index} of {} ends at {end} (was its .plan file replaced while in use?)", self.nodes.len())
     }
 
+    /// The bytes its arrays hold (a mapped plan's are its file's pages), which is nearly all of it
+    pub(crate) fn held_bytes(&self) -> usize {
+        fn of<T>(items: &[T]) -> usize {
+            std::mem::size_of_val(items)
+        }
+        let unmodeled = &*self.unmodeled;
+        of(&self.nodes)
+            + of(&self.props)
+            + of(&self.values)
+            + of(&self.others)
+            + of(&self.floats)
+            + of(&self.text)
+            + of(&self.attributes)
+            + of(&self.tags)
+            + of(&self.extras)
+            + of(&self.tagged)
+            + of(&unmodeled.entries)
+            + of(&unmodeled.text)
+            + of(&unmodeled.floats)
+            + of(&unmodeled.values)
+    }
+
     /// Whether every node ends as [`ModelPlan::end`] needs it: an import looks before it makes anything, and has the
     /// model converted again when not.
     pub(crate) fn whole(&self) -> bool {
