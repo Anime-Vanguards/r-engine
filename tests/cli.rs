@@ -1,5 +1,5 @@
-//! CLI integration tests through the built `r-engine` binary: process guards, profiling pass isolation, what-if comparisons, a harness's calls to its host,
-//! client profiles in a batch, and the reflection database a run reads.
+//! CLI integration tests through the built `r-engine` binary: process guards, profiling pass isolation, what-if comparisons, a harness's calls to its host
+//! and its reads of the machine's clock, client profiles in a batch, and the reflection database a run reads.
 //! Merged into one binary so all subprocess tests compile once and run concurrently under one libtest harness.
 
 #[path = "cli/process_guards.rs"]
@@ -16,6 +16,9 @@ mod client_profile;
 
 #[path = "cli/host_call.rs"]
 mod host_call;
+
+#[path = "cli/host_elapsed.rs"]
+mod host_elapsed;
 
 #[path = "cli/harness_privacy.rs"]
 mod harness_privacy;

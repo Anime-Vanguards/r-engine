@@ -1183,6 +1183,7 @@ fn a_harness_requires_its_own_modules() {
             record_server: false,
             record_client: None,
             receive_buffer: false,
+            host_clock: false,
         };
         let ran = super::run::run(&emulator.lua, &emulator.engine, &args, None).expect("run");
         assert_eq!(ran.status, "ok", "{harness}: {:?}", ran.failure);
@@ -2807,6 +2808,7 @@ fn schedule_args(seconds: f64, fps: f64, frame_times: Option<Vec<f64>>) -> super
         record_server: false,
         record_client: None,
         receive_buffer: false,
+        host_clock: false,
     }
 }
 
@@ -3142,6 +3144,7 @@ fn trace_writes_names_the_line_of_each_write() {
         record_server: false,
         record_client: None,
         receive_buffer: false,
+        host_clock: false,
     };
     let ran = super::run::run(&emulator.lua, &emulator.engine, &args, None).expect("run");
     let _ = std::fs::remove_dir_all(&root);
@@ -3209,6 +3212,7 @@ fn trace_writes_star_names_every_property_and_attribute_write() {
         record_server: false,
         record_client: None,
         receive_buffer: false,
+        host_clock: false,
     };
     let ran = super::run::run(&emulator.lua, &emulator.engine, &args, None).expect("run");
     let _ = std::fs::remove_dir_all(&root);
@@ -3275,6 +3279,7 @@ fn profile_phase_splits_the_allocation_profile() {
         record_server: false,
         record_client: None,
         receive_buffer: false,
+        host_clock: false,
     };
     let ran = super::run::run(&emulator.lua, &emulator.engine, &args, None).expect("run");
     drop(guard);
@@ -3347,6 +3352,7 @@ fn census_names_the_line_behind_what_accumulates() {
         record_server: false,
         record_client: None,
         receive_buffer: false,
+        host_clock: false,
     };
     let ran = super::run::run(&emulator.lua, &emulator.engine, &args, None).expect("run");
     let _ = std::fs::remove_dir_all(&root);
@@ -3433,6 +3439,7 @@ fn holders_name_what_keeps_an_orphan_tree_alive() {
         record_server: false,
         record_client: None,
         receive_buffer: false,
+        host_clock: false,
     };
     let ran = super::run::run(&emulator.lua, &emulator.engine, &args, None).expect("run");
     let _ = std::fs::remove_dir_all(&root);

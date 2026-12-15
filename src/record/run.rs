@@ -96,6 +96,8 @@ pub struct RecordArgs {
     /// `--receive-buffer` (`--run-context loopback`): each side shows a body the other side owns some frames late, as Studio's
     /// interpolation buffer does ([`crate::world::ownership`])
     pub receive_buffer: bool,
+    /// `--host-clock` (`run`): the harness's Context has HostElapsedSeconds, the machine's own clock
+    pub host_clock: bool,
 }
 
 impl RecordArgs {
@@ -685,6 +687,10 @@ pub fn parse(args: &[String], record: bool) -> Result<RecordArgs, String> {
     if receive_buffer && !loopback {
         return Err("--receive-buffer is a loopback run's (--run-context loopback)".into());
     }
+    let host_clock = args.iter().any(|a| a == "--host-clock");
+    if host_clock && record {
+        return Err("--host-clock is r-engine run's: a recording is the same each time, and what reads the machine's clock is not".into());
+    }
     let (record_server, record_client) = match value("--record-side").as_deref() {
         None | Some("client") => (false, None),
         Some(side) if !(loopback && record) && (side == "server" || side.starts_with("client:")) => return Err("--record-side is a loopback recording's (record --run-context loopback)".into()),
@@ -749,7 +755,7 @@ pub fn parse(args: &[String], record: bool) -> Result<RecordArgs, String> {
         .map(|text| text.parse::<usize>().ok().filter(|&n| n > 0).ok_or("--max-output-bytes: not a positive byte count"))
         .transpose()?;
     let timing_check = record && (args.iter().any(|arg| arg == "--timing-check") || crate::env_track::var(crate::env_track::Key::R_ENGINE_TIMING_CHECK).as_deref() == Some("1"));
-    Ok(RecordArgs { engine, harness, harness_text: None, out, seconds, fps, context, model_assets, animations, frame_times, script_timeout, script_timeouts, max_wall_seconds, max_output_bytes, timing_check, clock_probe: None, latency, record_server, record_client, receive_buffer })
+    Ok(RecordArgs { engine, harness, harness_text: None, out, seconds, fps, context, model_assets, animations, frame_times, script_timeout, script_timeouts, max_wall_seconds, max_output_bytes, timing_check, clock_probe: None, latency, record_server, record_client, receive_buffer, host_clock })
 }
 
 /// The exit code of a run whose status is `error` (its harness or a frame failed), with its summary printed and
@@ -1340,6 +1346,8 @@ pub(crate) struct Checkpoint {
     parked: std::cell::Cell<bool>,
     /// The harness has Prepare
     split: std::cell::Cell<bool>,
+    /// The harness's Context has HostElapsedSeconds ([`RecordArgs::host_clock`])
+    host_clock: std::cell::Cell<bool>,
     /// The command's fields, Seconds and Fps, as the harness's Context gets them
     late: std::cell::RefCell<Late>,
     /// The harness waits at Context.FrameCheckpoint for the run to resume it before the next frame
@@ -1719,6 +1727,7 @@ fn begin_run_as(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, park: bool, s
     modules::mark_harness_tree(engine, module);
     let checkpoint = Rc::new(Checkpoint::default());
     checkpoint.park.set(park);
+    checkpoint.host_clock.set(args.host_clock);
     *checkpoint.late.borrow_mut() = Late::of(args);
     let shared = engine.lua.borrow().shared.clone().ok_or("no shared globals")?;
     // (one line, as it was: error positions name its line 1; Arm notes the harness's thread. The
@@ -1765,7 +1774,7 @@ fn begin_run_as(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, park: bool, s
     };
     let fill = {
         let checkpoint = checkpoint.clone();
-        crate::lua::lua_fn(lua, move |lua, context: LuaTable| fill_context(lua, &context, &checkpoint.late.borrow())).map_err(lua_error)?
+        crate::lua::lua_fn(lua, move |lua, context: LuaTable| fill_context(lua, &context, &checkpoint.late.borrow(), checkpoint.host_clock.get())).map_err(lua_error)?
     };
     let require: LuaFunction = engine.prelude().exports.get("Require").map_err(lua_error)?;
     let module_value = instance_value(lua, engine, module).map_err(lua_error)?;
@@ -2445,6 +2454,27 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
     // a frame did that is the same however fast the host is
     let e = engine.clone();
     context.set("WorkSeconds", crate::lua::lua_fn(lua, move |_, ()| Ok(e.state.borrow().sched.work_total()))?)?;
+    // Context.HostElapsedSeconds(), in a run with `--host-clock` alone: the machine's own monotonic clock, in seconds from a moment
+    // of this process's ([`host_seconds`]). Two reads give the real time between them, also before the first frame, where every clock
+    // of the run's stands still. A read moves none of those clocks: it is charged as any call of the Context's, however much time
+    // passed. A run whose clocks are kept or given back for a replay refuses it, so that both come out the same. Without the flag
+    // nothing is made for it, not even its name: the string and the objects would be priced as the harness's work and move the
+    // collector, and the run would no longer read what it did.
+    if checkpoint.host_clock.get() {
+        let e = engine.clone();
+        host_seconds();
+        context.set(
+            "HostElapsedSeconds",
+            crate::lua::lua_fn(lua, move |_, ()| {
+                if e.state.borrow().sched.clocks_replayed() {
+                    return Err(LuaError::runtime("Context.HostElapsedSeconds: a run whose clocks are kept for a replay, or replayed, never reads the machine's clock"));
+                }
+                // (a run prepared ahead read it long before its job came: one that did before its checkpoint is not kept)
+                crate::files::note_unchecked("Context.HostElapsedSeconds was called");
+                Ok(host_seconds())
+            })?,
+        )?;
+    }
     // Context.ClientProfile(): the run's client profile as it is now (client_profile.rs), its set fields as tables in the
     // profile's JSON format, a new copy each call. Context.SetClientProfile(Patch): Patch (a table, or JSON text) merged over
     // it as a JSON Merge Patch for what this side's engine reads at call time from then on: policy, ownership, social and
@@ -2795,11 +2825,20 @@ pub(crate) fn players_context(lua: &Lua, engine: &Rc<Engine>) -> LuaTable {
     context
 }
 
+/// Seconds of the machine's monotonic clock since this process first asked (Context.HostElapsedSeconds): one start for the whole
+/// process, so both sides of a loopback run read the same clock
+fn host_seconds() -> f64 {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    START.get_or_init(std::time::Instant::now).elapsed().as_secs_f64()
+}
+
 /// What a harness's Run gets that its Prepare did not: the command's `--context` fields, Seconds and Fps. Fields named
-/// ReadSource or HostCall stay r-engine's, as in a Context made with the fields ([`context_table`]).
-fn fill_context(lua: &Lua, context: &LuaTable, late: &Late) -> LuaResult<()> {
+/// ReadSource or HostCall stay r-engine's, as in a Context made with the fields ([`context_table`]), and so does one named
+/// HostElapsedSeconds in a run that has it (`host_clock`).
+fn fill_context(lua: &Lua, context: &LuaTable, late: &Late, host_clock: bool) -> LuaResult<()> {
+    let kept = |key: &str| matches!(key, "ReadSource" | "HostCall") || (host_clock && key == "HostElapsedSeconds");
     if let Some(Json::Object(fields)) = &late.context {
-        for (key, value) in fields.iter().filter(|(key, _)| !matches!(key.as_str(), "ReadSource" | "HostCall")) {
+        for (key, value) in fields.iter().filter(|(key, _)| !kept(key)) {
             context.set(key.as_str(), lua.to_value_with(value, context_options())?)?;
         }
     }

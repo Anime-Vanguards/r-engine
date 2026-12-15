@@ -1815,6 +1815,11 @@ impl Scheduler {
         self.recorded.is_some()
     }
 
+    /// Whether the run's clocks are kept for a replay or come from one: a recorded clock, or a clock tape either way
+    pub fn clocks_replayed(&self) -> bool {
+        self.recorded.is_some() || !matches!(self.clock_tape, ClockTape::Off)
+    }
+
     /// Studio's os.clock() value `clock` as virtual time (never backwards).
     fn recorded_at(&self, clock: Option<f64>) -> f64 {
         match clock {
