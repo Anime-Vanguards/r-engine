@@ -1,307 +1,6 @@
 use crate::{Options, world::tests::check_with};
 
-#[test]
-fn nextgen_pivot_gap_selects_its_own_startup_rate() {
-    use crate::{Engine, PhysicsSolver, RunContext, world::tests::run};
-    // Studio 0.749 pivot-rate-gap. Both ends share gravity and transverse speed.
-    // The small-gap pair keeps the free clock; the large-gap pair takes four singles.
-    for (phase, small, large, free_ticks) in [(1, 0.785, 0.7875, 7), (2, 0.4, 0.5, 6), (3, 0.1875, 0.19, 5)] {
-        let engine = Engine::new(Options { physics: true, physics_solver: Some(PhysicsSolver::NextGeneration),
-            mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-        let vm = mlua::Lua::new();
-        crate::lua::start(&vm, &engine).unwrap();
-        super::super::set_test_clock(&engine, Some(phase), None);
-        run(&vm, &engine, &format!(r#"
-            workspace.Gravity = 96
-            local function body(x, y, ticks)
-                local p = Instance.new("Part")
-                p.Size, p.CanCollide, p.Position = Vector3.one, false, Vector3.new(x, y, 0)
-                p:SetAttribute("Ticks", ticks)
-                p.Parent = workspace
-                p.AssemblyLinearVelocity = Vector3.zAxis * 12
-                return p
-            end
-            body(0, 0, {free_ticks})
-            for i, kind in {{"Hinge", "BallSocket", "Universal"}} do
-                for j, gap in {{{small}, {large}, -{large}}} do
-                    local ticks = if j == 1 then {free_ticks} else 4
-                    local y = i * 4 + j
-                    local a = Instance.new("Attachment", body(-gap / 2, y, ticks))
-                    local b = Instance.new("Attachment", body(gap / 2, y, ticks))
-                    if kind == "Universal" then b.CFrame = CFrame.Angles(0, 0, math.pi / 2) end
-                    local joint = Instance.new(kind .. "Constraint")
-                    joint.Attachment0, joint.Attachment1, joint.Parent = a, b, workspace
-                end
-            end
-        "#));
-        crate::scheduler::step(&vm, &engine, Some(1.0 / 60.0)).unwrap();
-        run(&vm, &engine, r#"
-            local count = 0
-            for _, p in workspace:GetChildren() do
-                local ticks = p:GetAttribute("Ticks")
-                if ticks then
-                    assert(math.abs(p.Position.Z * 20 - ticks) < 0.0001, tostring(p.Position))
-                    assert(math.abs(p.AssemblyLinearVelocity.Y * -2.5 - ticks) < 0.0001, tostring(p.AssemblyLinearVelocity))
-                    count += 1
-                end
-            end
-            assert(count == 19)
-        "#);
-    }
-}
-
-#[test]
-fn nextgen_mature_pivots_promote_at_the_measured_signed_gap() {
-    use crate::{Engine, PhysicsSolver, RunContext, world::tests::run};
-
-    // Studio 0.749 pivot-mature-rate and pivot-rate-gap. At a mature coarse start,
-    // every ±0.55 gap stayed coarse and every ±0.60 gap went fine after the solve.
-    for (phase, pose, effort, moment) in [(0, 4, 7, 22), (1, 4, 4, 16), (2, 2, 5, 9), (3, 3, 6, 15)] {
-        let engine = Engine::new(Options { physics: true, physics_solver: Some(PhysicsSolver::NextGeneration),
-            mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-        let vm = mlua::Lua::new();
-        crate::lua::start(&vm, &engine).unwrap();
-        super::super::set_test_clock(&engine, Some(phase), None);
-        run(&vm, &engine, r#"
-            workspace.Gravity = 96
-            for _, kind in {"Hinge", "BallSocket", "Universal"} do
-                for _, gap in {-0.60, -0.55, 0.55, 0.60} do
-                    local joint = Instance.new(kind .. "Constraint")
-                    for side = 0, 1 do
-                        local p = Instance.new("Part")
-                        p.Size, p.CanCollide, p.Position = Vector3.one, false, Vector3.new(0, 4, 0)
-                        p:SetAttribute("Fine", math.abs(gap) > 0.55)
-                        p.Parent = workspace
-                        p.AssemblyLinearVelocity = Vector3.zAxis * 12
-                        local a = Instance.new("Attachment", p)
-                        if side == 0 then joint.Attachment0 = a else
-                            if kind == "Universal" then a.CFrame = CFrame.Angles(0, 0, math.pi / 2) end
-                            joint.Attachment1 = a
-                        end
-                    end
-                    joint:SetAttribute("Edit", gap)
-                    joint.Parent = workspace
-                end
-            end
-        "#);
-        for frame in 1..=24 {
-            if frame == 9 {
-                run(&vm, &engine, r#"
-                    for _, j in workspace:GetChildren() do
-                        local edit = j:GetAttribute("Edit")
-                        if edit then j.Attachment1.Position = Vector3.xAxis * edit end
-                    end
-                "#);
-            }
-            if matches!(frame, 9 | 10 | 24) {
-                run(&vm, &engine, r#"
-                    for _, p in workspace:GetChildren() do
-                        if p:GetAttribute("Fine") ~= nil then
-                            p:SetAttribute("From", p.Position)
-                            p:SetAttribute("Vy", p.AssemblyLinearVelocity.Y)
-                        end
-                    end
-                "#);
-            }
-            crate::scheduler::step(&vm, &engine, Some(1.0 / 60.0)).unwrap();
-            if matches!(frame, 9 | 10 | 24) {
-                let (p, g, m) = if frame == 9 { (pose, effort, moment) } else { (4, 4, 10) };
-                run(&vm, &engine, &format!(r#"
-                    local count = 0
-                    for _, body in workspace:GetChildren() do
-                        local fine = body:GetAttribute("Fine")
-                        if fine ~= nil then
-                            local delta = body.Position - body:GetAttribute("From")
-                            local vy = body:GetAttribute("Vy")
-                            local ticks = if fine then {p} else 4
-                            assert(math.abs(delta.Z * 20 - ticks) < 0.0001, "r{phase} PH{frame} travel")
-                            assert(math.abs((vy - body.AssemblyLinearVelocity.Y)*2.5 - (if fine then {g} else 4)) < 0.0001,
-                                "r{phase} PH{frame} gravity")
-                            assert(math.abs((vy*ticks/240 - delta.Y)*600 - (if fine then {m} else 16)) < 0.002,
-                                "r{phase} PH{frame} vertical displacement")
-                            count += 1
-                        end
-                    end
-                    assert(count == 24)
-                "#));
-            }
-        }
-    }
-}
-
-#[test]
-fn nextgen_unequal_pivots_keep_their_pose_mass_shares_beside_free_bodies() {
-    use crate::{Engine, PhysicsSolver, RunContext, world::tests::run};
-    let engine = Engine::new(Options { physics: true, physics_solver: Some(PhysicsSolver::NextGeneration),
-        mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let vm = mlua::Lua::new();
-    crate::lua::start(&vm, &engine).unwrap();
-    super::super::set_test_clock(&engine, Some(1), None);
-    // Studio 0.749 pivot-mature-size, phase 1. A separate free body and the
-    // reversed-mass lane share the step. The 3:1 pair still solves directly.
-    run(&vm, &engine, r#"
-        workspace.Gravity = 96
-        local function body(density, height)
-            local p = Instance.new("Part")
-            p.Size, p.CanCollide, p.Position = Vector3.one, false, Vector3.new(0, height, 0)
-            p.CustomPhysicalProperties = PhysicalProperties.new(density, 0, 0)
-            p.Parent = workspace
-            p.AssemblyLinearVelocity = Vector3.zAxis * 12
-            return p
-        end
-        body(1, 32)
-        for i, density in {3, 1} do
-            local j = Instance.new("HingeConstraint")
-            j.Attachment0 = Instance.new("Attachment", body(density, 32 + 2*i))
-            j.Attachment1 = Instance.new("Attachment", body(4 - density, 32 + 2*i))
-            j.Parent = workspace
-        end
-    "#);
-    for _ in 0..8 { crate::scheduler::step(&vm, &engine, Some(1.0 / 60.0)).unwrap(); }
-    run(&vm, &engine, r#"
-        for _, j in workspace:GetChildren() do
-            if j:IsA("HingeConstraint") then j.Attachment1.Position = Vector3.xAxis * 0.55 end
-        end
-    "#);
-    crate::scheduler::step(&vm, &engine, Some(1.0 / 60.0)).unwrap();
-    run(&vm, &engine, r#"
-        local checked = 0
-        for _, j in workspace:GetChildren() do
-            if j:IsA("HingeConstraint") then
-                for side, a in {j.Attachment0, j.Attachment1} do
-                    local expected = if a.Parent.CustomPhysicalProperties.Density == 3 then 0.2291575 else 0.3186209
-                    if side == 2 then expected = -expected end
-                    assert(math.abs(a.Parent.Position.X - expected) < 0.00001, tostring(a.Parent.Position))
-                    checked += 1
-                end
-            end
-        end
-        assert(checked == 4)
-    "#);
-}
-
-#[test]
-fn nextgen_hinge_stop_selects_the_step_from_each_ends_solved_rotation() {
-    use crate::{Engine, PhysicsSolver, RunContext, world::tests::run};
-
-    // Both 0.749 phase-3 angular-stop-rate takes. Crossing the boundary
-    // changes the rotation on the same callback as the UpperAngle edit.
-    let engine = Engine::new(Options { physics: true, physics_solver: Some(PhysicsSolver::NextGeneration),
-        mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let vm = mlua::Lua::new();
-    crate::lua::start(&vm, &engine).unwrap();
-    super::super::set_test_clock(&engine, Some(3), None);
-    run(&vm, &engine, r#"
-        game:GetService("Players").CharacterAutoLoads = false
-        workspace.Gravity = 0
-        for lane, arm in {
-            {true, 0, 5.3, 4.278851}, {true, 0, 5.35, 4.349945},
-            {false, 0, 9.6, 8.533616}, {false, 0, 9.7, 8.699834},
-            {false, -3, 5.35, 4.349949}, {false, 3, 5.35, 4.349945},
-        } do
-            local j = Instance.new("HingeConstraint")
-            for side = 0, 1 do
-                local p = Instance.new("Part")
-                p.Size, p.Position = Vector3.one, Vector3.new(0, 4, lane * 4)
-                p.Anchored, p.CanCollide = (side == 0 and arm[1]), false
-                p.Parent = workspace
-                if not p.Anchored then p.AssemblyAngularVelocity = Vector3.xAxis * arm[2] end
-                local a = Instance.new("Attachment", p)
-                if side == 0 then j.Attachment0 = a else j.Attachment1 = a end
-            end
-            j.LowerAngle, j.UpperAngle, j.LimitsEnabled = -170, 170, true
-            j:SetAttribute("Limit", -arm[3])
-            j:SetAttribute("Expected", arm[4])
-            j.Parent = workspace
-        end
-    "#);
-    for _ in 0..8 { crate::scheduler::step(&vm, &engine, Some(1.0 / 60.0)).unwrap(); }
-    run(&vm, &engine, r#"
-        for _, j in workspace:GetChildren() do
-            if j:IsA("HingeConstraint") then j.UpperAngle = j:GetAttribute("Limit") end
-        end
-    "#);
-    crate::scheduler::step(&vm, &engine, Some(1.0 / 60.0)).unwrap();
-    run(&vm, &engine, r#"
-        local checked = 0
-        for _, j in workspace:GetChildren() do
-            if j:IsA("HingeConstraint") then
-                local relative = j.Attachment0.Parent.CFrame:ToObjectSpace(j.Attachment1.Parent.CFrame)
-                local angle = math.deg(math.atan2(-relative.UpVector.Z, relative.UpVector.Y))
-                local expected = j:GetAttribute("Expected")
-                assert(math.abs(angle - expected) < 0.00015, string.format("%.8f versus %.8f", angle, expected))
-                checked += 1
-            end
-        end
-        assert(checked == 6)
-    "#);
-}
-
-#[test]
-fn nextgen_mature_rail_stops_use_the_solved_travel_on_both_mobile_ends() {
-    use crate::{Engine, PhysicsSolver, RunContext, world::tests::run};
-
-    // Studio 0.749 articulated-stop-edits, both phase-3 takes, edit on frame 9.
-    let engine = Engine::new(Options { physics: true, physics_solver: Some(PhysicsSolver::NextGeneration),
-        mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let vm = mlua::Lua::new();
-    crate::lua::start(&vm, &engine).unwrap();
-    super::super::set_test_clock(&engine, Some(3), None);
-    run(&vm, &engine, r#"
-        workspace.Gravity = 0
-        local lane = 0
-        for _, name in {"PrismaticConstraint", "CylindricalConstraint"} do
-            for _, fixed in {false, true} do
-                for _, gap in {-3, 0.1, 0.5} do
-                    lane += 1
-                    local j = Instance.new(name)
-                    for side = 0, 1 do
-                        local p = Instance.new("Part")
-                        p.Size, p.Position = Vector3.one, Vector3.new(0, 4, lane)
-                        p.Anchored, p.CanCollide = (side == 0 and fixed), false
-                        p.Parent = workspace
-                        local a = Instance.new("Attachment", p)
-                        if side == 0 then j.Attachment0 = a else j.Attachment1 = a end
-                    end
-                    j.LowerLimit, j.UpperLimit, j.LimitsEnabled = -8, 8, true
-                    j:SetAttribute("Gap", gap)
-                    j.Parent = workspace
-                end
-            end
-        end
-    "#);
-    for _ in 0..8 { crate::scheduler::step(&vm, &engine, Some(1.0 / 60.0)).unwrap(); }
-    run(&vm, &engine, r#"
-        for _, j in workspace:GetChildren() do
-            local gap = j:GetAttribute("Gap")
-            if gap then
-                if gap < 0 then j.LowerLimit = -gap else j.UpperLimit = -gap end
-            end
-        end
-    "#);
-    crate::scheduler::step(&vm, &engine, Some(1.0 / 60.0)).unwrap();
-    run(&vm, &engine, r#"
-        local checked = 0
-        for _, j in workspace:GetChildren() do
-            local gap = j:GetAttribute("Gap")
-            if gap then
-                local a, b = j.Attachment0.Parent, j.Attachment1.Parent
-                local relative = b.Position.X - a.Position.X
-                local expected = if gap < 0 then 2.72668266 elseif gap == 0.1 then -0.03486065 else -0.41593465
-                assert(math.abs(relative - expected) < 0.00001, j.ClassName .. " gap " .. gap .. " relative " .. relative)
-                assert(a.AssemblyLinearVelocity.Magnitude < 0.00001 and b.AssemblyLinearVelocity.Magnitude < 0.00001)
-                checked += 1
-            end
-        end
-        assert(checked == 12)
-    "#);
-}
-
 fn check(source: &str) {
-    check_solver(None, source);
-}
-
-fn check_solver(solver: Option<crate::PhysicsSolver>, source: &str) {
     let setup = r#"
         workspace.Gravity = 0
         local post = game:GetService("RunService").PostSimulation
@@ -324,124 +23,40 @@ fn check_solver(solver: Option<crate::PhysicsSolver>, source: &str) {
             return a, b, joint, u, v
         end
     "#;
-    check_with(Options { physics: true, physics_solver: solver, mode: "play".into(), ..Options::default() }, &format!("{setup}\n{source}"), 4.0);
+    check_with(Options { physics: true, mode: "play".into(), ..Options::default() }, &format!("{setup}\n{source}"), 4.0);
 }
 
-#[test]
-fn nextgen_articulated_joints_recover_gaps_without_physical_speed_and_drive_the_free_axes() {
-    check_solver(Some(crate::PhysicsSolver::NextGeneration), r#"
-        local names = {"HingeConstraint", "BallSocketConstraint", "PrismaticConstraint", "CylindricalConstraint", "UniversalConstraint"}
-        local joints, bodies = {}, {}
-        for i, name in names do
-            local a, b, j, _, end1 = pair(name, true)
-            a.Position, b.Position = Vector3.new(0, 40, 10*i), Vector3.new(0, 40.2, 10*i)
-            if name == "UniversalConstraint" then end1.CFrame = CFrame.Angles(math.pi/2, 0, 0) end
-            joints[i], bodies[i] = j, b
-        end
-        step(8)
-        for i, b in bodies do
-            assert(joints[i].Active)
-            near(b.Position.Y, 40, 1e-4)
-            near(b.AssemblyLinearVelocity.Magnitude, 0, 1e-5)
-        end
-        joints[1].ActuatorType, joints[1].AngularVelocity, joints[1].MotorMaxTorque = Enum.ActuatorType.Motor, 3, 1e6
-        joints[3].ActuatorType, joints[3].Velocity, joints[3].MotorMaxForce = Enum.ActuatorType.Motor, 2, 1e6
-        joints[4].AngularActuatorType, joints[4].AngularVelocity, joints[4].MotorMaxTorque = Enum.ActuatorType.Motor, -3, 1e6
-        step(8)
-        near(bodies[1].AssemblyAngularVelocity.X, 3, 1e-4)
-        near(bodies[3].AssemblyLinearVelocity.X, 2, 1e-4)
-        near(bodies[4].AssemblyAngularVelocity.X, -3, 1e-4)
-        assert(joints[3].CurrentPosition > 0)
-    "#);
-}
-
-#[test]
-fn nextgen_animation_constraint_is_a_capped_spring_damper_toward_its_goal() {
-    // Studio 0.749 measure-constraints/animation-joint: the elastic arm (Strength 0.02, Damping 0) gains −56.849·x stud/s²
-    // on every 1/60 s step, (2π·60·0.02)², and ends it at exactly x + v/60; the weak arm's MaxForce 16 pulls its mass-8
-    // cube at 2 stud/s² flat.
-    check_solver(Some(crate::PhysicsSolver::NextGeneration), r#"
-        local _, elastic, spring = pair("AnimationConstraint", true)
-        spring.LinearStrength, spring.AngularStrength, spring.LinearDamping, spring.AngularDamping = 0.02, 0.02, 0, 0
-        elastic.CFrame = CFrame.new(2, 40, 0)
-        local _, weak, capped = pair("AnimationConstraint", true)
-        capped.LinearStrength, capped.MaxForce = 0.5, 16
-        weak.CFrame = CFrame.new(2, 40, 0)
-        step(3)
-        local x0, v0, w0 = elastic.Position.X, elastic.AssemblyLinearVelocity.X, weak.AssemblyLinearVelocity.X
-        for _ = 1, 6 do
-            step(1)
-            local x, v = elastic.Position.X, elastic.AssemblyLinearVelocity.X
-            near((v - v0) * 60, -56.849 * x, 2e-3 * math.abs(56.849 * x))
-            near(x, x0 + v / 60, 1e-5)
-            x0, v0 = x, v
-        end
-        near(weak.AssemblyLinearVelocity.X - w0, -2 * 6 / 60, 1e-5)
-    "#);
-}
-
-/// r-engine public issue 101: a Rotate holds its two parts as a free hinge about its frames' Z axis under both solvers (Studio 0.747
+/// r-engine public issue 101: a Rotate holds its two parts as a free hinge about its frames' Z axis (Studio 0.747
 /// and 0.749, tools/physics/scenarios/legacy-joints/rotate-hand-hung.luau): a part hung under an anchored one stays, keeps a
 /// spin about the axis and loses one across it, also when it enters the Workspace after its Rotate; a disabled Rotate holds nothing
 #[test]
 fn a_rotate_holds_its_parts_as_a_hinge_about_its_z_axis() {
-    for solver in [crate::PhysicsSolver::Legacy, crate::PhysicsSolver::NextGeneration] {
-        check_solver(Some(solver), r#"
-            workspace.Gravity = 196.2
-            local down = CFrame.Angles(math.pi / 2, 0, 0)
-            local function hung(x, enabled, late)
-                local top, hang = Instance.new("Part"), Instance.new("Part")
-                top.Size, top.CFrame, top.Anchored = Vector3.new(4, 1, 4), CFrame.new(x, 40, 0), true
-                hang.Size, hang.CFrame = Vector3.new(2, 1, 2), CFrame.new(x, 39, 0)
-                top.Parent = workspace
-                if not late then hang.Parent = workspace end
-                local r = Instance.new("Rotate")
-                r.Part0, r.Part1 = top, hang
-                r.C0, r.C1 = CFrame.new(0, -0.5, 0) * down, CFrame.new(0, 0.5, 0) * down
-                r.Enabled = enabled
-                r.Parent = top
-                if late then hang.Parent = workspace end
-                return hang
-            end
-            local held, loose, later = hung(0, true), hung(10, false), hung(20, true, true)
-            step(5)
-            held.AssemblyAngularVelocity = Vector3.new(2, 5, 0)
-            step(30)
-            near(held.Position.Y, 39, 0.01)
-            assert(held.AssemblyAngularVelocity.Y > 3, tostring(held.AssemblyAngularVelocity))
-            near(held.AssemblyAngularVelocity.X, 0, 0.1)
-            assert(loose.Position.Y < 30, tostring(loose.Position.Y))
-            near(later.Position.Y, 39, 0.01)
-        "#);
-    }
-}
-
-#[test]
-fn nextgen_a_fast_spinning_constraint_newborn_takes_the_half_grid_from_its_second_tick() {
-    // Studio 0.749 fuzz-reduce-c1/r1121-noballast (r0): MaxForce 4 pulls the 0.044-mass cylinder along each axis at
-    // 90.9 stud/s² flat. Its spin passes the 120 Hz band within two ticks, so frame 1 is 1/240, 1/240, 1/120: 11/10 of
-    // four 1/240 steps' travel (0.0157892) at the same 1.5158 stud/s. R_ENGINE_NEXTGEN_CONSTRAINT_HALF_GRID=0 fails it.
-    check_solver(Some(crate::PhysicsSolver::NextGeneration), r#"
-        local body = Instance.new("Part")
-        body.Shape, body.CanCollide, body.Material = Enum.PartType.Cylinder, false, Enum.Material.SmoothPlastic
-        body.Size = Vector3.new(2, 0.2, 0.2)
-        body.CFrame = CFrame.new(0, 12, 0) * CFrame.Angles(math.rad(-45), math.rad(5), math.rad(5))
-        body.Parent = workspace
-        local pivot = Instance.new("Part")
-        pivot.Anchored, pivot.CanCollide, pivot.Material = true, false, Enum.Material.Ice
-        pivot.Size = Vector3.new(1, 1, 1)
-        pivot.CFrame = CFrame.new(1, 13, 1) * CFrame.Angles(math.rad(-45), math.rad(-15), math.rad(5))
-        pivot.Parent = workspace
-        local c = Instance.new("AnimationConstraint")
-        local first = Instance.new("Attachment", body)
-        first.Position, first.Orientation = Vector3.new(0, 0, 0.5), Vector3.new(-45, 30, 0)
-        c.Attachment0, c.Attachment1 = first, Instance.new("Attachment", pivot)
-        c.IsKinematic, c.LinearStrength, c.AngularStrength, c.LinearDamping, c.AngularDamping = false, 0.9, 0.5, 0.1, 0.5
-        c.MaxForce, c.MaxTorque = 4, 256
-        c.Parent = body
-        step(1)
-        near(body.Position.X, 0.0173681006, 1e-6)
-        near(body.AssemblyLinearVelocity.X, 1.51576149, 1e-5)
+    check(r#"
+        workspace.Gravity = 196.2
+        local down = CFrame.Angles(math.pi / 2, 0, 0)
+        local function hung(x, enabled, late)
+            local top, hang = Instance.new("Part"), Instance.new("Part")
+            top.Size, top.CFrame, top.Anchored = Vector3.new(4, 1, 4), CFrame.new(x, 40, 0), true
+            hang.Size, hang.CFrame = Vector3.new(2, 1, 2), CFrame.new(x, 39, 0)
+            top.Parent = workspace
+            if not late then hang.Parent = workspace end
+            local r = Instance.new("Rotate")
+            r.Part0, r.Part1 = top, hang
+            r.C0, r.C1 = CFrame.new(0, -0.5, 0) * down, CFrame.new(0, 0.5, 0) * down
+            r.Enabled = enabled
+            r.Parent = top
+            if late then hang.Parent = workspace end
+            return hang
+        end
+        local held, loose, later = hung(0, true), hung(10, false), hung(20, true, true)
+        step(5)
+        held.AssemblyAngularVelocity = Vector3.new(2, 5, 0)
+        step(30)
+        near(held.Position.Y, 39, 0.01)
+        assert(held.AssemblyAngularVelocity.Y > 3, tostring(held.AssemblyAngularVelocity))
+        near(held.AssemblyAngularVelocity.X, 0, 0.1)
+        assert(loose.Position.Y < 30, tostring(loose.Position.Y))
+        near(later.Position.Y, 39, 0.01)
     "#);
 }
 
@@ -968,15 +583,15 @@ fn articulated_slider_stops_keep_the_measured_pose_tolerance() {
 /// A script's Destroy of a model whose constraints and attachments tie it to the world: the moves of the model's descendants reuse
 /// the constraint pass its root's detach made (articulated.rs destroyed_inside) and the world goes on to the bit as with a pass at
 /// every move (`R_ENGINE_DESTROY_CONSTRAINT_PASS=0`): every remaining part's position and each remaining constraint's Active over
-/// the frames after, both solvers. A constraint outside the model, with an attachment hung in a Folder under its part, stays in
+/// the frames after. A constraint outside the model, with an attachment hung in a Folder under its part, stays in
 /// the solve; the model's own and the one with an end in it leave it.
 #[test]
 fn a_destroy_reuses_its_roots_constraint_pass_for_the_moves_inside() {
-    use crate::{Engine, PhysicsSolver, RunContext, world::tests::run};
-    let take = |solver: PhysicsSolver, reuse: &str| {
+    use crate::{Engine, RunContext, world::tests::run};
+    let take = |reuse: &str| {
         let job = crate::env_track::Job::new([("R_ENGINE_DESTROY_CONSTRAINT_PASS", Some(reuse))]).unwrap();
         let _here = crate::env_track::enter(Some(job));
-        let engine = Engine::new(Options { physics: true, physics_solver: Some(solver), mode: "play".into(),
+        let engine = Engine::new(Options { physics: true, mode: "play".into(),
             run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
         let vm = mlua::Lua::new();
         crate::lua::start(&vm, &engine).unwrap();
@@ -1028,25 +643,23 @@ fn a_destroy_reuses_its_roots_constraint_pass_for_the_moves_inside() {
         }
         (seen, super::articulated::PASSES.with(std::cell::Cell::get) - before)
     };
-    for solver in [PhysicsSolver::NextGeneration, PhysicsSolver::Legacy] {
-        let (reused, fewer) = take(solver, "1");
-        let (each, passes) = take(solver, "0");
-        assert_eq!(reused, each, "{solver:?}: the world after the destroy");
-        assert!(fewer < passes, "{solver:?}: {fewer} passes with the reuse, {passes} without");
-        assert!(each[89].contains("Swing") && !each[89].contains("Link"), "{}", each[89]);
-    }
+    let (reused, fewer) = take("1");
+    let (each, passes) = take("0");
+    assert_eq!(reused, each, "the world after the destroy");
+    assert!(fewer < passes, "{fewer} passes with the reuse, {passes} without");
+    assert!(each[89].contains("Swing") && !each[89].contains("Link"), "{}", each[89]);
 }
 
 /// Welded models put into the Workspace while other parts fall: each assembly's offset is worked out once for the move, not once
 /// for each of its parts (gravity.rs assemblies_changed, `R_ENGINE_REGROUP_ONCE`), and the world goes on to the bit as before:
-/// every part's position over the frames after, with physics on (both solvers) and off. The walks taken drop.
+/// every part's position over the frames after, with physics on and off. The walks taken drop.
 #[test]
 fn a_moved_assembly_is_regrouped_once_for_all_its_parts() {
-    use crate::{Engine, PhysicsSolver, RunContext, world::tests::run};
-    let take = |physics: Option<PhysicsSolver>, once: &str| {
+    use crate::{Engine, RunContext, world::tests::run};
+    let take = |physics: bool, once: &str| {
         let job = crate::env_track::Job::new([("R_ENGINE_REGROUP_ONCE", Some(once))]).unwrap();
         let _here = crate::env_track::enter(Some(job));
-        let engine = Engine::new(Options { physics: physics.is_some(), physics_solver: physics, mode: "play".into(),
+        let engine = Engine::new(Options { physics, mode: "play".into(),
             run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
         let vm = mlua::Lua::new();
         crate::lua::start(&vm, &engine).unwrap();
@@ -1096,11 +709,11 @@ fn a_moved_assembly_is_regrouped_once_for_all_its_parts() {
         (seen, crate::world::joints::steps() - before)
     };
     let mut fewer_somewhere = false;
-    for physics in [Some(PhysicsSolver::NextGeneration), Some(PhysicsSolver::Legacy), None] {
+    for physics in [true, false] {
         let (once, steps_once) = take(physics, "1");
         let (each, steps_each) = take(physics, "0");
-        assert_eq!(once, each, "{physics:?}: the world after the moves");
-        assert!(steps_once <= steps_each, "{physics:?}: {steps_once} steps once, {steps_each} each");
+        assert_eq!(once, each, "physics {physics}: the world after the moves");
+        assert!(steps_once <= steps_each, "physics {physics}: {steps_once} steps once, {steps_each} each");
         fewer_somewhere |= steps_once < steps_each;
         assert!(each[59].contains("Piece4"), "{}", each[59]);
     }

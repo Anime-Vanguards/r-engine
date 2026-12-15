@@ -166,7 +166,7 @@ mod tests {
         for id in parts {
             for _ in 0..2 {
                 dom.write_part_motion::<false>(id, cf, v, Some(al), Some(aa), Some(rv), Vec3::Y, None,
-                    Quat::IDENTITY, None, Some(Vec3::ZERO), Vec3::X, Vec3::Z, &mut spare, Some(&delta));
+                    Quat::IDENTITY, Some(Vec3::ZERO), Vec3::X, Vec3::Z, &mut spare, Some(&delta));
             }
         }
         dom.at_mut(parts[1]).store(v, Value::Nil);
@@ -198,7 +198,7 @@ mod tests {
             let delta = crate::dom::assembly_turn(centre, moved, turn);
             let written = parts.map(|part| {
                 dom.write_part_motion::<false>(part, cf, v, Some(al), Some(aa), Some(rv), moved, None,
-                    turn, None, Some(centre), Vec3::Z, Vec3::Y, &mut spare, (part == parts[1]).then_some(&delta))
+                    turn, Some(centre), Vec3::Z, Vec3::Y, &mut spare, (part == parts[1]).then_some(&delta))
             });
             assert_eq!(written[0], written[1]);
             let [a, b] = parts.map(|id| dom.at(id));

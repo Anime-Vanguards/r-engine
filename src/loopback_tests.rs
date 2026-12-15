@@ -54,6 +54,20 @@ fn has(lines: &[String], wanted: &str) -> bool {
     lines.iter().any(|line| line == wanted)
 }
 
+/// A place saved with Workspace.NextGenerationPhysicsSolver Enabled says once that it runs on the standard solver: the server
+/// says it for both sides, and only with physics on
+#[test]
+fn a_place_that_asks_for_the_other_solver_is_warned_about_once() {
+    let place = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/physics-fluid.rbxlx");
+    let harness = r#"return { Server = function() end, Client = function() print("@done") end }"#;
+    for (physics, expected) in [("on", 1), ("off", 0)] {
+        let summary = run_pair("other-solver", harness, None, &["--physics", physics, "--snapshot", &place.to_string_lossy()]);
+        let lines = lines(&summary);
+        let said = lines.iter().filter(|line| line.starts_with("server warn: Workspace.NextGenerationPhysicsSolver is Enabled")).count();
+        assert_eq!((said, lines.iter().filter(|line| line.contains("NextGenerationPhysicsSolver")).count()), (expected, expected), "physics {physics}\n{lines:#?}");
+    }
+}
+
 /// Each side answers RunService and Players as its own: the server has the joining player in Players and no LocalPlayer,
 /// the client its LocalPlayer of the same name and UserId; PlayerAdded fires on the server for the join
 #[test]

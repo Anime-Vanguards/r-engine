@@ -1,5 +1,5 @@
 use glam::Vec3;
-use super::{body::Bodies, broad::Pair, collide::{BoxEdge, Manifold, Pose, Shape, WitnessPatch, collide_rounded_with}, solver::{MARGIN, SLOP}};
+use super::{body::Bodies, broad::Pair, collide::{Manifold, Pose}};
 
 #[derive(Clone, Copy)]
 pub(super) struct Material {
@@ -32,11 +32,6 @@ pub(super) struct Impulse {
     pub feature: u32,
     pub normal: f32,
     pub tangent: Vec3,
-    /// NextGen: the friction force's components in the point's own basis (t1, t2) on its last step, which Studio
-    /// carries as they are into the next step's basis (`tangent` is the same force in world space).
-    pub basis: [f32; 2],
-    /// NextGen: the point's start-of-step slip speed on its last step, 0 when new (the rolling allowance's gate).
-    pub slip: f32,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -44,38 +39,10 @@ pub(super) struct Cache {
     pub normal: Vec3,
     pub points: [Impulse; 4],
     anchors: [[Vec3; 2]; 4],
-    nextgen_edge: BoxEdge,
-    nextgen_witness: WitnessPatch,
     pub len: usize,
-    /// NextGen has tested this pair before (a pair new to the pair list is not): a box pair overlapping at its first test
-    /// with an end in its first frame is admitted at once (nextgen/mod.rs `box_admission`).
-    pub seen: bool,
 }
 
 impl Cache {
-    pub fn nextgen_manifold(&mut self, a: &Shape, pa: &Pose, b: &Shape, pb: &Pose, out: &mut Manifold) -> bool {
-        self.nextgen_manifold_with(a, pa, b, pb, MARGIN, out)
-    }
-
-    /// `nextgen_manifold` at a given margin (a held contact's `HELD_MARGIN`).
-    pub fn nextgen_manifold_with(&mut self, a: &Shape, pa: &Pose, b: &Shape, pb: &Pose, margin: f32, out: &mut Manifold) -> bool {
-        if !collide_rounded_with(a, pa, b, pb, margin, self.len > 0, out) {
-            self.nextgen_edge = Default::default();
-            self.nextgen_witness = Default::default();
-            return false;
-        }
-        self.nextgen_edge.refresh(a, pa, b, pb, SLOP, out);
-        self.nextgen_witness.update(a, pa, b, pb, margin, out);
-        true
-    }
-
-    /// The deepest point's overlap at these shape poses, from the last refresh's anchors.
-    pub fn depth_at(&self, a: &Pose, b: &Pose) -> f32 {
-        self.anchors[..self.len].iter()
-            .map(|[on_a, on_b]| self.normal.dot((a.pos + a.rot * *on_a) - (b.pos + b.rot * *on_b)))
-            .fold(f32::NEG_INFINITY, f32::max)
-    }
-
     pub fn refresh(&mut self, manifold: &Manifold, a: &Pose, b: &Pose, slop: f32) {
         let points = &manifold.points[..manifold.len as usize];
         let (ra, rb) = (a.rot.transpose(), b.rot.transpose());
@@ -131,24 +98,9 @@ impl Cache {
 #[derive(Default)]
 pub(super) struct Contacts {
     pub current: Vec<(Pair, Cache)>,
-    pub retained: Vec<RetainedSupport>,
-    /// Bodies a pose write found asleep, until NextGen steps them: their contacts start within its held margin.
-    pub held: Vec<super::body::BodyId>,
     previous: Vec<(Pair, Cache)>,
     invalid: Vec<bool>,
     touched: Vec<usize>,
-}
-
-pub(super) struct RetainedSupport {
-    pub pair: Pair,
-    pub fixed: usize,
-    pub parts: [crate::InstanceId; 2],
-    pub old_pose: Pose,
-    pub old_centre: Vec3,
-    pub used: bool,
-    /// The `fixed` end is a sleeping load moved by a pose write ([`super::broad::Broad::remember_moved_load`]), not an
-    /// anchored support. Its old pose places the contact, and the load's new centre takes the lever arms.
-    pub moved: bool,
 }
 
 impl Contacts {
@@ -172,17 +124,14 @@ impl Contacts {
         }
     }
 
-    /// Drops the contacts of bodies whose pose was written this frame. NextGen keeps those of a body that was asleep when
-    /// written: Studio 0.749 (measure-contact/lift-margin5) holds a sleeping block set up to 3.5e-6 off its floor on its
-    /// rows, where the same lift made while it is awake falls a 240 Hz tick before the contact returns.
+    /// Drops the contacts of bodies whose pose was written this frame.
     pub fn discard_reframed(&mut self, bodies: &Bodies) {
-        let dropped = |shape: usize| { let meta = &bodies.meta[bodies.shapes[shape].body]; meta.reframe && !meta.moved_asleep };
+        let dropped = |shape: usize| bodies.meta[bodies.shapes[shape].body].reframe;
         self.current.retain(|(pair, _)| !dropped(pair.0) && !dropped(pair.1));
         self.previous.clear();
     }
 
     pub fn invalidate(&mut self, shapes: std::ops::Range<usize>) {
-        self.retained.retain(|entry| !shapes.contains(&entry.pair.0) && !shapes.contains(&entry.pair.1));
         if shapes.is_empty() || self.current.is_empty() { return; }
         if self.invalid.len() < shapes.end { self.invalid.resize(shapes.end, false); }
         for i in shapes {

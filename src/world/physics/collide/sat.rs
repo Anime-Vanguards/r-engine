@@ -88,16 +88,7 @@ pub(super) fn narrow(a: Placed<'_>, b: Placed<'_>, margin: f64, origin: glam::Ve
             }
         });
         let centered_wedge_tie = centered_wedge_box.is_some() && (d - best.0).abs() <= eps && wedge_face_rank(axis) > wedge_face_rank(best.2);
-        // A wedge centred on a box along one axis only leaves by the box's negative face on that axis too. Studio 0.749,
-        // fuzz round 008 seeds 1801, 1805 and 1711 (a wedge spawned at a floor's centre height, 8 or 0.5 studs along it):
-        // the solver trace's contact rows point out of the floor's bottom and carry no force, so the wedge falls, where
-        // the floor's top face held it up and slid it (217 studs at seed 1801).
-        // The box's faces outrank the wedge's, and its negative face its positive one, as for a centred wedge.
-        let plane_wedge_tie = wedge_box.is_some_and(|box_first| {
-            let rank = |axis: Axis| match (box_first, axis) { (true, Axis::A(i)) | (false, Axis::B(i)) => i + 1, _ => 0 };
-            (d - best.0).abs() <= eps && n.dot(best.1).abs() >= 1.0 - 1e-12 && n.dot(b.center) == 0.0 && rank(axis) > rank(best.2)
-        });
-        if d < best.0 - tie || (d < -eps && best.0 >= -eps) || centered_box_tie || centered_wedge_tie || plane_wedge_tie {
+        if d < best.0 - tie || (d < -eps && best.0 >= -eps) || centered_box_tie || centered_wedge_tie {
             best = (d, n, axis);
         }
         true

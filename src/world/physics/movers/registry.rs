@@ -1,5 +1,5 @@
 use std::{cell::RefCell, rc::Rc, sync::Arc};
-use glam::{Affine3A, Mat3, Vec3};
+use glam::{Affine3A, Mat3};
 use rustc_hash::FxHashMap;
 use crate::{ClassId, Engine, InstanceId, Reflection, State};
 use crate::world::{frame, joints, world_root_of};
@@ -126,10 +126,8 @@ impl Layout {
 #[derive(Clone, Copy, Default)]
 struct Launch { fired: bool, reached: bool }
 
-enum Suspended {
-    Startup(InstanceId, u8),
-    AllAxes([Option<InstanceId>; 2], [Vec3; 2]),
-}
+/// The part and the starts a disabled drive had taken
+type Suspended = (InstanceId, u8);
 
 pub(super) struct Registry {
     pub layout: Layout,
@@ -167,13 +165,6 @@ impl Registry {
             let part = entry.binding.first.part;
             let hit = match &entry.drive {
                 Drive::Rocket(r) => r.reached_after_step(state, part),
-                // Studio 0.749 mover-props/bodyposition-reached-target, both takes: the box fired at frame 79, the
-                // first published pose within 0.1 stud of its goal (0.0984; frame 78 was 0.1060), and once at
-                // frame 0 for a mover created on its goal. A goal edit re-arms it.
-                Drive::Alignment(align) => align.body_position_goal().is_some_and(|goal| state.dom.get(part).is_some() && {
-                    let frame = frame::affine_of(state.dom.raw_get(part, self.layout.keys.cframe));
-                    frame.matrix3.is_finite() && goal.distance_squared(frame.translation.into()) <= 0.1 * 0.1
-                }),
                 _ => false,
             };
             if !entry.flight.reached && hit {
@@ -206,16 +197,12 @@ impl Registry {
         let props = self.layout.props(state, id);
         let binding = self.layout.binding(&props, kind);
         let launch = self.launches.get(&id).copied().unwrap_or_default();
-        let created = !self.by_id.contains_key(&id);
         let Some(binding) = binding.filter(|_| kind != Kind::RocketPropulsion || launch.fired) else {
             if kind.modern() && !props.boolean(self.layout.keys.enabled)
                 && let Some(&index) = self.by_id.get(&id) {
                 let entry = &self.entries[index];
                 if let Some(startup) = &entry.startup {
-                    self.suspended.insert(id, Suspended::Startup(entry.binding.first.part, startup.starts));
-                } else if let Drive::Alignment(alignment) = &entry.drive
-                    && let Some(axes) = alignment.all_axes_tangents {
-                    self.suspended.insert(id, Suspended::AllAxes(entry.binding.parts(), axes));
+                    self.suspended.insert(id, (entry.binding.first.part, startup.starts));
                 }
             }
             self.remove(state, id);
@@ -242,18 +229,14 @@ impl Registry {
             entry.binding = binding;
             index
         } else {
-            let mut drive = Drive::read(kind, &props);
+            let drive = Drive::read(kind, &props);
             let mut flight = Flight::default();
             flight.reset(launch.reached);
             let index = self.entries.len();
             self.by_id.insert(id, index);
             self.activity.subscribe(id, binding);
             let starts = match self.suspended.remove(&id) {
-                Some(Suspended::Startup(part, starts)) if part == binding.first.part => starts,
-                Some(Suspended::AllAxes(parts, axes)) if parts == binding.parts() => {
-                    if let Drive::Alignment(alignment) = &mut drive { alignment.all_axes_tangents = Some(axes); }
-                    0
-                }
+                Some((part, starts)) if part == binding.first.part => starts,
                 _ => 0,
             };
             let startup = kind.sampled_drive().then(|| Startup::from_starts(starts));
@@ -263,24 +246,6 @@ impl Registry {
         if (kind.sampled_drive() || matches!(&self.entries[index].drive, Drive::Alignment(a) if a.twist_impulse.is_some()))
             && self.feedback_rows.capacity() < self.entries.len() {
             self.feedback_rows.reserve(self.entries.len() - self.feedback_rows.len());
-        }
-        if kind == Kind::BodyPosition {
-            let launch = self.launches.entry(id).or_default();
-            // Studio 0.749 mover-props/bodyposition-reached-target, both takes: a BodyPosition parented with its goal
-            // at the box's position fired ReachedTarget at frame 0, before the first physics step (r-engine's first check
-            // ran after frame 1's step).
-            let next_generation = state.physics.as_ref().is_some_and(|scene| scene.next_generation());
-            let entry = &mut self.entries[index];
-            if created && next_generation && !launch.reached
-                && let Drive::Alignment(align) = &entry.drive && let Some(goal) = align.body_position_goal()
-                && state.dom.get(entry.binding.first.part).is_some() {
-                let frame = frame::affine_of(state.dom.raw_get(entry.binding.first.part, self.layout.keys.cframe));
-                if frame.matrix3.is_finite() && goal.distance_squared(frame.translation.into()) <= 0.1 * 0.1 {
-                    launch.reached = true;
-                    entry.flight.reached = true;
-                    self.pending_signals.push(id);
-                }
-            }
         }
         let bodies = self.activity.resolve(state, &self.layout.r, binding);
         self.activity.assign(&mut self.entries, index, bodies);

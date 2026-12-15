@@ -20,7 +20,7 @@ fn describe(args: &[&str], output: &Output) -> String {
 /// and a passing scoring of this test's writes one.
 #[test]
 fn physics_traces_and_parity() {
-    // (with R_ENGINE_PARITY_RECORDS set, the scoreboards also go to physics/ there, one per solver scored, for the parity
+    // (with R_ENGINE_PARITY_RECORDS set, the scoreboard also goes to physics/ there, for the parity
     // page: tools/parity-page)
     let records = std::env::var_os("R_ENGINE_PARITY_RECORDS").map(|dir| std::path::PathBuf::from(dir).join("physics").to_string_lossy().into_owned());
     let exe = env!("CARGO_BIN_EXE_r-engine");

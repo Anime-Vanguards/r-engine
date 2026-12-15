@@ -1,5 +1,4 @@
 use super::{Coordinate, Inputs, Limits, Pair, Rows};
-use super::geometry::Scalar;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) struct BallSocket {
@@ -9,9 +8,6 @@ pub(super) struct BallSocket {
 }
 
 impl BallSocket {
-    /// A cone limit (twist limits need one).
-    pub fn limits_enabled(&self) -> bool { self.cone.is_some() }
-
     pub fn read(input: &Inputs<'_>) -> Self {
         let keys = input.keys;
         let cone = input.cone(keys.hinge_stops.upper);
@@ -37,7 +33,7 @@ impl BallSocket {
             let mut row = pair.angular(direction);
             row.min_impulse = -budget;
             row.max_impulse = budget;
-            if pair.next_generation { rows.scalar(row, Scalar::Friction); } else { rows.push(row); }
+            rows.push(row);
         }
     }
 }

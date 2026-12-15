@@ -171,7 +171,7 @@ const json = value => JSON.stringify(value, (_key,v) => typeof v === "number" ?
 
 export function exportBodyFrames(file, filter, destination) {
 	const raw = JSON.parse(fs.readFileSync(file, "utf8"));
-	if (!raw.nativeSession || !raw.birth) throw new Error("Choose a native raw take recorded with capture --birth-witness.");
+	if (!raw.nativeSession || !raw.birth) throw new Error("Choose a native raw take with a birth witness.");
 	const rows = [];
 	let fd, temporary;
 	if (destination) {

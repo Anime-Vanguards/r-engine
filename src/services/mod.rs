@@ -1686,7 +1686,6 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                     false
                 }
             });
-            crate::world::broadphase::stepped(engine);
             crate::world::broadphase::index_parts(engine);
             // Both the touch and removal phase probes in Studio 0.747 delivered callbacks before PostSimulation.
             if physics_signals {
@@ -1736,7 +1735,6 @@ fn simulation_idle(engine: &Engine) -> bool {
         && crate::world::humanoid::idle(&state)
         && crate::world::joints::idle(&state)
         && crate::world::gravity::idle(&state)
-        && crate::world::broadphase::idle(&state)
 }
 
 /// Whether none of RunService's `events` has a handler (a connection or a waiting thread)

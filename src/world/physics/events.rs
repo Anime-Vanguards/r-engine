@@ -2,25 +2,9 @@ use std::collections::VecDeque;
 use glam::Vec3;
 use rustc_hash::{FxHashMap, FxHashSet};
 use crate::{ClassId, Engine, InstanceId, NameId, Reflection, State, instance, signal::SignalId, value::Value, world::joints};
-use super::{Substep, body::Bodies, broad::{Broad, Pair}, collide::{self, Manifold, Pose, Shape}, sleep::Sleep};
+use super::{Substep, body::Bodies, broad::{Broad, Pair}, collide::{self, Manifold}, sleep::Sleep};
 
 type PartPair = (InstanceId, InstanceId);
-
-fn sensor_meets_bounds(state: &State, bodies: &Bodies, a: &super::body::Collider, b: &super::body::Collider) -> bool {
-    use crate::world::{frame, query};
-    let (ball, radius, mesh) = match (&a.shape, &b.shape) {
-        (Shape::Ball { r }, Shape::CookedHull { .. }) => (a, *r, b),
-        (Shape::CookedHull { .. }, Shape::Ball { r }) => (b, *r, a),
-        _ => return true,
-    };
-    // Sample the part's simulation pose; a script sees its last published pose until writeback.
-    let body = Pose { pos: bodies.pos[mesh.body], rot: bodies.rot_mat[mesh.body] };
-    let part = body.compose(bodies.part_pose[mesh.part_index]);
-    let size = state.dom.raw_get(mesh.part, crate::K::Size as NameId).and_then(frame::vector_of).unwrap_or(Vec3::ONE);
-    let solid = query::Solid { part: mesh.part, frame: glam::Affine3A::from_mat3_translation(part.rot, part.pos),
-        shape: query::Shape::Box(size * 0.5) };
-    query::sphere_meets_mesh_at(state, ball.pose.pos, radius, &solid)
-}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum TouchSample { Start, Step, Published }
@@ -52,18 +36,6 @@ pub(super) struct Events {
     armed_blasts: FxHashSet<InstanceId>,
     blast_expiries: VecDeque<(f64, InstanceId)>,
     pub deferred_touches: bool,
-    /// The scene runs the Next Generation solver this frame.
-    pub next_generation: bool,
-    /// Roots a script set moving after their birth frame: NextGen checks their sensor touches on a substep of the frame
-    /// ([`Events::touch_offset`]), the rest on the frame's starting pose.
-    pub scripted: FxHashSet<InstanceId>,
-    /// The substep whose starting pose the coming sample sees (0: the frame's start; `usize::MAX`: the published pose).
-    pub substep: usize,
-    /// The substep a NextGen frame checks scripted movers' sensor touches on, by world phase.
-    pub touch_offset: usize,
-    /// Sensor pairs seen overlapping this frame on a pose that is not checked, or begun on the checked one: at the published pose
-    /// each that no longer overlaps ends this frame.
-    pub glimpsed: Vec<(InstanceId, InstanceId)>,
     pub spent: Vec<InstanceId>,
     pub changed_parts: Vec<InstanceId>,
     owners: FxHashMap<SignalId, InstanceId>,
@@ -75,7 +47,7 @@ impl Events {
     pub fn new(r: &Reflection) -> Self {
         Self { names: TouchNames::resolve(r), groups: r.name_id("TouchesUseCollisionGroups"),
             blast: BlastNames::resolve(r), pending_blasts: Vec::new(), armed_blasts: FxHashSet::default(), blast_expiries: VecDeque::new(),
-            deferred_touches: false, next_generation: false, scripted: FxHashSet::default(), substep: 0, touch_offset: 0, glimpsed: Vec::new(), spent: Vec::new(), changed_parts: Vec::new(),
+            deferred_touches: false, spent: Vec::new(), changed_parts: Vec::new(),
             owners: FxHashMap::default(), interested: FxHashSet::default(), touches: TouchPairs::default() }
     }
 
@@ -167,23 +139,6 @@ impl Events {
         }
     }
 
-    /// Studio 0.749 NextGen, fuzz-nextgen-r1621/seed-1626 (events/touch-inline-mutations with a part welded to the sensor wall by
-    /// a WeldConstraint the wall carries): the wall's open touches end and begin again when the wall is reparented inside the
-    /// Workspace (PH19) and when its Position is written (PH29), as a changed assembly's do (`rigid_links_changed`); the scene
-    /// without the weld fires nothing at either.
-    pub fn rewelded(&mut self, bodies: &Bodies, parts: &[InstanceId]) {
-        if !self.next_generation || self.touches.edges.len() == self.touches.free.len() { return; }
-        for &part in parts {
-            let Some(id) = bodies.find(part) else { continue };
-            for &member in &bodies.parts[bodies.meta[id].parts.clone()] {
-                if self.touches.has_open(member) {
-                    self.reset_part(member);
-                    self.changed_parts.push(member);
-                }
-            }
-        }
-    }
-
     pub fn mask_written(&mut self, bodies: &Bodies, affects: impl Fn(InstanceId, InstanceId) -> bool, wake: &mut Vec<super::body::BodyId>) {
         if !self.listening() || self.touches.edges.len() == self.touches.free.len() { return; }
         // Studio 0.747 events/filter-mask-contacts: either named singleton end restarts
@@ -225,7 +180,7 @@ impl Events {
         }
     }
 
-    pub fn sample(&mut self, bodies: &Bodies, broad: &Broad, frame: u64, sample: TouchSample, tick: Option<Substep>, nextgen: Option<&State>) {
+    pub fn sample(&mut self, bodies: &Bodies, broad: &Broad, frame: u64, sample: TouchSample, tick: Option<Substep>) {
         let mut manifold = Manifold::default();
         let parts = |p: &Pair| p.touch_order(bodies).map(|s| s.part);
         for pieces in broad.touch_pairs.chunk_by(|x, y| parts(x) == parts(y)) {
@@ -237,56 +192,21 @@ impl Events {
             let can_report = a.can_touch && b.can_touch;
             if !can_report && self.touches.find([first_part, second_part]).is_none() { continue; }
             let sensor = !a.collidable || !b.collidable || !a.allows(b) || broad.exclusions.contains(first_part, second_part);
-            if sensor && nextgen.is_some_and(|state| !sensor_meets_bounds(state, bodies, a, b)) {
-                self.touches.gap((first_part, second_part), f32::NEG_INFINITY, frame, true, can_report);
-                continue;
-            }
             // Studio 0.747 welded glider: the 60 Hz body already overlaps on fine ticks
             // 313–315, but the first Touched and contact solve both use tick 316.
-            // Studio 0.749 NextGen, events/touch-substep-onset, -start and -late (2 takes per world phase; blocks and balls,
-            // CanCollide=false and NoCollisionConstraint alike, a start from rest at PH1 to PH8, with or without a teleport): a sensor
-            // touch of a mover a script set moving after its birth frame is seen on the pose after substep 0, 3, 2, 3 of each frame in
-            // world phase 0, 1, 2, 3, begin and end; one moving since its birth frame only on the frame's starting pose (also
-            // filters/sensor-watched, enter PH18 and leave PH49 in every phase).
-            let mut glimpse = false;
-            let checked = self.next_generation && sensor;
-            if checked {
-                let scripted = [a.body, b.body].into_iter().any(|id| self.scripted.contains(&bodies.meta[id].root));
-                glimpse = self.substep != if scripted { self.touch_offset } else { 0 };
-            } else if !sensor && tick.is_some_and(|t| t.pair(bodies, [a.body, b.body]).is_none()) { continue; }
+            if !sensor && tick.is_some_and(|t| t.pair(bodies, [a.body, b.body]).is_none()) { continue; }
             let depth = pieces.iter().map(|p| {
                 let (a, b) = (&bodies.shapes[p.0], &bodies.shapes[p.1]);
                 if collide::collide(&a.shape, &a.pose, &b.shape, &b.pose, 0.0, &mut manifold) {
                     manifold.points[..manifold.len as usize].iter().map(|p| p.depth).fold(f32::NEG_INFINITY, f32::max)
                 } else { f32::NEG_INFINITY }
             }).fold(f32::NEG_INFINITY, f32::max);
-            // Studio 0.749 NextGen: a sensor touches a ball exactly tangent to it (events/filter-switch-causes phase 2 and
-            // touch-interest begin there) but not an exactly tangent box (filters/sensor-watched phase 0 neither begins nor stays).
-            let ball = matches!(a.shape, collide::Shape::Ball { .. }) || matches!(b.shape, collide::Shape::Ball { .. });
-            let tangent = !sensor || self.next_generation && ball;
-            let touching = depth > 0.0 || tangent && depth == 0.0;
+            let touching = depth > 0.0 || !sensor && depth == 0.0;
             let pair = (first_part, second_part);
-            if glimpse {
-                // Studio 0.749 NextGen, events/touch-teleport and touch-substep-late (all four world phases): a block crossing a
-                // sensor at 600 studs/s between two checked poses fires Touched and TouchEnded in that frame, and so does one
-                // begun on the checked pose (phase 2, substep 2) that is out of the sensor on the published one; slower movers
-                // end only on the checked pose.
-                let open = self.touches.is_open([first_part, second_part]);
-                if touching {
-                    if !open && !self.glimpsed.contains(&pair) { self.glimpsed.push(pair); }
-                } else if sample == TouchSample::Published && self.glimpsed.contains(&pair) {
-                    if !open { self.touches.observe(pair, frame, sensor, can_report, TouchSample::Step, true); }
-                    self.touches.gap(pair, -1.0, frame, sensor, can_report);
-                }
-                continue;
-            }
-            if touching && checked && !self.glimpsed.contains(&pair) && !self.touches.is_open([first_part, second_part]) { self.glimpsed.push(pair); }
             if touching {
-                self.touches.observe(pair, frame, sensor, can_report, sample, checked);
+                self.touches.observe(pair, frame, sensor, can_report, sample);
             } else if sensor || self.touches.early_end_frame == Some(frame) {
-                // In events/touch-impact a placed overlap can first clear the floor at writeback; a checked sensor pair at exactly
-                // zero depth (a tangent box) is apart.
-                let depth = if checked && depth == 0.0 { -f32::MIN_POSITIVE } else { depth };
+                // In events/touch-impact a placed overlap can first clear the floor at writeback.
                 self.touches.gap(pair, depth, frame, sensor, can_report);
             }
         }
@@ -362,26 +282,7 @@ pub(super) fn sync_interest(engine: &Engine, state: &mut State, part: InstanceId
     if change == InterestChange::Connect { owned.events.reset_part(part); } else { owned.events.invalidate(part); }
     if let Some((_, body, index)) = owned.bodies.slot(part) {
         owned.events.changed_parts.push(part);
-        let mut shapes = owned.bodies.part_shapes[index].clone();
-        if changed && change != InterestChange::CanTouch && owned.next_generation() {
-            owned.broad.sleeping_changed(&owned.bodies, &mut owned.sleep);
-            if owned.bodies.deferred_count != 0 {
-                let mut to_expand = Vec::new();
-                if owned.bodies.meta[body].has_deferred {
-                    to_expand.push(body);
-                }
-                if owned.sleep.sleeping(body) {
-                    owned.broad.deferred_overlapping_fixed(&owned.bodies, shapes.clone(), &mut to_expand);
-                }
-                if owned.expand_deferred_bodies(&engine.reflection, state, &mut to_expand) {
-                    shapes = owned.bodies.part_shapes[index].clone();
-                }
-            }
-            owned.broad.touch_interest_wakes(&owned.bodies, &owned.sleep, body, shapes.clone());
-            for &id in &owned.broad.wake {
-                if owned.sleep.sleeping(id) { owned.sleep_changed |= owned.sleep.wake(&mut owned.bodies, id, &mut owned.events); }
-            }
-        }
+        let shapes = owned.bodies.part_shapes[index].clone();
         if can_touch && shapes.is_empty() && owned.events.listening() {
             owned.bodies.meta[body].resized_asleep |= owned.sleep.sleeping(body);
             owned.pending.add(part);
@@ -511,11 +412,6 @@ pub(in crate::world) fn has_placements(scene: &super::Physics) -> bool {
     !scene.events.touches.placements.is_empty()
 }
 
-/// [`has_placements`] in a NextGen scene (world/broadphase.rs finish_bulk_touch_placement)
-pub(in crate::world) fn has_next_generation_placements(scene: &super::Physics) -> bool {
-    scene.events.next_generation && has_placements(scene)
-}
-
 /// Studio 0.747 events/touch-inline-cell-boundary: only a last shared cell lost during
 /// a script placement ends the pair, even when it returns before the next physics step.
 pub(in crate::world) fn finish_placements(scene: &mut super::Physics, mut separated: impl FnMut([InstanceId; 2]) -> bool) {
@@ -568,8 +464,7 @@ impl TouchPairs {
         }
     }
 
-    /// `checked`: a NextGen sensor pair seen on its checked pose, which no later sample in the frame keeps or ends early.
-    pub fn observe(&mut self, (a, b): PartPair, frame: u64, sensor: bool, can_report: bool, sample: TouchSample, checked: bool) {
+    pub fn observe(&mut self, (a, b): PartPair, frame: u64, sensor: bool, can_report: bool, sample: TouchSample) {
         let parts = [a, b];
         let index = parts.map(|p| p.index as usize);
         // In events/touch-impact a new overlap after flight first fires on the next
@@ -586,10 +481,8 @@ impl TouchPairs {
             // preserves this overlap. Its physical response can still separate the parts this frame.
             if touch.sensor != sensor {
                 touch.sensor = sensor;
-                if !checked {
-                    touch.early_end_frame = Some(frame);
-                    self.early_end_frame = Some(frame);
-                }
+                touch.early_end_frame = Some(frame);
+                self.early_end_frame = Some(frame);
             }
             if !touch.open {
                 touch.open = true;
@@ -628,10 +521,6 @@ impl TouchPairs {
         for (end, i) in index.into_iter().enumerate() { self.adjacent[i].push(Link { edge, end }); }
         self.check.push(edge);
         if report_now { self.transitions.push((true, (a, b), BOTH_ENDS)); }
-    }
-
-    fn is_open(&self, parts: [InstanceId; 2]) -> bool {
-        self.find(parts).is_some_and(|edge| self.edges[edge].open)
     }
 
     fn find(&self, parts: [InstanceId; 2]) -> Option<usize> {
@@ -797,7 +686,7 @@ pub(super) fn install(engine: &std::rc::Rc<crate::Engine>) {
                     // A zero gap returns no parts, while 0.01 studs of overlap does.
                     let reported = own_collide && entry.can_collide || own_touch && state.dom.boolean(*other, touch) != Some(false)
                         && (own_interest || scene.events.interested.contains(other));
-                    if reported && parts_overlap(&state, &entry.solid, &own, scene.next_generation()) {
+                    if reported && parts_overlap(&state, &entry.solid, &own) {
                         found.push(*other);
                     }
                 }
@@ -809,29 +698,23 @@ pub(super) fn install(engine: &std::rc::Rc<crate::Engine>) {
 
 /// Studio 0.747 events/touch-solids: the small box meets the cylinder's side and end but
 /// misses the corner of its rectangular bounds. The tangency control in touch-query is empty, and an overlap must exceed
-/// [`QUERY_OVERLAP`](crate::world::query::QUERY_OVERLAP) (Studio 0.749 fuzz-nextgen-cuts/query-exit: a ball flush with a
+/// [`QUERY_OVERLAP`](crate::world::query::QUERY_OVERLAP) (Studio 0.749 query-exit: a ball flush with a
 /// cylinder's side or a wedge's bottom turned 90 degrees is not touching).
-pub(in crate::world) fn parts_overlap(state: &State, a: &crate::world::query::Solid, b: &crate::world::query::Solid, next_generation: bool) -> bool {
-    if next_generation && !crate::world::query::sphere_meets_mesh_bounds(state, a, b) { return false; }
+pub(in crate::world) fn parts_overlap(state: &State, a: &crate::world::query::Solid, b: &crate::world::query::Solid) -> bool {
     let pose = |s: &crate::world::query::Solid| collide::Pose {
         pos: Vec3::from(s.frame.translation), rot: glam::Mat3::from(s.frame.matrix3),
     };
     let (a_pose, b_pose) = (pose(a), pose(b));
     let mut manifold = Manifold::default();
     let mut overlap = false;
-    super::solver_colliders(state, a, next_generation, false, |a, local_a, _, _| {
+    super::solver_colliders(state, a, |a, local_a, _, _| {
         let pa = a_pose.compose(local_a);
-        super::solver_colliders(state, b, next_generation, false, |b, local_b, _, _| {
+        super::solver_colliders(state, b, |b, local_b, _, _| {
             if overlap { return; }
             let pb = b_pose.compose(local_b);
             if collide::collide(&a, &pa, &b, &pb, 0.0, &mut manifold) {
-                // Studio 0.749 tilted sheets: a synchronous sphere query near a flat
-                // mesh face first reports overlap at about 0.0002 stud of penetration.
-                // Every other pair must overlap by more than QUERY_OVERLAP: flush parts are not touching.
-                let min_depth = if matches!((&a, &b),
-                    (Shape::Ball { .. }, Shape::CookedHull { .. }) |
-                    (Shape::CookedHull { .. }, Shape::Ball { .. })) { 0.0002 } else { crate::world::query::QUERY_OVERLAP };
-                overlap = manifold.points[..manifold.len as usize].iter().any(|point| point.depth > min_depth);
+                // A pair must overlap by more than QUERY_OVERLAP: flush parts are not touching.
+                overlap = manifold.points[..manifold.len as usize].iter().any(|point| point.depth > crate::world::query::QUERY_OVERLAP);
             }
         });
     });
@@ -1024,13 +907,13 @@ mod tests {
         let mut broad = Broad::default();
         let tick = |index| Some(Substep { index, dt: 1.0 / 240.0, gravity: Vec3::ZERO });
         broad.touch_pairs.push(Pair(0, 1));
-        events.sample(&bodies, &broad, 78, TouchSample::Start, tick(312), None);
+        events.sample(&bodies, &broad, 78, TouchSample::Start, tick(312));
         bodies.shapes[1].pose.pos.y = 0.75;
-        for fine in 313..316 { events.sample(&bodies, &broad, 78, TouchSample::Step, tick(fine), None); }
-        events.sample(&bodies, &broad, 78, TouchSample::Published, None, None);
+        for fine in 313..316 { events.sample(&bodies, &broad, 78, TouchSample::Step, tick(fine)); }
+        events.sample(&bodies, &broad, 78, TouchSample::Published, None);
         events.touches.finish(78, |_| true);
         assert!(events.touches.transitions.is_empty());
-        events.sample(&bodies, &broad, 79, TouchSample::Start, tick(316), None);
+        events.sample(&bodies, &broad, 79, TouchSample::Start, tick(316));
         assert_eq!(events.touches.transitions, [(true, (part(1), part(2)), BOTH_ENDS)]);
     }
 
@@ -1038,16 +921,16 @@ mod tests {
     fn rigid_physics_distinguishes_a_placed_overlap_from_an_incoming_impact() {
         let pair = (InstanceId { index: 4, generation: 1 }, InstanceId { index: 5, generation: 1 });
         let mut touches = TouchPairs::default();
-        touches.observe(pair, 1, false, true, TouchSample::Start, false);
+        touches.observe(pair, 1, false, true, TouchSample::Start);
         touches.gap(pair, -0.1, 1, false, true);
         touches.finish(1, |_| true);
         assert_eq!(touches.transitions, [(true, pair, BOTH_ENDS), (false, pair, BOTH_ENDS)]);
 
         touches.transitions.clear();
-        touches.observe(pair, 4, false, true, TouchSample::Published, false);
+        touches.observe(pair, 4, false, true, TouchSample::Published);
         touches.finish(4, |_| true);
         assert!(touches.transitions.is_empty());
-        touches.observe(pair, 5, false, true, TouchSample::Start, false);
+        touches.observe(pair, 5, false, true, TouchSample::Start);
         touches.gap(pair, -0.1, 5, false, true);
         touches.finish(5, |_| true);
         assert_eq!(touches.transitions, [(true, pair, BOTH_ENDS)]);
@@ -1055,13 +938,13 @@ mod tests {
         assert_eq!(touches.transitions, [(true, pair, BOTH_ENDS), (false, pair, BOTH_ENDS)]);
 
         touches.transitions.clear();
-        touches.observe(pair, 9, false, true, TouchSample::Start, false);
+        touches.observe(pair, 9, false, true, TouchSample::Start);
         touches.finish(9, |_| true);
         assert_eq!(touches.transitions, [(true, pair, BOTH_ENDS), (false, pair, BOTH_ENDS)]);
 
         touches.transitions.clear();
-        touches.observe(pair, 10, false, true, TouchSample::Start, false);
-        touches.observe(pair, 10, false, true, TouchSample::Published, false);
+        touches.observe(pair, 10, false, true, TouchSample::Start);
+        touches.observe(pair, 10, false, true, TouchSample::Published);
         touches.finish(10, |_| true);
         assert_eq!(touches.transitions, [(true, pair, BOTH_ENDS)]);
     }
@@ -1072,8 +955,8 @@ mod tests {
         let (base, pivot, neighbour) = (part(1), part(2), part(3));
         let mut events = Events::new(&Reflection::shared().unwrap());
         events.interested.insert(base);
-        events.touches.observe((base, pivot), 1, true, true, TouchSample::Start, false);
-        events.touches.observe((base, neighbour), 1, true, true, TouchSample::Start, false);
+        events.touches.observe((base, pivot), 1, true, true, TouchSample::Start);
+        events.touches.observe((base, neighbour), 1, true, true, TouchSample::Start);
         events.touches.finish(1, |_| false);
         events.touches.transitions.clear();
         // On re-enable the direct pivot drops out of signal sampling; its other neighbour stays asleep.
@@ -1088,13 +971,13 @@ mod tests {
         let part = |index| InstanceId { index, generation: 1 };
         let (floor, a, b) = (part(8), part(3), part(12));
         let mut pairs = TouchPairs::default();
-        pairs.observe((floor, a), 1, true, true, TouchSample::Start, false);
-        pairs.observe((b, floor), 1, true, true, TouchSample::Start, false);
+        pairs.observe((floor, a), 1, true, true, TouchSample::Start);
+        pairs.observe((b, floor), 1, true, true, TouchSample::Start);
         pairs.finish(1, |_| false);
         assert!(pairs.check.is_empty());
         pairs.transitions.clear();
         pairs.check_part(b, false);
-        pairs.observe((b, floor), 2, true, true, TouchSample::Start, false);
+        pairs.observe((b, floor), 2, true, true, TouchSample::Start);
         pairs.finish(2, |p| p == b);
         assert_eq!(pairs.check.len(), 1);
         pairs.finish(3, |_| false);

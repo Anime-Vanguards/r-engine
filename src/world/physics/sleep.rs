@@ -50,7 +50,8 @@ impl Sleep {
 
     pub fn sleeping(&self, id: BodyId) -> bool { self.group[id] != NONE }
 
-    /// A next-generation island can shed an individual assembly and keep solving its neighbors.
+    /// Puts one awake assembly to sleep by itself.
+    #[cfg(test)]
     pub fn sleep_assembly(&mut self, bodies: &mut Bodies, id: BodyId) {
         debug_assert!(!self.sleeping(id));
         self.group[id] = id;
@@ -59,48 +60,6 @@ impl Sleep {
         self.changed.push(id);
         self.attach_rider(bodies, id);
         bodies.notice(id, super::rows::BodyChangeKind::Slept);
-    }
-
-    pub fn moving_joint_neighbor(bodies: &Bodies, id: BodyId) -> bool {
-        let m = &bodies.meta[id];
-        // Creator Hub, Physics / Sleep system: an awake mechanical neighbor can wake a checking assembly.
-        m.last_linear.length_squared() > 0.48 * 0.48 || m.last_spin.length_squared() * m.radius.powi(2) > 0.59 * 0.59
-    }
-
-    /// The sleeping body of `pair` that its awake partner strikes, if any, and whether the partner strikes it from above
-    /// while already overlapping it ([`super::struck_sink`]). With `relative`, the striker closes at its speed relative
-    /// to the sleeper's reported velocity and spin at the contact point.
-    pub fn impacted_assembly(&self, bodies: &Bodies, pair: super::broad::Pair, dt: f32, updated: bool, relative: bool,
-        gravity: Vec3) -> Option<(BodyId, bool)> {
-        let a = &bodies.shapes[pair.0];
-        let b = &bodies.shapes[pair.1];
-        let (moving, resting, direction) = match (self.sleeping(a.body), self.sleeping(b.body)) {
-            (false, true) => (a.body, b.body, 1.0),
-            (true, false) => (b.body, a.body, -1.0),
-            _ => return None,
-        };
-        let m = &bodies.meta[moving];
-        let (v, w) = if updated { (bodies.velocity.linear[moving], bodies.velocity.spin[moving]) } else { (m.last_linear, m.last_spin) };
-        // The 0.749 five-box stack sheds lower bodies while its top moves. A swept broadphase
-        // pair alone would reactivate them. sleep/wake-touch wakes the resting target on impact.
-        let bound = v.length() + w.length() * m.radius;
-        if bound <= 1.0 { return None; }
-        let mut manifold = super::collide::Manifold::default();
-        if !super::collide::collide(&a.shape, &a.pose, &b.shape, &b.pose, bound * dt, &mut manifold) { return None; }
-        let toward = manifold.normal * direction;
-        let (rv, rw) = if relative { (bodies.velocity.linear[resting], bodies.velocity.spin[resting]) } else { (Vec3::ZERO, Vec3::ZERO) };
-        let closing = |point: &super::collide::ContactPoint| {
-            (v + w.cross(point.pos - bodies.pos[moving]) - rv - rw.cross(point.pos - bodies.pos[resting])).dot(toward)
-        };
-        let points = &manifold.points[..manifold.len as usize];
-        let struck = points.iter().any(|point| {
-            let closing = closing(point);
-            closing > 1.0 && point.depth + closing * dt >= 0.0
-        });
-        if !struck { return None; }
-        let from_above = super::struck_sink() && toward.dot(gravity.normalize_or_zero()) > 0.5
-            && points.iter().any(|point| point.depth > 0.0 && closing(point) > 1.0);
-        Some((resting, from_above))
     }
 
     pub fn wake(&mut self, bodies: &mut Bodies, id: BodyId, events: &mut Events) -> bool {
@@ -116,39 +75,6 @@ impl Sleep {
             woke = true;
         }
         woke
-    }
-
-    pub fn release_unsupported(&mut self, bodies: &mut Bodies, broad: &mut super::broad::Broad,
-        contacts: &super::contact::Contacts, gravity: Vec3, events: &mut Events) -> bool {
-        if gravity == Vec3::ZERO || !broad.has_resting_shapes() { return false; }
-        broad.wake.clear();
-        let mut manifold = super::collide::Manifold::default();
-        for (pair, cache) in &contacts.current {
-            if cache.len == 0 { continue; }
-            let a = &bodies.shapes[pair.0];
-            let b = &bodies.shapes[pair.1];
-            let along = cache.normal.dot(gravity);
-            let (support, load) = if along < 0.0 { (a, b) } else if along > 0.0 { (b, a) } else { continue; };
-            if !self.sleeping(load.body) || self.sleeping(support.body) || bodies.inv_mass[support.body] == 0.0
-                || bodies.meta[support.body].held { continue; }
-            if !super::collide::collide(&support.shape, &support.pose, &load.shape, &load.pose, 0.0, &mut manifold)
-                || manifold.normal.dot(gravity) >= 0.0 {
-                broad.wake.push(load.body);
-            }
-        }
-        // Studio s06/stack5r10: S3 leaves a 0.01136-stud gap on PH45. Solve 955
-        // advances S4 and S5 as one separated island, before contact returns in 956.
-        let mut changed = false;
-        let mut index = 0;
-        while index < broad.wake.len() {
-            let load = broad.wake[index];
-            index += 1;
-            if self.sleeping(load) && self.wake(bodies, load, events) {
-                changed = true;
-                broad.resting_loads(bodies, load, gravity);
-            }
-        }
-        changed
     }
 
     pub fn recheck(&mut self, bodies: &mut Bodies, id: BodyId, events: &mut Events) -> bool {
@@ -180,7 +106,6 @@ impl Sleep {
         while current != NONE {
             self.detach_rider(current);
             self.group[current] = NONE;
-            bodies.meta[current].woke_since_prepare = true;
             bodies.meta[current].recheck = keep_quiet;
             bodies.meta[current].rate_change = rate_change;
             if !keep_quiet { bodies.meta[current].quiet = 0.0; }
@@ -193,8 +118,8 @@ impl Sleep {
         }
     }
 
-    /// Put every awake body of each quiet island to sleep. The Next Generation solver keeps its last velocity reading.
-    pub fn put_quiet_islands_to_sleep(&mut self, bodies: &mut Bodies, islands: &mut Islands, keep_velocity: bool) -> bool {
+    /// Put every awake body of each quiet island to sleep.
+    pub fn put_quiet_islands_to_sleep(&mut self, bodies: &mut Bodies, islands: &mut Islands) -> bool {
         let mut changed = false;
         for &id in &bodies.awake {
             let root = islands.root(id);
@@ -207,10 +132,8 @@ impl Sleep {
                 if bodies.observed {
                     bodies.changes.push(super::rows::BodyChange { body: id, root: bodies.meta[id].root, kind: super::rows::BodyChangeKind::Slept });
                 }
-                if !keep_velocity {
-                    bodies.velocity.linear[id] = Vec3::ZERO;
-                    bodies.velocity.spin[id] = Vec3::ZERO;
-                }
+                bodies.velocity.linear[id] = Vec3::ZERO;
+                bodies.velocity.spin[id] = Vec3::ZERO;
                 changed = true;
             }
         }
@@ -253,38 +176,7 @@ impl Sleep {
             let quiet_time = if m.contact { CONTACT_QUIET_TIME } else { FREE_QUIET_TIME };
             islands.quiet[root] &= m.quiet >= quiet_time;
         }
-        self.put_quiet_islands_to_sleep(bodies, islands, false)
+        self.put_quiet_islands_to_sleep(bodies, islands)
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::world::gravity::Body;
-    use glam::Mat3;
-
-    #[test]
-    fn nextgen_sleep_changes_one_assembly_and_preserves_its_motion_reading() {
-        let world = InstanceId { index: 0, generation: 1 };
-        let part = |index| InstanceId { index, generation: 1 };
-        let mut bodies = Bodies::default();
-        let mass = || Body { mass: 8.0, centre: Vec3::ZERO, inertia: Mat3::from_diagonal(Vec3::splat(16.0 / 3.0)) };
-        let lower = bodies.add(world, &[part(1), part(2)], mass(), false);
-        let upper = bodies.add(world, &[part(3)], mass(), false);
-        bodies.observed = true;
-        bodies.velocity.linear[lower] = Vec3::Y * -0.6612;
-        bodies.velocity.spin[lower] = Vec3::Z * 0.1;
-        let mut sleep = Sleep::default();
-        sleep.reserve(2);
-        let capacity = sleep.changed.capacity();
-        sleep.sleep_assembly(&mut bodies, lower);
-        assert!(sleep.sleeping(lower));
-        assert!(!sleep.sleeping(upper));
-        assert_eq!(bodies.meta[lower].member_count(), 2);
-        assert_eq!(bodies.velocity.linear[lower], Vec3::Y * -0.6612);
-        assert_eq!(bodies.velocity.spin[lower], Vec3::Z * 0.1);
-        assert_eq!(sleep.changed, [lower]);
-        assert_eq!(sleep.changed.capacity(), capacity);
-        assert!(matches!(bodies.changes.last(), Some(c) if c.body == lower && matches!(c.kind, super::super::rows::BodyChangeKind::Slept)));
-    }
-}

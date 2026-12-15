@@ -65,60 +65,18 @@ impl Velocity {
         Self { frame, target, limit, at: At::Points, reaction: frame == Frame::Second && p.boolean(k.reaction_force), legacy: false }
     }
 
-    /// Studio 0.749 measure-contact/mover-awake-rules (blocks born 0.5 stud into the floor): a LinearVelocity with a
-    /// nonzero Vector or Plane target and MaxForce above zero keeps its body awake to PH120, even blocked at (0, −3, 0).
-    /// MaxForce 0, Enabled false and a Line drive sleep with the VectorForce control on PH32. A drive relative to
-    /// Attachment1 and an AngularVelocity sleep on PH53 instead (open: one extra window, not modelled).
-    pub fn keeps_awake(&self) -> bool {
-        let force = match self.limit { Limit::Unlimited => true, Limit::Magnitude(f) => f > 0.0, Limit::PerAxis(f) => f != Vec3::ZERO };
-        let moving = match self.target { Target::Vector(v) => v != Vec3::ZERO, Target::Plane { speed, .. } => speed != Vec2::ZERO, Target::Line { .. } => false };
-        !self.legacy && matches!(self.at, At::Points) && self.frame != Frame::Second && force && moving
-    }
-
-    /// A Vector or Plane drive at the attachment's points, not relative to Attachment1, holds the point in NextGen's
-    /// position stage (`emit`).
-    pub fn holds_point(&self) -> bool {
-        matches!(self.at, At::Points) && self.frame != Frame::Second && matches!(self.target, Target::Vector(_) | Target::Plane { .. })
-    }
-
     pub fn emit(&self, step: &Step<'_>, rows: &mut Vec<Row>, pair: Pair, dt: f32) {
         let basis = self.frame.basis(pair);
         let motion = Axes { pair, at: self.at, reaction: self.reaction };
         let first = rows.len();
         match self.target {
-            Target::Vector(target) if self.legacy => self.limit.drive_legacy(step, rows, motion, &columns(basis), target, dt),
             Target::Vector(target) => self.limit.drive(step, rows, motion, &columns(basis), target, dt),
             Target::Line { axis, speed } => self.limit.drive(step, rows, motion, &[basis * axis], Vec3::new(speed, 0.0, 0.0), dt),
             Target::Plane { axes, speed } => self.limit.drive(step, rows, motion, &[basis * axes[0], basis * axes[1]], speed.extend(0.0), dt),
         }
-        // Studio 0.749 zz-probe/plane-lv-* and plane-mv-lv-moving (CONSTRAINTS-B-O): a Plane birth
-        // snap turns the body about a LinearVelocity's attachment, bit-identical at MaxForce 10, 1000 and unlimited and at
-        // VectorVelocity 0 or 6; BodyVelocity and AngularVelocity leave the snap alone. The point rows hold in the position stage.
-        // measure-contact/mover-deep-overlap-holds: held 2.05 studs into the floor at MaxForce 1, the block climbs 0.02741,
-        // 0.02703, 0.02666 on PH20-22 where a free one climbs 0.5665. A Line drive does not hold: fuzz-reduce-c1/r1279-nocontact's
-        // Plane birth snap matches Studio to 3.6e-4 stud free and misses by 1.4 studs held. mover-awake-rules: Vector (also
-        // blocked, also MaxForce 0) and Plane drives hold, push-out 1.594e-2 on PH1 where Line, Enabled false and a
-        // drive relative to Attachment1 climb 0.1496 like the VectorForce control.
-        if step.next_generation && self.holds_point() {
-            for row in &mut rows[first..] { if row.error.is_none() && row.position_target.is_none() { row.position_target = Some(0.0); } }
-            // mover-awake-rules NoForce: MaxForce 0 holds exactly like MaxForce 1 (1.594e-2 on PH1) though it drives nothing.
-            // Its rows get the smallest nonzero bounds: zero bounds would also pin them in the position stage.
-            if rows.len() == first {
-                let held = match self.target {
-                    Target::Vector(_) => columns(basis),
-                    Target::Plane { axes, .. } => [basis * axes[0], basis * axes[1], Vec3::ZERO],
-                    Target::Line { .. } => [Vec3::ZERO; 3],
-                };
-                for axis in held.into_iter().filter(|axis| axis.is_finite() && *axis != Vec3::ZERO) {
-                    let mut row = motion.row(axis, 0.0, [-f32::MIN_POSITIVE, f32::MIN_POSITIVE]);
-                    row.position_target = Some(0.0);
-                    rows.push(row);
-                }
-            }
-        }
         // 0.747 control-edge-cases: after a nominal start from rest at 60 Hz, both legacy
         // drives reached 3.999974–3.999976 for a target of 4, then 4 at the next physical step.
-        if self.legacy && !step.next_generation {
+        if self.legacy {
             for row in &mut rows[first..] { row.compliance = 0.0000064; }
         }
     }

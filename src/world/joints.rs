@@ -331,9 +331,6 @@ pub struct Joints {
     pub(crate) grid_links: Vec<(InstanceId, InstanceId, InstanceId, bool)>,
     /// Endpoints whose rigid membership changed since the enabled solver last stepped.
     pub(crate) physics_links: Option<Vec<InstanceId>>,
-    /// The parts of WeldConstraints re-formed with the same parts since the enabled solver last stepped (world/physics/events.rs
-    /// `rewelded`): a Position or Orientation write to one of them, or the part carrying one reparented inside its world.
-    pub(crate) rewelded: Vec<InstanceId>,
 }
 
 impl Joints {
@@ -1379,11 +1376,6 @@ impl Joints {
     /// ends (world/broadphase.rs settle).
     pub(crate) fn bulk_placing(&self) -> bool {
         self.batch > 0 || self.bulk > 0
-    }
-
-    /// Whether a BulkMoveTo call is placing parts (world/broadphase.rs Spatial::release_hold)
-    pub(crate) fn bulk_moving_to(&self) -> bool {
-        self.bulk > 0
     }
 
     /// Whether the assembly code is placing parts where their joints put them ([`settle`]): each side of a loopback pair works
@@ -2996,12 +2988,6 @@ pub(crate) fn root_first(state: &State, reflection: &Reflection, a: InstanceId, 
     }
 }
 
-/// A part's keys as an assembly root ([`root_rank`]: not Massless, RootPriority, size score); None before joints are set up.
-pub(crate) fn root_keys(state: &State, reflection: &Reflection, part: InstanceId) -> Option<(bool, i64, f32)> {
-    let setup = state.joints.setup.clone()?;
-    Some(root_rank(state, reflection, &setup, part))
-}
-
 #[derive(Clone, Copy, Default)]
 pub(super) struct SiblingOrder {
     pub(super) priority: i64,
@@ -4018,7 +4004,7 @@ pub fn bulk_moves(state: &mut State, moving: bool) {
         state.joints.bulk += 1;
     } else {
         state.joints.bulk = state.joints.bulk.saturating_sub(1);
-        super::broadphase::finish_bulk_touch_placement(state);
+        super::broadphase::finish_touch_placement(state);
     }
 }
 
@@ -5553,18 +5539,6 @@ pub(crate) fn taken_up(state: &State, root: InstanceId, stop: impl Fn(&State, In
 /// - The assemblies it joined, split or rooted elsewhere then take their roots' motion (world/gravity.rs assemblies_changed).
 pub fn reparented(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, old_parent: Option<InstanceId>, new_parent: Option<InstanceId>) {
     moved_home(state, reflection, hooks, id, old_parent, new_parent);
-    // (a WeldConstraint carried from one parent to another inside the same world re-forms with the same parts)
-    if state.joints.physics_links.is_some() && let Some(setup) = setup_of(state) {
-        let home = |node: InstanceId| if reflection.class(state.dom.at(node).class).is_a(setup.world_root) { Some(node) } else { joint_home(state, node) };
-        if let (Some(old), Some(new)) = (old_parent.and_then(home), new_parent.and_then(home)) && old == new {
-            let mut nodes = vec![id];
-            nodes.extend(state.dom.descendants(id));
-            let parts: Vec<InstanceId> = nodes.into_iter()
-                .filter(|&node| setup.kind(state.dom.at(node).class) == Kind::WeldConstraint)
-                .flat_map(|weld| parts_of(state, &setup, weld).into_iter().flatten()).collect();
-            state.joints.rewelded.extend(parts);
-        }
-    }
     // (an attachment an attached joint names, under another part now: the joint is re-pointed)
     if !state.joints.by_attachment.is_empty()
         && state.joints.by_attachment.contains_key(&id)
@@ -6074,10 +6048,6 @@ pub fn move_alone(state: &mut State, reflection: &Reflection, hooks: &Hooks, par
             match setup.kind(state.dom.at(joint).class) {
                 Kind::WeldConstraint => {
                     derive_weld(state, reflection, &setup, joint);
-                    if state.joints.physics_links.is_some() {
-                        let parts = parts_of(state, &setup, joint);
-                        state.joints.rewelded.extend(parts.into_iter().flatten());
-                    }
                 }
                 Kind::Joint => {
                     let [Some(part0), Some(part1)] = parts_of(state, &setup, joint) else { continue };
@@ -6385,8 +6355,7 @@ fn make_joints_on() -> bool {
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_MAKE_JOINTS, &ON, |value| value != Some("0"))
 }
 
-/// What MakeJoints reads of two touching faces, and the joint they make. Measured on Studio 0.747 (legacy solver) and 0.749 (Next
-/// Generation), a playing server, alike (tools/physics/scenarios/legacy-joints/make-joints-surfaces.luau):
+/// What MakeJoints reads of two touching faces, and the joint they make. Measured on Studio 0.747 and 0.749, a playing server, alike (tools/physics/scenarios/legacy-joints/make-joints-surfaces.luau):
 /// - A Hinge face makes a Rotate, a Motor face a RotateV and a SteppingMotor face a RotateP, whatever the other face is, its
 ///   part the Part0 (the calling part's face first). C1 is [`super::faces::turning_c1`].
 /// - Else a Weld face on either part makes a Weld, a Glue face a Glue, and Studs against Inlet a Snap, the calling part the

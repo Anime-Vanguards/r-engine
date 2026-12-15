@@ -1,8 +1,6 @@
 use glam::{Mat3, Quat};
-use super::super::rows::{Logged, Row};
+use super::super::rows::Row;
 use super::{Pair, Rows, angle, position};
-use super::distance::{idle_limit, idle_limits_on};
-use super::geometry::Scalar;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Drive {
@@ -34,17 +32,6 @@ impl Limits {
     pub fn emit(&self, at: &Coordinate, pair: &Pair, rows: &mut Rows<'_>) {
         if at.angular && self.upper - self.lower >= std::f32::consts::TAU { return; }
         let value = self.value(at);
-        if pair.next_generation {
-            let (upper, lower) = if at.angular { (Scalar::AngularUpper, Scalar::AngularLower) }
-                else { (Scalar::LinearUpper, Scalar::LinearLower) };
-            let engaged = at.limit(pair, value - self.upper, 1.0, self.restitution, upper, rows)
-                | at.limit(pair, self.lower - value, -1.0, self.restitution, lower, rows);
-            // Studio 0.749 keeps one row for the limit pair on every solve, engaged or not: nextgen-mech-fix/joint-rows'
-            // two limited hinges are 19 constraints with 24 angular rows on every solve, where r-engine had 17 and 22 until a
-            // limit engaged; servo-limit-start-slack's prismatic limit is a constraint of its own from frame 5 on.
-            if !engaged && idle_limits_on() { rows.push(idle_limit(at.row, 2 + upper as u16)); }
-            return;
-        }
         if self.upper == self.lower {
             let mut row = at.row;
             row.position_target = Some(pair.correction(value - self.lower, at.angular));
@@ -86,37 +73,6 @@ pub(super) struct Coordinate {
 }
 
 impl Coordinate {
-    /// Pushes the stop's row when it is engaged, and says whether it did.
-    pub fn limit(&self, pair: &Pair, excess: f32, sign: f32, restitution: f32, scalar: Scalar, rows: &mut Rows<'_>) -> bool {
-        let mut row = self.row;
-        let outward = sign * pair.velocity(&row);
-        // Studio 0.749, s23 jc_hLimitR: 4.7721° crosses the 5° bound at
-        // full speed. The next start at 5.9645° rebounds from 4.9947 to
-        // 2.4973 rad/s, inside the separate pose allowance of one degree.
-        if excess < 0.0 { return false; }
-        row.target = -sign * restitution * outward.max(0.0);
-        if sign > 0.0 { row.max_impulse = 0.0; } else { row.min_impulse = 0.0; }
-        // In both servo-and-stops takes, the sine predicts all six
-        // above-margin angular rebounds within 5.4e-8 rad after the solve.
-        // jc_pLimit's 0.166667-stud start removes 0.0116202 at its 0.1 stop.
-        let correction = if self.angular {
-            // Studio 0.749 articulated-stop-edits: an 85° hinge, twist or cone
-            // closes by 41.8958° on the r3 edit. Cap the angle before taking its sine.
-            let cap = 15.0_f32.to_radians() * pair.ticks as f32;
-            (excess - 1.0_f32.to_radians()).clamp(0.0, cap).sin()
-        } else {
-            // Both rail classes close 2.72668 studs of a three-stud overrun on
-            // that edit. A stop removes 70% beyond its allowance at each solve.
-            let correction = 0.7 * (excess - 0.05).max(0.0);
-            row.position_cap = Some(correction);
-            correction
-        };
-        row.error = Some(sign * correction);
-        if self.angular && idle_limits_on() { row.logged = Logged::AngularLimit; }
-        rows.scalar(row, scalar);
-        true
-    }
-
     pub fn slide(pair: &Pair) -> Self {
         Self { row: pair.rail_row(pair.frames[0].rot.x_axis), value: position(pair.frames), angular: false }
     }
@@ -147,10 +103,6 @@ impl Coordinate {
             }
             Drive::Servo { goal, effort, speed: maximum, response } => {
                 let mut error = match limits {
-                    // Studio 0.749 NextGen: a servo aims at its goal even past a limit. A prismatic servo with goal 12
-                    // above its upper limit holds 25.000 stud/s into the stop (fuzz-nextgen-cuts/servo-limit-start-*),
-                    // and a hinge servo to 135° between ±60° starts at 14.5977 rad/s (seed-2083), not 60/135 of it.
-                    Some(bounds) if pair.next_generation => goal - bounds.value(self),
                     Some(bounds) => goal.clamp(bounds.lower, bounds.upper) - bounds.value(self),
                     None if self.angular => wrapped(goal - self.value),
                     None => goal - self.value,
@@ -168,9 +120,6 @@ impl Coordinate {
                     error += h * command;
                     command += h * acceleration;
                 }
-                // Studio 0.749 counts an angular servo's row as linear, a motor's by its axis: hinge-actuators' two
-                // motors and one servo are 10 linear and 11 angular rows where r-engine had 9 and 12 (servo-hinge-start-still).
-                if self.angular && idle_limits_on() { row.logged = Logged::Linear; }
                 (command.clamp(-maximum, maximum), effort)
             }
         };
@@ -179,9 +128,7 @@ impl Coordinate {
             row.min_impulse = -budget;
             row.max_impulse = budget;
             row.target = command;
-            if pair.next_generation {
-                rows.scalar(row, if self.angular { Scalar::AngularMotor } else { Scalar::LinearMotor });
-            } else { rows.push(row); }
+            rows.push(row);
         }
         if let Some(bounds) = limits { bounds.emit(self, pair, rows); }
     }

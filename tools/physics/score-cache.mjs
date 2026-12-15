@@ -73,7 +73,7 @@ export function sceneKey(s, run, ref) {
 
 // What every scene in this run shares.
 export function runKey({ build, scoreVersion, birthTicks, scorer }) {
-	return [build, scoreVersion, scorer, rEngineEnvironment(), solver.name, solver.key ?? solver.name, solver.startup ?? null, solver.flagFile ?? null,
+	return [build, scoreVersion, scorer, rEngineEnvironment(), solver.name,
 		studio, birthTicks ?? null];
 }
 

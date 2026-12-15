@@ -6,7 +6,7 @@ pub(super) struct FallenParts {
     pub invalid_mass: super::Parts,
     plane: Option<(NameId, NameId)>,
     pub parts: Vec<InstanceId>,
-    /// Roots that were already published as moving bodies. Studio 0.749 NextGen events/fall-readmission
+    /// Roots that were already published as moving bodies. Studio 0.749 events/fall-readmission
     /// and fall-readmission-late (phase 1 and 3 takes): a part that fell or left Workspace and came back
     /// moved one whole frame (60 studs/s -> 1 stud) in its first frame, while a stored, cloned, new or
     /// newly unanchored part took the birth interval (1.25 studs).
@@ -40,8 +40,7 @@ impl FallenParts {
                 // its last published motion if the assembly completed an earlier step.
                 let input = super::motion_input(gravity::take_motion::<true>(state, setup, &parts, root));
                 let motion = gravity::Motion { moved: glam::Vec3::NAN, single_position: None, turn: glam::Quat::IDENTITY,
-                    centre: None, rotation: None, linear: glam::Vec3::NAN, omega: input.spin,
-                    root_position: None };
+                    centre: None, linear: glam::Vec3::NAN, omega: input.spin };
                 let affected = if body.first { &parts[..] } else { std::slice::from_ref(&root) };
                 gravity::publish(state, &engine.reflection, &engine.hooks.borrow(), setup, affected, root, motion);
             }
@@ -71,8 +70,7 @@ impl FallenParts {
 
 fn publish_invalid_root(engine: &Engine, state: &mut State, setup: &gravity::Setup, root: InstanceId) {
     let motion = gravity::Motion { moved: glam::Vec3::NAN, single_position: None, linear: glam::Vec3::NAN,
-        omega: glam::Vec3::NAN, turn: glam::Quat::IDENTITY, centre: None, rotation: None,
-        root_position: None };
+        omega: glam::Vec3::NAN, turn: glam::Quat::IDENTITY, centre: None };
     gravity::publish_invalid_rotation(state, &engine.reflection, &engine.hooks.borrow(), setup, root, motion);
 }
 

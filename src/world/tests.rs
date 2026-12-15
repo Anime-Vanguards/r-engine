@@ -9093,109 +9093,6 @@ fn rigid_physics_touch_reentry_and_grid_moves_share_the_script_boundary() {
     "#, 0.3);
 }
 
-/// Studio 0.749 NextGen events/touch-inline-welded-cells (world/broadphase.rs finish_bulk_touch_placement): BulkMoveTo out and
-/// back keeps a welded block's touch and ends a lone block's; moving the wall with the block ends the welded block's only. A wall
-/// welded to a marker (anchored) is filed at the call's end like a lone part.
-#[test]
-fn nextgen_bulk_move_files_a_welded_assembly_at_the_next_settle() {
-    let options = Options { physics: true, physics_solver: Some(crate::PhysicsSolver::NextGeneration),
-        mode: "play".into(), run_context: crate::RunContext::Server, ..Options::default() };
-    check_with(options, r#"
-        workspace.Gravity = 0
-        local post = game:GetService("RunService").PostSimulation
-        local lanes = {}
-        for i, welded in {"none", "body", "wall"} do
-            local frame = CFrame.new(0, 100, i * 96)
-            local wall, body = Instance.new("Part"), Instance.new("Part")
-            wall.Size, wall.CFrame, wall.Anchored = Vector3.one * 2, frame, true
-            body.Size, body.CFrame, body.CanCollide = Vector3.one * 2, frame * CFrame.new(1.5, 0, 0), false
-            wall.Parent, body.Parent = workspace, workspace
-            if welded ~= "none" then
-                local endpoint = if welded == "body" then body else wall
-                local marker = Instance.new("Part")
-                marker.Size, marker.CFrame = Vector3.one * 2, endpoint.CFrame * CFrame.new(if welded == "body" then -32 else 32, 0, 0)
-                marker.CanCollide, marker.CanQuery, marker.Parent = false, false, workspace
-                local weld = Instance.new("WeldConstraint")
-                weld.Part0, weld.Part1, weld.Parent = endpoint, marker, endpoint
-            end
-            body:SetNetworkOwner(nil)
-            local lane = {wall = wall, body = body, frame = frame, home = body.CFrame, events = {}}
-            wall.Touched:Connect(function(p) if p == body then table.insert(lane.events, "B") end end)
-            wall.TouchEnded:Connect(function(p) if p == body then table.insert(lane.events, "E") end end)
-            lanes[i] = lane
-        end
-        local function counts() return #lanes[1].events .. " " .. #lanes[2].events .. " " .. #lanes[3].events end
-        for _ = 1, 3 do post:Wait() end
-        assert(counts() == "1 1 1", counts())
-        for _, r in lanes do
-            workspace:BulkMoveTo({r.body}, {r.frame * CFrame.new(65, 0, 0)})
-            workspace:BulkMoveTo({r.body}, {r.home})
-        end
-        post:Wait()
-        assert(counts() == "3 1 3", counts())
-        local offset = CFrame.new(64, 0, 0)
-        for _, r in lanes do
-            workspace:BulkMoveTo({r.wall, r.body}, {offset * r.frame, offset * r.home})
-            workspace:BulkMoveTo({r.wall, r.body}, {r.frame, r.home})
-        end
-        post:Wait()
-        assert(counts() == "3 3 3", counts())
-    "#, 0.3);
-}
-
-/// Studio 0.749 NextGen events/touch-inline-bulk-settle (world/broadphase.rs Spatial::held_place): a property write of another
-/// part, a box query or a read of the block between BulkMoveTo out and back keeps a welded block's touch; a lone block's ends,
-/// and so does a welded block's moved by CFrame writes in between (Spatial::release_hold: a CFrame write of the assembly ends
-/// it inline, events/touch-inline-welded-cells PH9).
-#[test]
-fn nextgen_bulk_move_keeps_a_welded_assemblys_touch_cells_until_the_step() {
-    let options = Options { physics: true, physics_solver: Some(crate::PhysicsSolver::NextGeneration),
-        mode: "play".into(), run_context: crate::RunContext::Server, ..Options::default() };
-    check_with(options, r#"
-        workspace.Gravity = 0
-        local post = game:GetService("RunService").PostSimulation
-        local other = Instance.new("Part")
-        other.Size, other.Position, other.Anchored, other.Parent = Vector3.one, Vector3.new(0, 300, 0), true, workspace
-        local lanes = {}
-        for i, label in {"write", "query", "read", "lone", "cframe"} do
-            local frame = CFrame.new(0, 100, i * 96)
-            local wall, body = Instance.new("Part"), Instance.new("Part")
-            wall.Size, wall.CFrame, wall.Anchored = Vector3.one * 2, frame, true
-            body.Size, body.CFrame, body.CanCollide = Vector3.one * 2, frame * CFrame.new(1.5, 0, 0), false
-            wall.Parent, body.Parent = workspace, workspace
-            if label ~= "lone" then
-                local marker = Instance.new("Part")
-                marker.Size, marker.CFrame = Vector3.one * 2, body.CFrame * CFrame.new(-32, 0, 0)
-                marker.CanCollide, marker.CanQuery, marker.Parent = false, false, workspace
-                local weld = Instance.new("WeldConstraint")
-                weld.Part0, weld.Part1, weld.Parent = body, marker, body
-            end
-            body:SetNetworkOwner(nil)
-            local lane = {label = label, body = body, frame = frame, home = body.CFrame, events = {}}
-            wall.Touched:Connect(function(p) if p == body then table.insert(lane.events, "B") end end)
-            wall.TouchEnded:Connect(function(p) if p == body then table.insert(lane.events, "E") end end)
-            lanes[i] = lane
-        end
-        local function counts()
-            local out = {}
-            for i, r in lanes do out[i] = #r.events end
-            return table.concat(out, " ")
-        end
-        for _ = 1, 3 do post:Wait() end
-        assert(counts() == "1 1 1 1 1", counts())
-        for _, r in lanes do
-            workspace:BulkMoveTo({r.body}, {r.frame * CFrame.new(65, 0, 0)})
-            if r.label == "write" or r.label == "lone" then other.Transparency = 0.5 - other.Transparency end
-            if r.label == "query" then workspace:GetPartBoundsInBox(CFrame.new(0, 300, 0), Vector3.one) end
-            if r.label == "read" then local _ = r.body.CFrame end
-            if r.label == "cframe" then r.body.CFrame = r.frame * CFrame.new(130, 0, 0); r.body.CFrame = r.home end
-            workspace:BulkMoveTo({r.body}, {r.home})
-        end
-        post:Wait()
-        assert(counts() == "1 1 1 3 3", counts())
-    "#, 0.3);
-}
-
 #[test]
 fn rigid_physics_listener_rechecks_a_sleeping_contact_in_an_idle_world() {
     check_with(Options { physics: true, mode: "play".into(), ..Options::default() }, r#"
@@ -10238,58 +10135,6 @@ fn a_spinning_part_turns_about_its_centre_and_slows() {
 }
 
 #[test]
-fn nextgen_unit_impulses_use_the_welded_body_mass_after_pose_and_joint_edits() {
-    // Two 0.749 server takes measured the same unit-impulse response before and after the RootJoint split.
-    let options = Options { physics: true, physics_solver: Some(crate::PhysicsSolver::NextGeneration),
-        mode: "play".into(), run_context: crate::RunContext::Server, ..Options::default() };
-    check_with_phase(options, Some(2), r#"
-        workspace.Gravity = 0
-        local model = Instance.new("Model")
-        local function part(name, size, offset, solid)
-            local p = Instance.new("Part")
-            p.Name, p.Size, p.Position = name, size, Vector3.new(2, 40, 0) + offset
-            p.CanCollide, p.Parent = solid, model
-            return p
-        end
-        local function join(a, b)
-            local joint = Instance.new("Motor6D")
-            joint.Part0, joint.Part1 = a, b
-            joint.C0 = a.CFrame:ToObjectSpace(b.CFrame)
-            joint.Parent = a
-            return joint
-        end
-        local torsoSize = Vector3.new(2, 2, 1)
-        local limbSize = Vector3.new(1, 2, 1)
-        local root = part("HumanoidRootPart", torsoSize, Vector3.zero, false)
-        root.RootPriority = 127
-        local torso = part("Torso", torsoSize, Vector3.zero, true)
-        local rootJoint = join(root, torso)
-        join(torso, part("Head", Vector3.new(2, 1, 1), Vector3.new(0, 1.5, 0), true))
-        join(torso, part("Left Arm", limbSize, Vector3.new(-1.5, 0, 0), false))
-        join(torso, part("Right Arm", limbSize, Vector3.new(1.5, 0, 0), false))
-        join(torso, part("Left Leg", limbSize, Vector3.new(-0.5, -2, 0), false))
-        join(torso, part("Right Leg", limbSize, Vector3.new(0.5, -2, 0), false))
-        model.PrimaryPart, model.Parent = root, workspace
-        local step = game:GetService("RunService").PostSimulation
-        local function impulse(p, mass, response)
-            p.AssemblyLinearVelocity, p.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
-            step:Wait()
-            assert(p.AssemblyMass == mass)
-            p:ApplyImpulse(Vector3.xAxis)
-            step:Wait()
-            assert(p.AssemblyLinearVelocity == Vector3.xAxis * response, tostring(p.AssemblyLinearVelocity))
-        end
-        step:Wait()
-        impulse(root, 12.600000381469727, 0.079365074634552)
-        root.CFrame += Vector3.yAxis
-        impulse(root, 12.600000381469727, 0.079365074634552)
-        rootJoint:Destroy()
-        impulse(root, 2.799999952316284, 0.357142865657806)
-        impulse(torso, 9.800000190734863, 0.102040812373161)
-    "#, 0.4);
-}
-
-#[test]
 fn a_parts_mass_is_its_volume_times_its_density() {
     // Measured in a playing client (notes/macro bodyprobe.luau)
     check_running(
@@ -10335,7 +10180,7 @@ fn a_parts_mass_is_its_volume_times_its_density() {
     );
 }
 
-/// Studio 0.749 NextGen and 0.747 legacy alike (shapes/thin-mass): a primitive 0.001 to 0.02 studs thick, on one axis or on all three,
+/// Studio 0.747 and 0.749 alike: a primitive 0.001 to 0.02 studs thick, on one axis or on all three,
 /// has the mass, centre and inertia of the same part 0.05 thick, while its Size reads back as written.
 #[test]
 fn a_thin_parts_mass_counts_each_axis_as_at_least_a_twentieth() {
@@ -15222,66 +15067,3 @@ fn only_mass_contributors_can_supply_a_partial_mesh_record() {
     }
 }
 
-/// Runs a NextGen server scene with the stored-frame step on or off and returns its global `result`.
-fn nextgen_result_with_frame_step(on: bool, source: &str) -> String {
-    super::gravity::FRAME_STEP_TEST.with(|c| c.set(Some(on)));
-    let options = Options { physics: true, physics_solver: Some(crate::PhysicsSolver::NextGeneration),
-        mode: "play".into(), run_context: crate::RunContext::Server, ..Options::default() };
-    let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    super::physics::set_test_clock(&engine, Some(0), None);
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-    let function = lua.load(source).set_name("=Test").set_environment(env.clone()).into_function().expect("compile");
-    let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-    crate::scheduler::run_until(&lua, &engine, 1.0).expect("run");
-    super::gravity::FRAME_STEP_TEST.with(|c| c.set(None));
-    match call.outcome().unwrap() {
-        CallOutcome::Failed(message, trace) => panic!("test script failed: {message}\n{}", trace.unwrap_or_default()),
-        CallOutcome::Pending => panic!("test script did not finish"),
-        CallOutcome::Finished(_) => {}
-    }
-    env.get::<String>("result").expect("result")
-}
-
-#[test]
-fn the_stored_frame_step_leaves_a_jointed_link_bit_identical() {
-    // R_ENGINE_NEARMISS_FRAME_STEP touches only a free single part's scalar turn: a hinged pair (solver bodies, settled
-    // turn) keeps every frame to the bit, while a free cube's frame moves by its 1-ulp rounding.
-    let source = r#"
-        workspace.Gravity = 0
-        local function part(name, x)
-            local p = Instance.new("Part")
-            p.Name, p.Size, p.Position, p.CanCollide = name, Vector3.new(2, 2, 2), Vector3.new(x, 40, 0), false
-            p.Parent = workspace
-            return p
-        end
-        local free, a, b = part("Free", 0), part("A", 10), part("B", 12)
-        local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
-        a0.Position, a0.Parent = Vector3.new(1, 0, 0), a
-        a1.Position, a1.Parent = Vector3.new(-1, 0, 0), b
-        local hinge = Instance.new("HingeConstraint")
-        hinge.Attachment0, hinge.Attachment1, hinge.Parent = a0, a1, a
-        free.AssemblyAngularVelocity = Vector3.new(0, 6, 0)
-        a.AssemblyAngularVelocity = Vector3.new(0, 3, 0)
-        local step = game:GetService("RunService").PostSimulation
-        for _ = 1, 12 do step:Wait() end
-        local function components(p)
-            local out = {}
-            for i, v in { p.CFrame:GetComponents() } do out[i] = string.format("%.9g", v) end
-            return table.concat(out, ",")
-        end
-        result = components(free) .. "|" .. components(a) .. "|" .. components(b)
-    "#;
-    let off = nextgen_result_with_frame_step(false, source);
-    let on = nextgen_result_with_frame_step(true, source);
-    let (off_free, off_links) = off.split_once('|').unwrap();
-    let (on_free, on_links) = on.split_once('|').unwrap();
-    assert_eq!(on_links, off_links);
-    assert_ne!(on_free, off_free);
-}

@@ -2,7 +2,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { solver } from "./scenario.mjs";
 
 export const heavyCpuPercent = 75;
 
@@ -101,7 +100,7 @@ export function measureREngine(run) {
 	}
 }
 
-export function timingHost(samples, requireLane = solver.name === "nextgen") {
+export function timingHost(samples, requireLane = false) {
 	const runs = samples.map(s => s.host);
 	const loads = runs.map(r => r?.cpuBusyPercent).filter(Number.isFinite);
 	const schedulerModes = [...new Set(runs.flatMap(r => [r?.schedulerStart?.mode, r?.schedulerEnd?.mode]).filter(Boolean))];

@@ -16,8 +16,7 @@ fn feature(v: Vec3, omit: usize) -> u32 {
     (0..3).filter(|&i| i != omit).fold(0, |bits, i| bits | mask(i, v[i]))
 }
 
-// Studio 0.747, box-ties: centered face ties prefer local Z, then Y, then X; a bit-equal tie between two off-centre axes
-// goes to the higher one too (R_ENGINE_BOX_OFFCENTRE_TIE).
+// Studio 0.747, box-ties: centered face ties prefer local Z, then Y, then X.
 fn minimum_face(depths: Vec3, centers: Vec3, half: Vec3) -> usize {
     let first = depths.min_position();
     if centers[first] == 0.0 {
@@ -25,12 +24,6 @@ fn minimum_face(depths: Vec3, centers: Vec3, half: Vec3) -> usize {
         let roundoff = 2.0 * f32::EPSILON * depths[first].abs();
         for i in (first + 1..3).rev() {
             if centers[i] == 0.0 && (depths[i] == depths[first] || half[i] == half[first] && depths[i] - depths[first] <= roundoff) {
-                return i;
-            }
-        }
-    } else if crate::env_track::var(crate::env_track::Key::R_ENGINE_BOX_OFFCENTRE_TIE).as_deref() != Some("0") {
-        for i in (first + 1..3).rev() {
-            if centers[i] != 0.0 && depths[i] == depths[first] {
                 return i;
             }
         }
@@ -310,52 +303,6 @@ fn face_contacts(a: Vec3, incident: Incident, face_normal: (usize, f32), pose: &
     out.normal = pose.rot * (if reverse { -n } else { n });
     out.len = count as u8;
     Some(true)
-}
-
-/// The reference box face from a pair that first met exactly along a straight edge.
-#[derive(Clone, Copy, Default)]
-pub(in super::super) struct BoxEdge(u8);
-
-impl BoxEdge {
-    fn clear(&mut self) { self.0 = 0; }
-
-    /// The two opposed faces are clipped again at their current poses. A gap across
-    /// either tangent or along the old normal releases the old supporting edge.
-    pub(in super::super) fn refresh(&mut self, a: &Shape, pa: &Pose, b: &Shape, pb: &Pose, max_depth: f32, out: &mut Manifold) {
-        let had_edge = self.0 != 0;
-        if !matches!((a, b), (Shape::Box { .. }, Shape::Box { .. })) || out.len == 0 {
-            self.clear();
-            return;
-        }
-        if !had_edge && (out.len != 2 || out.points[..2].iter().any(|p| p.depth != 0.0)) { return; }
-        let a = super::poly::Placed::new(a, pa, pa.pos);
-        let b = super::poly::Placed::new(b, pb, pa.pos);
-        let normal = out.normal.as_dvec3();
-        let face = if had_edge { usize::from(self.0 - 1) } else { a.best_face(normal) };
-        let n = a.normal(face);
-        let incident = b.best_face(-n);
-        if (!had_edge && n.dot(normal) < 1.0 - f64::from(f32::EPSILON)) || b.normal(incident).dot(-n) < 0.99995 {
-            self.clear();
-            return;
-        }
-        let mut clipped = Manifold::default();
-        let depth = a.interval(n).1 - b.interval(n).0;
-        let hit = if had_edge {
-            // The incident box can tilt into the opening. Its lowest corner then lies
-            // beyond the support. Measure depth at the two points that still touch.
-            let eps = (a.radius() + b.radius()) * f64::from(f32::EPSILON);
-            super::contacts::clip(super::contacts::Patch::Face(a, face), super::contacts::Patch::Face(b, incident),
-                n, pa.pos, 0.0, eps, &mut clipped)
-        } else {
-            super::sat::flat_patch(a, b, n, depth, 0.0, pa.pos, &mut clipped)
-        };
-        if hit && clipped.len == 2 && clipped.points[..2].iter().all(|p| p.depth >= 0.0 && p.depth <= max_depth) {
-            self.0 = 1 + face as u8;
-            *out = clipped;
-        } else {
-            self.clear();
-        }
-    }
 }
 
 pub(super) fn boxes(a: Vec3, pa: &Pose, b: Vec3, pb: &Pose, margin: f32, out: &mut Manifold) -> bool {

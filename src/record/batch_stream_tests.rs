@@ -13,12 +13,12 @@ fn scratch(name: &str) -> PathBuf {
     dir
 }
 
-/// A job's line: `harness` run on a server for `seconds`, physics on (NextGen), with `extra` fields
+/// A job's line: `harness` run on a server for `seconds`, physics on, with `extra` fields
 fn job(dir: &std::path::Path, id: &str, harness: &str, seconds: f64, extra: serde_json::Value) -> String {
     let mut value = serde_json::json!({
         "id": id,
         "harness": harness,
-        "args": ["--harness", dir.join(format!("{id}.luau")).to_string_lossy(), "--roots", dir.join("empty").to_string_lossy(), "--seconds", seconds.to_string(), "--run-context", "server", "--physics", "on", "--physics-solver", "nextgen"],
+        "args": ["--harness", dir.join(format!("{id}.luau")).to_string_lossy(), "--roots", dir.join("empty").to_string_lossy(), "--seconds", seconds.to_string(), "--run-context", "server", "--physics", "on"],
     });
     if let serde_json::Value::Object(fields) = extra {
         value.as_object_mut().unwrap().extend(fields);

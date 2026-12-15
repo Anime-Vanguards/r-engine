@@ -1,4 +1,4 @@
-use glam::{DMat3, DVec3, Mat3, Quat, Vec3};
+use glam::{Mat3, Quat, Vec3};
 use super::super::rows::{Row, Step};
 use super::axes::{columns, At, Axes, Frame, Limit, Pair};
 use super::{Kind, properties::Props};
@@ -22,9 +22,6 @@ fn response_floor() -> bool {
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_ALIGN_RESPONSE_FLOOR, &ON, |value| value != Some("0"))
 }
 
-/// Studio 0.749 align-near-goal: the soft AlignPosition's position mode starts at this goal distance, in studs.
-const NEAR_GOAL: f32 = 0.010;
-
 pub(super) struct Alignment {
     goal: Goal,
     pub two: bool,
@@ -36,7 +33,6 @@ pub(super) struct Alignment {
     reaction: bool,
     pub(super) rigid: bool,
     pub twist_impulse: Option<f32>,
-    pub(super) all_axes_tangents: Option<[Vec3; 2]>,
 }
 
 impl Alignment {
@@ -73,55 +69,13 @@ impl Alignment {
         let primary = matches!(goal, Goal::Orientation { kind: AlignType::Parallel, .. });
         Self { goal, two: !old && props.choice(k.mode) == "TwoAttachment", force_frame, limit, p, d, rigid,
             twist_impulse: primary.then_some(0.0),
-            all_axes_tangents: None,
             speed: if old || rigid { f32::INFINITY } else { props.number(if angular { k.max_spin } else { k.max_velocity }).max(0.0) },
             reaction: !old && props.boolean(if angular { k.reaction_torque } else { k.reaction_force }) }
-    }
-
-    pub fn rigid_orientation(&self) -> bool { self.rigid && matches!(self.goal, Goal::Orientation { .. }) }
-
-    pub fn rigid_position_target(&self) -> Option<(Vec3, bool)> {
-        match self.goal {
-            Goal::Position { world, centre, .. } if self.rigid => Some((world, centre)),
-            _ => None,
-        }
-    }
-
-    pub fn fine_position_start(&self, step: &Step<'_>, pair: Pair, world: Vec3, centre: bool) -> bool {
-        let a = pair.driven;
-        let reference = pair.reference.filter(|_| self.two);
-        if reference.is_some_and(|b| step.inverse_mass(b.body) != 0.0) { return false; }
-        let point = if centre { a.centre } else { a.pose.pos };
-        let error = reference.map_or(world, |b| b.pose.pos).as_dvec3() - point.as_dvec3();
-        if error.length_squared() <= 0.03 * 0.03 { return false; }
-        let inv_mass = step.inverse_mass(a.body);
-        if inv_mass <= 0.0 { return false; }
-        // 0.749 rigid-position-size and FUZZ 861: grade the translation of the COM.
-        // The lever arm for the pose row ends halfway between the attachment and its goal.
-        let arm = point.as_dvec3() - a.centre.as_dvec3() + 0.5 * error;
-        let cross = DMat3::from_cols(arm.cross(DVec3::X), arm.cross(DVec3::Y), arm.cross(DVec3::Z));
-        let inertia = step.inverse_inertia(a.body).as_dmat3();
-        let mass = DMat3::IDENTITY + (0.05 / f64::from(inv_mass)) * cross.transpose() * inertia * cross;
-        let mean = (mass.x_axis.x + mass.y_axis.y + mass.z_axis.z) / 3.0;
-        let regularized = mass + ((1.0 / 250.0 + 1e-7) * mean) * DMat3::IDENTITY;
-        let det = regularized.determinant();
-        if !det.is_finite() || det <= 0.0 { return false; }
-        let correction = (regularized.inverse() * error.clamp_length_max(0.3)).as_vec3();
-        super::super::rows::correction_requests_fine_step(a.linear / 240.0, correction)
-    }
-
-    /// A legacy BodyPosition's goal, which its ReachedTarget watches.
-    pub fn body_position_goal(&self) -> Option<Vec3> {
-        match self.goal { Goal::Position { world, parent: true, .. } => Some(world), _ => None }
     }
 
     pub fn retain_history(&mut self, previous: &Self) {
         if self.rigid != previous.rigid { return; }
         if let (Some(last), Some(impulse)) = (previous.twist_impulse, &mut self.twist_impulse) { *impulse = last; }
-        if matches!(self.goal, Goal::Orientation { kind: AlignType::All, .. })
-            && matches!(previous.goal, Goal::Orientation { kind: AlignType::All, .. }) {
-            self.all_axes_tangents = previous.all_axes_tangents;
-        }
     }
 
     pub fn emit(&mut self, step: &Step<'_>, rows: &mut Vec<Row>, pair: Pair, dt: f32) {
@@ -151,23 +105,12 @@ impl Alignment {
                         // as turn the body. The angular position error is 2 tan(angle/2).
                         let [_, t, u] = position_axes(y);
                         let denominator = 1.0 + x.dot(y);
-                        let error = if (self.rigid && !step.next_generation) || denominator <= 0.0 { normal * angle } else { axis * (2.0 / denominator) };
+                        let error = if self.rigid || denominator <= 0.0 { normal * angle } else { axis * (2.0 / denominator) };
                         (error, At::LineOfSight(y / aim.length()), Mat3::from_cols(t, u, y), 2, 1.0)
                     } else if kind == AlignType::Perpendicular {
                         // The perpendicular arm of 0.747 alignment has C=0.841003 and K=0.391161 at R=10.
                         (normal * (angle - std::f32::consts::FRAC_PI_2), At::Angular, Mat3::from_cols(normal, Vec3::ZERO, Vec3::ZERO), 1, -1.0)
-                    } else if step.next_generation {
-                        // 0.749 primary-axis-twist, PH3–7: both driven tangents follow the virtual
-                        // PD with 2*tan(angle/2), including after reversing the initial twist.
-                        let [_, tangent, other] = position_axes(x);
-                        let denominator = 1.0 + x.dot(y);
-                        let error = if denominator > 0.0 { axis * (2.0 / denominator) } else { normal * angle };
-                        (error, At::Angular, Mat3::from_cols(tangent, other, y), 2, -1.0)
-                    } else {
-                        // On the resumed 0.747 primary-parallel arm, the spin tangent to the
-                        // cone was zero within 0.000015 rad/s while spin about the goal remained.
-                        (normal * angle, At::Angular, Mat3::from_cols(normal, y.cross(normal), y), 2, 1.0)
-                    }
+                    } else { (normal * angle, At::Angular, Mat3::from_cols(normal, y.cross(normal), y), 2, 1.0) }
                 }
             }
         };
@@ -177,27 +120,7 @@ impl Alignment {
         if self.rigid {
             if !error.is_finite() { return; }
             if matches!(self.goal, Goal::Position { .. }) {
-                rigid_position(rows, motion, error, dt, step.next_generation);
-                return;
-            }
-            if step.next_generation {
-                // In the 0.749 rigidModes trace, Parallel closed 0.40374 radians
-                // toward a 0.4-radian goal in one fine start. LookAt closed over 0.5.
-                let full_error = matches!(self.goal, Goal::Orientation { kind: AlignType::Parallel | AlignType::LookAt, .. });
-                let correction = if matches!(self.goal, Goal::Orientation { kind: AlignType::All, .. }) {
-                    // The initial AllAxes residual is sin(12°) on a coarse start and
-                    // sin(3°) on a fine start. At 0.0351083 rad it is 0.7 sin(angle).
-                    let angle = error.length().min(std::f32::consts::FRAC_PI_2);
-                    let cap = (720.0_f32.to_radians() * dt).sin();
-                    error.normalize_or_zero() * (0.7 * angle.sin()).min(cap)
-                } else if full_error { error } else { error.clamp_length_max(3.0_f32.to_radians()) };
-                for &axis in &axes[..dimensions] {
-                    let mut row = motion.row(axis, 0.0, [f32::NEG_INFINITY, f32::INFINITY]);
-                    row.error = Some(-axis.dot(correction));
-                    if full_error { row.position_cap = Some(f32::INFINITY); }
-                    rows.push(row);
-                }
-                self.emit_twist(rows, motion, axes[2]);
+                rigid_position(rows, motion, error, dt);
                 return;
             }
             // Studio 0.747 alignment: a rigid 30-degree goal advanced at 12.54808 rad/s
@@ -210,18 +133,7 @@ impl Alignment {
             }
             return;
         }
-        if step.next_generation && matches!(self.goal, Goal::Position { parent: false, .. }) && error.is_finite()
-            && error.length() <= NEAR_GOAL {
-            self.near_goal(step, rows, motion, &axes, error, dt);
-            return;
-        }
-        let mut relative = motion.relative_speed();
-        // 0.749 align-incoming-speed: the radial controller kept +3 studs/s toward
-        // the goal and started from zero at −3, including on an already running drive.
-        if step.next_generation && matches!((&self.goal, self.limit), (Goal::Position { .. }, Limit::Magnitude(_)))
-            && error.dot(relative) < 0.0 {
-            relative = Vec3::ZERO;
-        }
+        let relative = motion.relative_speed();
         // At R = 150 and 200, two physical steps per frame predicted the measured
         // position acceleration to 0.00034% and 0.00009% RMS in the held-out take.
         let ticks = ((dt * 240.0).round() as usize).max(1);
@@ -244,24 +156,8 @@ impl Alignment {
             Limit::PerAxis(Vec3::splat(force)).drive(step, rows, motion, &axes, Vec3::X * speed, dt);
             return;
         }
-        if step.next_generation && matches!(self.goal, Goal::Orientation { kind: AlignType::All, .. })
-            && let Some(n) = error.try_normalize() && let Limit::Magnitude(torque) = self.limit {
-            // In both all-axes-torque-frame takes, the goal edit at PH20 selects
-            // the prior tangent farther from the new rotation axis.
-            let [a, b] = self.all_axes_tangents.unwrap_or([Vec3::Y, Vec3::Z]);
-            let previous = if n.dot(a).abs() <= n.dot(b).abs() { a } else { b };
-            let tangent = (previous - n * n.dot(previous)).normalize();
-            let other = n.cross(tangent);
-            self.all_axes_tangents = Some([tangent, other]);
-            let speed = wanted.dot(n).clamp(-self.speed, self.speed);
-            Limit::PerAxis(Vec3::splat(torque)).drive(step, rows, motion, &[n, tangent, other], Vec3::X * speed, dt);
-            return;
-        }
-        let command = if matches!(at, At::Angular) && dimensions == 2 && !step.next_generation {
+        let command = if matches!(at, At::Angular) && dimensions == 2 {
             Vec3::X * basis.x_axis.dot(wanted).clamp(-self.speed, self.speed)
-        } else if matches!(at, At::Angular) && dimensions == 2 {
-            let transverse = Vec3::new(basis.x_axis.dot(wanted), basis.y_axis.dot(wanted), 0.0);
-            transverse.clamp_length_max(self.speed)
         } else {
             basis.transpose() * wanted.clamp_length_max(self.speed)
         };
@@ -273,41 +169,7 @@ impl Alignment {
             Limit::PerAxis(Vec3::splat(torque)).drive(step, rows, motion, &axes[..2], command, dt);
             if rows.len() == first + 2 { self.emit_twist(rows, motion, axes[2]); }
         } else {
-            // Studio 0.749's four soft orientation modes report a bounded constraint
-            // with zero coupled projections. Vector LinearVelocity reports one.
-            let limit = match (step.next_generation, self.limit) {
-                (true, Limit::Magnitude(torque)) => Limit::PerAxis(Vec3::splat(torque)),
-                _ => self.limit,
-            };
-            limit.drive(step, rows, motion, &axes[..dimensions], command, dt);
-        }
-    }
-
-    /// Studio 0.749 measure-contact/align-near-goal(-free), align-hold-gate and align-hold-release: within 0.010 stud of
-    /// its goal (0.009985 switched, 0.010006 did not) a soft AlignPosition stops driving velocity (free Side006 vx exactly
-    /// 0) and closes a fixed share of the error in the position stage: x error ratio 0.8008 per 1/60 frame in free space,
-    /// 0.8187 against a floor, identical at Responsiveness 5-100 and MaxVelocity 0.001. MaxForce 1 against gravity never
-    /// moves (its rows keep the force cap). At zero error it holds its point against contact push-out: 0.027387 on PH20
-    /// 2.05 deep, where a free block climbs 0.566. A legacy BodyPosition does not (mover-deep-overlap-holds).
-    /// The share is per physical step, not per second: align-near-goal-free's Side006 birth frame (four 1/240 starts)
-    /// closed 0.5656, against 0.59 for 0.2 a start and 0.185 for 12/s; coarse frames close 0.1992.
-    fn near_goal(&self, step: &Step<'_>, rows: &mut Vec<Row>, motion: Axes, axes: &[Vec3; 3], error: Vec3, dt: f32) {
-        let shift = error * 0.2;
-        let caps = match self.limit {
-            Limit::Magnitude(force) => Vec3::splat(force),
-            Limit::PerAxis(force) => force,
-            Limit::Unlimited => Vec3::splat(f32::INFINITY),
-        };
-        let start = rows.len();
-        for (i, &axis) in axes.iter().enumerate() {
-            let cap = caps[i].max(0.0) * dt;
-            if cap.is_nan() || cap <= 0.0 || !axis.is_finite() || axis == Vec3::ZERO { continue; }
-            let mut row = motion.row(axis, 0.0, [-cap, cap]);
-            row.error = Some(-shift.dot(axis));
-            rows.push(row);
-        }
-        if let Limit::Magnitude(force) = self.limit && force.is_finite() && rows.len() - start > 1 {
-            step.limit_magnitude(rows, start, force * dt);
+            self.limit.drive(step, rows, motion, &axes[..dimensions], command, dt);
         }
     }
 
@@ -315,11 +177,7 @@ impl Alignment {
         let Some(previous) = self.twist_impulse else { return };
         let friction = 0.02 * previous;
         if friction > 0.0 && friction.is_finite() {
-            // Both rigid-mode 0.749 traces add a separate force-bounded group
-            // on Parallel once the transverse rows have carried an impulse.
-            let mut row = motion.row(axis, 0.0, [-friction, friction]);
-            row.block = 1;
-            rows.push(row);
+            rows.push(motion.row(axis, 0.0, [-friction, friction]));
         }
     }
 }
@@ -340,7 +198,7 @@ fn legacy_gains(props: &Props<'_>) -> (f32, f32) {
     (props.number(props.k.p) * scale * scale, d * scale)
 }
 
-fn rigid_position(rows: &mut Vec<Row>, mut motion: Axes, error: Vec3, dt: f32, next_generation: bool) {
+fn rigid_position(rows: &mut Vec<Row>, mut motion: Axes, error: Vec3, dt: f32) {
     // Both Studio 0.747 rigid-position-size modes oppose motion at the common midpoint.
     // At a transverse 24-stud gap the block spun at 0.0041241 rad/s on frame one.
     // A settled rigid-goal-edit arm moved 1.19826245 studs toward a 3-stud goal
@@ -348,14 +206,11 @@ fn rigid_position(rows: &mut Vec<Row>, mut motion: Axes, error: Vec3, dt: f32, n
     let midpoint = motion.pair.driven.pose.pos + 0.5 * error;
     motion.pair.driven.pose.pos = midpoint;
     if let Some(b) = &mut motion.pair.reference { b.pose.pos = midpoint; }
-    // The 0.749 rigidPosition trace advanced 1.193787 studs over starts of
-    // widths [4,1,1,1]. Its 0.3-stud cap applies to each physical start.
-    let correction = error.clamp_length_max(if next_generation { 0.3 } else { 72.0 * dt });
+    let correction = error.clamp_length_max(72.0 * dt);
     let target = correction / dt;
     let mut block = [Vec3::X, Vec3::Y, Vec3::Z].map(|axis| {
         let mut row = motion.row(axis, 0.0, [f32::NEG_INFINITY, f32::INFINITY]);
-        if next_generation { row.error = Some(-correction.dot(axis)); }
-        else { row.position_target = Some(target.dot(axis)); }
+        row.position_target = Some(target.dot(axis));
         row
     });
     Row::use_midpoint_block(&mut block);
@@ -390,21 +245,6 @@ impl Gyro {
         // acceleration at those values. Doubling a capped cube's density preserved its spin.
         let delta = (self.p * error - self.d * (to_local * a.spin)) / 240.0;
         let limit = self.max_acceleration * dt;
-        if step.next_generation {
-            // Studio 0.749 adds three bounded angular rows. BodyGyro's per-axis
-            // ceiling limits angular acceleration, including on the doubled-mass cube.
-            let motion = Axes { pair, at: At::Angular, reaction: false };
-            // In the 0.749 legacy-movers probe the damped cube's next spin
-            // follows the freely decayed spin plus the pre-damping PD increment.
-            let wanted = (to_local * a.spin) * (-0.051295 * dt).exp() + delta;
-            // The registry adds the spin other movers' fixed impulses give this body in the same step to these targets
-            // (`gyro_targets_follow_forces`).
-            for (i, axis) in columns(a.pose.rot).into_iter().enumerate() {
-                let cap = axis.dot(step.angular_impulse(a.body, axis)) * limit[i];
-                if cap > 0.0 { rows.push(motion.row(axis, wanted[i], [-cap, cap])); }
-            }
-            return;
-        }
         let increment = if std::mem::take(&mut self.first_start) {
             super::startup::initial_gyro_increment(delta, limit, dt, a.spin == Vec3::ZERO)
         } else {

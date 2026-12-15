@@ -349,6 +349,7 @@ pub fn link(server: Emulator, client_lua: &Lua, client: &Rc<Engine>, spec: Spec)
     remotes::install(&server.lua, &server.engine, Side::Server).map_err(|error| error.to_string())?;
     crate::luau_profile::install_server(&server.lua);
     server.engine.state.borrow_mut().output.forward = Some(crate::output::Forward(Rc::downgrade(client)));
+    crate::world::physics::warn_linked_place_solver(&server.engine);
     // (the order the join's copy lists each list in is the order its children came into the containers from now on)
     replicate::install_ranks(&server.engine, &server_bridge);
     // (who the player is, is the client profile's, as the client's own player)

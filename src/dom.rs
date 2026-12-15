@@ -3113,7 +3113,6 @@ impl Dom {
         moved: glam::Vec3,
         single_position: Option<glam::Vec3>,
         turn: glam::Quat,
-        rotation: Option<(glam::Mat3, bool)>,
         centre: Option<glam::Vec3>,
         linear: glam::Vec3,
         omega: glam::Vec3,
@@ -3128,7 +3127,7 @@ impl Dom {
         let class = instance.class;
         let mut changed_mask = 0u8;
         if let (Some(transform), Some(c), Some(al), Some(aa), Some(rv)) = (prepared, centre, asm_lin, asm_ang, rot_vel)
-            && !INVALID_ROTATION && rotation.is_none() && single_position.is_none()
+            && !INVALID_ROTATION && single_position.is_none()
             && let Some(values) = instance.props.published([cframe_name, vel_name, al, aa, rv])
         {
             let (changed_mask, velocity) = values.place(transform, c, moved, linear, omega);
@@ -3149,25 +3148,14 @@ impl Dom {
             }
             cf
         };
-        // A turn about `c`. A single part whose step left its exact stored rotation takes it; the turn still places it.
+        // A turn about `c`.
         let turned = |c: glam::Vec3, cur: glam::Affine3A| {
             let computed;
             let transform = match prepared {
                 Some(delta) => delta,
                 None => { computed = assembly_turn(c, moved, turn); &computed }
             };
-            let mut target = turn_about(c, moved, transform, cur);
-            if let Some((rotation, stepped)) = rotation {
-                target.matrix3 = rotation.into();
-                // A stepped frame places the origin too: the centre of mass less the frame times the part's centre offset
-                // (Studio 0.749, peak position against the origin turned by the quaternion: r1218-upright-high, a wedge at
-                // y 1000, 2.6e-4 -> 1.7e-4 stud; r1218-upright 6.6e-6 -> 6.1e-6; r1218-spin6 7.3e-6 -> 6.0e-6).
-                // Only a stepped frame: a trapezoid frame keeps the turned origin (r1218-yaw90 moved the wrong way).
-                if stepped {
-                    let local = cur.matrix3.transpose() * (glam::Vec3A::from(c) - cur.translation);
-                    target.translation = glam::Vec3A::from(c + moved) - target.matrix3 * local;
-                }
-            }
+            let target = turn_about(c, moved, transform, cur);
             let r = glam::Vec3::from(target.translation) - (c + moved);
             (target, linear + omega.cross(r))
         };
@@ -3184,7 +3172,7 @@ impl Dom {
                             (crate::world::frame::from_affine(&target), pv)
                         }
                         None => {
-                            let (mut cf, v) = if cframe_is_clean(&old_cf) {
+                            if cframe_is_clean(&old_cf) {
                                 let mut cf = old_cf;
                                 cf.position.x += moved.x;
                                 cf.position.y += moved.y;
@@ -3194,17 +3182,7 @@ impl Dom {
                                 let target = glam::Affine3A::from_translation(moved)
                                     * crate::world::frame::to_affine(&old_cf);
                                 (crate::world::frame::from_affine(&target), linear)
-                            };
-                            // A part that is not turning (gravity's still frame step) takes its stepped frame; its position
-                            // stays the plain move.
-                            if let Some((rotation, _)) = rotation {
-                                let position = cf.position;
-                                let mut frame = crate::world::frame::to_affine(&cf);
-                                frame.matrix3 = rotation.into();
-                                cf = crate::world::frame::from_affine(&frame);
-                                cf.position = position;
                             }
-                            (cf, v)
                         }
                     };
                     let new_cf = final_frame(new_cf);
@@ -4188,7 +4166,6 @@ mod tests {
                     moved,
                     None,
                     glam::Quat::IDENTITY,
-                    None,
                     None,
                     glam::Vec3::ZERO,
                     glam::Vec3::ZERO,

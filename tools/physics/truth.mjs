@@ -1,24 +1,18 @@
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
-import { randomUUID } from "node:crypto";
 import { brotliCompressSync, brotliDecompressSync, constants, gunzipSync } from "node:zlib";
 import { packColumns, unpackColumns } from "./columns.mjs";
 import { packRecords, unpackRecords } from "./records.mjs";
-import { archiveFormat, ArchiveUnavailable, atomic, descriptor, nextgenRepositoryTarget, objectPath, parseArchivedData, readArchived, repositoryTarget, storeArchived } from "./archive.mjs";
+import { archiveFormat, ArchiveUnavailable, atomic, descriptor, objectPath, parseArchivedData, readArchived, repositoryTarget, storeArchived } from "./archive.mjs";
 import { isDeepStrictEqual } from "node:util";
-import { here, studio, solver, preludeHash, digest } from "./scenario.mjs";
+import { here, studio, preludeHash, digest } from "./scenario.mjs";
 import { checkCadence, createFastItem, parseTrace } from "./trace.mjs";
-import { checkWitness } from "./solver.mjs";
-import { gatedMembers } from "./security.mjs";
 import { measuredPhysicalClock } from "./body-history.mjs";
 import { birthMeasurement, creationInventory, isFrameDelta, stepMeasurement, timeResidue } from "./birth.mjs";
 
-// Another solver's truth lives in its own folder, so it never replaces or scores as the legacy truth.
 export const expectedRoot = path.join(here, "expected");
-export const expectedFor = name => name === "legacy" ? expectedRoot : path.join(expectedRoot, name);
-export let expected = expectedFor(solver.name);
-export function useExpected(name) { expected = expectedFor(name); }
+export const expected = expectedRoot;
 export const budget = 80_000_000;
 const format = 1;
 export const truthPath = s => path.join(expected, s.name + ".json");
@@ -49,16 +43,6 @@ export function bytes(dir = expectedRoot) {
 		return sum + (e.isDirectory() ? bytes(file) : fs.statSync(file).size);
 	}, 0);
 }
-
-// Each solver's checked-in selection has its own target: legacy fixtures sit at the root of expected/ (including
-// legacy groups named nextgen-edge2 and the like), every other solver's in its own folder.
-const solverFolder = name => name === "nextgen" || /^nextgen-(enabled|default|disabled)-streaming-/.test(name);
-export function solverBytes() {
-	if (expected !== expectedRoot) return bytes(expected);
-	if (!fs.existsSync(expectedRoot)) return 0;
-	return fs.readdirSync(expectedRoot).filter(solverFolder).reduce((sum, name) => sum - bytes(path.join(expectedRoot, name)), bytes(expectedRoot));
-}
-const selectionTarget = () => expected === expectedRoot ? repositoryTarget : nextgenRepositoryTarget;
 
 export async function bytesAsync(dir = expectedRoot, concurrency = 32) {
 	const files = [];
@@ -116,13 +100,6 @@ function unpack(column, n) {
 
 function checkedSides(s, raw) {
 	if (raw.studio !== studio || raw.hash !== s.hash || raw.preludeHash !== preludeHash) throw new Error("capture and checkout keys differ");
-	if (solver.key && solver.key !== solver.name) {
-		const evidence = raw.solver;
-		if (evidence?.flagFile !== solver.flagFile || !isDeepStrictEqual(evidence.startup, solver.startup))
-			throw new Error("Missing or different native startup profile.");
-		for (const role of s.context === "server" ? ["server"] : ["server", "client 1"])
-			checkWitness(role, evidence.roles?.[role], solver);
-	}
 	if ((raw.clock && !["frame", "normal", "normal-fallback"].includes(raw.clock)) ||
 		(raw.mode && !["trace", "timing"].includes(raw.mode)) || (raw.mode === "timing" && raw.clock && raw.clock !== "normal"))
 		throw new Error("invalid capture clock or timing mode");
@@ -195,7 +172,7 @@ export function fixture(s, captures, horizontalClock = true) {
 					coarseColumn:column(measured.integrations.map(v=>v?.coarse ?? -1)), unresolvedStrides:measured.integrations.filter(v=>!v).length };
 			}
 			const creation = creationInventory(witness?.creations,s.frames);
-			return [side, { trace: encode(t), ...(raw.order?.[side] ? { order: {...raw.order[side], session:raw.nativeSession, clockId:raw.clockId} } : {}), ...(raw.solver?.startup ? { startupWitness: raw.solver.roles[side === "server" ? "server" : "client 1"] } : {}), ...(raw.solver?.identity ? { identity: raw.solver.identity } : {}), ...(timing ? { timing } : {}),
+			return [side, { trace: encode(t), ...(raw.order?.[side] ? { order: {...raw.order[side], session:raw.nativeSession, clockId:raw.clockId} } : {}), ...(timing ? { timing } : {}),
 				clock: raw.clock ?? "normal", role: raw.roles?.[side] ?? side, ...(raw.clients > 1 ? { clients: raw.clients } : {}),
 				...(raw.birth ? { birth: { ...birthMeasurement(raw.birth[side], horizontalClock), clockId: raw.clockId, sessionId: raw.nativeSession } } : {}),
 				...(stepClock ? { stepClock } : {}),
@@ -206,7 +183,7 @@ export function fixture(s, captures, horizontalClock = true) {
 					[raw.clock === "frame" ? "maxGameInterval" : "maxWall"]: Math.max(...clock.wall) } } : {}) }];
 		}));
 	});
-	return { format, studio, ...(solver.flagFile ? { solver: solver.name, ...(captures[0].solver?.startup ? { startup: solver.startup } : {}), build: solver.build, flagFile: solver.flagFile } : {}), scenarioHash: s.hash, preludeHash, ...(captures[0].mode ? { captureMode: captures[0].mode } : {}), columns, traces, takes };
+	return { format, studio, scenarioHash: s.hash, preludeHash, ...(captures[0].mode ? { captureMode: captures[0].mode } : {}), columns, traces, takes };
 }
 
 export function timingTakes(truth) {
@@ -379,7 +356,7 @@ export function expandFixture(raw) {
 // r-engine plays a clients=2 scene with a second player: truth from a session of one client would score against another world.
 export function checkTruthClients(s, truth) {
 	if ((s.clients ?? 1) > 1 && !truth.takes.every(take => Object.values(take).every(role => role.clients === s.clients)))
-		throw new Error(`truth recorded without the scene's ${s.clients} clients; capture it again`);
+		throw new Error(`truth recorded without the scene's ${s.clients} clients`);
 }
 
 function finalizeTruth(s, rawTruth, archivedBuf, archivedFile, compact = false) {
@@ -600,7 +577,7 @@ function motionClock(s, truth, side, index, cache) {
 		if (!Number.isSafeInteger(dtColumn) || dtColumn < 0 || dtColumn >= truth.columns.length) throw new Error("invalid motion cadence column");
 		const dt = unpack(truth.columns[dtColumn], s.frames);
 		if (record.clock === "frame") {
-			if (!dt.every(isFrameDelta)) throw new Error(s.name + ": frame clock conflicts with its recorded simulated steps. Recapture this scenario.");
+			if (!dt.every(isFrameDelta)) throw new Error(s.name + ": frame clock conflicts with its recorded simulated steps.");
 			return { source: "verified frame clock", dt };
 		}
 		return { source: "PostSimulation", dt };
@@ -748,7 +725,7 @@ function publish(s, truth) {
 
 let protectedCache;
 function protectedNames() {
-	const root = solver.name === "legacy" ? here : path.join(here, solver.key);
+	const root = here;
 	const paths = ["known.json", "scoreboard.json"].map(f => path.join(root, f));
 	const signature = root + "|" + paths.map(p => { const s = fs.statSync(p, { throwIfNoEntry: false }); return s && [s.size, s.mtimeMs]; }).join("|");
 	if (protectedCache?.signature === signature) return protectedCache.names;
@@ -778,10 +755,10 @@ function writeFixture(s, truth) {
 	const file = truthPath(s);
 	const prior = fs.existsSync(file) && read(file);
 	const entry = prepareFixture(s, truth, prior?.wireStorage === "decimal");
-	const remaining = selectionTarget() - solverBytes() + (prior ? fs.statSync(file).size : 0);
+	const remaining = repositoryTarget - bytes() + (prior ? fs.statSync(file).size : 0);
 	// A fixture goes in the repository whenever it fits under the solver's target; only one that does not keeps a
 	// reference to its archived object, which CI and the public page cannot read. (Until 2026-12-05 only a fixture that
-	// added at most 12 KB went in, and nothing re-packed later, so 478 NextGen scenes stayed archive-only.)
+	// added at most 12 KB went in, and nothing re-packed later, so many scenes stayed archive-only.)
 	const inline = entry.required || Buffer.byteLength(entry.inline) <= remaining;
 	writeBudgeted(file, inline ? entry.inline : entry.external);
 }
@@ -794,8 +771,8 @@ export function protectFixture(s) {
 }
 
 export function compactCorpus(items, decimalNames = new Set()) {
-	const before = bytes(), entries = [], target = selectionTarget();
-	let projected = solverBytes();
+	const before = bytes(), entries = [], target = repositoryTarget;
+	let projected = bytes();
 	for (const s of items) {
 		const file = truthPath(s);
 		if (!fs.existsSync(file)) continue;
@@ -814,7 +791,7 @@ export function compactCorpus(items, decimalNames = new Set()) {
 	for (const entry of smaller.filter(e => e.required)) include(entry, true);
 	for (const entry of smaller) if (!groups.has(entry.s.name.split("/")[0])) include(entry);
 	for (const entry of smaller.filter(e => e.timed)) include(entry);
-	// The NextGen selection takes each group's next smallest scene in turn, so every group's bar on the parity page
+	// The selection takes each group's next smallest scene in turn, so every group's bar on the parity page
 	// counts several scenes. (The legacy selection keeps its smallest-first order, so its checked-in set stays put.)
 	if (expected !== expectedRoot) {
 		const queues = new Map();
@@ -834,7 +811,7 @@ export function compactCorpus(items, decimalNames = new Set()) {
 		}
 	}
 	for (const entry of smaller) include(entry);
-	if (before - solverBytes() + projected > budget) throw new Error("Protected reference fixtures exceed the repository budget");
+	if (projected > budget) throw new Error("Protected reference fixtures exceed the repository budget");
 	for (const entry of entries) if (digest(fs.readFileSync(truthPath(entry.s))) !== entry.original) throw new Error(entry.s.name + " changed during compaction. Run compact again.");
 	for (const entry of entries) entry.output = selected.has(entry) ? entry.inline : entry.external;
 	// Shrink first so an interrupted conversion never temporarily doubles the repository budget.
@@ -847,96 +824,6 @@ export function writeBudgeted(file, text) {
 	const total = bytes() - (fs.existsSync(file) ? fs.statSync(file).size : 0) + Buffer.byteLength(text);
 	if (total > budget) throw new Error(`expected fixtures need ${total} bytes, budget ${budget}`);
 	atomic(file, text);
-}
-
-const pendingDirectory = (cache, s, mode) => path.join(cache, studio, s.hash, preludeHash, "pending", mode);
-
-// The native report attests the build and either a healthy shutdown or the later job's
-// isolated 623 timeout. Only complete, validated takes from before that timeout survive.
-function readTake(file) {
-	const bytes = fs.readFileSync(file);
-	const raw = JSON.parse(bytes);
-	if (raw.order) {
-		const sha = digest(bytes);
-		for (const order of Object.values(raw.order)) order.packetSha256 ??= sha;
-	}
-	return raw;
-}
-
-export function keepAcceptedTakes(s, scratch, count, cache, mode, sessionId, recovering = false) {
-	if (!cache || !sessionId) return 0;
-	const pending = pendingDirectory(cache, s, mode);
-	let saved = 0;
-	for (let n = 0; n < count; n++) {
-		const file = path.join(scratch, s.name, n + ".json");
-		if (!fs.existsSync(file)) continue;
-		let raw;
-		try { raw = readTake(file); }
-		catch (error) {
-			if (!recovering) throw error;
-			console.error(`Skipping unreadable take ${n + 1} of ${s.name}: ${error.message}`); continue;
-		}
-		if (raw.mode !== mode) continue;
-		if (recovering && (raw.studio !== studio || raw.hash !== s.hash || raw.preludeHash !== preludeHash)) {
-			console.error(`Stale take for ${s.name} in ${scratch}; capturing the current source.`);
-			continue;
-		}
-		try { checkedSides(s, raw); }
-		catch (error) {
-			if (!recovering) throw error;
-			console.error(`Skipping incomplete take ${n + 1} of ${s.name}: ${error.message}`); continue;
-		}
-		if ((raw.birth || raw.order) && !raw.nativeSession && !raw.takeId) raw.nativeSession = sessionId;
-		raw.takeId ??= digest(JSON.stringify([sessionId, s.name, n]));
-		if (!/^[0-9a-f]{64}$/.test(raw.takeId)) throw new Error("invalid take identity");
-		const target = path.join(pending, raw.takeId + ".json");
-		if (!fs.existsSync(target)) atomic(target, traceJson(raw));
-		saved++;
-	}
-	return saved;
-}
-
-export function resumeTakes(s, scratch, count, cache, mode, requireBirth = false, requiredResidue) {
-	if (!cache) return 0;
-	const pending = pendingDirectory(cache, s, mode);
-	if (!fs.existsSync(pending)) return 0;
-	const byClock = { frame: [], normal: [] };
-	for (const name of fs.readdirSync(pending).sort()) {
-		if (!/^[0-9a-f]{64}\.json$/.test(name) || fs.existsSync(path.join(pending, name + ".used"))) continue;
-		const raw = read(path.join(pending, name));
-		if (requireBirth ? !raw.nativeSession || !Object.values(raw.birth ?? {}).length ||
-			!Object.values(raw.birth).every(w => w.sampleFormat === 2 && w.samples && w.creations && w.bodyStates?.sha256 && Boolean(w.independentClock)===(requireBirth==="independent") && timeResidue(w.sceneDgt)!=null &&
-				(requiredResidue==null || timeResidue(w.sceneDgt)===requiredResidue)) : Boolean(raw.birth)) continue;
-		if (raw.mode !== mode || raw.takeId + ".json" !== name) throw new Error("cached take identity differs");
-		checkedSides(s, raw);
-		byClock[raw.clock === "frame" ? "frame" : "normal"].push(raw);
-	}
-	const group = byClock.frame.length >= byClock.normal.length ? byClock.frame : byClock.normal;
-	const chosen = group.slice(0, count);
-	for (const [n, raw] of chosen.entries()) atomic(path.join(scratch, s.name, n + ".json"), traceJson(raw));
-	return chosen.length;
-}
-
-export function saveCaptures(s, dir, count, cache) {
-	const raws = Array.from({ length: count }, (_, i) => readTake(path.join(dir, s.name, i + ".json")));
-	for (const raw of raws) {
-		if ((!raw.birth && !raw.order) || raw.nativeSession) continue;
-		const native = read(path.join(dir, "session", "native-result.json"));
-		if (raw.takeId || !native.success || !native.sessionId) throw new Error("The birth witness lacks an attested native session.");
-		raw.nativeSession = native.sessionId;
-	}
-	const truth = fixture(s, raws);
-	if (cache) {
-		const folder = path.join(cache, studio, s.hash, preludeHash, randomUUID());
-		for (const [i, raw] of raws.entries()) atomic(path.join(folder, i + ".json"), traceJson(raw));
-		atomic(path.join(folder, "complete.json"), JSON.stringify({ count, mode: raws[0].mode ?? "legacy-exclusive" }));
-	}
-	publish(s, truth);
-	if (cache) for (const raw of raws) {
-		if (!raw.takeId) continue;
-		const file = path.join(pendingDirectory(cache, s, raw.mode), raw.takeId + ".json");
-		if (fs.existsSync(file)) atomic(file + ".used", "paired\n");
-	}
 }
 
 function* cachedCaptures(s, count, cache, timing, compareLegacyClock = false) {
@@ -959,64 +846,6 @@ function* cachedCaptures(s, count, cache, timing, compareLegacyClock = false) {
 
 const witnessedTakes = (truth, requireBirth) => truth.takes.every(t => Object.values(t).every(v => v.birth?.sessionId &&
 	v.birth.witness.sampleFormat===2 && v.creation && v.stepClock && v.bodyHistory && Boolean(v.birth.witness.independentClock)===(requireBirth==="independent")));
-
-// The newest complete witnessed take set in the raw cache whose scene was created at this residue on every role.
-export function cachedResidueTakes(s, count, cache, residue, requireBirth = true) {
-	return cachedResidueSessions(s, count, cache, residue, requireBirth, 1)[0] ?? null;
-}
-
-// Up to `sessions` such take sets, newest first, each from another native session. With two or more cold sessions
-// per residue the scorer can settle a scene whose takes split (cold-exact or cold-spread instead of "branch
-// unconfirmed"); one set per residue is the default.
-const residueSessions = new Map();
-// A take's creation residue on each side that played it, joined with "/": "2" for a server scene, "2/1" for a
-// loopback server at residue 2 and its client at 1. Null when a side has no residue on record.
-export function residueKey(sides, raw) {
-	const residues = sides.map(side => timeResidue(raw.birth?.[side]?.sceneDgt));
-	return residues.some(r => r == null) ? null : residues.join("/");
-}
-
-export const coldFirst = order => order?.ordinal === 0 && order.previousSource === null;
-
-// `residue` is a residueKey: a number for one side, or "server/client" such as "2/1" for a loopback scene.
-export function cachedResidueSessions(s, count, cache, residue, requireBirth = true, sessions = 1) {
-	const key = [s.name, s.hash, studio, count, residue, requireBirth, sessions].join("|");
-	if (residueSessions.has(key)) return residueSessions.get(key);
-	const parent = path.join(cache, studio, s.hash, preludeHash);
-	if (!fs.existsSync(parent)) return [];
-	const sides = s.context === "loopback" ? ["server", "client"] : [s.context];
-	const folders = fs.readdirSync(parent, { withFileTypes: true }).filter(d => d.isDirectory() && d.name !== "pending")
-		.map(d => ({ folder: path.join(parent, d.name), marker: path.join(parent, d.name, "complete.json") }))
-		.filter(f => fs.existsSync(f.marker)).map(f => ({ ...f, time: fs.statSync(f.marker).mtimeMs })).sort((a, b) => b.time - a.time);
-	const sets = [], seen = new Set();
-	for (const { folder, marker } of folders) {
-		const info = read(marker);
-		if (info.count < count || info.mode !== "trace") continue;
-		const raws = Array.from({ length: count }, (_, i) => read(path.join(folder, i + ".json")));
-		if (!raws.every(raw => raw.nativeSession && residueKey(sides, raw) === String(residue))) continue;
-		if (raws.some(raw => seen.has(raw.nativeSession))) continue;
-		// --sessions N counts cold sessions the way the scorer does (branch-scoring.mjs): the set's first take is
-		// the session's first run of anything on every side. A set recorded before takes kept their order, or one
-		// that ran after a different scene, is skipped and a fresh session is captured instead.
-		// Only NextGen captures record take order (capture.mjs), so only there.
-		if (sessions > 1 && solver.name === "nextgen" && !sides.every(side => coldFirst(raws[0].order?.[side]))) continue;
-		// A scene that uses a member gated for game scripts keeps only takes from a session at the capture's identity.
-		if (solver.flagFile && gatedMembers(s.text).length && !raws.every(raw => raw.solver?.identity === solver.identity)) continue;
-		try { if (!witnessedTakes(fixture(s, raws), requireBirth)) continue; }
-		catch { continue; }
-		sets.push(raws);
-		for (const raw of raws) seen.add(raw.nativeSession);
-		if (sets.length === sessions) break;
-	}
-	// Only a full answer is kept: a capture still adding sessions asks again.
-	if (sets.length === sessions) residueSessions.set(key, sets);
-	return sets;
-}
-
-// One fixture from take sets recorded in different sessions, such as one pair per creation residue.
-export function publishCaptures(s, raws) {
-	publish(s, fixture(s, raws));
-}
 
 export function restoreCapture(s, count, cache, timing = false, originalTimings, requireBirth = false) {
 	let matching = null;
@@ -1080,50 +909,6 @@ export function matchingRecording(s, prior, candidates) {
 	}
 	if (!matched) throw new Error(s.name + ": no raw take set matches the stored roles, frames, events and cadence. Set R_ENGINE_PHYSICS_TRUTH_CACHE to the original recording cache.");
 	return !upgraded && isDeepStrictEqual(measured, original) ? null : matched;
-}
-
-// A NextGen fixture's takes come from several sessions, so it is never rebuilt from one raw recording. Where decoding
-// its physical step clock reads a raw witness from the take cache (clocks that disagree, or changing gravity), the
-// clock that witness gives is stored in the fixture itself, so a checkout without the cache (CI) decodes the same clock.
-// The witness is the one the fixture pinned (rawSha256, clock and session ids); every decoded clock is checked before
-// the fixture is written. Returns the number of take roles whose clock was stored.
-export function storeMeasuredClocks(s, cache) {
-	if (!cache) throw new Error("Set R_ENGINE_PHYSICS_TRUTH_CACHE to the raw recording cache.");
-	const truth = readTruth(s);
-	const columns = [...truth.columns], byColumn = new Map(columns.map((c, i) => [traceJson(c), i]));
-	const column = values => {
-		const c = pack(values), key = traceJson(c);
-		if (!byColumn.has(key)) { byColumn.set(key, columns.length); columns.push(c); }
-		return byColumn.get(key);
-	};
-	const measured = truth.takes.map((take, i) => Object.fromEntries(Object.entries(take).map(([side]) => [side, motionClock(s, truth, side, i, cache)])));
-	let stored = 0;
-	const takes = truth.takes.map((take, i) => Object.fromEntries(Object.entries(take).map(([side, record]) => {
-		const clock = measured[i][side];
-		if (!record.stepClock || isDeepStrictEqual(motionClock(s, truth, side, i, null), clock)) return [side, record];
-		if (!clock.dt || !clock.integrations) throw new Error(`${s.name}: take ${i + 1} ${side}: the measured clock has no callback or integration series to store.`);
-		const { column: _ticks, halfColumn: _half, coarseColumn: _coarse, callbackColumn: _dt, horizontalFrames: _h, independent: _i, held: _held,
-			unknown: _unknown, reasons: _reasons, unresolvedStrides: _strides, ...pinned } = record.stepClock;
-		const horizontal = clock.horizontalFrames;
-		const everyFrame = Array.isArray(horizontal) && horizontal.length === s.frames && horizontal.every((ph, k) => ph === k + 1);
-		stored++;
-		return [side, { ...record, stepClock: { ...pinned, column: column(clock.ticks.map(n => n ?? -1)),
-			held: clock.ticks.filter(n => n === 0).length, unknown: clock.ticks.filter(n => n == null).length, reasons: clock.reasons,
-			...(clock.independent ? { independent: clock.independent } : {}),
-			...(horizontal ? { horizontalFrames: everyFrame ? true : horizontal } : {}),
-			callbackColumn: column(clock.dt), halfColumn: column(clock.integrations.map(v => v?.half ?? -1)),
-			coarseColumn: column(clock.integrations.map(v => v?.coarse ?? -1)), unresolvedStrides: clock.integrations.filter(v => !v).length } }];
-	})));
-	if (!stored) return 0;
-	const next = { ...truth, columns, takes };
-	const check = (decoded, what) => decoded.takes.forEach((take, i) => Object.keys(take).forEach(side => {
-		if (!isDeepStrictEqual(motionClock(s, decoded, side, i, null), measured[i][side]))
-			throw new Error(`${s.name}: take ${i + 1} ${side}: ${what} does not decode to the clock its raw witness gives. Nothing was written.`);
-	}));
-	check(next, "the stored clock");
-	writeFixture(s, next);
-	check(readTruth(s), "the written fixture (restore it with git)");
-	return stored;
 }
 
 export function restoreStoredCapture(s, cache, count) {

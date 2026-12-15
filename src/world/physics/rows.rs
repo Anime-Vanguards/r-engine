@@ -31,94 +31,6 @@ pub struct Connection {
     pub bodies: [BodyId; 2],
 }
 
-/// Attachment geometry for the velocity solve of an axial rod or taut cable.
-#[derive(Clone, Copy)]
-pub struct DistanceGeometry {
-    /// Vector between the attachment points, from end zero to end one.
-    pub gap: Vec3,
-    /// Attachment offsets from the corresponding centres of mass.
-    pub arms: [Vec3; 2],
-    /// Start motion of each end. The solver uses these values for prescribed ends.
-    pub motion: [(Vec3, Vec3); 2],
-    /// Signed row target before the prescribed ends' motion is folded into the row.
-    pub target: f32,
-}
-
-/// Established connections whose solved translations or rotations can raise their rate.
-#[derive(Default)]
-pub struct CorrectionRateInputs {
-    pub linear: Vec<[BodyId; 2]>,
-    pub angular: Vec<[BodyId; 2]>,
-    /// Linear corrections that promote in the body's birth frame too. A ControllerManager's stand lift does (CONTROLLER-O
-    /// c03low: the birth frame's coarse start is trimmed to one tick, `1+1+4+1`); a joint's birth offset closes on the
-    /// coarse step instead (solver-probes/joint-offset).
-    pub birth_linear: Vec<[BodyId; 2]>,
-    /// Begin on fine steps for this body's linear correction. Its component can
-    /// return to the ordinary grid once the delivered correction subsides.
-    pub initially_fine: Vec<BodyId>,
-    /// Bodies a drive keeps awake through this frame's sleep check.
-    pub awake: Vec<BodyId>,
-    /// Ends of a spring stiffer than 200 whose island takes the stiff-spring birth
-    /// schedule (`spring_birth`).
-    pub springs: Vec<[BodyId; 2]>,
-    /// Ends of every hinge, ball, slider, cylinder and universal joint: a stiff spring's island that one of these also
-    /// holds keeps the plain constraint birth (R_ENGINE_NEXTGEN_SPRING_JOINED_BIRTH in rate.rs).
-    pub rigid_ends: Vec<[BodyId; 2]>,
-    /// Ends of every joint that pushes a row, a rope only while taut or stretched.
-    pub row_ends: Vec<[BodyId; 2]>,
-    /// Ends of a slack rope, which pushes no row: an island only such ropes hold keeps single ticks to its birth boundary.
-    pub slack_ends: Vec<[BodyId; 2]>,
-    /// Bodies a mover holds in the position stage (a LinearVelocity's Vector or Plane drive at its points, a rigid
-    /// AlignPosition). Contact push-out barely moves them, so they take no deep push-out ladder.
-    pub held: Vec<BodyId>,
-    /// Ends of a SpringConstraint with limits (`stop_linear`) or a TorsionSpringConstraint with limits (`stop_angular`):
-    /// their stop corrections promote the island by the travel rule alone (`articulated::distance_stop_rate`).
-    pub stop_linear: Vec<[BodyId; 2]>,
-    pub stop_angular: Vec<[BodyId; 2]>,
-}
-
-/// CONSTRAINTS-B-O stiff-spring births (Studio 0.749 stepping-stiff-spring, creation residues 0-3). A spring island
-/// takes single ticks up to the next even tick, two-tick steps up to the first four-tick boundary at least four ticks
-/// after its birth, then four-tick steps. Frames start at the world phase and run every step that starts in them, so
-/// a step can end after its frame. Steps per frame: r0 1,1,2|4, r1 1,2,2|2,4, r2 1,1,2|2,4, r3 1,2,2|4. That is
-/// NEXTGEN-MEASURE's frame-locked solve order and fits both takes' poses and velocities at every residue. Returns the
-/// island's clock for a frame that starts before that boundary, or `None` once the island is on the grid.
-pub(super) fn spring_birth(born: usize, first: usize) -> Option<Clock> {
-    let change = spring_birth_change(born);
-    (first < change.tick).then(|| Clock {
-        stride: 4,
-        rate_change: Some(change),
-        source_change: Some(SourceChange::Rejoin(RateChange { tick: (born + 2) & !1, before: 1 })),
-    })
-}
-
-/// The two-tick hold of a spring island's birth: it ends on the first four-tick boundary at least four ticks after
-/// the birth.
-pub(super) fn spring_birth_change(born: usize) -> RateChange {
-    RateChange { tick: (born + 7) & !3, before: 2 }
-}
-
-impl CorrectionRateInputs {
-    pub(super) fn is_empty(&self) -> bool {
-        self.linear.is_empty() && self.angular.is_empty() && self.birth_linear.is_empty()
-            && self.stop_linear.is_empty()
-            && self.stop_angular.is_empty()
-    }
-}
-
-/// At or below this correction, in studs or radians, a joint asks for no fine step: the floor of
-/// `correction_requests_fine_step`, which the fine correction hold in `CorrectionRates::begin` shares.
-pub const FINE_CORRECTION_FLOOR: f32 = 0.03;
-
-/// Signed physical travel and pose correction over the same old-width step, in
-/// studs for translation or radians for rotation. The physical velocity includes forces.
-pub fn correction_requests_fine_step(physical_travel: Vec3, correction: Vec3) -> bool {
-    // Studio 0.749: 3,432 pivot comparisons in studs and 476 distinguishable
-    // angular-stop edits in radians. Reversing motion can change the controlling end.
-    if correction.length_squared() <= FINE_CORRECTION_FLOOR * FINE_CORRECTION_FLOOR { return false; }
-    correction.length() > 0.6 * ((physical_travel + correction).length() + 0.05)
-}
-
 /// The world's 240 Hz grid. A callback can start a coarse step that ends after the callback.
 pub(super) struct FineClock {
     pub frame_first: usize,
@@ -190,37 +102,15 @@ pub(super) struct RateChange {
 }
 
 impl RateChange {
-    /// Mature mechanism edits hold the fine rate until the first coarse start at
-    /// least 60 slots away. Further edits during the hold keep its original deadline.
+    /// Holds the fine rate until the first coarse start at least 60 slots away, on the body's own grid. Asked again during
+    /// the hold, it keeps its original deadline.
     pub fn hold_fine(first: usize, previous: Option<Self>) -> Self {
-        Self::hold(first, previous, 1)
-    }
-
-    /// Velocity writes and a sleep release in Studio 0.749 keep the widest
-    /// aligned stride (4, 1, 2, 1 by residue) until the coarse boundary.
-    pub fn aligned_hold(first: usize, previous: Option<Self>) -> Option<Self> {
-        let phase = previous.map_or(0, |change| change.tick);
-        let stride = match first.wrapping_sub(phase) & 3 {
-            0 => return previous,
-            2 => 2,
-            _ => 1,
-        };
-        Some(Self::hold(first, previous, stride))
-    }
-
-    /// Studio 0.749 keeps a promotion of a mature body to a finer rate until the first coarse start at least 60 ticks
-    /// later, on the body's grid. Triggers: mechanism edits (`hold_fine`), velocity writes (`aligned_hold`), a free
-    /// body's speed band narrowing below the width it was stepping at, in a frame that ends without contact
-    /// (`R_ENGINE_PHYSICS_BAND_HOLD`), and a newborn's contact on its fine birth ticks pulling a mature free body into its
-    /// island (`rate::newborn_hold`, `R_ENGINE_NEXTGEN_NEWBORN_HOLD`). An active hold at least as fine keeps its deadline.
-    /// Untested: a fast mature body landing on a resting mature free box (neither trigger covers it).
-    pub fn hold(first: usize, previous: Option<Self>, stride: usize) -> Self {
-        if let Some(change) = previous && change.before <= stride && first < change.tick {
+        if let Some(change) = previous && change.before <= 1 && first < change.tick {
             return change;
         }
         let earliest = first.saturating_add(60);
         let phase = previous.map_or(0, |change| change.tick);
-        Self { tick: earliest.saturating_add(phase.wrapping_sub(earliest) & 3), before: stride }
+        Self { tick: earliest.saturating_add(phase.wrapping_sub(earliest) & 3), before: 1 }
     }
 }
 
@@ -229,55 +119,17 @@ impl RateChange {
 pub(super) struct Clock {
     pub stride: usize,
     pub rate_change: Option<RateChange>,
-    pub source_change: Option<SourceChange>,
-}
-
-#[derive(Clone, Copy)]
-pub(super) enum SourceChange { Rejoin(RateChange), Promote(RateChange) }
-
-impl SourceChange {
-    fn boundary(self) -> usize {
-        match self { Self::Rejoin(c) | Self::Promote(c) => c.tick }
-    }
 }
 
 impl Clock {
     pub fn new(stride: usize, rate_change: Option<RateChange>) -> Self {
-        Self { stride, rate_change, source_change: None }
+        Self { stride, rate_change }
     }
 
     fn phase(self) -> usize { self.rate_change.map_or(0, |change| change.tick) }
 
     pub fn stride_at(self, tick: usize) -> usize {
-        let stride = self.rate_change.filter(|change| tick < change.tick).map_or(self.stride, |change| self.stride.min(change.before));
-        match self.source_change {
-            Some(SourceChange::Rejoin(c)) if tick < c.tick => stride.min(c.before),
-            Some(SourceChange::Promote(c)) if tick < c.tick => c.before,
-            _ => stride,
-        }
-    }
-
-    pub fn rejoin_after(self, first: usize, previous: usize) -> Option<SourceChange> {
-        let stride = self.stride_at(first);
-        let wait = self.phase().wrapping_sub(first) & (stride - 1);
-        (previous < stride && wait != 0).then_some(SourceChange::Rejoin(RateChange { tick: first.saturating_add(wait), before: previous }))
-    }
-
-    /// Keep the start just taken in the world's history even when the next
-    /// tick itself is aligned to the slower stride.
-    pub fn rejoin_after_start(self, at: usize, previous: usize) -> SourceChange {
-        let next = at.saturating_add(1);
-        self.rejoin_after(next, previous).unwrap_or(SourceChange::Rejoin(RateChange { tick: next, before: previous }))
-    }
-
-    pub fn promote_after_start(self, first: usize, previous: usize) -> SourceChange {
-        let wait = self.phase().wrapping_sub(first) & (previous - 1);
-        SourceChange::Promote(RateChange { tick: first.saturating_add(wait + 1), before: previous })
-    }
-
-    pub fn promotion_at(self, tick: usize) -> Option<usize> {
-        let SourceChange::Promote(c) = self.source_change? else { return None };
-        (tick.checked_add(1) == Some(c.tick)).then(|| self.stride_at(c.tick))
+        self.rate_change.filter(|change| tick < change.tick).map_or(self.stride, |change| self.stride.min(change.before))
     }
 
     pub fn starting(self, tick: usize) -> Option<usize> {
@@ -294,9 +146,8 @@ impl Clock {
         self.starting(tick)
     }
 
-    /// Physical widths and counts in time order. Releasing a fine mechanism
-    /// during the last half-step of a write hold can use all three widths.
-    pub fn intervals(self, first: usize, count: usize) -> [(usize, usize); 3] {
+    /// Physical widths and counts in time order.
+    pub fn intervals(self, first: usize, count: usize) -> [(usize, usize); 2] {
         let phase = self.phase();
         let before = phase.saturating_sub(first).min(count);
         let starts = |start: usize, length: usize, stride: usize| {
@@ -304,32 +155,14 @@ impl Clock {
             length.saturating_sub(offset).div_ceil(stride)
         };
         let early = self.rate_change.map_or(self.stride, |change| self.stride.min(change.before));
-        let Some(change) = self.source_change else {
-            return [(early, starts(first, before, early)), (self.stride, starts(first + before, count - before, self.stride)), (self.stride, 0)];
-        };
-        let end = change.boundary().saturating_sub(first).min(count);
-        let (a, b) = (end.min(before), end.max(before));
-        [(0, a), (a, b), (b, count)].map(|(from, to)| {
-            let stride = self.stride_at(first + from);
-            (stride, starts(first + from, to - from, stride))
-        })
+        [(early, starts(first, before, early)), (self.stride, starts(first + before, count - before, self.stride))]
     }
 
     pub(super) fn emission_mask(self, frame: Schedule) -> u8 {
-        if matches!(self.source_change, Some(SourceChange::Promote(_))) {
-            let mut starts = WorldStarts { first: frame.first, ends: [0; 4], missing_first: 0 };
-            starts.include(self, frame.count);
-            return starts.ends.iter().enumerate().fold(0, |mask, (residue, &end)| {
-                let offset = residue.wrapping_sub(frame.first) & 3;
-                let skipped = usize::from(starts.missing_first & (1 << residue) != 0) * 4;
-                if offset + skipped < end { mask | (1 << residue) } else { mask }
-            });
-        }
         let phase = self.phase();
         let mask = |stride| match stride { 1 => 0b1111, 2 => 0b0101 << (phase & 1), _ => 1 << (phase & 3) };
         let mut result = mask(self.stride);
         if let Some(change) = self.rate_change && frame.first < change.tick { result |= mask(change.before); }
-        if let Some(SourceChange::Rejoin(change)) = self.source_change && frame.first < change.tick { result |= mask(change.before); }
         result
     }
 }
@@ -341,7 +174,7 @@ impl Schedule {
     }
 
     pub fn idle_starts(self, fixed: bool) -> WorldStarts {
-        WorldStarts { first: self.first, ends: if fixed { [self.count; 4] } else { [self.count, 0, 0, 0] }, missing_first: 0 }
+        WorldStarts { first: self.first, ends: if fixed { [self.count; 4] } else { [self.count, 0, 0, 0] } }
     }
 
     fn cadence(self, clock: Clock) -> Cadence {
@@ -464,16 +297,14 @@ impl DriveSamples {
 #[derive(Clone, Copy, Debug)]
 pub struct WorldStarts {
     first: usize,
-    // Each residue contributes a prefix. A promotion may skip its first
-    // occurrence while completing the previous physical interval.
+    // Each residue contributes a prefix.
     ends: [usize; 4],
-    missing_first: u8,
 }
 
 impl WorldStarts {
     pub fn contains(self, slice: usize) -> bool {
         let residue = self.first.wrapping_add(slice) & 3;
-        slice < self.ends[residue] && (slice >= 4 || self.missing_first & (1 << residue) == 0)
+        slice < self.ends[residue]
     }
 
     pub fn iter(self) -> impl ExactSizeIterator<Item = usize> {
@@ -490,30 +321,16 @@ impl WorldStarts {
         self.ends.into_iter().enumerate().map(|(residue, end)| {
             let offset = residue.wrapping_sub(self.first) & 3;
             end.saturating_sub(offset).div_ceil(4)
-        }).sum::<usize>() - self.missing_first.count_ones() as usize
+        }).sum()
     }
 
     fn include(&mut self, clock: Clock, slices: usize) {
         let phase = clock.phase();
-        let previous = *self;
-        let rejoin = match clock.source_change { Some(SourceChange::Rejoin(c)) => Some(c), _ => None };
         for (residue, end) in self.ends.iter_mut().enumerate() {
             let from_phase = residue.wrapping_sub(phase);
             if from_phase & (clock.stride - 1) == 0 { *end = slices; continue; }
-            for change in [clock.rate_change, rejoin].into_iter().flatten() {
-                if from_phase & (change.before - 1) == 0 {
-                    *end = (*end).max(change.tick.saturating_sub(self.first).min(slices));
-                }
-            }
-        }
-        if self.missing_first != 0 || matches!(clock.source_change, Some(SourceChange::Promote(_))) {
-            self.missing_first = 0;
-            for slice in 0..slices.min(4) {
-                let tick = self.first + slice;
-                let residue = tick & 3;
-                if slice < self.ends[residue] && !previous.contains(slice) && clock.starting(tick).is_none() {
-                    self.missing_first |= 1 << residue;
-                }
+            if let Some(change) = clock.rate_change && from_phase & (change.before - 1) == 0 {
+                *end = (*end).max(change.tick.saturating_sub(self.first).min(slices));
             }
         }
     }
@@ -535,14 +352,14 @@ impl WorldClock {
     pub fn starts(&self, bodies: &Bodies, schedule: Schedule) -> WorldStarts {
         if self.fixed.get() || bodies.awake.is_empty() { return schedule.idle_starts(self.fixed.get()); }
         if let Some(starts) = self.cached.get() { return starts; }
-        let mut starts = WorldStarts { first: schedule.first, ends: [0; 4], missing_first: 0 };
+        let mut starts = WorldStarts { first: schedule.first, ends: [0; 4] };
         let mut has_clock = false;
         for &id in &bodies.awake {
             let body = &bodies.meta[id];
             if !body.prepared || body.held { continue; }
             has_clock = true;
             starts.include(body.clock(), schedule.count);
-            if starts.ends == [schedule.count; 4] && starts.missing_first == 0 { break; }
+            if starts.ends == [schedule.count; 4] { break; }
         }
         if !has_clock { starts = schedule.idle_starts(false); }
         self.cached.set(Some(starts));
@@ -573,109 +390,8 @@ pub struct Row {
     pub min_impulse: f32,
     pub max_impulse: f32,
     pub impulse: f32,
-    /// Physical solve duration that produced the cached impulse; zero for a fresh row.
-    pub impulse_dt: f32,
-    /// Seed a Next Generation positive normal row with its previous solved force.
-    /// A passive cable keeps this multiplier across its catch and clears it when slack.
-    pub warm_start_normal: bool,
-    /// A spring outside its travel range holds extension fixed while solving damping implicitly.
-    pub clamped_extension: bool,
     /// One for scalar rows, two or three on the first row of a vector limit, zero on its remaining rows.
     pub(super) magnitude_axes: u8,
-    /// Next Generation solver: the row's signed position error C at the start pose, in studs or radians, such that
-    /// moving the ends by Δx with J·Δx = −C closes it. The position stage corrects it (at most 0.3 stud a step for a
-    /// linear row). `None` falls back to `position_target`.
-    pub error: Option<f32>,
-    /// Next Generation solver: the penalty block. Consecutive rows with the same `mechanism`, bodies and block share one
-    /// penalty, PenaltyScaling · rows / trace(J M⁻¹ Jᵀ) (NEXTGEN-MEASURE: a ball socket's three point rows, a hinge's
-    /// two alignment rows, a motor row alone).
-    pub block: u16,
-    /// Next Generation solver: the block's PenaltyScaling, `None` for 250 (DebugSimPrimalPenaltyScaling); a rope row
-    /// uses 20 (DebugSimPrimalPenaltyScalingRope; CONSTRAINTS-B: ρh² = 20·μ).
-    pub penalty_scale: Option<f32>,
-    /// Next Generation solver: the block's PenaltyScaling in the position stage, on the m^0.3 pose weights; `None`
-    /// uses `penalty_scale`. Rope measured 20·μ in the velocity stage and 2·A in the position stage (CONSTRAINTS-B).
-    pub position_penalty_scale: Option<f32>,
-    /// Next Generation solver: the most of `error` the position stage corrects in one step. `None` caps a linear row at
-    /// 0.3 stud and leaves an angular row uncapped; a PlaneConstraint's rows are uncapped (CONSTRAINTS-B: a 4-stud
-    /// offset left 4/251 after one solve).
-    pub position_cap: Option<f32>,
-    /// Next Generation solver: an implicit finite force instead of a constraint (SpringConstraint, a slack rope's
-    /// tension, a torsion spring). Integrated by backward Euler; `target`, the impulse bounds and `error` are unused.
-    pub force: Option<ImplicitForce>,
-    /// Next Generation solver: the world-frame arm from each body's centre of mass to the point a position-stage point
-    /// block moves (an attachment), for the penalty's geometric stiffness in the position stage. `None` leaves it out.
-    pub position_arm: Option<[Vec3; 2]>,
-    /// Next Generation solver: for a distance row (a rod), the world span from end 0's attachment point to end 1's, with
-    /// `position_arm` set too: the position stage adds the distance's curvature. `None` for a point block.
-    pub position_span: Option<Vec3>,
-    /// Next Generation solver: a rail row (prismatic, cylindrical): its normal turns with end 0 while the point it
-    /// holds is end 1's attachment, `position_arm` giving both ends' arms to that point. The position stage adds the
-    /// rail's curvature (normal and point both turning), not a point block's.
-    pub position_rail: bool,
-    /// Next Generation solver: the row's multiplier starts at `impulse` (already rescaled to this step's width by its
-    /// emitter) instead of zero. A pivot's point rows carry it over (Studio 0.749's hundred-link chain), and so does a
-    /// ControllerManager (CONTROLLER-O c09turn: Studio's turn row starts the first unsaturated frame at its bound).
-    pub warm: bool,
-    /// Next Generation solver: the row has no joint compliance (DebugSimPrimalVel/PosStageMinComplianceE7) in either stage;
-    /// the legacy solver's `compliance` is not read there. A GroundController's stand row and walk are rigid (CONTROLLER-O:
-    /// Studio holds a standing root at vy exactly 0 where the compliance leaves −1e-7·g·dt); its other rows and every other
-    /// controller's carry the compliance.
-    pub rigid: bool,
-    /// Next Generation solver: a one-sided row's friction disc. Nonzero on a ControllerManager's stand row, which the next
-    /// two rows, marked `tangent` 1 and 2, follow as a contact's tangent pair: their combined impulse is at most
-    /// `disc`·(the stand row's impulse) (CONTROLLER-O: a walk takes no force while its stand row is slack).
-    pub disc: f32,
-    /// Next Generation solver: 1 and 2 for the two rows of a disc's tangent pair, right after the row with `disc`; 0
-    /// for any other row. Only this marker pairs a joint row with a disc.
-    pub tangent: u8,
-    /// Next Generation solver: a mover force (VectorForce, Torque, LineForce, BodyForce, BodyThrust, RocketPropulsion),
-    /// a fixed impulse added to its bodies' inertial velocity before the solve instead of solved as a row (`NextGen::step`).
-    pub applied: bool,
-    /// How Studio 0.749's Next Generation trace logs the row, where that differs from how it solves. Trace only.
-    pub logged: Logged,
-    /// Next Generation solver: a soft row's compliance per unit of its inverse effective mass, 1/(h·(h·K + C)) for a
-    /// spring-damper of stiffness K and damping C per unit mass (a non-kinematic AnimationConstraint). The row then has
-    /// its own effective mass 1/w for its penalty, PenaltyScaling/w, and compliance `soft`·w; zero for every other row.
-    pub soft: f32,
-}
-
-/// How Studio 0.749's Next Generation trace (PrimalConvergenceTrace, PrimalObjective) logs a joint row, where that differs
-/// from what the row solves as. It changes the logged counts and terms only, never the solve.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Logged {
-    #[default]
-    AsSolved,
-    /// A limit Studio keeps a row for on every solve while it is inactive: r-engine solves it as a fixed zero impulse, and the
-    /// trace counts it as a row of its limit's constraint (rod cones, spring stops, hinge, prismatic and torsion limits,
-    /// an AnimationConstraint's rows under a zero MaxForce or MaxTorque).
-    Idle,
-    /// An engaged rod cone: Studio counts it unilateral and leaves it out of `constraint_al` (measure-constraints/rod-cones).
-    RodCone,
-    /// A BodyVelocity or BodyAngularVelocity axis with MaxForce or MaxTorque 0 (movers/axes.rs `zero_axis_rows`): r-engine solves
-    /// it as a fixed zero impulse, and the trace counts it as a row of its mover's constraint, in the mover's block
-    /// (movers/velocity-first-steps: 25 linear and 15 angular rows for ten LinearVelocity lines and five of each mover with
-    /// one capped axis).
-    ZeroAxis,
-    /// An engaged angular limit (a hinge, cylinder or twist limit, a torsion stop): Studio counts it unilateral, where an
-    /// engaged linear limit is not (nextgen-mech-fix/joint-rows, measure-constraints/torsion-stop-angle).
-    AngularLimit,
-    /// A spring-type angular drive row Studio counts as a linear row: a torsion spring, kept at zero gains as a fixed zero
-    /// impulse, and an angular servo (nextgen-triage/r1314-nocontact-nomover, servo-hinge-start-still, hinge-actuators).
-    /// Also a SpringConstraint's row kept at zero gains, a fixed zero impulse of its own constraint (measure-contact/hinge-pairs2).
-    Linear,
-}
-
-/// A force along a row, `f = −stiffness·(extension + dt·J v) − damping·J v`, capped at `max_force` in magnitude, solved
-/// implicitly in the Next Generation solver's velocity stage (its Hessian is dt·(damping + dt·stiffness)). Springs of
-/// stiffness 100 to 1e6 match backward Euler with the true stiffness to 1e-5 stud (spec §4).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ImplicitForce {
-    /// Signed extension along the row at the start pose (studs or radians).
-    pub extension: f32,
-    pub stiffness: f32,
-    pub damping: f32,
-    pub max_force: f32,
 }
 
 impl Row {
@@ -688,13 +404,6 @@ impl Row {
     pub fn single(body: BodyId, jacobian: Jacobian, target: f32, limits: [f32; 2]) -> Self {
         Self { bodies: [body, body], mechanism: None, compliance: 0.0, jacobian: [jacobian, Jacobian::default()], target,
             position_target: None, joint_pose_mass: false, midpoint_axis: 0, pivot_start: false, min_impulse: limits[0], max_impulse: limits[1], impulse: 0.0, magnitude_axes: 1,
-            impulse_dt: 0.0, warm_start_normal: false, clamped_extension: false, error: None, block: 0, penalty_scale: None, position_penalty_scale: None, position_cap: None, force: None, position_arm: None, position_span: None, warm: false, rigid: false,
-            position_rail: false,
-            disc: 0.0,
-            tangent: 0,
-            applied: false,
-            logged: Logged::AsSolved,
-            soft: 0.0,
         }
     }
 
@@ -702,14 +411,7 @@ impl Row {
     pub fn point(bodies: [BodyId; 2], offsets: [Vec3; 2], axis: Vec3, target: f32, limits: [f32; 2]) -> Self {
         Self { bodies, mechanism: None, compliance: 0.0, jacobian: [Jacobian { linear: -axis, angular: offsets[0].cross(-axis) },
             Jacobian { linear: axis, angular: offsets[1].cross(axis) }], target, position_target: None, joint_pose_mass: false, midpoint_axis: 0, pivot_start: false,
-            min_impulse: limits[0], max_impulse: limits[1], impulse: 0.0, impulse_dt: 0.0, warm_start_normal: false, clamped_extension: false, magnitude_axes: 1, error: None, block: 0, penalty_scale: None, position_penalty_scale: None, position_cap: None, force: None, position_arm: None, position_span: None, warm: false, rigid: false,
-            position_rail: false,
-            disc: 0.0,
-            tangent: 0,
-            applied: false,
-            logged: Logged::AsSolved,
-            soft: 0.0,
-        }
+            min_impulse: limits[0], max_impulse: limits[1], impulse: 0.0, magnitude_axes: 1 }
     }
 
     /// Keep a full pivot together so the pose solve can account for the finite rotation of its arms.
@@ -734,8 +436,6 @@ pub struct Step<'a> {
     pub state: &'a State,
     pub dt: f32,
     pub frame_dt: f32,
-    /// The world steps with the Next Generation solver: emit its rows (`Row::error`, `Row::block`, `Row::force`).
-    pub next_generation: bool,
     schedule: Schedule,
     bodies: &'a Bodies,
     world_clock: &'a WorldClock,
@@ -743,35 +443,26 @@ pub struct Step<'a> {
     geometry_ready: OnceCell<()>,
     sole_source: bool,
     invalid_rotations: &'a RefCell<Vec<BodyId>>,
-    distances: &'a RefCell<Vec<(usize, DistanceGeometry)>>,
 }
 
 impl<'a> Step<'a> {
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn new(state: &'a State, bodies: &'a Bodies, broad: &'a Broad, world_clock: &'a WorldClock, distances: &'a RefCell<Vec<(usize, DistanceGeometry)>>,
-        invalid_rotations: &'a RefCell<Vec<BodyId>>, schedule: Schedule, next_generation: bool) -> Self {
-        Self { state, bodies, broad, world_clock, distances, invalid_rotations, schedule, frame_dt: schedule.frame_dt, dt: super::FINE_DT, geometry_ready: OnceCell::new(), sole_source: false, next_generation }
-    }
-
-    /// Associate an axial row with the two attachments used by its velocity derivative.
-    pub fn distance_geometry(&self, row: usize, geometry: DistanceGeometry) {
-        let mut distances = self.distances.borrow_mut();
-        debug_assert!(distances.last().is_none_or(|(index, _)| *index < row));
-        distances.push((row, geometry));
+    pub(super) fn new(state: &'a State, bodies: &'a Bodies, broad: &'a Broad, world_clock: &'a WorldClock,
+        invalid_rotations: &'a RefCell<Vec<BodyId>>, schedule: Schedule) -> Self {
+        Self { state, bodies, broad, world_clock, invalid_rotations, schedule, frame_dt: schedule.frame_dt, dt: super::FINE_DT, geometry_ready: OnceCell::new(), sole_source: false }
     }
 
     pub fn body(&self, part: InstanceId) -> Option<BodyId> { self.bodies.endpoint_body(part) }
     pub fn root(&self, id: BodyId) -> InstanceId { self.bodies.meta[id].root }
     pub fn cadence(&self, id: BodyId) -> Cadence { self.schedule.cadence(self.bodies.meta[id].clock()) }
+    /// Endpoint cadence at a particular numeric slice of the current scheduler frame.
+    pub fn cadence_at(&self, id: BodyId, slice: usize) -> Cadence {
+        Schedule { slice, ..self.schedule }.cadence(self.bodies.meta[id].clock())
+    }
+    /// Read during row emission, after the current frame's mechanism rates have been selected.
+    pub fn world_starts(&self) -> WorldStarts { self.world_clock.starts(self.bodies, self.schedule) }
+    pub fn world_start(&self) -> bool { self.world_starts().contains(self.schedule.slice) }
     pub(super) fn fine_tick(&self) -> usize { self.schedule.first + self.schedule.slice }
-    /// The body is in its first frame.
-    pub(super) fn born(&self, id: BodyId) -> bool { self.bodies.meta[id].first }
-    /// A body that moves, in its first frame. An anchored part is never prepared, so it keeps `first` for good.
-    pub(super) fn born_mobile(&self, id: BodyId) -> bool { let m = &self.bodies.meta[id]; m.first && !m.anchored }
-    /// The body has stepped in a mechanism before, this frame's or an earlier one (`Assembly::mechanism_seen`).
-    pub(super) fn mechanism_seen(&self, id: BodyId) -> bool { self.bodies.meta[id].mechanism_seen }
-    /// The frame starts off the 60 Hz world step's grid of fine ticks: a world at creation residue 1 to 3.
-    pub(super) fn off_world_grid(&self) -> bool { !self.schedule.first.is_multiple_of(4) }
     pub(super) fn adaptive_translation(&self) -> bool { !self.world_clock.fixed.get() }
 
     /// Two complete numeric slices on this body's adaptive half-step grid.
@@ -779,19 +470,6 @@ impl<'a> Step<'a> {
     pub(super) fn starts_translation_pair(&self, id: BodyId) -> bool {
         self.schedule.starts_translation_pair(self.bodies.meta[id].rate_change)
     }
-    /// Endpoint cadence at a particular numeric slice of the current scheduler frame.
-    pub fn cadence_at(&self, id: BodyId, slice: usize) -> Cadence {
-        Schedule { slice, ..self.schedule }.cadence(self.bodies.meta[id].clock())
-    }
-    /// During nextgen_connections, the last physical solve width this body
-    /// used in a mechanism. A newly admitted endpoint has no such solve.
-    pub fn previous_mechanism_dt(&self, id: BodyId) -> Option<f32> {
-        let width = self.bodies.meta[id].last_source_width;
-        (width != 0).then_some(f32::from(width) / 240.0)
-    }
-    /// Read during row emission, after the current frame's mechanism rates have been selected.
-    pub fn world_starts(&self) -> WorldStarts { self.world_clock.starts(self.bodies, self.schedule) }
-    pub fn world_start(&self) -> bool { self.world_starts().contains(self.schedule.slice) }
     pub fn parts(&self, id: BodyId) -> &[InstanceId] { &self.bodies.parts[self.bodies.meta[id].parts.clone()] }
     /// Number of assembly members, including welded followers omitted from collision geometry.
     pub fn member_count(&self, id: BodyId) -> usize { self.bodies.meta[id].member_count() }
@@ -824,14 +502,6 @@ impl<'a> Step<'a> {
 
     pub fn centre(&self, id: BodyId) -> Vec3 { self.bodies.pos[id] }
     pub fn inverse_mass(&self, id: BodyId) -> f32 { self.bodies.inv_mass[id] }
-    /// A LinearVelocity, AlignPosition or VectorForce acts on the body this step (NextGen mechanism walk).
-    pub fn mover_driven(&self, id: BodyId) -> bool { self.bodies.live(id) && self.bodies.meta[id].mover_driven }
-    /// The body's part masses summed in binary32 from its last member to its root, the order of Studio 0.749's
-    /// Humanoid jump force (MEASURE-HUMANOID r6-assembly-mass-order: the five R6 leaves, then torso, then root
-    /// give 12.600000381469727; root first gives 12.599998474121094).
-    pub fn grouped_mass(&self, id: BodyId) -> f32 {
-        self.bodies.part_mass[self.bodies.meta[id].parts.clone()].iter().rev().fold(0.0, |sum, m| sum + m.0)
-    }
     /// World-space inverse inertia at the current orientation. Fixed and retired ends have no response.
     pub fn inverse_inertia(&self, id: BodyId) -> Mat3 {
         if self.bodies.live(id) && self.bodies.inv_mass[id] > 0.0 { self.bodies.inv_inertia[id] } else { Mat3::ZERO }
@@ -917,22 +587,6 @@ pub trait Source {
     fn endpoints_changed(&mut self, _step: &Step<'_>, _parts: &[InstanceId]) {}
     /// Once per frame, identify active constraint endpoints before their island cadence is selected.
     fn connections(&mut self, _step: &Step<'_>, _out: &mut Vec<Connection>) {}
-    /// Append active connections and any faster stride required by a connected pair.
-    /// Each request applies to that pair's mobile component for this frame.
-    fn nextgen_connections(&mut self, step: &Step<'_>, out: &mut Vec<Connection>, _rates: &mut Vec<([BodyId; 2], usize)>) {
-        self.connections(step, out);
-    }
-    /// Gather connections once. A source may also list the mature connections whose
-    /// solved pose correction can promote the mobile component on this callback.
-    fn nextgen_rate_inputs(&mut self, step: &Step<'_>, out: &mut Vec<Connection>,
-        rates: &mut Vec<([BodyId; 2], usize)>, _corrections: &mut Vec<[BodyId; 2]>) {
-        self.nextgen_connections(step, out, rates);
-    }
-    /// Gather both kinds of correction during the source's ordinary connection traversal.
-    fn nextgen_motion_rate_inputs(&mut self, step: &Step<'_>, out: &mut Vec<Connection>,
-        rates: &mut Vec<([BodyId; 2], usize)>, corrections: &mut CorrectionRateInputs) {
-        self.nextgen_rate_inputs(step, out, rates, &mut corrections.linear);
-    }
     /// A sensor can request another visit even when its first visit emitted no rows.
     fn continuous(&self) -> bool { false }
     fn emit(&mut self, step: &Step<'_>, rows: &mut Vec<Row>);
@@ -944,9 +598,6 @@ pub trait Source {
     fn end_frame(&mut self, _state: &mut State) {}
     /// Riders linked to a floor across a gap in the most recent emission.
     fn supports(&self) -> &[(BodyId, BodyId)] { &[] }
-    /// Next Generation: vertical speeds a source's force gives its bodies over this tick, written over the inertial
-    /// velocity after gravity (the source's own row on that axis carries no impulse).
-    fn support_speeds(&self) -> &[(BodyId, f32)] { &[] }
 }
 
 pub fn register(engine: &Engine, source: impl Source + 'static) {
@@ -977,17 +628,6 @@ pub fn wake(state: &mut State, part: InstanceId) {
     }
 }
 
-/// Retain the fine rate on a mobile endpoint after a measured mechanism edit.
-/// The deadline belongs to the body so it survives removal of the connection.
-pub fn hold_fine_after_edit(state: &mut State, part: InstanceId) {
-    let Some(scene) = &mut state.physics else { return };
-    let Some(id) = scene.bodies.endpoint_body(part) else { return };
-    if !scene.bodies.live(id) || scene.bodies.inv_mass[id] == 0.0 { return; }
-    let change = RateChange::hold_fine(scene.clock.next, scene.bodies.meta[id].rate_change);
-    scene.sleep_changed |= scene.sleep.wake(&mut scene.bodies, id, &mut scene.events);
-    scene.bodies.meta[id].rate_change = Some(change);
-}
-
 #[derive(Default)]
 pub(super) struct Sources {
     pub world_clock: WorldClock,
@@ -998,13 +638,7 @@ pub(super) struct Sources {
     pub rows: Vec<Row>,
     pub point_starts: Vec<usize>,
     pub connections: Vec<Connection>,
-    pub requested_rates: Vec<([BodyId; 2], usize)>,
-    pub correction_rates: super::rate::CorrectionRates,
     pub invalid_rotations: RefCell<Vec<BodyId>>,
-    pub distances: RefCell<Vec<(usize, DistanceGeometry)>>,
-    pub next_generation: bool,
-    /// The sources' support speeds belong to the rows in `rows` (cleared with them).
-    speeds_live: bool,
 }
 
 impl Sources {
@@ -1013,17 +647,15 @@ impl Sources {
     pub fn only_source(&self) -> bool { self.list.iter().filter(|s| s.active()).take(2).count() == 1 }
 
     pub fn clear_rows(&mut self) {
-        self.speeds_live = false;
         self.rows.clear();
         self.point_starts.clear();
-        self.distances.get_mut().clear();
     }
 
     pub fn notify(&mut self, state: &State, bodies: &mut Bodies, broad: &Broad, schedule: Schedule) {
         if bodies.changes.iter().any(|e| matches!(e.kind, BodyChangeKind::Removed | BodyChangeKind::Changed)) {
             self.clear_rows();
         }
-        let step = Step::new(state, bodies, broad, &self.world_clock, &self.distances, &self.invalid_rotations, schedule, self.next_generation);
+        let step = Step::new(state, bodies, broad, &self.world_clock, &self.invalid_rotations, schedule);
         if !bodies.changes.is_empty() {
             for source in &mut self.list[..self.initialized] { source.bodies_changed(&step, &bodies.changes); }
         }
@@ -1045,27 +677,10 @@ impl Sources {
     pub fn pending(&self) -> bool { self.initialized < self.list.len() }
     pub fn connect(&mut self, state: &State, bodies: &Bodies, broad: &Broad, schedule: Schedule) {
         self.connections.clear();
-        self.requested_rates.clear();
-        self.correction_rates.inputs.linear.clear();
-        self.correction_rates.inputs.angular.clear();
-        self.correction_rates.inputs.birth_linear.clear();
-        self.correction_rates.inputs.initially_fine.clear();
-        self.correction_rates.inputs.awake.clear();
-        self.correction_rates.inputs.springs.clear();
-        self.correction_rates.inputs.rigid_ends.clear();
-        self.correction_rates.inputs.row_ends.clear();
-        self.correction_rates.inputs.slack_ends.clear();
-        self.correction_rates.inputs.held.clear();
-        self.correction_rates.inputs.stop_linear.clear();
-        self.correction_rates.inputs.stop_angular.clear();
-        let step = Step::new(state, bodies, broad, &self.world_clock, &self.distances, &self.invalid_rotations, schedule, self.next_generation);
+        let step = Step::new(state, bodies, broad, &self.world_clock, &self.invalid_rotations, schedule);
         for source in &mut self.list {
             if !source.active() { continue; }
-            if self.next_generation {
-                source.nextgen_motion_rate_inputs(&step, &mut self.connections, &mut self.requested_rates, &mut self.correction_rates.inputs);
-            } else {
-                source.connections(&step, &mut self.connections);
-            }
+            source.connections(&step, &mut self.connections);
         }
     }
     pub fn emission_mask(&self, bodies: &Bodies, frame: Schedule) -> u8 {
@@ -1078,13 +693,12 @@ impl Sources {
         self.clear_rows();
         self.ends.clear();
         let sole_source = self.only_source();
-        let mut step = Step::new(state, bodies, broad, &self.world_clock, &self.distances, &self.invalid_rotations, schedule, self.next_generation);
+        let mut step = Step::new(state, bodies, broad, &self.world_clock, &self.invalid_rotations, schedule);
         step.sole_source = sole_source;
         for source in &mut self.list {
             if source.active() { source.emit(&step, &mut self.rows); }
             self.ends.push(self.rows.len());
         }
-        self.speeds_live = true;
     }
 
     pub fn solved(&mut self) {
@@ -1097,7 +711,7 @@ impl Sources {
 
     pub fn after_frame(&mut self, state: &State, bodies: &Bodies, broad: &Broad, schedule: Schedule) {
         if !self.list.iter().any(|source| source.active()) { return; }
-        let step = Step::new(state, bodies, broad, &self.world_clock, &self.distances, &self.invalid_rotations, schedule, self.next_generation);
+        let step = Step::new(state, bodies, broad, &self.world_clock, &self.invalid_rotations, schedule);
         for source in &mut self.list {
             if source.active() { source.after_frame(&step); }
         }
@@ -1105,17 +719,6 @@ impl Sources {
 
     pub fn end_frame(&mut self, state: &mut State) {
         for source in &mut self.list { source.end_frame(state); }
-    }
-
-    /// Write each active source's support speeds over the inertial velocity of the bodies this tick steps.
-    pub fn apply_support_speeds(&self, bodies: &mut Bodies, steps: impl Fn(&Bodies, BodyId) -> bool) {
-        if !self.speeds_live { return; }
-        for source in &self.list {
-            if !source.active() { continue; }
-            for &(body, speed) in source.support_speeds() {
-                if bodies.live(body) && steps(bodies, body) { bodies.velocity.linear[body].y = speed; }
-            }
-        }
     }
 
     pub fn record_support(&self, bodies: &mut Bodies) {
@@ -1137,33 +740,6 @@ mod tests {
     use super::*;
     use std::rc::Rc;
     use crate::{NameId, Options, RunContext, world::frame};
-
-    #[test]
-    fn mature_pivot_rate_uses_the_body_travel_after_gravity() {
-        // PH9 pre-step velocities, gravity and the last coarse / first fine gap from
-        // the paired native recordings. The width is the physical 1/60 s just solved.
-        let cases = [
-            (Vec3::new(0.0, -14.0, 12.0), 96.0, 0.590, 0.595),
-            (Vec3::new(0.0, -13.2, 12.0), 96.0, 0.575, 0.580),
-            (Vec3::new(8.0, -14.0, 12.0), 96.0, 0.450, 0.475),
-            (Vec3::Z, 24.0, 0.150, 0.160),
-            (18.0 * Vec3::Z, 24.0, 0.540, 0.560),
-            (Vec3::new(6.0, 0.0, 1.0), 24.0, 0.100, 0.120),
-            (Vec3::new(-6.0, 0.0, 1.0), 24.0, 0.100, 0.120),
-        ];
-        let dt = 1.0 / 60.0;
-        for (velocity, gravity, coarse, fine) in cases {
-            let travel = (velocity - Vec3::Y * (gravity * dt)) * dt;
-            for (gap, promoted) in [(coarse, false), (fine, true)] {
-                let correction = Vec3::X * (0.5 * (250.0 / 251.0) * gap);
-                let ends = [correction, -correction].map(|c| correction_requests_fine_step(travel, c));
-                assert_eq!(ends.contains(&true), promoted, "{velocity:?}, gap {gap}");
-                if promoted && velocity.x != 0.0 {
-                    assert_eq!(ends, [velocity.x < 0.0, velocity.x > 0.0]);
-                }
-            }
-        }
-    }
 
     #[derive(Default)]
     struct Observed {
@@ -1351,7 +927,7 @@ mod support_tests {
 
 #[cfg(test)]
 mod clock_tests {
-    use super::{Clock, FineClock, RateChange, Schedule, SourceChange, WorldStarts};
+    use super::{Clock, FineClock, RateChange, Schedule, WorldStarts};
 
     #[test]
     fn a_mature_rope_edit_preserves_the_first_deadline_and_coarse_phase() {
@@ -1372,106 +948,23 @@ mod clock_tests {
     }
 
     #[test]
-    fn stiff_spring_births_rejoin_the_frame_grid() {
-        // Studio 0.749 stepping-stiff-spring, creation residues 0-3: the body is born at the world phase, frames start
-        // there every four ticks, and each frame runs the steps that start in it.
-        // (tick, width) of each start, then the widths each frame runs.
-        type Birth = (&'static [(usize, usize)], &'static [&'static [usize]]);
-        let expected: [Birth; 4] = [
-            (&[(0, 1), (1, 1), (2, 2), (4, 4), (8, 4), (12, 4)], &[&[1, 1, 2], &[4], &[4], &[4]]),
-            (&[(1, 1), (2, 2), (4, 2), (6, 2), (8, 4), (12, 4), (16, 4)], &[&[1, 2, 2], &[2, 4], &[4], &[4]]),
-            (&[(2, 1), (3, 1), (4, 2), (6, 2), (8, 4), (12, 4), (16, 4)], &[&[1, 1, 2], &[2, 4], &[4], &[4]]),
-            (&[(3, 1), (4, 2), (6, 2), (8, 4), (12, 4), (16, 4)], &[&[1, 2, 2], &[4], &[4], &[4]]),
-        ];
-        for (born, (starts, frames)) in expected.into_iter().enumerate() {
-            let mut seen = Vec::new();
-            for (k, &widths) in frames.iter().enumerate() {
-                let first = born + 4 * k;
-                let clock = super::spring_birth(born, first).unwrap_or(Clock::new(4, Some(super::spring_birth_change(born))));
-                let frame: Vec<_> = (first..first + 4).filter_map(|tick| clock.starting(tick).map(|width| (tick, width))).collect();
-                let intervals: Vec<_> = clock.intervals(first, 4).into_iter().flat_map(|(width, n)| std::iter::repeat_n(width, n)).collect();
-                assert_eq!(frame.iter().map(|&(_, width)| width).collect::<Vec<_>>(), widths, "born {born} frame {first}");
-                assert_eq!(intervals, widths, "born {born} frame {first} intervals");
-                seen.extend(frame);
-            }
-            assert_eq!(seen, starts, "born {born}");
-            // The hold ends on the four-tick grid, so the island needs no clock of its own after it.
-            assert_eq!(super::spring_birth_change(born).tick & 3, 0);
-            assert!(super::spring_birth(born, born + 4 * frames.len()).is_none());
-        }
-    }
-
-    #[test]
     fn world_starts_include_each_islands_phase_and_rate_changes() {
         let clocks = [
             Clock::new(4, Some(RateChange { tick: 5, before: 1 })),
-            Clock { stride: 4, rate_change: Some(RateChange { tick: 14, before: 2 }), source_change: Some(SourceChange::Rejoin(RateChange { tick: 10, before: 1 })) },
+            Clock::new(4, Some(RateChange { tick: 14, before: 2 })),
             Clock::new(2, Some(RateChange { tick: 19, before: 1 })),
             Clock::new(4, None),
         ];
         for first in 0..24 {
             for slices in [0, 1, 3, 4, 9, 24, 97] {
                 for mask in 1..16 {
-                    let mut starts = WorldStarts { first, ends: [0; 4], missing_first: 0 };
+                    let mut starts = WorldStarts { first, ends: [0; 4] };
                     let active = clocks.iter().enumerate().filter(|(index, _)| mask & (1 << index) != 0).map(|(_, c)| c);
                     for &clock in active.clone() { starts.include(clock, slices); }
                     let expected: Vec<_> = (0..slices).filter(|slice| active.clone().any(|c| c.starting(first + slice).is_some())).collect();
                     assert_eq!(starts.iter().len(), expected.len());
                     assert!(starts.iter().eq(expected));
                     assert!(!starts.contains(slices));
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn a_promoted_source_waits_for_the_previous_physical_start() {
-        for first in 0..8 {
-            for (previous, next) in [(4, 1), (4, 2), (2, 1)] {
-                let target = Clock::new(next, None);
-                let clock = Clock { source_change: Some(target.promote_after_start(first, previous)), ..target };
-                let old_start = first.next_multiple_of(previous);
-                for count in [0, 1, 2, 3, 4, 7, 8, 97] {
-                    let schedule = Schedule { first, count, slice: 0, frame_dt: count as f32 / 240.0 };
-                    let expected: Vec<_> = (0..count).filter_map(|slice| {
-                        let tick = first + slice;
-                        if tick == old_start { Some((slice, previous)) }
-                        else if tick > old_start && tick % next == 0 { Some((slice, next)) }
-                        else { None }
-                    }).collect();
-                    let intervals = clock.intervals(first, count).into_iter().flat_map(|(width, n)| std::iter::repeat_n(width, n));
-                    assert!(intervals.eq(expected.iter().map(|&(_, width)| width)));
-                    assert_eq!(schedule.cadence(clock).steps, expected.len());
-                    let mask = expected.iter().fold(0, |bits, &(slice, _)| bits | (1 << ((first + slice) & 3)));
-                    assert_eq!(clock.emission_mask(schedule), mask);
-                    let mut starts = WorldStarts { first, ends: [0; 4], missing_first: 0 };
-                    starts.include(clock, count);
-                    assert!(starts.iter().eq(expected.iter().map(|&(slice, _)| slice)));
-                    let half = Clock::new(2, None);
-                    starts.include(half, count);
-                    assert!(starts.iter().eq((0..count).filter(|slice| half.starting(first + slice).is_some()
-                        || expected.iter().any(|&(s, _)| s == *slice))));
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn mechanism_release_preserves_a_longer_write_hold_on_the_same_grid() {
-        // A fine mechanism released just before the last half-step of a write
-        // hold can take one fine, one half, then one coarse start in one callback.
-        let held = Clock::new(4, Some(RateChange { tick: 8, before: 2 }));
-        let clock = Clock { source_change: held.rejoin_after(5, 1), ..held };
-        assert_eq!((5..9).filter_map(|t| clock.starting(t)).collect::<Vec<_>>(), [1, 2, 4]);
-        for first in 0..15 {
-            for count in [0, 1, 2, 4, 17] {
-                let expected = (first..first + count).filter_map(|tick| clock.starting(tick)).collect::<Vec<_>>();
-                let intervals = clock.intervals(first, count).into_iter().flat_map(|(width, n)| std::iter::repeat_n(width, n));
-                assert!(intervals.eq(expected.iter().copied()));
-                let schedule = Schedule { first, count, slice: 0, frame_dt: count as f32 / 240.0 };
-                assert_eq!(schedule.cadence(clock).steps, expected.len());
-                for tick in first..first + count {
-                    if clock.starting(tick).is_some() { assert_ne!(clock.emission_mask(schedule) & (1 << (tick & 3)), 0); }
                 }
             }
         }
@@ -1516,8 +1009,8 @@ mod clock_tests {
         assert_eq!(observed(64), [(2, 1.0 / 60.0, 1)]);
 
         let torque = Clock::new(4, Some(RateChange { tick: 3, before: 1 }));
-        assert_eq!(torque.intervals(0, 4), [(1, 3), (4, 1), (4, 0)]);
-        assert_eq!(torque.intervals(4, 4), [(1, 0), (4, 1), (4, 0)]);
+        assert_eq!(torque.intervals(0, 4), [(1, 3), (4, 1)]);
+        assert_eq!(torque.intervals(4, 4), [(1, 0), (4, 1)]);
         assert_eq!((0..4).filter_map(|tick| torque.starting(tick)).collect::<Vec<_>>(), [1, 1, 1, 4]);
     }
 }

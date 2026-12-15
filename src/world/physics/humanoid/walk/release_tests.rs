@@ -42,7 +42,7 @@ pub(in crate::world::physics) fn capture(b: &Bodies, broad: &Broad, sources: &So
             bits.extend(w);
             bits.extend(r.turning.snapshot());
             let f = r.feedback;
-            bits.extend([f.ground, f.sampled, f.ladder, f.ladder_due, f.seat.is_some()].map(u32::from));
+            bits.extend([f.ground, f.sampled, f.ladder, f.seat.is_some()].map(u32::from));
             bits.extend([f.age, f.airborne, f.speed, f.spin, f.upright].map(f32::to_bits));
             bits.push(r.support_speed.map_or(u32::MAX, f32::to_bits));
             bits.push(b.meta[i].support.unwrap_or(usize::MAX) as u32);
@@ -64,7 +64,7 @@ pub(in crate::world::physics) fn capture(b: &Bodies, broad: &Broad, sources: &So
     };
     for row in &sources.rows {
         if !released.iter().any(|r| row.bodies.contains(&r.binding.body.unwrap())) { continue; }
-        let mut bits = [row.target, row.compliance, row.min_impulse, row.max_impulse, row.impulse, row.impulse_dt].map(f32::to_bits).to_vec();
+        let mut bits = [row.target, row.compliance, row.min_impulse, row.max_impulse, row.impulse].map(f32::to_bits).to_vec();
         for j in row.jacobian {
             bits.extend(j.linear.to_array().map(f32::to_bits));
             bits.extend(j.angular.to_array().map(f32::to_bits));

@@ -280,9 +280,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 	const { useSolver, scenarios } = await import("./scenario.mjs");
 	const { readTruth, decode, cacheDirectory, truthPath, atomic, useExpected } = await import("./truth.mjs");
 	const out = { rule: "lags at frames where the remote view moves and the owner travels at least " + measureStep + " stud a frame; lo/hi = p5 - 1 and p95 + 1; server = the server's view trails (client-owned bodies), client = the client's view trails, in each side's own frames, as Studio counts them (its client case starts about 3 frames after the server's; r-engine starts both together until it has a receive buffer); scenes: each take's measured lags as min-median-max" };
-	for (const solverName of ["nextgen", "legacy"]) {
-		useSolver(solverName);
-		useExpected(solverName);
+	for (const solverName of ["legacy"]) {
 		const lags = { server: [], client: [] }, scenes = {};
 		for (const s of scenarios().filter(x => x.context === "loopback" && fs.existsSync(truthPath(x)))) {
 			let truth;
@@ -301,7 +299,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 		out[solverName] = { server: bandFromLags(lags.server), client: bandFromLags(lags.client), scenes };
 	}
 	atomic(bandFile, JSON.stringify(out, null, "\t") + "\n");
-	for (const solverName of ["nextgen", "legacy"]) console.log(solverName, JSON.stringify({ server: out[solverName].server, client: out[solverName].client }));
+	for (const solverName of ["legacy"]) console.log(solverName, JSON.stringify({ server: out[solverName].server, client: out[solverName].client }));
 }
 
 function median(v) { const s = [...v].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; }

@@ -14,7 +14,7 @@ const agent = { T3CODE_THREAD_ID: "thread-1" };
 test("an interactive 200-scene run detaches; --ci, --fg, gates, the merge train, CI and job logs stay in the foreground", () => {
 	const run = options(["run"]);
 	assert.equal(foregroundReason(run, agent, { scenes: 200 }), null);
-	assert.equal(foregroundReason(options(["run", "--ci", "--solver", "nextgen"]), agent, { scenes: 200 }), "--ci");
+	assert.equal(foregroundReason(options(["run", "--ci"]), agent, { scenes: 200 }), "--ci");
 	assert.equal(foregroundReason(options(["run", "--fg"]), agent, { scenes: 200 }), "--fg");
 	assert.equal(foregroundReason(options(["run", "--json", "x.json"]), agent, { scenes: 200 }), "--json");
 	assert.equal(foregroundReason(options(["run", "--canary"]), agent, { scenes: 60 }), "--canary");
@@ -24,11 +24,10 @@ test("an interactive 200-scene run detaches; --ci, --fg, gates, the merge train,
 	assert.equal(foregroundReason(run, { ...agent, CI: "true" }, { scenes: 200 }), "CI");
 	assert.equal(foregroundReason(run, { ...agent, AV_AGENT_JOB: "D:\\x.exit.json" }, { scenes: 200 }), "already an agent job");
 	assert.equal(foregroundReason(options(["run", "--out", "d", "--previous", "p"]), agent, { scenes: 200 }), "a regression check");
-	// merge-train-gates.mjs runs `run --solver both --r-engine <exe> --out <dir>` with the train's GATE_* environment.
-	assert.equal(foregroundReason(options(["run", "--solver", "both", "--out", "d"]), { ...agent, GATE_WT: "w", GATE_PHYSICS_WT: "w" }, { scenes: 900 }), "merge train or gate");
+	// merge-train-gates.mjs runs `run --r-engine <exe> --out <dir>` with the train's GATE_* environment.
+	assert.equal(foregroundReason(options(["run", "--out", "d"]), { ...agent, GATE_WT: "w", GATE_PHYSICS_WT: "w" }, { scenes: 900 }), "merge train or gate");
 	assert.equal(foregroundReason(run, {}, { scenes: 200 }), "not an agent session");
 	assert.equal(foregroundReason(run, agent, { scenes: 20 }), "20 scenes");
-	assert.equal(foregroundReason(options(["capture", "seed/ball-drop"]), agent, { scenes: 200 }), "not a scoring run");
 	assert.equal(foregroundReason(options(["explain", "seed/ball-drop"]), agent, { scenes: 200 }), "not a scoring run");
 	// Jobs from agent-job versions older than its AV_AGENT_JOB marker.
 	for (const key of ["AGENT_JOB_LINE", "AGENT_JOB_CWD"]) assert.equal(foregroundReason(run, { ...agent, [key]: "x" }, { scenes: 200 }), "already an agent job");
@@ -64,10 +63,11 @@ test("--sweep-env builds the base arm plus one arm per set; + joins switches, a 
 	]);
 	assert.deepEqual(options(["run", "--sweep-env", "R_ENGINE_X=1", "--sweep-env", "R_ENGINE_Y=0.5", "contact"]).sweep.map(a => a.label), ["base", "R_ENGINE_X=1", "R_ENGINE_Y=0.5"]);
 	assert.throws(() => sweepMatrix(["PATH=1"]), /R_ENGINE_\* switches/);
-	assert.throws(() => sweepMatrix(["R_ENGINE_PHYSICS_SOLVER=nextgen"]), /which the harness sets/);
+	assert.throws(() => sweepMatrix(["R_ENGINE_PHYSICS=0"]), /which the harness sets/);
+	assert.throws(() => options(["run", "--solver", "other"]), /one physics solver/);
+	for (const verb of ["capture", "clock"]) assert.throws(() => options([verb, "seed/ball-drop"]), /takes no new recordings/);
 	assert.throws(() => options(["run", "--sweep-env", "R_ENGINE_A=1", "--ci"]), /writes no scoreboard/);
 	assert.throws(() => options(["run", "--sweep-env", "R_ENGINE_A=1", "--out", "d"]), /writes no scoreboard/);
-	assert.throws(() => options(["capture", "--sweep-env", "R_ENGINE_A=1"]), /writes no scoreboard/);
 });
 
 test("the sweep table counts scenes that moved against the base arm", () => {
@@ -236,7 +236,7 @@ test("topPerfRows prioritizes flagged rows then slowest ratios/ms, and sweepTabl
 	assert.match(compactSweep.lines.at(-1), /g\/s4 \(diverged→exact\), and 3 more$/);
 });
 
-test("compact board mode leaves scoreboard.json, scoreboard.index.json and scoreboard.md identical, writes board.txt, and stays compatible with clusters/land-check/regressions/both", (t) => {
+test("compact board mode leaves scoreboard.json, scoreboard.index.json and scoreboard.md identical, writes board.txt, and stays compatible with regressions", (t) => {
 	const here = path.dirname(fileURLToPath(import.meta.url));
 	const rEngine = process.env.R_ENGINE_BIN || path.join(here, "../../target/release", process.platform === "win32" ? "r-engine.exe" : "r-engine");
 	if (!fs.existsSync(rEngine)) return t.skip("set R_ENGINE_BIN to a built r-engine");
@@ -247,7 +247,7 @@ test("compact board mode leaves scoreboard.json, scoreboard.index.json and score
 		const stripMtime = raw => { const o = JSON.parse(raw); delete o.scoreboard.mtimeMs; return JSON.stringify(o); };
 		const runArm = (arm, extraArgs, extraEnv) => {
 			const outDir = path.join(dir, arm);
-			const res = spawnSync(process.execPath, [path.join(here, "run.mjs"), "run", "--fg", "--solver", "nextgen", ...names, "--r-engine", rEngine, "--out", outDir, ...extraArgs],
+			const res = spawnSync(process.execPath, [path.join(here, "run.mjs"), "run", "--fg", ...names, "--r-engine", rEngine, "--out", outDir, ...extraArgs],
 				{ encoding: "utf8", env: { ...env, AV_SCORE_CACHE: "0", ...extraEnv } });
 			assert.equal(res.status, 0, res.stdout + res.stderr);
 			return {
@@ -272,27 +272,9 @@ test("compact board mode leaves scoreboard.json, scoreboard.index.json and score
 		assert.match(compact.out, /^3 scenarios: /m);
 		assert.match(compact.out.trim().split(/\r?\n/).at(-1), /^Next: /);
 
-		// Downstream tools (regressions.mjs, clusters.mjs, land-check.mjs) parse compact boards identically.
+		// regressions.mjs parses compact boards identically.
 		const reg = spawnSync(process.execPath, [path.join(here, "regressions.mjs"), envOff.outDir, compact.outDir], { encoding: "utf8", env });
 		assert.equal(reg.status, 0, reg.stdout + reg.stderr);
-		const cl = spawnSync(process.execPath, [path.join(here, "clusters.mjs"), compact.outDir], { encoding: "utf8", env });
-		assert.equal(cl.status, 0, cl.stdout + cl.stderr);
-		const lc = spawnSync(process.execPath, [path.join(here, "land-check.mjs"), "--base", envOff.outDir, "--candidate", compact.outDir, "--off", compact.outDir], { encoding: "utf8", env });
-		assert.equal(lc.status, 0, lc.stdout + lc.stderr);
-		assert.match(lc.stdout, /^LAND-CHECK: PASS/m);
-
-		// --solver both keeps every scoreboard JSON identical and ends with the nextgen comparison row.
-		const bothCompact = path.join(dir, "both-compact"), bothOff = path.join(dir, "both-off");
-		const b1 = spawnSync(process.execPath, [path.join(here, "run.mjs"), "run", "--fg", "--solver", "both", ...names, "--r-engine", rEngine, "--out", bothCompact],
-			{ encoding: "utf8", env: { ...env, AV_SCORE_CACHE: "0" } });
-		const b2 = spawnSync(process.execPath, [path.join(here, "run.mjs"), "run", "--fg", "--solver", "both", ...names, "--r-engine", rEngine, "--out", bothOff],
-			{ encoding: "utf8", env: { ...env, AV_SCORE_CACHE: "0", AV_COMPACT_BOARD: "0" } });
-		assert.equal(b1.status, 0, b1.stdout + b1.stderr);
-		assert.equal(b2.status, 0, b2.stdout + b2.stderr);
-		for (const rel of ["scoreboard.json", "legacy/scoreboard.json", "nextgen/scoreboard.json"])
-			assert.ok(fs.readFileSync(path.join(bothCompact, rel)).equals(fs.readFileSync(path.join(bothOff, rel))), `${rel} differs`);
-		assert.match(b1.stdout.trim().split(/\r?\n/).at(-1), /^\| nextgen \| /, "merge-train-gates tail line preserved");
-		assert.doesNotMatch(b1.stdout, /^Next: /m, "duplicate child Next: lines suppressed in compact --solver both");
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
 	}

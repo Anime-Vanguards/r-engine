@@ -7,29 +7,21 @@ import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { zstdDecompressSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
-import { zstdCompressSync } from "node:zlib";
-import { StringDecoder } from "node:string_decoder";
 import { runBatch } from "../parity/run.mjs";
-import { compareNativeBranches, nativeBranchEvidence, matchesWarm } from "./branch-scoring.mjs";
-import { here, scenarios, scenariosAsync, scenariosDirect, rEngineRun, studio, solver, digest, useSolver, oneClientCount } from "./scenario.mjs";
-import { attestedSession, solverTraceScene, throughQueue } from "./capture.mjs";
-import { HARNESS_ENV } from "./harness.mjs";
-import { useExpected, truthPath, atomic, budget, bytes, bytesAsync, cacheDirectory, cachedResidueSessions, publishCaptures, compactCorpus, decode, keepAcceptedTakes, prefetchTruths, protectFixture, readPrefetchedTimingTruth, readPrefetchedTruth, readTimingTruth, readTruth, recordedTimings, referenceLocation, restoreCapture, restoreStoredCapture, resumeTakes, storeMeasuredClocks, saveCaptures, timingTakes } from "./truth.mjs";
+import { here, scenarios, scenariosAsync, scenariosDirect, rEngineRun, studio, solver, digest } from "./scenario.mjs";
+import { truthPath, atomic, budget, bytes, bytesAsync, cacheDirectory, compactCorpus, decode, prefetchTruths, protectFixture, readPrefetchedTimingTruth, readPrefetchedTruth, readTimingTruth, recordedTimings, referenceLocation, restoreStoredCapture, timingTakes } from "./truth.mjs";
 import { partialMotionSummary } from "./partial-motion.mjs";
-import { pairedBoards } from "./solver-boards.mjs";
 import { explainedRegressions, regressionLines, regressions, regressionThresholds } from "./regressions.mjs";
 import { measuredPhysicalClock } from "./body-history.mjs";
 import { ArchiveUnavailable } from "./archive.mjs";
-import { gatedMembers } from "./security.mjs";
 import { parseTrace, compare, quantities, withSamplesFrom } from "./trace.mjs";
 import { readBand, remoteViews, scoreRemoteViews, unknownOwners } from "./remote-band.mjs";
-import { firstBitDifference } from "./precision.mjs";
 import { localPerformance, performance as timePhysics, performanceFromCohorts } from "./performance.mjs";
 import { heavyCpuPercent, referenceClockGhz, storedTiming, timingFlag, timingLaneNotice } from "./timing-host.mjs";
-import { cohortEvidence, compactCohorts, importCohorts } from "./cohorts.mjs";
-import { compareBirthPhases, phaseGroups, replayBirthPhases } from "./birth-comparison.mjs";
+import { cohortEvidence, compactCohorts } from "./cohorts.mjs";
+import { compareBirthPhases, replayBirthPhases } from "./birth-comparison.mjs";
 import { prepareTimeComparison } from "./time-alignment.mjs";
-import { setupDeltas, setupYields, creationInventory, birthMeasurement, stepMeasurement, timeResidue } from "./birth.mjs";
+import { setupDeltas, setupYields, creationInventory, birthMeasurement, stepMeasurement } from "./birth.mjs";
 import { distributionGrid, distributionMarkdown, latestDiagnostic, scoreDistributions } from "./score-distribution.mjs";
 import { rowFile, rowMemory, rowMeta } from "./row-file.mjs";
 import { indexEntry, writeIndex } from "./board-index.mjs";
@@ -49,18 +41,13 @@ const fmt = n => Number.isFinite(n) ? String(+n.toPrecision(4)) : "—";
 let command = "node tools/physics/run.mjs";
 const guide = [
 	`${command} run                    Score all captured scenarios`,
-	`${command} run --solver both      Compare both solvers on the same scenarios`,
 	`${command} run --canary           Score a 60-scene stratified probe set in the foreground`,
 	`${command} run --sweep-env R_ENGINE_A=1,R_ENGINE_B=1+R_ENGINE_C=2   Score one exe under each switch set, compared with the base`,
-	`${command} capture                Capture missing or stale scenarios twice`,
 	`${command} explain group/name     Print the first difference side by side`,
 	`${command} perf                   Time the performance scenarios`,
-	`${command} capture --solver nextgen group/name   Record the Next Generation Physics Solver`,
-	`${command} capture group/name --solver nextgen --solver-setting Default --streaming 256`,
-	`${command} capture group/name --solver nextgen --stepping Fixed --touches-use-collision-groups on`,
 ].join("\n");
 
-// --scenes <file>: the scenes to select, one per line ("#" starts a comment), such as tools/physics/canary/nextgen.txt.
+// --scenes <file>: the scenes to select, one per line ("#" starts a comment), such as tools/physics/canary/legacy.txt.
 export function sceneList(file) {
 	const names = fs.readFileSync(path.resolve(file), "utf8").split(/\r?\n/).map(line => line.replace(/#.*/, "").trim()).filter(Boolean);
 	if (!names.length) throw new Error(`--scenes ${file} lists no scenes.`);
@@ -73,43 +60,27 @@ export function sceneList(file) {
 // a whole number after parsing; leading lets the option come before the verb (suggested commands put the solver first).
 export const optionTable = [
 	{ name: "birth-ticks", arity: 1 },
-	{ name: "birth-witness", arity: 0 },
 	{ name: "body", arity: 1 },
 	{ name: "canary", arity: 0 },
-	{ name: "capture", arity: 0 },
 	{ name: "ci", arity: 0 },
-	{ name: "creation-residue", arity: 1 },
 	{ name: "decimal", arity: 0 },
 	{ name: "explain", arity: 1 },
 	{ name: "explained", arity: 1 },
 	{ name: "fg", arity: 0 },
-	{ name: "fluid-forces", arity: 1, leading: true },
 	{ name: "full", arity: 0 },
 	{ name: "help", arity: 0 },
 	{ name: "ignore-exclusive", arity: 0 },
-	{ name: "import-timing", arity: 1 },
-	{ name: "independent-clock", arity: 0 },
 	{ name: "json", arity: 1 },
-	{ name: "no-birth-witness", arity: 0 },
-	{ name: "no-solver-trace", arity: 0 },
 	{ name: "out", arity: 1 },
-	{ name: "pending", arity: 0 },
 	{ name: "perf", arity: 0 },
 	{ name: "previous", arity: 1 },
 	{ name: "profile-stages", arity: 0 },
 	{ name: "r-engine", arity: 1, handler: (opts, exe) => { opts.rEngine = exe; } },
 	{ name: "r-engine-only", arity: 0 },
-	{ name: "resume", arity: 1 },
 	{ name: "scenes", arity: 1, handler: (opts, file) => opts.names.push(...sceneList(file)) },
-	{ name: "sessions", arity: 1, initial: 1, range: [1, 8] },
 	{ name: "solver", arity: 1, leading: true },
-	{ name: "solver-setting", arity: 1, leading: true },
-	{ name: "solver-trace", arity: 1 },
-	{ name: "stepping", arity: 1, leading: true },
-	{ name: "streaming", arity: 1, leading: true },
 	{ name: "sweep-env", arity: 1, handler: (opts, value) => (opts.sweepEnv ??= []).push(value) },
 	{ name: "takes", arity: 1, initial: 2, range: [2, 100] },
-	{ name: "touches-use-collision-groups", arity: 1, leading: true },
 	{ name: "workers", arity: 1, initial: 4, range: [1, 4] },
 ];
 const optionByName = new Map(optionTable.map(row => [row.name, row]));
@@ -241,7 +212,8 @@ export function options(argv) {
 	if (leading) argv = [...argv.slice(leading), ...argv.slice(0, leading)];
 	const opts = { names: [], ...Object.fromEntries(optionTable.filter(row => "initial" in row).map(row => [row.name, row.initial])) };
 	const verb = argv[0];
-	if (["capture", "run", "score", "explain", "perf", "clock", "compact", "restore", "bodies", "help"].includes(verb)) {
+	if (["capture", "clock"].includes(verb) || argv.includes("--capture")) throw new Error("r-engine takes no new recordings of Roblox: this tool scores against the ones it has.");
+	if (["run", "score", "explain", "perf", "compact", "restore", "bodies", "help"].includes(verb)) {
 		argv = argv.slice(1);
 		if (verb === "explain") {
 			if (!argv[0] || argv[0].startsWith("--")) throw new Error(`Choose a scenario, e.g. ${command} explain seed/ball-drop`);
@@ -266,64 +238,28 @@ export function options(argv) {
 		if (!Number.isSafeInteger(opts[name]) || opts[name] < min || opts[name] > max) throw new Error(`--${name} must be ${min} through ${max}`);
 	}
 	if (opts.body && !opts.bodies) throw new Error("Use bodies <raw-take.json> --body name with an instrumented recording.");
-	if (opts.bodies && (opts.names.length!==1 || opts.capture || opts.perf || opts.ci)) throw new Error("Choose one raw take, e.g. "+command+" bodies take.json --body cube --out cube.ndjson");
-	if (opts.pending && !opts.capture) throw new Error("--pending requires --capture");
-	if (opts["birth-ticks"] != null && (opts.capture || opts.perf || opts.clock || opts.restore || opts.compact || opts.ci))
+	if (opts.bodies && (opts.names.length!==1 || opts.perf || opts.ci)) throw new Error("Choose one raw take, e.g. "+command+" bodies take.json --body cube --out cube.ndjson");
+	if (opts["birth-ticks"] != null && (opts.perf || opts.restore || opts.compact || opts.ci))
 		throw new Error("Use run or explain --birth-ticks N to select a native first-step count.");
-	const phase = opts["birth-ticks"] ?? (!opts.capture && !opts.perf && !opts.ci ? process.env.R_ENGINE_PHYSICS_BIRTH_TICKS : null);
+	const phase = opts["birth-ticks"] ?? (!opts.perf && !opts.ci ? process.env.R_ENGINE_PHYSICS_BIRTH_TICKS : null);
 	if (phase != null) {
 		if (!/^[0-7]$/.test(phase)) throw new Error("Choose a birth count from 0 through 7 fine steps.");
 		opts.birthTicks = Number(phase);
 		if (opts.out && path.resolve(opts.out) === here) throw new Error("Save a single-phase scoreboard in a separate --out directory.");
 	}
-	if (opts["independent-clock"]) opts["birth-witness"] = "independent";
-	if (opts["birth-witness"] && (!opts.capture || opts.perf || opts.clock || opts["import-timing"]))
-		throw new Error("Use capture --birth-witness group/name for an instrumented motion recording.");
-	if (opts["no-birth-witness"] && (opts["birth-witness"] || !opts.capture || opts.perf))
-		throw new Error("--no-birth-witness opts a motion capture out of the birth witness; it cannot combine with --birth-witness or --independent-clock.");
-	// A motion capture records the birth witness unless told not to: without it the scorer cannot replay r-engine at
-	// the take's world phase. `--pending` still treats an existing fixture without one as current unless
-	// --birth-witness is given explicitly, so the default never recaptures the corpus.
-	opts.requestedBirthWitness = opts["birth-witness"] ?? false;
-	if (opts.capture && !opts.perf && !opts.clock && !opts["import-timing"] && !opts["no-birth-witness"]) opts["birth-witness"] ??= true;
-	if (opts["creation-residue"] != null) {
-		if (!opts["birth-witness"] || !/^[0-3](,[0-3])*$/.test(opts["creation-residue"]) || !opts.names.length || opts.pending || opts.resume)
-			throw new Error("Use capture group/name --birth-witness --creation-residue 0..3 (or a list such as 0,1,2,3) for a fresh native phase control.");
-		const residues = [...new Set(opts["creation-residue"].split(",").map(Number))];
-		// More than one session per residue goes through the residue path even for one residue: it combines sessions.
-		if (residues.length > 1 || opts.sessions > 1) opts.creationResidues = residues;
-		else opts.creationResidue = residues[0];
-	}
-	// Without --creation-residue, --sessions is for loopback scenes only; captureLoopbackSessions checks the scenes.
-	if (opts.sessions > 1 && (opts["solver-trace"] != null || !opts.creationResidues && (!opts.capture || opts.perf || opts.pending || opts.resume || !opts.names.length)))
-		throw new Error(sessionsUse);
-	if (opts["solver-trace"] != null) {
-		opts.solver ??= "nextgen";
-		if (!opts.capture || opts.perf || opts.resume || opts.pending || !opts.names.length || opts.solver !== "nextgen" || opts.creationResidues || opts["no-birth-witness"])
-			throw new Error("Use capture group/name --solver nextgen --solver-trace <directory> [--creation-residue 0..3] for Studio's solver trace.");
-	}
-	if (opts["r-engine-only"] && (!opts.perf || opts.capture || opts.clock || opts.restore || opts.compact || opts.ci || opts.explain || opts.out))
+	if (opts["r-engine-only"] && (!opts.perf || opts.restore || opts.compact || opts.ci || opts.explain || opts.out))
 		throw new Error("Use perf --r-engine-only [group/name] with --json file to save the local PH timings.");
 	if (opts.restore && !opts.names.length) throw new Error("Choose the recordings to restore, e.g. node tools/physics/run.mjs restore seed/spinning-cube");
 	if (opts.decimal && (!opts.compact || !opts.names.length)) throw new Error("Use compact --decimal with the names of the fixtures to store as readable decimal JSON");
-	if (opts.resume && !opts.capture) throw new Error("Use capture --resume with the retained capture diagnostics directory");
-	if (opts["import-timing"] && (!opts.capture || opts.names.length !== 1)) throw new Error("Use capture <scenario> --import-timing <recording manifest>");
-	if (verb === "capture" && !opts.names.length && !opts.resume) opts.pending = true;
-	if (opts["solver-setting"] != null || opts.streaming != null || opts.stepping != null || opts["touches-use-collision-groups"] != null || opts["fluid-forces"] != null) {
-		opts.solver ??= "nextgen";
-		if (opts.solver !== "nextgen") throw new Error("Startup settings require --solver nextgen.");
-		opts.startup = { setting: opts["solver-setting"], radius: opts.streaming, method: opts.stepping, touchGroups: opts["touches-use-collision-groups"], fluid: opts["fluid-forces"] };
-	}
-	const scoring = !opts.capture && !opts.perf && !opts.clock && !opts.restore && !opts.compact && !opts.bodies && !opts.explain && !opts.help;
-	if (opts.canary && (!scoring || opts.ci)) throw new Error(`Use ${command} run --canary [--solver nextgen] for the stratified probe set.`);
+	const scoring = !opts.perf && !opts.restore && !opts.compact && !opts.bodies && !opts.explain && !opts.help;
+	if (opts.canary && (!scoring || opts.ci)) throw new Error(`Use ${command} run --canary for the stratified probe set.`);
 	if (opts.sweepEnv) {
-		if (!scoring || opts.ci || opts.out || opts.previous || opts.solver === "both")
-			throw new Error(`Use ${command} run [names] --sweep-env R_ENGINE_A=1,R_ENGINE_B=1+R_ENGINE_C=2 [--solver nextgen] [--json file]; a sweep writes no scoreboard.`);
+		if (!scoring || opts.ci || opts.out || opts.previous)
+			throw new Error(`Use ${command} run [names] --sweep-env R_ENGINE_A=1,R_ENGINE_B=1+R_ENGINE_C=2 [--json file]; a sweep writes no scoreboard.`);
 		opts.sweep = sweepMatrix(opts.sweepEnv);
 	}
-	opts.solver ??= opts.ci && supportsNextgen(rEnginePath(opts)) ? "both" : "legacy";
-	if (opts.solver === "both" && (opts.capture || opts.clock || opts.perf || opts.restore || opts.bodies || opts.explain || opts.compact)) throw new Error("Use --solver both with run or --ci.");
-	if (opts.solver !== "legacy" && opts.solver !== "nextgen" && opts.restore) throw new Error("--solver " + opts.solver + " supports capture, clock, compact, run, explain and perf.");
+	opts.solver ??= "legacy";
+	if (opts.solver !== "legacy") throw new Error("--solver takes legacy: r-engine has one physics solver.");
 	return opts;
 }
 
@@ -349,7 +285,7 @@ export function timingSelection(items, named) {
 // --sweep-env: the R_ENGINE_* switch sets to score one exe under. Commas separate sets, `+` joins switches within a set, a
 // bare name means NAME=1 and NAME= unsets it; the option can repeat. The first arm is always the caller's own
 // environment ("base"), which the others are compared with.
-const SWEEP_RESERVED = new Set(["R_ENGINE_BIN", "R_ENGINE_PHYSICS", "R_ENGINE_PHYSICS_SOLVER"]);
+const SWEEP_RESERVED = new Set(["R_ENGINE_BIN", "R_ENGINE_PHYSICS"]);
 export function sweepMatrix(specs) {
 	const arms = [{ label: "base", env: {} }];
 	for (const set of specs.flatMap(spec => spec.split(",")).map(s => s.trim()).filter(Boolean)) {
@@ -411,7 +347,7 @@ export function foregroundReason(opts, env = process.env, { scenes = Infinity, p
 	if (opts.json) return "--json";
 	if (opts.previous || opts.explained) return "a regression check";
 	if (opts.canary) return "--canary";
-	if (opts.capture || opts.perf || opts.clock || opts.restore || opts.compact || opts.bodies || opts.explain || opts.help) return "not a scoring run";
+	if (opts.perf || opts.restore || opts.compact || opts.bodies || opts.explain || opts.help) return "not a scoring run";
 	if (env.CI || env.GITHUB_ACTIONS) return "CI";
 	if (env.AV_MERGETRAIN === "1" || env.GATE_WT || env.GATE_OUT || env.GATE_PHYSICS_WT) return "merge train or gate";
 	if (env.AV_AGENT_JOB || env.AGENT_JOB_LINE || env.AGENT_JOB_CWD) return "already an agent job";
@@ -577,386 +513,6 @@ export function sweepTable(arms, { maxMovers = 12 } = {}) {
 	return { lines, arms: out };
 }
 
-function capture(items, opts, scratch) {
-	if (opts.creationResidue != null && (!items.length || items.some(s=>s.context!==items[0].context || s.context==="loopback")))
-		throw new Error("Select one playing role for a targeted creation residue.");
-	if (opts["import-timing"]) {
-		if (items.length !== 1) throw new Error("Select the single scenario measured by the recording manifest");
-		const e = importCohorts(items[0], opts["import-timing"]);
-		console.log(`${items[0].name}: retained ${e.cohorts.length} cohort windows from ${Object.values(e.roles).reduce((n, ts) => n + ts.length, 0)} native takes.`);
-		return;
-	}
-	if (opts["solver-trace"] != null) return traceCapture(items, opts, scratch);
-	oneClientCount(items);
-	const cache = cacheDirectory();
-	if (opts.perf) items = timingSelection(items, opts.names.length > 0);
-	const mode = opts.perf ? "timing" : "trace";
-	if (opts.resume) {
-		if (!cache) throw new Error("Set R_ENGINE_PHYSICS_TRUTH_CACHE to a writable directory to recover individual takes");
-		const folder = path.resolve(opts.resume), native = attestedSession(folder, undefined, undefined, true);
-		const manifest = read(path.join(folder, "capture.json")), errorFile = path.join(folder, "capture-errors.json");
-		if (manifest.studio && manifest.studio !== studio) throw new Error("Resume with the same Studio startup settings as the original capture.");
-		const errors = fs.existsSync(errorFile) ? read(errorFile) : null;
-		items = items.filter(s => manifest.names.includes(s.name) && (!errors || Object.hasOwn(errors, s.name)));
-		for (const s of items) keepAcceptedTakes(s, folder, manifest.takes, cache, mode, native.sessionId, true);
-	}
-	let restored = 0;
-	if (opts.pending) items = items.filter(s => {
-		try {
-			const truth = opts.perf ? readTimingTruth(s) : readTruth(s, true);
-			const takes = opts.perf ? recordedTimings(s, truth, cache) : truth.takes;
-			const hasBirth = !opts.requestedBirthWitness || takes.every(t => Object.values(t).every(v => v.birth?.sessionId && v.birth.witness.sampleFormat===2 && v.creation && v.stepClock && v.bodyHistory && Boolean(v.stepClock.independent)===(opts["birth-witness"]==="independent")));
-			if (takes.length >= opts.takes && hasBirth && (!opts.perf || !s.cohorts.length || takes.every(t => Object.values(t).every(v => v.timing?.series)))) return false;
-		} catch { /* Missing or stale. */ }
-		if (!restoreCapture(s, opts.takes, cache, opts.perf, undefined, opts["birth-witness"])) return true;
-		restored++;
-		return false;
-	});
-	if (restored) console.log(`Restored ${restored} measured scenarios from the local truth cache.`);
-	const resumed = {};
-	let accepted = 0;
-	items = items.filter(s => {
-		// A fresh session (loopback --sessions) takes no individual takes from earlier sessions: each set stays cold.
-		const n = opts.creationResidue == null && !opts.freshSession ? resumeTakes(s, scratch, opts.takes, cache, mode, opts["birth-witness"]) : 0;
-		accepted += n;
-		if (n < opts.takes) { if (n) resumed[s.name] = n; return true; }
-		if (!opts.resume && mode === "trace" && s.context === "client" && read(path.join(scratch, s.name, "0.json")).clock !== "frame") {
-			resumed[s.name] = n;
-			return true;
-		}
-		saveCaptures(s, scratch, opts.takes, cache);
-		return false;
-	});
-	if (accepted) console.log(`Reused ${accepted} individually attested takes from earlier sessions.`);
-	if (!items.length) { console.log("All selected truth is current."); return; }
-	const manifest = path.join(scratch, "capture.json");
-	atomic(manifest, JSON.stringify({ solver: opts.solver, startup: solver.startup, studio, names: items.map(s => s.name), takes: opts.takes, resumed, workers: opts.workers, scratch, timing: Boolean(opts.perf), birthWitness: opts["birth-witness"] || false, creationResidue:opts.creationResidue, rEngine: opts.rEngine && path.resolve(opts.rEngine) }));
-	throughQueue(manifest, Boolean(opts.perf));
-	const problems = read(path.join(scratch, "capture-errors.json"));
-	for (const s of items) {
-		if (problems[s.name]) continue;
-		try { saveCaptures(s, scratch, opts.takes, cache); }
-		catch (err) { problems[s.name] = err.message; }
-	}
-	// Probe scenes keep Studio's solver trace from a traced session of their own, after publishing (traceProbeTakes).
-	const probes = solver.name === "nextgen" && !opts.perf && !opts["no-solver-trace"] ? items.filter(s => solverTraceScene(s) && !problems[s.name]) : [];
-	if (probes.length) {
-		try { for (const note of traceProbeTakes(probes, opts, scratch, cache)) console.log(note); }
-		catch (error) { console.log(`Note: solver traces not kept: ${error.message}`); }
-	}
-	if (Object.keys(problems).length) throw new Error(Object.entries(problems).map(([name, error]) => name + ": " + error).join("\n"));
-	console.log(`${items.length} scenarios, ${opts.takes} takes each, ${bytes()} bytes of truth`);
-}
-
-// capture --solver-trace: Studio's own solver trace for each take, written to the chosen directory and never
-// published as truth (the trace slows Studio's physics, so a traced take may keep an irregular cadence).
-// One file per take holds the trace lines between its BEGIN and END markers, with PHX <scene> take <n> attempt
-// <a> PRE|POST <frame> markers for every PH; the raw take beside it carries the clock, cadence and birth witness.
-// The world tick a traced scene joined, relative to PH1: the witness body made with the scene integrates `ticks`
-// fine (1/240 s) steps of gravity from its PH0 state to the end of PH1, so it joined that many fine ticks before
-// PH1's last solve ended. That anchors each island's per-solve start ticks to the take's clock.
-export function traceBirth(witness) {
-	if (!witness) return null;
-	let measured;
-	try { measured = birthMeasurement(witness); } catch (error) { return { ticks: null, reason: error.message }; }
-	return { ticks: measured.ticks, ...(measured.reason ? { reason: measured.reason, verticalTicks: measured.verticalTicks } : {}),
-		worldPhase: measured.worldPhase ?? null, sceneDgt: witness.sceneDgt ?? null, ph1Dt: witness.dt, setupPosts: witness.setupPosts,
-		meaning: "fine 1/240 s ticks the scene's free witness body integrated from PH0 to the end of PH1: it joined the world that many ticks before PH1's last solve ended" };
-}
-
-// Why a take's trace holds no solver lines. Studio's solver trace logs only solves of islands with contact or joint
-// rows: a body in free flight, or a Humanoid held at its hip height on non-colliding legs, gives none however long it
-// runs (drop/ball-corner-low's first line is at PH 9, its first contact; fuzz-reduce-c1/r1199-rod and the R6 rig of
-// r1234-nocrate give none at all, on either clock). The ARMED marker tells that apart from a switch that did not take.
-export function emptyTrace(tag, lines) {
-	const armed = lines.find(line => line.includes(`PHX ${tag} ARMED`))?.split(`PHX ${tag} ARMED`)[1]?.trim().split(/\s+/);
-	if (armed?.length && armed.every(value => /^true$/i.test(value)))
-		return `${tag}: Studio solved no island with contact or joint rows in this take, so its solver trace is empty (both trace flags read back True). ` +
-			"The trace logs only such solves: free flight and a Humanoid standing on its hip height give none. Trace a scene whose bodies touch or are jointed.";
-	return `${tag}: no solver trace lines between the markers, and the trace flags read back ${armed?.length ? armed.join(" ") : "nothing"}: setfflag did not switch the trace on.`;
-}
-
-// A traced take against the scene's untraced Studio takes. The trace's FLog output can move an edit at PH n into another
-// physics step than in the scored takes (seed-1581-noweld: the floor impact came after the PH12 weld), and then the
-// solves in the .flog are not the ones the truth recorded. The take's own trajectory tells: it matches an untraced take
-// at its creation residue bit for bit, or the frame where it leaves the closest one is reported.
-export function traceAgreement(s, raw, truth) {
-	const side = s.context;
-	const traced = parseTrace(raw.sides[side], s.frames, s.perfFrom);
-	const residue = timeResidue(raw.birth?.[side]?.sceneDgt);
-	const residueOf = take => timeResidue(take?.[side]?.birth?.witness?.sceneDgt ?? take?.[side]?.birth?.sceneDgt);
-	const same = decode(s, truth, side).map((trace, i) => ({ take: i + 1, trace, residue: residueOf(truth.takes[i]) }))
-		.filter(t => residue == null || t.residue == null || t.residue === residue);
-	if (!same.length) return { compared: 0, residue };
-	let closest = null;
-	for (const t of same) {
-		const first = firstBitDifference(traced, t.trace, s.frames);
-		if (!first) return { compared: same.length, residue, matches: t.take };
-		if (!closest || first.frame > closest.frame) closest = { take: t.take, frame: first.frame, label: first.label, field: first.field };
-	}
-	return { compared: same.length, residue, firstDifference: closest };
-}
-
-export function agreementText(agreement) {
-	if (!agreement) return "no untraced truth to compare";
-	if (agreement.error) return `not compared with the untraced takes (${agreement.error})`;
-	if (!agreement.compared) return `no untraced take at residue ${agreement.residue} to compare`;
-	if (agreement.matches) return `matches untraced take ${agreement.matches} bit for bit`;
-	const d = agreement.firstDifference;
-	return `WARNING: leaves every untraced take at its residue (closest, take ${d.take}, from PH ${d.frame}, ${d.label} ${d.field}): ` +
-		"the trace moved this take's physics, so solves from that PH on are not the scored run's";
-}
-
-function traceCapture(items, opts, scratch) {
-	if (!items.length || items.some(s => s.context !== "server")) throw new Error("capture --solver-trace records server scenes.");
-	const out = path.resolve(opts["solver-trace"]);
-	fs.mkdirSync(out, { recursive: true });
-	const manifest = path.join(scratch, "capture.json");
-	atomic(manifest, JSON.stringify({ solver: opts.solver, startup: solver.startup, studio, names: items.map(s => s.name), takes: opts.takes, resumed: {}, workers: 1, scratch,
-		timing: false, birthWitness: opts["birth-witness"] || true, creationResidue: opts.creationResidue, trace: true, rEngine: opts.rEngine && path.resolve(opts.rEngine) }));
-	let failure = null;
-	try { throughQueue(manifest, false); } catch (error) { failure = error; }
-	const written = [], empty = [];
-	for (const { s, n, raw, tag, section } of tracedTakes(items, opts.takes, scratch)) {
-		if (!section?.complete) throw new Error(`${tag}: the solver trace has no BEGIN/END markers. Check that ${HARNESS_ENV}_FAST_LOG reached the server.`);
-		// An empty take is reported, never written as an empty .flog; the other takes and scenes still publish theirs.
-		if (!section.solved) { empty.push(emptyTrace(tag, section.armed ? [section.armed] : [])); continue; }
-		const target = path.join(out, s.name);
-		fs.mkdirSync(target, { recursive: true });
-		fs.copyFileSync(section.file, path.join(target, n + ".flog"));
-		let agreement = null;
-		try { agreement = traceAgreement(s, raw, readTruth(s)); }
-		catch (error) { if (error.message !== "missing truth") agreement = { error: error.message }; }
-		atomic(path.join(target, n + ".json"), JSON.stringify({ ...raw, traceBirth: traceBirth(raw.birth?.server), traceAgreement: agreement }));
-		// (the clock the take's session ran: "frame" once its witness passed and its frames were held)
-		written.push(`${s.name} take ${n + 1}: ${section.lines} lines, ${raw.clock === "frame" ? "frame-locked" : `${raw.clock ?? "unknown"} clock, not frame-locked`}, residue ${timeResidue(raw.birth?.server?.sceneDgt)}, ${agreementText(agreement)}`);
-	}
-	fs.rmSync(path.join(scratch, "trace-sections"), { recursive: true, force: true });
-	for (const line of written) (line.includes("WARNING") ? console.warn : console.log)(line);
-	// An empty trace (no island with contact or joint rows) is a note: that scene has no solve to compare.
-	for (const note of empty) console.log("Note: " + note);
-	console.log(`Solver traces in ${out}; nothing was published as truth.`);
-	if (failure) throw failure;
-}
-
-// Studio's solver-trace log, split by take without ever holding it whole: one session's log runs to hundreds of MB
-// (measure-constraints/pivot-startup-threshold alone wrote 151 MB for 2 takes) and one string stops at ~512 MB. The
-// lines of each wanted tag, from its BEGIN marker to its END marker, stream into <dir>/<n>.flog (n: the tag's index).
-// Returns tag -> { file, lines, solved (a solver line in it), armed (its ARMED line), complete (BEGIN and END seen) }.
-export function splitTraceLog(log, tags, dir) {
-	const sections = new Map();
-	for (const tag of tags) if (!sections.has(tag)) sections.set(tag, { tag, file: path.join(dir, sections.size + ".flog"), lines: 0, solved: false, armed: null, complete: false, fd: null, pending: [], size: 0 });
-	fs.mkdirSync(dir, { recursive: true });
-	const open = new Set();
-	const flush = t => { if (t.pending.length) { fs.writeSync(t.fd, t.pending.join("")); t.pending = []; t.size = 0; } };
-	const onLine = line => {
-		const marker = line.includes("PHX ");
-		if (marker) for (const t of sections.values()) {
-			if (t.fd == null && !t.complete && line.includes(`PHX ${t.tag} BEGIN`)) { t.fd = fs.openSync(t.file, "w"); open.add(t); }
-			else if (t.armed == null && line.includes(`PHX ${t.tag} ARMED`)) t.armed = line;
-		}
-		for (const t of open) {
-			t.pending.push(line + "\n");
-			t.size += line.length + 1;
-			t.lines++;
-			if (!t.solved && /PrimalConvergenceTrace|PrimalObjective/.test(line)) t.solved = true;
-			if (t.size > 1 << 22) flush(t);
-		}
-		if (marker) for (const t of [...open]) if (line.includes(`PHX ${t.tag} END`)) {
-			flush(t);
-			fs.closeSync(t.fd);
-			t.fd = null;
-			t.complete = true;
-			open.delete(t);
-		}
-	};
-	const fd = fs.openSync(log, "r"), buffer = Buffer.alloc(1 << 23);
-	try {
-		let carry = "", read;
-		const decoder = new StringDecoder("utf8");
-		while ((read = fs.readSync(fd, buffer, 0, buffer.length, null)) > 0) {
-			const parts = (carry + decoder.write(buffer.subarray(0, read))).split("\n");
-			carry = parts.pop();
-			for (const part of parts) onLine(part.endsWith("\r") ? part.slice(0, -1) : part);
-		}
-		carry += decoder.end();
-		if (carry) onLine(carry.endsWith("\r") ? carry.slice(0, -1) : carry);
-	} finally {
-		fs.closeSync(fd);
-		for (const t of open) { flush(t); fs.closeSync(t.fd); t.fd = null; }
-	}
-	const result = new Map();
-	for (const { tag, file, lines, solved, armed, complete } of sections.values()) result.set(tag, { file, lines, solved, armed, complete });
-	return result;
-}
-
-// Every traced take a session left in <scratch>, with its section of the session's trace log (splitTraceLog).
-function tracedTakes(items, takes, scratch) {
-	const list = [];
-	for (const s of items) for (let n = 0; n < takes; n++) {
-		const file = path.join(scratch, s.name, n + ".json");
-		if (!fs.existsSync(file)) continue;
-		const raw = read(file);
-		if (raw.traceTag) list.push({ s, n, raw, tag: raw.traceTag });
-	}
-	const log = path.join(scratch, "solver-trace.log");
-	const sections = list.length && fs.existsSync(log) ? splitTraceLog(log, list.map(t => t.tag), path.join(scratch, "trace-sections")) : new Map();
-	return list.map(t => ({ ...t, section: sections.get(t.tag) ?? null }));
-}
-
-// Probe-group truth captures (capture.mjs solverTraceScene) also keep Studio's solver trace, from one extra take per
-// scene in a session of its own once the truth is published. Truth sessions never trace: the trace's FLog output can
-// move a take's physics (measure-constraints/plane-offset-clock left every untraced take from PH 1 on, 2026-12-07),
-// so a traced take is never published as truth. Its trace is kept only when the take matches a published take at its
-// residue bit for bit (keepSolverTraces); otherwise it is dropped with a note. A failure here is a note, never a lost
-// capture.
-export function traceProbeTakes(items, opts, scratch, cache) {
-	if (!cache) return ["Solver traces not kept: set R_ENGINE_PHYSICS_TRUTH_CACHE to keep them."];
-	const folder = path.join(scratch, "solver-trace");
-	fs.mkdirSync(folder, { recursive: true });
-	const manifest = path.join(folder, "capture.json");
-	atomic(manifest, JSON.stringify({ solver: opts.solver, startup: solver.startup, studio, names: items.map(s => s.name), takes: 1, resumed: {}, workers: 1, scratch: folder,
-		timing: false, birthWitness: opts["birth-witness"] || true, creationResidue: opts.creationResidue, trace: true, rEngine: opts.rEngine && path.resolve(opts.rEngine) }));
-	let failure = null;
-	try { throughQueue(manifest, false); } catch (error) { failure = error; }
-	const notes = keepSolverTraces(items, folder, 1, cache);
-	if (failure) notes.push(`Note: the traced session stopped early (${failure.message}); only the takes it finished were checked.`);
-	return notes;
-}
-
-// The takes of a trace session go zstd-compressed into the truth cache, trace lines and raw take with its traceBirth
-// and traceAgreement: <cache>/solver-trace/<studio>/<scene>/<clockId>-<n>.flog.zst and .json.zst (~0.6 MB a take, too
-// big for the repository). Only a take bit-identical to a published take is kept, so a cached trace is always of a run
-// the truth recorded. solve-diff.mjs reads them there by default. Returns notes.
-export function keepSolverTraces(items, scratch, takes, cache, agree = (s, raw) => traceAgreement(s, raw, readTruth(s))) {
-	if (!cache) return ["Solver traces not kept: set R_ENGINE_PHYSICS_TRUTH_CACHE to keep them."];
-	const notes = [];
-	let stored = 0, dropped = 0;
-	for (const { s, n, raw, tag, section } of tracedTakes(items.filter(solverTraceScene), takes, scratch)) {
-		if (!section?.complete) { notes.push(`Note: ${tag}: no solver-trace markers in the log; this take keeps no trace.`); continue; }
-		if (!section.solved) { notes.push("Note: " + emptyTrace(tag, section.armed ? [section.armed] : [])); continue; }
-		let agreement;
-		try { agreement = agree(s, raw); } catch (error) { agreement = { error: error.message }; }
-		if (!agreement?.matches) { dropped++; notes.push(`Note: ${tag}: trace not kept: ${agreementText(agreement)}.`); continue; }
-		const target = path.join(cache, "solver-trace", studio, s.name), key = `${raw.clockId ?? "session"}-${n}`;
-		fs.mkdirSync(target, { recursive: true });
-		atomic(path.join(target, key + ".flog.zst"), zstdCompressSync(fs.readFileSync(section.file)));
-		atomic(path.join(target, key + ".json.zst"), zstdCompressSync(Buffer.from(JSON.stringify({ ...raw, traceBirth: traceBirth(raw.birth?.server), traceAgreement: agreement }))));
-		stored++;
-	}
-	fs.rmSync(path.join(scratch, "trace-sections"), { recursive: true, force: true });
-	notes.unshift(`Solver traces: ${stored} take(s) kept in ${path.join(cache, "solver-trace", studio)}${dropped ? `; ${dropped} not kept: not bit-identical to a published take` : ""}.`);
-	return notes;
-}
-
-// Several creation residues: one shared session per residue for the scenes the raw cache lacks at that residue,
-// then one fixture per scene holding every recorded residue's takes. The scorer groups takes by residue and
-// replays r-engine once per group, so a mechanism whose result depends on the creation phase is checked at each.
-// A rerun after an interruption captures only what the cache still lacks.
-const sessionsUse = "--sessions N keeps N cold sessions per creation residue: use capture group/name --creation-residue 0,1,2,3 --sessions 2, " +
-	"or capture group/name --sessions 2 for loopback scenes, whose residue cannot be chosen.";
-
-// --sessions N for loopback scenes. Their residue cannot be chosen (each role joins the world at its own), so each
-// round captures one scene alone in one fresh session, until N sessions share the same server and client residues;
-// then it publishes those N. Alone, so no warm take follows a different scene. It stops after 4N sessions per scene.
-export function captureLoopbackSessions(items, opts, scratch) {
-	if (!items.length || items.some(s => s.context !== "loopback")) throw new Error(sessionsUse);
-	// The residue pair comes from the birth witness and a cold take from NextGen's take order: without either no
-	// session would ever count, and every round would spend a Studio session.
-	if (!opts["birth-witness"] || solver.name !== "nextgen")
-		throw new Error("Loopback --sessions needs the birth witness and the NextGen solver: capture --solver nextgen group/name --sessions 2.");
-	const cache = cacheDirectory();
-	if (!cache) throw new Error("Set R_ENGINE_PHYSICS_TRUTH_CACHE to a writable directory to combine loopback sessions");
-	const sessions = opts.sessions, rounds = 4 * sessions, problems = [];
-	for (const [i, s] of items.entries()) {
-		let found = loopbackResidues(s, opts.takes, cache, opts["birth-witness"], sessions);
-		for (let round = 0; found.sets.length < sessions && round < rounds; round++) {
-			console.log(`${s.name}: ${found.sets.length} of ${sessions} sessions at one server/client residue pair${found.key ? ` (${found.key})` : ""}; capturing fresh session ${round + 1} of up to ${rounds}.`);
-			const folder = path.join(scratch, `loopback-${i}-${round}`);
-			fs.mkdirSync(folder, { recursive: true });
-			try { capture([s], { ...opts, freshSession: true }, folder); }
-			catch (error) {
-				problems.push(`${s.name}: ${error.message}`);
-				console.error(`${s.name} incomplete: ${error.message}`);
-				break;
-			}
-			found = loopbackResidues(s, opts.takes, cache, opts["birth-witness"], sessions);
-		}
-		if (!found.sets.length) { problems.push(`${s.name}: no session recorded`); continue; }
-		publishCaptures(s, found.sets.flat());
-		console.log(`${s.name}: published ${found.sets.length} sessions at server/client residues ${found.key}.`);
-		if (found.sets.length < sessions) problems.push(`${s.name}: published with fewer than ${sessions} sessions at one residue pair (${found.key}: ${found.sets.length})`);
-	}
-	if (problems.length) throw new Error(problems.join("\n"));
-}
-
-// The server/client residue pair with the most cold sessions on record, the lowest pair on a tie.
-export function loopbackResidues(s, count, cache, witness, sessions, recorded = cachedResidueSessions) {
-	let best = { key: null, sets: [] };
-	for (const server of [0, 1, 2, 3]) for (const client of [0, 1, 2, 3]) {
-		const key = server + "/" + client, sets = recorded(s, count, cache, key, witness, sessions);
-		if (sets.length > best.sets.length) best = { key, sets };
-	}
-	return best;
-}
-
-// --sessions N keeps N take sets per residue, each from its own fresh session (so each has a cold first take): a
-// round captures one more session for every scene still short of N.
-function captureResidues(items, opts, scratch) {
-	const cache = cacheDirectory();
-	if (!cache) throw new Error("Set R_ENGINE_PHYSICS_TRUTH_CACHE to a writable directory to combine creation residues");
-	if (items.some(s => s.context !== items[0].context || s.context === "loopback"))
-		throw new Error("Select one playing role for a targeted creation residue.");
-	const witness = opts["birth-witness"], sessions = opts.sessions, problems = [];
-	const recorded = (s, r) => cachedResidueSessions(s, opts.takes, cache, r, witness, sessions);
-	for (const residue of opts.creationResidues) {
-		for (let round = 0; round < sessions; round++) {
-			const missing = items.filter(s => recorded(s, residue).length < sessions);
-			console.log(`Residue ${residue}: ${items.length - missing.length} of ${items.length} scenarios already recorded` +
-				(sessions > 1 ? ` in ${sessions} sessions.` : "."));
-			if (!missing.length) break;
-			// With --sessions, each scene runs alone: in a shared session only the first scene's take is cold, and the
-			// sets of the others do not count (cachedResidueSessions).
-			const batches = sessions > 1 ? missing.map(s => [s]) : [missing];
-			let failed = false;
-			for (const [b, batch] of batches.entries()) {
-				const folder = path.join(scratch, `residue-${residue}${round ? "-" + round : ""}${batches.length > 1 ? "-" + b : ""}`);
-				fs.mkdirSync(folder, { recursive: true });
-				try { capture(batch, { ...opts, creationResidue: residue }, folder); }
-				catch (error) {
-					problems.push(`residue ${residue}: ${error.message}`);
-					console.error(`Residue ${residue} incomplete: ${error.message}`);
-					failed = true;
-					break;
-				}
-			}
-			if (failed) break;
-		}
-	}
-	// A run that names only some residues publishes the cache's other residues too, so the fixture always carries
-	// every residue on record instead of only the ones this run asked for.
-	const others = [0, 1, 2, 3].filter(r => !opts.creationResidues.includes(r));
-	const partial = [], short = [], kept = [];
-	let published = 0;
-	for (const s of items) {
-		const sets = opts.creationResidues.map(r => [r, recorded(s, r)]).filter(([, found]) => found.length);
-		if (!sets.length) continue;
-		const extra = others.map(r => [r, recorded(s, r)]).filter(([, found]) => found.length);
-		if (extra.length) kept.push(`${s.name} (${extra.map(([r]) => r).join(",")})`);
-		publishCaptures(s, [...sets, ...extra].sort(([a], [b]) => a - b).flatMap(([, found]) => found.flat()));
-		published++;
-		if (sets.length < opts.creationResidues.length) partial.push(`${s.name} (${sets.map(([r]) => r).join(",")})`);
-		const few = sets.filter(([, found]) => found.length < sessions);
-		if (few.length) short.push(`${s.name} (${few.map(([r, found]) => `residue ${r}: ${found.length}`).join(", ")})`);
-	}
-	if (kept.length) console.log("Kept the residues already on record that this run did not capture: " + kept.join(", "));
-	console.log(`${published} scenarios published with ${opts.takes} takes per residue${sessions > 1 ? ` from up to ${sessions} sessions each` : ""}, ${bytes()} bytes of truth.`);
-	if (partial.length) problems.push("published without every residue: " + partial.join(", "));
-	if (short.length) problems.push(`published with fewer than ${sessions} sessions: ` + short.join(", "));
-	if (published < items.length) problems.push("no residue recorded: " + items.filter(s => !opts.creationResidues.some(r => recorded(s, r).length)).map(s => s.name).join(", "));
-	if (problems.length) throw new Error(problems.join("\n"));
-}
-
 const SUMMARY_EXITS = [0, 1, 126];
 
 // The board pool's job queue while a board runs (board-pool.mjs), null when the pool is off.
@@ -964,7 +520,7 @@ let boardJobs = null;
 // While a board runs, its wait for exclusive timing sessions (session-yield.mjs), null when it does not wait.
 let boardYield = null;
 
-// Scenes scored per chunk (main()): about 140 MB of traces and decoded truths each on a full NextGen board.
+// Scenes scored per chunk (main()): about 140 MB of traces and decoded truths each on a full board.
 const scoreChunk = 128;
 
 // Longest-Processing-Time-First heuristic so heavy scenarios (e.g. perf/pile-3000,
@@ -1093,22 +649,6 @@ function rememberFileRef(pack, s, entry) {
 		const st = fs.statSync(truthPath(s));
 		pack.put("file", fileRefKey(s, st), Buffer.from(JSON.stringify({ hash: entry.hash, hashLF: entry.hashLF, archivedFile: entry.archivedFile ?? null }), "utf8"));
 	} catch {}
-}
-
-// The NextGen board's list of its scenes' runs under --solver both ({ name: { failed, missing } }), once it is complete;
-// null when that board ended without writing it.
-async function pairedRunsFrom(file) {
-	const peer = Number(process.env.AV_PAIRED_PEER_PID);
-	const alive = pid => { try { process.kill(pid, 0); return true; } catch (error) { return error.code === "EPERM"; } };
-	for (;;) {
-		const gone = !(peer > 0) || !alive(peer);
-		try {
-			const list = JSON.parse(fs.readFileSync(file, "utf8"));
-			if (list?.done && list.rows && typeof list.rows === "object") return new Map(Object.entries(list.rows));
-		} catch {}
-		if (gone) return null;
-		await new Promise(resolve => setTimeout(resolve, 250));
-	}
 }
 
 // Seconds each scene's run took on earlier boards of this solver (pass 1 and replay apart), from the board store: the
@@ -1333,7 +873,6 @@ function score(s, ran, preparedEntry, prefetched, replays, requestedPhase) {
 		clocks = takeClocks(s,truth,decodedBySide);
 		reference = referenceLocation(truth);
 	}
-	const classes = new Set();
 	const sides = {};
 	// A loopback side's remote view (a body the other side simulates, seen through Studio's receive buffer) is taken
 	// out of the exact comparison: r-engine and every take carry the first take's samples there. The band check below
@@ -1353,16 +892,6 @@ function score(s, ran, preparedEntry, prefetched, replays, requestedPhase) {
 				trace.motionClock = { source:"measured fine steps", ticks:clock.ticks, integrations:clock.integrations, horizontalFrames:clock.horizontalOnly, independent:clock.independent, dt:clock.dt, reasons:clock.reasons };
 			}
 			return trace;
-		};
-		const phaseEvidence = new Map();
-		const compareSelection = (run,indices,phaseIndices = indices) => {
-			const native = indices.map(i => takes[i]);
-			if (solver.name !== "nextgen") return compare(s,actual(run),native);
-			const key = phaseIndices.join(",");
-			if (!phaseEvidence.has(key)) phaseEvidence.set(key, nativeBranchEvidence(s, phaseIndices.map(i=>takes[i]), phaseIndices.map(i=>roleClocks[i])));
-			const evidence = phaseEvidence.get(key);
-			classes.add(evidence.scoringClass);
-			return compareNativeBranches(s,actual(run),native,indices.map(i=>roleClocks[i]),evidence);
 		};
 		sides[side] = compareBirthPhases(roleClocks, requestedPhase,
 			(ticks,group) => {
@@ -1389,13 +918,13 @@ function score(s, ran, preparedEntry, prefetched, replays, requestedPhase) {
 					firstCallbackMismatch:mismatch < 0 ? null : {ph:mismatch + 1, measured:group.schedule[mismatch], replay:dt[mismatch]},
 					scheduleConfirmed:Boolean(sameSetup && witness?.setupPosts===group.setupPosts && dt && dt.length===group.schedule.length && mismatch < 0) };
 			},
-			(ticks, indices, group, phaseIndices) => compareSelection(replay(group),indices,phaseIndices),
-			() => compareSelection(ran,takes.map((_,i)=>i)),
+			(ticks, indices, group) => compare(s, actual(replay(group)), indices.map(i => takes[i])),
+			() => compare(s, actual(ran), takes),
 			() => prepareTimeComparison(s.frames, actual(ran), takes).summary);
 	}
 	const results = Object.values(sides);
 	const band = views && Object.keys(views.labels).length
-		? scoreRemoteViews(s, views, decodedBySide, Object.fromEntries(["server", "client"].map(side => [side, parseTrace(ran.chunks ?? ran.lines, s.frames, 1, side + "> ")])), readBand(solver.key ?? solver.name))
+		? scoreRemoteViews(s, views, decodedBySide, Object.fromEntries(["server", "client"].map(side => [side, parseTrace(ran.chunks ?? ran.lines, s.frames, 1, side + "> ")])), readBand(solver.name))
 		: null;
 	if (band) for (const [side, remote] of Object.entries(band.sides)) sides[side].remote = remote;
 	let status = results.some(r => r.status === "diverged") ? "diverged" : statuses.find(st => results.some(r => r.status === st));
@@ -1419,8 +948,6 @@ function score(s, ran, preparedEntry, prefetched, replays, requestedPhase) {
 	const distributions = results.map(r => r.outcomeDistribution).filter(Boolean);
 	const target = Math.max(takesCount, ...distributions.map(d => d.targetTakes));
 	return { row: { name: s.name, context: s.context, frames: s.frames, tags: [...s.tags], takes: takesCount, clocks, reference,
-		...(solver.name === "nextgen" ? {scoringClass: classes.size === 1 ? [...classes][0] : classes.size ? "mixed" : null, matchesBranchB:matchesWarm(results.map(r=>r.branches),results.every(r=>!r.error)),
-			branchUnconfirmed:results.some(r=>r.branches?.primary === "unconfirmed")} : {}),
 		bitExact:results.every(r=>r.status==="exact"&&r.precision?.bitExact) && band?.row.status !== "fail",
 		maxUlp:Object.fromEntries(["position","rotation","linear","angular"].map(k=>{
 			const values=results.map(r=>r.precision?.maxUlp[k]).filter(Number.isFinite);
@@ -1428,8 +955,7 @@ function score(s, ran, preparedEntry, prefetched, replays, requestedPhase) {
 		})),
 		timeCoverage: results.every(r => r.alignment.coverage === "full") ? "full" : "partial",
 		...(status === "error" ? { error: errorReason() } : {}), ...(note ? { note } : {}),
-		...(distributions.length ? { sampling: { needsMoreTakes: distributions.some(d => d.needsMoreTakes), targetTakes: target,
-			command: `${command} capture ${s.name} --takes ${target}` } } : {}),
+		...(distributions.length ? { sampling: { needsMoreTakes: distributions.some(d => d.needsMoreTakes), targetTakes: target } } : {}),
 		status, first, max: aggregate("max"), final: aggregate("final"), spread: aggregate("spread"), events, sides, ...(band ? { remoteBand: band.row } : {}), ...(unknownOwners(views) ? { ownerUnknown: unknownOwners(views) } : {}) }, truth };
 }
 
@@ -1467,7 +993,7 @@ function rEnginePath(opts) {
 	return path.resolve(opts.rEngine || process.env.R_ENGINE_BIN || path.join(here, "../../target/release", process.platform === "win32" ? "r-engine.exe" : "r-engine"));
 }
 
-// Main's board, published once per landing by the team's merge train: a plain full board (`run [--solver …] --r-engine <exe>
+// Main's board, published once per landing by the team's merge train: a plain full board (`run --r-engine <exe>
 // --out <dir>`) of an executable and a clean tools/physics tree that already have one is copied, not scored again.
 // The executable is matched by its SHA-256, the tree by its git id. Any other option scores as usual, and so does a
 // R_ENGINE_* switch or a truth cache other than the default one the board was scored against, saying why on stderr.
@@ -1511,7 +1037,7 @@ export function reusePublishedBoard(argv, opts, env = process.env) {
 	if (!metas.length || !fs.existsSync(opts.rEngine)) return null;
 	const exe = createHash("sha256").update(fs.readFileSync(opts.rEngine)).digest("hex");
 	const hit = metas.find(meta => meta.exeSha256 === exe);
-	const source = hit && (opts.solver === "both" ? hit.dir : path.join(hit.dir, opts.solver));
+	const source = hit && path.join(hit.dir, opts.solver);
 	if (!source || !fs.existsSync(path.join(source, "scoreboard.json"))) return null;
 	const switches = Object.keys(env).filter(key => key.startsWith("R_ENGINE_") && !NEUTRAL_ENV.has(key));
 	const why = switches.length ? `${switches.join(", ")} set`
@@ -1526,26 +1052,9 @@ export function reusePublishedBoard(argv, opts, env = process.env) {
 	return source;
 }
 
-function supportsNextgen(rEngine) {
-	// (remembered per executable path, size and modification time, like inspectREngineBinary's probe; AV_BOARD_FAST=0: probed
-	// every run)
-	const fast = process.env.AV_BOARD_FAST !== "0";
-	const cacheFile = path.join(os.tmpdir(), "r-engine-physics-solver-cache.json");
-	let key = null, cache = {};
-	if (fast) {
-		try { const st = fs.statSync(rEngine); key = `${rEngine}|${st.size}|${Math.trunc(st.mtimeMs)}`; cache = read(cacheFile) || {}; } catch {}
-		if (key && typeof cache[key] === "boolean") return cache[key];
-	}
-	const probe = spawnSync(rEngine, ["run", "--physics-solver", "detect"], { encoding: "utf8", windowsHide: true });
-	if (probe.error) throw probe.error;
-	const nextgen = /--physics-solver[^\n]*\blegacy\b[^\n]*\bnextgen\b/.test(probe.stdout + probe.stderr);
-	if (key) try { atomic(cacheFile, JSON.stringify({ ...Object.fromEntries(Object.entries(cache).slice(-15)), [key]: nextgen })); } catch {}
-	return nextgen;
-}
-
 export function regression(row, known, active, previouslyMatched = false) {
 	if (known.matched.includes(row.name) || previouslyMatched) return !passes(row.status) || row.timeCoverage === "partial" || Boolean(row.reference && row.reference.coverage !== "full");
-	if (row.error === "branch unconfirmed" || row.error === "missing birth witness" || row.error === "incomplete simulated-time coverage" || row.error === "incomplete birth-phase coverage") return false;
+	if (row.error === "incomplete simulated-time coverage" || row.error === "incomplete birth-phase coverage") return false;
 	if (row.reference?.coverage === "unavailable") return false;
 	if (Object.hasOwn(known.gaps, row.name)) return row.status === "error";
 	return active && row.status === "error" && row.error !== "missing truth";
@@ -1624,13 +1133,12 @@ function scoreSummary(totals, rows) {
 	const partial = rows.filter(r => r.error === "incomplete simulated-time coverage").length;
 	const phase = rows.filter(r => r.error === "incomplete birth-phase coverage").length;
 	const unavailable = rows.filter(r => r.reference?.coverage === "unavailable").length;
-	const unconfirmed = rows.filter(r => r.error === "branch unconfirmed").length;
 	const unwitnessed = rows.filter(r => r.error === "missing birth witness").length;
 	const phaseZero = rows.filter(r => r.birthWitness?.missing && r.status !== "error").length;
 	const divergedPartial = rows.filter(r => r.status === "diverged" && r.timeCoverage === "partial").length;
-	const other = totals.error - missing - partial - phase - unavailable - unconfirmed - unwitnessed;
+	const other = totals.error - missing - partial - phase - unavailable - unwitnessed;
 	return `${totals.exact} exact, ${totals["within-spread"]} within spread, ${totals.diverged} diverged${divergedPartial ? ` (${divergedPartial} with incomplete time coverage)` : ""}, ${missing} missing capture${missing === 1 ? "" : "s"}, ${partial} unresolved time comparison${partial === 1 ? "" : "s"}` +
-		(unconfirmed ? `, ${unconfirmed} branch unconfirmed` : "") + (unwitnessed ? `, ${unwitnessed} without a birth witness (recapture)` : "") +
+		(unwitnessed ? `, ${unwitnessed} without a birth witness` : "") +
 		(phaseZero ? `, ${phaseZero} scored with r-engine at world phase 0 for lack of a birth witness` : "") + (phase ? `, ${phase} incomplete birth-phase comparisons` : "") + (unavailable ? `, ${unavailable} unavailable references` : "") + `, ${other} other errors`;
 }
 
@@ -1655,11 +1163,11 @@ export function markdown(report) {
 		...(report.regressions ? report.regressions.rows.length
 			? [`${report.regressions.rows.length} regressions against the previous board (\`${String(report.regressions.base).slice(0, 12)}\`): a lost match, an earlier first divergence, or a peak position or rotation error that at least doubled and grew by 0.05 stud or 3°.`, "", ...regressionLines(report.regressions.rows).map(line => "- " + line), ""]
 			: ["No regressions against the previous board.", ""] : []),
-		report.solver === "nextgen" ? "Branch board v3 compares native takes within each role and creation phase. Identical repeats are exact targets. When independent cold takes disagree, the matched schedule supplies the spread. When cold repeats agree and a warm take differs, cold is the exact target. Other disagreements remain unconfirmed." : `${report.rows.filter(r=>r.bitExact).length} scenarios were bit-exact across all aligned physical observations and events. Since 2026-12-02, exact allows eight binary32 ULPs at the larger magnitude, with absolute floors of 1e-6 stud, 1e-6 stud/s, 1e-6 rad/s and 1e-5°. JSON retains maximum ULP differences for every quantity and component. For rotations the ULP scale is the larger rotation angle from identity. Chaotic scenes compare outcomes.`, "",
+		`${report.rows.filter(r=>r.bitExact).length} scenarios were bit-exact across all aligned physical observations and events. Since 2026-12-02, exact allows eight binary32 ULPs at the larger magnitude, with absolute floors of 1e-6 stud, 1e-6 stud/s, 1e-6 rad/s and 1e-5°. JSON retains maximum ULP differences for every quantity and component. For rotations the ULP scale is the larger rotation angle from identity. Chaotic scenes compare outcomes.`, "",
 		"When a free body measures physical time, each take advances by its observed 1/240-second ticks. Older normal-clock takes use their recorded PostSimulation intervals. Verified 60 Hz clocks provide direct samples. Position and velocity use linear interpolation and rotation follows the shortest quaternion arc between samples. Final error and spread end at the last shared point in simulated time. Notes compare at their authored PH checkpoints. Event offsets include the possible firing interval in seconds. JSON gives native durations, interpolation brackets and coverage.", "",
-		`${report.solver === "nextgen" ? "Errors are relative to native A when its branch is known." : "Errors are relative to Roblox take 1."} Spread is the largest distance between Roblox takes. The Takes column marks recordings read from the local archive. A dash means no measurement. The time ratio divides single-worker r-engine milliseconds per simulated second by Roblox’s. An r-engine run timed on a reserved core counts when that core stayed quiet. Otherwise, at ${heavyCpuPercent}% host CPU use or above in any measured run, the time column flags the load. A diverged scene can do different work on the two engines.`, "",
-		"| Scenario | Status | Matches branch B | Takes | Time alignment | First divergent frame | Aligned max / final position error (studs) | Max rotation error (°) | Max velocity error (studs/s / rad/s) | Roblox position spread (studs) | Events matched / missing / extra | r-engine / Roblox time | Observed Roblox outcomes and recapture |",
-		"| --- | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |"];
+		`Errors are relative to Roblox take 1. Spread is the largest distance between Roblox takes. The Takes column marks recordings read from the local archive. A dash means no measurement. The time ratio divides single-worker r-engine milliseconds per simulated second by Roblox’s. An r-engine run timed on a reserved core counts when that core stayed quiet. Otherwise, at ${heavyCpuPercent}% host CPU use or above in any measured run, the time column flags the load. A diverged scene can do different work on the two engines.`, "",
+		"| Scenario | Status | Takes | Time alignment | First divergent frame | Aligned max / final position error (studs) | Max rotation error (°) | Max velocity error (studs/s / rad/s) | Roblox position spread (studs) | Events matched / missing / extra | r-engine / Roblox time | Observed Roblox outcomes |",
+		"| --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |"];
 	for (const r of report.rows) out.push(r[rowMeta]?.md ?? markdownRow(r));
 	return out.join("\n") + "\n";
 }
@@ -1670,8 +1178,8 @@ function markdownRow(r) {
 	const partial = partialMotionSummary(r).replace(/[\r\n|]/g, " ");
 	const events = r.events;
 	const takes = r.takes == null ? "—" : String(r.takes) + (r.reference?.storage === "local archive" ? " (archive)" : "");
-	const sampling = r.sampling ? outcomeCounts(r) + (r.sampling.needsMoreTakes ? ". Needs more takes. `" + r.sampling.command + "`" : "") : "—";
-	return `| ${r.name} | ${r.status}${detail}${partial ? " — " + partial : ""} | ${r.matchesBranchB == null ? "—" : r.matchesBranchB ? "yes" : "no"} | ${takes} | ${timeLabel(r) || "—"} | ${r.first?.frame ?? "—"} | ${fmt(r.max?.position)} / ${fmt(r.final?.position)} | ${fmt(r.max?.rotation)} | ${fmt(r.max?.linear)} / ${fmt(r.max?.angular)} | ${fmt(r.spread?.position)} | ${events ? [events.matched, events.missing, events.extra].join(" / ") : "—"} | ${timingFlag(r.perf) ?? fmt(r.perf?.ratio)} | ${sampling} |`;
+	const sampling = r.sampling ? outcomeCounts(r) : "—";
+	return `| ${r.name} | ${r.status}${detail}${partial ? " — " + partial : ""} | ${takes} | ${timeLabel(r) || "—"} | ${r.first?.frame ?? "—"} | ${fmt(r.max?.position)} / ${fmt(r.final?.position)} | ${fmt(r.max?.rotation)} | ${fmt(r.max?.linear)} / ${fmt(r.max?.angular)} | ${fmt(r.spread?.position)} | ${events ? [events.matched, events.missing, events.extra].join(" / ") : "—"} | ${timingFlag(r.perf) ?? fmt(r.perf?.ratio)} | ${sampling} |`;
 }
 
 // What the board's summaries need from a row's detail, worked out once from the row as JSON gives it back.
@@ -1690,7 +1198,7 @@ function perfAfter(row) {
 }
 
 function explain(r) {
-	if (r.birthWitness?.missing) console.log(`WARNING: a take has no birth witness, so r-engine ran at world phase 0 whatever phase Roblox created the scene in${r.error ? " (no verdict)" : " (verdict unreliable)"}. Recapture: ${r.birthWitness.recapture}`);
+	if (r.birthWitness?.missing) console.log(`WARNING: a take has no birth witness, so r-engine ran at world phase 0 whatever phase Roblox created the scene in${r.error ? " (no verdict)" : " (verdict unreliable)"}`);
 	if (r.sides) console.log("Alignment: " + timeLabel(r));
 	if (r.timeCoverage === "partial") console.log(partialMotionSummary(r));
 	for (const [side, data] of Object.entries(r.sides ?? {})) {
@@ -1709,8 +1217,8 @@ function explain(r) {
 	if (r.sampling) console.log("Roblox outcomes: " + outcomeCounts(r));
 	if (!r.first) {
 		console.log(r.name, r.status, r.error ?? "");
-		if (r.error === "incomplete simulated-time coverage") console.log("The shared observations fit. A full motion comparison needs a capture that covers the complete interval.");
-		if (r.error === "incomplete birth-phase coverage") console.log("Use an r-engine release that reports physicsClock and select a measured count, or capture a qualified birth witness.");
+		if (r.error === "incomplete simulated-time coverage") console.log("The shared observations fit. A full motion comparison needs a recording that covers the complete interval.");
+		if (r.error === "incomplete birth-phase coverage") console.log("Use an r-engine release that reports physicsClock and select a measured count,");
 		return;
 	}
 	const d = r.first;
@@ -1739,31 +1247,10 @@ export async function main(argv) {
 	if (reusePublishedBoard(argv, opts)) return;
 	if (await detachRun(argv, opts)) return;
 	if (opts.sweep) return sweep(argv, opts);
-	if (opts.solver === "both") return pairedBoards(argv, opts);
-	useSolver(opts.solver, opts.startup);
-	const key = solver.key ?? solver.name;
-	useExpected(key);
-	command = "node tools/physics/run.mjs" + (opts.solver === "legacy" ? "" : " --solver " + opts.solver);
-	if (key !== solver.name) {
-		command += " --solver-setting " + solver.startup.setting;
-		if (solver.startup.radius != null) command += " --streaming " + solver.startup.radius;
-		if (solver.startup.method != null) command += " --stepping " + solver.startup.method;
-		if (solver.startup.touchGroups != null) command += " --touches-use-collision-groups " + (solver.startup.touchGroups ? "on" : "off");
-		if (solver.startup.fluid != null) command += " --fluid-forces " + solver.startup.fluid;
-	}
-	const profileRoot = opts.solver === "legacy" ? here : path.join(here, key);
-	const boardRoot = opts.solver === "nextgen" ? path.join(profileRoot,"v2") : profileRoot;
-	if (opts.out && [here, path.join(here, "nextgen")].some(root => path.resolve(opts.out) === root && root !== boardRoot)) throw new Error("Choose a separate output directory for each solver.");
-	const knownFile = path.join(boardRoot, "known.json");
-	const readKnown = () => {
-		if (fs.existsSync(knownFile)) return read(knownFile);
-		const inherited = path.join(profileRoot,"known.json");
-		if (opts.solver !== "nextgen" || fs.existsSync(inherited)) return read(inherited);
-		return {matched:[], gaps:{}};
-	};
-	if (key !== solver.name && opts.perf && !opts.names.length) throw new Error("Select the workload for startup-profile timing.");
+	const knownFile = path.join(here, "known.json");
+	const readKnown = () => read(knownFile);
 	if (opts.help) {
-		console.log(guide + "\n\nOptions: --takes N, --workers 1..4, --r-engine executable, --out directory, --json file, --ci, --full. Use perf --r-engine-only for local timing, or --capture to retake the full selection.");
+		console.log(guide + "\n\nOptions: --takes N, --workers 1..4, --r-engine executable, --out directory, --json file, --ci, --full. Use perf --r-engine-only for local timing.");
 		return;
 	}
 	if (opts.bodies) {
@@ -1774,9 +1261,7 @@ export async function main(argv) {
 		return;
 	}
 	if (opts.perf) console.log(timingLaneNotice());
-	const roundTwo = opts.perf && !opts.capture && !opts["r-engine-only"] && opts.solver === "nextgen" && !opts.names.length
-		? read(path.join(profileRoot, "timed.json")) : null;
-	const requested = roundTwo ? Object.keys(roundTwo) : opts.explain ? [opts.explain] : opts.names;
+	const requested = opts.explain ? [opts.explain] : opts.names;
 	let all = null, items;
 	if (requested.length && !opts.ci && !(opts.compact && opts.decimal)) {
 		items = scenariosDirect(requested);
@@ -1786,7 +1271,7 @@ export async function main(argv) {
 		items = selected(all, requested);
 	}
 	if (opts.canary) {
-		const known = readKnown(), board = path.join(boardRoot, "scoreboard.json");
+		const known = readKnown(), board = path.join(here, "scoreboard.json");
 		const boardRows = fs.existsSync(board) ? read(board).rows : [];
 		// (scenes the solver's board lacks, or scored without truth, have no capture to compare with)
 		const taken = new Set(boardRows.filter(r => !/^(missing|stale) truth/.test(r.error ?? "")).map(r => r.name));
@@ -1796,21 +1281,6 @@ export async function main(argv) {
 		opts.canaryStarted = Date.now();
 		console.log(`Canary: ${items.length} scenes from ${new Set(items.map(s => s.name.split("/")[0])).size} groups.`);
 	}
-	// The whole NextGen corpus is checked in for the parity page, and scoring it takes longer than CI's tests. --ci scores
-	// the scenes the regression gate guards (known matches and gaps, and the ones the committed board matched); the corpus
-	// workflow (.github/workflows/physics-corpus.yml) scores them all and never fails on a score.
-	// A startup profile's board (--fluid-forces Experimental, --stepping, --streaming, ...) is its own small corpus: a
-	// run that names no scenes scores the scenes with truth in that profile's folder, so new profile scenes join it as
-	// their truth lands. A capture still takes the scenes it names.
-	const profileBoard = key !== solver.name && !requested.length && !opts.capture;
-	if (profileBoard) items = items.filter(s => fs.existsSync(truthPath(s)));
-	const gateScope = Boolean(opts.ci && opts.solver === "nextgen" && !requested.length && !profileBoard);
-	if (gateScope) {
-		const known = readKnown(), board = path.join(boardRoot, "scoreboard.json");
-		const matched = fs.existsSync(board) ? read(board).rows.filter(r => passes(r.status) && r.timeCoverage !== "partial").map(r => r.name) : [];
-		const guarded = new Set([...known.matched, ...Object.keys(known.gaps ?? {}), ...matched]);
-		items = items.filter(s => guarded.has(s.name));
-	}
 	const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "r-engine-physics-"));
 	let keep = false, rowStore = null, boardPool = null;
 	try {
@@ -1818,36 +1288,12 @@ export async function main(argv) {
 			const reportDone = compactReport(defaultBoardFile(opts, "restore-"), { full: opts.full, max: 10 });
 			try {
 				let changed = 0;
-				if (opts.solver === "nextgen") {
-					for (const s of items) {
-						const stored = storeMeasuredClocks(s, cacheDirectory());
-						if (stored) { changed++; console.log(`${s.name}: stored the measured step clock of ${stored} take role${stored === 1 ? "" : "s"}.`); }
-					}
-					console.log(`Stored measured step clocks in ${changed} of ${items.length} fixtures. ${items.length - changed} already decode the same clock without the raw cache.`);
-					console.log("Next: " + command + " run"); return;
-				}
 				for (const s of items) if (restoreStoredCapture(s, cacheDirectory(), opts.takes)) changed++;
 				console.log(`Restored ${changed} of ${items.length} recordings from the raw cache. ${items.length - changed} already retained every measured value.`);
 				console.log("Next: " + command + " run"); return;
 			} finally {
 				reportDone();
 			}
-		}
-		if (opts.clock) {
-			const manifest = path.join(scratch, "capture.json");
-			atomic(manifest, JSON.stringify({ solver: opts.solver, startup: solver.startup, studio, names: [], takes: 0, workers: 1, scratch, timing: false, calibration: true, rEngine: opts.rEngine && path.resolve(opts.rEngine) }));
-			throughQueue(manifest, true);
-			const evidence = read(path.join(scratch, "clock.json"));
-			if (opts.json) atomic(path.resolve(opts.json), JSON.stringify(evidence) + "\n");
-			console.log(`Studio ${studio}: ${evidence.clock}, host ${fmt(evidence.idlePercent)}% idle before launch. ${evidence.reason || "Client and server reproduced the normal free-flight substeps."}`);
-			for (const [role, r] of Object.entries(evidence.roles ?? {}))
-				console.log(`${role}: ${r.fixed}/${r.intervals} fixed intervals, ${r.wrongDisplacement} incorrect displacements at 1/60 s`);
-			if (evidence.seed?.comparison) {
-				const c = evidence.seed.comparison;
-				console.log(`Spinning cube: ${c.distinctTimes} shared flight times, ${c.differences.length} differing states. Host idle: ${fmt(evidence.normalIdlePercent)}% normal, ${fmt(evidence.frameIdlePercent)}% frame clock.`);
-			}
-			console.log("Next: " + command + " capture");
-			return;
 		}
 		if (opts.compact) {
 			const before = bytes();
@@ -1856,29 +1302,11 @@ export async function main(argv) {
 			console.log(`${r.after} repository bytes (previously ${before}). ${r.bundled} full fixtures in the checkout, ${r.archived} full fixtures in the local archive.`);
 			console.log("Next: " + command + " run"); return;
 		}
-		if (opts.capture) {
-			// A scene pinned to NextGen's build (studio-version=0.749) has no legacy truth: a named one is refused, and the
-			// pending list leaves it out.
-			const nextgenOnly = solver.name === "legacy" ? items.filter(s => s.studioSolver === "nextgen") : [];
-			if (nextgenOnly.length && requested.length)
-				throw new Error(`${nextgenOnly.map(s => s.name).join(", ")}: studio-version=0.749 marks a NextGen-only scene; capture it with --solver nextgen`);
-			if (nextgenOnly.length) items = items.filter(s => !nextgenOnly.includes(s));
-			// One residue takes the residue path too when there is a raw cache, so its fixture keeps the residues on record.
-			const residues = opts.creationResidues ?? (opts.creationResidue != null && opts["solver-trace"] == null && cacheDirectory() ? [opts.creationResidue] : null);
-			if (residues) captureResidues(items, { ...opts, creationResidues: residues }, scratch);
-			else if (opts.sessions > 1) captureLoopbackSessions(items, opts, scratch);
-			else capture(items, opts, scratch);
-			console.log("Next: " + command); return;
-		}
 		const timed = new Set(opts.perf ? timingSelection(items, requested.length > 0) : []);
 		// (no r-engine work while an exclusive timing session runs or is next: one line says so)
 		boardYield = sessionYield(opts);
 		await boardYield?.refresh();
 		const rEngine = rEnginePath(opts);
-		if (key === solver.name) process.env.R_ENGINE_PHYSICS_SOLVER = solver.name;
-		else delete process.env.R_ENGINE_PHYSICS_SOLVER; // Replay the saved Workspace rollout setting.
-		if (opts.solver === "nextgen" && !supportsNextgen(rEngine))
-			throw new Error("NextGen requires an r-engine executable with --physics-solver nextgen. Check --r-engine.");
 		if (opts["r-engine-only"]) {
 			const { active, build } = inspectREngineBinary(rEngine, true);
 			if (!active) throw new Error("Use --r-engine with a release that supports --physics on and per-frame timing.");
@@ -1902,17 +1330,11 @@ export async function main(argv) {
 			} finally {
 				reportDone();
 			}
-			if (opts.json) atomic(path.resolve(opts.json), JSON.stringify({ solver: opts.solver, startup: solver.startup, studio, engine: "physics on", build, rows }) + "\n");
+			if (opts.json) atomic(path.resolve(opts.json), JSON.stringify({ solver: opts.solver, studio, engine: "physics on", build, rows }) + "\n");
 			if (errors.length) process.exitCode = 1;
 			return;
 		}
-		if (roundTwo) {
-			for (const s of timed) {
-				if (timingSamplesKey(s, readTimingTruth(s)) !== roundTwo[s.name])
-					throw new Error(s.name + " no longer matches the recorded round-2 timing window.");
-			}
-		}
-		const supplemental = new Map(roundTwo ? [] : [...timed].map(s => [s, cohortEvidence(s)]));
+		const supplemental = new Map([...timed].map(s => [s, cohortEvidence(s)]));
 		for (const [s, evidence] of supplemental) {
 			if (evidence && !s.cohorts.length) s.cohorts = evidence.cohorts;
 		}
@@ -1924,18 +1346,17 @@ export async function main(argv) {
 					return takes.length < opts.takes || (s.cohorts.length && takes.some(t => Object.values(t).some(v => !v.timing?.series)));
 				} catch { return true; }
 			});
-			if (needsTiming.length && opts.solver === "nextgen") throw new Error("Missing NextGen timing takes for " + needsTiming.map(s => s.name).join(", ") + ". Use capture --perf --solver nextgen to record them.");
-			if (needsTiming.length) capture(needsTiming, { ...opts, pending: true }, scratch);
+			if (needsTiming.length) throw new Error("No timing takes for " + needsTiming.map(s => s.name).join(", ") + ". perf --r-engine-only times r-engine alone.");
 		}
-		const writeScoreboard = Boolean(opts.out || ((!opts.perf || opts.solver === "legacy") && opts.birthTicks == null && !opts.ci && !opts.explain && !opts.names.length && !opts.json));
+		const writeScoreboard = Boolean(opts.out || (opts.birthTicks == null && !opts.ci && !opts.explain && !opts.names.length && !opts.json));
 		const needPrevious = Boolean(opts.ci || writeScoreboard || opts.json);
 		const { active, build } = inspectREngineBinary(rEngine, needPrevious);
 		process.env.R_ENGINE_PHYSICS = "1";
 		const extra = active ? ["--physics", "on"] : [];
 		fs.mkdirSync(path.join(scratch, "empty"));
-		const previousFile = path.join(boardRoot, "scoreboard.json");
+		const previousFile = path.join(here, "scoreboard.json");
 		// Rows already scored with this exact executable, scorer, environment and truth (score-cache.mjs) skip r-engine.
-		const scoreVersion = solver.name === "nextgen" ? 4 : 2;
+		const scoreVersion = 2;
 		const cacheOff = timed.size ? "--perf" : scoreCacheOff(opts);
 		const cacheDir = cacheOff ? null : scoreCacheDirectory();
 		// Rows go to the board store (score-pack.mjs) unless it is off (AV_SCORE_PACK=0: one JSON file per row as before).
@@ -1953,7 +1374,7 @@ export async function main(argv) {
 		const bytesRead = opts.ci ? bytesAsync() : Promise.resolve(null);
 		// The scenes go through in chunks, heaviest first: r-engine runs the next chunk while this one replays its birth phases and
 		// is scored, and a chunk's traces and decoded truths are dropped once its rows are written. Holding every scene's
-		// at once took a full NextGen board to 3.9 GB.
+		// at once took a full board to 3.9 GB.
 		const weights = new Map(items.map(s => [s, scenarioWeight(s)]));
 		const ordered = items.map((s, i) => [s, i]).sort(([a, i], [b, j]) => weights.get(b) - weights.get(a) || i - j).map(([s]) => s);
 		const chunks = [];
@@ -1964,16 +1385,8 @@ export async function main(argv) {
 		boardJobs = pool ? jobQueue(pool, { held: () => boardYield?.held() ?? false }) : null;
 		pool?.reportLoad(() => boardJobs?.stats().running ?? 0);
 		const timesPack = pool && !packOff() ? scorePack() : null;
-		if (pool) { loadJobSeconds(timesPack, solver.key ?? solver.name); fitJobSeconds(items); }
+		if (pool) { loadJobSeconds(timesPack, solver.name); fitJobSeconds(items); }
 		const ahead = 1;
-		// Under --solver both (solver-boards.mjs) the NextGen board lists, for each scene, whether its r-engine runs failed and the
-		// messages they gave; the legacy board takes a missing-truth row's messages from there instead of running the scene
-		// (it has nothing else to score). Rows whose NextGen runs failed, or all of them if that board ended without its
-		// list, run here as before.
-		const pairedRead = fast ? process.env.AV_PAIRED_RUNS_READ || null : null;
-		const pairedWrite = fast ? process.env.AV_PAIRED_RUNS_WRITE || null : null;
-		const pairedEntries = new Map(), deferred = [], deferredKeys = new Map(), regularStarts = [];
-		const DEFERRED = [];
 		// (a --perf board keeps Pass 1: its rows are timed as well as scored)
 		const skipOff = timed.size ? "--perf" : pass1SkipOff();
 		const [previous, expectedBytes] = await Promise.all([previousRead, bytesRead]);
@@ -2063,33 +1476,17 @@ export async function main(argv) {
 					}
 					rowStore.add(withTiming);
 				}
-				// (a stored row's runs were clean: rows whose runs failed are never stored)
-				if (pairedWrite) pairedEntries.set(s.name, { failed: false, missing: usePack ? cached.fields.missing : cached.missing });
 				return;
-			}
-			if (solver.flagFile && row.status !== "error") {
-				const gated = gatedMembers(s.text);
-				const identities = gated.length ? [...new Set(readTruth(s).takes.flatMap(t => Object.values(t).map(v => v.identity ?? null)))] : [];
-				// Takes from a session at another identity than a game script's may have made a change the game cannot.
-				if (identities.some(id => id !== 2)) row = { ...row, status: "error", error: "branch unconfirmed", scoredAs: row.status,
-					unconfirmed: { reason: "taken at script identity " + identities.map(id => id ?? "8 (unrecorded)").join(", ") + "; uses " + gated.join(", "), gated } };
 			}
 			// A take without a birth witness leaves r-engine at world phase 0, whatever phase Roblox created the scene in.
 			if (Array.isArray(row.clocks) && row.clocks.some(t => Object.values(t).some(v => !v?.birth))) {
-				const recapture = `node tools/physics/run.mjs${solver.name === "legacy" ? "" : " --solver " + solver.name} capture ${s.name}` +
-					(s.context === "loopback" ? "" : " --creation-residue 0,1,2,3");
-				const birthWitness = { missing: true, rEngineWorldPhase: 0, recapture };
-				// Under the NextGen solver the first steps depend on the creation phase: no verdict without the witness.
-				row = solver.name === "nextgen" && row.status !== "error"
-					? { ...row, status: "error", error: "missing birth witness", scoredAs: row.status, birthWitness }
-					: { ...row, birthWitness };
+				row = { ...row, birthWitness: { missing: true, rEngineWorldPhase: 0 } };
 			}
 			const ref = prefetched?.get(s.name);
 			// fixture: the expected file's hash with LF line endings (board-index.mjs fixtureKey), the same on any checkout
 			row = { ...row, missing, source:s.hash, fixture:ref?.hashLF ?? ref?.hash ?? null };
 			if (scored && cacheDir && !usePack) stage("cacheWrite", () => writeCachedRow(cacheDir, key, { ...row, perf: null }));
 			const added = rowStore.add(row);
-			if (pairedWrite) pairedEntries.set(s.name, { failed: [run, ...(replays?.values() ?? [])].some(r => r.errors.length), missing });
 			if ((scored || truthless) && pack) stage("cacheWrite", () => putRow(pack, key, row.perf === undefined ? rowStore.stored(added) : rowStore.prepare({ ...row, perf: undefined }), perfAfter(row)));
 		};
 
@@ -2188,12 +1585,6 @@ export async function main(argv) {
 								continue;
 							}
 						}
-						if (pairedRead && ref?.missing) {
-							deferred.push(s);
-							deferredKeys.set(s.name, key);
-							inFlightBytes -= item.charged; item.charged = 0;
-							continue;
-						}
 						active.push({ ...item, key, ref });
 					}
 					remaining = active;
@@ -2278,48 +1669,9 @@ export async function main(argv) {
 			}
 			if (firstError) throw firstError;
 
-			if (pairedRead && deferred.length) {
-				const scenes = deferred;
-				const prefetched = await stage("prefetch", () => prefetchTruths(scenes));
-				const { prepared } = await stage("truthDecode", () => prepareTruthsAsync(scenes, timed, prefetched));
-				boardPool?.leave();
-				const known = await pairedRunsFrom(pairedRead);
-				const reuse = new Set(scenes.filter(s => known?.get(s.name) && !known.get(s.name).failed && Array.isArray(known.get(s.name).missing)));
-				const rest = scenes.filter(s => !reuse.has(s));
-				if (rest.length) boardPool?.rejoin();
-				const ran = rest.length ? await stage("pass1REngine", () => runPhysicsBatchAsync(rEngine, rest, scratch, extra, opts.birthTicks)) : [];
-				const byScene = new Map(rest.map((s, k) => [s, ran[k]]));
-				addStage("pass1Reused", 0, reuse.size);
-				for (const s of scenes) {
-					const run = byScene.get(s) ?? { errors: [], messages: known.get(s.name).missing, chunks: [] };
-					finalizeScene(s, { run, replays: null, prepEntry: prepared.get(s.name), prefetched, key: deferredKeys.get(s.name) ?? null });
-				}
-			}
 		} else {
 			for (let i = 0; i < ordered.length; i += scoreChunk) chunks.push(ordered.slice(i, i + scoreChunk));
-			if (pairedRead) chunks.push(DEFERRED);
-			const startDeferred = async () => {
-				await Promise.allSettled(regularStarts);
-				const scenes = deferred;
-				if (!scenes.length) return { chunk: [], work: [], keys: deferredKeys, hits: null, prefetched: new Map(), runs: [], prepared: new Map(), skipped: null, replays: new Map(), deferred: null };
-				const prefetched = await stage("prefetch", () => prefetchTruths(scenes));
-				const { prepared } = await stage("truthDecode", () => prepareTruthsAsync(scenes, timed, prefetched));
-				const known = await pairedRunsFrom(pairedRead);
-				const reuse = new Set(scenes.filter(s => known?.get(s.name) && !known.get(s.name).failed && Array.isArray(known.get(s.name).missing)));
-				const rest = scenes.filter(s => !reuse.has(s));
-				const ran = rest.length ? await stage("pass1REngine", () => runPhysicsBatchAsync(rEngine, rest, scratch, extra, opts.birthTicks)) : [];
-				const byScene = new Map(rest.map((s, k) => [s, ran[k]]));
-				addStage("pass1Reused", 0, reuse.size);
-				const runs = scenes.map(s => byScene.get(s) ?? { errors: [], messages: known.get(s.name).missing, chunks: [] });
-				return { chunk: scenes, work: scenes, keys: deferredKeys, hits: null, prefetched, runs, prepared, skipped: null, replays: new Map(), deferred: null };
-			};
-			const startChunk = chunk => {
-				if (chunk === DEFERRED) return startDeferred();
-				const start = startRegular(chunk);
-				regularStarts.push(start.then(() => {}, () => {}));
-				return start;
-			};
-			const startRegular = async chunk => {
+			const startChunk = async chunk => {
 				let prefetched, work = chunk, keys = null, hits = null;
 				if (pack) {
 					keys = new Map();
@@ -2345,15 +1697,9 @@ export async function main(argv) {
 					}
 					work = chunk.filter(s => !hits.has(s.name));
 				} else prefetched = await stage("prefetch", () => prefetchTruths(chunk));
-				let later = null;
-				if (pairedRead) {
-					later = new Set(work.filter(s => prefetched.get(s.name)?.missing));
-					work = work.filter(s => !later.has(s));
-					for (const s of later) { deferred.push(s); deferredKeys.set(s.name, keys?.get(s.name) ?? null); }
-				}
 				if (skipOff) {
 					const [runs, { prepared }] = await Promise.all([stage("pass1REngine", () => runPhysicsBatchAsync(rEngine, work, scratch, extra, opts.birthTicks)), stage("truthDecode", () => prepareTruthsAsync(work, timed, prefetched))]);
-					return { chunk, work, keys, hits, prefetched, runs, prepared, skipped: null, deferred: later };
+					return { chunk, work, keys, hits, prefetched, runs, prepared, skipped: null };
 				}
 				const { prepared } = await stage("truthDecode", () => prepareTruthsAsync(work, timed, prefetched));
 				const skipped = new Set(work.filter(s => replaysAlone(s, prepared.get(s.name), opts.birthTicks)));
@@ -2361,7 +1707,7 @@ export async function main(argv) {
 				const ran = pass1.length ? await stage("pass1REngine", () => runPhysicsBatchAsync(rEngine, pass1, scratch, extra, opts.birthTicks)) : [];
 				const byScene = new Map(pass1.map((s, k) => [s, ran[k]]));
 				const runs = work.map(s => byScene.get(s) ?? skippedRun());
-				return { chunk, work, keys, hits, prefetched, runs, prepared, skipped, replays: null, deferred: later };
+				return { chunk, work, keys, hits, prefetched, runs, prepared, skipped, replays: null };
 			};
 			const pendingChunks = new Map();
 			let nextChunk = 0;
@@ -2404,7 +1750,6 @@ export async function main(argv) {
 					addStage("pass1Late", 0, late.length);
 				}
 				for (const s of ready.chunk) {
-					if (ready.deferred?.has(s)) continue;
 					const cached = hits?.get(s.name);
 					if (cached) { finalizeScene(s, { cached, key: keys?.get(s.name) ?? null, prefetched }); continue; }
 					const j = workIndex.get(s);
@@ -2412,15 +1757,13 @@ export async function main(argv) {
 				}
 			}
 		}
-		if (pool) saveJobSeconds(timesPack, solver.key ?? solver.name);
+		if (pool) saveJobSeconds(timesPack, solver.name);
 		if (pool) addStage("poolPeakWorkers", 0, boardJobs.stats().peak);
-		if (pairedWrite) atomic(pairedWrite, JSON.stringify({ done: true, rows: Object.fromEntries(pairedEntries) }));
 		if (reused) console.log(`${reused} of ${items.length} scenes reused their scores from ${usePack ? packDirectory() : cacheDir} (same r-engine, scorer, environment and truth; AV_SCORE_CACHE=0 rescores them).`);
 		rows.sort(order);
 		const totals = Object.fromEntries(statuses.map(st => [st, rows.filter(r => r.status === st).length]));
-		report = { scoreVersion, solver: opts.solver, startup: solver.startup, studio, flagFile: solver.flagFile ?? null, engine: active ? "physics on" : "legacy free flight", build,
-			...(roundTwo ? {timingReference: "round-2"} : {}),
-			...(opts.birthTicks != null ? { requestedBirthTicks: opts.birthTicks } : {}), ...(gateScope ? { scope: "regression gate" } : {}), totals, rows };
+		report = { scoreVersion, solver: opts.solver, studio, engine: active ? "physics on" : "legacy free flight", build,
+			...(opts.birthTicks != null ? { requestedBirthTicks: opts.birthTicks } : {}), totals, rows };
 		let priorRows = null;
 		if (writeScoreboard || opts.json) {
 			let reference = previous?.studio === studio && (previous.scoreVersion ?? 1) === report.scoreVersion ? {source: previous.build, rows: previous.rows} : {};
@@ -2434,7 +1777,7 @@ export async function main(argv) {
 				const found = regressions(rows, prior.rows);
 				report.regressions = { base: prior.build, thresholds: regressionThresholds, rows: found, notComparable: found.notComparable };
 				if (opts.explained) report.regressions.explained = explainedRegressions(report.regressions.rows, fs.readFileSync(path.resolve(opts.explained), "utf8"));
-			} else if (opts.solver === "legacy") reference = latestDiagnostic();
+			} else reference = latestDiagnostic();
 			report.distributions = scoreDistributions(rows, reference);
 		}
 		// (the run's scratch folder goes when it ends: without --out the report waits in the temp folder for a day)
@@ -2476,7 +1819,7 @@ export async function main(argv) {
 			console.log(`${timedRows.length} timed with one r-engine worker, ${flagged} flagged, ${rows.length - timedRows.length} timing errors.${slowest ? " Highest comparable rEngine/Roblox ratio " + fmt(slowest.perf.ratio) + "× in " + slowest.name + "." : ""}`);
 		} else {
 			const unwitnessed = rows.filter(r => r.birthWitness?.missing);
-			if (unwitnessed.length) console.error(`WARNING: ${unwitnessed.length} scenario${unwitnessed.length === 1 ? " has" : "s have"} takes without a birth witness; r-engine ran them at world phase 0. Recapture, e.g. ${unwitnessed.slice(0, 3).map(r => r.birthWitness.recapture).join(" ; ")}`);
+			if (unwitnessed.length) console.error(`WARNING: ${unwitnessed.length} scenario${unwitnessed.length === 1 ? " has" : "s have"} takes without a birth witness; r-engine ran them at world phase 0.`);
 			console.log(`${rows.length} scenarios: ${scoreSummary(totals, rows)}. Worst: ${worst?.name ?? "none"}${worst?.error ? " — " + worst.error : worst?.first ? " at frame " + worst.first.frame + ", max " + fmt(worst.max.position) + " studs" + (worst.timeCoverage === "partial" ? " over the aligned window only" : "") : ""}.`);
 		}
 		if (worst?.timeCoverage === "partial" && !opts.explain) console.log(partialMotionSummary(worst));
@@ -2485,11 +1828,11 @@ export async function main(argv) {
 		console.log(bandSummary(rows));
 		if (opts.explain) explain(rows[0]);
 		if (opts.json) stage("jsonWrite", () => writeBoard(path.resolve(opts.json)));
-		const incompleteProject = writeScoreboard && path.resolve(opts.out || boardRoot) === boardRoot && rows.some(r => r.reference?.coverage === "unavailable");
+		const incompleteProject = writeScoreboard && path.resolve(opts.out || here) === here && rows.some(r => r.reference?.coverage === "unavailable");
 		if (incompleteProject) console.error("The project scoreboard requires every archived reference. Use --out <directory> to save this checkout’s coverage.");
 		if (!incompleteProject && writeScoreboard) {
-			const out = path.resolve(opts.out || boardRoot);
-			if (out === boardRoot && (!opts.perf || opts.solver === "legacy") && !opts.names.length && !opts.explain && !opts.ci) {
+			const out = path.resolve(opts.out || here);
+			if (out === here && !opts.names.length && !opts.explain && !opts.ci) {
 				const file = knownFile, existing = readKnown();
 				const next = updateKnown(existing, previous, rows);
 				const protectedSet = new Set(next.matched);
@@ -2524,18 +1867,13 @@ export async function main(argv) {
 		} else if (rows.some(r => r.status === "error" && !(opts.perf && (r.error === "missing truth" || r.reference?.coverage === "unavailable") && measuredTiming(r.perf))) || (opts.perf && timingErrors.length)) process.exitCode = 1;
 		if (!opts.ci && worst) {
 			const missing = rows.find(r => /^(missing|stale) truth/.test(r.error ?? "") && !(opts.perf && measuredTiming(r.perf)));
-			const unclocked = rows.find(r => r.error === "incomplete simulated-time coverage" && Object.values(r.sides).some(v => v.alignment.takes.some(t => t.source === "unavailable")));
-			const next = missing ? " capture " + missing.name : timingErrors.length ? " perf " + timingErrors[0].name : unclocked ? " capture " + unclocked.name + " --takes 2" : worst.first && !opts.explain ? " explain " + worst.name : " run";
-			console.log("Next: " + (opts.explain && rows[0].sampling?.needsMoreTakes ? rows[0].sampling.command : command + next));
+			const next = missing ? " run" : timingErrors.length ? " perf " + timingErrors[0].name : worst.first && !opts.explain ? " explain " + worst.name : " run";
+			console.log("Next: " + command + next);
 		}
 		} finally {
 			reportDone();
 		}
 	} catch (error) {
-		if (opts.capture || opts.clock || (opts.perf && fs.existsSync(path.join(scratch, "capture.json")))) {
-			keep = true;
-			throw new Error(`${error.message}\nCapture diagnostics: ${scratch}`);
-		}
 		throw error;
 	} finally {
 		rowStore?.close();
@@ -2546,32 +1884,6 @@ export async function main(argv) {
 		// mkdtemp above created this folder solely for this invocation.
 		if (!keep && path.dirname(fs.realpathSync(scratch)) === fs.realpathSync(os.tmpdir())) fs.rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	}
-}
-
-// One scene replayed exactly as the scored board replays it: Pass 1, then each birth-phase cohort replayBirthPhases
-// replays (schedule, witness, frame clock). For tools that compare executables (land-check.mjs). Call useSolver and
-// useExpected first. -> { s, entry (decodedBySide, clocks), cohorts: [{ side, cohort, run }], pass1 }; a cohort that
-// needs no replay of its own is scored from Pass 1, so its run is Pass 1's. A scene without birth cohorts gives one
-// entry per side with cohort null.
-export async function sceneReplays(rEngine, name, scratch) {
-	const [s] = scenariosDirect([name]);
-	if (!s) throw new Error(`no scenario ${name}`);
-	fs.mkdirSync(path.join(scratch, "empty"), { recursive: true });
-	process.env.R_ENGINE_PHYSICS = "1";
-	const extra = ["--physics", "on"];
-	const [runs, { prepared }] = await Promise.all([runPhysicsBatchAsync(rEngine, [s], scratch, extra, null), prepareTruthsAsync([s], new Set())]);
-	const entry = prepared.get(s.name);
-	if (!entry?.ok) throw entry?.error ?? new Error("missing truth");
-	const replays = (await replayBirthPhases([s], runs, prepared, null,
-		(members, count, observeSteps, worldPhase) => runPhysicsBatchAsync(rEngine, members, scratch, extra, count, observeSteps, worldPhase))).get(s) ?? new Map();
-	const cohorts = [];
-	for (const side of s.context === "loopback" ? ["server", "client"] : [s.context]) {
-		const clocks = entry.clocks.map(t => t[side]);
-		const groups = clocks.some(c => c?.birth) ? [...phaseGroups(clocks).cohorts.values()] : [];
-		if (!groups.length) cohorts.push({ side, cohort: null, run: runs[0] });
-		for (const cohort of groups) cohorts.push({ side, cohort, run: replays.get(cohort.key) ?? runs[0] });
-	}
-	return { s, entry, cohorts, pass1: runs[0] };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

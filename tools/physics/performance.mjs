@@ -131,11 +131,11 @@ export function performanceFromCohorts(s, evidence, rEngine, scratch, extra) {
 export function performance(s, truth, rEngine, scratch, extra) {
 	const byTake = timingTakes(truth).map(take => {
 		const times = Object.values(take).map(v => v.timing);
-		if (times.some(t => !t || !(t.simulated > 0) || !(t.wall > 0))) throw new Error("capture has no complete physics timing");
+		if (times.some(t => !t || !(t.simulated > 0) || !(t.wall > 0))) throw new Error("the recording has no complete physics timing");
 		// In paired play the two real processes overlap. Their per-role times are retained separately.
 		return Object.fromEntries(Object.entries(take).map(([side, { timing: t }]) => [side, { ...t, msPerSecond: 1000 * t.wall / t.simulated }]));
 	});
-	if (byTake.length < 2) throw new Error("Capture two exclusive timing takes with capture --perf");
+	if (byTake.length < 2) throw new Error("the recording has fewer than two exclusive timing takes");
 	const sides = Object.keys(byTake[0]);
 	const windowFrames = s.frames - s.perfFrom + 1;
 	let sequence = 0;

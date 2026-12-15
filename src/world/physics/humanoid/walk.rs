@@ -741,7 +741,7 @@ fn finished_drive(b: &Bodies, i: BodyId, frame: Frame<'_>, turned: bool) -> Opti
 pub(in crate::world::physics) fn advance(scene: &mut Physics, state: &State, frame: Frame<'_>) -> bool {
     let Some(handle) = &state.humanoids.control else { return false };
     let mixed = frame.schedule.slice != 0;
-    if frame.air.is_some() || scene.bodies.next_generation || !scene.bodies.drive_samples.is_empty()
+    if frame.air.is_some() || !scene.bodies.drive_samples.is_empty()
         || !scene.broad.pairs.is_empty() || !scene.broad.held.is_empty() || !scene.broad.touch_pairs.is_empty() { return false; }
     if mixed {
         if frame.schedule.count <= frame.schedule.slice || scene.sources.active_count() != 2
@@ -872,7 +872,6 @@ fn record_control(r: &mut Rig, w: &Walk, number: u64) {
     r.touchdown_brake = false;
     r.impulse_lift = None;
     r.floor_offset = w.offset;
-    r.floor_lag = Vec3::ZERO;
     r.first_observation = None;
 }
 

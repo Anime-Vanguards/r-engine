@@ -368,14 +368,14 @@ fn doubled(state: &State, holder: InstanceId, name: &[u8]) -> bool {
     })
 }
 
-/// The collision flags a Humanoid in the Workspace gives its limbs where they stand: every limb's on (dead or in Ragdoll, and for
-/// NextGen in the states whose limbs collide) or the torso's alone. None: it gives none (outside, or another side's).
+/// The collision flags a Humanoid in the Workspace gives its limbs where they stand: every limb's on (dead or in Ragdoll) or
+/// the torso's alone. None: it gives none (outside, or another side's).
 fn limb_flags(engine: &Engine, state: &State, names: &Names, id: InstanceId) -> Option<bool> {
     if !in_workspace(state, &engine.reflection, names, id) || crate::loopback::is_copy(engine, id) {
         return None;
     }
     let now = state.humanoids.kept.get(&id).map_or(RUNNING, |kept| kept.state);
-    Some(matches!(now, DEAD | RAGDOLL) || matches!(now, FALLING_DOWN | PHYSICS | SWIMMING) && super::physics::humanoid::state_collisions(engine))
+    Some(matches!(now, DEAD | RAGDOLL))
 }
 
 fn is_r15(state: &State, names: &Names, id: InstanceId) -> bool {
@@ -806,7 +806,7 @@ fn step_one(engine: &Rc<Engine>, names: &Names, id: InstanceId, delta: f64) -> b
         let frame = Frame { root, remote, server: engine.options.server(), physical: if remote { None } else { physical } };
         walk(state, reflection, names, id, root, delta);
         if state.dom.boolean(id, names.evaluate) == Some(false) {
-            if let Some(control) = state.humanoids.control.clone() { control.borrow_mut().release_unevaluated(state, id, root); }
+            if let Some(control) = state.humanoids.control.clone() { control.borrow_mut().release(state, id); }
             return true;
         }
         let chair = if engine.options.physics && remote && let Some(root) = root {
@@ -1021,19 +1021,6 @@ fn go(engine: &Rc<Engine>, names: &Names, id: InstanceId, frame: &Frame, to: u8)
         if to == DEAD && breaks && engine.options.physics {
             engine.state.borrow_mut().humanoids.corpses.push(Corpse { id, holder: None, head: None, stale: true, joints: 0 });
         }
-        // NextGen (HUMANOID-O, Studio 0.749 state-transitions ask-FallingDown/Physics/Swimming, disable-GettingUp): the
-        // limbs collide from the first step in FallingDown, Physics and Swimming. The root fell one tick (g·h², 34.9965935)
-        // onto the legs and held there; GettingUp's frame fell free. With EvaluateStateMachine off (evaluate) the legs
-        // passed through the floor in Physics.
-        if engine.options.physics && let Some(root) = frame.root && super::physics::humanoid::state_collisions(engine)
-            && engine.state.borrow().dom.boolean(id, names.evaluate) != Some(false) {
-            let held = |s| matches!(s, FALLING_DOWN | PHYSICS | SWIMMING);
-            let mask = if held(to) { Some(to) } else if held(from) && !matches!(to, DEAD | RAGDOLL) { Some(RUNNING) } else { None };
-            if let Some(mask) = mask {
-                let r15 = engine.state.borrow().dom.raw_get(id, names.rig_type).and_then(Value::as_enum) == names.r15;
-                ragdoll::set_collisions(engine, id, root, r15, mask);
-            }
-        }
     }
     let mut state = engine.state.borrow_mut();
     if !frame.remote && engine.options.physics && (to == DEAD || from == DEAD && to == RUNNING) {
@@ -1115,7 +1102,6 @@ fn sync_controller(engine: &Engine, names: &Names, id: InstanceId, root: Option<
     let mut state = engine.state.borrow_mut();
     let state = &mut *state;
     let Some(control) = state.humanoids.control.clone() else { return };
-    control.borrow_mut().latch_floor(state, id);
     let Some(root) = root.filter(|_| state.humanoids.kept.get(&id).is_some_and(|k| k.owned)) else {
         control.borrow_mut().release(state, id);
         return;

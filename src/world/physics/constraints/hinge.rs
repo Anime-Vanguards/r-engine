@@ -9,8 +9,6 @@ pub(super) struct Hinge {
 }
 
 impl Hinge {
-    pub fn limits_enabled(&self) -> bool { self.stops.is_some() }
-
     /// A hinge with no motor, servo or limits: a Rotate's (articulated.rs `Kind::Rotate`).
     pub fn free() -> Self { Self { drive: Drive::Free, stops: None } }
 

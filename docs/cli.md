@@ -270,8 +270,6 @@ Options accept `--key value` or `--key=value` (required for negative numbers).
 
 Play runs accept `--physics on|off`. The default is off. Set `R_ENGINE_PHYSICS=1` to enable it by default, or `R_ENGINE_PHYSICS=0` to disable it. An explicit flag takes precedence. [Physics](engine.md#physics)
 
-`--physics-solver legacy|nextgen` forces a physics solver whatever the place's `Workspace.NextGenerationPhysicsSolver` says; `R_ENGINE_PHYSICS_SOLVER` sets the default. [Physics](engine.md#physics)
-
 `--unemulated report|error` picks what a script's use of a member r-engine does not emulate does; `R_ENGINE_UNEMULATED` sets the default, which is otherwise `report`, and any other value is refused. Embedders set `Options::unemulated`. [Unemulated members](#the-summary)
 
 - **Project & roots (`src/launch.rs`):** `--roots "<dir>;<dir>"` (Rojo service roots; omit to run harness + mounts only), `--project <dir>`, and `--place <name>`.
@@ -500,7 +498,7 @@ A `Sound` loads its `SoundId` while it is in the DataModel and plays on r-engine
 ## What is not simulated
 
 - Particle/trail/beam visual simulation happens in `r-object`, not `r-engine` (`r-engine` records emits, switches, and transforms).
-- With physics off, free assemblies follow r-engine's free-fall rules. With physics on (`--physics on` or `R_ENGINE_PHYSICS=1`; early, off by default), the engine simulates rigid bodies as Roblox's current default solver does, measured on Studio 0.747: contacts, joints, five constraint types (hinge, ball socket, prismatic, cylindrical, universal), movers, touch events and Humanoid movement. A place saved with `Workspace.NextGenerationPhysicsSolver = Enabled`, or a run with `--physics-solver nextgen`, steps with Roblox's Next Generation Physics Solver (the Studio beta) instead, measured on Studio 0.749. Spring, rope, rod, torsion-spring and plane constraints are simulated only by the Next Generation solver: under the legacy solver they hold nothing, and the run's `unemulated` report lists each one that would act (Enabled, both attachments on two parts in the Workspace). Sliding-ball constraints are not simulated in either solver. [Physics](engine.md#physics)
+- With physics off, free assemblies follow r-engine's free-fall rules. With physics on (`--physics on` or `R_ENGINE_PHYSICS=1`; early, off by default), the engine simulates rigid bodies as Roblox's current default solver does, measured on Studio 0.747: contacts, joints, five constraint types (hinge, ball socket, prismatic, cylindrical, universal), movers, touch events and Humanoid movement. A place saved with `Workspace.NextGenerationPhysicsSolver = Enabled` runs on the same solver, with one warning. Spring, rope, rod, torsion-spring and plane constraints are not simulated: they hold nothing, and the run's `unemulated` report lists each one that would act (Enabled, both attachments on two parts in the Workspace). Sliding-ball constraints are not simulated either. [Physics](engine.md#physics)
 - Spatial queries treat `Block` as box, `Ball` as sphere, `Cylinder` as cylinder, wedges and corner wedges as their own shapes, and all other parts (`MeshPart`, unions) as oriented bounding boxes; with physics on, a `Raycast` meets a MeshPart's or union's saved collision pieces ([MeshPart and union physics](engine.md#meshpart-and-union-physics)).
 - Rigid joint kinematics (`Weld`, `Motor6D` + `Transform`, `WeldConstraint`, etc.) **are** simulated: moving a `HumanoidRootPart` moves the attached rig ([engine.md](engine.md)).
 

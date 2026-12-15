@@ -162,9 +162,6 @@ pub struct Options {
     pub mode: String,
     /// Simulate rigid-body contacts during play. A host may override the R_ENGINE_PHYSICS default.
     pub physics: bool,
-    /// Force a physics solver whatever the place's `Workspace.NextGenerationPhysicsSolver` says (`--physics-solver`,
-    /// default from `R_ENGINE_PHYSICS_SOLVER=legacy|nextgen`); `None` follows the place
-    pub physics_solver: Option<PhysicsSolver>,
     /// What a script's use of a member the engine does not emulate does (`--unemulated`, default from
     /// `R_ENGINE_UNEMULATED=report|error`)
     pub unemulated: UnemulatedMode,
@@ -248,7 +245,6 @@ impl Default for Options {
             clips_descendants_supports_rotation: true,
             mode: "edit".into(),
             physics: crate::env_track::var_os(crate::env_track::Key::R_ENGINE_PHYSICS).is_some_and(|value| value == "1"),
-            physics_solver: crate::env_track::var(crate::env_track::Key::R_ENGINE_PHYSICS_SOLVER).and_then(|value| PhysicsSolver::parse(&value)),
             unemulated: crate::env_track::var(crate::env_track::Key::R_ENGINE_UNEMULATED).and_then(|value| UnemulatedMode::parse(&value)).unwrap_or_default(),
             run_context: RunContext::Client,
             studio: true,
@@ -447,25 +443,6 @@ pub struct LogEntry {
     pub kind: &'static str,
     pub text: Rc<str>,
     pub timestamp: f64,
-}
-
-/// The rigid-body solver a play run uses ([`Options::physics_solver`]). Roblox selects it with the place's
-/// `Workspace.NextGenerationPhysicsSolver`; `Default` means the legacy solver until Roblox makes the new one the default.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PhysicsSolver {
-    Legacy,
-    NextGeneration,
-}
-
-impl PhysicsSolver {
-    /// `legacy` or `nextgen`
-    pub fn parse(name: &str) -> Option<Self> {
-        match name.trim() {
-            "legacy" => Some(Self::Legacy),
-            "nextgen" => Some(Self::NextGeneration),
-            _ => None,
-        }
-    }
 }
 
 /// What a script's use of a member the engine does not emulate does ([`Options::unemulated`]). Either way the use is recorded

@@ -6,7 +6,7 @@
 //!   [--mount Service/Name=<dir|file>]... [--instance Service/Name=<ClassName>]...
 //!   [--rojo <file.project.json> [--rojo-at Service/Name]]
 //!   [--snapshot <place.rbxl|.rbxlx|Service.rbxm|.rbxmx|.rbx>]... [--snapshot-dir <dir>] [--no-snapshots] [--viewport WxH]
-//!   [--scale S] [--camera WxH] [--rotation-clipping enabled|disabled] [--mode edit|play] [--physics on|off] [--physics-solver legacy|nextgen] [--unemulated report|error]
+//!   [--scale S] [--camera WxH] [--rotation-clipping enabled|disabled] [--mode edit|play] [--physics on|off] [--unemulated report|error]
 //!   [--run-context client|server|loopback] [--client-profile <preset|file.json|{json}>]... [--player Name]
 //!   [--device desktop|touch|gamepad|phone] [--place-id N] [--streaming R] [--offline] [--native] [--verbose]
 //!   [--repo <dir>]
@@ -169,7 +169,6 @@ pub struct Args {
     pub scale: Option<f64>,
     pub mode: Option<String>,
     pub physics: Option<bool>,
-    pub physics_solver: Option<crate::PhysicsSolver>,
     /// `--unemulated report|error` ([`crate::Options::unemulated`])
     pub unemulated: Option<crate::UnemulatedMode>,
     pub run_context: Option<String>,
@@ -234,7 +233,6 @@ impl Args {
                 "off" => false,
                 _ => return Err("--physics must be on or off".into()),
             }),
-            "--physics-solver" => self.physics_solver = Some(crate::PhysicsSolver::parse(&need()?).ok_or("--physics-solver must be legacy or nextgen")?),
             "--unemulated" => self.unemulated = Some(crate::UnemulatedMode::parse(&need()?).ok_or("--unemulated must be report or error")?),
             "--run-context" => self.run_context = Some(need()?),
             "--studio" => {
@@ -406,7 +404,6 @@ pub fn prepare(args: &Args, default_repo: &Path) -> Result<Prepared, String> {
         studio: args.studio.unwrap_or(true),
         http_enabled: args.http_enabled,
         physics: args.physics.unwrap_or(defaults.physics),
-        physics_solver: args.physics_solver.or(defaults.physics_solver),
         unemulated: match args.unemulated {
             Some(mode) => mode,
             None => unemulated_variable(crate::env_track::var(crate::env_track::Key::R_ENGINE_UNEMULATED).as_deref())?,
@@ -650,9 +647,6 @@ mod tests {
         assert!(prepared.options.physics);
         assert_eq!(parse(&split_equals(&["--physics=off".into()])).unwrap().physics, Some(false));
         assert!(parse(&["--physics".into(), "invalid".into()]).unwrap_err().contains("--physics must be on or off"));
-        assert_eq!(parse(&["--physics-solver".into(), "nextgen".into()]).unwrap().physics_solver, Some(crate::PhysicsSolver::NextGeneration));
-        assert_eq!(parse(&split_equals(&["--physics-solver=legacy".into()])).unwrap().physics_solver, Some(crate::PhysicsSolver::Legacy));
-        assert!(parse(&["--physics-solver".into(), "primal".into()]).unwrap_err().contains("--physics-solver must be legacy or nextgen"));
         assert_eq!(parse(&["--unemulated".into(), "error".into()]).unwrap().unemulated, Some(crate::UnemulatedMode::Error));
         assert_eq!(parse(&split_equals(&["--unemulated=report".into()])).unwrap().unemulated, Some(crate::UnemulatedMode::Report));
         assert!(parse(&["--unemulated".into(), "throw".into()]).unwrap_err().contains("--unemulated must be report or error"));

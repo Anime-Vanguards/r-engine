@@ -1,4 +1,4 @@
-// A full NextGen board's rows hold about 150 MB of JSON, most of it per-side detail (sides, clocks), and well over 1 GB
+// A full board's rows hold about 150 MB of JSON, most of it per-side detail (sides, clocks), and well over 1 GB
 // as objects. The scorer appends each finished row to a JSONL file and keeps only the rest of its fields in memory;
 // `sides` and `clocks` are read back from the file when something asks for them (the last row read stays parsed).
 import fs from "node:fs";
@@ -70,7 +70,7 @@ export const rowMeta = Symbol.for("r-engine.physics.rowMeta");
 const level3 = { params: { [zlib.constants.ZSTD_c_compressionLevel]: 3, [zlib.constants.ZSTD_c_checksumFlag]: 1 } };
 export const compressRow = bytes => zlib.zstdCompressSync(bytes, level3);
 
-// The same store in memory, without the temporary file: each row's bytes are kept zstd-compressed (a full NextGen
+// The same store in memory, without the temporary file: each row's bytes are kept zstd-compressed (a full
 // board's 150 MB of rows in about 13 MB), and the in-memory row is what JSON gives back from those bytes (so a row
 // read from the score cache and a row scored now are alike). describe(row) is called once per row with the row as
 // JSON gives it back and returns what the board's summaries need from its detail (markdown line, grid key, index

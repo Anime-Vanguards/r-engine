@@ -4910,14 +4910,14 @@ pub fn convert_model(engine: &Engine, dom: &WeakDom, parent: Option<InstanceId>)
     convert_instances(engine, dom, dom.root().children(), parent)
 }
 
-/// The saved Workspace's settings physics reads from the place: PhysicsSteppingMethod, the NextGenerationPhysicsSolver
-/// RolloutState value (0 Default, 1 Disabled, 2 Enabled), which the engine's reflection has no member for (Studio 0.749
-/// saves it as an enum token), TouchesUseCollisionGroups, which no game script can read (identity 2 in Studio 0.749),
-/// and the air: FluidForces (no script access, so only the place sets it), AirDensity and GlobalWind.
+/// The saved Workspace's settings physics reads from the place: PhysicsSteppingMethod, whether NextGenerationPhysicsSolver is
+/// saved as Enabled (the RolloutState token 2, which r-engine only warns about), TouchesUseCollisionGroups, which no game
+/// script can read (identity 2 in Studio 0.749), and the air: FluidForces (no script access, so only the place sets it),
+/// AirDensity and GlobalWind.
 #[derive(Clone, Copy, Default)]
 struct WorkspaceStart {
     stepping: Option<EnumItemId>,
-    solver: Option<u32>,
+    other_solver: bool,
     touch_groups: Option<bool>,
     fluid: Option<EnumItemId>,
     density: Option<f32>,
@@ -4934,7 +4934,7 @@ fn workspace_stepping(reflection: &Reflection, source: &rbx_dom_weak::Instance) 
     let enum_item = |property: &str| item(property).and_then(|item| dom_enum_value(reflection, "Workspace", property, item)?.as_enum());
     WorkspaceStart {
         stepping: enum_item("PhysicsSteppingMethod"),
-        solver: item("NextGenerationPhysicsSolver"),
+        other_solver: item("NextGenerationPhysicsSolver") == Some(2),
         touch_groups: match get("TouchesUseCollisionGroups") { Some(rbx_dom_weak::types::Variant::Bool(on)) => Some(*on), _ => None },
         fluid: enum_item("FluidForces"),
         density: match get("AirDensity") { Some(rbx_dom_weak::types::Variant::Float32(d)) => Some(*d), _ => None },
@@ -4951,9 +4951,7 @@ fn mount_stepping(engine: &Engine, target: InstanceId, start: WorkspaceStart) {
     if let Some(fluid) = start.fluid { set("FluidForces", Value::EnumItem(fluid)); }
     if let Some(density) = start.density { set("AirDensity", Value::Number(density as f64)); }
     if let Some(wind) = start.wind { set("GlobalWind", Value::Vector3(wind)); }
-    if let Some(solver) = start.solver {
-        crate::world::physics::set_place_solver(&mut engine.state.borrow_mut(), solver);
-    }
+    if start.other_solver { crate::world::physics::warn_place_solver(engine); }
     // Studio 0.749 workspace-settings/touchgroups-pass-through: saved On, group-filtered parts fall through the slab with no
     // Touched or TouchEnded. The engine knows the member (not scriptable), so its default would hide the saved value.
     if let Some(on) = start.touch_groups { set("TouchesUseCollisionGroups", Value::Bool(on)); }
@@ -5197,7 +5195,7 @@ impl SnapshotPlan {
             if st.stepping.is_some() {
                 flags |= 1 << 0;
             }
-            if st.solver.is_some() {
+            if st.other_solver {
                 flags |= 1 << 1;
             }
             if st.touch_groups.is_some() {
@@ -5216,8 +5214,8 @@ impl SnapshotPlan {
             if let Some(v) = st.stepping {
                 out.extend_from_slice(&v.to_le_bytes());
             }
-            if let Some(v) = st.solver {
-                out.extend_from_slice(&v.to_le_bytes());
+            if st.other_solver {
+                out.extend_from_slice(&2u32.to_le_bytes());
             }
             if let Some(v) = st.touch_groups {
                 out.push(v as u8);
@@ -5296,7 +5294,8 @@ impl SnapshotPlan {
             let flags = take_u8(&mut cursor)?;
             let stepping = WorkspaceStart {
                 stepping: if flags & (1 << 0) != 0 { Some(take_u32(&mut cursor)?) } else { None },
-                solver: if flags & (1 << 1) != 0 { Some(take_u32(&mut cursor)?) } else { None },
+                // (the property's token, so a plan an older build saved reads the same)
+                other_solver: flags & (1 << 1) != 0 && take_u32(&mut cursor)? == 2,
                 touch_groups: if flags & (1 << 2) != 0 { Some(take_u8(&mut cursor)? != 0) } else { None },
                 fluid: if flags & (1 << 3) != 0 { Some(take_u32(&mut cursor)?) } else { None },
                 density: if flags & (1 << 4) != 0 { Some(take_f32(&mut cursor)?) } else { None },

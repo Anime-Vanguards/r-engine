@@ -66,17 +66,6 @@ impl Bounds {
     pub fn join(self, other: Self) -> Self { Self { lo: self.lo.min(other.lo), hi: self.hi.max(other.hi) } }
     pub fn meets(self, b: Self) -> bool { self.overlaps(b) }
     fn overlaps(self, b: Self) -> bool { self.lo.cmple(b.hi).all() && b.lo.cmple(self.hi).all() }
-    fn shares_contact_cell(self, other: Self) -> bool {
-        // Studio 0.749 retains one old support start when the expanded bounds touch
-        // the same eight-stud cell. A lower face at exactly eight includes cell zero.
-        let (a, b) = (self.contact_cells(), other.contact_cells());
-        a.0.cmple(b.1).all() && b.0.cmple(a.1).all()
-    }
-    /// The lowest and highest eight-stud cells the bounds touch, padded by 0.3 ([`Self::shares_contact_cell`]).
-    fn contact_cells(self) -> (Vec3, Vec3) {
-        let pad = Vec3::splat(0.30);
-        (((self.lo - pad) * 0.125).ceil() - Vec3::ONE, ((self.hi + pad) * 0.125).floor())
-    }
     fn contains(self, b: Self) -> bool { self.lo.cmple(b.lo).all() && self.hi.cmpge(b.hi).all() }
 
     pub fn of_collider(shape: &Collider) -> Self { Self::of(shape) }
@@ -106,9 +95,6 @@ impl Bounds {
         Self { lo: self.lo + moved.min(Vec3::ZERO) - pad, hi: self.hi + moved.max(Vec3::ZERO) + pad }
     }
 }
-
-/// The lowest and highest eight-stud contact cells that bounds touch, as the broadphase pads them.
-pub(super) fn contact_cells(lo: Vec3, hi: Vec3) -> (Vec3, Vec3) { Bounds { lo, hi }.contact_cells() }
 
 #[derive(Clone, Copy, PartialEq)]
 struct Proxy { slot: usize, bounds: Bounds }
@@ -338,12 +324,6 @@ pub(super) struct Broad {
     pub held: Vec<Pair>,
     pub touch_pairs: Vec<Pair>,
     pub wake: Vec<BodyId>,
-    /// Sleepers an impact wakes through a shared contact cell ([`Self::cell_mates`]). They wake after `wake`, and
-    /// wake nothing else themselves.
-    pub cell_wake: Vec<BodyId>,
-    /// Sleepers an awake body struck from above while already overlapping them this gather ([`super::struck_sink`]).
-    /// They step once without their pairs with anchored bodies.
-    pub struck: Vec<BodyId>,
 }
 
 struct PairFilter<'a> {
@@ -573,22 +553,6 @@ impl Broad {
 
     pub fn has_resting_shapes(&self) -> bool { self.resting.root != NONE }
 
-    /// Appends every deferred anchored body in `self.fixed` whose placeholder AABB overlaps any
-    /// collidable shape in `shapes`.
-    pub fn deferred_overlapping_fixed(&self, bodies: &Bodies, shapes: std::ops::Range<usize>, out: &mut Vec<BodyId>) {
-        if bodies.deferred_count == 0 { return; }
-        for a in &bodies.shapes[shapes] {
-            if !a.collidable { continue; }
-            let bounds = Bounds::of(a);
-            self.fixed.overlaps(bounds, |slot| {
-                let b = &bodies.shapes[slot];
-                if b.deferred_mesh && bodies.live(b.body) && bodies.meta[b.body].world == bodies.meta[a.body].world {
-                    out.push(b.body);
-                }
-            });
-        }
-    }
-
     /// Whether any resting sleeping shape overlaps any shape of `body` (padded by wake_at's 0.05).
     pub fn has_resting_overlap(&self, bodies: &Bodies, body: BodyId) -> bool {
         if !self.has_resting_shapes() { return false; }
@@ -606,154 +570,6 @@ impl Broad {
             if hit { return true; }
         }
         false
-    }
-
-    pub fn touch_interest_wakes(&mut self, bodies: &Bodies, sleep: &Sleep, body: BodyId, shapes: std::ops::Range<usize>) {
-        self.wake.clear();
-        if !self.has_resting_shapes() { return; }
-        let sleeping = sleep.sleeping(body);
-        let mut manifold = super::collide::Manifold::default();
-        // Studio 0.749: the first or last touch listener wakes a ball resting on the edited
-        // floor. In zero gravity a 0.01-stud overlap woke the box, exact tangency did not,
-        // and attaching a listener to a free sleeping box left its pose unchanged.
-        for a in &bodies.shapes[shapes] {
-            if !a.collidable { continue; }
-            let bounds = Bounds::of(a);
-            let mut visit = |slot: usize| {
-                let b = &bodies.shapes[slot];
-                if b.body == body || !b.collidable || !bodies.live(b.body) || bodies.meta[b.body].world != bodies.meta[body].world
-                    || !a.allows(b) || self.exclusions.contains(a.part, b.part) { return; }
-                if super::collide::collide(&a.shape, &a.pose, &b.shape, &b.pose, 0.0, &mut manifold)
-                    && manifold.points[..manifold.len as usize].iter().any(|point| point.depth > 0.0) {
-                    if sleeping { self.wake.push(body); }
-                    if sleep.sleeping(b.body) { self.wake.push(b.body); }
-                }
-            };
-            self.resting.overlaps(bounds, &mut visit);
-            if sleeping {
-                self.fixed.overlaps(bounds, &mut visit);
-                for proxy in &self.active {
-                    if proxy.bounds.lo.x > bounds.hi.x { break; }
-                    if bounds.overlaps(proxy.bounds) { visit(proxy.slot); }
-                }
-            }
-        }
-    }
-
-    /// Append sleeping bodies touched by a contact normal pointing against gravity.
-    pub fn resting_loads(&mut self, bodies: &Bodies, body: BodyId, gravity: Vec3) {
-        Self::visit_resting_loads(&self.resting, &self.exclusions, bodies, body, gravity,
-            |_, load| self.wake.push(bodies.shapes[load].body));
-    }
-
-    /// Append sleeping bodies `body` rests on (a contact normal along gravity): [`Self::resting_loads`] upside down.
-    pub fn resting_supports(&mut self, bodies: &Bodies, body: BodyId, gravity: Vec3) {
-        self.resting_loads(bodies, body, -gravity);
-    }
-
-    /// Append to `cell_wake` the sleeping bodies whose padded bounds touch an eight-stud contact cell (the cells
-    /// [`Bounds::shares_contact_cell`] compares) that one of `body`'s shapes touches. They need not touch `body`.
-    pub fn cell_mates(&mut self, bodies: &Bodies, body: BodyId) {
-        let m = &bodies.meta[body];
-        let pad = Vec3::splat(0.30);
-        for shape in &bodies.shapes[m.shapes.clone()] {
-            if !shape.collidable { continue; }
-            let own = Bounds::of(shape);
-            let (lo, hi) = own.contact_cells();
-            // A sleeper shares one of these cells when its padded bounds reach the cells' span.
-            let span = Bounds { lo: lo * 8.0 - pad, hi: (hi + Vec3::ONE) * 8.0 + pad };
-            self.resting.overlaps(span, |slot| {
-                let other = &bodies.shapes[slot];
-                if other.body != body && other.collidable && bodies.meta[other.body].world == m.world
-                    && own.shares_contact_cell(Bounds::of(other)) { self.cell_wake.push(other.body); }
-            });
-        }
-    }
-
-    fn visit_resting_loads(resting: &Tree, exclusions: &Exclusions, bodies: &Bodies, body: BodyId,
-        gravity: Vec3, mut visit: impl FnMut(usize, usize)) {
-        let m = &bodies.meta[body];
-        let mut manifold = super::collide::Manifold::default();
-        for fixed in m.shapes.clone() {
-            let base = &bodies.shapes[fixed];
-            if !base.collidable { continue; }
-            resting.overlaps(Bounds::of(base), |slot| {
-                let load = &bodies.shapes[slot];
-                if load.body != body && load.collidable && bodies.meta[load.body].world == m.world
-                    && base.allows(load) && !exclusions.contains(base.part, load.part)
-                    && super::collide::collide(&base.shape, &base.pose, &load.shape, &load.pose, 0.0, &mut manifold)
-                    && manifold.normal.dot(gravity) < 0.0 {
-                    visit(fixed, slot);
-                }
-            });
-        }
-    }
-
-    pub fn remember_support(&self, bodies: &Bodies, body: BodyId, gravity: Vec3, contacts: &mut super::contact::Contacts) {
-        Self::visit_resting_loads(&self.resting, &self.exclusions, bodies, body, gravity, |fixed, load| {
-            if bodies.meta[bodies.shapes[load].body].reframe { return; }
-            let pair = Pair(fixed.min(load), fixed.max(load));
-            contacts.retained.push(super::contact::RetainedSupport { pair, fixed,
-                parts: [bodies.shapes[pair.0].part, bodies.shapes[pair.1].part], old_pose: bodies.shapes[fixed].pose,
-                old_centre: bodies.pos[body], used: false, moved: false });
-        });
-    }
-
-    /// Studio 0.749 wake-triggers/moved-load and moved-load-asleep: a sleeping load moved by a CFrame, Position or PivotTo
-    /// write takes its first step on its old support contact, placed at its old pose, then falls. Lifted 0.1 to 5 studs,
-    /// it sinks only the resting 5.5e-5 at residue 0, where that step is the whole frame. Moved 5 studs sideways off its
-    /// pad, the old contact sits 5 studs from its new centre and only brakes the fall (0.0522 of 0.0546). A sleeping
-    /// support stays asleep under it. Pushes one entry per support the load rests on, anchored or asleep, and adds the
-    /// sleeping supports' bodies to `held`.
-    pub fn remember_moved_load(&self, bodies: &Bodies, body: BodyId, gravity: Vec3, contacts: &mut super::contact::Contacts,
-        held: &mut Vec<BodyId>) {
-        let m = &bodies.meta[body];
-        let mut manifold = super::collide::Manifold::default();
-        for moved in m.shapes.clone() {
-            let load = &bodies.shapes[moved];
-            if !load.collidable { continue; }
-            let mut visit = |slot: usize| {
-                let base = &bodies.shapes[slot];
-                if base.body != body && base.collidable && bodies.live(base.body) && bodies.meta[base.body].world == m.world
-                    && !bodies.meta[base.body].reframe && base.allows(load) && !self.exclusions.contains(base.part, load.part)
-                    && !self.pivots.contains(base.part, load.part)
-                    && super::collide::collide(&base.shape, &base.pose, &load.shape, &load.pose, 0.0, &mut manifold)
-                    && manifold.normal.dot(gravity) < 0.0 {
-                    let pair = Pair(slot.min(moved), slot.max(moved));
-                    contacts.retained.push(super::contact::RetainedSupport { pair, fixed: moved,
-                        parts: [bodies.shapes[pair.0].part, bodies.shapes[pair.1].part], old_pose: load.pose,
-                        old_centre: bodies.pos[body], used: false, moved: true });
-                    if bodies.inv_mass[base.body] > 0.0 && !held.contains(&base.body) { held.push(base.body); }
-                }
-            };
-            self.fixed.overlaps(Bounds::of(load), &mut visit);
-            self.resting.overlaps(Bounds::of(load), &mut visit);
-        }
-    }
-
-    pub fn include_retained(&mut self, bodies: &Bodies, sleep: &Sleep, contacts: &mut super::contact::Contacts) {
-        if contacts.retained.is_empty() { return; }
-        contacts.retained.retain(|entry| {
-            let pair = entry.pair;
-            let (Some(a), Some(b)) = (bodies.shapes.get(pair.0), bodies.shapes.get(pair.1)) else { return false; };
-            let (support, load) = if entry.fixed == pair.0 { (a.body, b.body) } else { (b.body, a.body) };
-            let kept = if entry.moved {
-                // A moved load is the `fixed` end. Its support was anchored or asleep at the write; a strike, a cell wake
-                // or another moved body can wake it in the same frame, and then the old contact goes.
-                let (load, support) = (support, load);
-                bodies.inv_mass[load] > 0.0 && !bodies.meta[load].held
-                    && (bodies.inv_mass[support] == 0.0 || sleep.sleeping(support))
-            } else { bodies.inv_mass[support] == 0.0 && bodies.inv_mass[load] > 0.0 && !bodies.meta[load].held };
-            [a.part,b.part] == entry.parts && bodies.live(a.body) && bodies.live(b.body) && kept
-                && bodies.meta[support].world == bodies.meta[load].world
-                && a.collidable && b.collidable && a.allows(b) && !self.exclusions.contains(a.part,b.part)
-                && !self.pivots.contains(a.part, b.part) && Bounds::of(a).shares_contact_cell(Bounds::of(b))
-        });
-        contacts.retained.sort_unstable_by_key(|entry| entry.pair);
-        contacts.retained.dedup_by_key(|entry| entry.pair);
-        self.pairs.extend(contacts.retained.iter().map(|entry| entry.pair));
-        self.pairs.sort_unstable();
-        self.pairs.dedup();
     }
 
     /// A transmitter changed on a resting part. The ordinary sweep covers every
@@ -780,24 +596,6 @@ impl Broad {
             }
         }
         self.touch_pairs.sort_unstable_by_key(|p| p.touch_key(bodies));
-    }
-
-    /// Studio 0.749 probe-core-o/neighbour-wake{,-depth}: anchoring or unanchoring a sleeping box wakes a sleeping
-    /// neighbour it overlaps (by 0.002 stud or more) on that frame, and leaves one at exact tangency or 0.04 stud away
-    /// asleep.
-    pub fn wake_overlapping(&mut self, bodies: &Bodies, body: BodyId) {
-        let m = &bodies.meta[body];
-        let mut manifold = super::collide::Manifold::default();
-        for shape in &bodies.shapes[m.shapes.clone()] {
-            if !shape.collidable { continue; }
-            self.resting.overlaps(Bounds::of(shape), |index| {
-                let other = &bodies.shapes[index];
-                if other.collidable && bodies.meta[other.body].world == m.world && shape.allows(other)
-                    && !self.exclusions.contains(shape.part, other.part)
-                    && super::collide::collide(&shape.shape, &shape.pose, &other.shape, &other.pose, 0.0, &mut manifold)
-                    && manifold.points[..manifold.len as usize].iter().any(|point| point.depth > 0.0) { self.wake.push(other.body); }
-            });
-        }
     }
 
     pub fn wake_at(&mut self, resting: &Bodies, scene: &Bodies, body: BodyId) {

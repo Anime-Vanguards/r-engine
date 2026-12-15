@@ -1,9 +1,7 @@
 use super::contacts::{self, Patch};
 use super::poly::Placed;
 use super::{Manifold, Pose, Shape, support};
-use glam::{DVec3, Vec3};
-
-const RIM: f64 = Shape::CONTACT_RIM as f64;
+use glam::DVec3;
 
 fn signed_distance(p: Placed<'_>, point: DVec3) -> (f64, DVec3, u32) {
     let (r, h) = p.cylinder_dimensions();
@@ -40,24 +38,6 @@ pub(super) fn ball(r: f32, pa: &Pose, shape: &Shape, pb: &Pose, margin: f32, out
     }
     let n = -outward;
     contacts::single(pa.pos, n, n * (f64::from(r) - depth * 0.5), depth, id, out)
-}
-
-pub(super) fn ball_contact(point: DVec3, radius: f64, core: Placed<'_>, rim: f64, origin: Vec3, margin: f64, out: &mut Manifold) -> bool {
-    let (distance, outward, id) = if let Shape::Ball { r } = core.shape {
-        let delta = point - core.center;
-        (delta.length() - f64::from(*r), delta.normalize_or(DVec3::NEG_X), 0)
-    } else if matches!(core.shape, Shape::Cylinder { .. }) {
-        signed_distance(core, point)
-    } else {
-        let (d, _, n, id) = core.nearest(point);
-        (d, n, id)
-    };
-    let depth = radius + rim - distance;
-    if depth < -margin {
-        return false;
-    }
-    let n = -outward;
-    contacts::single(origin, n, point + n * (radius - depth * 0.5), depth, id, out)
 }
 
 fn patch<'a>(p: Placed<'a>, n: DVec3) -> Patch<'a> {
@@ -513,19 +493,6 @@ pub(super) fn collide(shape_a: &Shape, pa: &Pose, shape_b: &Shape, pb: &Pose, ma
         }
     }
     hit
-}
-
-pub(super) fn rounded_patch<'a>(core: Placed<'a>, n: DVec3) -> Patch<'a> {
-    match support_patch(core, n, 0.01, 0.01) {
-        Patch::Disk { center, axis, tangent, r, id } => Patch::Disk { center: center + axis * RIM, axis, tangent, r, id },
-        Patch::Line { ends, ids, id } => {
-            let axis = core.rot.x_axis;
-            let radial = (n - axis * n.dot(axis)).normalize();
-            Patch::Line { ends: ends.map(|p| p + radial * RIM), ids, id }
-        }
-        Patch::Point(p, id) => Patch::Point(p + n * RIM, id),
-        other => other,
-    }
 }
 
 pub(super) fn narrow(a: Placed<'_>, b: Placed<'_>, pa: &Pose, margin: f64, out: &mut Manifold) -> bool {

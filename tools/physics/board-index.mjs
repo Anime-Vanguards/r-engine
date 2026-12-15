@@ -3,8 +3,8 @@
 // instead of parsing the whole board. scoreboard.json itself is unchanged, byte for byte.
 //
 // { version: 1, scoreboard: { size, mtimeMs, sha256 }, build, solver, studio, scoreVersion, flagFile, startup, scope, totals,
-//   rows: [{ name, context, status, error, first, max, final, spread, bitExact, timeCoverage, matchesBranchB,
-//            branchUnconfirmed, scoringClass, missing, fixture, source, rowSha256, offset, length,
+//   rows: [{ name, context, status, error, first, max, final, spread, bitExact, timeCoverage,
+//            scoringClass, missing, fixture, source, rowSha256, offset, length,
 //            referenceSha256, referenceCoverage, remoteBand, groups }] }
 // Every value is what JSON gives back from the row in scoreboard.json; offset and length are the row's bytes in it.
 // referenceSha256, referenceCoverage, remoteBand and groups (the row's birth-phase groups as regressions.mjs compares
@@ -39,8 +39,8 @@ export const fixtureKey = row => row?.fixtureLF ?? row?.fixture ?? null;
 // A row's index entry, from the row as JSON gives it back.
 export function indexEntry(row) {
 	const entry = {};
-	for (const key of ["name", "context", "status", "error", "first", "max", "final", "spread", "bitExact", "timeCoverage", "matchesBranchB",
-		"branchUnconfirmed", "scoringClass", "missing", "source"]) if (row[key] !== undefined) entry[key] = row[key];
+	for (const key of ["name", "context", "status", "error", "first", "max", "final", "spread", "bitExact", "timeCoverage",
+		"scoringClass", "missing", "source"]) if (row[key] !== undefined) entry[key] = row[key];
 	if (row.fixture !== undefined) entry.fixture = fixtureKey(row);
 	if (row.reference?.sha256 !== undefined) entry.referenceSha256 = row.reference.sha256;
 	if (row.reference?.coverage !== undefined) entry.referenceCoverage = row.reference.coverage;
@@ -81,7 +81,7 @@ export function readIndex(fileOrDir, env = process.env) {
 export function comparableRows(index) {
 	return index.rows.map(e => ({ name: e.name, source: e.source, status: e.status, error: e.error, timeCoverage: e.timeCoverage, first: e.first, max: e.max,
 		...(e.referenceSha256 !== undefined || e.referenceCoverage !== undefined ? { reference: { sha256: e.referenceSha256, coverage: e.referenceCoverage } } : {}),
-		...(e.remoteBand ? { remoteBand: e.remoteBand } : {}), matchesBranchB: e.matchesBranchB, branchUnconfirmed: e.branchUnconfirmed, fixture: e.fixture,
+		...(e.remoteBand ? { remoteBand: e.remoteBand } : {}), fixture: e.fixture,
 		[rowGroups.known]: e.groups }));
 }
 

@@ -1,5 +1,5 @@
 use std::rc::Rc;
-use crate::{Engine, Options, PhysicsSolver, RunContext, lua, world::tests::run};
+use crate::{Engine, Options, RunContext, lua, world::tests::run};
 
 pub(super) const RIG: &str = r#"
     local function part(parent, name, size, pos, collide)
@@ -75,22 +75,20 @@ fn walking_batch_dead_heads_still_recover_on_motion_after_detaching() {
         frames(3)
         assert(head.CanCollide == (scenario ~= 2 and scenario ~= 4), tostring(scenario))
     "#;
-    for solver in [PhysicsSolver::Legacy, PhysicsSolver::NextGeneration] {
-        for mode in ["0", "1", "check"] {
-            let job = crate::env_track::Job::new([("R_ENGINE_MOTION_HOOKS", Some(mode))]).unwrap();
-            let _here = crate::env_track::enter(Some(job));
-            for scenario in 1..=5 {
-                let engine = Engine::new(Options { physics: true, physics_solver: Some(solver), mode: "play".into(),
-                    run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-                let lua = mlua::Lua::new();
-                lua::start(&lua, &engine).unwrap();
-                run(&lua, &engine, &format!("{RIG}\nlocal scenario = {scenario}\n{case}"));
-            }
+    for mode in ["0", "1", "check"] {
+        let job = crate::env_track::Job::new([("R_ENGINE_MOTION_HOOKS", Some(mode))]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        for scenario in 1..=5 {
+            let engine = Engine::new(Options { physics: true, mode: "play".into(),
+                run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
+            let lua = mlua::Lua::new();
+            lua::start(&lua, &engine).unwrap();
+            run(&lua, &engine, &format!("{RIG}\nlocal scenario = {scenario}\n{case}"));
         }
     }
 }
 
-/// Studio 0.747 and 0.749 (NextGen), a server and a client: measure-humanoid/dead-head-collision, -triggers, -conditions and -edges,
+/// Studio 0.747 and 0.749, a server and a client: measure-humanoid/dead-head-collision, -triggers, -conditions and -edges,
 /// and limb-choice for which of several heads.
 #[test]
 fn a_corpse_breaks_its_joints_and_gives_its_current_head_its_collision_back() {
@@ -214,15 +212,13 @@ fn a_corpse_breaks_its_joints_and_gives_its_current_head_its_collision_back() {
             reads(old, true, "died here")
         end
     "#;
-    for solver in [PhysicsSolver::Legacy, PhysicsSolver::NextGeneration] {
-        for context in [RunContext::Server, RunContext::Client] {
-            for name in ["before death", "joints kept", "no write", "joined", "joints made after", "under the Workspace", "evaluation off", "two heads", "nested", "came back dead", "came back living"] {
-                let engine = Engine::new(Options { physics: true, physics_solver: Some(solver), mode: "play".into(),
-                    run_context: context, local_player: false, ..Options::default() }).unwrap();
-                let lua = mlua::Lua::new();
-                lua::start(&lua, &engine).unwrap();
-                run(&lua, &engine, &format!("{RIG}\nframes(75)\nlocal case = '{name}'\n{case}"));
-            }
+    for context in [RunContext::Server, RunContext::Client] {
+        for name in ["before death", "joints kept", "no write", "joined", "joints made after", "under the Workspace", "evaluation off", "two heads", "nested", "came back dead", "came back living"] {
+            let engine = Engine::new(Options { physics: true, mode: "play".into(),
+                run_context: context, local_player: false, ..Options::default() }).unwrap();
+            let lua = mlua::Lua::new();
+            lua::start(&lua, &engine).unwrap();
+            run(&lua, &engine, &format!("{RIG}\nframes(75)\nlocal case = '{name}'\n{case}"));
         }
     }
 }
@@ -248,15 +244,13 @@ fn a_death_breaks_the_joints_of_a_humanoid_that_had_its_neck() {
         assert(old.CanCollide == (case == "needed"), "head")
         assert((weld.Parent == nil) == (case == "needed"), "a joint made after")
     "#;
-    for solver in [PhysicsSolver::Legacy, PhysicsSolver::NextGeneration] {
-        for context in [RunContext::Server, RunContext::Client] {
-            for name in ["needed", "not needed", "off after", "on after"] {
-                let engine = Engine::new(Options { physics: true, physics_solver: Some(solver), mode: "play".into(),
-                    run_context: context, local_player: false, ..Options::default() }).unwrap();
-                let lua = mlua::Lua::new();
-                lua::start(&lua, &engine).unwrap();
-                run(&lua, &engine, &format!("{RIG}\nframes(75)\nlocal case = '{name}'\n{case}"));
-            }
+    for context in [RunContext::Server, RunContext::Client] {
+        for name in ["needed", "not needed", "off after", "on after"] {
+            let engine = Engine::new(Options { physics: true, mode: "play".into(),
+                run_context: context, local_player: false, ..Options::default() }).unwrap();
+            let lua = mlua::Lua::new();
+            lua::start(&lua, &engine).unwrap();
+            run(&lua, &engine, &format!("{RIG}\nframes(75)\nlocal case = '{name}'\n{case}"));
         }
     }
 }
@@ -318,15 +312,13 @@ fn a_part_that_becomes_a_limb_takes_the_limbs_collision_flag() {
             assert(not arm.CanCollide and body.CanCollide and not (second and second.CanCollide), "in the call")
         end
     "#;
-    for solver in [PhysicsSolver::Legacy, PhysicsSolver::NextGeneration] {
-        for context in [RunContext::Server, RunContext::Client] {
-            for name in ["added", "renamed", "dead", "unevaluated", "rig in", "humanoid in", "elsewhere"] {
-                let engine = Engine::new(Options { physics: true, physics_solver: Some(solver), mode: "play".into(),
-                    run_context: context, local_player: false, ..Options::default() }).unwrap();
-                let lua = mlua::Lua::new();
-                lua::start(&lua, &engine).unwrap();
-                run(&lua, &engine, &format!("{RIG}\nframes(75)\nlocal case = '{name}'\n{case}"));
-            }
+    for context in [RunContext::Server, RunContext::Client] {
+        for name in ["added", "renamed", "dead", "unevaluated", "rig in", "humanoid in", "elsewhere"] {
+            let engine = Engine::new(Options { physics: true, mode: "play".into(),
+                run_context: context, local_player: false, ..Options::default() }).unwrap();
+            let lua = mlua::Lua::new();
+            lua::start(&lua, &engine).unwrap();
+            run(&lua, &engine, &format!("{RIG}\nframes(75)\nlocal case = '{name}'\n{case}"));
         }
     }
 }
@@ -417,15 +409,13 @@ fn a_torso_or_head_without_a_neck_beside_the_first_kills() {
         second(case).Anchored = true
         lives(false, "without one")
     "#;
-    for solver in [PhysicsSolver::Legacy, PhysicsSolver::NextGeneration] {
-        for context in [RunContext::Server, RunContext::Client] {
-            for name in ["Torso", "Head"] {
-                let engine = Engine::new(Options { physics: true, physics_solver: Some(solver), mode: "play".into(),
-                    run_context: context, local_player: false, ..Options::default() }).unwrap();
-                let lua = mlua::Lua::new();
-                lua::start(&lua, &engine).unwrap();
-                run(&lua, &engine, &format!("{RIG}\nframes(75)\nlocal case = '{name}'\n{case}"));
-            }
+    for context in [RunContext::Server, RunContext::Client] {
+        for name in ["Torso", "Head"] {
+            let engine = Engine::new(Options { physics: true, mode: "play".into(),
+                run_context: context, local_player: false, ..Options::default() }).unwrap();
+            let lua = mlua::Lua::new();
+            lua::start(&lua, &engine).unwrap();
+            run(&lua, &engine, &format!("{RIG}\nframes(75)\nlocal case = '{name}'\n{case}"));
         }
     }
 }
@@ -795,173 +785,6 @@ fn humanoid_idle_rig_sleeps_on_its_floor() {
         body.quiet, scene.bodies.velocity.linear[id], scene.bodies.velocity.spin[id], body.support, driver.support_speed,
         driver.floor_part, driver.drive.state, scene.bodies.awake.len(), scene.reframed.len(), scene.dirty);
     assert_eq!(scene.awake_parts, 7);
-}
-
-#[test]
-fn nextgen_seated_and_platform_standing_rigs_fall_at_240_hz() {
-    // Studio 0.749 measure-humanoid/state-transitions sit and stand: a standing rig told to sit or platform-stand drops
-    // 10, 36 and 78 g·h² over the first three frames whose Humanoid step sees the write (four single ticks a frame),
-    // not 16, 48 and 96. The scene writes in PreSimulation of f39, after that frame's Humanoid step, so it keeps its
-    // pose in f39 and its f40 is this test's first frame.
-    for release in ["h.Sit = true", "h.PlatformStand = true"] {
-        let engine = Engine::new(Options { physics: true, physics_solver: Some(PhysicsSolver::NextGeneration), mode: "play".into(),
-            run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-        let lua = mlua::Lua::new();
-        lua::start(&lua, &engine).unwrap();
-        run(&lua, &engine, &format!(r#"{RIG}
-
-            frames(39)
-            local y0 = root.Position.Y
-            assert(math.abs(y0 - 3) < 1e-4, "standing height " .. y0)
-            {release}
-            local gh2 = workspace.Gravity / 240 / 240
-            for _, expected in {{10, 36, 78}} do
-                frames(1)
-                local drop = (y0 - root.Position.Y) / gh2
-                assert(math.abs(drop - expected) < 0.05, "{release}: drop " .. drop .. " g·h², Studio " .. expected)
-            end
-        "#));
-    }
-}
-
-#[test]
-fn nextgen_rig_written_above_its_target_while_rising_is_pulled_back() {
-    // Studio 0.749 measure-humanoid/pose-rate-45-*: at Gravity 0 a Running R6 written 0.125 above its target at
-    // +2.8846159 stud/s is pulled back within the frame (vy -2.579 at f24) and then coasts down at a constant speed.
-    // Without the return rule r-engine kept +2.8846159 and rose.
-    let engine = Engine::new(Options { physics: true, physics_solver: Some(PhysicsSolver::NextGeneration), mode: "play".into(),
-        run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let lua = mlua::Lua::new();
-    lua::start(&lua, &engine).unwrap();
-    run(&lua, &engine, &format!(r#"{RIG}
-
-        workspace.Gravity = 0
-        frames(30)
-        assert(math.abs(root.Position.Y - 3) < 1e-4, "standing height " .. root.Position.Y)
-        root.Parent:PivotTo(CFrame.new(root.Position.X, 3.125, root.Position.Z))
-        root.AssemblyAngularVelocity = Vector3.zero
-        root.AssemblyLinearVelocity = Vector3.new(0, 2.8846158981323242, 0)
-        frames(1)
-        local first = root.AssemblyLinearVelocity.Y
-        -- (the exact speeds depend on the rig and on where the write falls in a 2-tick pair; pose-rate-45-ballast itself
-        -- matches Studio at f24, vy -2.5794520)
-        assert(first < -1, "pulled back within the frame: vy " .. first)
-        frames(1)
-        local coast = root.AssemblyLinearVelocity.Y
-        frames(1)
-        assert(coast < -1 and math.abs(root.AssemblyLinearVelocity.Y - coast) < 1e-4,
-            "coasts down at a constant speed: " .. coast .. " then " .. root.AssemblyLinearVelocity.Y)
-    "#));
-}
-
-#[test]
-fn nextgen_rig_with_its_state_machine_off_falls_in_two_tick_pairs() {
-    // Studio 0.749 measure-humanoid/awake-state-machine and state-transitions evaluate: a standing rig whose Humanoid
-    // has EvaluateStateMachine turned off falls 12, 28 and 44 g·h² over its first three frames (2-tick pairs), not the
-    // free assembly's 16, 32 and 48.
-    let engine = Engine::new(Options { physics: true, physics_solver: Some(PhysicsSolver::NextGeneration), mode: "play".into(),
-        run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let lua = mlua::Lua::new();
-    lua::start(&lua, &engine).unwrap();
-    run(&lua, &engine, &format!(r#"{RIG}
-
-        frames(39)
-        local y0 = root.Position.Y
-        assert(math.abs(y0 - 3) < 1e-4, "standing height " .. y0)
-        h.EvaluateStateMachine = false
-        local gh2 = workspace.Gravity / 240 / 240
-        for _, expected in {{12, 40, 84}} do
-            frames(1)
-            local drop = (y0 - root.Position.Y) / gh2
-            assert(math.abs(drop - expected) < 0.05, "EvaluateStateMachine off: drop " .. drop .. " g·h², Studio " .. expected)
-        end
-    "#));
-}
-
-#[test]
-fn nextgen_platform_standing_rig_knocked_into_the_air_flies_at_240_hz() {
-    // Studio 0.749 game-moves/knockback-platformstand: a standing rig set PlatformStand and given (30, 20, 0) flies on
-    // four single ticks a frame, rising 4h·v - 10 g·h² each frame (a 60 Hz step would rise 4h·v - 16 g·h²).
-    let engine = Engine::new(Options { physics: true, physics_solver: Some(PhysicsSolver::NextGeneration), mode: "play".into(),
-        run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let lua = mlua::Lua::new();
-    lua::start(&lua, &engine).unwrap();
-    run(&lua, &engine, &format!("{RIG}\n{}", r#"
-        frames(29)
-        h.PlatformStand = true
-        root.AssemblyLinearVelocity = Vector3.new(30, 20, 0)
-        frames(1)
-        local gh2 = workspace.Gravity / 240 / 240
-        for frame = 1, 8 do
-            local y, vy = root.Position.Y, root.AssemblyLinearVelocity.Y
-            frames(1)
-            local rise = (root.Position.Y - y - vy / 60) / gh2
-            assert(math.abs(rise + 10) < 0.05, "frame " .. frame .. ": rise " .. rise .. " g·h² past 4h·v, Studio -10")
-        end
-    "#));
-}
-
-#[test]
-fn nextgen_standing_rig_holds_its_root_at_exactly_zero_vertical_speed() {
-    // Studio 0.749 measure-humanoid/standing-onset, game-moves/accessory-add: a rig standing on an anchored floor holds
-    // vy exactly 0 (L4-HUMANOID); a solved support row with its joint compliance left -2^-23.
-    let engine = Engine::new(Options { physics: true, physics_solver: Some(PhysicsSolver::NextGeneration), mode: "play".into(),
-        run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let lua = mlua::Lua::new();
-    lua::start(&lua, &engine).unwrap();
-    run(&lua, &engine, &format!("{RIG}\n{}", r#"
-        frames(2)
-        for frame = 1, 30 do
-            frames(1)
-            assert(root.AssemblyLinearVelocity.Y == 0, "frame " .. frame .. ": vy " .. root.AssemblyLinearVelocity.Y)
-            assert(root.Position.Y == 3, "frame " .. frame .. ": y " .. root.Position.Y)
-        end
-    "#));
-}
-
-#[test]
-fn nextgen_rig_held_in_midair_stays_awake_past_the_sleep_window() {
-    // Studio 0.749 measure-humanoid/vertical-reach: a rig a rigid AlignPosition holds still in midair keeps its
-    // controller running well past the 120-tick NextGen sleep age (characters/ferry-passenger: a rider on a ferry).
-    let engine = Engine::new(Options { physics: true, physics_solver: Some(PhysicsSolver::NextGeneration), mode: "play".into(),
-        run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let lua = mlua::Lua::new();
-    lua::start(&lua, &engine).unwrap();
-    run(&lua, &engine, &format!("{RIG}\n{}", r#"
-        floor.Position = Vector3.new(0, -40.5, 0)
-        local hold = Instance.new("AlignPosition")
-        hold.Attachment0, hold.Mode, hold.Position = Instance.new("Attachment", root), Enum.PositionAlignmentMode.OneAttachment, root.Position
-        hold.RigidityEnabled, hold.ApplyAtCenterOfMass, hold.Parent = true, true, root
-        frames(150)
-        assert(h.FloorMaterial == Enum.Material.Air, h.FloorMaterial.Name)
-    "#));
-    let state = engine.state.borrow();
-    let scene = state.physics.as_ref().unwrap();
-    let model = state.dom.find_child(engine.world().workspace, b"Model").unwrap();
-    let root = state.dom.find_child(model, b"HumanoidRootPart").unwrap();
-    let id = scene.bodies.find(root).unwrap();
-    assert!(scene.bodies.meta[id].humanoid, "the driven rig was not marked");
-    assert!(!scene.sleep.sleeping(id), "the driven rig slept");
-}
-
-#[test]
-fn nextgen_walking_rig_wakes_the_sleeping_crate_it_runs_into() {
-    // A Humanoid-driven rig skips the assembly sleep check, and walking into a sleeping crate still wakes it and pushes
-    // it, as any moving body does.
-    let engine = Engine::new(Options { physics: true, physics_solver: Some(PhysicsSolver::NextGeneration), mode: "play".into(),
-        run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let lua = mlua::Lua::new();
-    lua::start(&lua, &engine).unwrap();
-    run(&lua, &engine, &format!("{RIG}\n{}", r#"
-        local crate = part(workspace, "Crate", Vector3.new(4, 4, 1), Vector3.new(0, 2, -6), true)
-        local n = 0
-        repeat post:Wait(); n += 1 until workspace:GetNumAwakeParts() == 7 or n == 300
-        assert(workspace:GetNumAwakeParts() == 7, "the crate never slept beside the awake rig")
-        local start = crate.Position
-        h:Move(-Vector3.zAxis)
-        frames(60)
-        assert((crate.Position - start).Magnitude > 0.01, "the rig never moved the crate")
-    "#));
 }
 
 #[test]
@@ -1621,7 +1444,7 @@ fn humanoid_optional_rows_and_steady_motion_match_the_ordinary_solver() {
 pub(super) fn walking_scene(context: RunContext) -> (Rc<Engine>, mlua::Lua) {
     let engine = Engine::new(Options {
         physics: true, mode: "play".into(), run_context: context, local_player: false,
-        physics_solver: Some(PhysicsSolver::Legacy), ..Options::default()
+        ..Options::default()
     }).unwrap();
     let lua = mlua::Lua::new();
     lua::start(&lua, &engine).unwrap();

@@ -2,7 +2,6 @@
 mod aero_names;
 mod body;
 mod broad;
-mod cell_trim;
 pub mod collide;
 mod constraints;
 mod contact;
@@ -13,7 +12,6 @@ pub(super) mod humanoid;
 mod island;
 mod ldl;
 mod movers;
-mod nextgen;
 mod parallel;
 pub use parallel::{JobThreads, enter_job, set_job_tokens};
 mod rate;
@@ -102,7 +100,6 @@ struct Names {
     humanoid: Option<ClassId>,
     align_position: Option<(ClassId, NameId)>,
     linear_velocity: Option<ClassId>,
-    vector_force: Option<ClassId>,
     skateboard: Option<skateboard::Names>,
 }
 
@@ -150,19 +147,10 @@ impl Substep {
         Some(if a.0 >= b.0 { a } else { b })
     }
 
-    fn nextgen_pair(self, bodies: &Bodies, [a, b]: [body::BodyId; 2]) -> Option<(usize, f32)> {
-        let active = |id: body::BodyId| bodies.inv_mass[id] > 0.0 && bodies.meta[id].prepared && !bodies.meta[id].held;
-        match (active(a), active(b)) {
-            (true, true) => self.pair(bodies, [a, b]),
-            (true, false) => self.duration(bodies.meta[a].clock()),
-            (false, true) => self.duration(bodies.meta[b].clock()),
-            (false, false) => None,
-        }
-    }
 }
 
 /// An assembly to install: world, parts, the body to reuse, and the body a fresh one's parts came from.
-type Install = (InstanceId, Rc<[InstanceId]>, Option<body::BodyId>, Option<body::BodyId>);
+type Install = (InstanceId, Rc<[InstanceId]>, Option<body::BodyId>);
 
 pub(crate) struct Physics {
     names: Names,
@@ -189,21 +177,9 @@ pub(crate) struct Physics {
     /// Where the parts a script placed since the last frame were before it (none but on a frame of motion edits).
     placed: Vec<broad::Bounds>,
     reframed: Vec<body::BodyId>,
-    rate_writes: Parts,
-    /// Roots of the moving ends of joints connected this frame (`rate::note_connect_hold`).
-    connect_holds: Parts,
-    rate_members: Vec<body::BodyId>,
     prepared: usize,
     driven_bodies: Vec<body::BodyId>,
     awake_parts: usize,
-    /// NextGen bodies that froze last frame and still count in GetNumAwakeParts until this frame starts.
-    awake_lag: Vec<(body::BodyId, InstanceId)>,
-    /// Whether a NextGen body in this world has left GetNumAwakeParts by freezing yet ([`awake_check_tick`]).
-    slept_once: bool,
-    /// Sleepers in their awake lag that a registry write released this frame ([`registry_lag_wake`]); `advance` moves
-    /// them to `registry_wakes_due`, which the next frame's `edits` wakes.
-    registry_lag_wakes: Vec<(body::BodyId, InstanceId)>,
-    registry_wakes_due: Vec<(body::BodyId, InstanceId)>,
     gravity: f32,
     clock: rows::FineClock,
     bodies: Bodies,
@@ -217,26 +193,17 @@ pub(crate) struct Physics {
     contacts: Contacts,
     events: events::Events,
     solver: Solver,
-    nextgen: nextgen::NextGen,
-    nextgen_sleep: nextgen::SleepChecks,
-    /// `Some(true)` forces the Next Generation solver, `Some(false)` the legacy one (`Options::physics_solver`).
-    solver_override: Option<bool>,
-    /// The place's saved `Workspace.NextGenerationPhysicsSolver`: 0 Default, 1 Disabled, 2 Enabled.
-    place_solver: u32,
-    mechanical_links: Option<constraints::MechanicalLinks>,
     fallen: fallen::FallenParts,
     sources: rows::Sources,
     foci: Vec<gravity::Focus>,
     spheres: Vec<(Vec3, f32)>,
     mass_parts: gravity::MassParts,
-    /// Whether a legacy assembly also integrates with the welded mass a script reads as AssemblyMass (`joints::solver_mass`), as a
-    /// NextGen one does. Studio 0.747 measure-humanoid/dead-passive-feet: a jointed rig held up by a VectorForce of
+    /// Whether an assembly integrates with the welded mass a script reads as AssemblyMass (`joints::solver_mass`). Studio 0.747 measure-humanoid/dead-passive-feet: a jointed rig held up by a VectorForce of
     /// Gravity * AssemblyMass keeps a vertical velocity of exactly 0. Kill switch: R_ENGINE_LEGACY_WELDED_MASS=0.
     legacy_welded_mass: bool,
-    cell_trim: cell_trim::CellTrim,
+    /// Whether the place asks for a solver r-engine doesn't have ([`warn_place_solver`])
+    other_solver: bool,
     timings: Option<Vec<StepTiming>>,
-    /// NextGen free flight holds a band promotion for 60 ticks (`R_ENGINE_PHYSICS_BAND_HOLD=0` turns it off).
-    band_hold: bool,
 }
 
 
@@ -250,6 +217,21 @@ struct StepTiming {
     first_fine_tick: usize,
     last_fine_tick: usize,
 }
+
+/// Tells the run's Output that the place asks for a solver r-engine doesn't have (`Workspace.NextGenerationPhysicsSolver`
+/// saved as Enabled). Such a place steps with the standard solver. A loopback run's server says it for its clients.
+pub(crate) fn warn_place_solver(engine: &Engine) {
+    if engine.loopback.borrow().as_ref().is_some_and(|end| matches!(end.side, crate::loopback::Side::Client)) { return; }
+    if let Some(scene) = &mut engine.state.borrow_mut().physics { scene.other_solver = true; }
+    engine.warn(PLACE_SOLVER_WARNING);
+}
+
+/// [`warn_place_solver`] again for a loopback run's server, which mounted its place before its output reached the run's.
+pub(crate) fn warn_linked_place_solver(server: &Engine) {
+    if server.state.borrow().physics.as_ref().is_some_and(|scene| scene.other_solver) { server.warn(PLACE_SOLVER_WARNING); }
+}
+
+pub(crate) const PLACE_SOLVER_WARNING: &str = "Workspace.NextGenerationPhysicsSolver is Enabled in this place. r-engine does not have that solver, so the place runs on the standard one and can move differently than in Roblox.";
 
 pub(super) fn install(engine: &Rc<Engine>) {
     let r = &engine.reflection;
@@ -267,21 +249,17 @@ pub(super) fn install(engine: &Rc<Engine>) {
     engine.state.borrow_mut().physics = Some(Box::new(Physics {
         names: Names { shape, world_root, part, terrain, participation, group, gravity, fixed, fluid: aero_names::Fluid::resolve(r), spring: r.class_id("SpringConstraint"), hinge: r.class_id("HingeConstraint"), torsion: r.class_id("TorsionSpringConstraint"), humanoid: r.class_id("Humanoid"),
             align_position: r.class_id("AlignPosition").zip(r.name_id("Responsiveness")), skateboard: skateboard::Names::resolve(r),
-            linear_velocity: r.class_id("LinearVelocity"),
-            vector_force: r.class_id("VectorForce") }, dirty: true, masks_changed: false, written_groups: 0, exclusions_changed: true,
+            linear_velocity: r.class_id("LinearVelocity") }, dirty: true, masks_changed: false, written_groups: 0, exclusions_changed: true,
         pending: Parts::default(), handed: Parts::default(), candidates: Parts::default(), conveyors: Parts::default(), reanchored: Parts::default(), roots: Parts::default(), retiring: Vec::new(), departing: Vec::new(), reserved: Vec::new(), next: Vec::new(), pieces: body::Pieces::default(), members: Vec::new(),
         flights: humanoid::walk::flight::Flights::new(),
         placed: Vec::new(),
-        hierarchy_scratch: Vec::new(), reframed: Vec::new(), rate_writes: Parts::default(), rate_members: Vec::new(), driven_bodies: Vec::new(), prepared: 0, awake_parts: 0, awake_lag: Vec::new(), slept_once: false, registry_lag_wakes: Vec::new(), registry_wakes_due: Vec::new(), gravity: 196.2, clock,
-        connect_holds: Parts::default(),
+        hierarchy_scratch: Vec::new(), reframed: Vec::new(), driven_bodies: Vec::new(), prepared: 0, awake_parts: 0, gravity: 196.2, clock,
         bodies: Bodies::default(), aero: Vec::new(), broad: Broad::default(), sleep: Sleep::default(), sleep_changed: true,
         islands: Islands::default(), contacts: Contacts::default(), events: events::Events::new(r), solver: Solver::default(),
-        nextgen: nextgen::NextGen::new(), nextgen_sleep: nextgen::SleepChecks::default(), solver_override: engine.options.physics_solver.map(|s| s == crate::PhysicsSolver::NextGeneration), place_solver: 0, mechanical_links: None, sources: rows::Sources::default(), foci: Vec::new(), spheres: Vec::new(),
+        sources: rows::Sources::default(), foci: Vec::new(), spheres: Vec::new(),
         fallen: fallen::FallenParts::new(r),
         mass_parts: Vec::new(), timings: crate::env_track::var_os(crate::env_track::Key::R_ENGINE_PHYSICS_TIMING).filter(|v| v == "1").map(|_| Vec::with_capacity(1024)),
-        legacy_welded_mass: crate::env_track::var_os(crate::env_track::Key::R_ENGINE_LEGACY_WELDED_MASS).is_none_or(|v| v != "0"),
-        band_hold: crate::env_track::var_os(crate::env_track::Key::R_ENGINE_PHYSICS_BAND_HOLD).is_none_or(|v| v != "0"),
-        cell_trim: Default::default(),
+        legacy_welded_mass: crate::env_track::var_os(crate::env_track::Key::R_ENGINE_LEGACY_WELDED_MASS).is_none_or(|v| v != "0"), other_solver: false,
     }));
 
     engine.state.borrow_mut().joints.physics_links = Some(Vec::new());
@@ -354,17 +332,11 @@ pub(super) fn install(engine: &Rc<Engine>) {
         if (key == touch || key == query) && participation.enabled(&state.dom, id) { return; }
         if Some(key) == group_name {
             scene.events.group_changed(id);
-            scene.bodies.meta[body].group_written = true;
         } else {
             scene.events.property_written(id, key == scene.names.shape.cframe || Some(key) == size);
         }
         let resized_asleep = Some(key) == size && scene.sleep.sleeping(body);
-        let m = &scene.bodies.meta[body];
-        let keep_resize_asleep = resized_asleep && scene.next_generation() && !m.reframe
-            && (m.keep_resize_asleep || !scene.bodies.parts[m.parts.clone()].iter().any(|part|
-                scene.pending.seen.get(part.index as usize) == Some(&Some(*part))));
         scene.bodies.meta[body].resized_asleep = resized_asleep;
-        scene.bodies.meta[body].keep_resize_asleep = keep_resize_asleep;
         if key == scene.names.shape.cframe && scene.bodies.meta[body].valid && super::frame::affine_of(state.dom.raw_get(id, key)).is_finite() {
             scene.note_pose(body);
         } else if Some(key) != name || scene.bodies.meta[body].parts.len() > 1 {
@@ -387,13 +359,8 @@ pub(super) fn install(engine: &Rc<Engine>) {
     }
     let velocity: Vec<_> = ["Velocity", "RotVelocity", "AssemblyLinearVelocity", "AssemblyAngularVelocity"].into_iter().filter_map(|s| r.name_id(s)).collect();
     hooks.add_property_hook_for(&velocity, Box::new(|state, id, _| {
-        let stepping = state.gravity.is_stepping();
         if let Some(scene) = &mut state.physics && let Some(body) = scene.bodies.find(id) {
-            // (a script's velocity write after the body's first step: NextGen checks its sensor touches on a substep, events.rs
-            // sample; publication writes these too, with `stepping` set)
-            if !stepping && !scene.bodies.meta[body].first { let root = scene.bodies.meta[body].root; scene.events.scripted.insert(root); }
             scene.bodies.drive_samples.discard(body);
-            scene.note_rate_write(body);
             scene.refresh_motion(body);
         }
     }));
@@ -407,7 +374,6 @@ pub(super) fn install(engine: &Rc<Engine>) {
             scene.events.freed(&state.dom, id);
             scene.fallen.stepped.remove(&id);
             scene.fallen.departed.remove(&id);
-            scene.events.scripted.remove(&id);
             if exclusion == Some(state.dom.at(id).class) { scene.exclusions_changed = true; }
             scene.bodies.endpoints.mark(id);
             scene.bodies.endpoints.mark_root(id);
@@ -440,181 +406,6 @@ pub(super) fn install_count_without_physics(engine: &Rc<Engine>) {
     }
 }
 
-/// The smallest half extent a NextGen Block collides at along each axis: Studio 0.749 collides a Block thinner than 0.05
-/// studs as 0.05 thick, the same floor as its mass ([`gravity`]'s MASS_MIN_SIZE) and as a Box-fidelity MeshPart's
-/// ([`crate::meshes_collision::box_half`]). CONTACT-O zz-probe/thin-plate-dense: a 1-stud cube landing on a 60 Hz step
-/// is caught when it starts within (0.05 - t) / 2 of a plate t thick (t = 0.001: 0.0197 caught, 0.0247 missed; 0.01:
-/// 0.0197 / 0.0247; 0.03: 0.0097 / 0.0147), and falls through otherwise; zz-probe/thin-plate-rest: a cube placed 0.02
-/// above a 0.001 plate rests there (0.0183 above the real top at frame 89, where r-engine let it drop 0.05), and a cube on a
-/// 0.001, 0.01 or 0.03 plate, or a 0.001 plate on a floor, starts in contact at once, as one overlapping does.
-/// `R_ENGINE_NEXTGEN_THIN_FLOOR=0` collides the part's own size.
-const COLLISION_MIN_HALF: f32 = 0.025;
-
-fn thin_floor() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached_os(crate::env_track::Key::R_ENGINE_NEXTGEN_THIN_FLOOR, &ON, |value| value.is_none_or(|v| v != "0"))
-}
-
-/// Studio 0.749 fo-probe/wake-hard and wake-stack, residues 0-3: a striker that wakes a sleeping plate also wakes the box
-/// asleep on it and the box asleep on that box. All three are in the strike frame's first solve. A velocity write on the
-/// plate leaves its load asleep (fo-probe/hold-slide), and a 0.5 stud/s push wakes nothing (fo-probe/wake-gentle), so
-/// only an impact wake reaches the loads. `R_ENGINE_IMPACT_WAKES_LOADS=0` wakes the struck body alone.
-fn impact_wakes_loads() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached_os(crate::env_track::Key::R_ENGINE_IMPACT_WAKES_LOADS, &ON, |v| v.is_none_or(|v| v != "0"))
-}
-
-/// Studio 0.749 scratch/cellwake lane A, residues 0 and 3: an impact wake also wakes, in the same frame, every sleeper
-/// whose 0.3-padded bounds touch an eight-stud contact cell of the struck body, touching it or not. Those cell-mates
-/// wake nothing further: a straddler woken from cell 1 leaves its cell-2 neighbour asleep. A velocity write wakes no
-/// cell-mate. r-engine takes the cells of every body the impact wakes (the struck body's sleep group, riders and loads), as
-/// lane E needs: its plate strike wakes Qhi, which shares a cell with the upper boxes only. The sleepers a struck body
-/// rests on wake with it and bring their own cells (scratch/cellwake2 lane N: T on the plank Pk wakes Z, which shares a
-/// cell with Pk only). That goes one level down: no Studio take has shown the supports' own supports waking.
-/// `R_ENGINE_IMPACT_WAKES_CELLS=0` turns both off.
-fn impact_wakes_cells() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached_os(crate::env_track::Key::R_ENGINE_IMPACT_WAKES_CELLS, &ON, |v| v.is_none_or(|v| v != "0"))
-}
-
-/// A filter change (a NoCollisionConstraint edit, or a collision-group mask write through an open touch) wakes a body
-/// without the aligned release hold only while the body still counts as awake: in the frame after it froze, before
-/// GetNumAwakeParts drops it (`awake_lag`). Woken after that, it takes the hold like any other release. Studio 0.749
-/// events/filter-sleep-frame (ten balls resting inside walls, released on frames 25 to 48, residues 1 and 2): balls
-/// released while the count still holds them push out once a frame, the rest four (residue 1) or two (residue 2);
-/// events/filter-group-sleeper: long-asleep balls take the hold whatever the filter edit; events/filter-switch-causes,
-/// TogetherStill: a mask write and a constraint disable in the same slice, in the ball's lag frame, push it out once a
-/// frame at all four residues. `R_ENGINE_FILTER_WAKE_LAG=0` restores the exemption for every constraint-edit wake and none for
-/// a mask write's.
-fn filter_wake_in_lag() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_FILTER_WAKE_LAG, &ON, |value| value != Some("0"))
-}
-
-/// Marks the bodies a filter change woke (`awake[from..]`) as filter wakes: with [`filter_wake_in_lag`], those still
-/// counted awake; without it, every one a constraint edit woke (`edit`) and none a mask write woke.
-fn mark_filter_wakes(bodies: &mut body::Bodies, from: usize, edit: bool) {
-    let lag = filter_wake_in_lag();
-    if !lag && !edit { return; }
-    for index in from..bodies.awake.len() {
-        let id = bodies.awake[index];
-        let m = &mut bodies.meta[id];
-        if !lag || m.published_awake != 0 { m.filter_wake = true; }
-    }
-}
-
-/// A collision-group change wakes a body as a filter change ([`mark_filter_wakes`]): a write to its own part's
-/// CollisionGroup (the part is indexed again, so the wake comes in the retiring pass) and a registry write that changes its
-/// group bits or names its group (`update_masks`, which runs first when both come in one frame). Studio 0.749
-/// events/filter-sleep-property (balls let into their walls by their own group, released by writing CollisionGroup =
-/// "Default" on frames 25 to 48, residues 1 and 2): the release in the frame after the ball froze pushes out once a frame,
-/// later ones take the release hold, as in events/filter-sleep-frame. `R_ENGINE_GROUP_FILTER_WAKE=0` gives both the hold.
-/// `update_masks` marks a wake only when the part's own CollisionGroup was also written in that frame
-/// ([`registry_wake_hold`]), so a property write behaves the same with or without a registry write beside it. Not
-/// measured: a registry write alone releasing a sleeper in its lag frame (events/filter-sleep-registry still diverges
-/// at frame 31 with or without this switch).
-fn group_filter_wake() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_GROUP_FILTER_WAKE, &ON, |value| value != Some("0"))
-}
-
-/// A registry write alone (no write to the part's own CollisionGroup in that frame) is not a filter wake, so a
-/// sleeper released that way in its lag frame takes the release hold like the later releases. Studio 0.749
-/// events/filter-sleep-registry (the filter-sleep-property balls released by `CollisionGroupSetCollidable` on their
-/// group and the wall's, frames 25 to 48, residues 1 and 2): the hold lowers its frame-31 peak from 0.199 to 0.082 stud,
-/// and [`registry_lag_wake`] moves that release to the next frame. `R_ENGINE_REGISTRY_WAKE_HOLD=0` marks it as a filter wake.
-fn registry_wake_hold() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_REGISTRY_WAKE_HOLD, &ON, |value| value != Some("0"))
-}
-
-/// A registry write alone (no write to the part's own CollisionGroup in that frame) doesn't wake a NextGen sleeper in its
-/// awake lag (the frame after it froze, while GetNumAwakeParts still counts it): the ball stays still that frame and the
-/// next frame releases it with the aligned hold, step for step as a release written in that next frame. Studio 0.749
-/// events/filter-sleep-registry: the ball released in its lag frame (At31 at residue 1, At32 at residue 2) doesn't move
-/// in that frame and then matches the ball released one frame later (At32, At33) on every frame, and GetNumAwakeParts
-/// leaves it out the frame after the write (4 at residue 1 on frame 32, 5 at residue 2 on frame 33). A write to the
-/// part's own CollisionGroup in the lag frame still pushes out once a frame (events/filter-sleep-property).
-/// `R_ENGINE_REGISTRY_LAG_WAKE=0` wakes it in the frame of the write.
-fn registry_lag_wake() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_REGISTRY_LAG_WAKE, &ON, |value| value != Some("0"))
-}
-
-/// Whether a registry write (`written`, the groups it named) leaves the wake of sleeper `id` to the next frame
-/// ([`registry_lag_wake`]).
-fn defers_registry_wake(sleep: &Sleep, b: &Bodies, id: body::BodyId, written: u32, next_generation: bool) -> bool {
-    next_generation && written != 0 && sleep.sleeping(id) && b.meta[id].published_awake != 0 && !b.meta[id].group_written
-        && registry_lag_wake()
-}
-
-/// Whether a body that freezes in contact leaves GetNumAwakeParts on its freeze frame instead of a frame later
-/// (`awake_lag`). Studio 0.749 measure-contact/sleep-birth-grid (resting cubes born on frames 0, 5, ... 25, residues 0
-/// to 3) and measure-contact/sleep-{writes,gravity,speeds}: every cube's last position change is r-engine's freeze frame,
-/// and the count drops on that frame at creation residues 0 and 3 and one frame later at 1 and 2. At residue 2 the
-/// frame-0 cube drops late but cubes born on later frames drop on their freeze frame: this rule decides the world's
-/// first freeze, [`awake_check_tick`] the later ones. A body without contact keeps the lag at every residue
-/// (events/awake-visual-members, events/filter-switch-causes TogetherStill).
-/// `R_ENGINE_AWAKE_LAG_RESIDUE=0` keeps it at every residue.
-fn awake_drop_on_freeze(origin: u8) -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    matches!(origin & 3, 0 | 3)
-        && crate::env_track::cached(crate::env_track::Key::R_ENGINE_AWAKE_LAG_RESIDUE, &ON, |value| value != Some("0"))
-}
-
-/// After the world's first freeze, a NextGen body that freezes in contact leaves GetNumAwakeParts on the frame after the
-/// one that held its sleep check's tick: on its freeze frame when the check's deadline passed during the previous
-/// frame's step (`SleepChecks::froze_late`), a frame later when the check fell on this frame's step.
-/// Studio 0.749 measure-contact/sleep-birth-grid: the cubes born on frames 5 to 25 leave the count on their freeze frame
-/// at every residue but 1 (residue 2 too, check 3 ticks before the step); measure-contact/sleep-writes: the cube frozen
-/// again after each write (f190, f270, ...) at residue 2 as well; events/sleep-entry-release: balls 14 to 29 on their
-/// freeze frame at residues 0, 2 and 3 and a frame later at 1. The world's first freeze keeps [`awake_drop_on_freeze`]:
-/// a fitted proxy, not a mechanism, resting on the frame-0 cubes (late at residue 2) and sleep-entry-release's first
-/// ball (f43), which still leaves a frame later than r-engine at residues 0 and 3 (one awake note off at f44). No tick grid
-/// separates that ball from ball 14. Lead: the awake counter's own update clock may start at the world's first freeze.
-/// `R_ENGINE_AWAKE_CHECK_TICK=0` keeps the residue rule for every freeze.
-fn awake_check_tick() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_AWAKE_CHECK_TICK, &ON, |value| value != Some("0"))
-}
-
-/// [`broad::Broad::remember_moved_load`]: a sleeping load moved by a pose write takes one step on its old support contact,
-/// and a sleeping support under it keeps sleeping. NextGen only. `R_ENGINE_MOVED_LOAD=0` drops the old contact and wakes the
-/// support.
-fn moved_load_rule() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached_os(crate::env_track::Key::R_ENGINE_MOVED_LOAD, &ON, |v| v.is_none_or(|v| v != "0"))
-}
-
-/// Studio 0.749 wake-triggers/struck-sleeper-sink, 48 lanes over residues 0-3: a sleeper an awake body strikes from
-/// above while already overlapping it loses its pairs with anchored bodies for every step of that frame (they are left
-/// out of the frame's gather), and sinks into the floor (r0 A0.3 and A0.5: without it r-engine leaves the support 0.18-0.22
-/// stud high). These lanes don't separate the whole frame from a single substep. A support already awake (a cell-mate
-/// woken a step earlier) keeps its floor, and so does one struck sideways while overlapping (Studio EBallKeptStruck,
-/// 0.015 deep at 7 stud/s, r1 and r3). The wake itself stays a predicted hit: Studio wakes a sleeper the step before
-/// contact (A lanes, 0.068 stud short at 9 stud/s), so the sink applies only to sleepers still asleep once overlapped.
-/// Gates, logged on the 48 lanes and 8 board scenes: every overlapping strike in the lanes comes straight down (cos 1.0
-/// to gravity, 9.8-18.8 stud/s). On the board, strikes from above are at cos >= 0.993 and side strikes (pool-break,
-/// settled-tower-side-impulse, spiral-two-fronts, settling-shelves) at cos <= 0.044, so any angle cutoff in 0.05-0.99
-/// keeps every row; 0.5 is unmeasured inside that range. The closing cutoff is the wake's 1 stud/s: the lanes allow
-/// 0-9.8, and stacking/heavy-on-light bounds it from above (a strike at 1.015 stud/s sinks there). Not separated by
-/// these lanes: a struck sleeper that is also a moved load may get its anchored support back through the retained
-/// contacts (`Broad::include_retained` runs after the drop). NextGen only. `R_ENGINE_STRUCK_SINK=0` keeps every contact
-/// of a struck sleeper.
-pub(super) fn struck_sink() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached_os(crate::env_track::Key::R_ENGINE_STRUCK_SINK, &ON, |v| v.is_none_or(|v| v != "0"))
-}
-
-/// A sleeper keeps its velocity reading, so a striker closes on it at their relative speed, spin at the contact point
-/// included. Studio 0.749 scratch/tower30-all, residues 1 and 2: layers reporting up to 2.39 stud/s settle onto sleeping
-/// layers reporting 0.20-0.32 stud/s less and don't wake them, while a 1.5 stud/s strike on a still sleeper does
-/// (scratch/cellwake). NextGen only. `R_ENGINE_IMPACT_RELATIVE=0` closes at the striker's own speed.
-fn impact_relative() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached_os(crate::env_track::Key::R_ENGINE_IMPACT_RELATIVE, &ON, |v| v.is_none_or(|v| v != "0"))
-}
-
 /// Anchored MeshParts enter physics as one conservative placeholder box collider and lazily
 /// decode/expand into their exact convex hulls on first broadphase overlap before narrowphase.
 /// `R_ENGINE_PHYSICS_LAZY_MESH_COLLIDERS=0` eagerly builds all anchored convex hulls at assembly.
@@ -623,15 +414,12 @@ fn lazy_mesh_colliders_enabled() -> bool {
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_PHYSICS_LAZY_MESH_COLLIDERS, &ON, |value| value != Some("0"))
 }
 
-/// Emit each convex piece with its pose relative to the part and its own local bounds centre and half extents, with the
-/// Next Generation solver's mesh and union surfaces when `next_generation`. With `floor`, a Block collides at least
-/// [`COLLISION_MIN_HALF`] along each axis.
-fn solver_colliders(state: &State, part: &query::Solid, next_generation: bool, floor: bool, mut emit: impl FnMut(Shape, Pose, Vec3, Vec3)) {
-    if crate::meshes_collision::colliders(state, part.part, part.half_extents() * 2.0, next_generation, &mut emit) {
+/// Emit each convex piece with its pose relative to the part and its own local bounds centre and half extents.
+fn solver_colliders(state: &State, part: &query::Solid, mut emit: impl FnMut(Shape, Pose, Vec3, Vec3)) {
+    if crate::meshes_collision::colliders(state, part.part, part.half_extents() * 2.0, &mut emit) {
         return;
     }
-    let mut half = crate::meshes_collision::box_half(state, part.part, part.half_extents());
-    if floor && matches!(part.shape, query::Shape::Box(_)) { half = half.max(Vec3::splat(COLLISION_MIN_HALF)); }
+    let half = crate::meshes_collision::box_half(state, part.part, part.half_extents());
     let shape = match part.shape {
         query::Shape::Ball(r) => Shape::Ball { r },
         query::Shape::Box(_) | query::Shape::Truss(_) => Shape::Box { half },
@@ -659,47 +447,13 @@ fn rim(shape: &query::Shape, half: Vec3) -> f32 {
     }
 }
 
-/// One Newton–Schulz step in double, `1.5·R − 0.5·R·(RᵀR)` on rows, each sum in index order.
-pub(crate) fn newton_schulz64(r: [[f64; 3]; 3]) -> [[f64; 3]; 3] {
-    let gram: [[f64; 3]; 3] = std::array::from_fn(|i| std::array::from_fn(|j| r[0][i] * r[0][j] + r[1][i] * r[1][j] + r[2][i] * r[2][j]));
-    std::array::from_fn(|i| std::array::from_fn(|j| 1.5 * r[i][j] - 0.5 * (r[i][0] * gram[0][j] + r[i][1] * gram[1][j] + r[i][2] * gram[2][j])))
-}
-
-/// Studio 0.749's NextGen pose step ([`body::frame_step`]) of a stored float32 frame turning at `spin` for `dt`, by the raw
-/// ω·dt (float32 ω times float32 dt, kept in float64): a free single part's frame steps by the solver bodies' law.
-pub(crate) fn raw_frame_step(stored: Mat3, spin: Vec3, dt: f32) -> Mat3 {
-    body::frame_step(stored, body::FrameTurn::Raw(spin.to_array().map(|c| f64::from(c) * f64::from(dt))))
-}
-
-/// [`newton_schulz64`] of a double matrix (rows), rounded to float32 once at the end. An anisotropic part's free turn
-/// (gravity.rs, `Trapezoid`) stores its float64 rotation through it.
-pub(crate) fn orthonormal_step64(r: [[f64; 3]; 3]) -> Mat3 {
-    let n = newton_schulz64(r);
-    let column = |j: usize| Vec3::new(n[0][j] as f32, n[1][j] as f32, n[2][j] as f32);
-    Mat3::from_cols(column(0), column(1), column(2))
-}
-
 fn motion_input(input: Input) -> Input {
     let finite = |v: Vec3| if v.is_finite() { v } else { Vec3::select(v.is_finite_mask(), v, Vec3::ZERO) };
     Input { linear: finite(input.linear), spin: finite(input.spin), push: finite(input.push),
         twist: finite(input.twist), blast_twist: finite(input.blast_twist), ..input }
 }
 
-/// Mirror the place's saved `Workspace.NextGenerationPhysicsSolver` (RolloutState: 0 Default, 1 Disabled, 2 Enabled).
-pub(crate) fn set_place_solver(state: &mut State, value: u32) {
-    let Some(scene) = &mut state.physics else { return };
-    let before = scene.next_generation();
-    scene.place_solver = value;
-    if before != scene.next_generation() && let Some(links) = scene.mechanical_links.clone() { links.solver_changed(state); }
-}
-
 impl Physics {
-    /// Whether this world steps with the Next Generation solver: the host's override, else the place's setting, with
-    /// `Default` resolved through `nextgen::DEFAULT_IS_NEXTGEN`.
-    pub(super) fn next_generation(&self) -> bool {
-        self.solver_override.unwrap_or(match self.place_solver { 2 => true, 1 => false, _ => nextgen::DEFAULT_IS_NEXTGEN })
-    }
-
     fn withdraw_published(&mut self, body: body::BodyId) {
         self.bodies.meta[body].publish_awake(&mut self.awake_parts, 0);
     }
@@ -711,7 +465,7 @@ impl Physics {
             "birthTicks": if fixed { Some(4) } else { self.clock.measured_birth },
             "source": if fixed { "fixed" } else if self.clock.measured_birth.is_some() { "override" } else { "default" },
             "phaseVersion": 2, "worldPhase": self.clock.origin, "phaseSource": phase_source,
-            "solver": if self.next_generation() { "nextgen" } else { "legacy" },
+            "solver": "legacy",
             "firstFrameFineTicks": self.clock.first_slots })
     }
 
@@ -734,20 +488,15 @@ impl Physics {
         self.events.mask_written(&self.bodies, affects, &mut self.broad.wake);
         for &id in &self.broad.wake {
             if !self.sleep.sleeping(id) { continue; }
-            let from = self.bodies.awake.len();
             self.sleep_changed |= self.sleep.wake(&mut self.bodies, id, &mut self.events);
-            mark_filter_wakes(&mut self.bodies, from, false);
         }
     }
 
     pub(crate) fn geometry_changed(&mut self) { self.masks_changed = true; }
 
     fn note_pose(&mut self, id: body::BodyId) {
-        self.note_rate_write(id);
         if !self.bodies.meta[id].reframe {
-            let moved_asleep = self.next_generation() && self.bodies.inv_mass[id] > 0.0 && self.sleep.sleeping(id);
             self.bodies.meta[id].reframe = true;
-            self.bodies.meta[id].moved_asleep = moved_asleep;
             self.reframed.push(id);
         }
     }
@@ -791,8 +540,7 @@ impl Physics {
     fn assemble(&mut self, engine: &Engine, state: &mut State, setup: &gravity::Setup,
         world: InstanceId, parts: &[InstanceId], reuse: Option<body::BodyId>) -> body::BodyId {
         let root = parts[0];
-        let next_generation = self.next_generation();
-        let welded_mass = next_generation || self.legacy_welded_mass;
+        let welded_mass = self.legacy_welded_mass;
         let flags = self.names.participation;
         let anchored = state.dom.boolean(root, flags.anchored) == Some(true);
         self.members.clear();
@@ -802,10 +550,10 @@ impl Physics {
         let parts = &self.members[..];
         let p = &mut self.pieces;
         p.clear();
-        p.masses.extend(parts.iter().enumerate().map(|(i, &part)| gravity::solver_mass(state, setup, i, part, next_generation)));
+        p.masses.extend(parts.iter().enumerate().map(|(i, &part)| gravity::local_mass(state, setup, i, part)));
         let mut mass = if carries_visuals {
             // A joint-carried visual can still contribute to its carrier's mass and inertia.
-            gravity::body_with_scratch(state, setup, assembly, &mut self.mass_parts, |i, part| gravity::solver_mass(state, setup, i, part, next_generation))
+            gravity::body_with_scratch(state, setup, assembly, &mut self.mass_parts, |i, part| gravity::local_mass(state, setup, i, part))
         } else {
             gravity::body_with_scratch(state, setup, parts, &mut self.mass_parts, |i, _| p.masses[i])
         };
@@ -833,7 +581,7 @@ impl Physics {
                 let frame_pos = Vec3::from(solid.frame.translation) - mass.centre;
                 let frame_rot = Mat3::from(solid.frame.matrix3);
                 if !(frame_pos.is_finite() && frame_rot.is_finite() && solid.half_extents().is_finite()) { continue; }
-                if crate::meshes_collision::deferred_bounds(state, member, solid.half_extents() * 2.0, next_generation).is_some() {
+                if crate::meshes_collision::deferred_bounds(state, member, solid.half_extents() * 2.0).is_some() {
                     any_deferred_candidate = true;
                 } else {
                     defer_meshes = false;
@@ -846,12 +594,7 @@ impl Physics {
         for (index, &member) in parts.iter().enumerate() {
             let solid = query::solid_with(state, &engine.reflection, &names.shape, member);
             if assembly.len() == 1 {
-                // Studio 0.749 zz-probe/spin-band-classes: FlagStand, Seat and SkateboardPlatform fly a plain Part's
-                // cuboid band (10 of 10 lanes). A MeshPart or union only collides as its bounding box here, so it has none.
-                // A SkateboardPlatform changes rate at a Part's speed cuts (measure-movers/skateboard-air: on both band
-                // changes the 2x1x4 boards gain the 2 + 1 carried ticks of their 1.5 g, the first at f10).
-                let block_part = engine.reflection.is_a(state.dom.at(member).class, "Part");
-                flight_shape = FlightShape::from_part(solid.shape, Mat3::from(solid.frame.matrix3), block_part);
+                flight_shape = FlightShape::from_part(solid.shape);
             }
             let edge = 2.0 * solid.half_extents().min_element();
             if edge > 0.0 { min_edge = min_edge.min(edge); }
@@ -885,7 +628,7 @@ impl Physics {
                 let material = Material::from_properties(gravity::physical_properties(state, setup, member));
                 let entered = if can_touch { super::broadphase::entered_at(state, member) } else { 0 };
                 if defer_meshes
-                    && let Some((centre, half)) = crate::meshes_collision::deferred_bounds(state, member, solid.half_extents() * 2.0, next_generation)
+                    && let Some((centre, half)) = crate::meshes_collision::deferred_bounds(state, member, solid.half_extents() * 2.0)
                 {
                     radius = radius.max((frame.pos + frame.rot * centre).length() + half.length());
                     let pose = Pose { pos: mass.centre + frame.pos, rot: frame.rot };
@@ -897,7 +640,7 @@ impl Physics {
                     });
                     has_deferred = true;
                 } else {
-                    solver_colliders(state, &solid, next_generation, next_generation && thin_floor(), |shape, local, centre, half| {
+                    solver_colliders(state, &solid, |shape, local, centre, half| {
                         let at = frame.compose(local);
                         let extent = if let Shape::Ball { r } = &shape { *r } else { half.length() };
                         radius = radius.max((at.pos + at.rot * centre).length() + extent);
@@ -920,16 +663,14 @@ impl Physics {
             b.deferred_count += 1;
         }
         b.meta[id].board = board;
-        b.meta[id].rank = body::Rank::of(state, &engine.reflection, root, parts.len(), &mass);
         b.visual_count(id, assembly.len() - parts.len());
         if !anchored && mass.mass.is_nan() { self.fallen.invalid_mass.add(root); }
-        let readmitted = self.next_generation() && self.fallen.departed.contains(&self.bodies.meta[id].root);
         // A body that changes hands was in the world all along: the side that takes it over steps it on the ordinary
         // grid from its first frame, with no newborn's fine start (Studio 0.749 ownership-handoff-auto at world phase 1:
         // the client's first owned frame is one frame of travel, the server's next frame holds that pose).
         let handed = reuse.is_some() && assembly.iter().any(|&part| self.handed.contains(part));
         let b = &mut self.bodies;
-        if !anchored && b.meta[id].first && b.meta[id].rate_change.is_none() && !readmitted && !handed {
+        if !anchored && b.meta[id].first && b.meta[id].rate_change.is_none() && !handed {
             let start = self.clock.frame_first;
             let prefix = rows::FineClock::birth_prefix(state.sched.game_time, start);
             b.meta[id].rate_change = Some(rows::RateChange { tick: start + prefix, before: 1 });
@@ -960,8 +701,6 @@ impl Physics {
         }
         to_expand.sort_unstable();
         to_expand.dedup();
-        let next_generation = self.next_generation();
-        let floor = next_generation && thin_floor();
         let mut expanded = false;
         for &id in to_expand.iter() {
             if !self.bodies.live(id) || !self.bodies.meta[id].has_deferred {
@@ -988,7 +727,7 @@ impl Physics {
                     let solid = query::solid_with(state, reflection, &self.names.shape, member);
                     let frame = self.bodies.part_pose[part_idx];
                     if frame.pos.is_finite() && frame.rot.is_finite() && solid.half_extents().is_finite() {
-                        solver_colliders(state, &solid, next_generation, floor, |shape, local, centre, half| {
+                        solver_colliders(state, &solid, |shape, local, centre, half| {
                             let at = frame.compose(local);
                             let extent = if let Shape::Ball { r } = &shape { *r } else { half.length() };
                             radius = radius.max((at.pos + at.rot * centre).length() + extent);
@@ -1062,10 +801,6 @@ impl Physics {
         let workspace = engine.world().workspace;
         let flags = self.names.participation;
         joints::ready(state, r);
-        if !state.joints.rewelded.is_empty() {
-            let parts = std::mem::take(&mut state.joints.rewelded);
-            self.events.rewelded(&self.bodies, &parts);
-        }
         if let Some(mut ends) = state.joints.physics_links.take() {
             self.events.rigid_links_changed(state, r, &self.bodies, &ends);
             for id in ends.drain(..) {
@@ -1123,8 +858,6 @@ impl Physics {
             || !self.pending.items.is_empty() || !self.reframed.is_empty() || !self.fallen.invalid_mass.items.is_empty()
             || !self.bodies.awake.is_empty() || !self.bodies.changes.is_empty() || self.sources.pending()
             || !self.bodies.endpoints.pending.is_empty() || !self.bodies.endpoints.changed.is_empty() || self.broad.pivots.has_changes()
-            || !self.registry_lag_wakes.is_empty() || !self.registry_wakes_due.is_empty()
-            || self.next_generation() && self.mechanical_links.as_ref().is_some_and(constraints::MechanicalLinks::has_winches)
     }
 
     fn edits(&mut self, engine: &Engine, state: &mut State, setup: &gravity::Setup) {
@@ -1149,9 +882,7 @@ impl Physics {
                 if let Some(id) = self.bodies.find(part) {
                     self.contacts.invalidate(self.bodies.meta[id].shapes.clone());
                     if self.bodies.inv_mass[id] > 0.0 {
-                        let from = self.bodies.awake.len();
                         self.sleep_changed |= self.sleep.wake(&mut self.bodies, id, &mut self.events);
-                        mark_filter_wakes(&mut self.bodies, from, true);
                     }
                 }
             });
@@ -1163,12 +894,6 @@ impl Physics {
                 if let Some(id) = self.bodies.find(part) && self.sleep.sleeping(id) {
                     self.sleep_changed |= self.sleep.wake(&mut self.bodies, id, &mut self.events);
                 }
-            }
-        }
-        // A registry release from the last frame's awake lag ([`registry_lag_wake`]) wakes now, as one written this frame.
-        for (id, root) in std::mem::take(&mut self.registry_wakes_due) {
-            if self.bodies.live(id) && self.bodies.meta[id].root == root && self.sleep.sleeping(id) {
-                self.sleep_changed |= self.sleep.wake(&mut self.bodies, id, &mut self.events);
             }
         }
         if self.masks_changed { self.update_masks(engine, state); }
@@ -1196,7 +921,6 @@ impl Physics {
             let flags = self.names.participation;
             let anchored = state.dom.boolean(root, flags.anchored) == Some(true);
             let mut reuse = None;
-            let mut split_from = None;
             let mut has_member = false;
             for &member in next.iter() {
                 let previous = self.bodies.find(member);
@@ -1204,35 +928,18 @@ impl Physics {
                 has_member |= participates;
                 if participates || previous.is_some() { self.pending.add(member); }
                 if let Some(id) = previous && self.bodies.meta[id].root == root { reuse = Some(id); }
-                if let Some(id) = previous { split_from.get_or_insert(id); }
             }
             if has_member {
                 if let Some(id) = reuse {
                     self.reserved[id] = true;
-                    let m = &mut self.bodies.meta[id];
-                    if m.keep_resize_asleep {
-                        let physical = next.iter().copied().filter(|&part| flags.member(&state.dom, part, root, anchored));
-                        m.keep_resize_asleep = !anchored && m.member_count() == next.len()
-                            && physical.eq(self.bodies.parts[m.parts.clone()].iter().copied());
-                    }
                 }
-                self.next.push((world, next, reuse, split_from.filter(|_| reuse.is_none())));
+                self.next.push((world, next, reuse));
             }
         }
         self.broad.wake.clear();
         for i in 0..self.retiring.len() {
             let id = self.retiring[i];
-            // Taken on every retire, the kept-asleep resize below too, so no later retire reads an old write.
-            let group_written = std::mem::take(&mut self.bodies.meta[id].group_written);
             let meta = &self.bodies.meta[id];
-            // Both sizes of the resting box in nextgen-edge kept their pose and velocity
-            // through PH90. Rebuild its shapes without announcing a wake on the size write.
-            if self.reserved[id] && meta.keep_resize_asleep && self.sleep.sleeping(id) {
-                let first = self.broad.wake.len();
-                self.broad.wake_neighbours(&self.bodies, id);
-                self.broad.wake.extract_if(first.., |other| *other == id).for_each(drop);
-                continue;
-            }
             let members = &self.bodies.parts[meta.parts.clone()];
             self.events.woke(members);
             // Studio 0.747 events/removal-phase: the mover's invalid pose was published on
@@ -1245,14 +952,9 @@ impl Physics {
                 let mut to_expand = vec![id];
                 self.expand_deferred_bodies(&engine.reflection, state, &mut to_expand);
             }
-            if self.next_generation() { self.broad.wake_overlapping(&self.bodies, id); }
-            else { self.broad.wake_neighbours(&self.bodies, id); }
-            let from = self.bodies.awake.len();
+            self.broad.wake_neighbours(&self.bodies, id);
             self.sleep_changed |= if self.bodies.meta[id].resized_asleep { self.sleep.recheck(&mut self.bodies, id, &mut self.events) }
                 else { self.sleep.wake(&mut self.bodies, id, &mut self.events) };
-            if group_written && group_filter_wake() {
-                mark_filter_wakes(&mut self.bodies, from, false);
-            }
         }
         for &id in &self.broad.wake {
             if self.sleep.sleeping(id) { self.sleep_changed |= self.sleep.wake(&mut self.bodies, id, &mut self.events); }
@@ -1271,22 +973,8 @@ impl Physics {
         }
         self.reframed.retain(|&id| self.bodies.meta[id].valid);
         let mut next = std::mem::take(&mut self.next);
-        let mut resized_sleeper = false;
-        for (world, parts, reuse, split_from) in next.drain(..) {
-            let retained = reuse.filter(|&id| self.bodies.meta[id].keep_resize_asleep && self.sleep.sleeping(id))
-                .map(|id| (self.bodies.velocity.linear[id], self.bodies.velocity.spin[id]));
-            let slept = reuse.is_some_and(|id| self.sleep.sleeping(id));
+        for (world, parts, reuse) in next.drain(..) {
             let id = self.assemble(engine, state, setup, world, &parts, reuse);
-            if self.next_generation() && rate::cut_birth_clock() { self.bodies.meta[id].split_from = split_from; }
-            // Studio 0.749 nextgen-edge/shrink-above-support (FUZZ 1830): a sleeper carries no gravity force from its old
-            // mass, so a cube flattened while asleep keeps still instead of taking 40 times its weight on the next step.
-            if slept { self.bodies.meta[id].mass_before = self.bodies.meta[id].mass; }
-            if let Some((linear, spin)) = retained {
-                self.bodies.velocity.linear[id] = linear;
-                self.bodies.velocity.spin[id] = spin;
-                self.sleep.changed.push(id);
-                resized_sleeper = true;
-            }
             self.bodies.endpoints.mark_root(self.bodies.meta[id].root);
             self.bodies.notice(id, if reuse.is_some() { rows::BodyChangeKind::Changed } else { rows::BodyChangeKind::Added });
             if !initial {
@@ -1296,8 +984,7 @@ impl Physics {
                     self.expand_deferred_bodies(&engine.reflection, state, &mut to_expand);
                 }
                 self.broad.wake.clear();
-                if self.next_generation() { self.broad.wake_overlapping(&self.bodies, id); }
-                else { self.broad.wake_neighbours(&self.bodies, id); }
+                self.broad.wake_neighbours(&self.bodies, id);
                 for &other in &self.broad.wake { self.sleep_changed |= self.sleep.wake(&mut self.bodies, other, &mut self.events); }
             }
         }
@@ -1311,10 +998,6 @@ impl Physics {
         self.contacts.finish_edits();
         self.sleep.reserve(self.bodies.meta.len());
         self.broad.reserve(self.bodies.shapes.len());
-        if resized_sleeper {
-            self.bodies.compact_awake(&self.sleep);
-            self.broad.sleeping_changed(&self.bodies, &mut self.sleep);
-        }
         if initial { self.broad.topology(&self.bodies); }
         self.dirty = false;
     }
@@ -1323,7 +1006,6 @@ impl Physics {
         self.masks_changed = false;
         let written = std::mem::take(&mut self.written_groups);
         let masks = crate::services::physics::contact_masks(engine, state, engine.world().workspace);
-        let next_generation = self.next_generation();
         let b = &mut self.bodies;
         self.broad.wake.clear();
         for id in 0..b.meta.len() {
@@ -1344,30 +1026,12 @@ impl Physics {
             let named = asleep && written != 0 && b.parts[b.meta[id].parts.clone()].iter().any(|&part| {
                 state.dom.get(part).is_some() && collision_filter(state, part, self.names.group, &masks).0 & written != 0
             });
-            // [`registry_lag_wake`]: measured on this path, a lag-frame sleeper whose own mask the registry write changed
-            // (filter-sleep-registry's ball). Assumed by symmetry: the `named` case here (an identical write naming the
-            // sleeper's group) and the neighbour wake below (a sleeper whose own mask is unchanged, next to a body whose
-            // mask changed); no capture isolates them. Unmeasured edges: a write reverted in the next frame doesn't cancel
-            // the deferred wake (the sleeper wakes as a plain release, with nothing left to push it out); a registry write
-            // and a write to the part's own CollisionGroup in the same lag frame take the property path (`group_written`,
-            // woken that frame); a sleeper past its lag frame wakes in the write's frame with the hold, as before (measured:
-            // filter-sleep-registry's later lanes).
             if (asleep || written == 0) && (changed || named) {
-                if defers_registry_wake(&self.sleep, b, id, written, next_generation) {
-                    if !self.registry_lag_wakes.iter().any(|&(other, _)| other == id) { self.registry_lag_wakes.push((id, b.meta[id].root)); }
-                    continue;
-                }
-                let from = b.awake.len();
                 self.sleep_changed |= self.sleep.wake(b, id, &mut self.events);
-                if group_filter_wake() && (b.meta[id].group_written || !registry_wake_hold()) {
-                    mark_filter_wakes(b, from, false);
-                }
             }
         }
         for &id in &self.broad.wake {
-            if defers_registry_wake(&self.sleep, b, id, written, next_generation) {
-                if !self.registry_lag_wakes.iter().any(|&(other, _)| other == id) { self.registry_lag_wakes.push((id, b.meta[id].root)); }
-            } else if written == 0 || self.sleep.sleeping(id) { self.sleep_changed |= self.sleep.wake(b, id, &mut self.events); }
+            if written == 0 || self.sleep.sleeping(id) { self.sleep_changed |= self.sleep.wake(b, id, &mut self.events); }
         }
         self.contacts.finish_edits();
     }
@@ -1379,47 +1043,27 @@ impl Physics {
             self.sleep_changed = false;
         }
         self.broad.wake.clear();
-        let next_generation = self.next_generation();
-        let welded_mass = next_generation || self.legacy_welded_mass;
-        let moved_load = next_generation && moved_load_rule();
+        let welded_mass = self.legacy_welded_mass;
         if self.bodies.deferred_count != 0 {
             let mut to_expand = Vec::new();
             for &id in &self.reframed {
                 if self.bodies.meta[id].has_deferred && self.broad.has_resting_overlap(&self.bodies, id) {
                     to_expand.push(id);
-                } else if moved_load && self.bodies.meta[id].moved_asleep && self.bodies.inv_mass[id] > 0.0 {
-                    self.broad.deferred_overlapping_fixed(&self.bodies, self.bodies.meta[id].shapes.clone(), &mut to_expand);
                 }
             }
             self.expand_deferred_bodies(&engine.reflection, state, &mut to_expand);
         }
         let b = &mut self.bodies;
-        let mut held = Vec::new();
         for &id in &self.reframed {
             b.endpoints.mark_root(b.meta[id].root);
-            held.clear();
-            if next_generation && b.inv_mass[id] == 0.0 && self.broad.has_resting_shapes() {
-                self.broad.remember_support(b, id, Vec3::NEG_Y * self.gravity, &mut self.contacts);
-            } else {
-                if !self.contacts.retained.is_empty() {
-                    let shapes = b.meta[id].shapes.clone();
-                    self.contacts.retained.retain(|r| !shapes.contains(&r.pair.0) && !shapes.contains(&r.pair.1));
-                }
-                if moved_load && b.meta[id].moved_asleep && b.inv_mass[id] > 0.0 {
-                    self.broad.remember_moved_load(b, id, Vec3::NEG_Y * self.gravity, &mut self.contacts, &mut held);
-                }
-            }
-            // The sleeping supports a moved load keeps its old contact with stay asleep.
-            let first = self.broad.wake.len();
             self.broad.wake_neighbours(b, id);
-            if !held.is_empty() { self.broad.wake.extract_if(first.., |other| held.contains(other)).for_each(drop); }
             self.sleep_changed |= self.sleep.wake(b, id, &mut self.events);
             let range = b.meta[id].parts.clone();
             let parts = &b.parts[range.clone()];
             let masses = &b.part_mass[range.clone()];
             let mut body = if b.meta[id].visual_parts != 0 && !b.meta[id].anchored {
                 let assembly = joints::assembly_parts(state, &engine.reflection, b.meta[id].root);
-                gravity::body_with_scratch(state, setup, &assembly, &mut self.mass_parts, |i, part| gravity::solver_mass(state, setup, i, part, next_generation))
+                gravity::body_with_scratch(state, setup, &assembly, &mut self.mass_parts, |i, part| gravity::local_mass(state, setup, i, part))
             } else {
                 gravity::body_with_scratch(state, setup, parts, &mut self.mass_parts, |i, _| masses[i])
             };
@@ -1459,85 +1103,35 @@ impl Physics {
             b.meta[id].radius = radius;
             b.place_shapes(id);
             if b.inv_mass[id] == 0.0 { self.broad.fixed_body(b, id); }
-            let first = self.broad.wake.len();
             self.broad.wake_neighbours(b, id);
-            if !held.is_empty() { self.broad.wake.extract_if(first.., |other| held.contains(other)).for_each(drop); }
         }
         for &id in &self.broad.wake { self.sleep_changed |= self.sleep.wake(b, id, &mut self.events); }
-        // Studio 0.749 probe-core-o/sleep-map: a load touching an anchored part CFramed before this frame skips this
-        // frame's sleep check (quasi-games/moving-platform-oneway's rider tips on f32 instead of sleeping on f31).
-        if next_generation && !self.reframed.is_empty() {
-            for (pair, cache) in &self.contacts.current {
-                let (Some(a), Some(c)) = (b.shapes.get(pair.0), b.shapes.get(pair.1)) else { continue };
-                if cache.len == 0 || !b.live(a.body) || !b.live(c.body) { continue; }
-                for (support, load) in [(a.body, c.body), (c.body, a.body)] {
-                    if b.meta[support].reframe && b.inv_mass[support] == 0.0 && b.inv_mass[load] > 0.0 {
-                        self.nextgen_sleep.hold_moved_support(load);
-                    }
-                }
-            }
-        }
         self.contacts.finish_edits();
         self.contacts.discard_reframed(b);
-        self.contacts.held.extend(self.reframed.iter().copied().filter(|&id| b.meta[id].moved_asleep));
-        for &id in &self.reframed { (b.meta[id].reframe, b.meta[id].moved_asleep) = (false, false); }
+        for &id in &self.reframed { b.meta[id].reframe = false; }
         self.reframed.clear();
     }
 
-    fn prepare(&mut self, state: &mut State, setup: &gravity::Setup, frame: Frame<'_>, contact_wake: bool) {
+    fn prepare(&mut self, state: &mut State, setup: &gravity::Setup, frame: Frame<'_>) {
         let Frame { workspace, gravity: g, stream, fixed, schedule, air, .. } = frame;
-        let next_generation = self.next_generation();
         let skateboards = self.names.skateboard;
-        let welded_mass = next_generation || self.legacy_welded_mass;
-        let band_hold = next_generation && self.band_hold;
+        let welded_mass = self.legacy_welded_mass;
         let b = &mut self.bodies;
-        let (trim, trim_gravity) = self.cell_trim.split();
-        let log_cells = next_generation && !fixed && cell_trim::enabled();
         for &id in &b.awake[self.prepared..] {
             let m = &mut b.meta[id];
             m.prepared = true;
             m.near = false;
-            // Read before the reset below: whether last frame tied this body to a rate source (`nextgen_rates`).
-            let sourced = m.rate_link.has_source();
-            if !m.rate_link.has_source() { m.last_source_width = 0; }
-            m.rate_link = rate::RateLink::Free;
-            m.requested_source_width = 4;
-            m.source_change = None;
             m.stride = 1;
             m.driven_rate.ceiling = None;
             m.through = schedule.slice;
-            if m.first { m.born = schedule.first + schedule.slice; }
-            // A band promotion holds only when its frame ended without contact and without a rate source (see the flight
-            // closure below): a part hung on a spring keeps the spring's clock (constraint-props/spring-stop-limits-off).
-            if let Some((tick, width)) = m.band_hold.take() && !m.contact && !sourced {
-                m.rate_change = Some(rows::RateChange::hold(tick, m.rate_change, width));
-            }
             m.contact = false;
             m.constrained = false;
-            m.humanoid = false;
-            m.driven_awake = false;
-            m.mover_before = m.mover_driven;
-            m.mover_driven = false;
-            m.mover_start = false;
             m.support = None;
             let parts = &b.parts[m.parts.clone()];
             m.held = m.world == workspace && !gravity::within_reach(state, setup, parts, m.root, stream, &self.foci, &mut self.spheres);
             if m.held { continue; }
             if let Some(board) = &mut m.board { board.read(state, skateboards, m.root); }
-            let filter_wake = std::mem::take(&mut m.filter_wake);
-            if std::mem::take(&mut m.woke_since_prepare) && next_generation {
-                // Removing a support aligns the release to the edit tick. An
-                // approaching body already has a clock for the contact solve,
-                // and so does a body a filter change wakes in its awake lag
-                // ([`filter_wake_in_lag`]).
-                if !contact_wake && !filter_wake {
-                    let at = schedule.first + schedule.slice;
-                    m.rate_change = rows::RateChange::aligned_hold(at, None);
-                }
-                m.gravity_samples = Default::default();
-            }
             let wrote = m.refresh;
-            let resting = !m.first && b.velocity.linear[id] == Vec3::ZERO && b.velocity.spin[id] == Vec3::ZERO;
             let mut input = if m.refresh {
                 m.refresh = false;
                 motion_input(gravity::take_motion::<true>(state, setup, parts, m.root))
@@ -1549,10 +1143,6 @@ impl Physics {
             m.last_spin = input.spin;
             m.start = b.pos[id];
             m.start_rot = b.rot[id];
-            // A NextGen single part steps its own stored float32 frame in the solve (body.rs `step_stored_frame`).
-            m.stored_frame = (next_generation && body::pose_matrix_on() && !m.anchored && m.visual_parts == 0 && parts.len() == 1)
-                .then(|| gravity::stored_rotation(state, setup, parts[0]));
-            m.stored_start = m.stored_frame;
             let aero_body = air.and(self.aero.get(id).cloned().flatten());
             let mut body = if input.blast_twist != Vec3::ZERO {
                 let assembly;
@@ -1569,11 +1159,7 @@ impl Physics {
                     let masses = &b.part_mass[m.parts.clone()];
                     Some(gravity::body_with_scratch(state, setup, parts, &mut self.mass_parts, |i, _| masses[i]))
                 }
-            } else if next_generation {
-                // A NextGen assembly falls by gravity's force at its summed mass (gravity::flight_steps).
-                Some(b.world_body(id))
             } else { None };
-            let body_rot = b.rot[id];
             let board = b.meta[id].board.map(|board| (board, b.rot_mat[id], b.meta[id].mass));
             let mut flight_board = b.meta[id].board;
             let start_rotation = b.rot_mat[id];
@@ -1586,47 +1172,14 @@ impl Physics {
                 body: surface, air, start_rot: Mat3::from_quat(m.start_rot), start_centre: m.start, mass: body.mass, shield: !m.first });
             let single = if m.visual_parts == 0 && let [(mass, inertia, _)] = &b.part_mass[m.parts.clone()] {
                 let isotropic = input.blast_twist == Vec3::ZERO && *inertia == Mat3::from_diagonal(Vec3::splat(inertia.x_axis.x));
-                // A NextGen anisotropic part turns by the implicit trapezoid from its stored frame (gravity::trapezoid_step);
-                // an isotropic one steps its stored frame (gravity::stored_frame_step).
-                let frame = (next_generation && (!isotropic || gravity::frame_step_on()))
-                    .then(|| (gravity::stored_rotation(state, setup, parts[0]), *inertia));
                 Some(gravity::SinglePartFlight {
                     centre: m.start, mass: *mass, isotropic,
-                    centred: b.part_pose[m.parts.start].pos == Vec3::ZERO, frame,
+                    centred: b.part_pose[m.parts.start].pos == Vec3::ZERO,
                 })
             } else { None };
             let turning = input.spin != Vec3::ZERO || input.twist != Vec3::ZERO || input.blast_twist != Vec3::ZERO;
-            // A NextGen assembly steps its world centre (gravity::FlightRules::centre).
-            let assembly_centre = (next_generation && single.is_none()).then_some(m.start);
-            // One that has not turned since its frame was set steps from its root part (gravity::FlightRules::root): the
-            // root's stored position and its offset from the centre, which the frame kept (set_frame).
-            let assembly_root = assembly_centre.filter(|_| b.rot[id] == Quat::IDENTITY)
-                .and_then(|_| b.parts[m.parts.clone()].iter().position(|&part| part == m.root))
-                .map(|index| (gravity::stored_position(state, setup, m.root), b.part_pose[m.parts.start + index].pos));
             let single_cut = match m.flight_shape {
                 FlightShape::Cube { speed_cut } if single.is_some() => Some(Vec3::splat(speed_cut)),
-                FlightShape::Cuboid { speed_cut } if next_generation && single.is_some() => {
-                    // Across 481 advancing 0.749 s37/s38 intervals, the 4x1x1
-                    // part kept its authored cuts through yaw, roll and compound tilt.
-                    // probe-core-o/ghost-band's spinning 2x1.5x1 parts keep them too.
-                    Some(speed_cut)
-                }
-                // Studio 0.749 drop/ball-scale-face SmallHigh and fuzz 1119: a free ball takes the swept bands of a
-                // cube of its diameter. The 0.2-stud ball goes to 120 Hz at PH8 and 240 Hz at PH22; the 1-stud ball
-                // at (4, -47.5) stud/s on PH30 (overlap 0.484) but not at (4, -45.9) on PH29 (0.50013).
-                FlightShape::Ball if next_generation && single.is_some() => Some(Vec3::splat(linear_speed_cut(m.min_edge))),
-                // The 0.2-stud wedge and cylinder of drop/wedge-scale-face and cylinder-scale-face take the same bands, from
-                // the box as it lies in the world: quasi-games/casing-bounce's 0.5-stud casing stands upright, thrown at
-                // (-12, 17.6) stud/s, and steps 60 Hz on its birth frame (0.53 kept), not 120 as its unturned box gives (0.43).
-                FlightShape::Swept { half, rot } if next_generation && single.is_some() && !turning => {
-                    let world = Mat3::from_quat(body_rot) * rot;
-                    let extent = world.x_axis.abs() * half.x + world.y_axis.abs() * half.y + world.z_axis.abs() * half.z;
-                    Some((2.0 * extent + Vec3::splat(0.6)) * 30.0)
-                }
-                // Studio 0.749 fluid-forces/glider-welded at every residue: a welded assembly thrown at creation keeps the swept
-                // band of its root-frame box through the flight, not only at launch. The glider promotes to 120 Hz on PH11
-                // (keep 0.464; PH10 0.5001) and to 240 Hz on PH35 (0.238).
-                FlightShape::WeldedBoxes { launch_cut } if next_generation && !turning => Some(launch_cut),
                 _ => None,
             };
             let velocity = input.linear + input.push * b.inv_mass[id];
@@ -1636,48 +1189,21 @@ impl Physics {
                     // All 410 measured Fixed airborne intervals fit 240 Hz in Studio 0.747 step-flight.
                     Some(240.0)
                 } else if let Some(cut) = single_cut {
-                    Some(240.0 / turned_box_stride(velocity, if next_generation { input.spin } else { Vec3::ZERO }, cut) as f32)
+                    Some(240.0 / swept_box_stride(velocity, cut) as f32)
                 } else if matches!(flight_shape, FlightShape::WeldedBoxes { .. }) && turning {
                     None
                 } else { flight_shape.rate(velocity, born) };
                 if fixed { 1 } else { rate.map_or(4, |r| (240.0 / r) as usize) }
             };
             let flight_stride = stride_of(velocity);
-            // Studio 0.749 zz-probe/unanchor-write-clock (r0, 2 takes): a contact body's first step keeps the band of the
-            // velocity it published last frame. Written to (60, -40) stud/s on its 60 Hz boundary, a cube resting on the
-            // floor solves the impact at 60 Hz, where the written velocity's band is 120. Its flight prediction keeps
-            // the written band (the Launch15 rule below covers only bodies that were in flight).
-            let published = m.published.take().filter(|&(_, end)| end == schedule.first).map(|(velocity, _)| velocity);
-            m.band_start = published.filter(|_| next_generation);
-            m.band_cut = single_cut.filter(|_| next_generation);
-            m.stride = published.filter(|_| next_generation).map_or(flight_stride, stride_of);
+            m.stride = flight_stride;
             let first = schedule.first + schedule.slice;
-            // A write that starts a single part already at rest in the world (not a creation) restarts its flight,
-            // mid-step on a frame off the 60 Hz grid (gravity::Input::restart).
-            input.restart = (next_generation && wrote && resting && input.spin != Vec3::ZERO && m.visual_parts == 0 && parts.len() == 1)
-                .then(|| gravity::Restart { mid_step: !first.is_multiple_of(4),
-                    inertia: gravity::body_for_blast(state, setup, parts, &mut self.mass_parts).inertia });
             let clock = rows::Clock::new(flight_stride, m.rate_change);
-            if next_generation && !fixed { m.flight_spin.begin(first); } else { m.flight_spin = Default::default(); }
-            let angular_clock = next_generation && (turning || m.flight_spin.active());
             if m.first {
                 m.early_half_step = !fixed && flight_stride == 2 && clock.rate_change.is_some_and(|c| c.tick.saturating_sub(first) > 2);
             }
             let launch = m.early_half_step && clock.rate_change.is_some_and(|c| first < c.tick);
-            // Studio 0.749 touch-write-cuts Launch15 (TRIAGE-O, r0): the frame's first flight step keeps the band of the
-            // velocity published last frame. A script write or impulse since then promotes only after that step.
-            let band_before = m.band_velocity.take()
-                .filter(|&(_, end)| end == schedule.first && m.rate_link == rate::RateLink::Free)
-                .map(|(velocity, _)| velocity);
-            // Studio 0.749 (TRIAGE-O fuzz 1471, 1689, 1701, 1732: a Size or density edit on a falling part): the first step after a
-            // mass change applies the old mass's gravity force over the new mass, dv = (m_old / m_new)·g·dt, and later steps the
-            // new one. A one-step frame takes the whole ratio; 1701's two-step frame (3x mass at v -204) takes (r + 1)/2 of g/60.
-            let mut gravity_scale = if next_generation && m.mass_before != m.mass { m.mass_before / m.mass } else { 1.0 };
-            m.mass_before = m.mass;
-            if next_generation { m.gravity_samples.begin(gravity_scale != 1.0); }
             let sample_gravity = |turn: Quat, linear: Vec3| {
-                let g = if next_generation { m.gravity_samples.predict(g) } else { g };
-                let g = if gravity_scale == 1.0 { g } else { g * std::mem::replace(&mut gravity_scale, 1.0) };
                 match board {
                     Some((board, rotation, mass)) => {
                         let rotation = if turn == Quat::IDENTITY { rotation } else { Mat3::from_quat(turn) * rotation };
@@ -1686,23 +1212,7 @@ impl Physics {
                     None => g,
                 }
             };
-            let clocked = !fixed && (single_cut.is_some() || launch || angular_clock);
-            // A SkateboardPlatform's Steer keeps state from step to step, which a trimmed replay can't rebuild: a board
-            // stays out of the cell test.
-            let log_cells = log_cells && board.is_none();
-            if log_cells {
-                let drift = if clocked { m.flight_drift } else { gravity::FlightDrift::default() };
-                let fluid = aero_body.clone().zip(flight).map(|(surface, f)| (surface, f.air, f.start_rot, f.start_centre, f.mass, f.shield));
-                trim.begin(cell_trim::Replay { input, body, single, drift, aero: fluid,
-                    centre: assembly_centre,
-                    root: assembly_root }, trim_gravity.len());
-            }
-            let mut sample_gravity = sample_gravity;
-            let sample_gravity = |turn: Quat, linear: Vec3| {
-                let g = sample_gravity(turn, linear);
-                if log_cells { trim_gravity.push(g); }
-                g
-            };
+            let clocked = !fixed && (single_cut.is_some() || launch);
             let waits = self.flights.rides(id) && !wrote && !m.first && !clocked && single.is_none() && aero_body.is_none()
                 && board.is_none() && m.visual_parts == 0 && parts.len() > 1;
             let waiting = body.filter(|_| waits).and_then(|body| {
@@ -1716,41 +1226,20 @@ impl Physics {
                 let mut tick = first;
                 let end = schedule.first + schedule.count;
                 let mut previous_end = m.flight_end;
-                let mut previous_width = if next_generation && previous_end != 0 { m.flight_drift.fine_ticks() } else { 0 };
-                let mut started_here = false;
-                let result = gravity::flight_steps::<true>(input, body, (sample_gravity, steer), single, &mut m.flight_drift, gravity::FlightRules { next_generation, aero: flight,
-                    centre: assembly_centre,
-                    root: assembly_root }, |velocity, spin| {
-                    if angular_clock && started_here { m.flight_spin.solved(clock, previous_end - previous_width, previous_width, spin); }
-                    let band = if started_here { velocity } else { band_before.unwrap_or(velocity) };
-                    let stride = single_cut.map_or(clock.stride, |cut| turned_box_stride(band, if next_generation { spin } else { Vec3::ZERO }, cut));
-                    let linear_clock = rows::Clock { stride, ..clock };
-                    let clock = if angular_clock { m.flight_spin.clock(linear_clock) } else { linear_clock };
+                let result = gravity::flight_steps::<true>(input, body, (sample_gravity, steer), single, &mut m.flight_drift, flight, |velocity, _| {
+                    let stride = single_cut.map_or(clock.stride, |cut| swept_box_stride(velocity, cut));
+                    let clock = rows::Clock { stride, ..clock };
                     while tick < end {
                         let at = tick;
                         tick += 1;
                         let width = match clock.flight_start(at, launch) {
                             Some(width) => width,
-                            None if next_generation && at == previous_end && previous_width > 0 && previous_width < clock.stride => previous_width,
                             None => continue,
                         };
-                        // Studio 0.749 measure-movers/skateboard-landing (Part lanes, all four residues): a free part whose
-                        // band narrows below the width it was stepping at keeps the finer width for 60 ticks from that start,
-                        // through a bounce and its apex, then rejoins its grid (solver-probes/bounce e0.5-h20 too: 120 Hz from
-                        // PH25, impact PH27, held to PH34). The hold starts with the next frame, and only if this frame ends
-                        // without contact: a ball whose band narrows in its impact frame steps 60 Hz after the bounce
-                        // (bounce/weights-body-dominant residue 0, PH24). A newborn's birth band does not hold (CORE-O
-                        // zz-probe/unanchor-write-clock), and a spin promotion holds through `FlightSpin`.
-                        if band_hold && !m.first && previous_width > 0 && stride < previous_width && width == stride && m.band_hold.is_none() {
-                            m.band_hold = Some((at, width));
-                        }
                         // Studio 0.749 gravity-off-midflight PH25: the last published
                         // coarse pose stays in place. Only rewind a span begun in this callback.
-                        let overlap = if next_generation && !started_here { 0 } else { previous_end.saturating_sub(at) };
+                        let overlap = previous_end.saturating_sub(at);
                         previous_end = at + width;
-                        previous_width = width;
-                        started_here = true;
-                        if log_cells { trim.step(at, width, overlap, velocity); }
                         return Some((width as f32 / 240.0, overlap as f32 / 240.0));
                     }
                     None
@@ -1761,15 +1250,8 @@ impl Physics {
                 m.flight_end = 0;
                 let intervals = clock.intervals(first, schedule.count - schedule.slice);
                 let mut ticks = intervals.into_iter().flat_map(|(stride, count)| std::iter::repeat_n(stride, count));
-                let mut at = first;
-                gravity::flight_steps::<true>(input, body, (sample_gravity, steer), single, &mut gravity::FlightDrift::default(), gravity::FlightRules { next_generation, aero: flight,
-                    centre: assembly_centre,
-                    root: assembly_root }, |velocity, _| {
-                    let width = ticks.next()?;
-                    if log_cells { trim.step(at, width, 0, velocity); }
-                    at += width;
-                    Some((width as f32 / 240.0, 0.0))
-                })
+                gravity::flight_steps::<true>(input, body, (sample_gravity, steer), single, &mut gravity::FlightDrift::default(), flight,
+                    |_, _| ticks.next().map(|width| (width as f32 / 240.0, 0.0)))
             };
             m.board_flight = flight_board;
             (m.predicted, b.velocity.linear[id], b.velocity.spin[id]) = prediction;
@@ -1780,24 +1262,11 @@ impl Physics {
                     b.drive_samples.record(id, m.root, first, clock, delta);
                 }
             }
-            // A script impulse enters NextGen's unconstrained velocity but not the start of the body's next solve, whose
-            // slip sizes the slide allowance. FRICTION-O t12: on the solve after ApplyImpulse(30·m) on a resting 2-stud box
-            // Roblox logs ½m|v0 − ṽ|² = 3642.77 = 42.7716 + ½·8·30² before its first iterate, and 42.7716 after a
-            // velocity write, which does start the solve. Only the part an impulse moved is replaced: after an angular
-            // impulse alone (t14, residue 1) Roblox's first term is ½I·Δω² + ½m(g·dt)² = 10.44269, so the linear start
-            // stays the solve's usual one.
-            let pushed = input.push != Vec3::ZERO;
-            m.unkicked = (next_generation && (pushed || angular_impulse))
-                .then(|| (pushed.then_some(input.linear), angular_impulse.then_some(input.spin)));
-            m.unkicked_fresh = m.unkicked.is_some();
-            if log_cells { trim.finish(b, id, trim_gravity.len()); }
         }
         self.prepared = b.awake.len();
     }
 
     fn gather(&mut self, state: &mut State, setup: &gravity::Setup, frame: Frame<'_>, updated: bool) {
-        let next_generation = self.next_generation();
-        self.broad.struck.clear();
         loop {
             // A linked awake body wakes its partner. Leave unrelated sleeping mechanisms alone.
             let mut woke = false;
@@ -1807,77 +1276,31 @@ impl Physics {
                 if bodies.meta[a].world != bodies.meta[b].world || bodies.meta[a].held || bodies.meta[b].held { continue; }
                 let active = |id| bodies.inv_mass[id] > 0.0 && !self.sleep.sleeping(id);
                 if !active(a) && !active(b) { continue; }
-                for (id, other) in [(a, b), (b, a)] {
-                    if self.sleep.sleeping(id) && (!next_generation || Sleep::moving_joint_neighbor(&self.bodies, other)) {
+                for id in [a, b] {
+                    if self.sleep.sleeping(id) {
                         woke |= self.sleep.wake(&mut self.bodies, id, &mut self.events);
                     }
                 }
             }
             self.sleep_changed |= woke;
-            self.prepare(state, setup, frame, false);
+            self.prepare(state, setup, frame);
             if woke { continue; }
             if self.sleep_changed {
                 self.broad.sleeping_changed(&self.bodies, &mut self.sleep);
                 self.sleep_changed = false;
             }
-            if next_generation && self.sleep.release_unsupported(&mut self.bodies, &mut self.broad,
-                &self.contacts, frame.gravity, &mut self.events) {
-                self.sleep_changed = true;
-                continue;
-            }
             loop {
                 // A wake can add a moving obstacle on any pass around this loop.
-                if !next_generation { humanoid::walk::mixed::guard(self, state, frame); }
+                humanoid::walk::mixed::guard(self, state, frame);
                 self.broad.find(&self.bodies, frame.dt, solver::MARGIN, updated.then_some(frame.gravity), self.events.touch_groups(state, frame.workspace));
                 if !self.expand_deferred_in_pairs(frame.reflection, state) {
                     break;
                 }
             }
-            if next_generation && !self.broad.wake.is_empty() {
-                self.broad.wake.clear();
-                let relative = impact_relative();
-                for &pair in &self.broad.pairs {
-                    if let Some((id, from_above)) = self.sleep.impacted_assembly(&self.bodies, pair, frame.dt, updated, relative, frame.gravity) {
-                        self.broad.wake.push(id);
-                        if from_above { self.broad.struck.push(id); }
-                    }
-                }
-            }
             if self.broad.wake.is_empty() { break; }
-            let loads = next_generation && impact_wakes_loads();
-            let cells = next_generation && impact_wakes_cells();
-            let woken_from = self.sleep.changed.len();
-            let struck = self.broad.wake.len();
-            let mut index = 0;
-            while index < self.broad.wake.len() {
-                let id = self.broad.wake[index];
-                index += 1;
-                let woke = self.sleep.wake(&mut self.bodies, id, &mut self.events);
-                self.sleep_changed |= woke;
-                if woke && loads { self.broad.resting_loads(&self.bodies, id, frame.gravity); }
-                // Only a struck body's own supports wake; a woken support doesn't wake the ones below it.
-                if woke && cells && index <= struck { self.broad.resting_supports(&self.bodies, id, frame.gravity); }
-            }
-            if cells {
-                // Every body this pass woke, its sleep group and riders included, wakes its cell-mates; they wake no more.
-                self.broad.cell_wake.clear();
-                for index in woken_from..self.sleep.changed.len() { self.broad.cell_mates(&self.bodies, self.sleep.changed[index]); }
-                // `resting` still lists the bodies this pass woke (it follows `sleep.changed` later), so skip those.
-                for index in 0..self.broad.cell_wake.len() {
-                    let id = self.broad.cell_wake[index];
-                    if self.sleep.sleeping(id) { self.sleep_changed |= self.sleep.wake(&mut self.bodies, id, &mut self.events); }
-                }
-            }
-            if self.next_generation() { self.prepare(state, setup, frame, true); }
+            for &id in &self.broad.wake { self.sleep_changed |= self.sleep.wake(&mut self.bodies, id, &mut self.events); }
         }
         let b = &mut self.bodies;
-        if !self.broad.struck.is_empty() {
-            let struck = &self.broad.struck;
-            let dropped = |own: usize, other: usize| struck.contains(&b.shapes[own].body) && b.inv_mass[b.shapes[other].body] == 0.0;
-            self.broad.pairs.retain(|pair| !dropped(pair.0, pair.1) && !dropped(pair.1, pair.0));
-            self.broad.struck.clear();
-        }
-        if next_generation { self.broad.include_retained(b, &self.sleep, &mut self.contacts); }
         self.contacts.pairs(&self.broad.pairs);
         self.sources.world_clock.reset(frame.fixed);
         b.pair_epoch += 1;
@@ -1898,7 +1321,6 @@ impl Physics {
     }
 
     fn row_endpoints(&mut self) -> bool {
-        let next_generation = self.next_generation();
         let b = &mut self.bodies;
         let mut woke = false;
         self.sources.point_starts.clear();
@@ -1910,10 +1332,10 @@ impl Physics {
             if !b.live(a) || !b.live(c) { continue; }
             if b.meta[a].world != b.meta[c].world || b.meta[a].held || b.meta[c].held { continue; }
             if !b.meta[a].prepared && !b.meta[c].prepared { continue; }
-            for (id, other) in [(a, c), (c, a)] {
+            for id in [a, c] {
                 if b.inv_mass[id] == 0.0 { continue; }
                 b.meta[id].near = true;
-                if self.sleep.sleeping(id) && (!next_generation || Sleep::moving_joint_neighbor(b, other)) {
+                if self.sleep.sleeping(id) {
                     woke |= self.sleep.wake(b, id, &mut self.events);
                 }
             }
@@ -1925,76 +1347,6 @@ impl Physics {
     fn mechanism_rates(&mut self, state: &State, frame: Frame<'_>) {
         self.driven_bodies.clear();
         self.islands.begin(self.bodies.meta.len(), &self.bodies.awake);
-        if self.next_generation() {
-            // Studio 0.749 game-moves/dash-linearvelocity (solver trace): while a LinearVelocity drives a standing rig's
-            // root, each frame is 4 solves at 1/240 holding only the mover's 3 linear rows. The Humanoid acts on the
-            // assembly outside the solve. Off with R_ENGINE_HUMANOID_MOVER_ROOT=0.
-            // Measured per mover kind: LinearVelocity has Studio solver traces (dash-linearvelocity f30 and f45,
-            // dash-peraxis-ground f20). AlignPosition has board rows only, no trace (measure-humanoid
-            // reach-dimensions exact, vertical-reach, climbing-slit-probe-held55 and -held49). VectorForce is
-            // assumed: no scene measures one on a rig's root.
-            let mover_root = humanoid::mover_root_enabled();
-            if mover_root {
-                for connection in &self.sources.connections {
-                    let Some(obj) = state.dom.get(connection.owner) else { continue };
-                    let mover = Some(obj.class) == self.names.linear_velocity || Some(obj.class) == self.names.vector_force
-                        || self.names.align_position.is_some_and(|(class, _)| class == obj.class);
-                    if !mover { continue; }
-                    for id in connection.bodies {
-                        if self.bodies.live(id) { self.bodies.meta[id].mover_driven = true; }
-                    }
-                }
-            }
-            // The Humanoid rules of the legacy path below hold here too: in both moving-jump captures the active
-            // controller updated every fine tick, and impulse transfer holds its delta for two fine ticks on an
-            // anchored support. On 60 Hz steps a walking HumanoidRootPart gained a quarter of its drive per frame.
-            for connection in &self.sources.connections {
-                if state.dom.get(connection.owner).is_none_or(|obj| Some(obj.class) != self.names.humanoid) { continue; }
-                let [body, partner] = connection.bodies;
-                // Studio 0.749 characters/ferry-passenger and measure-humanoid/vertical-reach: a driven rig stays awake
-                // riding a sliding ferry and held still in midair, where its assembly's own sleep check would pass.
-                if self.bodies.live(body) { self.bodies.meta[body].humanoid = true; }
-                if !frame.fixed && body != partner && self.bodies.live(partner) && self.bodies.inv_mass[partner] == 0.0 {
-                    self.bodies.drive_samples.anchored_support(body, frame.schedule.first);
-                }
-                // NextGen (L4-HUMANOID, Studio 0.749): a supported rig steps 2-tick pairs, after single ticks up to the next
-                // even tick from its birth (HUMANOID-C's newborn pairing). walking-rate-endpoints r6-turn-1, spawned 0.1 stud
-                // high: r0 f1 is 1+1+2 ticks and r1 f1 1+2+2, both exact through f2 with the pair support law; at 240 Hz the
-                // root sat g·h² high at f1 (cluster V14, 23 rows). standing-onset settles in pairs from f48 once the HipHeight
-                // hold ends. A rig in the air (its connection is to itself) keeps single ticks: upright-response r6-air-pitch
-                // and freefall-contact are exact at 240 Hz and gained a tick of gravity at f0 with pairs. Off with
-                // R_ENGINE_HUMANOID_PAIRS=0.
-                let driven = mover_root && self.bodies.live(body) && self.bodies.meta[body].mover_driven;
-                let paired = body != partner && humanoid::pairs_enabled() && !driven;
-                // Studio 0.749 quasi-games/dash-peraxis-ground (solver trace f20): the creation frame's first solve is
-                // already 1/240, so the pair's width does not promote after one more 1/120 step.
-                if driven && self.bodies.meta[body].last_source_width > 1 { self.bodies.meta[body].last_source_width = 0; }
-                // Its first tick under the new mover integrates from mid-tick: (v before + v after) / 2 over the tick, half
-                // a step of the new velocity behind (root x 35/60 vs 40/60 at 40 stud/s, turn 5/480 rad behind).
-                if driven && !self.bodies.meta[body].mover_before { self.bodies.meta[body].mover_start = true; }
-                // When the mover goes the rig keeps single ticks to the even tick after next, then pairs (dash f45: 36.91,
-                // 33.82, then 2 x 27.64 stud/s, 126.01/240 studs, where two pairs gave 122.92/240).
-                if paired && mover_root && self.bodies.live(body) && self.bodies.meta[body].mover_before {
-                    let tick = (frame.schedule.first + 2) & !1;
-                    let m = &mut self.bodies.meta[body];
-                    if m.rate_change.is_none_or(|c| c.tick < tick) { m.rate_change = Some(rows::RateChange { tick, before: 1 }); }
-                }
-                self.sources.requested_rates.push((connection.bodies, if paired { 2 } else { 1 }));
-                if paired && self.bodies.live(body) {
-                    let first = frame.schedule.first;
-                    let m = &mut self.bodies.meta[body];
-                    if m.first && let Some(c) = &mut m.rate_change && c.before == 1 && c.tick > first {
-                        c.tick = c.tick.min((first + 2) & !1);
-                    }
-                }
-            }
-            for &id in &self.sources.correction_rates.inputs.awake {
-                if self.bodies.live(id) { self.bodies.meta[id].driven_awake = true; }
-            }
-            self.nextgen_rates(frame);
-            self.bodies.drive_samples.select(&self.bodies.meta, frame.schedule.first);
-            return;
-        }
         let b = &self.bodies;
         let islands = &mut self.islands;
         for [a, c] in self.sources.connections.iter().map(|edge| edge.bodies).chain(self.sources.rows.iter().map(|r| r.bodies)) {
@@ -2170,41 +1522,20 @@ impl Physics {
         removed
     }
 
-    fn prepare_winch_wake(&mut self, state: &mut State, setup: &gravity::Setup, frame: Frame<'_>) {
-        self.sources.clear_rows();
-        self.gather(state, setup, frame, true);
-        self.sources.notify(state, &mut self.bodies, &self.broad, frame.schedule);
-        self.sources.connect(state, &self.bodies, &self.broad, frame.schedule);
-        self.mechanism_rates(state, frame);
-        self.sources.world_clock.reset(frame.fixed);
-    }
-
-    fn advance(&mut self, engine: &Engine, state: &mut State, setup: &gravity::Setup, mut schedule: rows::Schedule, edits: SceneEdits) {
+    fn advance(&mut self, engine: &Engine, state: &mut State, setup: &gravity::Setup, schedule: rows::Schedule, edits: SceneEdits) {
         let steady_scene = edits == SceneEdits::None;
         // (the walkers' frame paths read every rig's body as it is now)
         // (a body that fell asleep or woke since the last frame: the broadphase files it below, before any walker reads it)
         let walk_scene = matches!(edits, SceneEdits::None | SceneEdits::Poses) || edits == SceneEdits::Sleep && humanoid::walk::sleep_scene()
             || edits == SceneEdits::Motion && humanoid::walk::placed_scene();
-        let mut dt = schedule.frame_dt;
+        let dt = schedule.frame_dt;
         let workspace = engine.world().workspace;
         if let Some(value) = state.dom.number(workspace, self.names.gravity).map(|g| g as f32).filter(|g| g.is_finite()) { self.gravity = value; }
         let g = Vec3::NEG_Y * self.gravity;
         self.prepared = 0;
-        // Studio 0.749 events/awake-visual-members (6 cases at 4 residues): GetNumAwakeParts drops a NextGen body one
-        // frame after the frame it freezes on.
-        for (id, root) in std::mem::take(&mut self.awake_lag) {
-            if self.bodies.live(id) && self.bodies.meta[id].root == root && self.sleep.sleeping(id) {
-                self.bodies.meta[id].publish_awake(&mut self.awake_parts, 0);
-            }
-        }
-        self.registry_wakes_due.append(&mut self.registry_lag_wakes);
         self.bodies.drive_samples.expire(schedule.first);
         if !self.fallen.invalid_mass.items.is_empty() { self.fallen.retire_invalid_mass(engine, state, setup, &self.bodies); }
         self.broad.sleeping_changed(&self.bodies, &mut self.sleep);
-        self.events.next_generation = self.next_generation();
-        self.events.touch_offset = [0, 3, 2, 3][usize::from(self.clock.origin & 3)];
-        self.events.substep = 0;
-        self.events.glimpsed.clear();
         if !self.events.changed_parts.is_empty() {
             loop {
                 self.broad.changed_touches(&self.bodies, &self.sleep, &self.events.changed_parts, self.events.touch_groups(state, workspace));
@@ -2212,64 +1543,38 @@ impl Physics {
                     break;
                 }
             }
-            let next_generation = self.next_generation();
-            self.events.sample(&self.bodies, &self.broad, state.sched.frame, events::TouchSample::Start, None, next_generation.then_some(&*state));
+            self.events.sample(&self.bodies, &self.broad, state.sched.frame, events::TouchSample::Start, None);
             self.events.changed_parts.clear();
         }
-        let next_generation = self.next_generation();
         let fixed = self.fixed(state, workspace);
-        let winches = self.mechanical_links.as_ref().filter(|w| next_generation && w.has_winches()).cloned();
-        let mut first_winch_paid = false;
         if self.bodies.awake.is_empty() {
-            self.rate_writes.clear();
-            self.connect_holds.clear();
             self.sources.notify(state, &mut self.bodies, &self.broad, schedule);
-            let crossing = winches.as_ref().and_then(|w| schedule.idle_starts(fixed).iter().find(|&slice| {
-                w.advance_winches(self, state, rows::Schedule { slice, ..schedule }, fixed)
-            }));
-            let Some(slice) = crossing else {
-                self.events.finish(state, &self.bodies, &self.sleep);
-                return;
-            };
-            first_winch_paid = true;
-            schedule.first += slice;
-            schedule.count -= slice;
-            dt = schedule.count as f32 / 240.0;
+            self.events.finish(state, &self.bodies, &self.sleep);
+            return;
         }
         let steps = schedule.count;
         let stream = gravity::reach(state, &engine.reflection, setup, engine, &mut self.foci);
-        self.sources.next_generation = next_generation;
-        self.bodies.next_generation = next_generation;
-        self.nextgen.frame = state.sched.frame;
-        self.nextgen.frame_first = schedule.first;
-        self.nextgen.world_phase = self.clock.origin;
         let h = FINE_DT;
         let air = self.names.fluid.air(state, workspace);
         let frame = Frame { reflection: &engine.reflection, workspace, gravity: g, stream, dt, fixed, schedule, air };
-        if next_generation { self.apply_rate_writes(schedule.first); }
-        self.cell_trim.clear();
-        self.flights.expect(state, &self.bodies, !next_generation && walk_scene && air.is_none());
-        self.prepare(state, setup, frame, false);
+        self.flights.expect(state, &self.bodies, walk_scene && air.is_none());
+        self.prepare(state, setup, frame);
         self.flights.expect(state, &self.bodies, false);
         self.sources.notify(state, &mut self.bodies, &self.broad, schedule);
         self.sources.clear_rows();
-        if !next_generation { humanoid::walk::begin(state, steps); }
-        if !next_generation && walk_scene && humanoid::walk::advance(self, state, frame) {
+        humanoid::walk::begin(state, steps);
+        if walk_scene && humanoid::walk::advance(self, state, frame) {
             self.flights.discard();
             self.finish_frame(engine, state, setup, frame, false);
             return;
         }
         self.flights.fly(&mut self.bodies, g);
-        if !next_generation && walk_scene { humanoid::walk::mixed::start(self, state, frame); }
+        if walk_scene { humanoid::walk::mixed::start(self, state, frame); }
         self.sources.connect(state, &self.bodies, &self.broad, schedule);
         let parallel_step = parallel::begin_step();
         self.gather(state, setup, frame, false);
         self.mechanism_rates(state, frame);
         self.sources.world_clock.reset(fixed);
-        if !first_winch_paid && let Some(w) = &winches && self.sources.world_clock.starts(&self.bodies, schedule).contains(0)
-            && w.advance_winches(self, state, schedule, fixed) {
-            self.prepare_winch_wake(state, setup, frame);
-        }
         self.sources.notify(state, &mut self.bodies, &self.broad, schedule);
         if steps > 0 { self.sources.emit(state, &self.bodies, &self.broad, schedule); }
         let before = self.bodies.awake.len();
@@ -2279,12 +1584,8 @@ impl Physics {
             for &id in &self.bodies.awake[before..] { self.islands.activate(id); }
         }
         let mut emit_mask = self.sources.emission_mask(&self.bodies, schedule);
-        // A NextGen body that a source's rate request alone links (an undriven Humanoid rig in the air, Studio 0.749
-        // game-moves/knockback-platformstand) has no pair, row or connection, and the free-flight finish leaves it to
-        // these steps.
-        let requested = next_generation && self.sources.requested_rates.iter().any(|&([a, b], stride)| a == b && matches!(stride, 1 | 2));
         if !self.broad.pairs.is_empty() || !self.broad.held.is_empty() || !self.broad.touch_pairs.is_empty() || emit_mask != 0
-            || winches.is_some() || requested || !self.sources.invalid_rotations.get_mut().is_empty() {
+            || !self.sources.invalid_rotations.get_mut().is_empty() {
             // Studio 0.747 roll-spin: the decay of a sphere spinning against a plane was 0.0512949 to 0.0512953 per second.
             let decay = gravity::physical_spin_damping(h);
             let half_decay = gravity::physical_spin_damping(2.0 * h);
@@ -2304,29 +1605,22 @@ impl Physics {
                     emit_mask = self.sources.emission_mask(&self.bodies, schedule);
                 }
                 let driven = substep != 0 && self.driven_starts(schedule);
-                let winch_woke = substep != 0 && winches.as_ref().is_some_and(|w| {
-                    self.sources.world_clock.starts(&self.bodies, schedule).contains(substep) && w.advance_winches(self, state, schedule, fixed)
-                });
-                if winch_woke {
-                    self.prepare_winch_wake(state, setup, remaining);
-                    emit_mask = self.sources.emission_mask(&self.bodies, schedule);
-                }
-                if !next_generation && substep != 0 { humanoid::walk::mixed::guard(self, state, remaining); }
-                let emit = driven || winch_woke || emit_mask & (1 << (tick.index & 3)) != 0;
+                if substep != 0 { humanoid::walk::mixed::guard(self, state, remaining); }
+                let emit = driven || emit_mask & (1 << (tick.index & 3)) != 0;
                 if substep != 0 && !emit { self.sources.clear_rows(); }
                 if substep != 0 && (emit || escaped) {
                     let already_awake = self.bodies.awake.len();
-                    if escaped && !winch_woke { self.gather(state, setup, remaining, true); }
+                    if escaped { self.gather(state, setup, remaining, true); }
                     if emit {
                         self.sources.notify(state, &mut self.bodies, &self.broad, schedule);
                         // Emission consumes the turn phase. Take the snapshot before that happens.
-                        if !next_generation && edits == SceneEdits::Sleep && substep == 1 {
+                        if edits == SceneEdits::Sleep && substep == 1 {
                             humanoid::walk::mixed::start(self, state, remaining);
                         }
                         // After a sleep change or a motion write the first ordinary tick has
                         // updated poses, bindings, rates, shapes and contacts. Check isolation
                         // again after any wake-ups in this tick's gather.
-                        if !next_generation && edits != SceneEdits::Other {
+                        if edits != SceneEdits::Other {
                             humanoid::walk::slice::stage(self, state, remaining, edits == SceneEdits::Sleep);
                         }
                         self.sources.emit(state, &self.bodies, &self.broad, schedule);
@@ -2339,7 +1633,7 @@ impl Physics {
                 }
                 escaped = false;
                 let b = &mut self.bodies;
-                if !next_generation { humanoid::walk::mixed::park(b, state, &self.sources, emit_mask, remaining.schedule.count - remaining.schedule.slice); }
+                humanoid::walk::mixed::park(b, state, &self.sources, emit_mask, remaining.schedule.count - remaining.schedule.slice);
                 for i in 0..b.awake.len() {
                     let id = b.awake[i];
                     if !b.meta[id].near { continue; }
@@ -2353,10 +1647,7 @@ impl Physics {
                         for missed in b.meta[id].through..substep {
                             if let Some(stride) = clock.starting(schedule.first + missed) {
                                 let elapsed = h * stride as f32;
-                                // The impulse went into a missed interval, not the coming solve.
-                                b.meta[id].unkicked = None;
-                                let gravity = if next_generation { b.meta[id].gravity_samples.integrate(g) } else { g };
-                                b.apply_gravity(id, b.own_gravity(id, gravity), elapsed);
+                                b.apply_gravity(id, b.own_gravity(id, g), elapsed);
                                 let steer = b.steer(id, elapsed);
                                 b.velocity.spin[id] *= damping(stride);
                                 b.add_steer(id, steer);
@@ -2364,149 +1655,44 @@ impl Physics {
                             }
                         }
                     }
-                    if next_generation {
-                        // Only the first solve after prepare starts without the frame's script impulses.
-                        let m = &mut b.meta[id];
-                        if m.unkicked_fresh { m.unkicked_fresh = false; } else { m.unkicked = None; }
-                    }
-                    if next_generation || b.meta[id].pair_epoch == b.pair_epoch {
+                    if b.meta[id].pair_epoch == b.pair_epoch {
                         b.before_contact_forces.linear[id] = b.velocity.linear[id];
                         b.before_contact_forces.spin[id] = b.velocity.spin[id];
                     }
-                    let gravity = if next_generation { b.meta[id].gravity_samples.integrate(g) } else { g };
-                    b.apply_gravity(id, b.own_gravity(id, gravity), dt);
+                    b.apply_gravity(id, b.own_gravity(id, g), dt);
                     let steer = b.steer(id, dt);
                     b.velocity.spin[id] *= damping(stride);
                     b.add_steer(id, steer);
                     b.correction.linear[id] = Vec3::ZERO;
                     b.correction.spin[id] = Vec3::ZERO;
                 }
-                // A source's force-driven speeds (a Humanoid's support, L4-HUMANOID) replace the inertial velocity gravity gave.
-                if next_generation {
-                    self.sources.apply_support_speeds(b, |b, id| b.meta[id].near && tick.duration(b.meta[id].clock()).is_some());
-                }
                 if !self.broad.touch_pairs.is_empty() {
                     let sample = if substep == 0 { events::TouchSample::Start } else { events::TouchSample::Step };
-                    self.events.substep = substep;
-                    self.events.sample(b, &self.broad, state.sched.frame, sample, Some(tick), next_generation.then_some(&*state));
+                    self.events.sample(b, &self.broad, state.sched.frame, sample, Some(tick));
                 }
-                if next_generation {
-                    self.nextgen.step(b, &mut self.contacts, &mut self.islands, &mut self.sources.rows, self.sources.distances.get_mut(), tick);
-                    let contacts = !self.contacts.current.is_empty();
-                    if !fixed && (contacts || !self.sources.correction_rates.inputs.is_empty())
-                        && self.sources.correction_rates.promote(b, &mut self.islands, &self.rate_members, tick, contacts) {
-                        emit_mask = 0b1111;
-                        self.sources.world_clock.reset(false);
-                    }
-                } else {
-                    humanoid::walk::tick::solve(state, b, &mut self.sources.rows, tick, |b, rows| {
-                        self.solver.step(b, &mut self.contacts, &mut self.islands, rows, &self.sources.point_starts, tick);
-                    });
-                }
+                humanoid::walk::tick::solve(state, b, &mut self.sources.rows, tick, |b, rows| {
+                    self.solver.step(b, &mut self.contacts, &mut self.islands, rows, &self.sources.point_starts, tick);
+                });
                 if emit || substep == 0 { self.sources.solved(); }
-                // Studio 0.749 fuzz-reduce-c1/r1382-nocontact (CONSTRAINTS-B-O): a TorsionSpring joins two free cubes. In
-                // f15 the 1-stud pivot passes its 120 Hz cut and both bodies take a half step over the old step's last half:
-                // vy is off by exactly g/120 on both and y by 1.635/120 (1.21 studs by f54, exact with this rule). The same
-                // holds for a Plane between free bodies (r1411-nocontact) and to an anchor (r1279, r1326). A constraint
-                // island re-selects its linear rate after each step, as an independent drive does.
-                let mut island_next: Vec<(body::BodyId, usize)> = Vec::new();
-                if next_generation && !fixed {
-                    for i in 0..b.awake.len() {
-                        let id = b.awake[i];
-                        let m = &b.meta[id];
-                        if !m.near || m.rate_link != rate::RateLink::Source || m.pair_epoch == b.pair_epoch { continue; }
-                        let Some((stride, _)) = tick.duration(m.clock()) else { continue };
-                        let next = rate::nextgen_island_stride(b, id);
-                        if next >= stride { continue; }
-                        let root = self.islands.root(id);
-                        match island_next.iter_mut().find(|entry| entry.0 == root) {
-                            Some(entry) => entry.1 = entry.1.min(next),
-                            None => island_next.push((root, next)),
-                        }
-                    }
-                }
                 for i in 0..b.awake.len() {
                     let id = b.awake[i];
                     if !b.meta[id].near { continue; }
                     let clock = b.meta[id].clock();
                     let Some((stride, dt)) = tick.duration(clock) else { continue };
-                    let mut pose_width = stride;
-                    if !island_next.is_empty() && b.meta[id].rate_link == rate::RateLink::Source && b.meta[id].pair_epoch != b.pair_epoch {
-                        let root = self.islands.root(id);
-                        if let Some(&(_, next)) = island_next.iter().find(|entry| entry.0 == root) && next < stride {
-                            let m = &mut b.meta[id];
-                            m.rate_change = Some(rows::RateChange::hold(tick.index + next, m.rate_change, next));
-                            if next < m.stride {
-                                m.stride = next;
-                                if substep + next < steps { pose_width = next; }
-                                emit_mask |= b.meta[id].clock().emission_mask(schedule);
-                                self.sources.world_clock.reset(false);
-                            }
-                        }
-                    }
-                    if b.meta[id].rate_link.has_source() { b.meta[id].last_source_width = stride as u8; b.meta[id].mechanism_seen = true; }
-                    if let Some(faster) = clock.promotion_at(tick.index) {
-                        // 0.749 pivot-rate-gap PH9 uses the entire old impulse.
-                        // Another start in this callback trims the old step's pose.
-                        if substep + faster < steps { pose_width = faster; }
-                        let m = &mut b.meta[id];
-                        m.rate_change = Some(rows::RateChange::hold(tick.index + faster, m.rate_change, faster));
-                    }
-                    if next_generation && !fixed && b.meta[id].rate_link == rate::RateLink::IndependentDrive && b.meta[id].pair_epoch != b.pair_epoch {
-                        let limit = self.sources.correction_rates.source_limit(id, b.meta[id].requested_source_width);
-                        if let Some(width) = b.meta[id].rate_after_drive(tick.index, stride, b.before_contact_forces.linear[id],
-                            b.velocity.linear[id], b.velocity.spin[id], limit) {
-                            if substep + width < steps { pose_width = pose_width.min(width); }
-                            emit_mask |= b.meta[id].clock().emission_mask(schedule);
-                            self.sources.world_clock.reset(false);
-                        }
-                    }
-                    let pose_dt = if pose_width == stride { dt } else { tick.dt * pose_width as f32 };
-                    // Studio 0.749 game-moves/dash-linearvelocity(-air), quasi-games/dash-peraxis-ground: a Humanoid rig's first
-                    // tick under a new mover moves at the mean of its velocity before and after the solve. One
-                    // trace's first solve carries it: dash-linearvelocity f30 maxSpeed 38.611106 against Studio's
-                    // 38.6111031. Humanoid rigs only (coordinator ruling): a script AssemblyLinearVelocity write
-                    // (knockback-velocity-write) and plain-part LinearVelocity creation
-                    // (movers/velocity-startup-cadence) already match Studio without it.
-                    let mid_tick = next_generation && b.meta[id].mover_start;
-                    let solved = (b.velocity.linear[id], b.velocity.spin[id]);
-                    if mid_tick {
-                        b.meta[id].mover_start = false;
-                        b.velocity.linear[id] = (solved.0 + b.before_contact_forces.linear[id]) * 0.5;
-                        b.velocity.spin[id] = (solved.1 + b.before_contact_forces.spin[id]) * 0.5;
-                    }
-                    let averaged = (b.velocity.linear[id], b.velocity.spin[id]);
                     if pair_translations && stride == 1 && b.meta[id].pair_epoch != b.pair_epoch
                         && let Some(origin) = humanoid::translation::completed(state, id, tick.index) {
-                        b.integrate_pose_from(id, origin, 2.0 * pose_dt, pose_dt);
-                    } else { b.integrate_trimmed_pose(id, pose_dt, dt); }
-                    if mid_tick {
-                        b.velocity.linear[id] = solved.0 + (b.velocity.linear[id] - averaged.0);
-                        b.velocity.spin[id] = solved.1 + (b.velocity.spin[id] - averaged.1);
-                    }
-                    b.meta[id].through = substep + pose_width;
-                    if !escaped && substep + pose_width < steps && (b.meta[id].contact || b.meta[id].constrained) {
-                        escaped = self.broad.escaped(b, id, pose_dt, g);
+                        b.integrate_pose_from(id, origin, 2.0 * dt, dt);
+                    } else { b.integrate_pose(id, dt); }
+                    b.meta[id].through = substep + stride;
+                    if !escaped && substep + stride < steps && (b.meta[id].contact || b.meta[id].constrained) {
+                        escaped = self.broad.escaped(b, id, dt, g);
                     }
                 }
-                if next_generation && !fixed && rate::constraint_half_grid(b, &mut self.islands, &self.rate_members, tick.index + 1,
-                    &self.sources.correction_rates.inputs.row_ends) {
-                    self.sources.world_clock.reset(false);
-                }
-                if next_generation && !fixed && rate::constraint_birth_bands(b, &mut self.islands, &self.rate_members, tick.index + 1) {
-                    self.sources.world_clock.reset(false);
-                }
-                if next_generation && self.sources.correction_rates.release(b, &mut self.islands, tick) {
-                    self.sources.world_clock.reset(false);
-                }
-                if next_generation && !fixed && rate::birth_bands(b, &mut self.islands, &self.rate_members, tick.index + 1, schedule.first + steps) {
-                    self.sources.world_clock.reset(false);
-                }
-                if !next_generation { escaped = humanoid::walk::mixed::integrate(b, &self.broad, state, remaining, escaped); }
+                escaped = humanoid::walk::mixed::integrate(b, &self.broad, state, remaining, escaped);
                 #[cfg(test)]
-                if !next_generation { humanoid::walk::mixed::tests::capture(b, &self.broad, &self.sources, &self.contacts, state, remaining, escaped); }
-                if !next_generation && steady_scene && !escaped && humanoid::steady::after_substep(state, b, &self.broad, h, substep, steps) { break; }
-                if !next_generation && steady_scene && substep == 0 && !escaped
+                humanoid::walk::mixed::tests::capture(b, &self.broad, &self.sources, &self.contacts, state, remaining, escaped);
+                if steady_scene && !escaped && humanoid::steady::after_substep(state, b, &self.broad, h, substep, steps) { break; }
+                if steady_scene && substep == 0 && !escaped
                     && humanoid::walk::advance(self, state, Frame { schedule: rows::Schedule { slice: 1, ..schedule }, ..frame }) {
                     for slice in 1..steps { self.driven_starts(rows::Schedule { slice, ..schedule }); }
                     break;
@@ -2519,23 +1705,14 @@ impl Physics {
     }
 
     fn finish_frame(&mut self, engine: &Engine, state: &mut State, setup: &gravity::Setup, frame: Frame<'_>, emitted: bool) {
-        let Frame { gravity: g, workspace, schedule, dt, .. } = frame;
-        let next_generation = self.next_generation();
+        let Frame { gravity: g, workspace, dt, .. } = frame;
         let b = &mut self.bodies;
-        if !next_generation { humanoid::walk::finish(state, b, frame); }
-        if next_generation { self.cell_trim.apply(b, &self.broad.exclusions, schedule.first + schedule.count); }
+        humanoid::walk::finish(state, b, frame);
         for i in 0..b.awake.len() {
             let id = b.awake[i];
-            let solved = b.velocity.linear[id];
             let m = &mut b.meta[id];
-            // FUZZ 2006: a near body that took the old weight in its prediction keeps the solver's pose this frame.
-            let integrated = m.contact || m.constrained || m.rate_link.has_source()
-                || (next_generation && m.near && m.gravity_samples.old_weight());
-            if next_generation && !m.held { m.gravity_samples.finish(g, integrated); }
-            if m.held || integrated {
+            if m.held || m.contact || m.constrained {
                 m.flight_end = 0;
-                m.flight_spin = Default::default();
-                if next_generation && !m.held { m.published = Some((solved, schedule.first + schedule.count)); }
                 continue;
             }
             if b.meta[id].near {
@@ -2550,15 +1727,10 @@ impl Physics {
             b.rotate(id, moved.turn);
             b.velocity.linear[id] = moved.linear;
             b.velocity.spin[id] = moved.omega;
-            if next_generation {
-                b.meta[id].band_velocity = Some((moved.linear, schedule.first + schedule.count));
-                b.meta[id].published = b.meta[id].band_velocity;
-            }
             b.place_shapes(id);
         }
         if !self.broad.touch_pairs.is_empty() {
-            self.events.substep = usize::MAX;
-            self.events.sample(b, &self.broad, state.sched.frame, events::TouchSample::Published, None, next_generation.then_some(&*state));
+            self.events.sample(b, &self.broad, state.sched.frame, events::TouchSample::Published, None);
         }
         for id in self.sources.invalid_rotations.get_mut().drain(..) {
             b.meta[id].invalid_rotation = true;
@@ -2566,29 +1738,16 @@ impl Physics {
             b.meta[id].quiet = 0.0;
         }
         if emitted { self.sources.record_support(b); }
-        self.sleep_changed |= if next_generation {
-            self.nextgen_sleep.finish(&mut self.sleep, b, schedule, self.gravity)
-        } else {
-            self.sleep.finish(b, &mut self.islands, dt, g)
-        };
+        self.sleep_changed |= self.sleep.finish(b, &mut self.islands, dt, g);
         self.events.finish(state, b, &self.sleep);
         let height = self.fallen.height(state, workspace);
         let hooks = engine.hooks.borrow();
         let mut publication = gravity::Publication::default();
-        let contact_drops_on_freeze = awake_drop_on_freeze(self.clock.origin);
-        let by_check_tick = next_generation && self.slept_once && awake_check_tick();
         for index in 0..b.awake.len() {
             let id = b.awake[index];
             let m = &mut b.meta[id];
             let count = if m.world == workspace && !m.held && !self.sleep.sleeping(id) { m.member_count() } else { 0 };
-            let froze = next_generation && count == 0 && m.published_awake != 0 && self.sleep.sleeping(id);
-            self.slept_once |= froze;
-            let drops = m.contact && if by_check_tick { self.nextgen_sleep.froze_late(id) } else { contact_drops_on_freeze };
-            if froze && !drops {
-                self.awake_lag.push((id, m.root));
-            } else {
-                m.publish_awake(&mut self.awake_parts, count);
-            }
+            m.publish_awake(&mut self.awake_parts, count);
             if std::mem::take(&mut b.meta[id].recheck) && self.sleep.sleeping(id) {
                 let m = &mut b.meta[id];
                 m.prepared = false;
@@ -2598,12 +1757,11 @@ impl Physics {
                 b.place_shapes(id);
                 continue;
             }
-            if !next_generation && self.sleep.sleeping(id) && !b.meta[id].contact && !b.meta[id].constrained {
+            if self.sleep.sleeping(id) && !b.meta[id].contact && !b.meta[id].constrained {
                 // The first zero-velocity sample of sleep-free had no additional displacement.
                 b.pos[id] = b.meta[id].start;
                 if b.rot[id] != b.meta[id].start_rot { b.orientation(id, b.meta[id].start_rot); }
-                b.meta[id].predicted = Motion { moved: Vec3::ZERO, single_position: None, turn: Quat::IDENTITY, centre: None, rotation: None, linear: Vec3::ZERO, omega: Vec3::ZERO,
-                    root_position: None };
+                b.meta[id].predicted = Motion { moved: Vec3::ZERO, single_position: None, turn: Quat::IDENTITY, centre: None, linear: Vec3::ZERO, omega: Vec3::ZERO };
                 b.place_shapes(id);
             }
             let below = height.is_some_and(|height| b.meta[id].world == workspace && !b.meta[id].held && fallen::below_height(b, id, height));
@@ -2612,12 +1770,8 @@ impl Physics {
             if m.held { continue; }
             let mut motion = if m.near {
                 let turn = if m.start_rot == b.rot[id] { Quat::IDENTITY } else { (b.rot[id] * m.start_rot.conjugate()).normalize() };
-                // A stored frame is the part's rotation itself, published every step (a still one too, so a frame after a fallback
-                // cannot write the ulp between rot and start_rot); the turn still places its origin.
-                let rotation = m.stored_frame.map(|frame| (frame, false));
                 Motion { linear: b.velocity.linear[id], omega: b.velocity.spin[id], moved: b.pos[id] - m.start, single_position: None, turn,
-                    centre: (turn != Quat::IDENTITY || b.velocity.spin[id] != Vec3::ZERO || rotation.is_some()).then_some(m.start), rotation,
-                    root_position: None }
+                    centre: (turn != Quat::IDENTITY || b.velocity.spin[id] != Vec3::ZERO).then_some(m.start) }
             } else { m.predicted };
             motion.linear = b.velocity.linear[id];
             motion.omega = b.velocity.spin[id];
@@ -2644,12 +1798,8 @@ impl Physics {
                 self.fallen.stepped.insert(m.root);
             }
             m.first = false;
-            // The cut's other half is only meaningful in the cut frame; never let a BodyId outlive it.
-            m.split_from = None;
         }
         if self.sleep_changed { b.compact_awake(&self.sleep); }
-        self.rate_writes.clear();
-        self.connect_holds.clear();
         let clear = anchored_first_frame();
         for index in 0..b.anchored_born.len() {
             let id = b.anchored_born[index];
@@ -2660,15 +1810,8 @@ impl Physics {
 }
 
 /// An anchored assembly is `first` only through the frame it was made in: the frame end clears it as it clears an awake
-/// body's above. An anchored part is never prepared, so it used to stay `first` for good. What reads it: a script's
-/// velocity write to an anchored part after that frame marks its assembly `scripted` as a free part's does (the sensor
-/// touch substep, events.rs); CUT_BIRTH_CLOCK (rate.rs `split_halves`) sees an anchored kept side as old, and an
-/// anchored split piece leaves the resting list after its cut frame (rate.rs). Unanchoring builds a new assembly, which
-/// is `first` again. The rope-past birth rule reads `born_mobile` (articulated.rs), which leaves anchored parts out
-/// either way. No row of the NextGen board moves with it: only the `scripted` touch reader has an effect Studio can
-/// show, and events/anchored-velocity-touch (a sensor wall's velocity written after its birth frame) is its pending
-/// test. Should Studio disagree, only that reader goes back to the old rule; the flag keeps this meaning for
-/// `split_halves` and the resting list. `R_ENGINE_ANCHORED_FIRST_FRAME=0` keeps an anchored assembly `first` for good.
+/// body's above. An anchored part is never prepared, so it used to stay `first` for good. Unanchoring builds a new
+/// assembly, which is `first` again. `R_ENGINE_ANCHORED_FIRST_FRAME=0` keeps an anchored assembly `first` for good.
 fn anchored_first_frame() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_ANCHORED_FIRST_FRAME, &ON, |value| value != Some("0"))
@@ -2789,9 +1932,7 @@ fn static_contact_stride(moving: &Collider, wall: &Collider, velocity: Vec3, spi
 }
 
 #[derive(Clone, Copy)]
-/// `Swept` is a wedge, corner wedge or cylinder (its box's half extents, and its part's rotation in the body frame): everywhere
-/// but its NextGen flight band it acts as `Other`.
-enum FlightShape { Other, Ball, Cube { speed_cut: f32 }, Cuboid { speed_cut: Vec3 }, WeldedBoxes { launch_cut: Vec3 }, Swept { half: Vec3, rot: Mat3 } }
+enum FlightShape { Other, Ball, Cube { speed_cut: f32 }, WeldedBoxes { launch_cut: Vec3 } }
 
 fn linear_speed_cut(edge: f32) -> f32 { 30.0 * (edge + 0.6) }
 
@@ -2807,28 +1948,6 @@ fn cube_stride(velocity: Vec3, cut: f32) -> usize {
     swept_box_stride(velocity, Vec3::splat(cut))
 }
 
-/// Studio 0.749 (FRICTION-O fo-promote drop-spin, drop-vx and drop-sizes, two takes each; fluid-forces/ball-spin): a
-/// turning body's band is the share of its start box (its authored size plus 0.6 stud, on world axes) that the end box
-/// still covers, where the end box is the start box turned by the step's rotation exp([w] h) and moved by v h. It is
-/// h = 1/60 above one half for 60 Hz and h = 1/120 above one quarter for 120 Hz. Each axis keeps
-/// min(1, (a + b - |v h|) / 2a), with a the start half-size and b = sum_j |R_ij| a_j the turned one. Without a spin it
-/// is the swept band. It puts all 14 promotions of the 12 lanes on Studio's frame: a 4-stud ball spun 16 rad/s about z
-/// promotes at PH52, not PH43, and at 38 rad/s at PH60. The same ball with vx 33.6 also promotes at PH52 (not PH37).
-/// A spin along the fall changes nothing, which matches PH43 in Studio. probe-core-o/ghost-band's 1.4 rad/s boxes keep PH20.
-fn turned_box_stride(velocity: Vec3, spin: Vec3, cut: Vec3) -> usize {
-    // A pivot solve can leave a spin of 1e-44 to 1e-30 rad/s, whose square is 0 in f32: it has no axis and turns nothing.
-    let Some(axis) = spin.try_normalize() else { return swept_box_stride(velocity, cut) };
-    let half = cut / 60.0;
-    let keep = |h: f32| {
-        let turn = Mat3::from_axis_angle(axis, spin.length() * h);
-        (0..3).fold(1.0f32, |kept, i| {
-            let turned = turn.row(i).abs().dot(half);
-            kept * ((half[i] + turned - velocity[i].abs() * h) / (2.0 * half[i])).clamp(0.0, 1.0)
-        })
-    };
-    if keep(1.0 / 60.0) > 0.5 { 4 } else if keep(1.0 / 120.0) > 0.25 { 2 } else { 1 }
-}
-
 fn swept_box_stride(velocity: Vec3, cut: Vec3) -> usize {
     let speed = velocity.abs();
     let overlap = |span: Vec3| {
@@ -2839,14 +1958,11 @@ fn swept_box_stride(velocity: Vec3, cut: Vec3) -> usize {
 }
 
 impl FlightShape {
-    fn from_part(shape: query::Shape, rot: Mat3, ordinary_part: bool) -> Self {
+    fn from_part(shape: query::Shape) -> Self {
         match shape {
             query::Shape::Box(half) | query::Shape::Truss(half) if half.x == half.y && half.x == half.z =>
                 Self::Cube { speed_cut: box_speed_cut(half) },
-            query::Shape::Box(half) if ordinary_part => Self::Cuboid { speed_cut: (2.0 * half + Vec3::splat(0.6)) * 30.0 },
             query::Shape::Ball(_) => Self::Ball,
-            query::Shape::Wedge(half) | query::Shape::CornerWedge(half) => Self::Swept { half, rot },
-            query::Shape::Cylinder(half_length, radius) => Self::Swept { half: Vec3::new(half_length, radius, radius), rot },
             _ => Self::Other,
         }
     }
@@ -2865,7 +1981,6 @@ impl FlightShape {
 pub(crate) fn step(engine: &Engine, delta: f64) -> bool {
     let start = engine.state.borrow().physics.as_ref().filter(|scene| scene.timings.is_some()).map(|scene| (Instant::now(), scene.clock.next));
     super::ownership::restore_velocities(&mut engine.state.borrow_mut(), &engine.reflection);
-    humanoid::seat::release_vacated(engine);
     let (skipped, signals_pending) = simulate(engine, delta);
     humanoid::publish(engine);
     super::ownership::finish_step(engine);
@@ -2884,14 +1999,11 @@ fn simulate(engine: &Engine, delta: f64) -> (bool, bool) {
     if !delta.is_finite() || delta <= 0.0 { return (true, false); }
     let mut state = engine.state.borrow_mut();
     let links = state.joints.physics_links.as_ref().is_some_and(|ends| !ends.is_empty());
-    // (re-formed welds restart touches under NextGen alone: a legacy scene drops them unread)
-    let rewelded = !state.joints.rewelded.is_empty() && state.physics.as_ref().is_some_and(|scene| scene.next_generation());
-    if !rewelded { state.joints.rewelded.clear(); }
     let Some(scene) = &state.physics else { return (true, false) };
     let fixed = scene.clock.first_slots.is_none() && scene.clock.measured_birth.is_some() && scene.fixed(&state, engine.world().workspace);
     let scene = state.physics.as_mut().expect("installed physics state");
     let schedule = scene.clock.increment(delta, fixed);
-    let topology = scene.dirty || !scene.candidates.items.is_empty() || !scene.reanchored.items.is_empty() || links || rewelded;
+    let topology = scene.dirty || !scene.candidates.items.is_empty() || !scene.reanchored.items.is_empty() || links;
     if !topology && !scene.has_work() { return (true, false); }
     let Some(setup) = state.gravity.setup.clone() else { return (true, false) };
     // Property hooks from the single write-back see no scene to dirty or wake.
@@ -2905,8 +2017,7 @@ fn simulate(engine: &Engine, delta: f64) -> (bool, bool) {
         let rest_notices = scene.sleep_changed && scene.bodies.changes.iter()
             .all(|change| matches!(change.kind, rows::BodyChangeKind::Slept | rows::BodyChangeKind::Woke));
         let steady_assemblies = !topology && !scene.masks_changed && scene.pending.items.is_empty()
-            && scene.conveyors.items.is_empty() && (scene.bodies.changes.is_empty() || rest_notices) && !scene.sources.pending()
-            && scene.registry_wakes_due.is_empty();
+            && scene.conveyors.items.is_empty() && (scene.bodies.changes.is_empty() || rest_notices) && !scene.sources.pending();
         let edits = if !steady_assemblies {
             SceneEdits::Other
         } else if !scene.reframed.is_empty() || scene.bodies.awake.iter().any(|&id| scene.bodies.meta[id].refresh) {
@@ -3226,6 +2337,32 @@ mod tests {
             assert(v.X < 39.99 and v.X > 30, tostring(v))
             assert(v.Z > 0, tostring(v))
         "#);
+    }
+
+    #[test]
+    fn a_place_that_asks_for_the_other_solver_runs_on_the_standard_one_with_one_warning() {
+        // physics-fluid.rbxlx saves Workspace.NextGenerationPhysicsSolver as Enabled; physics-fixed.rbxlx doesn't.
+        for (place, warnings) in [("physics-fluid.rbxlx", 1), ("physics-fixed.rbxlx", 0)] {
+            let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
+            let vm = mlua::Lua::new();
+            lua::start(&vm, &engine).unwrap();
+            let saved = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data").join(place);
+            crate::project::load_snapshot(&engine, &saved, engine.world().game).unwrap();
+            run(&vm, &engine, r#"
+                local function part(name, size, position, anchored)
+                    local p = Instance.new("Part")
+                    p.Name, p.Size, p.Position, p.Anchored, p.EnableFluidForces, p.Parent = name, size, position, anchored, false, workspace
+                end
+                part("Floor", Vector3.new(40, 2, 40), Vector3.new(0, -1, 0), true)
+                part("Box", Vector3.new(2, 2, 2), Vector3.new(0, 3, 0), false)
+            "#);
+            for _ in 0..120 { crate::scheduler::step(&vm, &engine, Some(1.0 / 60.0)).unwrap(); }
+            run(&vm, &engine, r#"
+                assert(math.abs(workspace.Box.Position.Y - 1) < 0.1, tostring(workspace.Box.Position))
+            "#);
+            let state = engine.state.borrow();
+            assert_eq!(state.output.entries.iter().filter(|e| e.kind == "warn" && e.message == PLACE_SOLVER_WARNING).count(), warnings, "{place}");
+        }
     }
 
     #[test]

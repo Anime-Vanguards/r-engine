@@ -10,89 +10,6 @@ use std::collections::BTreeMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex};
 
-#[test]
-fn old_box_edge_reclips_until_the_first_positive_gap() {
-    // At PH19 the centered cube has sunk below the ledge. Both 0.749 takes still
-    // support it. A downward velocity on PH20 makes it rebound, clearing the edge.
-    for side in [-1.0, 1.0] {
-        for reverse in [false, true] {
-            let base_shape = live::Shape::Box { half: Vec3::new(20.0, 0.5, 20.0) };
-            let cube = live::Shape::Box { half: Vec3::ONE };
-            let ref_base = base::Shape::Box { half: Vec3::new(20.0, 0.5, 20.0) };
-            let ref_cube = base::Shape::Box { half: Vec3::ONE };
-            let mut cache = crate::world::physics::contact::Cache::default();
-            let mut plain_hint = base::BoxEdge::default();
-            let fixed = live::Pose { pos: Vec3::new(side * 21.0, -0.5, 0.0), rot: Mat3::IDENTITY };
-            for (height, supported) in [(1.0, true), (0.996_095_6, true), (0.995_441_14, true),
-                                       (1.004_349_5, false), (0.958_103_3, false)] {
-                let moving = live::Pose { pos: Vec3::Y * height, rot: Mat3::IDENTITY };
-                let (sa, pa, sb, pb, ra, rb) = if reverse {
-                    (&cube, &moving, &base_shape, &fixed, &ref_cube, &ref_base)
-                } else { (&base_shape, &fixed, &cube, &moving, &ref_base, &ref_cube) };
-                let (ap, bp) = (base::Pose { pos: pa.pos, rot: pa.rot }, base::Pose { pos: pb.pos, rot: pb.rot });
-                let mut m = live::Manifold::default();
-                let mut r = base::Manifold::default();
-                let hit = cache.nextgen_manifold(sa, pa, sb, pb, &mut m);
-                let plain_hit = base::collide(ra, &ap, rb, &bp, 0.0, &mut r);
-                assert_eq!(hit, plain_hit);
-                if !hit {
-                    assert!(height > 1.0);
-                    plain_hint = Default::default();
-                    cache.len = 0;
-                    continue;
-                }
-                plain_hint.refresh(ra, &ap, rb, &bp, 0.05, &mut r);
-                assert_eq!(Out::new(true, m.len, m.normal, m.points.iter().map(|p| (p.depth, p.pos, p.id))),
-                           Out::new(true, r.len, r.normal, r.points.iter().map(|p| (p.depth, p.pos, p.id))));
-                if supported {
-                    assert_eq!(m.normal, if reverse { Vec3::NEG_Y } else { Vec3::Y });
-                    assert_eq!(m.len, 2);
-                    for p in &m.points[..2] {
-                        assert_eq!((p.pos.x, p.pos.z.abs()), (side, 1.0));
-                        assert!((p.depth - (1.0 - height)).abs() < 2e-6);
-                    }
-                } else {
-                    assert_eq!(m.normal.y, 0.0);
-                }
-                cache.refresh(&m, pa, pb, 0.05);
-            }
-        }
-    }
-}
-
-#[test]
-fn tilted_cube_retains_the_finite_support_edge() {
-    // At PH19 in the single-edge fixture, the cube's lowest corner hangs over the opening.
-    let ledge = live::Shape::Box { half: Vec3::new(20.0, 0.5, 20.0) };
-    let cube = live::Shape::Box { half: Vec3::ONE };
-    let fixed = live::Pose { pos: Vec3::new(-21.0, -0.5, 0.0), rot: Mat3::IDENTITY };
-    let poses = [
-        live::Pose { pos: Vec3::Y, rot: Mat3::IDENTITY },
-        live::Pose {
-            pos: Vec3::new(0.0002484254, 0.99584717, -2.17409e-10),
-            rot: Mat3::from_quat(Quat::from_xyzw(-1.23348e-10, -3.1253e-12, -0.0001244525, 1.0).normalize()),
-        },
-    ];
-    for reverse in [false, true] {
-        let mut cache = crate::world::physics::contact::Cache::default();
-        for (i, moving) in poses.iter().enumerate() {
-            let (a, pa, b, pb) = if reverse { (&cube, moving, &ledge, &fixed) } else { (&ledge, &fixed, &cube, moving) };
-            let mut out = live::Manifold::default();
-            assert!(cache.nextgen_manifold(a, pa, b, pb, &mut out));
-            assert_eq!(out.len, 2);
-            let up = if reverse { -out.normal.y } else { out.normal.y };
-            assert!(up > 0.99999);
-            for p in &out.points[..2] {
-                assert!((p.pos.x + 1.0).abs() < 2e-6);
-                assert!((p.pos.z.abs() - 1.0).abs() < 2e-6);
-                let depth = if i == 0 { 0.0 } else { 0.0039038984 };
-                assert!((p.depth - depth).abs() < 2e-6);
-            }
-            cache.refresh(&out, pa, pb, 0.05);
-        }
-    }
-}
-
 
 #[derive(Clone)]
 struct Rng(u64);
@@ -156,7 +73,7 @@ struct Hulls {
     extent: Vec<f32>,
 }
 
-fn shapes(s: &Spec, h: &Hulls, cooked: bool) -> (base::Shape, live::Shape) {
+fn shapes(s: &Spec, h: &Hulls) -> (base::Shape, live::Shape) {
     let d = s.d;
     match s.kind {
         Kind::Ball => (base::Shape::Ball { r: d.x }, live::Shape::Ball { r: d.x }),
@@ -164,10 +81,6 @@ fn shapes(s: &Spec, h: &Hulls, cooked: bool) -> (base::Shape, live::Shape) {
         Kind::Cyl => (base::Shape::Cylinder { r: d.y, half_len: d.x }, live::Shape::Cylinder { r: d.y, half_len: d.x }),
         Kind::Wedge => (base::Shape::Wedge { half: d }, live::Shape::Wedge { half: d }),
         Kind::Corner => (base::Shape::CornerWedge { half: d }, live::Shape::CornerWedge { half: d }),
-        Kind::Hull if cooked && d.is_finite() && !d.cmplt(Vec3::ZERO).any() => (
-            base::Shape::cooked_hull(h.base[s.hull].clone(), d).unwrap(),
-            live::Shape::cooked_hull(h.live[s.hull].clone(), d).unwrap(),
-        ),
         Kind::Hull => (
             base::Shape::Hull { hull: h.base[s.hull].clone(), scale: d },
             live::Shape::Hull { hull: h.live[s.hull].clone(), scale: d },
@@ -224,9 +137,9 @@ fn describe(c: &Case) -> String {
     )
 }
 
-fn run_base(cooked: bool, c: &Case, h: &Hulls) -> Result<Out, ()> {
-    let (sa, _) = shapes(&c.a, h, cooked);
-    let (sb, _) = shapes(&c.b, h, cooked);
+fn run_base(c: &Case, h: &Hulls) -> Result<Out, ()> {
+    let (sa, _) = shapes(&c.a, h);
+    let (sb, _) = shapes(&c.b, h);
     let (pa, pb) = (base::Pose { pos: c.pa.0, rot: c.pa.1 }, base::Pose { pos: c.pb.0, rot: c.pb.1 });
     catch_unwind(AssertUnwindSafe(|| {
         let mut m = base::Manifold::default();
@@ -236,9 +149,9 @@ fn run_base(cooked: bool, c: &Case, h: &Hulls) -> Result<Out, ()> {
     .map_err(|_| ())
 }
 
-fn run_live(cooked: bool, c: &Case, h: &Hulls) -> Result<Out, ()> {
-    let (_, sa) = shapes(&c.a, h, cooked);
-    let (_, sb) = shapes(&c.b, h, cooked);
+fn run_live(c: &Case, h: &Hulls) -> Result<Out, ()> {
+    let (_, sa) = shapes(&c.a, h);
+    let (_, sb) = shapes(&c.b, h);
     let (pa, pb) = (live::Pose { pos: c.pa.0, rot: c.pa.1 }, live::Pose { pos: c.pb.0, rot: c.pb.1 });
     catch_unwind(AssertUnwindSafe(|| {
         let mut m = live::Manifold::default();
@@ -437,16 +350,9 @@ struct Stats {
 
 impl Stats {
     fn check(&mut self, c: &Case, h: &Hulls, cls: &str) -> Result<Out, ()> {
-        if matches!(c.a.kind, Kind::Hull) || matches!(c.b.kind, Kind::Hull) {
-            let _ = self.compare(c, h, cls, true);
-        }
-        self.compare(c, h, cls, false)
-    }
-
-    fn compare(&mut self, c: &Case, h: &Hulls, cls: &str, cooked: bool) -> Result<Out, ()> {
         self.total += 1;
-        let expected = run_base(cooked, c, h);
-        let got = run_live(cooked, c, h);
+        let expected = run_base(c, h);
+        let got = run_live(c, h);
         let key = match (&expected, &got) {
             (Ok(x), Ok(y)) if x == y => None,
             (Err(()), Err(())) => None,
@@ -457,8 +363,7 @@ impl Stats {
             _ => Some("value bits"),
         };
         if let Some(key) = key {
-            let surface = if cooked { "cooked" } else { "sharp" };
-            let entry = self.diffs.entry(format!("{key} {cls} {surface} {:?}-{:?}", c.a.kind, c.b.kind)).or_default();
+            let entry = self.diffs.entry(format!("{key} {cls} {:?}-{:?}", c.a.kind, c.b.kind)).or_default();
             entry.0 += 1;
             if entry.1.len() < 3 {
                 entry.1.push(format!("{}\n      reference {:?}\n      live      {:?}", describe(c), expected, got));
@@ -500,7 +405,7 @@ fn worker(seed: u64, n: u64, h: &Hulls, want: &[String]) -> Stats {
                 }
                 let mut t = c;
                 t.pb.0 = c.pa.0 + dir * mid;
-                match run_base(false, &t, h) {
+                match run_base(&t, h) {
                     Ok(o) if o.hit && o.len > 0 => lo = mid,
                     Ok(_) => hi = mid,
                     Err(()) => {
@@ -666,7 +571,7 @@ fn overflowing_sizes_return_like_the_reference() {
     ] {
         for (ra, rb) in [(rot, Mat3::IDENTITY), (Mat3::IDENTITY, rot), (Mat3::IDENTITY, Mat3::IDENTITY)] {
             let c = Case { a, b, pa: (pa, ra), pb: (pb, rb), margin: 0.0 };
-            let (expected, got) = (run_base(false, &c, &hulls), run_live(false, &c, &hulls));
+            let (expected, got) = (run_base(&c, &hulls), run_live(&c, &hulls));
             assert!(got.is_ok(), "live panics: {}", describe(&c));
             assert_eq!(expected, got, "{}", describe(&c));
         }

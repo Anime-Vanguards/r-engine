@@ -3,24 +3,14 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { dragFreeObserve, heartbeatWait, useRateIncreaseRule, yieldingCalls } from "./birth.mjs";
-import { solvers, startupProfile, solverPlace } from "./solver.mjs";
+import { heartbeatWait, yieldingCalls } from "./birth.mjs";
 
 export const here = path.dirname(fileURLToPath(import.meta.url));
-// The Studio build the selected solver captures on. `studio` is the truth identity: the build alone for the
-// legacy solver, the build plus solver and flag-file pin for another (it keys fixtures, the raw cache and the
-// archive). A scenario's studio-version header names the legacy build its truth was written for.
-export const legacyBuild = solvers.legacy.build;
-export let studioBuild = legacyBuild;
-export let studio = studioBuild;
-export let solver = solvers.legacy;
-export function useSolver(name = "legacy", startup) {
-	solver = startupProfile(name, startup);
-	studioBuild = solver.build;
-	useRateIncreaseRule(solver.name === "nextgen");
-	studio = solver.flagFile ? `${studioBuild}+${solver.key}.${solver.flagFile.slice(0, 12)}` : studioBuild;
-	return solver;
-}
+// The Studio build the recordings were taken on. `studio` is the truth identity: it keys fixtures, the raw cache and the
+// archive. A scenario's studio-version header names it.
+export const studioBuild = "0.747.0.7471481";
+export const studio = studioBuild;
+export const solver = { name: "legacy" };
 export const digest = text => createHash("sha256").update(text).digest("hex");
 const normalize = text => text.indexOf("\r") < 0 ? text : text.replace(/\r\n/g, "\n");
 const source = file => normalize(fs.readFileSync(file, "utf8"));
@@ -57,12 +47,10 @@ export function parseScenario(root, file, rawText) {
 	if (!Number.isSafeInteger(frames) || frames < 1 || !["client", "server", "loopback"].includes(context))
 		throw new Error(`${name}: invalid frames or context`);
 	if (!Number.isSafeInteger(perfFrom) || perfFrom < 1 || perfFrom > frames) throw new Error(`${name}: invalid perf-from frame`);
-	// studio-version names the build the scene's truth is captured on: the legacy pin (0.747, the default) or NextGen's
-	// (0.749), which marks the scene NextGen-only, so a legacy capture refuses it. The header is part of the text either
-	// way, so a scene's hash is the hash of the text as written.
+	// studio-version names the build the scene's recordings were taken on. The header is part of the text either way, so a
+	// scene's hash is the hash of the text as written.
 	const version = options["studio-version"] ?? "0.747";
-	const pin = Object.values(solvers).find(p => p.build === version || p.build.startsWith(version + "."));
-	if (!pin) throw new Error(`${name}: requests Studio ${version}; write studio-version=0.747 (legacy, the default) or 0.749 (a NextGen-only scene)`);
+	if (studioBuild !== version && !studioBuild.startsWith(version + ".")) throw new Error(`${name}: requests Studio ${version}; write studio-version=0.747`);
 	const tags = new Set(String(options.tags || "").split(",").filter(Boolean));
 	for (const tag of ["perf", "chaotic"]) if (options[tag]) tags.add(tag);
 	const cohorts = cohortRanges(options["perf-cohorts"], perfFrom, frames);
@@ -70,8 +58,7 @@ export function parseScenario(root, file, rawText) {
 	// hand assemblies to); the first client records as usual.
 	const clients = Number(options.clients ?? 1);
 	if (![1, 2].includes(clients) || clients === 2 && context !== "loopback") throw new Error(`${name}: clients=2 needs context=loopback`);
-	return { name, frames, perfFrom, cohorts, context, tags, hash: digest(text), text, ...(clients === 2 ? { clients } : {}),
-		...(pin.name !== "legacy" ? { studioSolver: pin.name } : {}) };
+	return { name, frames, perfFrom, cohorts, context, tags, hash: digest(text), text, ...(clients === 2 ? { clients } : {}) };
 }
 
 export function scenarios() {
@@ -177,12 +164,6 @@ function section(text, side) {
 // r-engine's name for a clients=2 scene's second player, whose Client entry runs nothing.
 export const secondClient = "PhysicsSecondClient";
 
-// One capture session has one number of clients: a second player changes the other scenes' worlds.
-export function oneClientCount(items) {
-	if (items.some(s => (s.clients ?? 1) !== (items[0].clients ?? 1)))
-		throw new Error("Capture clients=2 scenes in a session of their own: a second player changes the other scenes' worlds.");
-}
-
 // The same code runs at the same scheduler point in both engines. A session supplies a cleanup
 // callback so a loopback server can leave its scene intact until its client has sampled it.
 export const factory = `${heartbeatWait}
@@ -239,12 +220,6 @@ export function rEngineRun(s, scratch, extra = [], repeats = 1, profiled = false
 	if (s.context === "loopback") args.push("--receive-buffer");
 	// (the second client of a clients=2 scene: a roster's second player, named so its Client entry knows to run nothing)
 	if (s.clients === 2) args.push("--client-profile", `[{},{"identity":{"name":"${secondClient}"}}]`);
-	if (solver.key && solver.key !== solver.name) {
-		const place = path.join(scratch, solver.key + ".rbxlx");
-		if (!fs.existsSync(place)) fs.writeFileSync(place, solverPlace(source(path.join(here, "empty.rbxlx")), solver));
-		args.push("--snapshot", place);
-		if (solver.startup.radius != null) args.push("--streaming", String(solver.startup.radius));
-	} else if (solver.name === "nextgen") args.push("--physics-solver", solver.name);
 	function body(side) {
 		const paired = s.context === "loopback";
 		const writer = paired ? `function(value) print((string.gsub("${side}> " .. value, "\\n", "\\n${side}> "))) end` : "print";
@@ -265,7 +240,7 @@ local payload = game:GetService("HttpService"):JSONEncode(witness)
 for i = 1, #payload, 4096 do print("PH-STEP ${side} " .. string.sub(payload, i, i + 4095)) end`;
 	}
 	// Match the capture place before a loopback client joins and before the harness's first yield.
-	const bootstrap = (s.context === "client" ? "" : "if game:GetService(\"RunService\"):IsServer() then game:GetService(\"Players\").CharacterAutoLoads = false end\n") + factory + (observeSteps ? "\n" + (solver.startup?.fluid != null ? dragFreeObserve(stepWitness) : stepWitness) : "");
+	const bootstrap = (s.context === "client" ? "" : "if game:GetService(\"RunService\"):IsServer() then game:GetService(\"Players\").CharacterAutoLoads = false end\n") + factory + (observeSteps ? "\n" + stepWitness : "");
 	let text;
 	if (s.context === "loopback") {
 		// The last side to finish prints @done. The server and client have distinct Lua globals.

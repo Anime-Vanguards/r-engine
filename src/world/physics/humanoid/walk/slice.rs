@@ -177,8 +177,6 @@ impl Slices {
                 assert!(r.first_observation.is_none() && r.walk_plane.is_none() && r.in_range);
                 assert_eq!(r.material_frame, Some(number));
                 assert_eq!(r.parts_frame, Some(number));
-                assert_eq!(r.own_parts, b.parts[b.meta[i].parts.clone()]);
-                assert!(r.held_parts.is_empty());
                 assert_eq!(r.feedback.ladder, w.feedback.ladder);
                 assert_eq!(r.floor_part, r.sensed_floor);
                 assert_eq!(r.floor_part.and_then(|p| b.slot(p)).map(|(_, id, _)| id), Some(w.floor));

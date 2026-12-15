@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // r-engine's parity data for the parity page (README.md here), from what CI's parity tests wrote with R_ENGINE_PARITY_RECORDS
-// set: probes-client.json, probes-server.json and probes-loopback.json (tests/parity.rs) and the physics scoreboards
+// set: probes-client.json, probes-server.json and probes-loopback.json (tests/parity.rs) and the physics scoreboard
 // in physics/ (tests/physics.rs: tools/physics/run.mjs --ci --out). The probes' records make Script API and Networking.
 //
 //   node tools/parity-page/collect.mjs --records <dir> --out <parity.json> [--results <results.json>]
@@ -11,7 +11,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { coverageMatrix, profileBoards, readReflection, readScenes } from '../physics/coverage-matrix.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PARITY = 'tools/parity';
@@ -89,10 +88,8 @@ export function collect(records, { repo, commit, measured = new Date().toISOStri
 	const networking = networkingCategory(rows);
 	categories.push(networking.category);
 
-	// tools/physics/run.mjs --ci --out physics/ writes physics/scoreboard.json while r-engine has Roblox's default (legacy)
-	// solver alone, and physics/legacy/ and physics/nextgen/ once CI scores both. Each solver is its own category, never
-	// mixed, and the Next Generation one appears only when CI scored it.
-	categories.push(...physicsCategories(join(records, 'physics')));
+	// tools/physics/run.mjs --ci --out physics/ writes physics/scoreboard.json
+	categories.push(physicsBoard(join(records, 'physics')));
 
 	// (the results file goes with this commit's data alone: build.mjs refuses any other)
 	const data = { schema: 1, engine: 'r-engine', repo, commit, version, measured, categories };
@@ -196,45 +193,22 @@ export function networkingCategory(rows) {
 	return { category, results };
 }
 
-// The Next Generation solver is r-engine's target, so it is "Physics" and comes first; the ids keep the pages' URLs.
-const SOLVERS = {
-	nextgen: { id: 'physics-nextgen', name: 'Physics', roblox: null },
-	legacy: { id: 'physics', name: 'Physics, old solver', roblox: 'default solver' },
-};
-
-// The physics categories from run.mjs --ci --out <dir>. With one solver, <dir>/scoreboard.json is that solver's board.
-// With both, <dir>/legacy/ and <dir>/nextgen/ hold each solver's board, and <dir>/scoreboard.json is only the paired
-// summary (no rows' references, no solver field), which is never read as a solver's board.
-export function physicsCategories(dir) {
-	const board = (...parts) => join(dir, ...parts, 'scoreboard.json');
-	const paired = ['legacy', 'nextgen'].filter((solver) => existsSync(board(solver)));
-	if (paired.length === 1) throw new Error(`collect: ${dir} has a ${paired[0]} scoreboard without the other solver's`);
-	if (paired.length === 2) return Object.keys(SOLVERS).map((solver) => physicsCategory(read(board(solver)), solver, solver === 'nextgen' ? coverageInputs() : undefined));
-	if (!existsSync(board())) throw new Error(`collect: no physics scoreboard in ${dir}: run tests/physics.rs with R_ENGINE_PARITY_RECORDS set`);
-	return [physicsCategory(read(board()), 'legacy')];
+// The physics category from run.mjs --ci --out <dir>'s scoreboard
+export function physicsBoard(dir) {
+	const board = join(dir, 'scoreboard.json');
+	if (!existsSync(board)) throw new Error(`collect: no physics scoreboard in ${dir}: run tests/physics.rs with R_ENGINE_PARITY_RECORDS set`);
+	return physicsCategory(read(board));
 }
 
-// What the Next Generation category's coverage matrix reads: the scene files, the reflection data and the profile
-// boards (streaming, touch groups, stepping, fluid forces) in this checkout. The page shows none of the profile boards
-// yet, so they only note the cells they would add to; one that gets a category here counts with `rows` in place of
-// `scenes`.
-export function coverageInputs(root = ROOT) {
-	return { scenes: readScenes(root), reflection: readReflection(root), boards: profileBoards(root) };
-}
-
-// A solver's category. Given coverage inputs ({ scenes, reflection }), it also carries the coverage matrix
-// (tools/physics/coverage-matrix.mjs) of the scenarios it shows, from the same rows, so its counts agree with the groups'.
-export function physicsCategory(report, solver, coverage) {
-	if (report.solver !== solver) throw new Error(`collect: the ${solver} scoreboard scores the ${report.solver} solver`);
+export function physicsCategory(report) {
+	if (report.solver !== 'legacy') throw new Error(`collect: the physics scoreboard scores the ${report.solver} solver`);
 	const byGroup = new Map();
-	const shown = [];
 	for (const row of report.rows) {
 		// (an outcome this page does not know might be a match or a miss: refuse it rather than guess)
-		if (!['exact', 'within-spread', 'diverged', 'error'].includes(row.status)) throw new Error(`collect: ${row.name} has the unknown ${solver} outcome ${row.status}`);
-		// (a scenario with no Roblox takes yet counts as missing; one whose takes are elsewhere than the repository cannot
+		if (!['exact', 'within-spread', 'diverged', 'error'].includes(row.status)) throw new Error(`collect: ${row.name} has the unknown outcome ${row.status}`);
+		// (a scenario with no Roblox takes counts as missing; one whose takes are elsewhere than the repository cannot
 		// be scored on a CI runner and is left out)
 		if (physicsClass(row) !== 'missing' && (row.reference?.storage !== 'repository' || row.reference?.coverage !== 'full')) continue;
-		if (physicsClass(row) !== 'missing') shown.push(row);
 		const group = row.name.split('/')[0];
 		if (!byGroup.has(group)) byGroup.set(group, { name: group, total: 0, match: 0, failing: [], passing: [] });
 		const g = byGroup.get(group);
@@ -243,29 +217,23 @@ export function physicsCategory(report, solver, coverage) {
 		if (row.timeCoverage !== 'partial' && (row.status === 'exact' || row.status === 'within-spread')) { g.match++; g.passing.push(scenario); }
 		else g.failing.push({ ...scenario, ...physicsMiss(row) });
 	}
-	if (byGroup.size === 0) throw new Error(`collect: the ${solver} scoreboard has no scenario with its Roblox takes in the repository`);
-	const { id, name, roblox } = SOLVERS[solver];
-	const studio = `Roblox Studio ${report.studio.split('.').slice(0, 2).join('.')}`;
-	const category = {
-		id,
-		name,
+	if (byGroup.size === 0) throw new Error('collect: the physics scoreboard has no scenario with its Roblox takes in the repository');
+	return {
+		id: 'physics',
+		name: 'Physics',
 		match: 'A scenario matches when every frame stays within Roblox\'s own run-to-run spread.',
-		roblox: roblox ? `${studio}, ${roblox}` : studio,
+		roblox: `Roblox Studio ${report.studio.split('.').slice(0, 2).join('.')}, default solver`,
 		// (the groups with most matching first, then by name)
 		groups: [...byGroup.values()].sort((a, b) => b.match / b.total - a.match / a.total || a.name.localeCompare(b.name)),
 	};
-	if (coverage) category.coverage = coverageMatrix(coverage.scenes, [{ board: solver, rows: shown }, ...(coverage.boards ?? [])], coverage.reflection);
-	return category;
 }
 
 // The scorer's class of a scenario: exact, within-spread or diverged as scored, and for a scenario it could not score,
-// missing (no Roblox takes yet), unconfirmed (the takes or r-engine's replay could not confirm the run's schedule, or the
-// takes lack the birth witness), incomplete (r-engine's and Roblox's runs did not share enough simulated time) or error.
+// missing (no Roblox takes), incomplete (r-engine's and Roblox's runs did not share enough simulated time) or error.
 export function physicsClass(row) {
 	if (row.status !== 'error') return row.status;
 	const error = row.error ?? '';
 	if (error === 'missing truth') return 'missing';
-	if (error === 'branch unconfirmed' || error === 'missing birth witness') return 'unconfirmed';
 	if (error.startsWith('incomplete')) return 'incomplete';
 	return 'error';
 }
@@ -286,36 +254,12 @@ export function physicsMiss(row) {
 	return { note: row.timeCoverage === 'partial' ? 'partial run' : row.status };
 }
 
-// The page with this Next Generation category in place of its own (or without one, given null), ahead of the old
-// solver's category.
-export function withNextgen(data, category) {
-	// (a page published before the rename still calls the legacy category plain "Physics")
-	const categories = data.categories.filter((c) => c.id !== SOLVERS.nextgen.id).map((c) => (c.id === SOLVERS.legacy.id ? { ...c, name: SOLVERS.legacy.name } : c));
-	if (category) {
-		const at = categories.findIndex((c) => c.id === SOLVERS.legacy.id);
-		categories.splice(at < 0 ? categories.length : at, 0, category);
-	}
-	return { ...data, categories };
-}
-
-// The whole Next Generation corpus takes longer to score than CI's tests, so its own workflow (physics-corpus.yml)
-// scores it and publishes the category; CI's regression gate scores only the scenes it guards. So CI's page takes
-// the Next Generation category from the published page (--published), and the corpus workflow puts its fresh one into
-// the published page (--nextgen <scoreboard.json> --published <parity.json>, without --records).
 function main(argv) {
 	const opts = { repo: process.env.GITHUB_REPOSITORY, commit: process.env.GITHUB_SHA };
 	for (let i = 0; i < argv.length; i += 2) opts[argv[i].replace(/^--/, '')] = argv[i + 1];
-	const published = opts.published ? read(opts.published) : null;
-	if (opts.nextgen && !opts.records) {
-		if (!published || !opts.out) throw new Error('usage: collect.mjs --nextgen <scoreboard.json> --published <parity.json> --out <parity.json>');
-		writeFileSync(opts.out, `${JSON.stringify(withNextgen(published, physicsCategory(read(opts.nextgen), 'nextgen', coverageInputs())), null, '\t')}\n`);
-		return;
-	}
-	if (!opts.records || !opts.out || !opts.repo || !opts.commit) throw new Error('usage: collect.mjs --records <dir> --out <parity.json> [--results <results.json>] [--published <parity.json>] [--repo <owner/name>] [--commit <sha>]');
+	if (!opts.records || !opts.out || !opts.repo || !opts.commit) throw new Error('usage: collect.mjs --records <dir> --out <parity.json> [--results <results.json>] [--repo <owner/name>] [--commit <sha>]');
 	const collected = collect(opts.records, opts);
-	const kept = published?.categories?.find((c) => c.id === SOLVERS.nextgen.id);
-	const data = kept ? withNextgen(collected.data, kept) : collected.data;
-	writeFileSync(opts.out, `${JSON.stringify(data, null, '\t')}\n`);
+	writeFileSync(opts.out, `${JSON.stringify(collected.data, null, '\t')}\n`);
 	// (compact: the probes' lines are most of a run's output)
 	if (opts.results) writeFileSync(opts.results, `${JSON.stringify(collected.results)}\n`);
 }

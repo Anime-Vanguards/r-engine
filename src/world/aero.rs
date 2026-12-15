@@ -1,6 +1,6 @@
 //! Aerodynamics: Workspace.FluidForces = Experimental, BasePart.EnableFluidForces, Workspace.AirDensity and GlobalWind.
 //!
-//! Measured in Studio 0.749 (NextGen) with FluidForceSensor:EvaluateAsync sweeps and stepped truth scenes
+//! Measured in Studio 0.749 with FluidForceSensor:EvaluateAsync sweeps and stepped truth scenes
 //! (results/AERO-O.md, spec/aerodynamics.md):
 //! - Each face of a box takes a force along its inward normal at sample points: f = ρ·|u|²·w·C(s), with u the
 //!   point's velocity through the air, s = u·n/|u|, only where u·n > 0. A *plate* (smallest dimension at most 0.2 of
@@ -362,13 +362,6 @@ pub fn shield_enabled() -> bool {
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_AERO_SHIELD, &ON, |value| value != Some("0"))
 }
 
-/// A fluid-forced NextGen body with unequal inertia turns by the implicit trapezoid at its world momentum (gravity.rs);
-/// R_ENGINE_AERO_TRAPEZOID=0 carries its angular velocity instead, as before.
-pub fn trapezoid_enabled() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_AERO_TRAPEZOID, &ON, |value| value != Some("0"))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -430,39 +423,6 @@ mod tests {
         cube.add_box(Vec3::ZERO, Mat3::IDENTITY, Vec3::splat(2.0), true, 1.0);
         let (_, t) = cube.evaluate(Mat3::IDENTITY, Vec3::ZERO, Vec3::new(0.0, 10.0, 0.0), Vec3::ZERO, 0.0012);
         assert!((t.y / (0.0012 * 100.0) + 29.98308).abs() < 1e-3, "{t}");
-    }
-
-    #[test]
-    fn a_tumbling_rod_stays_on_its_spin_axis() {
-        // fluid-forces/rod-spin: a 0.4x12x0.4 rod of density 0.1 thrown at 20 studs/s along x, spinning 10 rad/s about z,
-        // stepped at 240 Hz. Carrying world momentum with an explicit turn blew its tiny long-axis inertia up to 850 rad/s
-        // by frame 9. With the implicit trapezoid its out-of-plane spin follows Studio's: frame 12 reads
-        // (-0.2225, -0.0898) rad/s about x and y, and the rod stays in its plane (vz 1e-4).
-        use crate::world::gravity::{Body, FlightDrift, FlightRules, Input, SinglePartFlight, flight_steps};
-        let size = Vec3::new(0.4, 12.0, 0.4);
-        let mass = 0.1 * size.x * size.y * size.z;
-        let inertia = Mat3::from_diagonal(Vec3::new(size.y * size.y + size.z * size.z, size.x * size.x + size.z * size.z,
-            size.x * size.x + size.y * size.y) * (mass / 12.0));
-        let mut rod = AeroBody::default();
-        rod.add_box(Vec3::ZERO, Mat3::IDENTITY, size * 0.5, true, 1.0);
-        let air = Air { density: 0.0012, wind: Vec3::ZERO };
-        let (mut centre, mut rot) = (Vec3::new(0.0, 100.0, 0.0), Mat3::IDENTITY);
-        let (mut linear, mut spin) = (Vec3::new(20.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 10.0));
-        for _ in 0..12 {
-            let flight = Flight { body: &rod, air, start_rot: rot, start_centre: centre, mass, shield: true };
-            let body = Body { mass, centre, inertia: rot * inertia * rot.transpose() };
-            let single = SinglePartFlight { centre, mass, isotropic: false, centred: true, frame: Some((rot, inertia)) };
-            let mut ticks = std::iter::repeat_n(1.0f32 / 240.0, 4);
-            let (motion, _, _) = flight_steps::<true>(Input { linear, spin, ..Input::default() }, Some(body), (|_, _| Vec3::new(0.0, -196.2, 0.0), |_, _, _| None),
-                Some(single), &mut FlightDrift::default(), FlightRules { next_generation: true, aero: Some(flight),
-                    centre: None,
-                    root: None }, |_, _| ticks.next().map(|dt| (dt, 0.0)));
-            centre += motion.moved;
-            rot = motion.rotation.map(|(r, _)| r).unwrap_or(Mat3::from_quat(motion.turn) * rot);
-            (linear, spin) = (motion.linear, motion.omega);
-        }
-        assert!((spin.truncate() - glam::Vec2::new(-0.2225, -0.0898)).length() < 0.02, "{spin}");
-        assert!(linear.z.abs() < 1e-3, "{linear}");
     }
 
     fn pair(at: Vec3) -> AeroBody {

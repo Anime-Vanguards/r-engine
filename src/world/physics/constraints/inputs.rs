@@ -13,18 +13,6 @@ pub(super) struct DriveNames {
     servo_effort: NameId,
 }
 
-/// A non-kinematic AnimationConstraint's properties (`super::animation`).
-#[derive(Clone, Copy)]
-pub(super) struct AnimationNames {
-    pub kinematic: NameId,
-    pub linear_strength: NameId,
-    pub angular_strength: NameId,
-    pub linear_damping: NameId,
-    pub angular_damping: NameId,
-    pub max_force: NameId,
-    pub max_torque: NameId,
-}
-
 #[derive(Clone, Copy)]
 pub(super) struct StopNames {
     enabled: NameId,
@@ -34,12 +22,13 @@ pub(super) struct StopNames {
 }
 
 pub(super) struct Keys {
-    pub distance: super::distance::DistanceKeys,
     pub ends: [NameId; 2],
     pub enabled: NameId,
     pub anchored: NameId,
     pub cframe: NameId,
     pub transform: NameId,
+    /// An AnimationConstraint's IsKinematic
+    pub kinematic: NameId,
     pub part_motion: [NameId; 4],
     pub hinge: DriveNames,
     pub slide: DriveNames,
@@ -51,7 +40,6 @@ pub(super) struct Keys {
     pub inclination: NameId,
     pub friction: NameId,
     pub max_angle: NameId,
-    pub animation: AnimationNames,
     /// A Rotate's Part0, Part1, C0 and C1 (articulated.rs `Kind::Rotate`)
     pub rotate: [NameId; 4],
     motor: EnumItemId,
@@ -71,22 +59,18 @@ impl Keys {
         let hinge_stops = StopNames { enabled: n("LimitsEnabled"), lower: n("LowerAngle"), upper: n("UpperAngle"), bounce: n("Restitution") };
         Self { ends: [n("Attachment0"), n("Attachment1")], enabled: n("Enabled"), anchored: n("Anchored"), cframe: n("CFrame"), transform: n("Transform"),
             part_motion: [n("Velocity"), n("RotVelocity"), n("AssemblyLinearVelocity"), n("AssemblyAngularVelocity")],
-            distance: super::distance::DistanceKeys::new(r),
             hinge, slide, cylinder, hinge_stops, slide_stops: StopNames { lower: n("LowerLimit"), upper: n("UpperLimit"), ..hinge_stops },
             cylinder_stops: StopNames { enabled: n("AngularLimitsEnabled"), bounce: n("AngularRestitution"), ..hinge_stops },
             twist_stops: StopNames { enabled: n("TwistLimitsEnabled"), lower: n("TwistLowerAngle"), upper: n("TwistUpperAngle"), ..hinge_stops },
             inclination: n("InclinationAngle"), friction: n("MaxFrictionTorque"), max_angle: n("MaxAngle"),
-            animation: AnimationNames { kinematic: n("IsKinematic"), linear_strength: n("LinearStrength"),
-                angular_strength: n("AngularStrength"), linear_damping: n("LinearDamping"), angular_damping: n("AngularDamping"),
-                max_force: n("MaxForce"), max_torque: n("MaxTorque") },
+            kinematic: n("IsKinematic"),
             rotate: [n("Part0"), n("Part1"), n("C0"), n("C1")],
             motor: r.enum_item("ActuatorType", "Motor").expect("ActuatorType.Motor"),
             servo: r.enum_item("ActuatorType", "Servo").expect("ActuatorType.Servo") }
     }
 
     pub fn properties(&self) -> Vec<NameId> {
-        let mut names = self.distance.properties().to_vec();
-        names.extend([self.enabled, self.anchored, self.cframe, self.transform, self.inclination, self.friction, self.max_angle]);
+        let mut names = vec![self.enabled, self.anchored, self.cframe, self.transform, self.kinematic, self.inclination, self.friction, self.max_angle];
         names.extend(self.ends);
         names.extend(self.part_motion);
         for d in [self.hinge, self.slide, self.cylinder] {
@@ -94,10 +78,6 @@ impl Keys {
         }
         for s in [self.hinge_stops, self.slide_stops, self.cylinder_stops, self.twist_stops] {
             names.extend([s.enabled, s.lower, s.upper, s.bounce]);
-        }
-        if super::animation::animcon_phys() {
-            let a = self.animation;
-            names.extend([a.kinematic, a.linear_strength, a.angular_strength, a.linear_damping, a.angular_damping, a.max_force, a.max_torque]);
         }
         if super::articulated::rotate_hinge() {
             names.extend(self.rotate);

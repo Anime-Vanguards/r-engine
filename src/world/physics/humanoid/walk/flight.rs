@@ -4,7 +4,7 @@
 use glam::{Quat, Vec3};
 use crate::{State, world::gravity};
 use super::{Bodies, BodyId, RUNNING};
-use gravity::{Body, FlightDrift, FlightRules, Input, Motion};
+use gravity::{Body, FlightDrift, Input, Motion};
 
 /// Slower riders can come to rest, and a sleeping body keeps its last flight: sleep::LINEAR is 0.325 studs/s, and half a second below
 /// it comes first.
@@ -15,7 +15,7 @@ const TURN: f32 = 0.5;
 struct Waiting {
     id: BodyId,
     body: Body,
-    intervals: [(usize, usize); 3],
+    intervals: [(usize, usize); 2],
 }
 
 pub(in crate::world::physics) struct Flights {
@@ -48,7 +48,7 @@ impl Flights {
 
     /// Leaves the flight of `id` for later: a motion whose sweep holds it, and the velocities the flight starts from. None: fly it now.
     /// `span`: the frame's length and the length of its ticks, in seconds.
-    pub fn wait(&mut self, (id, body): (BodyId, Body), input: Input, radius: f32, intervals: [(usize, usize); 3], span: [f32; 2], g: Vec3)
+    pub fn wait(&mut self, (id, body): (BodyId, Body), input: Input, radius: f32, intervals: [(usize, usize); 2], span: [f32; 2], g: Vec3)
         -> Option<(Motion, Vec3, Vec3)> {
         let v = input.linear;
         if g.y > 0.0 || v.length_squared() < MOVING * MOVING { return None; }
@@ -63,8 +63,7 @@ impl Flights {
         let held = spin * dt <= TURN && moved.is_finite();
         if !held { return None; }
         self.waiting.push(Waiting { id, body, intervals });
-        let bound = Motion { linear: v, omega: Vec3::X * spin, moved, single_position: None, turn: Quat::IDENTITY, centre: None,
-            rotation: None, root_position: None };
+        let bound = Motion { linear: v, omega: Vec3::X * spin, moved, single_position: None, turn: Quat::IDENTITY, centre: None };
         Some((bound, v, inverse * momentum))
     }
 
@@ -83,10 +82,10 @@ impl Flights {
     }
 }
 
-fn fly(input: Input, body: Body, intervals: [(usize, usize); 3], g: Vec3) -> (Motion, Vec3, Vec3) {
+fn fly(input: Input, body: Body, intervals: [(usize, usize); 2], g: Vec3) -> (Motion, Vec3, Vec3) {
     let mut ticks = intervals.into_iter().flat_map(|(stride, count)| std::iter::repeat_n(stride, count));
     gravity::flight_steps::<true>(input, Some(body), (|_: Quat, _: Vec3| g, |_: Quat, _: Vec3, _: f32| None), None,
-        &mut FlightDrift::default(), FlightRules::default(), |_, _| Some((ticks.next()? as f32 / 240.0, 0.0)))
+        &mut FlightDrift::default(), None, |_, _| Some((ticks.next()? as f32 / 240.0, 0.0)))
 }
 
 #[test]
@@ -104,7 +103,7 @@ fn walking_batch_waiting_flights_stay_inside_their_sweep() {
         let input = Input { linear: Vec3::new(at(1, 40.0), at(5, 2.0), at(9, 40.0)),
             spin: Vec3::new(at(13, 1.0), at(17, 1.0), at(21, 1.0)), ..Input::default() };
         let body = Body { mass: 12.6, centre: Vec3::ZERO, inertia };
-        let intervals = [[(4, 1), (4, 0), (4, 0)], [(1, 4), (4, 0), (4, 0)], [(2, 1), (1, 2), (4, 0)]][(k % 3) as usize];
+        let intervals = [[(4, 1), (4, 0)], [(1, 4), (4, 0)], [(2, 1), (1, 2)]][(k % 3) as usize];
         let Some((bound, linear, spin)) = flights.wait((0, body), input, 3.0, intervals, [4.0 * H; 2], g) else { continue };
         waited += 1;
         let flown = fly(input, body, intervals, g);
