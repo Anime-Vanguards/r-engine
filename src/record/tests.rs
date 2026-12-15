@@ -5494,6 +5494,81 @@ fn kept_subtrees_record_what_listing_everything_records() {
     assert_eq!(scene, whole_scene);
 }
 
+/// An Adornee written does not make a walk list the whole Workspace again (a lobby's 16,000 instances at every walk while the
+/// game moved a GUI's Adornee): only the PlayerGui's world GUIs are drawn at their Adornee, and every walk lists those anew. Each
+/// frame here writes a PlayerGui SurfaceGui's Adornee to another part of a kept map, a BillboardGui's and a world Highlight's
+/// now and then, and adds a part: what listing everything records. R_ENGINE_RECORD_WALK_INCREMENTAL=0 lists everything after
+/// an Adornee write, as before.
+#[test]
+fn kept_subtrees_after_adornee_writes_record_what_listing_everything_records() {
+    let source = r##"
+        local PlayerGui = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+        local Map = Instance.new("Folder")
+        Map.Name = "Map"
+        for M = 1, 4 do
+            local Model = Instance.new("Model")
+            Model.Name = "M" .. M
+            for P = 1, 40 do
+                local Part = Instance.new("Part")
+                Part.Name = "P" .. P
+                Part.Anchored = true
+                Part.CFrame = CFrame.new(M * 10, P, 0)
+                Part.Parent = Model
+            end
+            Model.Parent = Map
+        end
+        local Glow = Instance.new("Highlight")
+        Glow.Name = "Glow"
+        Glow.Parent = Map.M4
+        Map.Parent = workspace
+        local Holder = Instance.new("ScreenGui")
+        Holder.Name = "Holder"
+        local Board = Instance.new("SurfaceGui")
+        Board.Name = "Board"
+        local Text = Instance.new("TextLabel")
+        Text.Name = "Text"
+        Text.Parent = Board
+        Board.Parent = Holder
+        local Tag = Instance.new("BillboardGui")
+        Tag.Name = "Tag"
+        Tag.Parent = Holder
+        Holder.Parent = PlayerGui
+        local Frame = 0
+        game:GetService("RunService").Heartbeat:Connect(function()
+            Frame += 1
+            Board.Adornee = Map["M" .. (Frame % 4 + 1)]["P" .. Frame]
+            if Frame % 3 == 0 then
+                Tag.Adornee = if Frame % 6 == 0 then Map.M2.P9 else nil
+                Glow.Adornee = Map.M1["P" .. Frame]
+            end
+            if Frame == 12 then
+                Map.M1["P" .. Frame]:Destroy()
+            end
+            local Part = Instance.new("Part")
+            Part.Name = "New" .. Frame
+            Part.Parent = Map.M3
+        end)
+    "##;
+    let options = || Options { mode: "play".into(), ..Options::default() };
+    WHOLE_WALKS.with(|whole| whole.set(true));
+    let (whole_playback, _, _, _, whole_scene) = record_prepared(options(), source, 24, false, |_| {});
+    let (playback, _, _, _, scene) = record_prepared(options(), source, 24, false, |_| {});
+    let kept = KEPT_WALKS.with(std::cell::Cell::get);
+    assert!(kept >= 20, "subtrees were kept in the frames an Adornee was written: {kept}");
+    assert_eq!(playback, whole_playback);
+    assert_eq!(scene, whole_scene);
+    let job = crate::env_track::Job::new([("R_ENGINE_RECORD_WALK_INCREMENTAL", Some("0"))]).unwrap();
+    let before = {
+        let _here = crate::env_track::enter(Some(job));
+        record_prepared(options(), source, 24, false, |_| {})
+    };
+    assert_eq!(KEPT_WALKS.with(std::cell::Cell::get), 0, "switched off, every walk after an Adornee write lists everything");
+    assert_eq!((before.0, before.4), (whole_playback, whole_scene));
+    // (the GUI was drawn on the parts its Adornee named)
+    let moves = find(&playback["actions"], |a| a["target"].as_str().is_some_and(|target| target.ends_with("Board")) && a["parent"].is_string());
+    assert!(moves.len() >= 20, "{}", moves.len());
+}
+
 /// A FaceControls' values (the face a client poses a dynamic head's mesh with, E18) reach the playback: files keep none (the
 /// scene file's FaceControls holds no value), so the values it has when it appears are `set` at that frame (those at 0 are
 /// not: r-object reads 0), a later write is a `set`, and a value written every frame is keyed as a tween.

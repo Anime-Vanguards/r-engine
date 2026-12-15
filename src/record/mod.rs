@@ -1170,6 +1170,17 @@ struct Inner {
     keep_none: bool,
     /// Enabled unless `R_ENGINE_TYPED_DELTA=0`: gates typed delta streaming, dirty skip, `needs_walk`, `drawn_cframe_cached`, and lazy `ActionRef`s
     fast_paths: bool,
+    /// Walks cost what changed since the last one: unchanged Workspace subtrees are kept after an Adornee was written too (only the
+    /// PlayerGui's GUIs are drawn at their Adornee, and every walk lists those anew), and a look for world GUIs in a ScreenGui
+    /// passes what held none and did not change since ([`Inner::gui_clear`]). On unless `R_ENGINE_RECORD_WALK_INCREMENTAL=0`,
+    /// which lists the whole world after an Adornee write and looks through a changed ScreenGui whole, as before
+    incremental: bool,
+    /// Instances of the PlayerGui that held no world GUI (a SurfaceGui or BillboardGui) at or below them when last looked through:
+    /// the shape epoch of that look (a mark in it or later is a change since), and whether they were in a ScreenGui
+    gui_clear: FxHashMap<InstanceId, (u32, bool)>,
+    /// Instances the looks for world GUIs visited (tests)
+    #[cfg(test)]
+    gui_looked: u32,
     /// Shape epoch of the last completed `walk_world`
     walked_epoch: Option<u32>,
     /// Shape epoch at which `PlayerGui` was last verified to have no new world GUIs
@@ -1234,7 +1245,8 @@ pub struct Recorder {
 impl Recorder {
     /// Installs the recorder's hooks on `engine` (property writes, world events).
     pub fn install(engine: &Rc<Engine>, fps: f64) -> Recorder {
-        let mut state = Inner { fps, fast_paths: stream::typed_delta_enabled(), ..Default::default() };
+        let incremental = crate::env_track::var(crate::env_track::Key::R_ENGINE_RECORD_WALK_INCREMENTAL).as_deref() != Some("0");
+        let mut state = Inner { fps, fast_paths: stream::typed_delta_enabled(), incremental, ..Default::default() };
         // (a world root named PlayerGui is renamed rather than mixed with the scene's PlayerGui; so is one named as its Players)
         state.names.entry(None).or_default().used.insert(PLAYER_GUI.to_string());
         state.names.entry(None).or_default().used.insert(PLAYERS.to_string());
@@ -4331,8 +4343,10 @@ fn walk_world(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lighting: O
     // (the shape epoch this walk sees the tree in: a subtree marked in it or later changed after this walk listed it)
     let epoch = state.dom.next_shape_epoch();
     let last_walk = inner.walks;
-    // (a walk after the drawn camera changed, an Adornee was written or with styled pseudo-instances lists everything again)
-    let reuse = !inner.adornee_written && inner.segment_camera == Some(inner.drawn_camera) && !crate::styles::has_pseudo(state);
+    // (a walk after the drawn camera changed or with styled pseudo-instances lists everything again. An Adornee written moves
+    // none of the Workspace's: it places the PlayerGui's GUIs, listed anew below (`adorned`); under
+    // R_ENGINE_RECORD_WALK_INCREMENTAL=0 a walk after one lists everything again too)
+    let reuse = (inner.incremental || !inner.adornee_written) && inner.segment_camera == Some(inner.drawn_camera) && !crate::styles::has_pseudo(state);
     #[cfg(test)]
     let reuse = reuse && !inner.whole_walks;
     inner.segment_camera = Some(inner.drawn_camera);
@@ -4454,6 +4468,9 @@ fn walk_world(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lighting: O
         let mut stamped = false;
         let adornee_name = engine.reflection.name_id("Adornee");
         let skip_screen_gui = inner.fast_paths && inner.skip_screen_gui;
+        let look_once = skip_screen_gui && inner.incremental;
+        #[cfg(test)]
+        let look_once = look_once && !inner.whole_walks;
         let pg_children = state.dom.children_of(player_gui);
         if skip_screen_gui && !inner.player_gui_no_world.is_empty() {
             inner.player_gui_no_world.retain(|id, _| pg_children.iter().any(|c| c == id));
@@ -4476,6 +4493,10 @@ fn walk_world(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lighting: O
             guis.clear();
             guis.push((top, GuiScope::Top));
             while let Some((id, scope)) = guis.pop() {
+                // (nothing of a ScreenGui's is listed but the world GUIs in it: none at or below this one)
+                if look_once && scope == GuiScope::InScreen && clear_of_world_gui(inner, state, engine, id, true, epoch) {
+                    continue;
+                }
                 let class = state.dom.at(id).class;
                 let is_world_gui = is_a(engine, class, "SurfaceGuiBase") || is_a(engine, class, "BillboardGui");
                 if is_world_gui {
@@ -4656,6 +4677,10 @@ fn walk_world(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lighting: O
     if inner.segments.len() > 64 && walk.is_multiple_of(64) {
         inner.segments.retain(|_, segment| segment.walk == walk);
     }
+    // (destroyed instances: a stale id reads as changed)
+    if inner.gui_clear.len() > 1024 && walk.is_multiple_of(64) {
+        inner.gui_clear.retain(|&id, _| state.dom.shape_mark(id) != u32::MAX);
+    }
     // Departures: what was there at the last walk and is not now
     let previous = std::mem::replace(&mut inner.present_list, found);
     for &index in &previous {
@@ -4760,6 +4785,7 @@ fn needs_walk(inner: &mut Inner, state: &State, engine: &Engine, lighting: Optio
                     return true;
                 }
             }
+            let looked = if inner.incremental { state.dom.next_shape_epoch() } else { 0 };
             let mut checked_no_world: Vec<InstanceId> = Vec::new();
             for &top in children {
                 if inner.player_gui_world_tops.contains(&top) {
@@ -4768,7 +4794,8 @@ fn needs_walk(inner: &mut Inner, state: &State, engine: &Engine, lighting: Optio
                 if inner.player_gui_no_world.get(&top).is_some_and(|&cached| state.dom.shape_mark(top) < cached) {
                     continue;
                 }
-                if subtree_has_world_gui(inner, state, engine, top) {
+                let world_gui = if inner.incremental { !clear_of_world_gui(inner, state, engine, top, false, looked) } else { subtree_has_world_gui(inner, state, engine, top) };
+                if world_gui {
                     return true;
                 }
                 checked_no_world.push(top);
@@ -4786,6 +4813,49 @@ fn needs_walk(inner: &mut Inner, state: &State, engine: &Engine, lighting: Optio
         return true;
     }
     false
+}
+
+/// Whether no `SurfaceGuiBase` or `BillboardGui` is at or below `root` ([`subtree_has_world_gui`]'s answer, `in_screen` as there),
+/// passing every instance found clear before whose subtree has not changed since ([`Inner::gui_clear`]): `epoch` is the shape
+/// epoch this look sees the tree in.
+fn clear_of_world_gui(inner: &mut Inner, state: &State, engine: &Engine, root: InstanceId, in_screen: bool, epoch: u32) -> bool {
+    enum Step {
+        Look(InstanceId, bool),
+        /// Everything below it was clear
+        Clear(InstanceId, bool),
+    }
+    let mut stack = vec![Step::Look(root, in_screen)];
+    while let Some(step) = stack.pop() {
+        let (id, in_screen) = match step {
+            Step::Look(id, in_screen) => (id, in_screen),
+            Step::Clear(id, in_screen) => {
+                inner.gui_clear.insert(id, (epoch, in_screen));
+                continue;
+            }
+        };
+        // (a mark in the epoch of the last look or later: something at or below it changed, or it was put somewhere)
+        if inner.gui_clear.get(&id).is_some_and(|&(looked, was_in_screen)| was_in_screen == in_screen && state.dom.shape_mark(id) < looked) {
+            continue;
+        }
+        #[cfg(test)]
+        {
+            inner.gui_looked += 1;
+        }
+        let class = state.dom.at(id).class;
+        if is_a(engine, class, "SurfaceGuiBase") || is_a(engine, class, "BillboardGui") {
+            return false;
+        }
+        let child_in_screen = in_screen || class_name(engine, class) == "ScreenGui";
+        if !in_screen || walk_of(inner, engine, class) == Walk::Open {
+            let children = state.dom.children_of(id);
+            // (one without children is as cheap to look at again as to remember)
+            if !children.is_empty() {
+                stack.push(Step::Clear(id, in_screen));
+                stack.extend(children.iter().map(|&child| Step::Look(child, child_in_screen)));
+            }
+        }
+    }
+    true
 }
 
 /// Whether `root` or any walkable descendant is a `SurfaceGuiBase` or `BillboardGui`,

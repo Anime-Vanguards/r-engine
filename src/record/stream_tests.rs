@@ -1492,3 +1492,145 @@ fn a_recorder_that_keeps_no_history_hands_over_the_same_takes_and_holds_a_frames
     let most = *forgot_held[50..].iter().max().unwrap();
     assert!(most <= forgot_held[50] + 16, "keeping none: {} after 50 frames, at most {most} after", forgot_held[50]);
 }
+
+/// A change in a ScreenGui makes the recorder look for world GUIs (a SurfaceGui in it can be drawn in the world) in what changed,
+/// not through the whole ScreenGui again (a lobby's Windows, 1-2 ms at every change). A HUD of 20 windows of 60 labels changes
+/// every frame: a label added, a SurfaceGui put deep in a window found clear before and taken out, a panel built elsewhere with a
+/// BillboardGui in it put into a window, the window moved into another ScreenGui and out to the PlayerGui. Every take and the
+/// recording are those of walks that list everything; a frame that adds a label looks at a few instances.
+/// R_ENGINE_RECORD_WALK_INCREMENTAL=0 looks through every changed ScreenGui whole, as before.
+#[test]
+fn a_changed_screen_gui_is_looked_through_only_where_it_changed() {
+    if !super::typed_delta_enabled() {
+        return;
+    }
+    const SCRIPT: &str = r#"
+local Players = game:GetService("Players")
+local pg = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+if not pg then
+    pg = Instance.new("PlayerGui")
+    pg.Parent = Players.LocalPlayer
+end
+local board = Instance.new("Part")
+board.Name = "Board"
+board.Anchored = true
+board.Parent = workspace
+local hud = Instance.new("ScreenGui")
+hud.Name = "Hud"
+local windows = {}
+for w = 1, 20 do
+    local window = Instance.new("Frame")
+    window.Name = "Window" .. w
+    for l = 1, 60 do
+        local label = Instance.new("TextLabel")
+        label.Name = "L" .. l
+        Instance.new("UIStroke").Parent = label
+        label.Parent = window
+    end
+    window.Parent = hud
+    windows[w] = window
+end
+hud.Parent = pg
+local other = Instance.new("ScreenGui")
+other.Name = "Other"
+other.Parent = pg
+local folder = Instance.new("Folder")
+folder.Name = "Folder"
+folder.Parent = pg
+local sign, panel
+local frame = 0
+game:GetService("RunService").Heartbeat:Connect(function()
+    frame += 1
+    if frame == 8 then
+        sign = Instance.new("SurfaceGui")
+        sign.Name = "Sign"
+        Instance.new("TextLabel").Parent = sign
+        sign.Adornee = board
+        sign.Parent = windows[3].L7
+    elseif frame == 12 then
+        sign.Parent = nil
+    elseif frame == 14 then
+        panel = Instance.new("Frame")
+        panel.Name = "Panel"
+        local tag = Instance.new("BillboardGui")
+        tag.Name = "Tag"
+        tag.Adornee = board
+        Instance.new("Frame").Parent = tag
+        tag.Parent = panel
+    elseif frame == 16 then
+        panel.Parent = windows[5]
+    elseif frame == 18 then
+        windows[5].Parent = other
+    elseif frame == 20 then
+        windows[5].Parent = folder
+    elseif frame == 22 then
+        panel.Parent = nil
+        windows[6].Parent = folder
+    elseif frame == 24 then
+        sign.Parent = windows[6]
+    elseif frame == 26 then
+        sign:Destroy()
+    else
+        local label = Instance.new("TextLabel")
+        label.Name = "Added" .. frame
+        label.Parent = windows[frame % 20 + 1].L1
+    end
+end)
+"#;
+    let run = |whole: bool| {
+        let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
+        let lua = Lua::new();
+        engine_lua::start(&lua, &engine).expect("start");
+        let recorder = Recorder::install(&engine, 60.0);
+        recorder.stream_with(StreamOptions { skip_screen_gui: true });
+        if whole {
+            recorder.walk_whole();
+        }
+        let script = {
+            let mut state = engine.state.borrow_mut();
+            let class = engine.reflection.class_id("ModuleScript").unwrap();
+            crate::instance::create_named(&mut state, &engine.reflection, class, "Harness")
+        };
+        let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
+        let function = lua.load(SCRIPT).set_name("=Harness").set_environment(env).into_function().expect("compile");
+        let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
+        if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
+            panic!("harness failed: {message}");
+        }
+        let mut taken = Vec::new();
+        let mut looked = Vec::new();
+        let mut last = 0;
+        for frame in 0..=30u32 {
+            if frame > 0 {
+                scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("frame");
+            }
+            recorder.sample(&engine, frame);
+            // (rbx-dom names each file root with a random referent)
+            let take = format!("{:?}", recorder.take_typed().expect("a typed take"));
+            taken.push(take.split("Ref(Some(").map(|part| part.trim_start_matches(|c: char| c.is_ascii_digit())).collect::<String>());
+            let total = recorder.inner.borrow().gui_looked;
+            looked.push(total - last);
+            last = total;
+        }
+        let out = std::env::temp_dir().join(format!("r-engine-typed-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        recorder.write(&engine, &out, Map::new()).expect("write");
+        let scene = std::fs::read(out.join("scene.rbxm")).unwrap();
+        let playback = std::fs::read_to_string(out.join("playback.json")).unwrap();
+        let _ = std::fs::remove_dir_all(&out);
+        drop(lua);
+        engine.teardown();
+        (taken, scene, playback, looked)
+    };
+    let (whole_taken, whole_scene, whole_playback, _) = run(true);
+    let (taken, scene, playback, looked) = run(false);
+    for (frame, (a, b)) in whole_taken.iter().zip(&taken).enumerate() {
+        assert_eq!(a, b, "the take of frame {frame}");
+    }
+    assert_eq!(playback, whole_playback);
+    assert_eq!(scene, whole_scene);
+    assert!(playback.contains("Sign") && playback.contains("Tag"), "the world GUIs put into the windows were recorded: {playback}");
+    // (the HUD is 2,400 instances; a label added is seen through its window's, its siblings' and the windows' marks)
+    for frame in [3usize, 5, 9, 10, 28, 29] {
+        assert!((1..=200).contains(&looked[frame]), "frame {frame} looked at {}: {looked:?}", looked[frame]);
+    }
+}
