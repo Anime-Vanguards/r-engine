@@ -915,7 +915,7 @@ struct Inner {
     fps: f64,
     /// The moments of frames 1.. when they are not every 1 / fps
     times: Option<FrameTimes>,
-    records: Vec<Record>,
+    records: Records,
     by_id: FxHashMap<InstanceId, usize>,
     /// Per record: in the world at the last walk (what was drawn then)
     present: Vec<bool>,
@@ -934,6 +934,69 @@ struct Inner {
     /// Every walk lists the whole world, keeping no segment (a test's reference), and how many walks kept one (tests)
     #[cfg(test)]
     whole_walks: bool,
+/// The run's records by index, in blocks that never move. A run only adds records and a [`Record`] is about 600 bytes: one list of a
+/// lobby's 21,000 copied 12 MB each time it was full, 3 ms in the frame that added one (and full it was every 1,024 records, as
+/// each take gives back what a list holds spare).
+#[derive(Default)]
+struct Records {
+    /// Each full but the last, and made at its full size
+    blocks: Vec<Vec<Record>>,
+}
+
+impl Records {
+    const BLOCK: usize = 1024;
+
+    fn len(&self) -> usize {
+        self.blocks.last().map_or(0, |last| (self.blocks.len() - 1) * Self::BLOCK + last.len())
+    }
+
+    fn push(&mut self, record: Record) {
+        match self.blocks.last_mut() {
+            Some(last) if last.len() < Self::BLOCK => last.push(record),
+            _ => {
+                let mut block = Vec::with_capacity(Self::BLOCK);
+                block.push(record);
+                self.blocks.push(block);
+            }
+        }
+    }
+
+    fn get_mut(&mut self, index: usize) -> Option<&mut Record> {
+        self.blocks.get_mut(index / Self::BLOCK)?.get_mut(index % Self::BLOCK)
+    }
+
+    fn iter(&self) -> impl Iterator<Item = &Record> {
+        self.blocks.iter().flatten()
+    }
+
+    /// The records of `range`, whose end is at most [`Records::len`]
+    fn range(&self, range: std::ops::Range<usize>) -> impl Iterator<Item = &Record> {
+        let first = (range.start / Self::BLOCK).min(self.blocks.len());
+        self.blocks[first..].iter().flatten().skip(range.start % Self::BLOCK).take(range.len())
+    }
+
+    /// [`Records::range`], to write
+    fn range_mut(&mut self, range: std::ops::Range<usize>) -> impl Iterator<Item = &mut Record> {
+        let first = (range.start / Self::BLOCK).min(self.blocks.len());
+        self.blocks[first..].iter_mut().flatten().skip(range.start % Self::BLOCK).take(range.len())
+    }
+}
+
+impl std::ops::Index<usize> for Records {
+    type Output = Record;
+    #[inline]
+    fn index(&self, index: usize) -> &Record {
+        &self.blocks[index / Self::BLOCK][index % Self::BLOCK]
+    }
+}
+
+impl std::ops::IndexMut<usize> for Records {
+    #[inline]
+    fn index_mut(&mut self, index: usize) -> &mut Record {
+        &mut self.blocks[index / Self::BLOCK][index % Self::BLOCK]
+    }
+}
+
     #[cfg(test)]
     kept_walks: u32,
     /// Per slot, the walk that listed the instance in it before the PlayerGui's adorned GUIs were looked at (its generation and
@@ -6210,7 +6273,7 @@ fn playback(inner: &Inner) -> Playback {
     }
     // a part that stays put under a part that moves stays put (r-object carries what is under a moving part);
     // an attachment or a bone (an Attachment) is never pinned: it goes where its part goes
-    for record in &inner.records {
+    for record in inner.records.iter() {
         if record.motion.is_empty() && !record.attachment && record.rest.is_some() {
             let mut ancestor = record.parent;
             while let Some(index) = ancestor {

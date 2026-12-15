@@ -515,7 +515,7 @@ fn forget_handed(inner: &mut Inner, stream: &mut Stream) {
     if shed {
         let up_to = stream.records.min(inner.records.len());
         if stream.shed_records < up_to {
-            for record in &mut inner.records[stream.shed_records..up_to] {
+            for record in inner.records.range_mut(stream.shed_records..up_to) {
                 record.properties = Vec::new();
                 record.references = Vec::new();
             }
@@ -542,7 +542,7 @@ fn forget_handed(inner: &mut Inner, stream: &mut Stream) {
     if compact_file_enabled() {
         let up_to = stream.records.min(inner.records.len());
         if stream.compacted_records < up_to {
-            for record in &mut inner.records[stream.compacted_records..up_to] {
+            for record in inner.records.range_mut(stream.compacted_records..up_to) {
                 record.compact_file();
             }
             stream.compacted_records = up_to;
@@ -555,9 +555,6 @@ fn forget_handed(inner: &mut Inner, stream: &mut Stream) {
                 record.compact_file();
             }
             stream.compacted_file_roots = true;
-        }
-        if inner.records.capacity() > inner.records.len() + 4096 {
-            inner.records.shrink_to(inner.records.len() + 1024);
         }
         if inner.by_id.capacity() > inner.by_id.len() + 4096 {
             inner.by_id.shrink_to(inner.by_id.len() + 1024);
@@ -572,6 +569,15 @@ fn forget_handed(inner: &mut Inner, stream: &mut Stream) {
             stream.cursors.shrink_to(stream.cursors.len() + 1024);
         }
     }
+}
+
+/// `cursors` made `to` long, with room for as many more as a take leaves it ([`forget_handed`]): doubled, it was cut and doubled
+/// again every 1,024 records, all of it copied each time.
+fn grow_cursors(cursors: &mut Vec<Cursor>, to: usize) {
+    if to > cursors.capacity() {
+        cursors.reserve_exact(to - cursors.len() + 4096);
+    }
+    cursors.resize_with(to, Cursor::default);
 }
 
 /// Shrinks a drained vector when its boot-time capacity far exceeds its retained length.
@@ -687,7 +693,7 @@ fn take(inner: &Inner, stream: &mut Stream, touched: Vec<usize>) -> Streamed {
     let (scene, parents, mut refs) = if to > from || stream.first_take.is_none() { fragment(inner, stream, from, to) } else { (None, Vec::new(), Vec::new()) };
     stream.first_take.get_or_insert(to);
     stream.records = to;
-    stream.cursors.resize_with(to, Cursor::default);
+    grow_cursors(&mut stream.cursors, to);
     // references to instances that came in since they were asked for
     stream.pending.retain(|&(index, property, target)| match inner.by_id.get(&target) {
         Some(&found) if found < to => {
@@ -756,7 +762,7 @@ fn take_typed(inner: &Inner, stream: &mut Stream, touched: Vec<usize>) -> LiveDe
     }
     stream.first_take.get_or_insert(to);
     stream.records = to;
-    stream.cursors.resize_with(to, Cursor::default);
+    grow_cursors(&mut stream.cursors, to);
     stream.pending.retain(|&(index, property, target)| match inner.by_id.get(&target) {
         Some(&found) if found < to => {
             delta.refs.push(DeltaRef { source_record: index as u32, property, target_record: found as u32 });
@@ -1245,7 +1251,7 @@ fn typed_fragment(inner: &Inner, stream: &mut Stream, from: usize, to: usize, de
     let mut next_index = 0u32;
     let unique_id_key = ustr("UniqueId");
     delta.instances.reserve(to.saturating_sub(from));
-    for (offset, record) in inner.records[from..to].iter().enumerate() {
+    for (offset, record) in inner.records.range(from..to).enumerate() {
         let mut create_folder = None;
         let parent_folder = if record.parent.is_none() {
             folder_slot(record).map(|slot| {
@@ -1318,7 +1324,7 @@ fn fragment(inner: &Inner, stream: &mut Stream, from: usize, to: usize) -> (Opti
     let mut unique_ids: FxHashSet<dom::UniqueId> = FxHashSet::default();
     let mut next_index = 0u32;
     let unique_id_key = ustr("UniqueId");
-    for record in &inner.records[from..to] {
+    for record in inner.records.range(from..to) {
         let parent = match record.parent {
             Some(index) if index >= from => refs[index - from],
             Some(index) => {
@@ -1373,7 +1379,7 @@ fn fragment(inner: &Inner, stream: &mut Stream, from: usize, to: usize) -> (Opti
     }
     // the instance references the file holds: those inside the fragment as its values, the rest by path
     let mut completed = Vec::new();
-    for (offset, record) in inner.records[from..to].iter().enumerate() {
+    for (offset, record) in inner.records.range(from..to).enumerate() {
         for &(property, target) in &record.references {
             match inner.by_id.get(&target).copied() {
                 Some(found) if found >= from && found < to => {
