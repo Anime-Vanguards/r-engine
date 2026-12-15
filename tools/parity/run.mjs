@@ -160,8 +160,7 @@ export function readExpected(name, server = false, loopback = false) {
 	return { header: lines.filter(line => line.startsWith("# ")), lines: lines.filter(line => !line.startsWith("# ")) };
 }
 
-// A probe's options, from a line "-- parity: identity=4 device=desktop rendered flag=FFlagEnableLoadModule" (capture_sim.py
-// reads the same line; "flag" names one engine flag the capture turns on).
+// A probe's options, from a line "-- parity: identity=4 device=desktop rendered".
 export function probeOptions(name) {
 	const probe = fs.readFileSync(path.join(PROBES, `${name}.luau`), "utf8");
 	const match = probe.match(/--\s*parity:([^\r\n]*)/);
@@ -222,12 +221,11 @@ __ParityRealPrint("@done")`;
 export function rEngineRun(name, scratch, server = false, realAssets = false) {
 	const harness = path.join(scratch, `${name}.luau`);
 	const text = `return function(Context)\n${HARNESS_PRINT}\n${body(name)}\n${HARNESS_FLUSH}\nend\n`;
-	// (the server capture's place has ServerScriptService.LoadStringEnabled on; a probe's "flag=" names an engine flag it needs on;
+	// (the server capture's place has ServerScriptService.LoadStringEnabled on;
 	// "context=edit" runs it as a plugin's code, in r-engine's edit run context: a probe captured at identity 4, which has the
 	// Plugin capability a game script lacks)
 	const options = probeOptions(name);
 	const context = server ? ["--run-context", "server", "--load-string"] : options.context === "edit" ? ["--mode", "edit", "--run-context", "edit"] : [];
-	if (options.flag === "FFlagEnableLoadModule") context.push("--load-module");
 	// ("identity=4": a probe the capture ran at the command bar's identity: the harness's own code runs at it, as the capture's job
 	// did, and the scripts it starts at a game script's. "identity=2" with "context=edit": an edit run whose code is a game
 	// script's, held to a plugin's capture)

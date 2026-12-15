@@ -136,8 +136,6 @@ prop LuaSettings.GcPause error GcPause is not a valid member of LuaSettings "Lua
 prop LuaSettings.DefaultWaitTime error DefaultWaitTime is not a valid member of LuaSettings "Lua"
 enum ok Automatic 0 QualityLevel true
 method GetMaxQualityLevel ok 22 | dot error Expected ':' not '.' calling member function GetMaxQualityLevel
-method GetFFlag error Flag NoSuchFlagAnywhere referenced from Lua isn't defined in C++ code | error Argument 1 missing or nil | error Flag 12 referenced from Lua isn't defined in C++ code
-method GetFVariable error Flag NoSuchFlagAnywhere referenced from Lua isn't defined in C++ code | error Argument 1 missing or nil
 method dot error Expected ':' not '.' calling member function GetService | error Expected ':' not '.' calling member function FindService
 write QualityLevel ok EnumItem Enum.QualityLevel.Level05 | number ok EnumItem Enum.QualityLevel.Level03 | name ok EnumItem Enum.QualityLevel.Level07 | bad error Unable to assign property QualityLevel. Invalid value "Nope" for enum QualityLevel | wrong enum error Unable to assign property QualityLevel. EnumItem of type QualityLevel expected, got an EnumItem of type Material
 restored EnumItem Enum.QualityLevel.Automatic

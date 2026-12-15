@@ -39,7 +39,7 @@ print("jest-probe " .. P.try(function()
 	local _ = Service.Name
 	return Kind(Service)
 end))
--- debug.loadmodule as a game script meets it (tools/parity/probes/loadmodule.luau has the rest, at identity 4)
+-- debug.loadmodule as a game script meets it
 print("loadmodule " .. type(debug.loadmodule) .. " " .. P.try(function()
 	local Results = table.pack(debug.loadmodule(Instance.new("ModuleScript")))
 	return type(Results[1]), tostring(Results[2]), type(Results[3]), Results.n

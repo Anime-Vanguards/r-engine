@@ -1,7 +1,7 @@
 //! A script's environment, the one global `require` and the chunk names scripts of the same source share, through the script API
 //! (lua/modules.rs environment_in, compile_in_with and resolve_path; lua/builtins.rs require_function). The lines are what a 0.747
-//! playing client printed for the same scripts (tools/parity/probes/script_env.luau, chunk_sharing.luau and
-//! chunk_sharing_loadmodule.luau; its server printed the same).
+//! playing client printed for the same scripts (tools/parity/probes/script_env.luau and
+//! chunk_sharing.luau; its server printed the same).
 
 use std::rc::Rc;
 

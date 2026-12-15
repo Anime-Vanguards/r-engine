@@ -407,14 +407,6 @@
 	],
 	"global_settings_tree": [
 		{
-			"line": "method GetFFlag ",
-			"why": "GlobalSettings:GetFFlag and GetFVariable are not emulated (r-engine knows no flag values): a call reports itself (Output missing) and answers nil, where a client raises for a flag no C++ code defines and for a missing argument"
-		},
-		{
-			"line": "method GetFVariable ",
-			"why": "GlobalSettings:GetFFlag and GetFVariable are not emulated (r-engine knows no flag values): a call reports itself (Output missing) and answers nil, where a client raises for a flag no C++ code defines and for a missing argument"
-		},
-		{
 			"line": "studio ",
 			"why": "Studio's settings are not emulated: its Theme (a StudioTheme) reads nil, and each read reports itself (Output missing)"
 		}

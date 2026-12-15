@@ -15904,11 +15904,10 @@ fn methods_new_in_0_747_report_themselves_as_not_emulated() {
 
 #[test]
 fn a_color3_tween_blends_its_channels_linearly() {
-    // Measured in Roblox 0.747 client and server with live flags (tools/parity/probes/tween_color.luau, 1,485
+    // Measured in Roblox 0.747 client and server (tools/parity/probes/tween_color.luau, 1,485
     // channels bit-exact over every style and direction): each channel is a + (b - a) * eased in float32 on every class's
     // Color3 properties, so Back's overshoot goes below 0; the end is that blend at 1 (a hair off the goal itself) and a
-    // reversed tween ends on the blend at 0, the start itself. Roblox's DFFlagStyleTransitionColorSpace, off since
-    // 2026-11-13, blended the squares instead.
+    // reversed tween ends on the blend at 0, the start itself.
     let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
     engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
     run(

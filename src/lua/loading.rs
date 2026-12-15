@@ -1,5 +1,5 @@
 //! `loadstring` and `debug.loadmodule`: Luau a script compiles while it runs. Measured in Studio 0.747 (a headless play
-//! session's client and server, each capture taken twice: tools/parity/probes/loadstring.luau and loadmodule.luau).
+//! session's client and server, each capture taken twice: tools/parity/probes/loadstring.luau).
 //!
 //! `loadstring(source, chunkname?)`:
 //! - A client has none, and a server only where ServerScriptService.LoadStringEnabled is on: the call raises
@@ -14,8 +14,8 @@
 //! - The text ends at its first NUL byte, as a C string does.
 //!
 //! `debug.loadmodule(module)`:
-//! - It raises `debug.loadmodule is not enabled.` unless FFlagEnableLoadModule is on, which a live client's and a plain
-//!   Studio's is not ([`crate::Options::load_module`]).
+//! - It raises `debug.loadmodule is not enabled.` unless the run turns it on, as Jest Lua's guide has a Studio do
+//!   with FFlagEnableLoadModule ([`crate::Options::load_module`]).
 //! - Anything but one ModuleScript raises `Attempted to call loadmodule with invalid argument(s).` (a Script, a
 //!   LocalScript and a second argument included).
 //! - It answers `function, nil, cleanup`: the module's current Source compiled as `require` compiles it (named by the

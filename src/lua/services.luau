@@ -3350,27 +3350,11 @@ Method("TeleportService", "GetArrivingTeleportGui", function()
 	end
 	return nil
 end)
--- UserSettings():IsUserFeatureEnabled: the user features Roblox's player scripts ask (their FlagUtil reads each in a pcall, an
--- error as false), as a 0.747 playing client and a server answered them on 2026-12-04 (tools/parity/probes/user_features.luau;
--- Roblox turns them remotely); a name r-engine has no feature of raises as a client does for one it has no flag of, the name read as
--- a string parameter ("Flag 5 does not exist", "Flag {} does not exist")
-local USER_FEATURES = {
-	UserAllowAbilityControls = true, UserAllowAbilityControlsBonus = true, UserClickToMoveSupportAgentCanClimb2 = true,
-	UserCurrentCameraUpdate2 = true, UserDynamicThumbstickSafeAreaUpdate = true, UserExcludeNonCollidableForPathfinding = true,
-	UserFixCameraFPError = true, UserFixOrbitalCameraAzimuth = true, UserFixStuckShiftLock = true, UserFixVRCameraGamepadReset = true,
-	UserFixVRImmersionAutoRotate = false, UserPSFixCameraControllerReset = true, UserPSSinkUnknownTouchEvents = false,
-	UserPSTextboxResetCameraInput = true, UserPlayerConnectionMemoryLeak = true, UserPlayerScriptsSupportMicroGamepad = true,
-	UserPlayerScriptsSupportTVRemoteKeycodes = true, UserRaycastUpdateAPI2 = true, UserVRRecenterOnExternalTeleport = true,
-}
+-- UserSettings():IsUserFeatureEnabled: "This will throw an error if the user feature does not exist" (Roblox's reference, UserSettings),
+-- and r-engine has none, so every name raises. Scripts that ask read it in a pcall and take an error as off.
 Method("UserSettings", "IsUserFeatureEnabled", function(_, Name)
-	local Text = StringParam.Read(Name, 1)
-	local Enabled = USER_FEATURES[Text]
-	if Enabled == nil then
-		error(`Flag {Text} does not exist`, 0)
-	end
-	return Enabled
+	error(`Flag {StringParam.Read(Name, 1)} does not exist`, 0)
 end)
-
 
 -- What Roblox's web answers when it cannot be reached: the request waits as long as a client's failed connection takes, then raises
 -- the client's error (measured, 0.747 client and server with every web request sent to a closed port, two takes alike:

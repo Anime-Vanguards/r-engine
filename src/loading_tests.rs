@@ -1,6 +1,6 @@
 //! `loadstring`, `debug.loadmodule` and the services Roblox keeps to itself, through the script API (lua/loading.rs,
 //! services::ROBLOX_ONLY_SERVICES); the lines are what Studio 0.747 printed for tools/parity/probes/loadstring.luau,
-//! loadmodule.luau and core_services.luau.
+//! core_services.luau.
 
 use std::rc::Rc;
 

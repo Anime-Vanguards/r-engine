@@ -273,7 +273,7 @@ const HARNESS_FLUSH: &str = "for _, Line in __ParityLines do\n\t__ParityRealPrin
 fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: bool, stand_ins: bool) -> serde_json::Value {
     let harness = scratch.join(format!("{name}.luau"));
     std::fs::write(&harness, format!("return function(Context)\n{HARNESS_PRINT}\n{source}\n{HARNESS_FLUSH}\nend\n")).unwrap();
-    // (the server capture's place has ServerScriptService.LoadStringEnabled on; a probe's "flag=" names an engine flag it needs on;
+    // (the server capture's place has ServerScriptService.LoadStringEnabled on;
     // "context=edit" runs it as a plugin's code, in the edit run context: run.mjs runInREngine)
     let directive = |word: &str| source.lines().any(|line| line.starts_with("-- parity:") && line.split_whitespace().any(|part| part == word));
     let mut args: Vec<String> = vec![
@@ -292,9 +292,6 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: boo
         args.extend(["--run-context", "server", "--load-string"].map(str::to_owned));
     } else if directive("context=edit") {
         args.extend(["--mode", "edit", "--run-context", "edit"].map(str::to_owned));
-    }
-    if directive("flag=FFlagEnableLoadModule") {
-        args.push("--load-module".into());
     }
     // ("identity=4": the harness's own code at the command bar's identity, as the capture's job ran; "identity=2" with
     // "context=edit": an edit run whose code is a game script's: run.mjs runInREngine)
