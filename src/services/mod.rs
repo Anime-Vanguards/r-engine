@@ -132,6 +132,14 @@ impl Behaviors {
         self.methods.insert((class, name), Method::Lua(function));
     }
 
+    /// The engine's Luau behaviour of `class`'s method `name`, if it has one
+    pub(crate) fn lua_method(&self, class: ClassId, name: NameId) -> Option<LuaFunction> {
+        match self.methods.get(&(class, name)) {
+            Some(Method::Lua(function)) => Some(function.clone()),
+            _ => None,
+        }
+    }
+
     /// [`Self::add_method`] for `name` and for `alias`, a deprecated name a client runs with `name`'s behaviour that
     /// Reflection::method_alias does not link (DataModel's `service`, a BodyPosition's `lastForce`): a Context.Replace of either
     /// name covers both ([`Self::twin`]).

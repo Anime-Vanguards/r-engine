@@ -33,6 +33,7 @@ pub mod gravity;
 pub mod grid;
 pub mod humanoid;
 pub mod joints;
+pub(crate) mod model_bounds;
 pub mod mouse;
 pub(crate) mod ownership;
 mod parts;
@@ -43,6 +44,8 @@ pub mod sound;
 pub mod terrain;
 mod terrain_colors;
 
+#[cfg(test)]
+mod model_bounds_tests;
 #[cfg(test)]
 mod tests;
 
