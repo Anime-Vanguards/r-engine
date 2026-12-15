@@ -138,7 +138,9 @@ end
     assert!(other_lines(&summary).is_empty(), "{summary}");
     let counts: std::collections::HashMap<&str, u64> =
         summary["unemulated"].as_array().unwrap().iter().map(|entry| (entry["member"].as_str().unwrap(), entry["count"].as_u64().unwrap())).collect();
-    assert_eq!(counts.len(), 18, "{summary}");
+    // (GetScrollVelocity answers: lua/services.luau)
+    assert_eq!(counts.len(), 17, "{summary}");
+    assert!(!counts.contains_key("ScrollingFrame.GetScrollVelocity"), "{summary}");
     assert_eq!((counts["AudioAnalyzer.GetSpectrum"], counts["DragDetector.AddConstraintFunction"], counts["Terrain.CopyRegion"]), (3, 2, 2));
     assert_eq!(counts["AssetService.CreateTextureAsync"], 1);
 }

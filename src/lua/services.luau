@@ -3479,4 +3479,11 @@ Method("Humanoid", "AddAccessory", function(Self, Accessory)
 	end
 end)
 
+-- ScrollingFrame:GetScrollVelocity is (0, 0) while the frame is not coasting, and ResetScrollVelocity sets it to that (Roblox's
+-- documentation). No player scrolls here, so nothing coasts; a host's input layer (r-interface's) replaces both.
+Method("ScrollingFrame", "GetScrollVelocity", function()
+	return Vector2.zero
+end)
+Method("ScrollingFrame", "ResetScrollVelocity", function() end)
+
 return true
