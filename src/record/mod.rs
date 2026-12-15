@@ -5730,9 +5730,13 @@ fn stage_record(id: InstanceId, class: ClassId, class_name: &str, path: &str) ->
 /// ([`joined_lighting`]). A loopback run's place is its server's (a client has none of it before it joins); asked before the
 /// run's harness runs.
 fn unplaced_lighting(engine: &Rc<Engine>) -> bool {
-    let place = engine.peer_server().map_or_else(|| engine.clone(), |(_, server)| server);
+    engine.with_server(|_, server| gives_no_lighting(server)).unwrap_or_else(|| gives_no_lighting(engine))
+}
+
+/// [`unplaced_lighting`] of the engine that mounted the run's place
+fn gives_no_lighting(place: &Rc<Engine>) -> bool {
     let game = place.world().game;
-    let Some(lighting) = super::services::find_service(&place, game, "Lighting") else { return true };
+    let Some(lighting) = super::services::find_service(place, game, "Lighting") else { return true };
     let state = place.state.borrow();
     if state.project.has_studio() {
         return false;
@@ -5759,13 +5763,16 @@ fn unplaced_lighting(engine: &Rc<Engine>) -> bool {
 /// light, and a script that wrote back the values it had read changed the picture. Not a run that knows its place by a Studio
 /// hierarchy alone (names and classes, no place file and no value): the engine doesn't know that place's Lighting.
 fn joined_lighting(engine: &Rc<Engine>) -> bool {
-    let Some((_, server)) = engine.peer_server() else { return false };
-    let Some(lighting) = super::services::find_service(&server, server.world().game, "Lighting") else { return false };
-    let state = server.state.borrow();
-    let instance = state.dom.at(lighting);
-    !state.project.has_studio()
-        || state.project.place_lighting
-        || instance.props().iter().any(|(name, value)| !crate::dom::compute_default(&server.reflection, instance.class, name).is_some_and(|default| default.same(value)))
+    engine
+        .with_server(|_, server| {
+            let Some(lighting) = super::services::find_service(server, server.world().game, "Lighting") else { return false };
+            let state = server.state.borrow();
+            let instance = state.dom.at(lighting);
+            !state.project.has_studio()
+                || state.project.place_lighting
+                || instance.props().iter().any(|(name, value)| !crate::dom::compute_default(&server.reflection, instance.class, name).is_some_and(|default| default.same(value)))
+        })
+        .unwrap_or(false)
 }
 
 /// The scene's [`LIGHTING`]: Lighting's values as a place file holds them, those Studio's dump serializes (not ClockTime, a

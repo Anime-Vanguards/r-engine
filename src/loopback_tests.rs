@@ -372,6 +372,78 @@ fn a_client_counts_the_looks_its_step_waited_for() {
     assert_eq!(waits, [0, 0, 2, 0, 0]);
 }
 
+/// What a recorder hands a renderer of a client is the same whether its server is on the client's thread or its own: the server's
+/// Lighting among it (its values, its Sky, Atmosphere and effects), which the recorder asks the server for. The client's own Lighting
+/// is right either way, so a look at the client alone does not tell: with the server on its thread the recorder found none, left the
+/// Lighting out, and the owner's lobby was drawn without its haze, in other colours and shadows.
+#[test]
+fn a_recorder_hands_on_the_lighting_of_a_server_on_its_own_thread() {
+    use crate::{Emulator, Engine, Options, RunContext, loopback, mount::ProjectSpec, record::{Recorder, StreamOptions}};
+    let dir = scratch("lighting");
+    let harness = dir.join("Lighting.luau");
+    let source = r##"
+return {
+	Server = function()
+		local Lighting = game:GetService("Lighting")
+		Lighting.Ambient = Color3.fromRGB(90, 40, 120)
+		Lighting.ClockTime = 7.5
+		Lighting.GeographicLatitude = 33
+		local Air = Instance.new("Atmosphere") Air.Density = 0.45 Air.Haze = 2 Air.Parent = Lighting
+		local Sky = Instance.new("Sky") Sky.SkyboxBk = "rbxassetid://6444884337" Sky.Parent = Lighting
+		local Tint = Instance.new("ColorCorrectionEffect") Tint.TintColor = Color3.new(1, 0.8, 0.9) Tint.Parent = Lighting
+		local Part = Instance.new("Part") Part.Anchored = true Part.Parent = workspace
+		task.wait(0.1)
+		Lighting.ClockTime = 9
+		Air.Density = 0.2
+	end,
+}
+"##;
+    std::fs::write(&harness, source).unwrap();
+    let options = Options { mode: "play".into(), run_context: RunContext::Loopback, ..Options::default() };
+    let handed = |threaded: bool| -> Vec<String> {
+        let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2")), ("R_ENGINE_LOOPBACK_THREADS", threaded.then_some("1"))]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        let spec = ProjectSpec::default();
+        let engine = Engine::new(loopback::side_options(&options, loopback::Side::Client)).unwrap();
+        loopback::ready_client(&engine);
+        let client = if threaded {
+            let server = loopback::start_threaded(loopback::ThreadedServer { new_engine: std::sync::Arc::new(Engine::new), setup: Box::new(|_| {}) }, &options, &spec).unwrap();
+            let client = Emulator::start(engine, &spec).unwrap();
+            loopback::link_threaded(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
+            client
+        } else {
+            let server = loopback::start_server(&Engine::new, &options, &spec, &|_| {}).unwrap();
+            let client = Emulator::start(engine, &spec).unwrap();
+            loopback::link(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
+            client
+        };
+        assert_eq!(client.engine.server_threaded(), threaded);
+        run::begin_server(&client.lua, &client.engine, Some(&harness), 1.0 / 60.0, 600).unwrap();
+        let recorder = Recorder::install(&client.engine, 60.0);
+        recorder.stream_with(StreamOptions { skip_screen_gui: false });
+        (0..20u32)
+            .map(|frame| {
+                if frame > 0 {
+                    crate::scheduler::step(&client.lua, &client.engine, Some(1.0 / 60.0)).unwrap();
+                }
+                recorder.sample(&client.engine, frame);
+                let take = format!("{:?}", recorder.take_typed().expect("a typed take"));
+                // (rbx-dom names each file root with a random referent)
+                take.split("Ref(Some(").map(|part| part.trim_start_matches(|c: char| c.is_ascii_digit())).collect::<String>()
+            })
+            .collect()
+    };
+    let (one, own) = (handed(false), handed(true));
+    for part in ["Atmosphere", "Sky", "ColorCorrectionEffect", "GeographicLatitude"] {
+        assert!(one[0].contains(part), "{part}: {}", one[0]);
+        assert!(own[0].contains(part), "{part} of a server on its own thread: {}", own[0]);
+    }
+    for (frame, (one, own)) in one.iter().zip(&own).enumerate() {
+        assert_eq!(one, own, "what frame {frame} hands on");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A server stepped at its own rate (step_sides) stands in the client's frames between its own, and steps its own duration
 #[test]
 fn a_server_at_its_own_rate_stands_between_its_frames() {

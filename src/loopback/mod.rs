@@ -193,11 +193,22 @@ impl Engine {
     }
 
     /// A loopback run's server as a client engine reaches it: its VM and engine (handles: nothing stays borrowed). The first
-    /// client holds it; another client of a session reaches it through its bridge.
+    /// client holds it; another client of a session reaches it through its bridge. None means there is no server: one on a thread
+    /// of its own is reached by calls alone ([`Engine::with_server`]), and asking for it here is a mistake of the caller's, which
+    /// would go on as if the client had none (a recorder did, and the renderer drew a place in its own default light). Debug
+    /// builds stop at it; a release build says so in the Output, once.
     pub fn peer_server(&self) -> Option<(Lua, Rc<Engine>)> {
         if let Some(link) = self.peer.borrow().as_ref() {
-            // (a server on a thread of its own is reached by calls alone: [`Engine::with_server`])
-            let here = link.server.here()?;
+            let Some(here) = link.server.here() else {
+                debug_assert!(false, "a loopback client asked for its server here, which is on a thread of its own: Engine::with_server");
+                static SAID: std::sync::Once = std::sync::Once::new();
+                SAID.call_once(|| {
+                    let said = "r-engine: something asked for the loopback server on the client's thread, but it is on a thread of its own: what it needed is missing";
+                    // (the caller may hold the state)
+                    if self.state.try_borrow_mut().is_ok() { self.output("error", said, None) } else { eprintln!("{said}") }
+                });
+                return None;
+            };
             return Some(((*here.lua).clone(), here.engine.clone()));
         }
         let endpoint = self.loopback.borrow();
@@ -1244,6 +1255,9 @@ pub fn link_threaded(server: thread::EngineThread, client_lua: &Lua, client: &Rc
     let bridge = Rc::new(Bridge::new(spec.latency));
     if !bridge.ahead() {
         return Err("a loopback server on a thread of its own needs a pair that steps ahead (R_ENGINE_LOOPBACK_CLIENT_LATENCY above its latency)".into());
+    }
+    if spec.record_server {
+        return Err("a recording of the server's side (--record-side server) needs the server on the client's thread".into());
     }
     bridge.set_split(true);
     bridge.record_server.set(spec.record_server);
