@@ -37,7 +37,7 @@ Additional demo: [second cutscene from the same game](docs/media/cutscene-2.mp4)
 - **Paired client + server (`r-engine run --run-context loopback`):** Runs a server and its client in a single process with live instance replication and remotes between them ([docs/engine.md](docs/engine.md#loopback-run-context---run-context-loopback-srcloopback)).
 - **Roblox API metadata for tools:** Editors, documentation generators and linters can read Studio's classes, members and enums through the crate's `reflection` module, with no `Engine` needed: each property's Properties-panel category, deprecation messages, permits and security capabilities, parameters with their types and defaults, return types, and rbx-dom's tags and serialization, with members listed in a stable order ([docs/api.md](docs/api.md#class-member-and-enum-metadata)).
 
-Every script-visible behavior is calibrated against Roblox Studio (or follows official Roblox documentation where not yet measured); [docs/engine.md](docs/engine.md) is the engine contract.
+Script-visible behavior follows measurements of Roblox Studio or Roblox's documentation, and some of it is r-engine's own choice; [docs/engine.md](docs/engine.md) is the engine contract.
 
 ## Quick start
 

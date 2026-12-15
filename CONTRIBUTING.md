@@ -44,12 +44,25 @@ Read the relevant section of [docs/engine.md](docs/engine.md) before changing en
 
 ### Measuring against Studio
 
+Behaviour in r-engine may come from:
+- Roblox's public documentation, API reference and DevForum posts.
+- Open-source code under a license that fits GPL-2.0-or-later, with its notice kept.
+- What an unmodified Roblox Studio, run and signed in normally, does through its documented scripting and plugin APIs.
+
+It may not come from:
+- Engine flags (reading or overriding them), engine logs or solver traces.
+- Reading, searching, dumping, disassembling or decompiling a Roblox program or its memory.
+- Hooks, injected code, patched programs, or a simulator that runs Studio with any of them.
+- Roblox's Next Generation Physics Solver or its patents.
+- Code, shaders, tables, fonts, textures or other data copied from a Roblox install.
+
+If you aren't sure about a source, ask in an issue before you use it.
+
 Parity PRs must include:
 - The Roblox Studio version and graphics settings compared against.
 - A minimal, self-contained scene or Luau script built from scratch.
 - Before-and-after measurements or output compared side by side with Studio.
-
-Never copy code, shaders, tables, or data from Roblox binaries or install directories. Derive constants from black-box measurements instead.
+- Where the behaviour comes from, as a `Source:` line: the documentation's URL, the Studio capture's file, or the repository, revision and license. `Source: own` is for a design of our own.
 
 ## What we cannot accept
 

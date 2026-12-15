@@ -61,7 +61,7 @@ nearly every file.
 - **One change per PR.** Keep diffs focused. Don't reformat files you aren't otherwise changing.
 - **Tests come with every behavior change.** A new test should fail without the fix. Run the full test command before you finish, and report what you ran and what it printed.
 - **Match the surrounding style.** Rust uses 4 spaces and long lines; Luau, JavaScript and JSON use tabs; keep the existing naming and module layout. Don't add dependencies without saying why in the PR. Requirements are Cargo's compatible ones (`x.y.z`), so a host can take newer releases of the crates it shares with the engine; only mlua and mlua-sys (they bind the vendored VM's C API) and jsonc-parser (Rojo 7.6.1's JSON reader) are exact (`=x.y.z`), each with its reason in Cargo.toml. Cargo.lock carries the tested versions (CI builds `--locked`; don't `cargo update` it in passing), and a weekly CI job builds and tests the newest compatible ones.
-- **Parity claims need measurements.** When a change is meant to match Roblox Studio, say what was measured (Studio version, the scene, the numbers before and after). Never copy code, shaders, tables or other data out of Roblox's binaries or installed files.
+- **Parity claims need an allowed source.** Roblox's public documentation, open-source code with a fitting license, or an unmodified Studio through its documented APIs: the list is CONTRIBUTING.md, "Measuring against Studio". Say what was measured (Studio version, the scene, the numbers before and after) and end the commit with a `Source:` line. Never use engine flags, logs, hooks or a simulator, and never copy code, shaders, tables or other data out of Roblox's binaries or installed files.
 - **Only content you're allowed to share.** No models, places, images, meshes, fonts or text from Roblox games or from Roblox itself. Tests and fixtures build their own scenes.
 - **No secrets or personal data.** Never write cookies (`.ROBLOSECURITY`), tokens, keys, local user paths, machine names or emails into code, tests, logs, commits or PR text.
 - **Network access stays as it is.** Don't add calls to services other than the Roblox endpoints the code already uses.
@@ -71,8 +71,8 @@ nearly every file.
 
 ### Rules of this engine
 
-- **Parity first.** Script-visible behaviour follows Roblox Studio as measured (cite the measurement in a comment or in
-  docs/engine.md), else Roblox's documentation, said as such. Nothing is guessed silently: a member that is not
+- **Parity first, from allowed sources.** Script-visible behaviour follows an unmodified Roblox Studio as measured (cite the measurement
+  in a comment or in docs/engine.md) or Roblox's documentation, said as such. Nothing is guessed silently: a member that is not
   emulated reports itself (Output `missing`).
 - **Output must not change by accident.** Script-visible output is checked downstream (r-interface's golden tests); a change of
   output needs a Studio measurement that shows the new output is right.
