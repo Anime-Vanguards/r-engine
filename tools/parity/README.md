@@ -75,3 +75,4 @@ A probe that plays an animation names a real asset, which the real engine fetche
 - Output: `{"engine", "date", "probes": {"<name>": {"ok", "lines", "error", "engine"?}}}`.
 - Run client bodies at identity 2 (unless overridden) in a play client with `Workspace.SignalBehavior = Deferred`; run `"server": true` bodies as a server `Script` in `ServerScriptService` at identity 2.
 
+A capture may only come from an unmodified Studio, run and signed in normally, through its documented scripting and plugin APIs ([CONTRIBUTING.md](../../CONTRIBUTING.md#measuring-against-studio)). The runner refuses a command that names a simulator.

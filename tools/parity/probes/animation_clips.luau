@@ -4,7 +4,7 @@
 -- rotations and easings without Studio's edit-session axis and angle, what a sequence poses before its first key and
 -- what one of Length 0 fires, every Motor6D and Bone a Pose names, FaceControls on a server, a stopped looped track's
 -- drift, and the copies KeyframeSequenceProvider and AnimationClipProvider keep of an asset. A running game refuses
--- RegisterKeyframeSequence, so the capture serves the clips offline as the asset delivery's answers (capture_sim.py).
+-- RegisterKeyframeSequence, so the capture serves the clips offline as the asset delivery's answers.
 P.sync()
 local RunService = game:GetService("RunService")
 local function Id(N)

@@ -21,13 +21,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { captureCommand } from "./capture-command.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "..", "..");
 const PROBES = path.join(HERE, "probes");
 const EXPECTED = path.join(HERE, "expected");
 const KNOWN = path.join(HERE, "known.json");
-// The server's set: each probe run as a server Script (capture_sim.py), and r-engine with --run-context server
+// The server's set: each probe run as a server Script, and r-engine with --run-context server
 const EXPECTED_SERVER = path.join(EXPECTED, "server");
 const KNOWN_SERVER = path.join(HERE, "known-server.json");
 // The paired set: each probe a server's half and a client's half of one play session (loopback.luau), r-engine with
@@ -40,13 +41,13 @@ const KNOWN_LOOPBACK = path.join(HERE, "known-loopback.json");
 // tests/parity.rs passes the same folder.
 const ANIMATIONS = path.join(HERE, "animations");
 // Clips made for the tests, no asset's stand-ins: a probe whose line says "-- parity: clips" plays them by their ids, which the
-// capture serves offline (capture_sim.py), and r-engine from this folder in every run (README.md "Animation assets").
+// capture serves offline, and r-engine from this folder in every run (README.md "Animation assets").
 const CLIPS = path.join(HERE, "clips");
-// A paired probe's place with StarterPlayer.AvatarJointUpgrade Disabled ("-- parity: loopback joints=off"; capture_sim.py makes the
+// A paired probe's place with StarterPlayer.AvatarJointUpgrade Disabled ("-- parity: loopback joints=off"; the capture makes the
 // real session's place so)
 const JOINTS_OFF = path.join(HERE, "places", "joints-off.project.json");
 // A paired probe's place whose Terrain saves three material colours of its own ("-- parity: loopback terrain=colors";
-// capture_sim.py makes the real session's)
+// the capture makes the real session's)
 const TERRAIN_COLORS = path.join(HERE, "places", "terrain-colors.project.json");
 const BASEPLATE = path.join(HERE, "places", "baseplate.project.json");
 
@@ -116,14 +117,14 @@ export function loopbackClients(name) {
 }
 
 // Whether a paired probe's place has its characters' joints not upgraded: "-- parity: loopback joints=off" (the project
-// places/joints-off.project.json sets StarterPlayer.AvatarJointUpgrade Disabled, as capture_sim.py sets the real session's place)
+// places/joints-off.project.json sets StarterPlayer.AvatarJointUpgrade Disabled, as the capture sets the real session's place)
 export function loopbackJointsOff(name) {
 	const probe = fs.readFileSync(path.join(PROBES_LOOPBACK, `${name}.luau`), "utf8");
 	return /--\s*parity:[^\r\n]*\bjoints=off\b/.test(probe);
 }
 
 // Whether a paired probe's place holds a Terrain with material colours of its own: "-- parity: loopback terrain=colors" (the
-// project places/terrain-colors.project.json, as capture_sim.py writes them into the real session's place)
+// project places/terrain-colors.project.json, as the capture writes them into the real session's place)
 export function loopbackTerrainColors(name) {
 	const probe = fs.readFileSync(path.join(PROBES_LOOPBACK, `${name}.luau`), "utf8");
 	return /--\s*parity:[^\r\n]*\bterrain=colors\b/.test(probe);
@@ -187,7 +188,7 @@ export function serverProbe(name) {
 }
 
 // ("topbar": a probe of Roblox's top bar, captured on a client running its core scripts with a 58 px inset on a 1280 x 720 screen;
-// r-engine runs it with a client profile of that device. capture_sim.py runs no core scripts, so --capture leaves it out: README.md)
+// r-engine runs it with a client profile of that device. --capture leaves it out: README.md)
 export const TOPBAR_PROFILE = JSON.stringify({ device: { topbarInset: 58, viewport: [1280, 720] } });
 // ("rendered": a probe captured on a rendered desktop client, 1920 x 1080 at device scale 1 under a 58 px top-bar inset, with no
 // core scripts)
@@ -201,7 +202,7 @@ function defaultREngine() {
 }
 
 // The probe's print collects its lines and the harness prints them when the probe has ended, as a real engine's test runner
-// does (capture_sim.py: the job's own print is a collector), so the probe's lines never reach LogService.MessageOut, which
+// does, so the probe's lines never reach LogService.MessageOut, which
 // a probe may be listening to. tests/parity.rs wraps the same way.
 export const HARNESS_PRINT = `local __ParityLines, __ParityRealPrint = {}, print
 local function print(...)
@@ -550,12 +551,14 @@ function pad(text, width) {
 }
 
 function capture(names, server = false, loopback = false) {
-	const command = process.env.R_ENGINE_PARITY_CAPTURE;
-	if (!command) {
-		console.error("parity: --capture runs the probes in the real engine through the command R_ENGINE_PARITY_CAPTURE names; README.md says what it is given and must write");
+	let command;
+	try {
+		command = captureCommand();
+	} catch (error) {
+		console.error(`parity: --capture: ${error.message}`);
 		process.exit(2);
 	}
-	// (a top-bar probe needs the client's core scripts, which capture_sim.py does not run: README.md says how it was captured)
+	// (a top-bar probe needs the client's core scripts: README.md says how it was captured)
 	const topbar = names.filter(name => !loopback && probeOptions(name).topbar);
 	for (const name of topbar) console.error(`parity: ${name}: a top-bar probe, left out: capture it on a client running its core scripts (README.md)`);
 	// (a probe captured in Studio's edit session, as a plugin's code, which no capture command runs: README.md says how)

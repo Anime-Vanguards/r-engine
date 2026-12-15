@@ -435,7 +435,7 @@ fn loopback_probe_job(scratch: &Path, empty: &Path, name: &str, probe: &str, ser
 }
 
 /// The paired probes (probes/loopback): a server and its client in one play session, as a real play session's two sides ran
-/// them (capture_sim.py), r-engine with --run-context loopback. Every probe has its captured output.
+/// them, r-engine with --run-context loopback. Every probe has its captured output.
 #[test]
 fn paired_probes_print_what_a_real_server_and_client_printed() {
     let dir = parity_dir();
@@ -525,7 +525,7 @@ fn probes_print_what_the_real_engine_printed() {
     check(false, false);
 }
 
-/// The probes run as a server's script (a Studio 0.744 play session's server: capture_sim.py), r-engine with --run-context server
+/// The probes run as a server's script (a Studio 0.744 play session's server), r-engine with --run-context server
 #[test]
 fn probes_print_on_a_server_what_a_real_server_printed() {
     check(true, false);

@@ -4,7 +4,7 @@ given (tools/parity/clips). Run it after changing a clip, from the checkout:
     python -I tools/parity/clips/make.py tools/parity/clips
 
 r-engine serves the folder to every parity run (`--animations`, run.mjs, tests/parity.rs); the capture serves it offline as the
-asset delivery's answers for these ids (capture_sim.py), as a running game refuses RegisterKeyframeSequence. A clip poses the
+asset delivery's answers for these ids, as a running game refuses RegisterKeyframeSequence. A clip poses the
 joint "Arm" under "Root" (a Pose "Root" of weight 0 holding a Pose "Arm"; for a CurveAnimation a Folder "Root" holding a Folder
 "Arm"). Ids are 7000000000000001 up: below 2^53, far above Roblox's own.
 """

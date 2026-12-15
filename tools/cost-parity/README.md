@@ -30,7 +30,6 @@ Pass `--fastest` to compare against each row's minimum across sessions (slower s
 
 **Running on a real Roblox client:** Execute `job.luau` in any playtest client with identity 4 (needed to write `ModuleScript.Source` and `require` it) and save the returned JSON. Always run the full corpus per session (realistic heap sizes shift string allocation costs 2–3x), keep `Corpus.Cleanup` active between family groups so leftover parts don't pollute spatial queries, and average/take the fastest across multiple sessions because allocating datatype rows vary 2–3x with GC phase.
 
-
 ## Reference sessions and accuracy
 
 - **Studio 0.744 baseline (`2026-11-08`):** Rendered client running a match place (`cost::REFERENCE_CLIENT`): `client-full-*` (full corpus), `client-sizes-*` (`libsize`, `json`, `gc`, `task`, `method`, `lib`), `client-libsize-*`, and `client-buffers-1` (256 KB / 4 MB buffer rows). After the size fit, median held-out error dropped from **25.2%** (`0.06–1.37x` p10–p90) to **15.2%** (`0.55–1.34x`, 173 priced rows; **16.5%** across all 180 rows including 7 zero-priced `LUAU_BUFFER_FRESH_BYTE` rows). Check bands with `bands.py <r-engine.json> --priced`.

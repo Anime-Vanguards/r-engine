@@ -27,6 +27,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { captureCommand } from "./parity/capture-command.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "..");
@@ -57,9 +58,11 @@ function candidates() {
 
 /** The sweep over `families` in a client of its own: the capture's output */
 function capture(families) {
-	const command = process.env.R_ENGINE_PARITY_CAPTURE;
-	if (!command) {
-		console.error("text-faces: set R_ENGINE_PARITY_CAPTURE to the parity capture command, or pass --from <outputs.json>");
+	let command;
+	try {
+		command = captureCommand();
+	} catch (error) {
+		console.error(`text-faces: ${error.message}, or pass --from <outputs.json>`);
 		process.exit(2);
 	}
 	const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "r-engine-text-faces-"));
