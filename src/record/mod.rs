@@ -867,7 +867,34 @@ struct SiblingNames {
     next: FxHashMap<String, usize>,
 }
 
+/// What a class's default of a property is recorded as, made the first time an instance that stores no value of its own appears
+/// (most of a ParticleEmitter's 40 are its class's, the same for every one)
+type KeptDefault<T> = std::sync::OnceLock<Option<T>>;
+
+/// What `make` records the value an instance draws with as: its own (or its styles') made now, its class's default once (`kept`).
+/// None when it has none, or one that cannot be recorded.
+#[inline]
+fn made_once<T: Clone + PartialEq>(state: &State, id: InstanceId, name: NameId, kept: &KeptDefault<T>, make: impl Fn(&Value) -> Option<T>) -> Option<T> {
+    let instance = state.dom.at(id);
+    if let Some(value) = crate::styles::styled(state, id, name) {
+        return make(value);
+    }
+    match instance.stored(name) {
+        Some(Value::Nil) => None,
+        Some(value) => make(value),
+        None => {
+            if let Some(made) = kept.get() {
+                debug_assert!(*made == state.dom.defaults.get(instance.class, name).and_then(&make), "a class's default is recorded as one thing");
+                return made.clone();
+            }
+            let made = make(state.dom.defaults.get(instance.class, name)?);
+            kept.get_or_init(|| made).clone()
+        }
+    }
+}
+
 struct SerializedProp {
+    kept: KeptDefault<Variant>,
     dom_name: Ustr,
     stored: NameId,
     sibling: Option<NameId>,
@@ -876,6 +903,7 @@ struct SerializedProp {
 }
 
 struct ExtraProp {
+    kept: KeptDefault<Variant>,
     dom_name: Ustr,
     name: NameId,
     sibling: Option<NameId>,
@@ -883,6 +911,7 @@ struct ExtraProp {
 }
 
 struct TrackedProp {
+    kept: KeptDefault<[u64; 2]>,
     name: NameId,
     track: Track,
     sibling: Option<NameId>,
@@ -905,35 +934,6 @@ struct SnapshotPlan {
 
 type TrackedList = Arc<[(NameId, Track, Option<NameId>)]>;
 
-#[derive(Default)]
-struct Inner {
-    /// The copies of the recorded instances' pseudo-instances (styles::pseudo), by instance: (class, record, shown)
-    pseudo: FxHashMap<InstanceId, Vec<(ClassId, usize, bool)>>,
-    /// Instances whose pseudo-instances the style pass changed since the last sample
-    pseudo_dirty: FxHashSet<InstanceId>,
-    frame: u32,
-    fps: f64,
-    /// The moments of frames 1.. when they are not every 1 / fps
-    times: Option<FrameTimes>,
-    records: Records,
-    by_id: FxHashMap<InstanceId, usize>,
-    /// Per record: in the world at the last walk (what was drawn then)
-    present: Vec<bool>,
-    /// The records in the world at the last walk, in walk order
-    present_list: Vec<usize>,
-    /// Per record: the last walk that found it in the world ([`Inner::walks`])
-    seen: Vec<u32>,
-    walks: u32,
-    /// The last walk's entries and list, kept for their buffers
-    walk_buffer: Vec<Listed>,
-    listed_buffer: Vec<InstanceId>,
-    /// The subtrees of the Workspace the walks keep while their shape stays as it was, by root ([`Segment`])
-    segments: FxHashMap<InstanceId, Segment>,
-    /// The drawn camera at the last walk (None before the first): a walk after it changed keeps no segment
-    segment_camera: Option<Option<InstanceId>>,
-    /// Every walk lists the whole world, keeping no segment (a test's reference), and how many walks kept one (tests)
-    #[cfg(test)]
-    whole_walks: bool,
 /// The run's records by index, in blocks that never move. A run only adds records and a [`Record`] is about 600 bytes: one list of a
 /// lobby's 21,000 copied 12 MB each time it was full, 3 ms in the frame that added one (and full it was every 1,024 records, as
 /// each take gives back what a list holds spare).
@@ -997,6 +997,35 @@ impl std::ops::IndexMut<usize> for Records {
     }
 }
 
+#[derive(Default)]
+struct Inner {
+    /// The copies of the recorded instances' pseudo-instances (styles::pseudo), by instance: (class, record, shown)
+    pseudo: FxHashMap<InstanceId, Vec<(ClassId, usize, bool)>>,
+    /// Instances whose pseudo-instances the style pass changed since the last sample
+    pseudo_dirty: FxHashSet<InstanceId>,
+    frame: u32,
+    fps: f64,
+    /// The moments of frames 1.. when they are not every 1 / fps
+    times: Option<FrameTimes>,
+    records: Records,
+    by_id: FxHashMap<InstanceId, usize>,
+    /// Per record: in the world at the last walk (what was drawn then)
+    present: Vec<bool>,
+    /// The records in the world at the last walk, in walk order
+    present_list: Vec<usize>,
+    /// Per record: the last walk that found it in the world ([`Inner::walks`])
+    seen: Vec<u32>,
+    walks: u32,
+    /// The last walk's entries and list, kept for their buffers
+    walk_buffer: Vec<Listed>,
+    listed_buffer: Vec<InstanceId>,
+    /// The subtrees of the Workspace the walks keep while their shape stays as it was, by root ([`Segment`])
+    segments: FxHashMap<InstanceId, Segment>,
+    /// The drawn camera at the last walk (None before the first): a walk after it changed keeps no segment
+    segment_camera: Option<Option<InstanceId>>,
+    /// Every walk lists the whole world, keeping no segment (a test's reference), and how many walks kept one (tests)
+    #[cfg(test)]
+    whole_walks: bool,
     #[cfg(test)]
     kept_walks: u32,
     /// Per slot, the walk that listed the instance in it before the PlayerGui's adorned GUIs were looked at (its generation and
@@ -3288,7 +3317,7 @@ fn snapshot_plan(inner: &mut Inner, engine: &Engine, class: ClassId) -> Arc<Snap
         let is_ref = matches!(data_type, rbx_reflection::DataType::Value(dom::VariantType::Ref));
         let dom_name = ustr(property);
         serialized_names.insert(dom_name.as_str());
-        serialized.push(SerializedProp { dom_name, stored, sibling, data_type, is_ref });
+        serialized.push(SerializedProp { kept: KeptDefault::new(), dom_name, stored, sibling, data_type, is_ref });
     }
     // serialized in Studio's dump but unknown to rbx-dom's database (every property of a class it does
     // not know, such as UIBlur, Name among them)
@@ -3310,6 +3339,7 @@ fn snapshot_plan(inner: &mut Inner, engine: &Engine, class: ClassId) -> Arc<Snap
     let extra: Vec<ExtraProp> = extra_raw
         .into_iter()
         .map(|(text, name, engine_type)| ExtraProp {
+            kept: KeptDefault::new(),
             dom_name: ustr(text),
             name,
             sibling: engine.reflection.content_sibling(class, name),
@@ -3323,6 +3353,7 @@ fn snapshot_plan(inner: &mut Inner, engine: &Engine, class: ClassId) -> Arc<Snap
         .iter()
         .filter(|&&(_, track, _)| !matches!(track, Track::Motion | Track::Attachment))
         .map(|&(name, track, sibling)| TrackedProp {
+            kept: KeptDefault::new(),
             name,
             track,
             sibling: if track == Track::Effective { None } else { sibling },
@@ -3356,6 +3387,10 @@ fn snapshot_plan(inner: &mut Inner, engine: &Engine, class: ClassId) -> Arc<Snap
 fn snapshot(state: &State, engine: &Engine, id: InstanceId, plan: &SnapshotPlan) -> (Vec<(Ustr, Variant)>, Vec<(Ustr, InstanceId)>) {
     let mut properties = Vec::with_capacity(plan.serialized.len() + plan.extra.len());
     let mut references = Vec::new();
+    let localized = |mut variant: Variant| {
+        encode::localize(engine, &mut variant);
+        variant
+    };
     for prop in &plan.serialized {
         if prop.is_ref {
             if let Some(Value::Instance(target)) = state.dom.raw_get(id, prop.stored) {
@@ -3366,12 +3401,11 @@ fn snapshot(state: &State, engine: &Engine, id: InstanceId, plan: &SnapshotPlan)
         let variant = if let Some(sibling) = prop.sibling
             && let Some(Value::String(uri)) = state.dom.raw_get(id, sibling)
         {
-            encode::content_uri_to_variant(uri, prop.data_type)
+            encode::content_uri_to_variant(uri, prop.data_type).map(localized)
         } else {
-            drawn(state, id, prop.stored).and_then(|value| encode::to_variant(engine, value, prop.data_type, &|_| None))
+            made_once(state, id, prop.stored, &prop.kept, |value| encode::to_variant(engine, value, prop.data_type, &|_| None).map(localized))
         };
-        if let Some(mut variant) = variant {
-            encode::localize(engine, &mut variant);
+        if let Some(variant) = variant {
             properties.push((prop.dom_name, variant));
         }
     }
@@ -3379,12 +3413,11 @@ fn snapshot(state: &State, engine: &Engine, id: InstanceId, plan: &SnapshotPlan)
         let variant = if let Some(sibling) = prop.sibling
             && let Some(Value::String(uri)) = state.dom.raw_get(id, sibling)
         {
-            Some(encode::content_uri_untyped(uri))
+            Some(localized(encode::content_uri_untyped(uri)))
         } else {
-            drawn(state, id, prop.name).and_then(|value| encode::untyped_variant(engine, value, prop.engine_type))
+            made_once(state, id, prop.name, &prop.kept, |value| encode::untyped_variant(engine, value, prop.engine_type).map(localized))
         };
-        if let Some(mut variant) = variant {
-            encode::localize(engine, &mut variant);
+        if let Some(variant) = variant {
             properties.push((prop.dom_name, variant));
         }
     }
@@ -3437,89 +3470,173 @@ pub(crate) fn attribute_variant(engine: &Engine, value: &Value) -> Option<Varian
 
 /// Deterministic 128-bit structural hash of a `serde_json::Value`, matching `serde_json::Value::eq`
 /// (`PosInt` vs `NegInt` vs `Float`, canonicalizing `-0.0` to `0.0`).
+struct JsonHash {
+    h0: u64,
+    h1: u64,
+}
+
+impl JsonHash {
+    fn new() -> JsonHash {
+        JsonHash { h0: 0x243F_6A88_85A3_08D3, h1: 0x1319_8A2E_0370_7344 }
+    }
+
+    #[inline]
+    fn mix_u64(&mut self, x: u64) {
+        self.h0 = (self.h0 ^ x).wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(27);
+        self.h1 = (self.h1 ^ x.wrapping_add(0xBF58_476D_1CE4_E5B9)).wrapping_mul(0x94D0_49BB_1331_11EB).rotate_left(31);
+    }
+
+    fn mix_bytes(&mut self, bytes: &[u8]) {
+        self.mix_u64(bytes.len() as u64);
+        let mut chunks = bytes.chunks_exact(8);
+        for chunk in &mut chunks {
+            self.mix_u64(u64::from_le_bytes(chunk.try_into().unwrap()));
+        }
+        let rem = chunks.remainder();
+        if !rem.is_empty() {
+            let mut tail = [0u8; 8];
+            tail[..rem.len()].copy_from_slice(rem);
+            self.mix_u64(u64::from_le_bytes(tail));
+        }
+    }
+
+    fn bool(&mut self, value: bool) {
+        self.mix_u64(0x20);
+        self.mix_u64(u64::from(value));
+    }
+
+    fn integer(&mut self, value: i64) {
+        self.mix_u64(if value < 0 { 0x31 } else { 0x30 });
+        self.mix_u64(value as u64);
+    }
+
+    fn float(&mut self, value: f64) {
+        self.mix_u64(0x32);
+        self.mix_u64(if value == 0.0 { 0.0f64.to_bits() } else { value.to_bits() });
+    }
+
+    fn string(&mut self, value: &str) {
+        self.mix_u64(0x40);
+        self.mix_bytes(value.as_bytes());
+    }
+
+    /// An array's start: its `len` elements follow
+    fn array(&mut self, len: usize) {
+        self.mix_u64(0x50);
+        self.mix_u64(len as u64);
+    }
+
+    /// [`encode::number`]'s value
+    fn number(&mut self, value: f64) {
+        let value = encode::round(value);
+        if value.is_finite() {
+            self.float(value);
+        } else {
+            self.value(&encode::number(value));
+        }
+    }
+
+    fn numbers<const N: usize>(&mut self, values: [f32; N]) {
+        self.array(N);
+        for value in values {
+            self.number(f64::from(value));
+        }
+    }
+
+    fn value(&mut self, value: &Json) {
+        match value {
+            Json::Null => self.mix_u64(0x10),
+            Json::Bool(b) => self.bool(*b),
+            Json::Number(n) => {
+                if let Some(u) = n.as_u64() {
+                    self.mix_u64(0x30);
+                    self.mix_u64(u);
+                } else if let Some(i) = n.as_i64() {
+                    self.integer(i);
+                } else if let Some(f) = n.as_f64() {
+                    self.float(f);
+                } else {
+                    self.mix_u64(0x33);
+                    self.mix_bytes(n.to_string().as_bytes());
+                }
+            }
+            Json::String(s) => self.string(s),
+            Json::Array(arr) => {
+                self.array(arr.len());
+                for elem in arr {
+                    self.value(elem);
+                }
+            }
+            Json::Object(map) => {
+                self.mix_u64(0x60);
+                self.mix_u64(map.len() as u64);
+                for (k, v) in map {
+                    self.mix_bytes(k.as_bytes());
+                    self.value(v);
+                }
+            }
+        }
+    }
+
+    fn finish(self) -> [u64; 2] {
+        let avalanche = |mut z: u64| {
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            z ^ (z >> 31)
+        };
+        [avalanche(self.h0 ^ self.h1.rotate_left(13)), avalanche(self.h1 ^ self.h0.rotate_left(19))]
+    }
+}
+
+/// [`JsonHash`] of `value`
 fn hash_json(value: &Json) -> [u64; 2] {
-    struct Hasher128 {
-        h0: u64,
-        h1: u64,
+    let mut hash = JsonHash::new();
+    hash.value(value);
+    hash.finish()
+}
+
+/// [`hash_json`] of a content's `uri` as it is played back: a local file's named by [`encode::local_uri`]
+fn hash_uri(engine: &Engine, uri: &str) -> [u64; 2] {
+    let local = encode::local_uri(engine, uri);
+    let mut hash = JsonHash::new();
+    hash.string(local.as_deref().unwrap_or(uri));
+    hash.finish()
+}
+
+/// [`hash_json`] of `value` as [`to_json`] plays it back (None: it cannot), without making the JSON: an instance that appears has
+/// its every tracked value hashed and nothing else asked of it, and a ParticleEmitter's curves are lists of lists.
+fn hash_played(engine: &Engine, value: &Value) -> Option<[u64; 2]> {
+    let mut hash = JsonHash::new();
+    match value {
+        Value::Bool(b) => hash.bool(*b),
+        Value::Number(n) => hash.number(*n),
+        Value::String(s) => hash.string(&s.to_str_lossy()),
+        Value::Vector3(v) => hash.numbers([v.x, v.y, v.z]),
+        Value::Vector2(v) => hash.numbers([v.x, v.y]),
+        Value::Color3(c) => hash.numbers([c.r, c.g, c.b]),
+        Value::UDim2(u) => {
+            hash.array(4);
+            for side in [&u.x, &u.y] {
+                hash.number(f64::from(side.scale));
+                hash.integer(i64::from(side.offset));
+            }
+        }
+        Value::NumberRange(r) => hash.numbers([r.min, r.max]),
+        Value::NumberSequence(s) => {
+            hash.array(s.keypoints.len());
+            for k in &s.keypoints {
+                hash.numbers([k.time, k.value, k.envelope]);
+            }
+        }
+        Value::ColorSequence(s) => {
+            hash.array(s.keypoints.len());
+            for k in &s.keypoints {
+                hash.numbers([k.time, k.color.r, k.color.g, k.color.b]);
+            }
+        }
+        _ => return to_json(engine, value).map(|json| hash_json(&json)),
     }
-    impl Hasher128 {
-        #[inline]
-        fn mix_u64(&mut self, x: u64) {
-            self.h0 = (self.h0 ^ x).wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(27);
-            self.h1 = (self.h1 ^ x.wrapping_add(0xBF58_476D_1CE4_E5B9)).wrapping_mul(0x94D0_49BB_1331_11EB).rotate_left(31);
-        }
-
-        fn mix_bytes(&mut self, bytes: &[u8]) {
-            self.mix_u64(bytes.len() as u64);
-            let mut chunks = bytes.chunks_exact(8);
-            for chunk in &mut chunks {
-                self.mix_u64(u64::from_le_bytes(chunk.try_into().unwrap()));
-            }
-            let rem = chunks.remainder();
-            if !rem.is_empty() {
-                let mut tail = [0u8; 8];
-                tail[..rem.len()].copy_from_slice(rem);
-                self.mix_u64(u64::from_le_bytes(tail));
-            }
-        }
-
-        fn hash_value(&mut self, value: &Json) {
-            match value {
-                Json::Null => self.mix_u64(0x10),
-                Json::Bool(b) => {
-                    self.mix_u64(0x20);
-                    self.mix_u64(u64::from(*b));
-                }
-                Json::Number(n) => {
-                    if let Some(u) = n.as_u64() {
-                        self.mix_u64(0x30);
-                        self.mix_u64(u);
-                    } else if let Some(i) = n.as_i64() {
-                        self.mix_u64(0x31);
-                        self.mix_u64(i as u64);
-                    } else if let Some(f) = n.as_f64() {
-                        self.mix_u64(0x32);
-                        let bits = if f == 0.0 { 0.0f64.to_bits() } else { f.to_bits() };
-                        self.mix_u64(bits);
-                    } else {
-                        self.mix_u64(0x33);
-                        self.mix_bytes(n.to_string().as_bytes());
-                    }
-                }
-                Json::String(s) => {
-                    self.mix_u64(0x40);
-                    self.mix_bytes(s.as_bytes());
-                }
-                Json::Array(arr) => {
-                    self.mix_u64(0x50);
-                    self.mix_u64(arr.len() as u64);
-                    for elem in arr {
-                        self.hash_value(elem);
-                    }
-                }
-                Json::Object(map) => {
-                    self.mix_u64(0x60);
-                    self.mix_u64(map.len() as u64);
-                    for (k, v) in map {
-                        self.mix_bytes(k.as_bytes());
-                        self.hash_value(v);
-                    }
-                }
-            }
-        }
-
-        fn finish(self) -> [u64; 2] {
-            let avalanche = |mut z: u64| {
-                z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-                z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-                z ^ (z >> 31)
-            };
-            [avalanche(self.h0 ^ self.h1.rotate_left(13)), avalanche(self.h1 ^ self.h0.rotate_left(19))]
-        }
-    }
-    let mut state = Hasher128 { h0: 0x243F_6A88_85A3_08D3, h1: 0x1319_8A2E_0370_7344 };
-    state.hash_value(value);
-    state.finish()
+    Some(hash.finish())
 }
 
 impl Record {
@@ -3870,6 +3987,28 @@ fn appear(inner: &mut Inner, state: &State, engine: &Engine, id: InstanceId, par
     let face_controls = is_a(engine, class, "FaceControls");
     // the file's values of what is tracked
     for prop in &plan.tracked {
+        // (only the value's hash is kept)
+        if compact_file && !face_controls && prop.track != Track::Effective {
+            let hash = if let Some(sibling) = prop.sibling {
+                Some(match state.dom.raw_get(id, sibling) {
+                    Some(Value::String(uri)) => hash_uri(engine, &uri.to_string()),
+                    _ => hash_uri(engine, ""),
+                })
+            } else {
+                made_once(state, id, prop.name, &prop.kept, |value| match value {
+                    Value::String(uri) if prop.is_content_id => Some(hash_uri(engine, &uri.to_str_lossy())),
+                    Value::Content(content) => Some(hash_uri(engine, &content.location().map(|uri| uri.to_str_lossy()).unwrap_or_default())),
+                    _ => hash_played(engine, value),
+                })
+            };
+            if let Some(hash) = hash {
+                match pending_hashes.iter_mut().find(|(name, _)| *name == prop.file_key) {
+                    Some(slot) => slot.1 = hash,
+                    None => pending_hashes.push((prop.file_key, hash)),
+                }
+            }
+            continue;
+        }
         let value = if prop.track == Track::Effective {
             // the file holds the Transparency the client draws: files don't keep LocalTransparencyModifier, and a client draws
             // and shadows a part (and a decal) at 1 - (1 - T)(1 - M) (measured in a 0.747 client: r-object P16 SH-2)

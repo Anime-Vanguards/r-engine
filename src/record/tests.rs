@@ -5796,3 +5796,47 @@ fn ui_modifier_changes_are_recorded() {
     set("UITextSizeConstraint", "MaxTextSize");
     set("UIFlexItem", "GrowRatio");
 }
+
+/// A value's playback hash made from the engine's value is its playback JSON's: every class's every default, and values of each
+/// kind at their edges (what is no number, zero's signs, fractions past the five decimals kept, offsets below zero, no text).
+#[test]
+fn a_played_values_hash_is_its_jsons() {
+    use crate::value::{Str, Value};
+    use rbx_dom_weak::types as dom;
+    use std::rc::Rc;
+    let engine = Engine::new(Options::default()).expect("engine");
+    let mut kinds = std::collections::BTreeSet::new();
+    let mut compared = 0;
+    let mut check = |value: &Value| {
+        let json = super::to_json(&engine, value);
+        assert_eq!(super::hash_played(&engine, value), json.as_ref().map(super::hash_json), "{value:?} as {json:?}");
+        kinds.insert(format!("{:?}", std::mem::discriminant(value)));
+        compared += 1;
+    };
+    for class in 0..engine.reflection.classes.len() {
+        let class = class as crate::reflection::ClassId;
+        for &name in engine.reflection.class(class).properties.keys() {
+            if let Some(value) = engine.reflection.default_value(class, name) {
+                check(&value);
+            }
+        }
+    }
+    let odd = [0.0f32, -0.0, 1.0, -1.0, 0.1, -0.000_001, 1.234_567_9, 1e30, f32::NAN, f32::INFINITY, f32::NEG_INFINITY];
+    for value in odd {
+        check(&Value::Number(f64::from(value)));
+        check(&Value::Vector3(dom::Vector3::new(value, 1.0, -value)));
+        check(&Value::Vector2(dom::Vector2::new(value, 2.5)));
+        check(&Value::Color3(dom::Color3::new(value, 0.5, 1.0)));
+        check(&Value::UDim(dom::UDim::new(value, -3)));
+        check(&Value::UDim2(dom::UDim2::new(dom::UDim::new(value, -7), dom::UDim::new(0.5, 12))));
+        check(&Value::NumberRange(dom::NumberRange::new(value, 4.0)));
+        check(&Value::NumberSequence(Rc::new(dom::NumberSequence { keypoints: vec![dom::NumberSequenceKeypoint::new(0.0, value, 0.5), dom::NumberSequenceKeypoint::new(1.0, 2.0, value)] })));
+        check(&Value::ColorSequence(Rc::new(dom::ColorSequence { keypoints: vec![dom::ColorSequenceKeypoint::new(0.0, dom::Color3::new(value, 0.0, 1.0)), dom::ColorSequenceKeypoint::new(1.0, dom::Color3::new(1.0, value, 0.0))] })));
+    }
+    for text in [&b""[..], b"short", b"eight by", b"more than eight bytes", b"\xff\xfe no text"] {
+        check(&Value::String(Str::new(text)));
+    }
+    check(&Value::Bool(true));
+    check(&Value::Nil);
+    assert!(kinds.len() >= 12 && compared > 2000, "{} kinds, {compared} values", kinds.len());
+}
