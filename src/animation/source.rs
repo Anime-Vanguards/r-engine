@@ -10,7 +10,7 @@
 //! 3. the download cache, `<state dir>/animations/<id>.rbxm`;
 //! 4. a download through the asset worker (its `asset` command, [`crate::project::model_assets::AssetWorker`],
 //!    which handles any authentication), written into that cache (features `bundles`; not `--offline`
-//!    beyond what the worker's own cache holds). A live engine's arrives some frames later ([`crate::fetches`]).
+//!    beyond what the worker's own cache holds), or through the host's own ([`Engine::set_asset_download`]). A live engine's arrives some frames later ([`crate::fetches`]).
 //!
 //! Decoded clips are kept per process by file and stamp (a warm `r-engine serve` decodes each once). A host's engine decodes
 //! the clips it has on disk ahead, on a thread of their own beside its frames ([`warm`]), so a script's first LoadAnimation of
@@ -852,6 +852,9 @@ pub(crate) fn downloads(engine: &Engine) -> bool {
 pub(crate) fn fetch(engine: &Engine, uri: &str, asset: AssetRef, cache: &Path, cached: &Path) -> Result<(), String> {
     if !downloads(engine) {
         return Err(format!("{uri}: this run downloads no assets"));
+    }
+    if let Some(download) = engine.asset_download() {
+        return crate::timing::time("animations: download", || crate::fetches::by_host(&*download, &asset.worker_uri(), cache, cached));
     }
     let mut loader = loader(engine).borrow_mut();
     let downloader = loader.worker.get_or_insert_with(|| Downloader::new(&engine.options.repo, engine.options.offline));

@@ -1410,6 +1410,7 @@ pub struct Engine {
     /// Where manifest bundles come from (project::model_assets); the asset worker unless set
     #[cfg(feature = "bundles")]
     bundles: RefCell<Option<Box<dyn project::model_assets::BundleSource>>>,
+    asset_download: RefCell<Option<std::sync::Arc<fetches::Download>>>,
     member_cache: RefCell<FxHashMap<(ClassId, NameId), instance::Member>>,
     world: Cell<Option<World>>,
     /// A loopback run's side: its endpoint (src/loopback)
@@ -1509,6 +1510,7 @@ impl Engine {
             extensions: Default::default(),
             #[cfg(feature = "bundles")]
             bundles: RefCell::new(None),
+            asset_download: RefCell::new(None),
             member_cache: RefCell::new(FxHashMap::default()),
             world: Cell::new(None),
             loopback: RefCell::new(None),
@@ -1591,6 +1593,19 @@ impl Engine {
     #[cfg(feature = "bundles")]
     pub fn set_bundle_source(&self, source: Box<dyn project::model_assets::BundleSource>) {
         *self.bundles.borrow_mut() = Some(source);
+    }
+
+    /// Who downloads the asset files this engine's scripts load (an animation's clip, an image, a mesh, a sound, a model
+    /// InsertService loads) in a run that downloads them ([`animation::source::enable`]), in the asset worker's place. `download`
+    /// gets the asset's uri (`rbxassetid://<id>`, or `rbxassetid://<id>?version=<version>`) and the file to write, whose
+    /// folder is there, and writes it whole or not at all. It is called on the engine's thread or, in a run with live fetches,
+    /// on up to four threads at once. Bundles keep their own source (`set_bundle_source`).
+    pub fn set_asset_download(&self, download: std::sync::Arc<fetches::Download>) {
+        *self.asset_download.borrow_mut() = Some(download);
+    }
+
+    pub(crate) fn asset_download(&self) -> Option<std::sync::Arc<fetches::Download>> {
+        self.asset_download.borrow().clone()
     }
 
     #[cfg(feature = "bundles")]

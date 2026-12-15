@@ -253,6 +253,58 @@ fn async_calls_yield_until_their_file_is_here() {
     let _ = std::fs::remove_dir_all(&repo);
 }
 
+/// A host's own download ([`Engine::set_asset_download`]) stands in for the asset worker, at the call and beside the frames: the
+/// clip it writes plays, its folder made for it, and what it says of one it cannot have is the warning.
+#[test]
+fn a_hosts_download_stands_in_for_the_asset_worker() {
+    for live in [false, true] {
+        let (lua, engine, repo) = start(if live { "host-live" } else { "host" });
+        let clip = repo.join("clip.rbxm");
+        write_sequence(&clip);
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let seen = asked.clone();
+        engine.set_asset_download(Arc::new(move |uri, path| {
+            seen.lock().unwrap().push(uri.to_string());
+            if uri.ends_with("52") {
+                return Err("the host cannot have it".into());
+            }
+            std::fs::copy(&clip, path).map(|_| ()).map_err(|error| error.to_string())
+        }));
+        if live {
+            fetches::prepare(&engine);
+            fetches::begin(&engine, Mode::Live);
+        }
+        engine_lua::start(&lua, &engine).expect("start");
+        let mut lines = run(
+            &lua,
+            &engine,
+            r#"
+            local Model, Animator = Rig()
+            shared.Tracks = {}
+            for _, Id in { 51, 52 } do
+                local Animation = Instance.new("Animation")
+                Animation.AnimationId = "rbxassetid://" .. Id
+                shared.Tracks[Id] = Animator:LoadAnimation(Animation)
+                shared.Tracks[Id].Looped = true
+                shared.Tracks[Id]:Play()
+            end
+            "#,
+            0.6,
+        );
+        if live {
+            take_all(&engine, 2);
+        }
+        lines.extend(run(&lua, &engine, "task.wait(0.5) assert(near(shared.Tracks[51].Length, 0.8) and shared.Tracks[51].TimePosition > 0, shared.Tracks[51].Length) assert(shared.Tracks[52].Length == 0)", 1.6));
+        let mut asked = asked.lock().unwrap().clone();
+        asked.sort();
+        asked.dedup();
+        assert_eq!(asked, ["rbxassetid://51", "rbxassetid://52"], "live {live}");
+        assert!(lines.iter().any(|line| line.contains("the host cannot have it")), "live {live}: {lines:?}");
+        assert!(!lines.iter().any(|line| line.contains("asset worker")), "live {live}: {lines:?}");
+        let _ = std::fs::remove_dir_all(&repo);
+    }
+}
+
 /// A Sound whose file is on its way stays unloaded, its step asking nothing more of it, and says why when it cannot be had.
 #[test]
 fn a_sound_stays_unloaded_while_its_file_downloads() {

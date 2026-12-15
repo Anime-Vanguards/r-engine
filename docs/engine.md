@@ -160,6 +160,8 @@ Hosts can inject a custom `BundleSource` via `engine.set_bundle_source`. By defa
 
 Replies containing `"error": "<text>"` report failure. `r-engine` never handles worker credentials. The `uri` of an `asset` request is built from the asset id and version a content id was read as (`content_id::AssetRef::worker_uri`); no text a script wrote reaches the worker.
 
+A host that downloads assets itself calls `engine.set_asset_download(Arc<dyn Fn(&str, &Path) -> Result<(), String> + Send + Sync>)`: in a run that downloads (`animation::enable` with `download`), the files scripts load (animations, images, meshes, sounds, `InsertService` models) then come from it and not from a worker. It gets the `uri` a worker would get and the file to write, whose folder exists, and writes the file whole or not at all; the text of its `Err` is the engine's warning. With live fetches (`fetches::begin`) up to four calls run at once on threads of their own. Bundles still come from the `BundleSource`.
+
 ### Standalone path and environment normalization
 
 In standalone release builds (even when `--repo` is passed), clients resolve paths before launching services or moving worker CWD into `<state dir>`:

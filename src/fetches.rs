@@ -58,8 +58,8 @@ pub(crate) enum Have {
 /// caches, so the frame that takes the file does not decode it.
 pub(crate) type Prepare = Box<dyn FnOnce(&Path) + Send>;
 
-/// Downloads an asset's file (its worker uri) to a path
-type Download = dyn Fn(&str, &Path) -> Result<(), String> + Send + Sync;
+/// Downloads an asset's file (its worker uri) to a path ([`Engine::set_asset_download`])
+pub type Download = dyn Fn(&str, &Path) -> Result<(), String> + Send + Sync;
 
 #[derive(Default)]
 pub(crate) struct Fetches {
@@ -78,7 +78,7 @@ struct Live {
     waiting: Vec<String>,
     /// The files asked for since [`asked`] was last read
     asked: Vec<String>,
-    /// A test's downloads
+    /// A test's downloads, in the place of the host's
     download: Option<Arc<Download>>,
     /// The fetchers its downloads run on: the process's, or a test's own ([`tests::begin_for_test`])
     fetchers: Arc<Fetchers>,
@@ -223,7 +223,7 @@ pub(crate) fn have(engine: &Engine, wanted: &Wanted, prepare: impl FnOnce() -> O
             repo: engine.options.repo.clone(),
             offline: engine.options.offline,
             prepare: prepare(),
-            download: live.download.clone(),
+            download: live.download.clone().or_else(|| engine.asset_download()),
         };
         start(&fetchers, request)?
     };
@@ -417,7 +417,7 @@ type Worker = Option<(PathBuf, bool, crate::animation::source::Downloader)>;
 
 fn download(worker: &mut Worker, request: Request) -> Result<(), String> {
     match &request.download {
-        Some(download) => download(&request.uri, &request.cached)?,
+        Some(download) => by_host(&**download, &request.uri, &request.cache, &request.cached)?,
         None => {
             if worker.as_ref().is_none_or(|(repo, offline, _)| *repo != request.repo || *offline != request.offline) {
                 *worker = Some((request.repo.clone(), request.offline, crate::animation::source::Downloader::new(&request.repo, request.offline)));
@@ -430,6 +430,12 @@ fn download(worker: &mut Worker, request: Request) -> Result<(), String> {
         prepare(&request.cached);
     }
     Ok(())
+}
+
+/// Has a host's `download` ([`Engine::set_asset_download`]) write asset `uri` into `cached`, in folder `cache`.
+pub(crate) fn by_host(download: &Download, uri: &str, cache: &Path, cached: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(cache).map_err(|error| format!("{}: {error}", cache.display()))?;
+    download(uri, cached)
 }
 
 #[cfg(test)]
