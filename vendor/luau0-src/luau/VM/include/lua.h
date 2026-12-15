@@ -794,6 +794,8 @@ LUA_API void lua_closelightudkeys(void);
 LUA_API unsigned int lua_lightudfallbacks(void);
 // Tests: `hook` is told each key that hashes into that shared slot
 LUA_API void lua_setlightudfallbackhook(void (*hook)(const void* key));
+// This thread's VMs hand out a table key's id per VM, when the key is set, from now on (r-engine's split loopback pairs: ltable.cpp)
+LUA_API void lua_ownhashids(int on);
 LUA_API size_t lua_totalbytes(lua_State* L, int category);
 
 // measure the allocation rate in bytes/sec

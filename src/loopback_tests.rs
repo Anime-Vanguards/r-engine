@@ -4489,7 +4489,9 @@ return {
 
 /// A pair that steps ahead plays the same with its server on a thread of its own (R_ENGINE_LOOPBACK_THREADS=1, loopback/thread.rs) as
 /// with both sides on one thread: the place's own scripts on both sides, instances made and moved, remote events both ways and a
-/// RemoteFunction, every line of the run's output in the same order, the client's world the same
+/// RemoteFunction, the order `pairs` visits tables keyed by tables in on each side, every line of the run's output in the same order,
+/// the client's world the same. With each VM's own key ids off (R_ENGINE_LOOPBACK_OWN_HASH_IDS=0: one counter a thread, as before)
+/// the two VMs on one thread interleave their ids, and those orders differ.
 #[test]
 fn a_server_on_its_own_thread_plays_as_on_the_clients() {
     use crate::{Emulator, Engine, Options, RunContext, loopback, mount::ProjectSpec};
@@ -4504,9 +4506,20 @@ local Ping = Instance.new("RemoteEvent") Ping.Name = "Ping" Ping.Parent = Storag
 local Ask = Instance.new("RemoteFunction") Ask.Name = "Ask" Ask.Parent = Storage
 Ask.OnServerInvoke = function(_, n) return n * 2, os.clock() > 0 end
 Ping.OnServerEvent:Connect(function(player, n) print("server heard", player.Name, n) Ping:FireClient(player, n + 1) end)
+local function Order(Label)
+	local Keys = {}
+	for Index = 1, 16 do Keys[Index] = { Index } end
+	local Set = {}
+	for _, Key in Keys do Set[Key] = true end
+	local Seen = {}
+	for Key in pairs(Set) do table.insert(Seen, Key[1]) end
+	print(Label, "order", table.concat(Seen, ","))
+end
+Order("server boot")
 local Frame = 0
 RunService.Heartbeat:Connect(function()
 	Frame += 1
+	if Frame == 30 then Order("server frame 30") end
 	if Frame % 7 == 0 then
 		local Part = Instance.new("Part") Part.Name = "P" .. Frame Part.Position = Vector3.new(Frame, 5, 0) Part:SetAttribute("Frame", Frame) Part.Parent = workspace
 	end
@@ -4521,6 +4534,22 @@ end)
             "StarterPlayer/StarterPlayerScripts/Main.client.luau",
             r##"
 local Storage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local function Order(Label)
+	local Keys = {}
+	for Index = 1, 16 do Keys[Index] = { Index } end
+	local Set = {}
+	for _, Key in Keys do Set[Key] = true end
+	local Seen = {}
+	for Key in pairs(Set) do table.insert(Seen, Key[1]) end
+	print(Label, "order", table.concat(Seen, ","))
+end
+Order("client boot")
+local Frames = 0
+RunService.Heartbeat:Connect(function()
+	Frames += 1
+	if Frames == 30 then Order("client frame 30") end
+end)
 local Ping = Storage:WaitForChild("Ping")
 local Ask = Storage:WaitForChild("Ask")
 Ping.OnClientEvent:Connect(function(n) print("client heard", n) if n < 9 then Ping:FireServer(n + 1) end end)
@@ -4536,8 +4565,13 @@ workspace.ChildAdded:Connect(function(Child) print("client sees", Child.Name, Ch
     }
     let options = Options { mode: "play".into(), run_context: RunContext::Loopback, ..Options::default() };
     let spec = ProjectSpec { roots: vec![root.to_string_lossy().into_owned()], ..ProjectSpec::default() };
-    let run = |threaded: bool| -> (Vec<String>, Vec<String>) {
-        let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2")), ("R_ENGINE_LOOPBACK_THREADS", Some("1"))]).unwrap();
+    let run = |threaded: bool, own_ids: bool| -> (Vec<String>, Vec<String>) {
+        let job = crate::env_track::Job::new([
+            ("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2")),
+            ("R_ENGINE_LOOPBACK_THREADS", Some("1")),
+            ("R_ENGINE_LOOPBACK_OWN_HASH_IDS", (!own_ids).then_some("0")),
+        ])
+        .unwrap();
         let _here = crate::env_track::enter(Some(job));
         assert!(loopback::threads_wanted(&options, 1));
         let client = if threaded {
@@ -4567,12 +4601,17 @@ workspace.ChildAdded:Connect(function(Child) print("client sees", Child.Name, Ch
         };
         (lines, world)
     };
-    let one = run(false);
-    let two = run(true);
+    let one = run(false, true);
+    let two = run(true, true);
     assert!(one.0.iter().any(|line| line == "client print: client heard 10"), "{:#?}", one.0);
     assert!(one.0.iter().any(|line| line.starts_with("server print: server frame 40")), "{:#?}", one.0);
+    assert_eq!(one.0.iter().filter(|line| line.contains(" order ")).count(), 4, "{:#?}", one.0);
     assert_eq!(one.0, two.0);
     assert_eq!(one.1, two.1);
+    // (one counter a thread: the orders the two VMs see depend on whether they share it)
+    let orders = |lines: &[String]| lines.iter().filter(|line| line.contains(" order ")).cloned().collect::<Vec<_>>();
+    let (shared, apart) = (run(false, false), run(true, false));
+    assert_ne!(orders(&shared.0), orders(&apart.0), "{:#?}", shared.0);
     let _ = std::fs::remove_dir_all(&root);
 }
 

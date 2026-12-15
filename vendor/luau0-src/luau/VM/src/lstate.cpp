@@ -92,6 +92,7 @@ static void f_luaopen(lua_State* L, void* ud)
 static void close_state(lua_State* L)
 {
     global_State* g = L->global;
+    luaH_forgetvm(g); // (its own ids' counters: ltable.cpp)
     luaF_close(L, L->stack); // close all upvalues for this thread
     luaC_coldfree(L);        // pages are freed at once from here on
     luaC_freeall(L);         // collect all objects

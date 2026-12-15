@@ -95,6 +95,21 @@ impl Endpoint {
     }
 }
 
+unsafe extern "C" {
+    /// The vendored Luau's (ltable.cpp, patches/luau/41-own-hash-ids.patch)
+    fn lua_ownhashids(on: std::ffi::c_int);
+}
+
+/// A pair that steps ahead (R_ENGINE_LOOPBACK_CLIENT_LATENCY above one frame): the VMs this thread makes and runs from now on hand out
+/// the ids their tables' object keys hash by per VM, when a key is set (ltable.cpp), so the order `pairs` visits a table keyed by
+/// objects (tables, functions, connections) is the same whether the pair's two VMs share a thread or the server steps on one of its
+/// own (R_ENGINE_LOOPBACK_THREADS=1). Any other run: the thread's one counter, as before. R_ENGINE_LOOPBACK_OWN_HASH_IDS=0 turns it
+/// off. Set before a pair's VMs are made ([`start_server`], [`start_threaded`]).
+fn own_hash_ids() {
+    // SAFETY: a thread-local switch of the vendored Luau's tables
+    unsafe { lua_ownhashids(std::ffi::c_int::from(bridge::own_hash_ids())) };
+}
+
 /// What the client engine holds ([`Engine::peer`]): the server it is linked to, and in a session of several clients the others.
 pub struct Link {
     /// The session's other clients (a roster's after the first), in roster order (dropped before the server)
@@ -253,6 +268,7 @@ fn start_client(new_engine: &dyn Fn(Options) -> Result<Rc<Engine>, String>, opti
 /// (r-interface's stories) starts this, makes its client from [`side_options`] with [`ready_client`], starts it with no project
 /// (its DataModel comes at the join) and [`link`]s the two.
 pub fn start_server(new_engine: &dyn Fn(Options) -> Result<Rc<Engine>, String>, options: &Options, spec: &crate::mount::ProjectSpec, setup: &dyn Fn(&Rc<Engine>)) -> Result<Emulator, String> {
+    own_hash_ids();
     crate::lua::modules::warm_engine_luau(&options.repo, true, true);
     let place_roots = spec.place_roots();
     let prescan = crate::project::Prescan::start_early(&spec.roots, &place_roots);
@@ -1197,6 +1213,8 @@ pub fn threads_wanted(options: &Options, latency: u32) -> bool {
 /// [`start_server`] on a thread of its own ([`thread::EngineThread`]): the server's engine made there by the factory, `setup` run on
 /// it, the project mounted as a server run mounts it. [`link_threaded`] links it to its client.
 pub fn start_threaded(server: ThreadedServer, options: &Options, spec: &crate::mount::ProjectSpec) -> Result<thread::EngineThread, String> {
+    // (the client's VM, made on this thread: as the server's, which start_server makes on its own)
+    own_hash_ids();
     let (options, spec) = (options.clone(), spec.clone());
     let ThreadedServer { new_engine, setup } = server;
     thread::EngineThread::spawn("loopback server", move || {
