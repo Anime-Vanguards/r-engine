@@ -8,6 +8,10 @@
 //! (`root;caller;callee count`) read by flame graph tools, with separate `startup` and `frames`
 //! roots. Without the environment variable the interrupt only performs one relaxed load.
 //!
+//! A loopback server on a thread of its own (`R_ENGINE_LOOPBACK_THREADS=1`) is sampled there, into files of its own: each
+//! variable's file with `.loopback-server` after its name. The client's time waiting for it is `(r-engine engine step: server
+//! wait)` in the client's.
+//!
 //! `R_INTERFACE_LUAU_PROFILE_CLOCK=work` profiles the engine's work clock (cost.rs) instead of the host's: a
 //! stack is recorded each time another microsecond of Studio time has been charged (the VM's
 //! instructions, calls and allocations, a datatype operation's host call, the Instance API's reads
@@ -397,18 +401,38 @@ pub(crate) fn set_active_here(time: bool, allocations: bool) -> (bool, bool) {
 /// Starts sampling on this thread when `R_INTERFACE_LUAU_PROFILE` (time) or `R_INTERFACE_LUAU_ALLOC_PROFILE`
 /// (allocations) names an output file.
 pub fn begin() -> Option<ProfileGuard> {
-    let time = begin_time();
-    let allocations = begin_allocations_from_env();
+    begin_for(None)
+}
+
+/// [`begin`] on the thread of another engine of the run (a loopback pair's server on a thread of its own: loopback/thread.rs): what it
+/// samples goes to files of its own, each variable's with `.<name>` after it
+pub(crate) fn begin_beside(name: &str) -> Option<ProfileGuard> {
+    begin_for(Some(name))
+}
+
+fn begin_for(beside: Option<&str>) -> Option<ProfileGuard> {
+    let time = begin_time(beside);
+    let allocations = begin_allocations_from_env(beside);
     (time || allocations).then_some(ProfileGuard)
 }
 
-fn begin_time() -> bool {
-    let Some(path) = std::env::var_os("R_INTERFACE_LUAU_PROFILE").filter(|path| !path.is_empty()) else {
+/// The file the environment variable names for this thread's profile
+fn output_path(variable: &str, beside: Option<&str>) -> Option<PathBuf> {
+    let mut path = std::env::var_os(variable).filter(|path| !path.is_empty())?;
+    if let Some(name) = beside {
+        path.push(format!(".{}", name.replace(' ', "-")));
+        eprintln!("The {name}'s thread has a Luau profile of its own: {}", path.display());
+    }
+    Some(PathBuf::from(path))
+}
+
+fn begin_time(beside: Option<&str>) -> bool {
+    let Some(path) = output_path("R_INTERFACE_LUAU_PROFILE", beside) else {
         return false;
     };
     let work_clock = std::env::var("R_INTERFACE_LUAU_PROFILE_CLOCK").as_deref() == Ok("work");
     let microseconds = std::env::var("R_INTERFACE_LUAU_PROFILE_UNIT").as_deref() == Ok("us");
-    begin_time_at(PathBuf::from(path), work_clock, microseconds)
+    begin_time_at(path, work_clock, microseconds)
 }
 
 /// Starts the time profile on this thread: host time from a 1 ms ticker, or the work clock's charges
@@ -461,12 +485,12 @@ pub fn set_work_source(work: Rc<Cell<f64>>, drained: Rc<Cell<f64>>, counters: *c
     }
 }
 
-fn begin_allocations_from_env() -> bool {
-    let Some(path) = std::env::var_os("R_INTERFACE_LUAU_ALLOC_PROFILE").filter(|path| !path.is_empty()) else {
+fn begin_allocations_from_env(beside: Option<&str>) -> bool {
+    let Some(path) = output_path("R_INTERFACE_LUAU_ALLOC_PROFILE", beside) else {
         return false;
     };
     let step = std::env::var("R_INTERFACE_LUAU_ALLOC_STEP").ok().and_then(|step| step.parse().ok()).unwrap_or(1024);
-    begin_allocations(PathBuf::from(path), step);
+    begin_allocations(path, step);
     true
 }
 
@@ -586,6 +610,19 @@ fn timed_engine_step<R>(name: &str, step: impl FnOnce() -> R) -> R {
         }
     });
     result
+}
+
+/// This thread did nothing until now (an engine's own thread between its calls): in the host-time profile the time since the last sample
+/// is no script's, so the next one does not carry it
+pub(crate) fn idle_until_now() {
+    if ENABLED.load(Ordering::Relaxed) == 0 || !LOCAL_ENABLED.with(Cell::get) {
+        return;
+    }
+    SAMPLES.with(|samples| {
+        if let Some(samples) = samples.borrow_mut().as_mut() {
+            samples.seen = TICKS.load(Ordering::Relaxed);
+        }
+    });
 }
 
 /// Called from the VM interrupt at non-GC safepoints.

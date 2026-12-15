@@ -372,6 +372,110 @@ fn a_client_counts_the_looks_its_step_waited_for() {
     assert_eq!(waits, [0, 0, 2, 0, 0]);
 }
 
+/// A capture of a pair whose server steps on a thread of its own holds the server's work, named as the server's, and the client's wait
+/// for it: the times a host reads (Engine::take_server_times), the server's buckets and counts beside the client's, the MicroProfiler's
+/// lanes, and the server's own Luau profile, whose stacks do not carry the time its thread stood idle.
+#[test]
+fn a_capture_holds_the_work_of_a_server_on_its_own_thread() {
+    use crate::{Emulator, Engine, Options, RunContext, loopback, luau_profile, microprofile, mount::ProjectSpec, profile};
+    use mlua::prelude::*;
+    let dir = scratch("captured");
+    let harness = dir.join("Busy.luau");
+    let source = r#"
+return {
+	Server = function()
+		local function Busy() shared.Work() local n = 0 for i = 1, 2000 do n += i end return n end
+		game:GetService("RunService").Heartbeat:Connect(function() Busy() end)
+	end,
+}
+"#;
+    std::fs::write(&harness, source).unwrap();
+    let wait_for_ticks = |ticks: u64| {
+        let (before, deadline) = (luau_profile::ticks(), std::time::Instant::now() + std::time::Duration::from_secs(20));
+        while luau_profile::ticks().saturating_sub(before) < ticks {
+            assert!(std::time::Instant::now() < deadline, "the host-time ticker did not advance");
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+    };
+    let options = Options { mode: "play".into(), run_context: RunContext::Loopback, ..Options::default() };
+    for threaded in [false, true] {
+        let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2")), ("R_ENGINE_LOOPBACK_THREADS", threaded.then_some("1"))]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        let spec = ProjectSpec::default();
+        let engine = Engine::new(loopback::side_options(&options, loopback::Side::Client)).unwrap();
+        loopback::ready_client(&engine);
+        let client = if threaded {
+            let server = loopback::start_threaded(loopback::ThreadedServer { new_engine: std::sync::Arc::new(Engine::new), setup: Box::new(|_| {}) }, &options, &spec).unwrap();
+            let client = Emulator::start(engine, &spec).unwrap();
+            loopback::link_threaded(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
+            client
+        } else {
+            let server = loopback::start_server(&Engine::new, &options, &spec, &|_| {}).unwrap();
+            let client = Emulator::start(engine, &spec).unwrap();
+            loopback::link(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
+            client
+        };
+        let worked = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let counted = worked.clone();
+        client.engine.with_server(move |lua, server| {
+            let work = lua.create_function(move |_, ()| {
+                counted.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                std::thread::sleep(std::time::Duration::from_millis(5));
+                Ok(())
+            });
+            let globals = server.lua.borrow().shared.clone().expect("shared globals");
+            globals.get::<LuaTable>("shared").expect("shared").set("Work", work.unwrap()).unwrap();
+        });
+        run::begin_server(&client.lua, &client.engine, Some(&harness), 1.0 / 60.0, 600).unwrap();
+        for _ in 0..3 {
+            crate::scheduler::step(&client.lua, &client.engine, Some(1.0 / 60.0)).unwrap();
+        }
+        client.engine.take_server_times();
+        let before = worked.load(std::sync::atomic::Ordering::Relaxed);
+        microprofile::set_enabled(true);
+        let from = microprofile::now();
+        profile::begin(Box::new(|| 0.0), None);
+        crate::scheduler::step(&client.lua, &client.engine, Some(1.0 / 60.0)).unwrap();
+        let own = profile::finish().unwrap();
+        assert_eq!(worked.load(std::sync::atomic::Ordering::Relaxed), before + 1, "the server's handler ran in the frame");
+        let lanes = microprofile::window(from, microprofile::now());
+        let sum = |report: &profile::Report| report.parts.iter().map(|(_, seconds)| seconds).sum::<f64>();
+        let times = client.engine.take_server_times();
+        assert!(times.step >= 0.005, "the server's step took {} s", times.step);
+        assert_eq!(client.engine.take_server_times().step, 0.0, "taken once");
+        let lane_of = |scope: &str| -> Vec<String> { lanes.iter().filter(|lane| lane.events.iter().any(|event| event.name == scope)).map(|lane| lane.name.clone()).collect() };
+        // (the recorder is the process's: tests beside this one have lanes in it too)
+        let here = std::thread::current().name().unwrap().to_string();
+        let stepped_on = if threaded { "loopback server" } else { &here };
+        assert!(lane_of("Server step").iter().any(|lane| lane == stepped_on), "{:?}", lane_of("Server step"));
+        if !threaded {
+            assert_eq!((times.wait, times.detail.is_none(), own.part("serverWait")), (0.0, true, None), "the client's thread steps the server: its parts are the client's");
+            assert!(sum(&own) >= 0.005, "{:?}", own.parts);
+            continue;
+        }
+        assert!(times.wait > 0.0 && own.part("serverWait").is_some_and(|wait| wait > 0.0), "the client's wait: {} s, {:?}", times.wait, own.parts);
+        assert!(lane_of("serverWait").contains(&here) && !lane_of("Server step").contains(&here), "the client's wait in its lane, and no step of the server's");
+        let detail = times.detail.expect("the server's parts");
+        assert!(sum(&detail) >= 0.005, "{:?}", detail.parts);
+        // the server's Luau profile, on its thread: a frame's handler, then a long time with nothing to do before the next
+        let path = dir.join("server.folded");
+        let at = path.clone();
+        client.engine.with_server(move |lua, _| {
+            assert!(luau_profile::begin_time_at(at, false, false));
+            luau_profile::install(lua);
+        });
+        for _ in 0..3 {
+            wait_for_ticks(1000);
+            crate::scheduler::step(&client.lua, &client.engine, Some(1.0 / 60.0)).unwrap();
+        }
+        client.engine.with_server(|_, _| drop(luau_profile::ProfileGuard));
+        let text = std::fs::read_to_string(&path).expect("the server's profile");
+        let busy: u64 = text.lines().filter(|line| line.contains("Busy")).map(|line| line.rsplit_once(' ').unwrap().1.parse::<u64>().unwrap()).sum();
+        assert!((5..1000).contains(&busy), "the server's handler carries {busy} ms of 15 ms\n{text}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// What a recorder hands a renderer of a client is the same whether its server is on the client's thread or its own: the server's
 /// Lighting among it (its values, its Sky, Atmosphere and effects), which the recorder asks the server for. The client's own Lighting
 /// is right either way, so a look at the client alone does not tell: with the server on its thread the recorder found none, left the

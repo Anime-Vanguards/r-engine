@@ -21,7 +21,7 @@ use crate::{Emulator, Engine};
 type Call = Box<dyn FnOnce(&Emulator) + Send>;
 
 /// What a thread of an engine takes from the thread that made it ([`EngineThread::spawn`]): what decides what an engine does. The
-/// thread's own profiles (luau_profile, profiler, timing, files' notes) and caches (a kept bundle store, template files) are its own:
+/// thread's own profiles (profiler, timing, files' notes; a Luau profile begins with it, into a file of its own) and caches (a kept bundle store, template files) are its own:
 /// they change what is measured or how soon something loads, never what an engine does.
 struct Inherited {
     /// Its env job (a profile's switches, a test's)
@@ -69,11 +69,13 @@ impl EngineThread {
         let inherited = Inherited::here();
         let (calls, incoming) = mpsc::channel::<Call>();
         let (made_tx, made_rx) = mpsc::sync_channel::<std::thread::Result<Result<(), String>>>(1);
+        let named = name.to_string();
         let thread = std::thread::Builder::new()
             .name(name.into())
             .stack_size(crate::record::run::RUN_STACK)
             .spawn(move || {
                 let _entered = inherited.enter();
+                let profile = crate::luau_profile::begin_beside(&named);
                 let emulator = match catch_unwind(AssertUnwindSafe(make)) {
                     Ok(Ok(emulator)) => emulator,
                     Ok(Err(error)) => {
@@ -85,13 +87,16 @@ impl EngineThread {
                         return;
                     }
                 };
+                crate::luau_profile::install(&emulator.lua);
                 let _ = made_tx.send(Ok(Ok(())));
                 while let Ok(call) = incoming.recv() {
+                    crate::luau_profile::idle_until_now();
                     call(&emulator);
                 }
                 // (its Lua values go before its VM: loopback::release, as an Emulator's drop does on the thread that holds it)
                 crate::loopback::release(&emulator.engine);
                 drop(emulator);
+                drop(profile);
             })
             .map_err(|error| format!("cannot start an engine's thread: {error}"))?;
         match made_rx.recv() {

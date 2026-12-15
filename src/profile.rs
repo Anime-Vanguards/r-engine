@@ -78,6 +78,21 @@ impl Report {
         add(&mut self.parts, name, seconds);
     }
 
+    /// Adds another profile's buckets, counts and times to this one's
+    pub fn merge(&mut self, other: Report) {
+        for (name, seconds) in other.parts {
+            add(&mut self.parts, name, seconds);
+        }
+        for (name, amount) in other.counts {
+            add(&mut self.counts, name, amount);
+        }
+        self.layout += other.layout;
+        self.wall += other.wall;
+        if let Some(callbacks) = other.callbacks {
+            self.callbacks.get_or_insert_default().extend(callbacks);
+        }
+    }
+
     pub fn parts_json(&self) -> Json {
         Json::Object(self.parts.iter().map(|(name, value)| (name.to_string(), json!(value))).collect::<Map<_, _>>())
     }

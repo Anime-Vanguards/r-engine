@@ -110,6 +110,9 @@ fn own_hash_ids() {
     unsafe { lua_ownhashids(std::ffi::c_int::from(bridge::own_hash_ids())) };
 }
 
+/// The MicroProfiler's scope of the server's step, in the lane of the thread it steps on
+const SERVER_STEP: &str = "Server step";
+
 /// What the client engine holds ([`Engine::peer`]): the server it is linked to, and in a session of several clients the others.
 pub struct Link {
     /// The session's other clients (a roster's after the first), in roster order (dropped before the server)
@@ -129,6 +132,30 @@ pub struct Link {
     /// The client's calls to a server on a thread of its own that waited for the server's frame to end (a bundle frame's: lazy.rs
     /// import_on_server), since the host last took them ([`Engine::take_server_waits`])
     waits: std::cell::Cell<u32>,
+    /// What the server took since the host last took it ([`Engine::take_server_times`])
+    times: RefCell<ServerTimes>,
+}
+
+/// What a loopback client's server took since its host last asked ([`Engine::take_server_times`]): measurement only
+#[derive(Debug, Default)]
+pub struct ServerTimes {
+    /// Seconds of the server's steps, on whichever thread it steps
+    pub step: f64,
+    /// Seconds the client's thread stood waiting for a server on a thread of its own: at the frame's two boundaries, in a look at the
+    /// server during its step and in a host's between frames. 0 for a server on the client's thread
+    pub wait: f64,
+    /// The steps' buckets and counts (crate::profile) of a server on a thread of its own, while the client's frames are profiled. A
+    /// server on the client's thread charges the client's own profile
+    pub detail: Option<crate::profile::Report>,
+}
+
+impl ServerTimes {
+    fn stepped(&mut self, seconds: f64, detail: Option<crate::profile::Report>) {
+        self.step += seconds;
+        if let Some(detail) = detail {
+            self.detail.get_or_insert_default().merge(detail);
+        }
+    }
 }
 
 /// A link's server: on the client's thread, or on a thread of its own (R_ENGINE_LOOPBACK_THREADS=1, [`start_threaded`]), where only
@@ -326,7 +353,7 @@ pub fn link(server: Emulator, client_lua: &Lua, client: &Rc<Engine>, spec: Spec)
     // (who the player is, is the client profile's, as the client's own player)
     let profile = server.engine.options.profile.clone();
     connect(&server.lua, &server.engine, client_lua, client, [&server_bridge, &bridge], &profile)?;
-    *client.peer.borrow_mut() = Some(Box::new(Link { others: Vec::new(), other_bridges: Vec::new(), server: Server::Here(server), bridge, server_bridge, record: std::cell::Cell::new(None), in_frame: std::cell::Cell::new(false), frame_lines: Default::default(), waits: std::cell::Cell::new(0) }));
+    *client.peer.borrow_mut() = Some(Box::new(Link { others: Vec::new(), other_bridges: Vec::new(), server: Server::Here(server), bridge, server_bridge, record: std::cell::Cell::new(None), in_frame: std::cell::Cell::new(false), frame_lines: Default::default(), waits: std::cell::Cell::new(0), times: Default::default() }));
     Ok(())
 }
 
@@ -897,7 +924,7 @@ fn step_both(lua: &Lua, client: &Rc<Engine>, server: Option<Option<f64>>, durati
             if stepping(bridge) {
                 crate::scheduler::share_frame(&here.engine, client, [server, duration]);
             }
-            crate::scheduler::step_one(&here.lua, &here.engine, server)?;
+            link.step_here(here, server)?;
             if !replicate::flush_and_seal(&here.engine, bridge) {
                 bridge.seal(Side::Server);
             }
@@ -932,7 +959,7 @@ fn step_both(lua: &Lua, client: &Rc<Engine>, server: Option<Option<f64>>, durati
         },
         duration,
     );
-    crate::scheduler::step_one(&here.lua, &here.engine, duration)?;
+    link.step_here(here, duration)?;
     if !replicate::flush_and_seal(&here.engine, bridge) {
         bridge.seal(Side::Server);
         for other_bridge in &link.other_bridges {
@@ -999,7 +1026,7 @@ fn step_ahead(lua: &Lua, client: &Rc<Engine>, link: &Link, here: &Emulator, serv
             crate::scheduler::take_lead(&here.engine, server, lead);
             crate::scheduler::take_lead(client, duration, lead);
         }
-        crate::scheduler::step_one(&here.lua, &here.engine, server)?;
+        link.step_here(here, server)?;
     }
     if client_steps {
         crate::scheduler::step_one(lua, client, duration)?;
@@ -1083,6 +1110,27 @@ impl Link {
         from.lines
     }
 
+    /// The step of a server on the client's thread, timed ([`Engine::take_server_times`])
+    fn step_here(&self, here: &Emulator, duration: Option<f64>) -> LuaResult<()> {
+        let _scope = crate::microprofile::scope(SERVER_STEP);
+        let started = std::time::Instant::now();
+        let stepped = crate::scheduler::step_one(&here.lua, &here.engine, duration);
+        self.times.borrow_mut().stepped(started.elapsed().as_secs_f64(), None);
+        stepped
+    }
+
+    /// The client's thread waiting for its server's: the time is the client's wait in every capture of it, not that of the script or the
+    /// engine's step that comes next (`serverWait` in the frame's parts and in the MicroProfiler's lane, `(r-engine engine step: server
+    /// wait)` in the Luau profile, [`Engine::take_server_times`])
+    fn waiting<R>(&self, wait: impl FnOnce() -> R) -> R {
+        let started = std::time::Instant::now();
+        crate::profile::enter("serverWait");
+        let answer = crate::luau_profile::engine_step("server wait", wait);
+        crate::profile::leave();
+        self.times.borrow_mut().wait += started.elapsed().as_secs_f64();
+        answer
+    }
+
     /// Runs `f` on the server: at once when it is on this thread, else as a call to its thread. Between frames the call is a boundary
     /// of the pair: the client hands over what it changed first, so the server reads it as at the frame's end, and what the server
     /// changed reaches the client as the call returns, its lines in the client's list. During the client's frame (a look into a
@@ -1095,18 +1143,22 @@ impl Link {
         };
         if self.in_frame.get() {
             self.waits.set(self.waits.get() + 1);
-            let (answer, lines) = thread.call(move |lua, server| {
-                let answer = f(lua, server);
-                (answer, server.state.borrow_mut().output.take_lines())
+            let (answer, lines) = self.waiting(|| {
+                thread.call(move |lua, server| {
+                    let answer = f(lua, server);
+                    (answer, server.state.borrow_mut().output.take_lines())
+                })
             });
             self.frame_lines.borrow_mut().extend(lines);
             return answer;
         }
         let from = self.hand_over(client);
-        let (answer, back) = thread.call(move |lua, server| {
-            server_takes(server, from);
-            let answer = f(lua, server);
-            (answer, server_gives(server))
+        let (answer, back) = self.waiting(|| {
+            thread.call(move |lua, server| {
+                server_takes(server, from);
+                let answer = f(lua, server);
+                (answer, server_gives(server))
+            })
         });
         let lines = self.take_from_server(client, back);
         client.state.borrow_mut().output.release(lines);
@@ -1149,6 +1201,12 @@ impl Engine {
         self.peer.borrow().as_ref().map_or(0, |link| link.waits.replace(0))
     }
 
+    /// What this loopback client's server took since the last take, and how long the client waited for it ([`ServerTimes`]); nothing for
+    /// any other engine
+    pub fn take_server_times(&self) -> ServerTimes {
+        self.peer.borrow().as_ref().map(|link| link.times.take()).unwrap_or_default()
+    }
+
     /// Whether this loopback client's server steps on a thread of its own
     pub fn server_threaded(&self) -> bool {
         self.peer.borrow().as_ref().is_some_and(|link| matches!(link.server, Server::Thread(_)))
@@ -1166,20 +1224,33 @@ fn step_threaded(lua: &Lua, client: &Rc<Engine>, link: &Link, thread: &thread::E
     let client_steps = stepping(bridge);
     let from = link.hand_over(client);
     let begin = server.filter(|_| client_steps);
-    let (server_lead, back) = thread.call(move |_, engine| {
-        server_takes(engine, from);
-        let lead = begin.and_then(|duration| crate::scheduler::frame_lead(engine, duration));
-        (lead, server_gives(engine))
+    let (server_lead, back) = link.waiting(|| {
+        thread.call(move |_, engine| {
+            server_takes(engine, from);
+            let lead = begin.and_then(|duration| crate::scheduler::frame_lead(engine, duration));
+            (lead, server_gives(engine))
+        })
     });
     let mut lines = link.take_from_server(client, back);
     // (a frame of the pair lasts as long as the longer side's work: each side's share, the server's first)
     let lead = server_lead.and_then(|server_lead| crate::scheduler::frame_lead(client, duration).map(|client_lead| server_lead.max(client_lead)));
+    // (the client's frame is profiled: the server's step is too, on its thread)
+    let profiled = crate::profile::active();
     let pending = server.map(|server_duration| {
-        thread.post(move |lua, engine| -> Result<FromServer, String> {
+        thread.post(move |lua, engine| -> Result<(FromServer, f64, Option<crate::profile::Report>), String> {
             if let Some(lead) = lead {
                 crate::scheduler::take_lead(engine, server_duration, lead);
             }
-            crate::scheduler::step_one(lua, engine, server_duration).map_err(|error| error.to_string())?;
+            if profiled {
+                crate::profile::begin(Box::new(|| 0.0), None);
+            }
+            let started = std::time::Instant::now();
+            let stepped = {
+                let _scope = crate::microprofile::scope(SERVER_STEP);
+                crate::scheduler::step_one(lua, engine, server_duration)
+            };
+            let (took, detail) = (started.elapsed().as_secs_f64(), crate::profile::finish());
+            stepped.map_err(|error| error.to_string())?;
             let end = engine.loopback().ok_or("not a loopback server")?;
             let server_bridge = &end.bridge;
             if !replicate::flush_and_seal(engine, server_bridge) {
@@ -1188,7 +1259,7 @@ fn step_threaded(lua: &Lua, client: &Rc<Engine>, link: &Link, thread: &thread::E
             if client_steps && !server_bridge.let_go.get() && player_gone(engine, server_bridge) {
                 cut(lua, engine, server_bridge).map_err(|error| error.to_string())?;
             }
-            Ok(server_gives(engine))
+            Ok((server_gives(engine), took, detail))
         })
     });
     if let Some(lead) = lead {
@@ -1198,10 +1269,15 @@ fn step_threaded(lua: &Lua, client: &Rc<Engine>, link: &Link, thread: &thread::E
     link.in_frame.set(true);
     let stepped = if client_steps { crate::scheduler::step_one(lua, client, duration) } else { Ok(()) };
     link.in_frame.set(false);
-    let served = pending.map(thread::Pending::wait).transpose();
+    let served = pending.map(|pending| link.waiting(|| pending.wait())).transpose();
     lines.append(&mut link.frame_lines.borrow_mut());
     let served = match served {
-        Ok(back) => back.map(|back| lines.extend(link.take_from_server(client, back))).ok_or(()).or(Ok::<(), String>(())),
+        Ok(Some((back, took, detail))) => {
+            link.times.borrow_mut().stepped(took, detail);
+            lines.extend(link.take_from_server(client, back));
+            Ok(())
+        }
+        Ok(None) => Ok(()),
         Err(error) => Err(error),
     };
     client.state.borrow_mut().output.release(lines);
@@ -1285,6 +1361,7 @@ pub fn link_threaded(server: thread::EngineThread, client_lua: &Lua, client: &Rc
         in_frame: std::cell::Cell::new(false),
         frame_lines: Default::default(),
         waits: std::cell::Cell::new(0),
+        times: Default::default(),
     };
     *client.peer.borrow_mut() = Some(Box::new(link));
     Ok(())
