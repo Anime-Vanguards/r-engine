@@ -334,6 +334,44 @@ fn a_dropped_server_entry_leaves_its_servers_thread() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A client counts the looks at its server that its own step waited for (Engine::take_server_waits: the frames a server on a thread of
+/// its own gains nothing in), and none of a host's between frames
+#[test]
+fn a_client_counts_the_looks_its_step_waited_for() {
+    use crate::{Emulator, Engine, Options, RunContext, loopback, mount::ProjectSpec};
+    use mlua::prelude::*;
+    let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2")), ("R_ENGINE_LOOPBACK_THREADS", Some("1"))]).unwrap();
+    let _here = crate::env_track::enter(Some(job));
+    let options = Options { mode: "play".into(), run_context: RunContext::Loopback, ..Options::default() };
+    let spec = ProjectSpec::default();
+    let server = loopback::start_threaded(loopback::ThreadedServer { new_engine: std::sync::Arc::new(Engine::new), setup: Box::new(|_| {}) }, &options, &spec).unwrap();
+    let engine = Engine::new(loopback::side_options(&options, loopback::Side::Client)).unwrap();
+    loopback::ready_client(&engine);
+    let client = Emulator::start(engine, &spec).unwrap();
+    loopback::link_threaded(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
+    run::begin_server(&client.lua, &client.engine, None, 1.0 / 60.0, 600).unwrap();
+    let script = {
+        let mut state = client.engine.state.borrow_mut();
+        let class = client.engine.reflection.class_id("ModuleScript").unwrap();
+        crate::instance::create_named(&mut state, &client.engine.reflection, class, "Looks")
+    };
+    let env = crate::lua::modules::environment(&client.lua, &client.engine, script).unwrap();
+    let looking = std::rc::Rc::downgrade(&client.engine);
+    let look = client.lua.create_function(move |_, ()| Ok(looking.upgrade().and_then(|engine| engine.with_server(|_, server| server.state.borrow().sched.frame)))).unwrap();
+    env.set("Look", look).unwrap();
+    let source = "local Frame = 0 game:GetService('RunService').Heartbeat:Connect(function() Frame += 1 if Frame == 3 then Look() Look() end end)";
+    let function = client.lua.load(source).set_name("=Looks").set_environment(env).into_function().unwrap();
+    crate::lua::globals::call(&client.lua, &client.engine, function, LuaMultiValue::new()).unwrap();
+    client.engine.take_server_waits();
+    let mut waits = Vec::new();
+    for _ in 0..5 {
+        crate::scheduler::step(&client.lua, &client.engine, Some(1.0 / 60.0)).unwrap();
+        assert!(client.engine.with_server(|_, _| ()).is_some(), "a host's look between frames");
+        waits.push(client.engine.take_server_waits());
+    }
+    assert_eq!(waits, [0, 0, 2, 0, 0]);
+}
+
 /// A server stepped at its own rate (step_sides) stands in the client's frames between its own, and steps its own duration
 #[test]
 fn a_server_at_its_own_rate_stands_between_its_frames() {
