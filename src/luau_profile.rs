@@ -8,7 +8,8 @@
 //! (`root;caller;callee count`) read by flame graph tools, with separate `startup` and `frames`
 //! roots. Without the environment variable the interrupt only performs one relaxed load.
 //!
-//! A loopback server on a thread of its own (`R_ENGINE_LOOPBACK_THREADS=1`) is sampled there, into files of its own: each
+//! A loopback server's scripts are in its client's profile, their stacks under `(loopback server)` after the phase (not with the
+//! work clock, which is one VM's). A loopback server on a thread of its own (`R_ENGINE_LOOPBACK_THREADS=1`) is sampled there, into files of its own: each
 //! variable's file with `.loopback-server` after its name. The client's time waiting for it is `(r-engine engine step: server
 //! wait)` in the client's.
 //!
@@ -379,6 +380,10 @@ struct Allocations {
 }
 
 thread_local! {
+    /// The VM of a loopback pair's server on this thread, beside its client's ([`install_server`]): its main thread's state
+    static SERVER_VM: Cell<*mut mlua::ffi::lua_State> = const { Cell::new(std::ptr::null_mut()) };
+    /// That server is stepping ([`server_step`])
+    static IN_SERVER: Cell<bool> = const { Cell::new(false) };
     static WORK_SOURCE: RefCell<Option<WorkSource>> = const { RefCell::new(None) };
     static SAMPLES: RefCell<Option<Samples>> = const { RefCell::new(None) };
     static ALLOCATIONS: RefCell<Option<Allocations>> = const { RefCell::new(None) };
@@ -439,6 +444,16 @@ fn begin_time(beside: Option<&str>) -> bool {
 /// (`work_clock`), written to `path` when a [`ProfileGuard`] drops.
 pub(crate) fn begin_time_at(path: PathBuf, work_clock: bool, microseconds: bool) -> bool {
     claim();
+    start_time(path, work_clock, microseconds)
+}
+
+/// Test hook: a second profile of one test, on another thread, while its own thread holds [`TEST_LOCK`] for both
+#[cfg(test)]
+pub(crate) fn begin_time_unclaimed(path: PathBuf) -> bool {
+    start_time(path, false, false)
+}
+
+fn start_time(path: PathBuf, work_clock: bool, microseconds: bool) -> bool {
     let stop = Arc::new(AtomicBool::new(false));
     if !work_clock {
         let ticker_stop = stop.clone();
@@ -535,6 +550,15 @@ pub fn set_phase(name: &str) {
     });
 }
 
+/// The phase of this thread's profile ([`set_phase`]), for another engine's thread to take on ([`begin_beside`]); none without one
+pub(crate) fn phase_here() -> Option<String> {
+    if active_here() {
+        let time = SAMPLES.with(|samples| samples.borrow().as_ref().map(|samples| samples.phase.clone()));
+        return time.or_else(|| ALLOCATIONS.with(|allocations| allocations.borrow().as_ref().map(|allocations| allocations.phase.clone())));
+    }
+    None
+}
+
 /// Luau's `onallocate` callback: `old` bytes became `new` (0 for a new block).
 unsafe extern "C-unwind" fn allocating(state: *mut mlua::ffi::lua_State, _block: *mut std::ffi::c_void, old: usize, new: usize, _memcat: u8, _tt: i32, _tag: i32) {
     if new <= old {
@@ -606,7 +630,7 @@ fn timed_engine_step<R>(name: &str, step: impl FnOnce() -> R) -> R {
         };
         if ticks > 0 && Some(samples.seen) == seen {
             samples.seen += ticks;
-            *samples.stacks.entry(format!("{};(r-engine engine step: {name})", samples.phase)).or_default() += ticks;
+            *samples.stacks.entry(engine_row(&samples.phase, name)).or_default() += ticks;
         }
     });
     result
@@ -712,6 +736,10 @@ fn folded_stack(state: *mut mlua::ffi::lua_State, phase: &str, line_under_native
             level += 1;
         }
     }
+    let server = SERVER_VM.with(Cell::get);
+    if !server.is_null() && unsafe { mlua::ffi::lua_mainthread(state) } == server {
+        frames.push(SERVER.into());
+    }
     frames.push(phase.into());
     frames.reverse();
     frames.join(";")
@@ -792,6 +820,64 @@ pub(crate) fn hook_allocations(lua: &mlua::Lua) {
     unsafe { (*callbacks(lua)).onallocate = Some(allocating) };
 }
 
+/// What the rows of a server's work start with after the phase, in a profile its client's are in too
+const SERVER: &str = "(loopback server)";
+
+/// [`install`] for the VM of a loopback pair's server on the client's thread, whose stacks go into the client's profile under [`SERVER`]. Not
+/// in a work-clock profile, which reads one VM's clock, the client's; nor beside the profiling suite or a boundary profile, which take one
+/// VM's interrupts. (A server on a thread of its own has its own profile: [`begin_beside`].)
+pub(crate) fn install_server(lua: &mlua::Lua) {
+    let (time, allocations) = (LOCAL_ENABLED.with(Cell::get), LOCAL_ALLOC_ENABLED.with(Cell::get));
+    if !time && !allocations {
+        return;
+    }
+    if LOCAL_WORK_CLOCK.with(Cell::get) || crate::profiler::active() || crate::boundary::active() {
+        eprintln!("The Luau profile leaves out the loopback server's scripts: it samples them only on the host's clock, with no other profile");
+        return;
+    }
+    SERVER_VM.with(|vm| vm.set(unsafe { mlua::ffi::lua_mainthread(lua.state()) }));
+    if time {
+        unsafe { (*callbacks(lua)).interrupt = Some(sampling_interrupt) };
+    }
+    if allocations {
+        hook_allocations(lua);
+    }
+}
+
+/// Runs a step of the server [`install_server`] hooked. The host-time profile books a stretch of native time to the next safepoint, so it is
+/// settled at both ends: what passed before the step is not its first handler's, nor the step's last native work the client's.
+pub(crate) fn server_step<R>(step: impl FnOnce() -> R) -> R {
+    if SERVER_VM.with(Cell::get).is_null() || ENABLED.load(Ordering::Relaxed) == 0 || !LOCAL_ENABLED.with(Cell::get) {
+        return step();
+    }
+    settle("outside the pair's steps");
+    IN_SERVER.with(|inside| inside.set(true));
+    let result = step();
+    settle("rest of the step");
+    IN_SERVER.with(|inside| inside.set(false));
+    result
+}
+
+/// Books the time since the last sample to the engine step `name`
+fn settle(name: &str) {
+    SAMPLES.with(|samples| {
+        if let Some(samples) = samples.borrow_mut().as_mut() {
+            let ticks = TICKS.load(Ordering::Relaxed) - samples.seen;
+            if ticks > 0 {
+                samples.seen += ticks;
+                let row = engine_row(&samples.phase, name);
+                *samples.stacks.entry(row).or_default() += ticks;
+            }
+        }
+    });
+}
+
+/// The row of an engine step: the server's under its own name
+fn engine_row(phase: &str, name: &str) -> String {
+    let side = if IN_SERVER.with(Cell::get) { format!(";{SERVER}") } else { String::new() };
+    format!("{phase}{side};(r-engine engine step: {name})")
+}
+
 pub struct ProfileGuard;
 
 /// Folded lines, largest first.
@@ -823,6 +909,7 @@ impl Drop for ProfileGuard {
         }
         let work_clock = LOCAL_WORK_CLOCK.try_with(|clock| clock.replace(false)).unwrap_or(false);
         WORK_SOURCE.with(|source| *source.borrow_mut() = None);
+        SERVER_VM.with(|vm| vm.set(std::ptr::null_mut()));
         SAMPLES.with(|samples| {
             if let Some(samples) = samples.borrow_mut().take() {
                 samples.stop.store(true, Ordering::Relaxed);

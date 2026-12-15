@@ -347,6 +347,7 @@ pub fn link(server: Emulator, client_lua: &Lua, client: &Rc<Engine>, spec: Spec)
     *server.engine.loopback.borrow_mut() = Some(Rc::new(Endpoint::new(Side::Server, &server_bridge)));
     server.engine.state.borrow_mut().output.side = Some(Side::Server.name());
     remotes::install(&server.lua, &server.engine, Side::Server).map_err(|error| error.to_string())?;
+    crate::luau_profile::install_server(&server.lua);
     server.engine.state.borrow_mut().output.forward = Some(crate::output::Forward(Rc::downgrade(client)));
     // (the order the join's copy lists each list in is the order its children came into the containers from now on)
     replicate::install_ranks(&server.engine, &server_bridge);
@@ -1114,7 +1115,7 @@ impl Link {
     fn step_here(&self, here: &Emulator, duration: Option<f64>) -> LuaResult<()> {
         let _scope = crate::microprofile::scope(SERVER_STEP);
         let started = std::time::Instant::now();
-        let stepped = crate::scheduler::step_one(&here.lua, &here.engine, duration);
+        let stepped = crate::luau_profile::server_step(|| crate::scheduler::step_one(&here.lua, &here.engine, duration));
         self.times.borrow_mut().stepped(started.elapsed().as_secs_f64(), None);
         stepped
     }
@@ -1236,6 +1237,7 @@ fn step_threaded(lua: &Lua, client: &Rc<Engine>, link: &Link, thread: &thread::E
     let lead = server_lead.and_then(|server_lead| crate::scheduler::frame_lead(client, duration).map(|client_lead| server_lead.max(client_lead)));
     // (the client's frame is profiled: the server's step is too, on its thread)
     let profiled = crate::profile::active();
+    let phase = crate::luau_profile::phase_here();
     let pending = server.map(|server_duration| {
         thread.post(move |lua, engine| -> Result<(FromServer, f64, Option<crate::profile::Report>), String> {
             if let Some(lead) = lead {
@@ -1243,6 +1245,9 @@ fn step_threaded(lua: &Lua, client: &Rc<Engine>, link: &Link, thread: &thread::E
             }
             if profiled {
                 crate::profile::begin(Box::new(|| 0.0), None);
+            }
+            if let Some(phase) = phase {
+                crate::luau_profile::set_phase(&phase);
             }
             let started = std::time::Instant::now();
             let stepped = {

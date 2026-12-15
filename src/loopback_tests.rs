@@ -451,17 +451,36 @@ return {
         if !threaded {
             assert_eq!((times.wait, times.detail.is_none(), own.part("serverWait")), (0.0, true, None), "the client's thread steps the server: its parts are the client's");
             assert!(sum(&own) >= 0.005, "{:?}", own.parts);
+            // the client's Luau profile has the server's stacks in it, named as the server's, and what passes between frames is neither's
+            let path = dir.join("both.folded");
+            assert!(luau_profile::begin_time_at(path.clone(), false, false));
+            let guard = luau_profile::ProfileGuard;
+            luau_profile::install(&client.lua);
+            client.engine.with_server(|lua, _| luau_profile::install_server(lua));
+            for _ in 0..3 {
+                wait_for_ticks(1000);
+                crate::scheduler::step(&client.lua, &client.engine, Some(1.0 / 60.0)).unwrap();
+            }
+            drop(guard);
+            let text = std::fs::read_to_string(&path).expect("the pair's profile");
+            let of = |part: &str| -> u64 { text.lines().filter(|line| line.contains(part)).map(|line| line.rsplit_once(' ').unwrap().1.parse::<u64>().unwrap()).sum() };
+            assert!((5..1000).contains(&of(";(loopback server);")) && of("Busy") > 0, "{text}");
+            assert!(text.lines().filter(|line| line.contains("Busy")).all(|line| line.contains(";(loopback server);")), "{text}");
+            assert!(of("outside the pair's steps") >= 2000, "{text}");
             continue;
         }
         assert!(times.wait > 0.0 && own.part("serverWait").is_some_and(|wait| wait > 0.0), "the client's wait: {} s, {:?}", times.wait, own.parts);
         assert!(lane_of("serverWait").contains(&here) && !lane_of("Server step").contains(&here), "the client's wait in its lane, and no step of the server's");
         let detail = times.detail.expect("the server's parts");
         assert!(sum(&detail) >= 0.005, "{:?}", detail.parts);
-        // the server's Luau profile, on its thread: a frame's handler, then a long time with nothing to do before the next
+        // the server's Luau profile, on its thread, in the client's phase: a frame's handler, then a long time with nothing to do before the next
+        assert!(luau_profile::begin_time_at(dir.join("client.folded"), false, false));
+        let guard = luau_profile::ProfileGuard;
+        luau_profile::mark_frames();
         let path = dir.join("server.folded");
         let at = path.clone();
         client.engine.with_server(move |lua, _| {
-            assert!(luau_profile::begin_time_at(at, false, false));
+            assert!(luau_profile::begin_time_unclaimed(at));
             luau_profile::install(lua);
         });
         for _ in 0..3 {
@@ -470,7 +489,8 @@ return {
         }
         client.engine.with_server(|_, _| drop(luau_profile::ProfileGuard));
         let text = std::fs::read_to_string(&path).expect("the server's profile");
-        let busy: u64 = text.lines().filter(|line| line.contains("Busy")).map(|line| line.rsplit_once(' ').unwrap().1.parse::<u64>().unwrap()).sum();
+        drop(guard);
+        let busy: u64 = text.lines().filter(|line| line.starts_with("frames;") && line.contains("Busy")).map(|line| line.rsplit_once(' ').unwrap().1.parse::<u64>().unwrap()).sum();
         assert!((5..1000).contains(&busy), "the server's handler carries {busy} ms of 15 ms\n{text}");
     }
     let _ = std::fs::remove_dir_all(&dir);
