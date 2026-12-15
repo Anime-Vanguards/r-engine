@@ -2156,8 +2156,8 @@ unsafe fn namecall_listed(state: *mut ffi::lua_State) -> c_int {
 
 /// After a yield: the results are the stack. A Luau method that yielded inside its call leaves them
 /// above the frame's top (the VM lowered it to the call's base when it yielded), so the frame grows
-/// over them first, as Luau's own continuations do (luaB_pcallcont); reading them otherwise fails
-/// the VM's stack checks, which are compiled in (cc defines no NDEBUG) and break into a debugger.
+/// over them first, as Luau's own continuations do (luaB_pcallcont); reading them otherwise reads
+/// past the frame (a test build, which keeps the VM's stack checks, stops the process there: Cargo.toml `luau-asserts`).
 unsafe extern "C-unwind" fn namecall_continue(state: *mut ffi::lua_State, _status: c_int) -> c_int {
     unsafe {
         ffi::lua_rawcheckstack(state, 1);

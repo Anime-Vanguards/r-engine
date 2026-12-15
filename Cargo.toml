@@ -109,6 +109,11 @@ rustc-hash = "2.1.3"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = { version = "1.0.145", features = ["float_roundtrip", "raw_value"] }
 
+# The tests run on a Luau VM that checks itself: its assertions stop the process at a misuse of the stack API
+# (src/vm_assert.rs). A build without tests leaves them out, and so does every crate that depends on this one.
+[dev-dependencies]
+mlua-sys = { version = "=0.13.0", features = ["luau-asserts"] }
+
 [workspace]
 resolver = "3"
 # profile-view: the profile viewer (`r-engine profile view|render` runs its binary), a crate of its own so the engine's has

@@ -23,6 +23,8 @@ pub struct Build {
     use_longjmp: bool,
     // Enable code generator (jit)
     enable_codegen: bool,
+    // Keep the VM's assertions (LUAU_ASSERT, api_check) in a release build
+    release_asserts: bool,
     // Vector size, must be 3 (default) or 4
     vector_size: usize,
 }
@@ -46,6 +48,7 @@ impl Default for Build {
             max_host_cstack_size: MAX_HOST_CSTACK_SIZE,
             use_longjmp: false,
             enable_codegen: false,
+            release_asserts: false,
             vector_size: 3,
         }
     }
@@ -111,6 +114,14 @@ impl Build {
     /// Default is false.
     pub fn enable_codegen(&mut self, enable: bool) -> &mut Build {
         self.enable_codegen = enable;
+        self
+    }
+
+    /// Sets whether a release build keeps the VM's assertions (`LUAU_ASSERT`, `api_check`). A debug build always does.
+    ///
+    /// Default is false.
+    pub fn keep_asserts(&mut self, keep: bool) -> &mut Build {
+        self.release_asserts = keep;
         self
     }
 
@@ -191,6 +202,10 @@ impl Build {
         if cfg!(debug_assertions) {
             config.define("LUAU_ENABLE_ASSERT", None);
         } else {
+            // (cc defines no NDEBUG itself, and without it Luau/Common.h compiles every LUAU_ASSERT in)
+            if !self.release_asserts {
+                config.define("NDEBUG", None);
+            }
             // this flag allows compiler to lower sqrt() into a single CPU instruction
             config.flag_if_supported("-fno-math-errno");
             if target.contains("msvc") {
