@@ -302,6 +302,38 @@ fn a_host_links_its_own_client_and_the_servers_harness_holds_the_join() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A host that drops the server's harness entry leaves none of it on a server's own thread, as none is left on the host's: the
+/// entry's values kept there for the run moved where that server's collector stepped. A session keeps it until it finishes.
+#[test]
+fn a_dropped_server_entry_leaves_its_servers_thread() {
+    use crate::{Emulator, Engine, Options, RunContext, loopback, mount::ProjectSpec};
+    let dir = scratch("entry");
+    let harness = dir.join("Entry.luau");
+    std::fs::write(&harness, "return { Server = function(Context) print('server entry') end, Client = function() end }").unwrap();
+    let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2")), ("R_ENGINE_LOOPBACK_THREADS", Some("1"))]).unwrap();
+    let _here = crate::env_track::enter(Some(job));
+    let options = Options { mode: "play".into(), run_context: RunContext::Loopback, ..Options::default() };
+    let pair = || {
+        let spec = ProjectSpec::default();
+        let server = loopback::start_threaded(loopback::ThreadedServer { new_engine: std::sync::Arc::new(Engine::new), setup: Box::new(|_| {}) }, &options, &spec).unwrap();
+        let engine = Engine::new(loopback::side_options(&options, loopback::Side::Client)).unwrap();
+        loopback::ready_client(&engine);
+        let client = Emulator::start(engine, &spec).unwrap();
+        loopback::link_threaded(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
+        assert!(client.engine.server_threaded());
+        client
+    };
+    let client = pair();
+    run::begin_server(&client.lua, &client.engine, Some(&harness), 1.0 / 60.0, 600).unwrap();
+    assert!(!run::server_entry_kept(&client.engine), "begin_server's host keeps no entry");
+    let client = pair();
+    let calls = run::begin_session(&client.lua, &client.engine, Some(&harness), 1.0 / 60.0, 600).unwrap();
+    assert!(run::server_entry_kept(&client.engine), "the session holds its entry");
+    assert_eq!(calls.finish().unwrap(), None);
+    assert!(!run::server_entry_kept(&client.engine), "the session finished");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A server stepped at its own rate (step_sides) stands in the client's frames between its own, and steps its own duration
 #[test]
 fn a_server_at_its_own_rate_stands_between_its_frames() {

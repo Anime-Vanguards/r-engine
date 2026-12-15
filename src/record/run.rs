@@ -1506,7 +1506,27 @@ pub struct SessionCalls {
 /// its client
 enum ServerEntry {
     Here(Rc<Engine>, crate::lua::globals::Call),
-    Thread(Rc<Engine>),
+    Thread(ThreadEntry),
+}
+
+/// The entry kept in [`SERVER_ENTRY`] on the server's thread of this client's pair. It is kept there as long as this is held, as the
+/// one a server on this thread has is: the entry's thread and function left there for a host that drops the entry ([`begin_server`])
+/// were two values more in the server's VM than on one thread, so its list of them grew, and its collector stepped, at other points.
+struct ThreadEntry(Rc<Engine>);
+
+impl Drop for ThreadEntry {
+    fn drop(&mut self) {
+        // (unwinding: the server's thread may have ended, and takes its entry with it)
+        if !std::thread::panicking() {
+            self.0.with_server(|_, _| drop(SERVER_ENTRY.with(|entry| entry.borrow_mut().take())));
+        }
+    }
+}
+
+/// Whether the server of `client`'s pair, on a thread of its own, keeps its entry there
+#[cfg(test)]
+pub(crate) fn server_entry_kept(client: &Engine) -> bool {
+    client.with_server(|_, _| SERVER_ENTRY.with(|entry| entry.borrow().is_some())).unwrap_or(false)
 }
 
 thread_local! {
@@ -1526,7 +1546,7 @@ impl SessionCalls {
         }
         let server = match &self.server {
             ServerEntry::Here(side, call) => entry_failure(side, call)?,
-            ServerEntry::Thread(client) => client
+            ServerEntry::Thread(ThreadEntry(client)) => client
                 .with_server(|_, server| match SERVER_ENTRY.with(|entry| entry.borrow_mut().take()) {
                     Some(call) => entry_failure(server, &call),
                     None => Ok(None),
@@ -1623,7 +1643,7 @@ fn begin_server_entry(client_lua: &Lua, client: &Rc<Engine>, harness: Option<&st
         if joins {
             crate::timing::time("loopback: join", || loopback::join(client_lua, client))?;
         }
-        return Ok((args, ServerEntry::Thread(client.clone())));
+        return Ok((args, ServerEntry::Thread(ThreadEntry(client.clone()))));
     }
     let (server_lua, server) = client.peer_server().ok_or("not a loopback client")?;
     // (the server's side of the link, where its harness holds the join: a split pair's server has a bridge of its own)
