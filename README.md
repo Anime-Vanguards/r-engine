@@ -11,13 +11,6 @@ Not affiliated with, endorsed by or sponsored by Roblox Corporation. Roblox is a
 > [!NOTE]
 > Nearly all of the code in this repository was written by Anthropic's Claude under maintainer direction. Behavior is verified against Roblox Studio measurements, parity probes, and benchmarks, but Claude wrote almost all of the implementation.
 
-<a href="https://anime-vanguards.github.io/r-engine/">
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="https://anime-vanguards.github.io/r-engine/summary-dark.svg">
-<img src="https://anime-vanguards.github.io/r-engine/summary.svg" width="640" alt="r-engine's share of CI checks that match Roblox, per category">
-</picture>
-</a>
-
 <a href="docs/media/cutscene-1.mp4"><img src="docs/media/cutscene-1.webp" width="100%" alt="A cutscene: a giant winged figure rises over a dark field, a burst of light, and a shockwave rolls over the ground"></a>
 
 A live game's cutscene executed completely offline. The unmodified cutscene Luau builds the scene and drives cameras, animation tracks, VFX, tweens, and lighting changes inside `r-engine`; [r-object](https://github.com/Anime-Vanguards/r-object) renders the recorded `Workspace` to video. [MP4](docs/media/cutscene-1.mp4).
