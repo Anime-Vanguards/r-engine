@@ -167,7 +167,7 @@ index ad5a92e..ebd7694 100644
 @@ -3,10 +3,21 @@
  
  #include "Luau/Compiler.h"
- #include "Luau/ClientFlags.h"
+ #include "Luau/LuauFlags.h"
 +#include "Luau/FloatMode.h"
  
  #include <stdlib.h>

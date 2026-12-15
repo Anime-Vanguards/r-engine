@@ -11,7 +11,7 @@
 #include "ldebug.h"
 #include "ludata.h"
 #include "lprofile.h"
-#include "Luau/ClientFlags.h"
+#include "Luau/LuauFlags.h"
 
 #include <string.h>
 
@@ -205,8 +205,8 @@ void lua_setmemorycage(lua_State* L, lua_CageAlloc alloc, void* ud)
 
 lua_State* lua_newstate(lua_Alloc allocator, void* ud)
 {
-    // (the flags a live client runs with, before anything reads them: ClientFlags.h)
-    Luau::applyClientFlags();
+    // (the flags this host runs with, before anything reads them: LuauFlags.h)
+    Luau::applyLuauFlags();
 
     void* l = allocator(ud, nullptr, 0, sizeof(LG));
     if (l == nullptr)

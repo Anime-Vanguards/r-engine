@@ -8,15 +8,14 @@
 #include <string.h>
 #include <string>
 
-// The flag values a live Roblox client runs this release of Luau with (ClientFlagValues.h, which the engine's
-// tools/vendor.mjs writes from its data/luau-flags.json), set once before the first VM starts or the first chunk
-// compiles: lua_newstate and luau_compile call applyClientFlags. A flag the client does not serve keeps its default.
-// R_ENGINE_LUAU_FLAGS changes them for an experiment: `off` keeps every default, and `Name=value,...` (Roblox's names:
-// FFlag, DFFlag, FInt or DFInt and the flag; true / false or a number) sets those on top of the client's.
+// The flags the host sets before the first VM starts or the first chunk compiles: lua_newstate and luau_compile call
+// applyLuauFlags, which acts once. A flag not listed in `values` keeps upstream's default.
+// R_ENGINE_LUAU_FLAGS changes them for an experiment: `off` keeps every default, and `Name=value,...` (FFlag, DFFlag, FInt
+// or DFInt and the flag; true / false or a number) sets those on top.
 namespace Luau
 {
 
-struct ClientFlagValue
+struct LuauFlagValue
 {
     const char* name; // as Luau registers it, without the prefix
     bool dynamic;
@@ -24,7 +23,7 @@ struct ClientFlagValue
     int value;
 };
 
-inline bool setClientFlag(const char* name, bool dynamic, bool isint, int value)
+inline bool setLuauFlagValue(const char* name, bool dynamic, bool isint, int value)
 {
     if (isint)
     {
@@ -48,7 +47,7 @@ inline bool setClientFlag(const char* name, bool dynamic, bool isint, int value)
 }
 
 // one R_ENGINE_LUAU_FLAGS item, `DFFlagLuauX=true` or `FIntLuauY=3`: its kind is its prefix
-inline void setNamedClientFlag(const std::string& item)
+inline void setNamedLuauFlag(const std::string& item)
 {
     struct Prefix
     {
@@ -69,31 +68,31 @@ inline void setNamedClientFlag(const std::string& item)
             std::string name = item.substr(length, equals - length);
             std::string value = item.substr(equals + 1);
             int parsed = prefix.isint ? atoi(value.c_str()) : (value == "true" || value == "True" || value == "1");
-            setClientFlag(name.c_str(), prefix.dynamic, prefix.isint, parsed);
+            setLuauFlagValue(name.c_str(), prefix.dynamic, prefix.isint, parsed);
             return;
         }
     }
 }
 
-inline void applyClientFlags()
+inline void applyLuauFlags()
 {
     static std::once_flag once;
     std::call_once(
         once,
         []
         {
-            static const ClientFlagValue values[] = {
-#define LUAU_CLIENT_FLAG(name, dynamic, isint, value) {#name, dynamic, isint, value},
-#include "Luau/ClientFlagValues.h"
-#undef LUAU_CLIENT_FLAG
+            static const LuauFlagValue values[] = {
+                // Off, -O2 folds a table a loop's last step or an inlined call's argument gives a local to nil
+                // (src/tests.rs a_table_set_in_an_unrolled_loop_or_an_inlined_call_is_kept)
+                {"LuauCompileConstantRecordFix", false, false, 1},
                 {nullptr, false, false, 0},
             };
 
             const char* overrides = getenv("R_ENGINE_LUAU_FLAGS");
             bool off = overrides && strcmp(overrides, "off") == 0;
             if (!off)
-                for (const ClientFlagValue* v = values; v->name; ++v)
-                    setClientFlag(v->name, v->dynamic, v->isint, v->value);
+                for (const LuauFlagValue* v = values; v->name; ++v)
+                    setLuauFlagValue(v->name, v->dynamic, v->isint, v->value);
 
             if (overrides && !off)
             {
@@ -103,7 +102,7 @@ inline void applyClientFlags()
                 {
                     size_t comma = list.find(',', start);
                     size_t end = comma == std::string::npos ? list.size() : comma;
-                    setNamedClientFlag(list.substr(start, end - start));
+                    setNamedLuauFlag(list.substr(start, end - start));
                     start = end + 1;
                 }
             }

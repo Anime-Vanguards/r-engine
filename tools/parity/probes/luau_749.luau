@@ -1,8 +1,8 @@
--- What Luau 0.749 and the live client's Luau flags with it change for a game script: `while local` (the binding takes the
+-- What Luau 0.749 changes for a game script: `while local` (the binding takes the
 -- condition's value each iteration, the loop ends at the first falsy one), table.create and table.clear as fast calls (with the
 -- library's answers where the fast call declines), string.gsub's direct search for a pattern with no special characters, a
 -- value kept through a loop the compiler unrolls or a call it inlines, and the allocation error that names what was too big.
-local Counter = 3
+--[==[ needs `while local`, which upstream Luau keeps behind a flag that is off (docs/engine.md): local Counter = 3
 local Seen = {}
 local function Next()
 	Counter -= 1
@@ -70,7 +70,7 @@ while local Item = Items[Index + 1] do
 		break
 	end
 end
-print("while-local-break " .. Index)
+print("while-local-break " .. Index) ]==]
 
 -- table.create and table.clear
 local function Show(Table)

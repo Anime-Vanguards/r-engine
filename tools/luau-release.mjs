@@ -122,7 +122,6 @@ export function renderIssue(behind, attempt) {
 			`- [ ] \`node tools/vendor.mjs bump ${spec}\`; resolve each topic it stops at, then \`bump --continue\``,
 			"- [ ] read upstream's changes to the files each topic touches: new opcodes, allocation paths and lookups can need a topic's work too",
 			"- [ ] move `mlua` and `mlua-sys` if the C API they bind moved",
-			"- [ ] `node tools/luau-flags.mjs`",
 			"- [ ] `cargo build --release && cargo test --release`, and `node tools/vendor.mjs --check`",
 			"- [ ] `node tools/parity/run.mjs --diff`",
 			"- [ ] library functions and behaviour the release added are emulated, or report themselves as missing (docs/engine.md)",

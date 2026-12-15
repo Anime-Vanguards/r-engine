@@ -26,8 +26,8 @@ fn table_find_fast_path() -> Result<()> {
     Ok(())
 }
 
-/// Luau 0.747 as a live 0.747 client runs it (its flag values, data/luau-flags.json): the buffer.readvectorf32x* and
-/// writevectorf32x* functions are behind debug flags the client leaves off, so they do not exist and a call raises as any
+/// Luau 0.747 with upstream's flag defaults: the buffer.readvectorf32x* and
+/// writevectorf32x* functions are behind flags that are off, so they do not exist and a call raises as any
 /// missing function's does (the client's own capture: tools/parity/expected/buffer_vector_f32.txt); the integer type and
 /// library are gone, and mlua's default libraries open none; mlua reads every value type by 0.747's tags
 /// (patches/mlua-sys.patch: 0.747 moved each tag after LUA_TNUMBER down by one). Interpreted, and in native code when the
@@ -59,13 +59,12 @@ fn release_747_library_and_type_tags_follow_the_client() -> Result<()> {
     Ok(())
 }
 
-/// Luau 0.749 as a live 0.749 client runs it (its flag values, data/luau-flags.json): an allocation past a limit raises
-/// `memory allocation error: block too big`, as the client does, where the 0.749 tag names what was too big and the limit
-/// (patches/luau/35-client-allocation-error.patch), and `while local` parses, its binding taking the condition's value each
-/// iteration until the first falsy one (the client serves FFlagLuauExperimentalWhileLocalSyntax on). The client's own capture:
-/// tools/parity/expected/luau_749.txt. Interpreted, and in native code when the CPU supports it.
+/// An allocation past a limit raises `memory allocation error: block too big`, as a 0.749 client does, where the 0.749 tag names what
+/// was too big and the limit (patches/luau/35-client-allocation-error.patch; the client's own capture:
+/// tools/parity/expected/luau_749.txt). `while local` does not parse: upstream keeps it behind a flag that is off. Interpreted, and
+/// in native code when the CPU supports it.
 #[test]
-fn release_749_errors_and_while_local_follow_the_client() -> Result<()> {
+fn release_749_errors_follow_the_client_and_while_local_does_not_parse() -> Result<()> {
     for jit in [false, true] {
         let lua = Lua::new();
         lua.enable_jit(jit && codegen_supported());
@@ -73,40 +72,29 @@ fn release_749_errors_and_while_local_follow_the_client() -> Result<()> {
             .load(
                 r#"
                 local Ok, Message = pcall(buffer.create, 2 ^ 30 + 1)
-                local Seen, Index, Items = {}, 0, { "a", "b", false, "c" }
-                while local Item = Items[Index + 1] do
-                    Index += 1
-                    table.insert(Seen, Item)
-                end
-                return tostring(Ok) .. " " .. Message .. " | " .. table.concat(Seen, " ")
+                return tostring(Ok) .. " " .. Message
             "#,
             )
             .set_name("release_749")
             .eval()?;
-        assert_eq!(report, "false memory allocation error: block too big | a b");
+        assert_eq!(report, "false memory allocation error: block too big");
+        assert!(lua.load("while local Item = nil do end").exec().is_err());
     }
     Ok(())
 }
 
-/// The 0.750 client enables LuauCoroWrapFinalizeClear. A rejected finalizer must not run on a later close.
+/// A wrapped coroutine that finishes with a finalizer waiting raises.
 #[test]
-fn release_750_wrapped_coroutine_discards_finalizers() -> Result<()> {
+fn release_750_wrapped_coroutine_refuses_finalizers() -> Result<()> {
     for jit in [false, true] {
         let lua = Lua::new();
         lua.enable_jit(jit && codegen_supported());
         lua.load(r#"
-            local thread
-            local calls = 0
             local run = coroutine.wrap(function()
-                thread = coroutine.running()
-                coroutine.finally(thread, function()
-                    calls += 1
-                end)
+                coroutine.finally(coroutine.running(), function() end)
             end)
             local ok, err = pcall(run)
             assert(not ok and string.find(err, "cannot run finalizers from a wrapped coroutine", 1, true))
-            assert(coroutine.close(thread))
-            assert(calls == 0)
         "#).set_name("release_750").exec()?;
     }
     Ok(())

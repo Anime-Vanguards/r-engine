@@ -58,8 +58,7 @@ fn profile(step: u64) -> Profile {
 }
 
 /// The bytes the probe's function `name` allocated: what it holds afterwards (`measured`, with the collector stopped), but
-/// for `growth`, whose array part grows into a new block each time before the old one is freed (DFFlagLuauTableRobustOom,
-/// as a client runs): every size it passed through, twice what it ends with.
+/// for `growth`, whose array part grows into a new block each time before the old one is freed: every size it passed through, twice what it ends with.
 fn allocated(profile: &Profile, name: &str) -> f64 {
     let measured = profile.measured[name];
     if name == "growth" { measured * 2.0 } else { measured }

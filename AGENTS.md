@@ -28,8 +28,7 @@ cargo clippy --release --all-targets  # lints (no project-wide clippy config)
 cargo test --release --manifest-path tools/hw-counters/Cargo.toml   # the counter service --profile hw reads through
 node tools/vendor.mjs                 # rebuild vendor/ after changing a file in patches/ (downloads the pinned archives)
 node tools/vendor.mjs --check         # vendor/ is exactly the pinned archives plus patches/
-node tools/vendor.mjs bump client     # move the VM to the Luau release a live client runs (docs/building.md "Updating Luau")
-node tools/luau-flags.mjs             # the live client's Luau flag values (data/luau-flags.json), then vendor/ again
+node tools/vendor.mjs bump latest     # move the VM to upstream's newest Luau release (docs/building.md "Updating Luau")
 node tools/parity/run.mjs [--diff]    # differential probes: r-engine against the real engine's captured output
 node tools/reflection-diff.mjs <old.json> <new.json>   # what a new Studio API dump (data/reflection.json) adds, removes, changes
 node tools/unicode-normalization.mjs [--check]         # data/unicode-normalization.rs from the pinned Unicode files (SHA-256 checked)

@@ -29,8 +29,7 @@
 // The vendored manifests lose `[lints] workspace = true` (Lune's workspace lints, not ours) and take the engine's mlua
 // version, and each Lune crate gets Lune's license text (MPL-2.0, the archive's LICENSE.txt) beside it, since its files
 // are modified copies. luau0-src's crate carries its own LICENSE (MIT: Luau's and Lua's notices); mlua-sys's has none, so
-// mlua's (the same repository's MIT license) goes beside it. The VM's ClientFlagValues.h is written from
-// data/luau-flags.json (tools/luau-flags.mjs).
+// mlua's (the same repository's MIT license) goes beside it.
 //
 // Every download goes through tools/download.mjs: one that fails on the network (fetch failed, a reset, a stall) or on the
 // server (HTTP 5xx, 429) is tried again after 2, 4 and 8 s, while any other HTTP error and an archive whose SHA-256 is
@@ -189,29 +188,6 @@ function pinMlua(manifest) {
 	fs.writeFileSync(manifest, text.replace(/^(mlua = \{ version = )"[^"]*"/m, (_, start) => `${start}"${engine}"`));
 }
 
-// The client's flag values (data/luau-flags.json, tools/luau-flags.mjs) as the VM's ClientFlagValues.h, when the series has
-// the topic that applies them (14-client-flags)
-const FLAGS = path.join(ROOT, "data", "luau-flags.json");
-const FLAG_VALUES = path.join("luau", "Common", "include", "Luau", "ClientFlagValues.h");
-
-function writeFlagValues(luau) {
-	const target = path.join(luau, FLAG_VALUES);
-	if (!fs.existsSync(target) || !fs.existsSync(FLAGS))
-		return;
-	const data = JSON.parse(fs.readFileSync(FLAGS, "utf8"));
-	const lines = Object.entries(data.flags).map(([key, value]) => {
-		const match = /^(D?)F(Flag|Int)(\w+)$/.exec(key);
-		if (!match) throw new Error(`data/luau-flags.json: a flag name this tool does not read: ${key}`);
-		const int = match[2] === "Int";
-		if (int ? !Number.isInteger(value) : typeof value !== "boolean") throw new Error(`data/luau-flags.json: ${key} has the wrong kind of value`);
-		return `LUAU_CLIENT_FLAG(${match[3]}, ${match[1] ? "true" : "false"}, ${int}, ${int ? value : value ? 1 : 0})`;
-	});
-	fs.writeFileSync(target,
-		"// The flag values ClientFlags.h applies, one LUAU_CLIENT_FLAG(name, dynamic, isint, value) a flag: what a live Roblox client\n" +
-		`// (${data.client}) served on ${data.fetched}. Written by the engine's tools/vendor.mjs from its data/luau-flags.json.\n` +
-		lines.join("\n") + "\n");
-}
-
 // vendor/mlua-sys: the crate Cargo.toml pins with patches/mlua-sys.patch (the C API where the vendored Luau moved it past the
 // one the crate binds), its bytecode version range the vendored Luau's (`luau`, the luau0-src tree)
 async function mluaSysTree(luau, out) {
@@ -248,7 +224,6 @@ async function build(work, pin = readPin(), series = readSeries()) {
 	await luauTree(pin, luau);
 	for (const topic of series)
 		applyPatchText(topic.body, luau, `patches/luau/${topic.name}.patch`);
-	writeFlagValues(luau);
 	const out = path.join(work, "vendor");
 	fs.mkdirSync(out, { recursive: true });
 	fs.cpSync(luau, path.join(out, "luau0-src"), { recursive: true });
@@ -520,7 +495,6 @@ async function finish(state, series, options) {
 	fs.rmSync(BUMP, { recursive: true, force: true });
 	console.log(`\nLuau ${state.from} -> ${state.target.luau}: ${state.applied.length} topics rebased${state.resolved.length ? ` (${state.resolved.join(", ")} by hand)` : ""}${state.dropped.length ? `, ${state.dropped.length} backports dropped (${state.dropped.join(", ")})` : ""}.`);
 	const steps = [
-		["node tools/luau-flags.mjs", "the live client's flag values for this release (data/luau-flags.json), then vendor/ again"],
 		["cargo build --release && cargo test --release", "the engine's tests and the patched VM's (tests/library/luau_vm.rs)"],
 		["node tools/parity/run.mjs --diff", "behaviour against a real client: it holds or improves"],
 		["tools/cost-parity (README)", "prices against a client: refit what the release moved, held-out rows apart"],

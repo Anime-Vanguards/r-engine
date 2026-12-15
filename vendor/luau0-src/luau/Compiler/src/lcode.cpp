@@ -2,7 +2,7 @@
 #include "luacode.h"
 
 #include "Luau/Compiler.h"
-#include "Luau/ClientFlags.h"
+#include "Luau/LuauFlags.h"
 #include "Luau/FloatMode.h"
 
 #include <stdlib.h>
@@ -22,8 +22,8 @@ char* luau_compile(const char* source, size_t size, lua_CompileOptions* options,
 {
     LUAU_ASSERT(outsize);
 
-    // (the flags a live client compiles with: ClientFlags.h)
-    Luau::applyClientFlags();
+    // (the flags this host compiles with: LuauFlags.h)
+    Luau::applyLuauFlags();
 
     Luau::CompileOptions opts;
 

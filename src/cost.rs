@@ -4411,7 +4411,7 @@ pub const LUAU_SLOW_IMPORT: f64 = 7.9;
 /// table.concat's item 7.1 (20: 154 ns); string.split's part 25.4 (five: 140 ns) and string.format's call 102 (an interpolated string is
 /// one: 280 ns with two values, a float's %.2f 335; the specifiers' kinds differ too much for a price by count, and the fit gives them none).
 /// table.create's element and table.concat's item are fitted again with the size prices below, at several sizes (1.95 and 5.0).
-/// string.split's part is fitted again on a 0.747 client, whose string.split is Luau 747's faster one (DFFlagLuauOptimizeStringSplit): 11.7,
+/// string.split's part is fitted again on a 0.747 client, whose string.split is Luau 747's faster one: 11.7,
 /// every other price as here, on the bench's split rows at 5, 100 and 10,000 parts (three rendered sessions of the whole corpus in the
 /// match place, reference/client-747-full-*; 75 ns, 1.85 us and 142 us a call), where 25.4 read them 1.5-2.2x a client's; the held-out
 /// rows at 10 and 1,000 parts read 1.04x and 1.13x (1.92x and 2.29x before).

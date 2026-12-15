@@ -1432,5 +1432,11 @@
 			"line": "focused true ",
 			"why": "TextBox:IsFocused() after CaptureFocus: a client (and its server) reads true, r-engine's core false (focus is an input layer's: r-interface's TextBox input); the ContentText the line checks matches"
 		}
+	],
+	"luau_749": [
+		{
+			"line": "while-local",
+			"why": "r-engine runs upstream Luau's flag defaults, and `while local` is behind one that is off"
+		}
 	]
 }
