@@ -72,6 +72,7 @@ pub mod prepare;
 pub mod run;
 #[cfg(feature = "cli")]
 pub mod batch_stream;
+mod handed;
 mod stream;
 
 pub use stream::{
@@ -1116,6 +1117,14 @@ struct Inner {
     states_lighting: bool,
     /// The run's Lighting as the first sample found it, the scene's root [`LIGHTING`] when the recording states it
     starting_lighting: Option<Vec<(Ustr, Variant)>>,
+    /// The records that light the scene: Lighting's skies, atmospheres and post effects, and post effects elsewhere (a camera's)
+    light_records: Vec<usize>,
+    /// The names of the tracked properties of what lights the scene ([`Inner::light_hash`]: an id is the process's own)
+    names_of: FxHashMap<NameId, Box<str>>,
+    /// Whether the first sample kept the names of Lighting's and the Clouds' tracked properties
+    sampled_lights: bool,
+    /// The running hash of the takes ([`Recorder::hash_takes`])
+    takes_hash: Option<u64>,
     /// Moves out of and into Lighting since the last sample: (instance, class, into Lighting)
     lighting_moves: Vec<(InstanceId, ClassId, bool)>,
     /// The place's own skies, atmospheres and post effects of a class taken out of Lighting and put
@@ -4088,6 +4097,10 @@ fn appear(inner: &mut Inner, state: &State, engine: &Engine, id: InstanceId, par
         record.emits.push((frame, 1.0, None));
     }
     let index = inner.records.len();
+    if lighting || LIGHTING_CHILDREN.iter().any(|name| is_a(engine, class, name)) {
+        inner.light_records.push(index);
+        name_tracked(inner, engine, class);
+    }
     inner.records.push(record);
     inner.by_id.insert(id, index);
     // an attachment hanging off something that is not a part is not carried by a part's motion
@@ -4102,6 +4115,13 @@ fn appear(inner: &mut Inner, state: &State, engine: &Engine, id: InstanceId, par
         inner.players.push(PlayerTrack { record: index, refs: Default::default() });
     }
     index
+}
+
+/// Keeps the names of what is tracked of `class` ([`Inner::names_of`])
+fn name_tracked(inner: &mut Inner, engine: &Engine, class: ClassId) {
+    for &(name, _, _) in tracked(inner, engine, class).clone().iter() {
+        inner.names_of.entry(name).or_insert_with(|| engine.reflection.name(name).into());
+    }
 }
 
 fn transparency_name(engine: &Engine) -> NameId {
@@ -4249,6 +4269,12 @@ fn sample(inner: &mut Inner, engine: &Rc<Engine>) {
         && let Some(id) = lighting
     {
         inner.starting_lighting = Some(starting_lighting(inner, &state, engine, id));
+    }
+    if !inner.sampled_lights {
+        inner.sampled_lights = true;
+        for class in [&inner.lighting, &inner.clouds].into_iter().flatten().map(|record| record.class).collect::<Vec<_>>() {
+            name_tracked(inner, engine, class);
+        }
     }
     // (no parent changed anywhere since the last walk, no Adornee was written and the same camera is
     // drawn: the world holds what it held, where it was, so nothing appears, comes back, moves or leaves)

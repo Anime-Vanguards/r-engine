@@ -400,7 +400,7 @@ return {
 "##;
     std::fs::write(&harness, source).unwrap();
     let options = Options { mode: "play".into(), run_context: RunContext::Loopback, ..Options::default() };
-    let handed = |threaded: bool| -> Vec<String> {
+    let handed = |threaded: bool| -> (Vec<String>, Vec<[Option<u64>; 2]>) {
         let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2")), ("R_ENGINE_LOOPBACK_THREADS", threaded.then_some("1"))]).unwrap();
         let _here = crate::env_track::enter(Some(job));
         let spec = ProjectSpec::default();
@@ -421,19 +421,24 @@ return {
         run::begin_server(&client.lua, &client.engine, Some(&harness), 1.0 / 60.0, 600).unwrap();
         let recorder = Recorder::install(&client.engine, 60.0);
         recorder.stream_with(StreamOptions { skip_screen_gui: false });
-        (0..20u32)
+        recorder.hash_takes();
+        assert_eq!(recorder.light_hash(), None, "nothing handed on yet");
+        let mut hashes = Vec::new();
+        let takes = (0..20u32)
             .map(|frame| {
                 if frame > 0 {
                     crate::scheduler::step(&client.lua, &client.engine, Some(1.0 / 60.0)).unwrap();
                 }
                 recorder.sample(&client.engine, frame);
                 let take = format!("{:?}", recorder.take_typed().expect("a typed take"));
+                hashes.push([recorder.light_hash(), recorder.takes_hash()]);
                 // (rbx-dom names each file root with a random referent)
                 take.split("Ref(Some(").map(|part| part.trim_start_matches(|c: char| c.is_ascii_digit())).collect::<String>()
             })
-            .collect()
+            .collect();
+        (takes, hashes)
     };
-    let (one, own) = (handed(false), handed(true));
+    let ((one, hashes), (own, own_hashes)) = (handed(false), handed(true));
     for part in ["Atmosphere", "Sky", "ColorCorrectionEffect", "GeographicLatitude"] {
         assert!(one[0].contains(part), "{part}: {}", one[0]);
         assert!(own[0].contains(part), "{part} of a server on its own thread: {}", own[0]);
@@ -441,6 +446,12 @@ return {
     for (frame, (one, own)) in one.iter().zip(&own).enumerate() {
         assert_eq!(one, own, "what frame {frame} hands on");
     }
+    // (and by the hashes a replay is checked by: the light's moves when the server's Lighting does, and only then)
+    assert_eq!(hashes, own_hashes);
+    let lights: std::collections::BTreeSet<_> = hashes.iter().map(|[light, _]| light.expect("a light")).collect();
+    assert_eq!(lights.len(), 2, "the Lighting the server starts with and the one it changes to: {hashes:x?}");
+    let all: std::collections::BTreeSet<_> = hashes.iter().map(|[_, all]| all.expect("a running hash")).collect();
+    assert_eq!(all.len(), hashes.len(), "every take moves the running hash");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

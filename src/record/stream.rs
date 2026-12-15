@@ -441,6 +441,11 @@ impl Recorder {
         } else {
             None
         };
+        if inner.takes_hash.is_some()
+            && let Some(take) = &taken
+        {
+            inner.hash_take(take);
+        }
         if inner.keep_none && taken.is_some() {
             forget_handed(&mut inner, &mut stream);
         }
