@@ -72,6 +72,7 @@ use crate::{
     reflection::EnumItemId,
     services::{getter, method},
     value::{ContentValue, Str, Value},
+    world::sound_rules as rules,
 };
 
 #[cfg(test)]
@@ -1308,7 +1309,7 @@ pub(crate) struct GraphVoice {
     /// The sum over its flat paths to an output of each path's fader gains (a bypassed fader 1); None: no flat path
     pub flat: Option<f64>,
     /// Each ear's share of the source over its paths through an AudioEmitter heard by an AudioListener: each path's gains times
-    /// the audibility and the pan to the side the emitter is on ([`ears_of`]); None: no such path
+    /// the share its emitter and listener give ([`rules::ear_shares`]); None: no such path
     pub ears: Option<[f64; 2]>,
     /// The classes of the effects on its paths that change the sound (not bypassed), in class order
     pub effects: Vec<ClassId>,
@@ -1332,26 +1333,12 @@ fn is_effect(audio: &Audio, class: ClassId) -> bool {
     class != names.emitter && class != names.listener && audio.pins.get(&class).is_some_and(|(inputs, outputs)| !inputs.is_empty() && !outputs.is_empty())
 }
 
-/// The pan of a mono source heard `x` along the listener's RightVector, at audibility `a`: (left, right) by the constant-power law
-/// mixers commonly use, the cosine and sine of a quarter turn from all left to all right. r-engine's own choice: no documentation
-/// says which law Roblox pans by.
-fn ears_of(a: f64, x: f64) -> [f64; 2] {
-    let (right, left) = ((x + 1.0) * std::f64::consts::FRAC_PI_4).sin_cos();
-    [a * left, a * right]
-}
-
-/// Where along `listener`'s RightVector `emitter` is (unit direction; 0 at the listener)
-fn side_of(state: &State, engine: &Engine, audio: &Audio, emitter: InstanceId, listener: InstanceId) -> f64 {
+/// Each ear's share of `emitter` heard by `listener` ([`rules::ear_shares`]); none when either has no place
+fn shares_of(state: &State, engine: &Engine, audio: &Audio, emitter: InstanceId, listener: InstanceId) -> [f64; 2] {
     let names = &audio.names;
     let at = |node| audio.places.get(&node).copied().unwrap_or_else(|| place_of(state, engine, names, node));
-    let (Some(from), Some(to)) = (at(emitter), at(listener)) else { return 0.0 };
-    let offset = Vec3::from(from.translation) - Vec3::from(to.translation);
-    let distance = offset.length();
-    if distance <= 0.0 {
-        return 0.0;
-    }
-    let right = Vec3::from(to.matrix3.x_axis).normalize_or_zero();
-    f64::from((offset.dot(right) / distance).clamp(-1.0, 1.0))
+    let (Some(from), Some(to)) = (at(emitter), at(listener)) else { return [0.0; 2] };
+    rules::ear_shares(f64::from(audibility(state, engine, emitter, listener)), rules::Frame::from(&from).position, &rules::Frame::from(&to))
 }
 
 /// What reaches an output of `player`: (flat gain, ears, effects) over its paths along Connected wires to AudioDeviceOutputs
@@ -1377,8 +1364,8 @@ fn outgoing(state: &State, audio: &Audio) -> Outgoing {
 fn route(state: &State, engine: &Engine, audio: &Audio, outgoing: &Outgoing, listeners: &[InstanceId], player: InstanceId) -> Option<Route> {
     let names = &audio.names;
     let (mut flat, mut ears, mut effects) = (None::<f64>, None::<[f64; 2]>, Vec::new());
-    // (node, the path's gain, the emitter-listener pair's (audibility, side) when it went through one, depth)
-    let mut stack = vec![(player, 1.0_f64, None::<(f64, f64)>, 0u32)];
+    // (node, the path's gain, the emitter-listener pair's shares when it went through one, depth)
+    let mut stack = vec![(player, 1.0_f64, None::<[f64; 2]>, 0u32)];
     while let Some((node, gain, heard, depth)) = stack.pop() {
         if depth > 64 {
             continue;
@@ -1392,8 +1379,7 @@ fn route(state: &State, engine: &Engine, audio: &Audio, outgoing: &Outgoing, lis
             }
             match heard {
                 None => *flat.get_or_insert(0.0) += gain,
-                Some((a, x)) => {
-                    let [left, right] = ears_of(a, x);
+                Some([left, right]) => {
                     let sum = ears.get_or_insert([0.0; 2]);
                     sum[0] += gain * left;
                     sum[1] += gain * right;
@@ -1405,9 +1391,7 @@ fn route(state: &State, engine: &Engine, audio: &Audio, outgoing: &Outgoing, lis
             let group = string_of(state, node, names.group);
             for &listener in listeners {
                 if string_of(state, listener, names.group) == group {
-                    let a = f64::from(audibility(state, engine, node, listener));
-                    let x = side_of(state, engine, audio, node, listener);
-                    stack.push((listener, gain, Some((a, x)), depth + 1));
+                    stack.push((listener, gain, Some(shares_of(state, engine, audio, node, listener)), depth + 1));
                 }
             }
             continue;

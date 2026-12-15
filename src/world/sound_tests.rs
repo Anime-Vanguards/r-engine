@@ -314,22 +314,31 @@ Frames(1)
     assert_in_order(&lines, &["outside true", "u event Loaded rbxassetid://9100000007", "moving true", "u event Stopped rbxassetid://9100000007"]);
 }
 
-/// A Play() is heard from the call, the asset still loading included: the playhead moves from the call while IsLoaded waits for the
-/// step
+/// A Sound whose asset is still loading plays once it has loaded (sound_rules.rs `heard`): its playhead starts at the step that loads it,
+/// where a loaded one's starts at the call; one stopped before that never plays
 #[test]
-fn a_play_is_heard_from_the_call() {
-    let lines = lines_of("from-call", "client", r#"
+fn a_loading_sound_plays_once_it_has_loaded() {
+    let lines = lines_of("from-load", "client", r#"
 local F = New(ODD, "f")
 F:Play()
 Say("call", St(F))
 Frames(1)
-Say("next", F.IsLoaded, string.format("%.3f", F.TimePosition))
+Say("loaded", F.IsLoaded, string.format("%.3f", F.TimePosition))
+Frames(1)
+Say("next", string.format("%.3f", F.TimePosition))
+local L = F:Clone()
+L.Playing = false
+L.Parent = workspace
+L.TimePosition = 0
+L:Play()
+Frames(1)
+Say("loaded before", string.format("%.3f", L.TimePosition))
 "#);
-    assert_in_order(&lines, &["call TP=0 Playing=true IsPlaying=true IsPaused=false IsLoaded=false TL=0", "next true 0.017"]);
+    assert_in_order(&lines, &["call TP=0 Playing=true IsPlaying=true IsPaused=false IsLoaded=false TL=0", "loaded true 0.000", "next 0.017", "loaded before 0.017"]);
 }
 
 /// A TimePosition written before the playback region while playing reads as written until the next step, and plays from the
-/// region's start from the write; a region that leaves the playhead before it takes it at the next step; a Resume of a place
+/// region's start from the write; a region that leaves the playhead before it moves it there from the write too; a Resume of a place
 /// before the region reads its start at once; Play from 0 with a region from 1 starts there without a TimePosition Changed
 #[test]
 fn a_place_before_the_region_plays_from_its_start() {
@@ -354,7 +363,7 @@ S.TimePosition = 0.25
 S:Resume()
 Say("resumed", string.format("%.3f", S.TimePosition))
 "#);
-    assert_in_order(&lines, &["play 1", "written 0.25", "next 1.017", "moved true", "taken 1.500", "resumed 1.500"]);
+    assert_in_order(&lines, &["play 1", "written 0.25", "next 1.017", "moved true", "taken 1.517", "resumed 1.500"]);
     assert_eq!(lines.iter().filter(|line| *line == "s changed TimePosition").count(), 2, "{lines:#?}");
 }
 

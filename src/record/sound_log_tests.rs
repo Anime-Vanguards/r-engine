@@ -116,8 +116,8 @@ fn the_shared_fixture_is_what_the_recorder_writes() {
         ["play 1 Tone", "set 1 Tone", "set 1 Tone", "pause 1 Tone", "resume 1 Tone", "play 2 Tone", "end 1 Tone", "set 2 Tone", "stop 2 Tone", "play 3 Tone local", "play 4 Tone", "stop 4 Tone"]
     );
     assert!(rows.iter().all(|row| row["sound"] == "Workspace.Speaker.Tone"), "two Sounds, one path");
-    // the first play is heard at its call, before frame 0's sample, its asset still loading
-    assert_eq!((number(&rows[0], "time"), rows[0]["frame"].as_u64()), (0.0, Some(0)));
+    // the first play is called before frame 0's sample with its asset still loading: heard once loaded, at the start of frame 1
+    assert_eq!((number(&rows[0], "time"), rows[0]["frame"].as_u64()), (0.01667, Some(1)));
     near(number(&rows[0], "timePosition"), 0.0, "the first play");
     near(number(&rows[0], "groupVolume"), 0.5, "the group's gain");
     near(number(&rows[1], "timePosition"), 1.5, "the seek");
@@ -502,9 +502,10 @@ fn printed_at(events: &Json, text: &str) -> f64 {
     number(line, "time")
 }
 
-/// A Play() is heard at its call: a clone of a loaded Sound (loaded once parented) and a Sound whose asset is still loading alike
+/// A Play() is heard at its call when the Sound has loaded (a clone of a loaded one, once parented), and once it has loaded when its
+/// asset is still loading: from the next frame on; played and stopped before that, never
 #[test]
-fn a_play_is_heard_at_its_call() {
+fn a_play_is_heard_at_its_call_or_once_loaded() {
     let (events, _) = record(
         "at-call",
         r#"
@@ -517,6 +518,9 @@ C.Parent = workspace
 C:Play()
 local F = New(HALF, "Fresh")
 F:Play()
+local G = New(HALF, "Stopped")
+G:Play()
+G:Stop()
 Frames(2)
 "#,
         0.2,
@@ -524,8 +528,10 @@ Frames(2)
     let rows = rows(&events);
     assert_eq!(brief(&rows), ["play 1 Clone", "play 2 Fresh"]);
     let call = printed_at(&events, "call");
+    near(number(&rows[0], "time"), call, "the loaded one, at the call");
+    near(number(&rows[1], "time"), call + 1.0 / 60.0, "the loading one, once it has loaded");
+    assert_eq!(number(&rows[1], "frame"), number(&rows[0], "frame") + 1.0, "the loading one, a frame later");
     for row in &rows {
-        near(number(row, "time"), call, "heard at the call");
         near(number(row, "timePosition"), 0.0, "from the start");
     }
 }
@@ -584,7 +590,7 @@ Frames(1)
     );
     let rows = rows(&events);
     assert_eq!(brief(&rows), ["play 1 A", "play 2 A local", "pause 1 A", "play 3 B", "play 4 C", "play 5 C", "play 6 H"]);
-    near(number(&rows[1], "timePosition"), 0.5, "a local copy of a playing Sound: its playhead");
+    near(number(&rows[1], "timePosition"), 0.483, "a local copy of a playing Sound: its playhead, 29 frames after it loaded");
     assert!([1, 3, 4, 5, 6].iter().all(|&at| rows[at]["looped"] == false), "copies never loop: {rows:#?}");
     assert!(rows[3..].iter().all(|row| row["local"] == false), "PlayOnRemove's copies are no local plays: {rows:#?}");
     near(number(&rows[3], "timePosition"), 0.2, "PlayOnRemove's copy: the TimePosition written");
@@ -595,10 +601,10 @@ Frames(1)
     assert_eq!(rows[4]["time"], rows[5]["time"]);
 }
 
-/// A TimePosition written before the playback region of a playing Sound is heard at the write from the region's start;
-/// a region that leaves the playhead behind is heard at the next step, where the playhead takes it
+/// A TimePosition written before the playback region of a playing Sound is heard at the write from the region's start,
+/// and so is a region that leaves the playhead behind
 #[test]
-fn a_seek_is_heard_at_the_write_and_a_region_at_the_next_step() {
+fn a_seek_and_a_region_are_heard_at_the_write() {
     let (events, _) = record(
         "region-seek",
         r#"
@@ -622,11 +628,68 @@ S:Pause()
     assert_eq!(brief(&rows), ["play 1 S", "set 1 S", "set 1 S", "pause 1 S"]);
     near(number(&rows[1], "time"), printed_at(&events, "seek"), "the seek, at the write");
     near(number(&rows[1], "timePosition"), 1.0, "from the region's start");
-    near(number(&rows[2], "time"), printed_at(&events, "region") + 1.0 / 60.0, "the region, at the next step");
+    near(number(&rows[2], "time"), printed_at(&events, "region"), "the region, at the write");
     near(number(&rows[2], "timePosition"), 1.5, "from the new region's start");
     // (a pause holds the playhead's read: whole milliseconds)
     let on = 1.5 + number(&rows[3], "time") - number(&rows[2], "time");
     near(number(&rows[3], "timePosition"), (on * 1000.0).round() / 1000.0, "on from there");
+}
+
+/// A copy of a Sound whose asset nothing has read yet waits for it as a Sound does: heard from the next frame's start
+#[test]
+fn a_copy_of_a_loading_sound_is_heard_once_it_has_loaded() {
+    let (events, _) = record(
+        "loading-copy",
+        r#"
+local Service = game:GetService("SoundService")
+local S = New(TWO, "S")
+Frames(2)
+print("call")
+Service:PlayLocalSound(S)
+local F = New(HALF, "F")
+Service:PlayLocalSound(F)
+Frames(3)
+"#,
+        0.2,
+    );
+    let rows = rows(&events);
+    assert_eq!(brief(&rows), ["play 1 S local", "play 2 F local"]);
+    let call = printed_at(&events, "call");
+    near(number(&rows[0], "time"), call, "the loaded one's, at the call");
+    near(number(&rows[1], "time"), call + 1.0 / 60.0, "the loading one's, once it has loaded");
+    assert_eq!(number(&rows[1], "frame"), number(&rows[0], "frame") + 1.0);
+}
+
+/// With its object destroyed the world has no listener: one `null` entry, and the next CFrame ends it (sound_rules.rs `listener_frame`)
+#[test]
+fn no_listener_is_a_null_entry() {
+    let (events, _) = record(
+        "no-listener",
+        r#"
+local Service = game:GetService("SoundService")
+local P = Instance.new("Part")
+P.Anchored = true
+P.Parent = workspace
+local Ear = P:Clone()
+Ear.Position = Vector3.new(5, 0, 0)
+Ear.Parent = workspace
+Service:SetListener(Enum.ListenerType.ObjectCFrame, Ear)
+local S = New(TWO, "S", P)
+Frames(1)
+S:Play()
+Frames(2)
+Ear:Destroy()
+Frames(3)
+Service:SetListener(Enum.ListenerType.CFrame, CFrame.new(7, 0, 0))
+Frames(2)
+"#,
+        0.3,
+    );
+    let listener = events["listener"].as_array().unwrap();
+    let at: Vec<Option<f64>> = listener.iter().map(|entry| entry["cframe"].as_array().map(|numbers| numbers[0].as_f64().unwrap())).collect();
+    assert_eq!(at, [Some(5.0), None, Some(7.0)], "{listener:?}");
+    assert!(listener[1].as_object().unwrap().contains_key("cframe"));
+    assert_eq!(brief(&rows(&events)), ["play 1 S"], "the rows don't change");
 }
 
 /// The group gain is the SoundGroup's Volume times its parent groups'; a group's change writes a row for each voice it changes
@@ -699,9 +762,10 @@ Inner:Destroy()
     assert_eq!(gains, [0.4, 0.8]);
 }
 
-/// A copy keeps the gain its Sound's group had at the call: one row, whatever the Sound or the group does after.
+/// A copy follows the group its Sound was in, wherever that group goes, with a `set` from where its playhead is: not the Sound's later
+/// group or Volume, and nothing after its end.
 #[test]
-fn a_copy_keeps_its_groups_gain() {
+fn a_copy_follows_its_group() {
     let (events, _) = record(
         "copy-group",
         r#"
@@ -738,9 +802,15 @@ K.Volume = 0.9
         1.5,
     );
     let rows = rows(&events);
-    assert_eq!(brief(&rows), ["play 1 Tone local", "play 2 Ping"]);
+    assert_eq!(brief(&rows), ["play 1 Tone local", "set 1 Tone local", "set 1 Tone local", "play 2 Ping", "set 1 Tone local", "set 2 Ping", "set 1 Tone local"]);
     let gains: Vec<f64> = rows.iter().map(|row| number(row, "groupVolume")).collect();
-    assert_eq!(gains, [0.5, 0.3]);
+    assert_eq!(gains, [0.5, 0.8, 0.3, 0.3, 0.6, 0.6, 0.9]);
+    for (set, play) in [(1, 0), (2, 0), (4, 0), (5, 3), (6, 0)] {
+        let on = number(&rows[set], "time") - number(&rows[play], "time");
+        near(number(&rows[set], "timePosition"), number(&rows[play], "timePosition") + on, "the copy's playhead at its set");
+        assert_eq!(rows[set]["local"], rows[play]["local"]);
+        assert_eq!(rows[set]["volume"], rows[play]["volume"]);
+    }
 }
 
 /// Leaving the DataModel holds a voice and coming back resumes it where it held (after the asset loads again); a new SoundId

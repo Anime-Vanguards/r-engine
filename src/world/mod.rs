@@ -41,6 +41,7 @@ pub mod physics;
 pub mod query;
 mod region;
 pub mod sound;
+pub(crate) mod sound_rules;
 pub mod terrain;
 mod terrain_colors;
 

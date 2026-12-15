@@ -813,6 +813,20 @@ struct Voice {
     asset_length: Option<f64>,
 }
 
+/// A copy (a local play, PlayOnRemove's) playing in a SoundGroup: it follows that group's gain ([`world::sound::copy_gain`]) until it
+/// ends, so a change of that gain writes the copy a `set` ([`Inner::regroup_copies`]).
+#[derive(Clone, Copy)]
+struct GroupedCopy {
+    group: InstanceId,
+    /// Its last row (its play, then each `set`), which a `set` repeats
+    row: usize,
+    /// When it started (the recording's timeline), from where in the asset and at what speed, and when its played part ends
+    start: f64,
+    from: f64,
+    speed: f64,
+    end: f64,
+}
+
 /// What a recording reads to place its voices ([`Inner::spot`]), interned once.
 struct SpotNames {
     part: ClassId,
@@ -1043,6 +1057,13 @@ struct Inner {
     graph_names: FxHashMap<InstanceId, GraphNames>,
     /// Open voices whose `placed` is `Some(Some(_))` (lets `place_voices` return in O(1) for flat recordings)
     placed_voices: usize,
+    /// The copies playing in a SoundGroup, in voice order ([`GroupedCopy`])
+    grouped_copies: Vec<GroupedCopy>,
+    /// The `play` of each copy whose asset was still loading when it was made, its group and how long it plays: heard once the asset
+    /// has loaded, at the next sound step ([`Inner::start_copy`])
+    waiting_copies: Vec<(SoundRow, Option<InstanceId>, f64)>,
+    /// Those made before the last sample: the sound step since has loaded them
+    loaded_copies: Vec<(SoundRow, Option<InstanceId>, f64)>,
     /// Reusable buffer for `place_voices` so per-frame sampling allocates nothing
     place_scratch: Vec<(u32, InstanceId)>,
     last_voice: u32,
@@ -1066,10 +1087,11 @@ struct Inner {
     reparented: Vec<InstanceId>,
     /// A voice has been heard from a part or an attachment: the listener is followed from then on ([`listen`])
     spatial: bool,
-    /// events.json's `listener`: where the recorded world hears from, at the first spatial voice and at each change after
-    listener: Vec<(f64, [f64; 12])>,
+    /// events.json's `listener`: where the recorded world hears from, at the first spatial voice and at each change after; None while
+    /// there is no listener, so no placed voice is heard
+    listener: Vec<(f64, Option<[f64; 12]>)>,
     /// Last listener CFrame pushed/seen (bit-exact match skips `cframe_numbers` and 12 `round`s when the listener keeps still)
-    last_listener_cframe: Option<Affine3A>,
+    last_listener_cframe: Option<Option<Affine3A>>,
     /// Attachment records sampled every frame
     sampled: FxHashSet<usize>,
     camera: Vec<(u32, Affine3A, f64)>,
@@ -1324,7 +1346,7 @@ impl Recorder {
             let mut inner = moves.borrow_mut();
             // (a SoundGroup moved into or out of another, or into or out of the DataModel, itself or with what holds it: the gain of
             // the voices in it)
-            if !inner.voices.is_empty()
+            if (!inner.voices.is_empty() || !inner.grouped_copies.is_empty())
                 && let Some(group) = inner.sound_group
             {
                 let moved = state.dom.at(id);
@@ -1374,7 +1396,7 @@ impl Recorder {
                 inner.adornee_written = true;
             }
             // (a SoundGroup's Volume: the gain of the voices in it)
-            if Some(name) == inner.volume && !inner.voices.is_empty() && inner.sound_group == Some(state.dom.at(id).class) {
+            if Some(name) == inner.volume && (!inner.voices.is_empty() || !inner.grouped_copies.is_empty()) && inner.sound_group == Some(state.dom.at(id).class) {
                 inner.regroup(state, &reflection, &weak);
             }
             // Skip queueing property writes for instances the recorder does not track (e.g. omitted ScreenGuis, ReplicatedStorage).
@@ -1628,21 +1650,27 @@ fn write_events(path: &Path, events: &Json, inner: &Inner, lines: Option<std::fs
 }
 
 /// Formats one listener entry (`    {"cframe":[12 numbers],"time":t}`) directly via [`write_json_f64`],
-/// byte-identical to `compact_line` of `{ cframe, time }`.
+/// byte-identical to `compact_line` of `{ cframe, time }`; `"cframe":null` with no listener.
 #[inline]
-fn write_listener_entry(buf: &mut Vec<u8>, time: f64, cframe: &[f64; 12]) {
-    buf.extend_from_slice(b"    {\"cframe\":[");
-    write_json_f64(buf, cframe[0]);
-    for &value in &cframe[1..] {
-        buf.push(b',');
-        write_json_f64(buf, value);
+fn write_listener_entry(buf: &mut Vec<u8>, time: f64, cframe: Option<&[f64; 12]>) {
+    buf.extend_from_slice(b"    {\"cframe\":");
+    if let Some(cframe) = cframe {
+        buf.push(b'[');
+        write_json_f64(buf, cframe[0]);
+        for &value in &cframe[1..] {
+            buf.push(b',');
+            write_json_f64(buf, value);
+        }
+        buf.push(b']');
+    } else {
+        buf.extend_from_slice(b"null");
     }
-    buf.extend_from_slice(b"],\"time\":");
+    buf.extend_from_slice(b",\"time\":");
     write_json_f64(buf, time);
     buf.push(b'}');
 }
 
-/// events.json's `listener` array ([`Inner::listener`]): `{"cframe": [12 numbers], "time": t}` an entry a line (the keys in
+/// events.json's `listener` array ([`Inner::listener`]): `{"cframe": [12 numbers] or null, "time": t}` an entry a line (the keys in
 /// the order a `json!` map wrote them before).
 fn write_listener_to(inner: &Inner, file: &mut std::io::BufWriter<std::fs::File>) -> std::io::Result<()> {
     use std::io::Write;
@@ -1650,7 +1678,7 @@ fn write_listener_to(inner: &Inner, file: &mut std::io::BufWriter<std::fs::File>
     buf.push(b'[');
     for (index, (time, cframe)) in inner.listener.iter().enumerate() {
         buf.extend_from_slice(if index > 0 { b",\n" } else { b"\n" });
-        write_listener_entry(&mut buf, *time, cframe);
+        write_listener_entry(&mut buf, *time, cframe.as_ref());
     }
     buf.extend_from_slice(if inner.listener.is_empty() { b"]" } else { b"\n  ]" });
     file.write_all(&buf)
@@ -2255,7 +2283,7 @@ impl Inner {
         let playback_region = self.push_region(heard.playback_region);
         let loop_region = self.push_region(heard.loop_region);
         let place = self.push_place(placed.as_ref(), emitter_path, ro_idx);
-        self.sound_log.push(SoundRow {
+        let row = SoundRow {
             time: round(state.sched.time_on_frames()),
             volume: round(heard.volume),
             group_volume: round(heard.group_volume),
@@ -2272,7 +2300,34 @@ impl Inner {
             event,
             local: change == Change::Local,
             looped: heard.looped,
-        });
+        };
+        if matches!(change, Change::Local | Change::Removed { .. }) {
+            let played = heard.playback_region.map(|(_, end)| end).or_else(|| world::sound::fast_time_length(state, id).filter(|length| *length > 0.0));
+            let lasts = match played {
+                Some(played) if heard.speed > 0.0 => (played - heard.position).max(0.0) / heard.speed,
+                _ => f64::INFINITY,
+            };
+            let group = world::sound::copy_group(state, id);
+            if world::sound::copy_waits(state, id) {
+                self.waiting_copies.push((row, group, lasts));
+            } else {
+                self.start_copy(state, row, group, lasts);
+            }
+            return;
+        }
+        self.sound_log.push(row);
+    }
+
+    /// A copy is heard: its `play` row, and, in a SoundGroup, what it needs to follow the group's gain.
+    fn start_copy(&mut self, state: &State, row: SoundRow, group: Option<InstanceId>, lasts: f64) {
+        let start = state.sched.time_on_frames();
+        let group_volume = group.map_or(row.group_volume, |group| round(world::sound::copy_gain(state, group)));
+        self.sound_log.push(SoundRow { time: round(start), group_volume, ..row });
+        if let Some(group) = group {
+            // (those that ended go: a group nothing changes keeps no list growing)
+            self.grouped_copies.retain(|copy| start < copy.end);
+            self.grouped_copies.push(GroupedCopy { group, row: self.sound_log.len() - 1, start, from: row.position, speed: row.speed, end: start + lasts });
+        }
     }
 
     /// Where `id` is heard from now ([`Spot`]); None when it plays flat (its parent is no BasePart or Attachment).
@@ -2439,7 +2494,8 @@ impl Inner {
         });
     }
 
-    /// A SoundGroup's Volume or place changed: a `set` for each open voice whose group gain it changed, in voice order.
+    /// A SoundGroup's Volume or place changed: a `set` for each open voice whose group gain it changed, in voice order, then for
+    /// each copy whose group's gain it changed ([`Inner::regroup_copies`]).
     fn regroup(&mut self, state: &State, reflection: &crate::Reflection, weak: &Weak<Engine>) {
         let mut changed: Vec<(u32, InstanceId)> =
             self.voices.iter().filter(|(id, voice)| world::sound::group_volume(state, **id) != voice.group_volume).map(|(&id, voice)| (voice.id, id)).collect();
@@ -2447,6 +2503,31 @@ impl Inner {
         for (_, id) in changed {
             self.hear(state, reflection, weak, id, world::sound::Change::Set);
         }
+        if !self.grouped_copies.is_empty() {
+            self.regroup_copies(state);
+        }
+    }
+
+    /// The copies playing in a SoundGroup ([`GroupedCopy`]) whose group's gain changed: a `set` of each, its last row's with that
+    /// gain and the playhead it has now, in voice order. A copy whose played part ended is let go.
+    #[inline(never)]
+    fn regroup_copies(&mut self, state: &State) {
+        let now = state.sched.time_on_frames();
+        let mut copies = std::mem::take(&mut self.grouped_copies);
+        copies.retain_mut(|copy| {
+            if now >= copy.end {
+                return false;
+            }
+            let last = self.sound_log[copy.row];
+            let group_volume = round(world::sound::copy_gain(state, copy.group));
+            if group_volume != last.group_volume {
+                copy.row = self.sound_log.len();
+                let position = round(copy.from + (now - copy.start) * copy.speed);
+                self.sound_log.push(SoundRow { time: round(now), group_volume, position, frame: 0, event: SoundEvent::Set, ..last });
+            }
+            true
+        });
+        self.grouped_copies = copies;
     }
 }
 
@@ -2472,6 +2553,10 @@ fn sound_frame(inner: &mut Inner, state: &State, engine: &Engine, frame: u32) {
             inner.hear_with(state, &engine.reflection, EngineRef::Ref(engine), id, world::sound::Change::Set);
         }
     }
+    for (row, group, lasts) in std::mem::take(&mut inner.loaded_copies) {
+        inner.start_copy(state, row, group, lasts);
+    }
+    inner.loaded_copies = std::mem::take(&mut inner.waiting_copies);
     place_voices(inner, state, engine);
     graph_frame(inner, state, engine);
     for row in &mut inner.sound_log[inner.sound_framed..] {
@@ -2751,34 +2836,42 @@ fn place_voices(inner: &mut Inner, state: &State, engine: &Engine) {
     inner.place_scratch = look;
 }
 
-/// events.json's `listener`: where the recorded world hears from now (world/sound.rs [`world::sound::Listener`]:
-/// the frame's CurrentCamera, a CFrame given, an object's position turned as the camera is, an object's CFrame; a
-/// Model's pivot), an entry where it changed. An object that is gone leaves the last entry standing.
+/// events.json's `listener`: where the recorded world hears from now ([`rules::listener_frame`] of world/sound.rs
+/// [`world::sound::Listener`]; a Model's frame is its pivot), an entry where it changed, null while there is no listener. An object that
+/// was destroyed can't be read any more.
 fn listen(inner: &mut Inner, state: &State, engine: &Engine, camera: Affine3A) {
-    use world::sound::Listener;
+    use world::{sound::Listener, sound_rules as rules};
     let cframe_name = inner.spot_names.as_ref().map_or_else(|| world::cframe_name(engine), |names| names.cframe);
-    let object = |id: InstanceId| -> Option<Affine3A> {
-        let class = state.dom.get(id)?.class;
-        if engine.reflection.is_a(class, "BasePart") {
-            Some(frame::affine_of(state.dom.raw_get(id, cframe_name)))
-        } else if engine.reflection.is_a(class, "Model") {
-            Some(world::model_pivot(state, engine, id))
+    let object = |id: InstanceId| -> Option<rules::Frame> {
+        let instance = state.dom.get(id).filter(|instance| !instance.has(crate::dom::flags::DESTROYED))?;
+        if engine.reflection.is_a(instance.class, "BasePart") {
+            Some(rules::Frame::from(&frame::affine_of(state.dom.raw_get(id, cframe_name))))
+        } else if engine.reflection.is_a(instance.class, "Model") {
+            Some(rules::Frame::from(&world::model_pivot(state, engine, id)))
         } else {
             None
         }
     };
-    let cframe = match &state.sounds.listener {
-        Listener::Camera => Some(camera),
-        Listener::CFrame(cframe) => Some(**cframe),
-        Listener::ObjectPosition(id) => object(*id).map(|at| Affine3A { matrix3: camera.matrix3, translation: at.translation }),
-        Listener::ObjectCFrame(id) => object(*id),
+    let listener = match &state.sounds.listener {
+        Listener::Camera => rules::Listener::Camera,
+        Listener::CFrame(cframe) => rules::Listener::CFrame(rules::Frame::from(&**cframe)),
+        Listener::ObjectPosition(id) => rules::Listener::ObjectPosition { target: object(*id) },
+        Listener::ObjectCFrame(id) => rules::Listener::ObjectCFrame { target: object(*id) },
     };
-    let Some(cframe) = cframe.filter(finite_affine) else { return };
-    if inner.last_listener_cframe.is_some_and(|last| same_affine_bits(&last, &cframe)) {
+    let cframe = rules::listener_frame(&listener, rules::Frame::from(&camera)).map(Affine3A::from);
+    if cframe.as_ref().is_some_and(|cframe| !finite_affine(cframe)) {
+        return;
+    }
+    let same = match (&inner.last_listener_cframe, &cframe) {
+        (Some(Some(last)), Some(now)) => same_affine_bits(last, now),
+        (Some(None), None) => true,
+        _ => false,
+    };
+    if same {
         return;
     }
     inner.last_listener_cframe = Some(cframe);
-    let numbers = cframe_numbers(&cframe);
+    let numbers = cframe.as_ref().map(cframe_numbers);
     if inner.listener.last().is_none_or(|(_, last)| *last != numbers) {
         inner.listener.push((round(state.sched.time_on_frames()), numbers));
     }
@@ -7112,7 +7205,7 @@ mod sound_writer_tests {
     fn write_listener_entry_matches_serde_json_byte_for_byte() {
         #[derive(Serialize)]
         struct Entry<'a> {
-            cframe: &'a [f64; 12],
+            cframe: Option<&'a [f64; 12]>,
             time: f64,
         }
         let cases: &[(f64, [f64; 12])] = &[
@@ -7120,7 +7213,7 @@ mod sound_writer_tests {
             (0.01667, [1.0, 2.0, 3.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]),
             (f64::NAN, [f64::INFINITY, f64::NEG_INFINITY, f64::NAN, -0.0, 1e-6, 1e7, 0.33333, -0.66667, 0.0, 1.0, -1.0, 0.5]),
         ];
-        for &(time, ref cframe) in cases {
+        for (time, cframe) in cases.iter().map(|(time, cframe)| (*time, Some(cframe))).chain([(1.25, None)]) {
             let mut expected = Vec::new();
             compact_line(&Entry { cframe, time }, &mut expected);
             let mut got = Vec::new();
