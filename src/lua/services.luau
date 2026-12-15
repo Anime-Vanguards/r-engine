@@ -3486,4 +3486,36 @@ Method("ScrollingFrame", "GetScrollVelocity", function()
 end)
 Method("ScrollingFrame", "ResetScrollVelocity", function() end)
 
+-- UIDragDetector:GetReferencePosition and GetReferenceRotation, as Roblox documents them: the Position and Rotation of ReferenceUIInstance where
+-- it is set, else of the GuiObject that holds the dragged object, else of the dragged object itself (the detector's parent). Of a
+-- detector that drags nothing the documentation says nothing: it reports itself and answers zero, as before.
+local function DragReference(Detector)
+	local Reference = RawGet(Detector, "ReferenceUIInstance")
+	if Reference then
+		return Reference
+	end
+	local Dragged = Detector.Parent
+	if not (Dragged and Dragged:IsA("GuiObject")) then
+		return nil
+	end
+	local Holder = Dragged.Parent
+	return if Holder and Holder:IsA("GuiObject") then Holder else Dragged
+end
+Method("UIDragDetector", "GetReferencePosition", function(Self)
+	local Reference = DragReference(Self)
+	if Reference then
+		return RawGet(Reference, "Position") or UDim2.new()
+	end
+	Missing("UIDragDetector", "GetReferencePosition")
+	return UDim2.new()
+end)
+Method("UIDragDetector", "GetReferenceRotation", function(Self)
+	local Reference = DragReference(Self)
+	if Reference then
+		return RawGet(Reference, "Rotation") or 0
+	end
+	Missing("UIDragDetector", "GetReferenceRotation")
+	return 0
+end)
+
 return true

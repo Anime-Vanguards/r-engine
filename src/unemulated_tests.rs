@@ -1192,3 +1192,43 @@ end
     assert_eq!(other_lines(&summary), ["print: nil"], "{summary}");
     assert_eq!(missing_lines(&summary), [format!("{not_emulated} @ ReplicatedStorage.RInterfaceFixtures.ListedReport:2")], "{summary}");
 }
+
+/// A UIDragDetector's reference is its ReferenceUIInstance, else the GuiObject holding what it drags, else what it drags, as
+/// Roblox's documentation says; a detector that drags nothing still reports itself
+#[test]
+fn a_drag_detectors_reference_is_the_documented_object() {
+    let summary = run_harness(
+        "DragReference",
+        r##"return function(Context)
+	local Gui = Instance.new("ScreenGui")
+	local function Frame(Parent, Offset, Rotation)
+		local Object = Instance.new("Frame")
+		Object.Position, Object.Rotation, Object.Parent = UDim2.new(0.5, Offset, 0, 7), Rotation, Parent
+		return Object
+	end
+	local Outer = Frame(Gui, 10, 15)
+	local Inner = Frame(Outer, 20, 30)
+	local Other = Frame(Gui, 30, 45)
+	local Detector = Instance.new("UIDragDetector")
+	local function Is(Expected)
+		assert(Detector:GetReferencePosition() == Expected.Position, tostring(Detector:GetReferencePosition()))
+		assert(Detector:GetReferenceRotation() == Expected.Rotation, tostring(Detector:GetReferenceRotation()))
+	end
+	Detector.Parent = Inner
+	Is(Outer)
+	Detector.Parent = Outer
+	Is(Outer)
+	Detector.ReferenceUIInstance = Other
+	Is(Other)
+	Detector.Parent = Inner
+	Is(Other)
+	Detector.ReferenceUIInstance = nil
+	Is(Outer)
+end
+"##,
+        &[],
+    );
+    assert_eq!(summary["status"], "ok", "{summary}");
+    assert_eq!(summary["errors"], 0, "{summary}");
+    assert!(summary.get("unemulated").is_none(), "{summary}");
+}
