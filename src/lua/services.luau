@@ -3528,4 +3528,81 @@ Method("VRService", "GetUserCFrameEnabled", function(Self)
 	return false
 end)
 
+-- ProximityPrompt:InputHoldBegin and InputHoldEnd, a custom prompt's button pressed and let go by the client's player (the ProximityPrompt
+-- and ProximityPromptService pages, and the guide create.roblox.com/docs/ui/proximity-prompts):
+-- - "If this property [HoldDuration] has a value of 0, the proximity prompt's action triggers immediately", else "after a specified amount
+--   of time holding the button": Triggered(player), the service's PromptTriggered(prompt, player).
+-- - PromptButtonHoldBegan and PromptButtonHoldEnded fire "when a player begins" and "ends holding down the button on a prompt with a
+--   non-zero HoldDuration".
+-- - TriggerEnded and the service's PromptTriggerEnded fire "when the player stops holding down the key/button while triggering a prompt".
+-- Left open, so it reports itself: a press of a prompt that is not enabled or not in the Workspace, a second press during one, a prompt
+-- that stops being usable while it is held, and what a loopback client's server hears. Prompts are not shown here: PromptShown,
+-- PromptHidden and the indicators don't fire, and no key triggers a prompt.
+do
+	local Holds = setmetatable({}, { __mode = "k" })
+	local function Fire(Prompt, Name, ServiceName)
+		local Player = LocalPlayer()
+		R.FireEvent(Prompt, Name, Player)
+		local Service = game:FindService("ProximityPromptService")
+		if Service then
+			R.FireEvent(Service, ServiceName, Prompt, Player)
+		end
+	end
+	local function Usable(Prompt)
+		local Service = game:FindService("ProximityPromptService")
+		return Prompt.Enabled and Prompt:IsDescendantOf(workspace) and not (Service and not Service.Enabled)
+	end
+	local function Trigger(Prompt, Hold)
+		if not Usable(Prompt) then
+			Missing("ProximityPrompt", "InputHoldBegin (a prompt that went away while held)")
+			return
+		end
+		Hold.Triggered = true
+		Fire(Prompt, "Triggered", "PromptTriggered")
+	end
+	Method("ProximityPrompt", "InputHoldBegin", function(Self)
+		if R.Side ~= "client" or not LocalPlayer() then
+			Missing("ProximityPrompt", "InputHoldBegin")
+			return
+		elseif not Usable(Self) then
+			Missing("ProximityPrompt", "InputHoldBegin (a prompt that is not enabled in the Workspace)")
+			return
+		elseif Holds[Self] then
+			Missing("ProximityPrompt", "InputHoldBegin (a prompt that is held already)")
+			return
+		elseif R.InLoopback() then
+			Missing("ProximityPrompt", "InputHoldBegin (the server's events)")
+		end
+		local Hold = { Duration = Self.HoldDuration, Triggered = false }
+		Holds[Self] = Hold
+		if Hold.Duration > 0 then
+			Fire(Self, "PromptButtonHoldBegan", "PromptButtonHoldBegan")
+			task.delay(Hold.Duration, function()
+				if Holds[Self] == Hold then
+					Trigger(Self, Hold)
+				end
+			end)
+		else
+			Trigger(Self, Hold)
+		end
+	end)
+	Method("ProximityPrompt", "InputHoldEnd", function(Self)
+		if R.Side ~= "client" or not LocalPlayer() then
+			Missing("ProximityPrompt", "InputHoldEnd")
+			return
+		end
+		local Hold = Holds[Self]
+		if not Hold then
+			return
+		end
+		Holds[Self] = nil
+		if Hold.Duration > 0 then
+			Fire(Self, "PromptButtonHoldEnded", "PromptButtonHoldEnded")
+		end
+		if Hold.Triggered then
+			Fire(Self, "TriggerEnded", "PromptTriggerEnded")
+		end
+	end)
+end
+
 return true

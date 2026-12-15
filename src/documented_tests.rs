@@ -300,3 +300,86 @@ fn an_override_of_another_propertys_tween_reports_itself() {
     );
     assert_eq!(missing, ["GuiObject.TweenSize (an override of a tween of another property) is not emulated"]);
 }
+
+#[test]
+fn a_held_prompt_triggers_after_its_duration() {
+    let missing = run(
+        client(),
+        r##"
+        local Player = game:GetService("Players").LocalPlayer
+        local Service = game:GetService("ProximityPromptService")
+        local Prompt = Instance.new("ProximityPrompt")
+        Prompt.Parent = Instance.new("Part", workspace)
+        local Heard = {}
+        for _, Name in { "PromptButtonHoldBegan", "PromptButtonHoldEnded", "Triggered", "TriggerEnded" } do
+            (Prompt :: any)[Name]:Connect(function(...)
+                assert(select("#", ...) == 1 and (...) == Player)
+                table.insert(Heard, Name)
+            end)
+        end
+        local ServiceHeard = {}
+        for _, Name in { "PromptButtonHoldBegan", "PromptButtonHoldEnded", "PromptTriggered", "PromptTriggerEnded" } do
+            (Service :: any)[Name]:Connect(function(...)
+                assert(select("#", ...) == 2 and (...) == Prompt and select(2, ...) == Player)
+                table.insert(ServiceHeard, Name)
+            end)
+        end
+        local function Hears(Expected, ServiceExpected)
+            task.wait()
+            local Got, ServiceGot = table.concat(Heard, " "), table.concat(ServiceHeard, " ")
+            if Got ~= Expected or ServiceGot ~= ServiceExpected then error(`{Got} / {ServiceGot}`, 2) end
+            table.clear(Heard)
+            table.clear(ServiceHeard)
+        end
+        -- "If this property has a value of 0, the proximity prompt's action triggers immediately."
+        Prompt:InputHoldBegin()
+        Hears("Triggered", "PromptTriggered")
+        -- "when the player stops holding down the KeyboardKeyCode key/button while triggering a prompt"
+        Prompt:InputHoldEnd()
+        Hears("TriggerEnded", "PromptTriggerEnded")
+        -- "after a specified amount of time holding the button, if HoldDuration is used"
+        Prompt.HoldDuration = 0.3
+        Prompt:InputHoldBegin()
+        Hears("PromptButtonHoldBegan", "PromptButtonHoldBegan")
+        task.wait(0.15)
+        Hears("", "")
+        task.wait(0.2)
+        Hears("Triggered", "PromptTriggered")
+        Prompt:InputHoldEnd()
+        Hears("PromptButtonHoldEnded TriggerEnded", "PromptButtonHoldEnded PromptTriggerEnded")
+        -- (let go early: the button wasn't held for that time)
+        Prompt:InputHoldBegin()
+        task.wait(0.1)
+        Prompt:InputHoldEnd()
+        task.wait(0.4)
+        Hears("PromptButtonHoldBegan PromptButtonHoldEnded", "PromptButtonHoldBegan PromptButtonHoldEnded")
+        Prompt:InputHoldEnd()
+        Hears("", "")
+        "##,
+        3.0,
+    );
+    assert_eq!(missing, NOTHING);
+}
+
+#[test]
+fn presses_the_reference_leaves_open_report_themselves() {
+    let missing = run(
+        client(),
+        r##"
+        local Prompt = Instance.new("ProximityPrompt")
+        Prompt.Triggered:Connect(function() error("triggered") end)
+        Prompt:InputHoldBegin()
+        Prompt.HoldDuration = 0.1
+        Prompt.Parent = Instance.new("Part", workspace)
+        Prompt:InputHoldBegin()
+        Prompt:InputHoldBegin()
+        Prompt.Enabled = false
+        task.wait(0.2)
+        "##,
+        1.0,
+    );
+    assert_eq!(
+        missing,
+        ["a prompt that is not enabled in the Workspace", "a prompt that is held already", "a prompt that went away while held"].map(|open| format!("ProximityPrompt.InputHoldBegin ({open}) is not emulated"))
+    );
+}

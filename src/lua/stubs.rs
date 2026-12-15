@@ -410,6 +410,8 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             Ok(())
         })?,
     )?;
+    let e = engine.clone();
+    r.set("InLoopback", super::lua_fn(lua, move |_, ()| Ok(e.loopback.borrow().is_some()))?)?;
     // (an event of a player that its client fires too: a loopback pair's server sends it there; loopback/remotes.rs fire_on_client)
     let e = engine.clone();
     r.set(
