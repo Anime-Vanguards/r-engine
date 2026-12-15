@@ -17,8 +17,7 @@
 //   node tools/vendor.mjs edit [--finish]       change a topic in the middle of the series: the series as commits on the
 //                                               pinned release, fixups folded into their topics, the patches rewritten
 //
-// A target is `client` (the release a live Roblox client runs: its tag, or before the tag exists upstream's "Sync to
-// upstream/release/NNN" commit), `latest` (the newest release tag), a tag (0.746) or a commit of luau-lang/luau.
+// A target is `latest` (upstream's newest release tag), a tag (0.746) or a commit of luau-lang/luau.
 //
 // The series: each patch is one topic, applied in file-name order, with a `#` header saying what it does and why upstream
 // lacks it. A backport says `# Upstream: <release>`, the first release that has the change with no flag; `bump` leaves it
@@ -301,26 +300,6 @@ function upstreamTags() {
 	return tags;
 }
 
-// The release a live Roblox client runs: the second field of its version (0.746.0.7461267 runs release 746)
-async function clientRelease() {
-	const { version } = await json("https://clientsettingscdn.roblox.com/v2/client-version/WindowsPlayer");
-	const match = /^0\.(\d+)\./.exec(version);
-	if (!match) throw new Error(`a client version this tool does not read: ${version}`);
-	return { release: `0.${match[1]}`, version };
-}
-
-// The commit that synced upstream's release branch NNN, among master's recent commits
-async function syncCommit(release) {
-	const wanted = `Sync to upstream/release/${releaseNumber(release)}`;
-	for (let page = 1; page <= 3; page++) {
-		const commits = await json(`https://api.github.com/repos/luau-lang/luau/commits?per_page=100&page=${page}`);
-		const found = commits.find(commit => commit.commit.message.split("\n")[0].startsWith(wanted));
-		if (found) return found.sha;
-		if (commits.length < 100) break;
-	}
-	throw new Error(`no "${wanted}" commit on luau-lang/luau master`);
-}
-
 // { luau, ref, file, url }
 async function resolveTarget(spec, release) {
 	const tags = upstreamTags();
@@ -330,13 +309,8 @@ async function resolveTarget(spec, release) {
 		const newest = [...tags.keys()].sort((a, b) => releaseNumber(b) - releaseNumber(a))[0];
 		return fromTag(newest);
 	}
-	if (spec === "client") {
-		const client = await clientRelease();
-		console.error(`vendor: a live client runs ${client.version}: Luau ${client.release}`);
-		return tags.has(client.release) ? fromTag(client.release) : fromCommit(await syncCommit(client.release), client.release);
-	}
 	if (/^0\.\d+$/.test(spec)) {
-		if (!tags.has(spec)) throw new Error(`luau-lang/luau has no tag ${spec} (\`client\` finds an untagged release's sync commit)`);
+		if (!tags.has(spec)) throw new Error(`luau-lang/luau has no tag ${spec}`);
 		return fromTag(spec);
 	}
 	if (/^[0-9a-f]{7,40}$/.test(spec)) {
@@ -346,7 +320,7 @@ async function resolveTarget(spec, release) {
 		if (!luau) throw new Error(`${spec} is not a release sync commit: say which release it is with --release 0.NNN`);
 		return fromCommit(commit.sha, luau);
 	}
-	throw new Error(`a target is client, latest, a release tag (0.746) or a commit: ${spec}`);
+	throw new Error(`a target is latest, a release tag (0.746) or a commit: ${spec}`);
 }
 
 async function targetPin(spec, options, current) {
@@ -669,12 +643,12 @@ const [command, target] = positional;
 try {
 	let ok;
 	if (command === "bump") {
-		if (!target && !options.continue && !options.abort) throw new Error("bump <client|latest|0.NNN|commit> [--crate <luau0-src version>] [--verify], or bump --continue|--abort");
+		if (!target && !options.continue && !options.abort) throw new Error("bump <latest|0.NNN|commit> [--crate <luau0-src version>] [--verify], or bump --continue|--abort");
 		ok = await bump(target, options);
 	} else if (command === "edit") {
 		ok = await edit(options);
 	} else if (command === "try") {
-		if (!target) throw new Error("try <client|latest|0.NNN|commit> [--keep]");
+		if (!target) throw new Error("try <latest|0.NNN|commit> [--keep]");
 		ok = await attempt(target, options);
 	} else if (command === undefined) {
 		ok = await vendor(Boolean(options.check));

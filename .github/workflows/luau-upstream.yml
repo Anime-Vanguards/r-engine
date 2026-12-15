@@ -1,5 +1,5 @@
 # Daily: is a Luau release out that the engine does not build yet? `node tools/luau-release.mjs` compares the pinned
-# release (patches/luau/upstream.json) with upstream's newest tag and with the release a live Roblox client runs. When
+# release (patches/luau/upstream.json) with upstream's newest tag. When
 # upstream has published a newer one it runs `node tools/vendor.mjs try` (docs/building.md "Updating Luau"), which
 # changes nothing, and opens or moves the issue "Update Luau to 0.NNN" with the topics that conflict and the steps of
 # the update; it closes the issue once the pin has caught up. Runs on the public repository only, as ci.yml does: the private one has no free

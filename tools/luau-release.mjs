@@ -1,6 +1,5 @@
 // Tracks upstream Luau releases as an issue of this repository (docs/building.md "Updating Luau"). When upstream has
-// published a release newer than the pinned one (a tag of luau-lang/luau, or the release a live Roblox client runs once
-// upstream's master has it), it opens "Update Luau to 0.NNN" with what `node tools/vendor.mjs try` says about the patch
+// published a release newer than the pinned one (a tag of luau-lang/luau), it opens "Update Luau to 0.NNN" with what `node tools/vendor.mjs try` says about the patch
 // series and the steps of the update. A later release moves the same issue, and the issue is closed once the pin has
 // caught up.
 //
@@ -15,7 +14,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PIN = path.join(ROOT, "patches", "luau", "upstream.json");
 const UPSTREAM = "https://github.com/luau-lang/luau";
-const CLIENT_VERSION = "https://clientsettingscdn.roblox.com/v2/client-version/WindowsPlayer";
 const USER_AGENT = "r-engine-luau-release (+https://github.com/Anime-Vanguards/r-engine)";
 // The account a workflow's own token writes as: only its issues are this tool's to move or close
 const AUTHOR = "github-actions[bot]";
@@ -35,25 +33,10 @@ export function parseTags(text) {
 	return [...tags].sort((a, b) => releaseNumber(a) - releaseNumber(b));
 }
 
-/** The Luau release a client version runs: its second field (0.746.0.7461267 runs 0.746). */
-export function clientRelease(version) {
-	const match = /^0\.(\d+)\./.exec(version);
-	return match ? `0.${match[1]}` : null;
-}
-
-/**
- * What the pin is behind, or null when there is nothing newer to build. `target` is the release the issue is about: the
- * client's when a client runs one newer than the pin and upstream has published it (the engine follows the client), else
- * the newest tag. `synced` says upstream's master has the client's release before its tag exists. `spec` is the
- * tools/vendor.mjs target that reaches the release.
- */
-export function plan({ pinned, tags, client, synced = false }) {
-	const newestTag = tags.length ? tags[tags.length - 1] : null;
-	const clientAhead = client !== null && releaseNumber(client) > releaseNumber(pinned) && (tags.includes(client) || synced);
-	const tagAhead = newestTag !== null && releaseNumber(newestTag) > releaseNumber(pinned);
-	if (!clientAhead && !tagAhead) return null;
-	const target = clientAhead ? client : newestTag;
-	return { pinned, target, spec: clientAhead ? "client" : target, newestTag, client, tagged: tags.includes(target) };
+/** What the pin is behind: { pinned, target }, the target upstream's newest tag, or null when there is nothing newer to build. */
+export function plan({ pinned, tags }) {
+	const target = tags.at(-1);
+	return target && releaseNumber(target) > releaseNumber(pinned) ? { pinned, target } : null;
 }
 
 /** What `node tools/vendor.mjs try` printed: the topics that conflict, and whether the series applies. */
@@ -69,17 +52,17 @@ export function parseTry({ status, stdout, stderr }) {
 	return { tried: true, applies: status === 0 && conflicts.length === 0, conflicts, error: null };
 }
 
-function seriesLines({ target, spec }, attempt) {
+function seriesLines({ target }, attempt) {
 	if (!attempt.tried) {
 		return [
-			`\`node tools/vendor.mjs try ${spec}\` could not try the series:`,
+			`\`node tools/vendor.mjs try ${target}\` could not try the series:`,
 			"",
 			"```",
 			attempt.error,
 			"```",
 		];
 	}
-	if (attempt.applies) return [`The series applies to ${target} as it is: \`node tools/vendor.mjs bump ${spec}\` needs no hand merge.`];
+	if (attempt.applies) return [`The series applies to ${target} as it is: \`node tools/vendor.mjs bump ${target}\` needs no hand merge.`];
 	return [
 		`${attempt.conflicts.length} topic${attempt.conflicts.length === 1 ? "" : "s"} of the series conflict with ${target} (later topics were tried without them). \`bump\` stops at each for a hand merge:`,
 		"",
@@ -87,31 +70,14 @@ function seriesLines({ target, spec }, attempt) {
 	];
 }
 
-function clientLine({ pinned, target, newestTag, client, tagged }) {
-	if (client === null) return "Which release a live Roblox client runs could not be read this time.";
-	if (client === target) {
-		const upstream = newestTag !== null && releaseNumber(newestTag) > releaseNumber(target) ? ` Upstream has also tagged ${newestTag}, which no client runs yet.` : "";
-		const untagged = tagged ? "" : ` Upstream has not tagged it yet: \`bump client\` takes the commit that synced it.`;
-		return `A live Roblox client runs ${client}, so scripts there already see what this release changed.${untagged}${upstream}`;
-	}
-	if (releaseNumber(client) > releaseNumber(target)) {
-		return `A live Roblox client already runs ${client}, which upstream has not published yet: ${target} is the newest release there is to build.`;
-	}
-	return `A live Roblox client still runs ${client}${client === pinned ? ", the release the engine builds" : ""}: ${target} matters once a client runs it.`;
-}
-
 /** The issue for a plan: its title, and a body that is the same text for the same facts. */
 export function renderIssue(behind, attempt) {
-	const { pinned, target, spec, tagged } = behind;
-	const links = tagged
-		? `[${target}](${UPSTREAM}/releases/tag/${target}) ([changes since ${pinned}](${UPSTREAM}/compare/${pinned}...${target}))`
-		: `${target} ([upstream's commits](${UPSTREAM}/commits/master))`;
+	const { pinned, target } = behind;
+	const links = `[${target}](${UPSTREAM}/releases/tag/${target}) ([changes since ${pinned}](${UPSTREAM}/compare/${pinned}...${target}))`;
 	return {
 		title: `Update Luau to ${target}`,
 		body: [
 			`Luau ${links} is out; the engine builds ${pinned} (\`patches/luau/upstream.json\`).`,
-			"",
-			clientLine(behind),
 			"",
 			"### The patch series",
 			"",
@@ -119,7 +85,7 @@ export function renderIssue(behind, attempt) {
 			"",
 			'### Steps (docs/building.md "Updating Luau")',
 			"",
-			`- [ ] \`node tools/vendor.mjs bump ${spec}\`; resolve each topic it stops at, then \`bump --continue\``,
+			`- [ ] \`node tools/vendor.mjs bump ${target}\`; resolve each topic it stops at, then \`bump --continue\``,
 			"- [ ] read upstream's changes to the files each topic touches: new opcodes, allocation paths and lookups can need a topic's work too",
 			"- [ ] move `mlua` and `mlua-sys` if the C API they bind moved",
 			"- [ ] `cargo build --release && cargo test --release`, and `node tools/vendor.mjs --check`",
@@ -206,51 +172,15 @@ function upstreamTags() {
 	return tags;
 }
 
-// null when the endpoint does not answer: the tags alone still say whether a release is out
-async function liveClientRelease() {
-	try {
-		const response = await fetch(CLIENT_VERSION, { headers: { "user-agent": USER_AGENT } });
-		if (!response.ok) throw new Error(`${response.status}`);
-		return clientRelease((await response.json()).version);
-	} catch (error) {
-		console.error(`luau-release: the client's version could not be read (${error.message})`);
-		return null;
-	}
-}
-
-// Whether upstream's master has the commit that synced a release (it lands before the release's tag); false when
-// that cannot be read, which leaves the release to the run that finds its tag
-async function syncedUpstream(release) {
-	const wanted = `Sync to upstream/release/${releaseNumber(release)}`;
-	const headers = { accept: "application/vnd.github+json", "user-agent": USER_AGENT };
-	if (process.env.GITHUB_TOKEN) headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-	try {
-		for (let page = 1; page <= 3; page++) {
-			const response = await fetch(`https://api.github.com/repos/luau-lang/luau/commits?per_page=100&page=${page}`, { headers });
-			if (!response.ok) throw new Error(`${response.status}`);
-			const commits = await response.json();
-			if (commits.some(commit => commit.commit.message.split("\n")[0].startsWith(wanted))) return true;
-			if (commits.length < 100) break;
-		}
-	} catch (error) {
-		console.error(`luau-release: upstream's commits could not be read (${error.message})`);
-	}
-	return false;
-}
-
 async function main(argv) {
 	const dryRun = argv.includes("--dry-run");
 	const pinned = JSON.parse(fs.readFileSync(PIN, "utf8")).luau;
 	const tags = upstreamTags();
-	const client = await liveClientRelease();
-	const unpublished = client !== null && releaseNumber(client) > releaseNumber(pinned) && !tags.includes(client);
-	const synced = unpublished && (await syncedUpstream(client));
-	if (unpublished && !synced) console.log(`a live client runs Luau ${client}, which upstream has not published yet`);
-	const behind = plan({ pinned, tags, client, synced });
+	const behind = plan({ pinned, tags });
 	let wanted = null;
 	if (behind) {
 		console.log(`the engine builds Luau ${pinned}; ${behind.target} is out`);
-		const tried = spawnSync(process.execPath, [path.join(ROOT, "tools", "vendor.mjs"), "try", behind.spec], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 });
+		const tried = spawnSync(process.execPath, [path.join(ROOT, "tools", "vendor.mjs"), "try", behind.target], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 });
 		process.stdout.write(tried.stdout || "");
 		wanted = renderIssue(behind, parseTry({ status: tried.status, stdout: tried.stdout || "", stderr: tried.stderr || "" }));
 	} else {

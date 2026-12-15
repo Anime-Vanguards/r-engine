@@ -87,7 +87,7 @@ The embedded VM tracks upstream [Luau](https://github.com/luau-lang/luau) pinned
 
 ```sh
 node tools/vendor.mjs try latest        # Dry-run patch series against newest upstream Luau
-node tools/vendor.mjs bump client       # Rebase series onto live Roblox client release (or latest / tag / commit)
+node tools/vendor.mjs bump latest       # Rebase series onto upstream's newest release (or a tag / commit)
 node tools/vendor.mjs bump --continue   # Resume after resolving conflicts in .cache/vendor/bump (or --abort)
 node tools/vendor.mjs edit              # Edit a mid-series topic in .cache/vendor/edit; finish with edit --finish
 ```
@@ -103,4 +103,4 @@ Useful `bump` flags: `--crate <version>` (switch `luau0-src` crate version if up
 6. Update downstream pins (`r-engine`, `luau0-src`, `mlua-sys`) in dependent crates (`r-interface`) and run their checks.
 7. Update version entries in `THIRD_PARTY_NOTICES.md`.
 
-A daily GitHub Actions workflow (`.github/workflows/luau-upstream.yml` → `node tools/luau-release.mjs`) tracks upstream Luau and live Roblox client releases and keeps one open tracking issue with conflict diagnostics and this checklist (test locally with `node tools/luau-release.mjs --dry-run`).
+A daily GitHub Actions workflow (`.github/workflows/luau-upstream.yml` → `node tools/luau-release.mjs`) tracks upstream Luau's releases and keeps one open tracking issue with conflict diagnostics and this checklist (test locally with `node tools/luau-release.mjs --dry-run`).
