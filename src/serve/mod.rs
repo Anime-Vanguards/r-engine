@@ -1073,8 +1073,8 @@ mod tests {
         let root = std::env::temp_dir().join(format!("r-engine-serve-unemulated-{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
         std::fs::create_dir_all(&root).unwrap();
         let harness = root.join("Hurt.luau");
-        std::fs::write(&harness, "return function(Context)\n\tlocal Humanoid = Instance.new(\"Humanoid\")\n\tHumanoid:RemoveAccessories()\n\tHumanoid:RemoveAccessories()\nend\n").unwrap();
-        let expected = serde_json::json!([{ "member": "Humanoid.RemoveAccessories", "count": 2, "first": "ReplicatedStorage.RInterfaceFixtures.Hurt:3" }]);
+        std::fs::write(&harness, "return function(Context)\n\tlocal Video = Instance.new(\"VideoPlayer\")\n\tVideo:Unload()\n\tVideo:Unload()\nend\n").unwrap();
+        let expected = serde_json::json!([{ "member": "VideoPlayer.Unload", "count": 2, "first": "ReplicatedStorage.RInterfaceFixtures.Hurt:3" }]);
         for command in ["run", "record"] {
             let mut args: Vec<String> = ["--harness", &harness.to_string_lossy(), "--roots", &root.join("none").to_string_lossy(), "--seconds", "0.2"].iter().map(|s| s.to_string()).collect();
             if command == "record" {

@@ -463,7 +463,7 @@ fn bool_argument(engine: &Engine, value: &LuaValue, at: usize) -> Result<bool, F
 }
 
 /// The priority: a number rounded half away from zero (one an int cannot hold is -2147483648), the text of one, or a bool
-fn int_argument(lua: &Lua, engine: &Engine, value: &LuaValue, at: usize) -> Result<i32, Flow> {
+pub(crate) fn int_argument(lua: &Lua, engine: &Engine, value: &LuaValue, at: usize) -> Result<i32, Flow> {
     let number = match value {
         LuaValue::Nil => return raise(format!("Argument {at} missing or nil")),
         LuaValue::Boolean(on) => f64::from(u8::from(*on)),

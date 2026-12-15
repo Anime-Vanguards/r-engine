@@ -88,6 +88,8 @@ mod write_price_tests;
 #[cfg(test)]
 mod engine_function_tests;
 #[cfg(test)]
+mod documented_tests;
+#[cfg(test)]
 mod client_rules_tests;
 #[cfg(test)]
 mod service_rules_tests;

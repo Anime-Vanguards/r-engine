@@ -17,6 +17,8 @@ pub(crate) mod accessories;
 pub mod audio;
 pub mod clock;
 pub mod encoding;
+mod haptics;
+mod lighting_changed;
 pub mod input_actions;
 pub mod json;
 pub mod localization;
@@ -1076,6 +1078,8 @@ pub fn install(engine: &Rc<Engine>) {
     script_editor::install(engine, &mut behaviors);
     // ContextActionService's bindings
     context_actions::install(engine, &mut behaviors);
+    haptics::install(engine, &mut behaviors);
+    lighting_changed::install(engine);
 
     install_collection_service(&mut behaviors, &reflection);
     {
@@ -2432,7 +2436,7 @@ fn install_starter_debris(behaviors: &mut Behaviors, reflection: &Reflection, op
 
 /// Read-only properties of services and the Terrain a playing client and a server answer where the dump gives no default or
 /// another one (measured, 0.747: tools/parity/probes/readonly_properties.luau, the `service` lines; a server's BaseUrl is "").
-/// Not here: the Terrain's CurrentPhysicalProperties, MaxExtents and ResizeableFaces (datatypes), Players.PreferredPlayers (1 on a
+/// Not here: the Terrain's CurrentPhysicalProperties and ResizeableFaces (datatypes; MaxExtents: world/terrain_cells.rs), Players.PreferredPlayers (1 on a
 /// client, 0 on its server: not explained).
 #[inline(never)]
 fn install_read_only_answers(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {

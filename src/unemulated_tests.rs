@@ -58,18 +58,18 @@ fn other_lines(summary: &Json) -> Vec<String> {
     summary["output"].as_array().unwrap().iter().filter(|line| line["kind"] != "missing").map(|line| format!("{}: {}", line["kind"].as_str().unwrap(), line["message"].as_str().unwrap())).collect()
 }
 
-/// A reflected method nothing implements that returns nothing (Humanoid:RemoveAccessories) changes nothing and says so: its
+/// A reflected method nothing implements that returns nothing (VideoPlayer:Unload) changes nothing and says so: its
 /// first call writes a `missing` line naming the script's line, and the summary lists it with every call counted and the
 /// first call's position
 #[test]
 fn an_unimplemented_method_reports_its_first_call_and_counts_the_rest() {
     let summary = run_harness(
-        "RemoveAccessories",
+        "Unload",
         r##"return function(Context)
-	local Humanoid = Instance.new("Humanoid")
-	print(select("#", Humanoid:RemoveAccessories()), Humanoid.Health)
+	local Video = Instance.new("VideoPlayer")
+	print(select("#", Video:Unload()), Video.Name)
 	for _ = 1, 2 do
-		Humanoid:RemoveAccessories()
+		Video:Unload()
 	end
 end
 "##,
@@ -77,9 +77,9 @@ end
     );
     assert_eq!(summary["status"], "ok", "{summary}");
     assert_eq!(summary["errors"], 0);
-    assert_eq!(missing_lines(&summary), ["Humanoid.RemoveAccessories is not emulated @ ReplicatedStorage.RInterfaceFixtures.RemoveAccessories:3"]);
-    assert_eq!(other_lines(&summary), ["print: 0 100"]);
-    assert_eq!(summary["unemulated"], json!([{ "member": "Humanoid.RemoveAccessories", "count": 3, "first": "ReplicatedStorage.RInterfaceFixtures.RemoveAccessories:3" }]));
+    assert_eq!(missing_lines(&summary), ["VideoPlayer.Unload is not emulated @ ReplicatedStorage.RInterfaceFixtures.Unload:3"]);
+    assert_eq!(other_lines(&summary), ["print: 0 VideoPlayer"]);
+    assert_eq!(summary["unemulated"], json!([{ "member": "VideoPlayer.Unload", "count": 3, "first": "ReplicatedStorage.RInterfaceFixtures.Unload:3" }]));
 }
 
 /// An unemulated method answers a value of the type the reflection says it returns, a new one each call, and reports itself as before;
@@ -125,7 +125,7 @@ fn an_unemulated_method_answers_a_value_of_its_type() {
 	Is("nil nil", game:GetService("UserInputService"):GetDeviceGravity())
 	Is("nil nil", Instance.new("TextChannel"):DisplaySystemMessage("x"))
 	Is("", Terrain:GetWaterCell(1, 1, 1))
-	Is("", Humanoid:RemoveAccessories())
+	Is("", Instance.new("VideoPlayer"):Unload())
 	-- switched off in Roblox: no script has its value
 	Is("", Instance.new("AudioStreamReader"):Read(1))
 	Is("", game:GetService("AssetService"):CreateTextureAsync({}))
@@ -371,7 +371,7 @@ fn a_missing_line_is_not_logged_to_scripts() {
 	local LogService = game:GetService("LogService")
 	local Seen = {}
 	LogService.MessageOut:Connect(function(Message) table.insert(Seen, Message) end)
-	Instance.new("Humanoid"):RemoveAccessories()
+	Instance.new("VideoPlayer"):Unload()
 	task.wait(0.05)
 	local History = 0
 	for _, Entry in LogService:GetLogHistory() do
@@ -392,12 +392,12 @@ end
 fn a_recording_lists_the_unemulated_members_too() {
     let dir = scratch("record");
     let out = dir.join("out");
-    let harness = "return function(Context)\n\tInstance.new(\"Humanoid\"):RemoveAccessories()\nend\n";
+    let harness = "return function(Context)\n\tInstance.new(\"VideoPlayer\"):Unload()\nend\n";
     let args = args(&dir, "Recorded", harness, &["--out", &out.to_string_lossy()]);
     let summary = run::record(&args, &Host::default()).unwrap();
     let written: Json = serde_json::from_str(&std::fs::read_to_string(out.join("summary.json")).unwrap()).unwrap();
     let _ = std::fs::remove_dir_all(&dir);
-    let expected = json!([{ "member": "Humanoid.RemoveAccessories", "count": 1, "first": "ReplicatedStorage.RInterfaceFixtures.Recorded:2" }]);
+    let expected = json!([{ "member": "VideoPlayer.Unload", "count": 1, "first": "ReplicatedStorage.RInterfaceFixtures.Recorded:2" }]);
     assert_eq!(summary["unemulated"], expected, "{summary}");
     assert_eq!(written["unemulated"], expected);
 }
@@ -443,12 +443,12 @@ fn a_loopback_run_lists_both_sides() {
         r#"return {
 	Server = function(Context)
 		game:GetService("Players").CharacterAutoLoads = false
-		Instance.new("Humanoid"):RemoveAccessories()
+		Instance.new("VideoPlayer"):Unload()
 	end,
 	Client = function(Context)
-		local Humanoid = Instance.new("Humanoid")
-		Humanoid:RemoveAccessories()
-		Humanoid:RemoveAccessories()
+		local Video = Instance.new("VideoPlayer")
+		Video:Unload()
+		Video:Unload()
 		game:GetService("Stats"):GetTotalMemoryUsageMb()
 	end,
 }
@@ -458,9 +458,9 @@ fn a_loopback_run_lists_both_sides() {
     );
     assert_eq!(summary["status"], "ok", "{summary}");
     let sides: Vec<String> = summary["output"].as_array().unwrap().iter().filter(|line| line["kind"] == "missing").map(|line| format!("{} {}", line["side"].as_str().unwrap(), line["message"].as_str().unwrap())).collect();
-    assert_eq!(sides, ["server Humanoid.RemoveAccessories is not emulated", "client Humanoid.RemoveAccessories is not emulated", "client Stats.GetTotalMemoryUsageMb is not emulated"]);
+    assert_eq!(sides, ["server VideoPlayer.Unload is not emulated", "client VideoPlayer.Unload is not emulated", "client Stats.GetTotalMemoryUsageMb is not emulated"]);
     let list = summary["unemulated"].as_array().unwrap();
-    assert_eq!(list[0]["member"], "Humanoid.RemoveAccessories");
+    assert_eq!(list[0]["member"], "VideoPlayer.Unload");
     assert_eq!(list[0]["count"], 3);
     assert_eq!(list[1], json!({ "member": "Stats.GetTotalMemoryUsageMb", "count": 1, "first": "ReplicatedStorage.RInterfaceFixtures.unemulated:10" }));
 }
@@ -1097,7 +1097,7 @@ fn strict_every_use_raises() {
 	end
 	local Thread = coroutine.create(Stats.GetTotalMemoryUsageMb)
 	print(coroutine.resume(Thread, Stats))
-	Instance.new("Humanoid"):RemoveAccessories()
+	Instance.new("VideoPlayer"):Unload()
 	print("not reached")
 end
 "#,
@@ -1106,7 +1106,7 @@ end
     let raised = "ReplicatedStorage.RInterfaceFixtures.Every:4: Stats.GetTotalMemoryUsageMb is not emulated";
     let lines = other_lines(&summary);
     assert_eq!(lines[..3], [format!("print: false {raised}"), format!("print: false {raised}"), "print: false Stats.GetTotalMemoryUsageMb is not emulated".to_string()], "{summary}");
-    assert!(lines.iter().any(|line| line.starts_with("error: ") && line.contains("Humanoid.RemoveAccessories is not emulated")), "{summary}");
+    assert!(lines.iter().any(|line| line.starts_with("error: ") && line.contains("VideoPlayer.Unload is not emulated")), "{summary}");
     assert!(!lines.iter().any(|line| line.contains("not reached")), "{summary}");
     assert_eq!(summary["unemulated"][0]["count"], 3, "{summary}");
 }

@@ -3502,4 +3502,30 @@ Method("UIDragDetector", "GetReferenceRotation", function(Self)
 	return 0
 end)
 
+-- Members written from Roblox's reference alone (create.roblox.com/docs/reference/engine/classes), each with the sentence it follows;
+-- what the reference leaves open reports itself.
+
+-- Humanoid: "This method removes all Accessory objects worn by the humanoid's parent" "by calling Instance:Destroy() on them"
+Method("Humanoid", "RemoveAccessories", function(Self)
+	if Self.Parent then
+		for _, Accessory in Self:GetAccessories() do
+			Accessory:Destroy()
+		end
+	end
+end)
+
+-- DataModel: "This function will always return a blank string."
+Method("DataModel", "GetMessage", function()
+	return ""
+end)
+
+-- VRService: "This method returns true if the specified UserCFrame virtual reality device (VR) is available to be listened to", and
+-- "will only work when used in a LocalScript". A client without VR has none; which ones a headset's player has is not in the client profile.
+Method("VRService", "GetUserCFrameEnabled", function(Self)
+	if R.Side ~= "client" or Self.VREnabled then
+		Missing("VRService", "GetUserCFrameEnabled")
+	end
+	return false
+end)
+
 return true

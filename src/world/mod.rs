@@ -43,6 +43,7 @@ mod region;
 pub mod sound;
 pub(crate) mod sound_rules;
 pub mod terrain;
+mod terrain_cells;
 mod terrain_colors;
 
 #[cfg(test)]
@@ -800,6 +801,7 @@ pub fn install(engine: &Rc<Engine>) {
     query::install(engine);
     region::install(engine);
     terrain::install(engine);
+    terrain_cells::install(engine);
     terrain_colors::install(engine);
     camera::install(engine);
     mouse::install(engine);
