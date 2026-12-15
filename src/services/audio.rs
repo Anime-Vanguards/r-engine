@@ -1308,7 +1308,7 @@ pub(crate) struct GraphVoice {
     /// The sum over its flat paths to an output of each path's fader gains (a bypassed fader 1); None: no flat path
     pub flat: Option<f64>,
     /// Each ear's share of the source over its paths through an AudioEmitter heard by an AudioListener: each path's gains times
-    /// the audibility and the pan to the side the emitter is on (Sound's law); None: no such path
+    /// the audibility and the pan to the side the emitter is on ([`ears_of`]); None: no such path
     pub ears: Option<[f64; 2]>,
     /// The classes of the effects on its paths that change the sound (not bypassed), in class order
     pub effects: Vec<ClassId>,
@@ -1332,11 +1332,12 @@ fn is_effect(audio: &Audio, class: ClassId) -> bool {
     class != names.emitter && class != names.listener && audio.pins.get(&class).is_some_and(|(inputs, outputs)| !inputs.is_empty() && !outputs.is_empty())
 }
 
-/// The pan of a mono source heard `x` along the listener's RightVector, at audibility `a`: (left, right), Sound's law (measured
-/// alike for an AudioEmitter heard by an AudioListener: agsl kit spatial.luau, 2 sessions)
+/// The pan of a mono source heard `x` along the listener's RightVector, at audibility `a`: (left, right) by the constant-power law
+/// mixers commonly use, the cosine and sine of a quarter turn from all left to all right. r-engine's own choice: no documentation
+/// says which law Roblox pans by.
 fn ears_of(a: f64, x: f64) -> [f64; 2] {
-    let r = (2.0 - x * x).max(0.0).sqrt();
-    [a * (r - x) / 2.0, a * (r + x) / 2.0]
+    let (right, left) = ((x + 1.0) * std::f64::consts::FRAC_PI_4).sin_cos();
+    [a * left, a * right]
 }
 
 /// Where along `listener`'s RightVector `emitter` is (unit direction; 0 at the listener)
@@ -1385,7 +1386,7 @@ fn route(state: &State, engine: &Engine, audio: &Audio, outgoing: &Outgoing, lis
         let class = state.dom.at(node).class;
         let mut gain = gain;
         if class == audio.output {
-            // (an output out of the DataModel plays nothing: agsl kit flat.luau)
+            // (an output out of the DataModel plays nothing)
             if !in_data_model(state, node) {
                 continue;
             }

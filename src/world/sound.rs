@@ -25,8 +25,8 @@
 //!   with no parent changes Playing as the methods would but fires none of Played, Paused, Resumed and Stopped (one in a parentless
 //!   tree fires them, as one in the DataModel does); a Sound played outside the DataModel starts when it comes in, from where Play
 //!   would start.
-//! - **Where the audio starts.** A Play() or Resume() is heard from the call (its mixer block), whether the asset was loaded or
-//!   is loading: here the asset's length is read at the call ([`Load::Ready`]) and the playhead moves from it, while IsLoaded
+//! - **Where the audio starts.** A Play() or Resume() is heard from the call, whether the asset was loaded or
+//!   is loading: the asset's length is read at the call ([`Load::Ready`]) and the playhead moves from it, while IsLoaded
 //!   and Loaded still wait for the step as above.
 //! - **Where Play starts**: at the last TimePosition a script wrote (at first the one it has when first looked at: a saved one, a
 //!   clone's; 0 after a Stop), held to the playback region. So a Pause and a Play start over, while a TimePosition written at rest is
@@ -61,9 +61,8 @@
 //!   raises "SoundService:PlayLocalSound only works on a client." (lua/sides.rs). The copy plays from the Sound's TimePosition
 //!   as a read gives it at the call (a playing Sound's playhead, a paused one's place, one written at rest), held to the
 //!   playback region, once: it never loops, and later changes to the Sound (Volume, TimePosition, PlaybackSpeed, Stop,
-//!   Destroy) do not reach it. It plays for a Sound outside the DataModel and for one whose asset is still loading. It plays in
-//!   the SoundGroup the Sound had at the call and follows that group's gain (its Volume, the groups it is moved into) until the
-//!   group leaves the DataModel, from when it plays without one ([`copy_group`]); so does PlayOnRemove's copy.
+//!   Destroy) do not reach it. It plays for a Sound outside the DataModel and for one whose asset is still loading. It keeps
+//!   the gain of the Sound's SoundGroup at the call; so does PlayOnRemove's copy.
 //! - **PlayOnRemove**: a Sound with it set that leaves the DataModel (Destroy, Parent nil, an ancestor's either, ClearAllChildren)
 //!   plays such a copy too, from the removal (each removal one), heard from where its parent part or attachment was. None for a
 //!   Sound never in the DataModel or already out of it.
@@ -71,11 +70,9 @@
 //!   the client fires them; its copy plays, ends and loops on the client's own clock from the replicated Playing, TimePosition and
 //!   the rest.
 //!
-//! Not modelled: where in the frame a client's mixer moves the playhead (a 1024-sample block of its 48 kHz output, 21.33 ms of real
-//! time, whenever it falls), local and PlayOnRemove copies beyond a recording's rows (nothing a script reads), roll-off and panning (nothing a script reads: a
+//! Not modelled: where in the frame a client's mixer moves the playhead, local and PlayOnRemove copies beyond a recording's rows (nothing a script reads), roll-off and panning (nothing a script reads: a
 //! recording says where each voice is heard from, [`Listener`], and a renderer's mixer applies them), SoundGroups beyond the gain
-//! a recording hears ([`group_volume`]), PlaybackLoudness (a playing Sound's read reports itself, Output `missing`), the mixer block
-//! a client plays from the asset's start when a looped Sound starts past its LoopRegion's end, a mounted Sound saved playing in a
+//! a recording hears ([`group_volume`]), PlaybackLoudness (a playing Sound's read reports itself, Output `missing`), a mounted Sound saved playing in a
 //! lazily imported model not made yet (it starts when something first asks of it), and a mounted Sound nothing asked of holding its
 //! id for another's load.
 //!
@@ -177,7 +174,7 @@ pub enum Load {
     /// In the DataModel: loads at the next sound step
     Due,
     /// In the DataModel, its asset's length known (read at a Play() or Resume() call, or by another Sound before): its playhead can
-    /// move as a client's audio does from the call, while the load a script sees (IsLoaded, TimeLength, Loaded) completes at the
+    /// move from the call, while the load a script sees (IsLoaded, TimeLength, Loaded) completes at the
     /// next sound step as [`Load::Due`]'s
     Ready(f64),
     /// Loaded: its length in seconds
@@ -216,7 +213,7 @@ pub struct Playback {
     /// The anchor is a TimePosition a script wrote while the Sound played: one before the playback region plays from the region's
     /// start from the write (the next step moves it there, on by the time since)
     seeked: bool,
-    /// A region changed while the playhead moved: the next step takes it (as a client's audio does, a frame after the write) and a
+    /// A region changed while the playhead moved: the next step takes it and a
     /// recording hears it there ([`Change::Set`])
     regions_due: bool,
     /// Its load completes without Changed or Loaded: a Sound in the DataModel since before anything asked of it (a mount's, a
@@ -300,8 +297,7 @@ struct DefaultGetters {
 }
 
 /// Where SoundService hears from (lua/services.luau's SetListener tells it, `R.SoundListener`): the CurrentCamera until set.
-/// A recording reads the CFrame it gives each frame (record/mod.rs `listen`), as a 0.747 client hears (measured 2026-11-30 on
-/// own tones, docs/cli.md "Where a voice is heard from"): `Camera` the CurrentCamera's CFrame, `CFrame` the one given (the camera
+/// A recording reads the CFrame it gives each frame (record/mod.rs `listen`), by Enum.ListenerType's documentation: `Camera` the CurrentCamera's CFrame, `CFrame` the one given (the camera
 /// moving changes nothing), `ObjectPosition` the object's position turned as the camera is, `ObjectCFrame` the object's CFrame;
 /// a Model's is its pivot. An object that left the DataModel is heard where it was. (The CFrame boxed: State's layout as it was.)
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -588,11 +584,10 @@ pub fn group_volume(state: &State, id: InstanceId) -> f64 {
     state.sounds.names.as_deref().map_or(1.0, |names| group_gain(state, names, id))
 }
 
-/// A Sound's SoundGroup gain: the group its SoundGroup property names (being parented under a group is no membership), its Volume
-/// times that of each SoundGroup it is parented to in turn, ending at the first parent that is not one (a Folder, a Model, a
-/// Sound); 1 without a group, or with one outside the DataModel (no parent, in a group or a Folder with none, destroyed). Measured
-/// on a 0.747 client's mix (a silent tap of its audio output, parity S03, two sessions; the docs' 0.5 x 0.5 = 0.25, nested groups'
-/// 0.125): every product to 10 x 10 heard unclamped, a group put back into the DataModel heard again at once.
+/// A Sound's SoundGroup gain: the Volume of the group its SoundGroup property names, times that of each SoundGroup holding it in turn,
+/// as Roblox's documentation has it (reference/engine/classes/SoundGroup: Volume is a multiplier, being parented under a group is no
+/// membership; sound/groups: groups nest); 1 without a group. Where the group is does not matter: r-engine's own choice, as the
+/// documentation does not say.
 fn group_gain(state: &State, names: &Names, id: InstanceId) -> f64 {
     let Some(inst) = state.dom.get(id) else { return 1.0 };
     group_gain_of(state, names, inst)
@@ -604,8 +599,7 @@ fn group_gain_of(state: &State, names: &Names, inst: &crate::dom::Instance) -> f
     chain(state, names, first).unwrap_or(1.0)
 }
 
-/// The gain of `first` and the SoundGroups it is parented to in turn ([`group_gain`]); None when it is no SoundGroup, or not in
-/// the DataModel.
+/// The gain of `first` and the SoundGroups it is parented to in turn ([`group_gain`]); None when it is no SoundGroup.
 fn chain(state: &State, names: &Names, first: InstanceId) -> Option<f64> {
     let class = names.group?;
     let mut gain = 1.0;
@@ -618,32 +612,9 @@ fn chain(state: &State, names: &Names, first: InstanceId) -> Option<f64> {
         };
         match inst.parent {
             Some(parent) if state.dom.get(parent).is_some_and(|instance| instance.class == class) => at = parent,
-            Some(parent) => {
-                // (in the DataModel: its top ancestor is the game)
-                let mut top = parent;
-                while let Some(up) = state.dom.parent_of(top) {
-                    top = up;
-                }
-                return (names.data_model.is_some() && state.dom.get(top).map(|instance| instance.class) == names.data_model).then_some(gain);
-            }
-            None => return None,
+            _ => return Some(gain),
         }
     }
-}
-
-/// The SoundGroup a Sound's copy plays in (a local play's, PlayOnRemove's): the one its SoundGroup property names at the copy's
-/// start, when that one is in the DataModel. A 0.747 client's copy stays in it whatever the Sound does after (its SoundGroup or
-/// Volume changed, the Sound destroyed) and follows its gain ([`copy_gain`]) while it plays (parity S03, two sessions).
-pub(crate) fn copy_group(state: &State, id: InstanceId) -> Option<InstanceId> {
-    let names = state.sounds.names.as_deref()?;
-    let Some(&Value::Instance(first)) = state.dom.get(id)?.stored(names.sound_group) else { return None };
-    chain(state, names, first).map(|_| first)
-}
-
-/// The gain of a copy's group now ([`copy_group`]); None once it left the DataModel, from when the copy plays without a group for
-/// good (put back, it gives the copy nothing again).
-pub(crate) fn copy_gain(state: &State, group: InstanceId) -> Option<f64> {
-    chain(state, state.sounds.names.as_deref()?, group)
 }
 
 /// What a script's write of a Sound's or a SoundGroup's Volume stores (lua/instance.rs, before the store; float32 after): held to
@@ -1052,7 +1023,7 @@ fn loaded_now(state: &mut State, reflection: &Reflection, names: &Names, id: Ins
 }
 
 /// Reads the asset's length of a Sound in the DataModel whose load is still to come, so a Play() or Resume() starts its playhead at
-/// the call as a client's audio starts ([`Load::Ready`]): a file read or a download, once an id an engine, outside any state borrow.
+/// the call ([`Load::Ready`]): a file read or a download, once an id an engine, outside any state borrow.
 /// A Sound loaded, ready or failed, or outside the DataModel, costs a look.
 fn resolve(engine: &Engine, id: InstanceId) {
     let uri = {
@@ -1718,7 +1689,7 @@ fn step_loaded(state: &mut State, reflection: &Reflection, names: &Names, now: f
         }
         let raw_at = kept.position_at(now);
         // (a playhead before the region plays from its start: from now when the region left it behind, from the write when a script
-        // wrote a place before it while the Sound played, as a client's audio goes there at the write)
+        // wrote a place before it while the Sound played)
         let at = if raw_at >= kept.win_start {
             raw_at
         } else if kept.seeked && kept.position < kept.win_start {
@@ -2024,7 +1995,7 @@ pub(super) fn install(engine: &Rc<Engine>) {
             if state.sounds.observer.is_some() {
                 let region = name == n.regions_enabled || name == n.playback_region || name == n.loop_region;
                 if region && let Some(kept) = state.sounds.kept.get_mut(&id).filter(|kept| kept.advancing) {
-                    // (a playing Sound takes a region at the next step, as a client's audio does a frame after the write: heard there)
+                    // (a playing Sound takes a region at the next step: heard there)
                     (kept.regions_due, kept.window_valid) = (true, false);
                 } else if region || name == n.looped || name == n.sound_group {
                     report(state, id, Change::Set);

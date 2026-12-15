@@ -763,9 +763,9 @@ fn advanced(row: &SoundRow, regions: &[[f64; 2]], now: f64, length: Option<f64>)
     if row.looped && loop_end > loop_start && loop_end.is_finite() && at >= loop_end { loop_start + (at - loop_end) % (loop_end - loop_start) } else { at }
 }
 
-/// Where a Sound is heard from and how it rolls off, as a 0.747 client hears it (measured 2026-11-30: docs/engine.md "Sounds"): a
-/// Sound whose parent is a BasePart is heard at the part's position (its centre, whatever its size), one in an Attachment at the
-/// attachment's world position, anything else flat. Rounded as the rows are, so a part that keeps still writes nothing.
+/// Where a Sound is heard from and how it rolls off, as Roblox's documentation has it (sound/objects): a Sound whose parent is a
+/// BasePart is heard from the part (its centre is recorded, not its size), one in an Attachment from the attachment's world
+/// position, anything else flat. Rounded as the rows are, so a part that keeps still writes nothing.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Spot {
     kind: EmitterKind,
@@ -775,7 +775,7 @@ struct Spot {
     min: f64,
     max: f64,
     scale: f64,
-    /// SoundService's DopplerScale and DistanceFactor (the pitch a client gives a moving voice: docs/cli.md)
+    /// SoundService's DopplerScale and DistanceFactor (for the pitch of a moving voice: docs/cli.md)
     doppler: f64,
     factor: f64,
 }
@@ -811,21 +811,6 @@ struct Voice {
     parent_version_valid: bool,
     /// Cached loaded asset length for this open voice (avoids `state.sounds.kept` lookup per moving frame)
     asset_length: Option<f64>,
-}
-
-/// A copy (a local play, PlayOnRemove's) playing in a SoundGroup ([`world::sound::copy_group`]): a client's copy follows that
-/// group's gain until it ends or the group leaves the DataModel, so a change of that gain writes the copy a `set`
-/// ([`Inner::regroup_copies`]).
-#[derive(Clone, Copy)]
-struct GroupedCopy {
-    group: InstanceId,
-    /// Its last row (its play, then each `set`), which a `set` repeats
-    row: usize,
-    /// When it started (the recording's timeline), from where in the asset and at what speed, and when its played part ends
-    start: f64,
-    from: f64,
-    speed: f64,
-    end: f64,
 }
 
 /// What a recording reads to place its voices ([`Inner::spot`]), interned once.
@@ -1058,8 +1043,6 @@ struct Inner {
     graph_names: FxHashMap<InstanceId, GraphNames>,
     /// Open voices whose `placed` is `Some(Some(_))` (lets `place_voices` return in O(1) for flat recordings)
     placed_voices: usize,
-    /// The copies playing in a SoundGroup, in voice order ([`GroupedCopy`])
-    grouped_copies: Vec<GroupedCopy>,
     /// Reusable buffer for `place_voices` so per-frame sampling allocates nothing
     place_scratch: Vec<(u32, InstanceId)>,
     last_voice: u32,
@@ -1340,8 +1323,8 @@ impl Recorder {
         hooks.hierarchy_changed.push(Box::new(move |state: &mut State, id, old, new| {
             let mut inner = moves.borrow_mut();
             // (a SoundGroup moved into or out of another, or into or out of the DataModel, itself or with what holds it: the gain of
-            // the voices and copies in it)
-            if (!inner.voices.is_empty() || !inner.grouped_copies.is_empty())
+            // the voices in it)
+            if !inner.voices.is_empty()
                 && let Some(group) = inner.sound_group
             {
                 let moved = state.dom.at(id);
@@ -1390,8 +1373,8 @@ impl Recorder {
             if Some(name) == adornee {
                 inner.adornee_written = true;
             }
-            // (a SoundGroup's Volume: the gain of the voices and copies in it)
-            if Some(name) == inner.volume && (!inner.voices.is_empty() || !inner.grouped_copies.is_empty()) && inner.sound_group == Some(state.dom.at(id).class) {
+            // (a SoundGroup's Volume: the gain of the voices in it)
+            if Some(name) == inner.volume && !inner.voices.is_empty() && inner.sound_group == Some(state.dom.at(id).class) {
                 inner.regroup(state, &reflection, &weak);
             }
             // Skip queueing property writes for instances the recorder does not track (e.g. omitted ScreenGuis, ReplicatedStorage).
@@ -2290,21 +2273,6 @@ impl Inner {
             local: change == Change::Local,
             looped: heard.looped,
         });
-        // (a copy in a SoundGroup follows that group's gain while it plays: regroup_copies)
-        if matches!(change, Change::Local | Change::Removed { .. })
-            && let Some(group) = world::sound::copy_group(state, id)
-        {
-            let start = state.sched.time_on_frames();
-            let played = heard.playback_region.map(|(_, end)| end).or_else(|| world::sound::fast_time_length(state, id).filter(|length| *length > 0.0));
-            let end = match played {
-                Some(played) if heard.speed > 0.0 => start + (played - heard.position).max(0.0) / heard.speed,
-                _ => f64::INFINITY,
-            };
-            let row = self.sound_log.len() - 1;
-            // (those that ended go: a group nothing changes keeps no list growing)
-            self.grouped_copies.retain(|copy| start < copy.end);
-            self.grouped_copies.push(GroupedCopy { group, row, start, from: heard.position, speed: heard.speed, end });
-        }
     }
 
     /// Where `id` is heard from now ([`Spot`]); None when it plays flat (its parent is no BasePart or Attachment).
@@ -2471,8 +2439,7 @@ impl Inner {
         });
     }
 
-    /// A SoundGroup's Volume or place changed: a `set` for each open voice whose group gain it changed, in voice order, then for
-    /// each copy whose group's gain it changed ([`Inner::regroup_copies`]).
+    /// A SoundGroup's Volume or place changed: a `set` for each open voice whose group gain it changed, in voice order.
     fn regroup(&mut self, state: &State, reflection: &crate::Reflection, weak: &Weak<Engine>) {
         let mut changed: Vec<(u32, InstanceId)> =
             self.voices.iter().filter(|(id, voice)| world::sound::group_volume(state, **id) != voice.group_volume).map(|(&id, voice)| (voice.id, id)).collect();
@@ -2480,33 +2447,6 @@ impl Inner {
         for (_, id) in changed {
             self.hear(state, reflection, weak, id, world::sound::Change::Set);
         }
-        if !self.grouped_copies.is_empty() {
-            self.regroup_copies(state);
-        }
-    }
-
-    /// The copies playing in a SoundGroup ([`GroupedCopy`]) whose group's gain changed: a `set` of each, its last row's with that
-    /// gain and the playhead it has now, in voice order. A copy whose played part ended is let go; so is one whose group left the
-    /// DataModel, after its `set` to no group (a 0.747 client's copy plays without one from then on, the group put back or not).
-    #[inline(never)]
-    fn regroup_copies(&mut self, state: &State) {
-        let now = state.sched.time_on_frames();
-        let mut copies = std::mem::take(&mut self.grouped_copies);
-        copies.retain_mut(|copy| {
-            if now >= copy.end {
-                return false;
-            }
-            let gain = world::sound::copy_gain(state, copy.group);
-            let last = self.sound_log[copy.row];
-            let group_volume = round(gain.unwrap_or(1.0));
-            if group_volume != last.group_volume {
-                copy.row = self.sound_log.len();
-                let position = round(copy.from + (now - copy.start) * copy.speed);
-                self.sound_log.push(SoundRow { time: round(now), group_volume, position, frame: 0, event: SoundEvent::Set, ..last });
-            }
-            gain.is_some()
-        });
-        self.grouped_copies = copies;
     }
 }
 
@@ -2811,8 +2751,8 @@ fn place_voices(inner: &mut Inner, state: &State, engine: &Engine) {
     inner.place_scratch = look;
 }
 
-/// events.json's `listener`: where the recorded world hears from now (world/sound.rs [`world::sound::Listener`], read as a 0.747
-/// client hears: the frame's CurrentCamera, a CFrame given, an object's position turned as the camera is, an object's CFrame; a
+/// events.json's `listener`: where the recorded world hears from now (world/sound.rs [`world::sound::Listener`]:
+/// the frame's CurrentCamera, a CFrame given, an object's position turned as the camera is, an object's CFrame; a
 /// Model's pivot), an entry where it changed. An object that is gone leaves the last entry standing.
 fn listen(inner: &mut Inner, state: &State, engine: &Engine, camera: Affine3A) {
     use world::sound::Listener;

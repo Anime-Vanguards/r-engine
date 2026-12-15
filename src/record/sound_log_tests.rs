@@ -502,8 +502,7 @@ fn printed_at(events: &Json, text: &str) -> f64 {
     number(line, "time")
 }
 
-/// A Play() is heard at its call, as a client's audio starts in the call's mixer block (S01 kit start.luau, 16 plays a kind over two
-/// sessions): a clone of a loaded Sound (loaded once parented) and a Sound whose asset is still loading alike
+/// A Play() is heard at its call: a clone of a loaded Sound (loaded once parented) and a Sound whose asset is still loading alike
 #[test]
 fn a_play_is_heard_at_its_call() {
     let (events, _) = record(
@@ -533,7 +532,7 @@ Frames(2)
 
 /// A copy (PlayLocalSound's, PlayOnRemove's) plays once from the Sound's TimePosition as a read gives it, never looped; PlayOnRemove's
 /// for each removal from the DataModel (Destroy, an ancestor's Parent nil or Destroy), a clone of a template with it set alike, heard
-/// from the part the Sound was in, none for a Sound never in the DataModel or with PlayOnRemove off (S01 kit local.luau, remove.luau, loops.luau; two sessions)
+/// from the part the Sound was in, none for a Sound never in the DataModel or with PlayOnRemove off
 #[test]
 fn copies_play_once_from_the_read() {
     let (events, _) = record(
@@ -596,9 +595,8 @@ Frames(1)
     assert_eq!(rows[4]["time"], rows[5]["time"]);
 }
 
-/// A TimePosition written before the playback region of a playing Sound is heard at the write from the region's start, as a client's
-/// audio goes there; a region that leaves the playhead behind is heard at the next step, where r-engine's playhead and a client's audio
-/// take it a frame after the write (S01 kit seek.luau, two sessions: +15 to +22 ms against a write's -4 to +7)
+/// A TimePosition written before the playback region of a playing Sound is heard at the write from the region's start;
+/// a region that leaves the playhead behind is heard at the next step, where the playhead takes it
 #[test]
 fn a_seek_is_heard_at_the_write_and_a_region_at_the_next_step() {
     let (events, _) = record(
@@ -662,10 +660,9 @@ A.SoundGroup = nil
     assert_eq!(gains, [0.4, 1.0, 0.2, 0.8, 1.0]);
 }
 
-/// A group outside the DataModel gives no gain, whether it left itself, with a Folder holding it or destroyed (a 0.747 client's
-/// mix, parity S03); back in, its gain is heard again. A move that keeps it in writes nothing.
+/// A group's gain holds wherever the group is: out of the DataModel, in a Folder, back in. Destroyed, it leaves the group that held it.
 #[test]
-fn a_group_outside_the_data_model_gives_no_gain() {
+fn a_group_keeps_its_gain_wherever_it_is() {
     let (events, _) = record(
         "group-outside",
         r#"
@@ -697,16 +694,14 @@ Inner:Destroy()
         0.3,
     );
     let rows = rows(&events);
-    assert_eq!(brief(&rows), ["play 1 Grouped", "set 1 Grouped", "set 1 Grouped", "set 1 Grouped", "set 1 Grouped", "set 1 Grouped"]);
+    assert_eq!(brief(&rows), ["play 1 Grouped", "set 1 Grouped"]);
     let gains: Vec<f64> = rows.iter().map(|row| number(row, "groupVolume")).collect();
-    assert_eq!(gains, [0.4, 1.0, 0.4, 1.0, 0.4, 1.0]);
+    assert_eq!(gains, [0.4, 0.8]);
 }
 
-/// A copy plays in the group its Sound had at the call and follows that group's gain while it plays, with a `set` from where its
-/// playhead is (a 0.747 client's, parity S03): not the Sound's later group, nothing once the group left the DataModel (it plays
-/// without one from then on, the group put back or not), nothing after its end.
+/// A copy keeps the gain its Sound's group had at the call: one row, whatever the Sound or the group does after.
 #[test]
-fn a_copy_follows_its_group() {
+fn a_copy_keeps_its_groups_gain() {
     let (events, _) = record(
         "copy-group",
         r#"
@@ -743,15 +738,9 @@ K.Volume = 0.9
         1.5,
     );
     let rows = rows(&events);
-    assert_eq!(brief(&rows), ["play 1 Tone local", "set 1 Tone local", "set 1 Tone local", "play 2 Ping", "set 2 Ping"]);
+    assert_eq!(brief(&rows), ["play 1 Tone local", "play 2 Ping"]);
     let gains: Vec<f64> = rows.iter().map(|row| number(row, "groupVolume")).collect();
-    assert_eq!(gains, [0.5, 0.8, 1.0, 0.3, 0.6]);
-    for (set, play) in [(1, 0), (2, 0), (4, 3)] {
-        let on = number(&rows[set], "time") - number(&rows[play], "time");
-        near(number(&rows[set], "timePosition"), number(&rows[play], "timePosition") + on, "the copy's playhead at its set");
-        assert_eq!(rows[set]["local"], rows[play]["local"]);
-        assert_eq!(rows[set]["volume"], rows[play]["volume"]);
-    }
+    assert_eq!(gains, [0.5, 0.3]);
 }
 
 /// Leaving the DataModel holds a voice and coming back resumes it where it held (after the asset loads again); a new SoundId
@@ -871,8 +860,7 @@ fn record_graph(name: &str, body: &str, seconds: f64) -> Json {
 }
 
 /// An AudioPlayer wired to an AudioDeviceOutput is a voice of the sound log: a flat one whose `groupVolume` is the sum over its
-/// paths of each path's fader gains (a bypassed fader counts 1, series faders multiply; agsl kit flat.luau, two sessions of a 0.747
-/// client), opened at the sample after its Play, `set` when a fader or its own values change and `stop` at its Stop; a player
+/// paths of each path's fader gains (a bypassed fader counts 1, series faders multiply), opened at the sample after its Play, `set` when a fader or its own values change and `stop` at its Stop; a player
 /// wired to an analyzer alone, or to an output out of the DataModel, writes nothing. A row without places has no new fields.
 #[test]
 fn a_wired_player_is_a_flat_voice_with_its_paths_gains() {
@@ -931,7 +919,7 @@ Frames(2)
 }
 
 /// Through an AudioEmitter heard by an AudioListener a player is a voice of its own with `groupVolume` 0 and `ears`: each ear's share
-/// of the source, the audibility panned by Sound's law to the side the emitter is on (agsl kit spatial.luau): 10 studs to the right
+/// of the source, the audibility panned to the side the emitter is on: 10 studs to the right
 /// it is all in the right ear at `GetAudibilityFor`; moved, a `set` with its new shares. Effects on a path are named once each.
 /// Its natural end is an `end`.
 #[test]
@@ -975,7 +963,7 @@ print("aud2 " .. E:GetAudibilityFor(L))
     near(number(&rows[2], "timePosition"), 0.5, "ends at the asset's end");
 }
 
-/// A player heard both flat and through an emitter is two voices (agsl kit spatial.luau "spatial + flat": the two add), and a
+/// A player heard both flat and through an emitter is two voices, which add, and a
 /// bypassed effect is not named.
 #[test]
 fn flat_and_spatial_paths_are_two_voices() {

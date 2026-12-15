@@ -31,8 +31,7 @@
 //!   the looped ones playing: Running plays while the root moves at 0.5 studs/s or more (0.49: not) with a MoveDirection (a whole
 //!   one or none: Move makes it a unit); FreeFalling's Volume goes up by 0.9 x the frame's dt while the root moves faster than
 //!   75 studs/s, held to 1, and is 0 otherwise.
-//! - **Heard** at the root part as any Sound placed there (the silent WASAPI tap, two sessions: Jumping, Landing and Running
-//!   heard from their Playing write, within a mixer block, at Volume x 5 / 13 per ear x 1/sqrt 2 with the camera 13 studs off).
+//! - **Heard** at the root part, as any Sound placed there.
 //!
 //! Not followed: the Changed events of a state's writes run in the frame's flush after Stepped's and PreSimulation's handlers on
 //! a client, here in the flush after the Humanoids' step (before Stepped's); the first Freefall's Changed for PlaybackRegion and

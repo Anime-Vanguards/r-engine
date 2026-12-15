@@ -1,4 +1,4 @@
--- What a SoundGroup's and a Sound's Volume read after a write: held to 0..10 (a tap of a client's mix heard each at that gain:
+-- What a SoundGroup's and a Sound's Volume read after a write: held to 0..10 (
 -- a group written -1 silent, one written 20 at 10), a float32, and what Changed says. No asset: nothing is heard.
 P.sync()
 local SoundService = game:GetService("SoundService")

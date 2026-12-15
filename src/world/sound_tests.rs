@@ -314,9 +314,8 @@ Frames(1)
     assert_in_order(&lines, &["outside true", "u event Loaded rbxassetid://9100000007", "moving true", "u event Stopped rbxassetid://9100000007"]);
 }
 
-/// A Play() is heard from the call, the asset still loading included (S01 kit start.luau's fresh ids: a client's audio starts in
-/// the call's mixer block, 16 a kind over two sessions within 14 ms of a loaded Sound's): the playhead moves from the call while
-/// IsLoaded waits for the step
+/// A Play() is heard from the call, the asset still loading included: the playhead moves from the call while IsLoaded waits for the
+/// step
 #[test]
 fn a_play_is_heard_from_the_call() {
     let lines = lines_of("from-call", "client", r#"
@@ -332,8 +331,6 @@ Say("next", F.IsLoaded, string.format("%.3f", F.TimePosition))
 /// A TimePosition written before the playback region while playing reads as written until the next step, and plays from the
 /// region's start from the write; a region that leaves the playhead before it takes it at the next step; a Resume of a place
 /// before the region reads its start at once; Play from 0 with a region from 1 starts there without a TimePosition Changed
-/// (S01 kit seek.luau, two sessions: the next frame's read one mixer block past the start after a write, the start itself
-/// after a region change)
 #[test]
 fn a_place_before_the_region_plays_from_its_start() {
     let lines = lines_of("region-seek", "client", r#"
