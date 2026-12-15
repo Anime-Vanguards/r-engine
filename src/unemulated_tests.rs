@@ -1232,3 +1232,57 @@ end
     assert_eq!(summary["errors"], 0, "{summary}");
     assert!(summary.get("unemulated").is_none(), "{summary}");
 }
+
+/// VideoFrame:Play and Pause set Playing, and Played and Paused fire with the video's content ID for them and for a write of Playing, as
+/// Roblox's documentation says. With a video to play, the run says once that its progress is not emulated; without one, nothing.
+#[test]
+fn a_video_frame_plays_and_pauses_as_documented() {
+    let summary = run_harness(
+        "Video",
+        r##"return function(Context)
+	local Log = {}
+	local function Video(Id)
+		local Object = Instance.new("VideoFrame")
+		Object.Video = Id
+		for _, Name in { "Played", "Paused" } do
+			Object[Name]:Connect(function(Content)
+				table.insert(Log, `{Name} {Content}`)
+			end)
+		end
+		return Object
+	end
+	local Empty = Video("")
+	Empty:Play()
+	assert(Empty.Playing == true)
+	Empty:Pause()
+	assert(Empty.Playing == false)
+	task.wait()
+	print(table.concat(Log, ", "))
+	table.clear(Log)
+	local Full = Video("rbxassetid://5608321996")
+	Full.Playing = true
+	task.wait()
+	Full:Pause()
+	task.wait()
+	Full:Play()
+	task.wait()
+	Full.Playing = false
+	task.wait()
+	print(table.concat(Log, ", "))
+end
+"##,
+        &[],
+    );
+    assert_eq!(summary["status"], "ok", "{summary}");
+    assert_eq!(summary["errors"], 0, "{summary}");
+    assert_eq!(
+        other_lines(&summary),
+        [
+            "print: Played , Paused ",
+            "print: Played rbxassetid://5608321996, Paused rbxassetid://5608321996, Played rbxassetid://5608321996, Paused rbxassetid://5608321996",
+        ]
+    );
+    let unemulated = summary["unemulated"].as_array().unwrap();
+    assert_eq!(unemulated.len(), 1, "{summary}");
+    assert_eq!((&unemulated[0]["member"], &unemulated[0]["count"]), (&json!("VideoFrame.Playing (the video's progress, DidLoop and Ended)"), &json!(2)));
+}

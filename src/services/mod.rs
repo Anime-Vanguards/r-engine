@@ -47,6 +47,7 @@ mod text_filter;
 #[cfg(test)]
 mod text_filter_tests;
 pub mod tween;
+mod video_frame;
 
 use std::{
     cell::{Cell, RefCell},
@@ -1048,6 +1049,8 @@ pub fn install(engine: &Rc<Engine>) {
 
     // TweenService, Instance:QueryDescendants, AnimationTracks
     tween::install(engine, &mut behaviors);
+    // VideoFrame:Play and Pause, Played and Paused
+    video_frame::install(engine, &mut behaviors);
     reflection_service::install(engine, &mut behaviors);
     physics::install(engine, &mut behaviors);
     // Teams: a player's team follows its TeamColor and Neutral; Team:GetPlayers, Teams:GetTeams
