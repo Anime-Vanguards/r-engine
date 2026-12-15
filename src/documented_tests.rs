@@ -196,3 +196,107 @@ fn lighting_changed_says_whether_the_sky_did() {
     );
     assert_eq!(missing, NOTHING);
 }
+
+/// A Frame in the DataModel and what the tween methods' tests pass
+const FRAME: &str = r##"
+    local Frame = Instance.new("Frame")
+    Frame.Parent = game:GetService("ReplicatedStorage")
+    local Out, Linear = Enum.EasingDirection.Out, Enum.EasingStyle.Linear
+    local To = UDim2.new(0.5, 100, 1, -40)
+"##;
+
+#[test]
+fn gui_tween_methods_move_over_their_time() {
+    let missing = run(
+        client(),
+        &(FRAME.to_string() + r##"
+        local TweenService = game:GetService("TweenService")
+        -- "Smoothly moves a GUI to a new UDim2 position in the specified time using the specified EasingDirection and EasingStyle"
+        local Got = {}
+        local function Heard(...) table.insert(Got, { select("#", ...), (...), os.clock() }) end
+        local Began = os.clock()
+        -- "Whether the tween will play."
+        assert(Frame:TweenPosition(To, Out, Linear, 0.5, false, Heard) == true)
+        assert(Frame.Position == UDim2.new(), "nothing moved yet")
+        task.wait(0.25)
+        local Middle = Frame.Position
+        assert(Middle.X.Scale > 0.15 and Middle.X.Scale < 0.35, tostring(Middle))
+        assert(math.abs(Middle.Y.Scale - Middle.X.Scale * 2) < 1e-5 and math.abs(Middle.X.Offset - Middle.X.Scale * 200) <= 1, tostring(Middle))
+        assert(#Got == 0)
+        task.wait(0.4)
+        assert(Frame.Position == To and Frame.Size == UDim2.new())
+        -- "A callback function to execute when the tween completes.", a TweenStatus "Passed as an argument to the callback function"
+        assert(#Got == 1 and Got[1][1] == 1 and Got[1][2] == Enum.TweenStatus.Completed)
+        assert(Got[1][3] - Began >= 0.49 and Got[1][3] - Began < 0.6, Got[1][3] - Began)
+
+        -- "Smoothly resizes a GuiObject to a new UDim2", "Smoothly resizes and moves a GUI to a new UDim2 size and position"
+        assert(Frame:TweenSize(UDim2.fromOffset(40, 60), Out, Linear, 0.2))
+        task.wait(0.3)
+        assert(Frame.Size == UDim2.fromOffset(40, 60) and Frame.Position == To)
+        assert(Frame:TweenSizeAndPosition(UDim2.fromOffset(10, 20), UDim2.fromOffset(30, 40), Out, Linear, 0.2))
+        task.wait(0.3)
+        assert(Frame.Size == UDim2.fromOffset(10, 20) and Frame.Position == UDim2.fromOffset(30, 40))
+
+        -- easingDirection "Out", easingStyle "Quad", time 1: the parameters' defaults
+        Frame.Position = UDim2.new()
+        assert(Frame:TweenPosition(UDim2.fromScale(1, 0)))
+        task.wait(0.5)
+        local Scale = Frame.Position.X.Scale
+        local Low, High = TweenService:GetValue(0.45, Enum.EasingStyle.Quad, Out), TweenService:GetValue(0.55, Enum.EasingStyle.Quad, Out)
+        assert(Scale > Low and Scale < High, Scale)
+        task.wait(0.6)
+        assert(Frame.Position == UDim2.fromScale(1, 0))
+        "##),
+        4.0,
+    );
+    assert_eq!(missing, NOTHING);
+}
+
+#[test]
+fn a_gui_tween_gives_way_only_to_an_override() {
+    let missing = run(
+        client(),
+        &(FRAME.to_string() + r##"
+        local Got = {}
+        local function Hears(Name) return function(Status) table.insert(Got, `{Name} {Status.Name}`) end end
+        assert(Frame:TweenPosition(To, Out, Linear, 0.3, false, Hears("first")))
+        task.wait(0.1)
+        -- "It will not play if another tween is acting on the GuiObject and the override parameter is false."
+        assert(Frame:TweenPosition(UDim2.fromScale(9, 9), Out, Linear, 0.1, false, Hears("refused")) == false)
+        assert(Frame:TweenPosition(UDim2.fromScale(9, 9), Out, Linear, 0.1) == false, "override is false by default")
+        -- "it will return false if another tween is active and override is set to false"
+        assert(Frame:TweenSize(UDim2.fromScale(9, 9), Out, Linear, 0.1) == false)
+        task.wait(0.3)
+        assert(Frame.Position == To and Frame.Size == UDim2.new() and table.concat(Got, ", ") == "first Completed", table.concat(Got, ", "))
+        -- "Whether the tween will override an in-progress tween."; Canceled: "The tween was cancelled before completion."
+        table.clear(Got)
+        assert(Frame:TweenPosition(UDim2.new(), Out, Linear, 0.3, false, Hears("old")))
+        task.wait(0.1)
+        local From = Frame.Position
+        assert(From ~= To and From ~= UDim2.new())
+        assert(Frame:TweenPosition(UDim2.fromScale(3, 3), Out, Linear, 0.2, true, Hears("new")) == true)
+        assert(Frame.Position == From)
+        task.wait(0.4)
+        assert(Frame.Position == UDim2.fromScale(3, 3) and table.concat(Got, ", ") == "old Canceled, new Completed", table.concat(Got, ", "))
+        -- (no tween acts any more)
+        assert(Frame:TweenPosition(To, Out, Linear, 0.1) == true)
+        "##),
+        3.0,
+    );
+    assert_eq!(missing, NOTHING);
+}
+
+#[test]
+fn an_override_of_another_propertys_tween_reports_itself() {
+    let missing = run(
+        client(),
+        &(FRAME.to_string() + r##"
+        assert(Frame:TweenPosition(To, Out, Linear, 0.2))
+        assert(Frame:TweenSize(UDim2.fromScale(1, 1), Out, Linear, 0.1, true))
+        task.wait(0.4)
+        assert(Frame.Position == To and Frame.Size == UDim2.fromScale(1, 1))
+        "##),
+        1.0,
+    );
+    assert_eq!(missing, ["GuiObject.TweenSize (an override of a tween of another property) is not emulated"]);
+}

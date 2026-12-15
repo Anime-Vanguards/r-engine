@@ -145,7 +145,7 @@ fn tween_methods_cast_their_arguments_as_a_client() {
         assert(G("x", nil, nil, nil, "x", "x") == "Unable to cast string to Function")
         assert(G(To, "bad", 13, "x") == "Unable to cast string to float" and G(To, "bad", 13) == "Unable to cast double to EasingStyle")
         assert(select(2, pcall(Frame.TweenSizeAndPosition, Frame, "x", 5)) == "Unable to cast double to UDim2")
-        assert(G(To, nil, nil, 0.01, 0) == true and G(To, nil, nil, 0.01, false, print) == true)
+        assert(G(To, nil, nil, 0.01, 0) == true and G(To, nil, nil, 0.01, 1, print) == true)
         print("done")
         "##,
         0.5,

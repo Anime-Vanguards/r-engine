@@ -1427,6 +1427,8 @@ pub struct Engine {
     /// The players a harness let in with a client profile of their own (Context.Join), by UserId: their answers
     /// ([`Engine::profile_of`])
     joined_profiles: RefCell<Vec<(f64, Rc<client_profile::ClientProfile>)>>,
+    /// TweenService's tweens and the GuiObject methods' (services/tween.rs)
+    pub(crate) tweens: services::tween::Shared,
     /// The DataModel's services made for Studio's own code (`--identity 4` or `5`) that a game script does not see, and whether there
     /// are any (services/studio_view.rs)
     pub(crate) studio_services: RefCell<Vec<InstanceId>>,
@@ -1469,6 +1471,7 @@ impl Engine {
         Ok(Rc::new(Engine {
             profile,
             joined_profiles: RefCell::new(Vec::new()),
+            tweens: Default::default(),
             reflection,
             state: RefCell::new(State {
                 dom: Dom::new(),
@@ -1631,6 +1634,7 @@ impl Engine {
         drop(std::mem::take(&mut *self.hooks.borrow_mut()));
         drop(std::mem::take(&mut *self.behaviors.borrow_mut()));
         drop(std::mem::take(&mut *self.modules.borrow_mut()));
+        drop(std::mem::take(&mut *self.tweens.borrow_mut()));
         for extension in self.extensions.iter().filter_map(OnceCell::get) {
             extension.teardown();
         }

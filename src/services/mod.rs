@@ -2960,7 +2960,7 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
     }
     if let Some(gui_object) = class(&reflection, "GuiObject") {
         // (GuiState's getter is the styles' own: styles/mod.rs gui_state)
-        // Tween* methods apply the end values at once and report Completed at the next resumption.
+        // (the Tween* methods' motion and callback: tween.rs play_gui)
         // Their arguments are cast first, from the last to the first (Studio 0.747, a playing client and a server:
         // tools/parity/probes/tween_args.luau): the callback (nil or a function, else "Unable to cast <value> to Function"),
         // override (nil, a boolean or a number, else "Unable to cast <value> to bool"), the time, the style, the direction and
@@ -2983,17 +2983,16 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
                     LuaValue::Function(callback) => Some(callback.clone()),
                     other => return raise(format!("Unable to cast {} to Function", tween::cast_name(engine, other))),
                 };
-                match args.get(after + 3) {
-                    LuaValue::Nil | LuaValue::Boolean(_) | LuaValue::Number(_) | LuaValue::Integer(_) => {}
+                let overrides = match args.get(after + 3) {
+                    LuaValue::Nil => false,
+                    LuaValue::Boolean(on) => *on,
+                    LuaValue::Number(number) => *number != 0.0,
+                    LuaValue::Integer(number) => *number != 0,
                     other => return raise(format!("Unable to cast {} to bool", tween::cast_name(engine, other))),
-                }
-                if !args.get(after + 2).is_nil() {
-                    tween::float_arg(lua, engine, args, after + 2)?;
-                }
+                };
+                let time = if args.get(after + 2).is_nil() { None } else { Some(tween::float_arg(lua, engine, args, after + 2)?) };
                 let style = if args.get(after + 1).is_nil() { None } else { Some(tween::enum_arg(lua, engine, args, after + 1, "EasingStyle")?) };
-                if !args.get(after).is_nil() {
-                    tween::enum_arg(lua, engine, args, after, "EasingDirection")?;
-                }
+                let direction = if args.get(after).is_nil() { None } else { Some(tween::enum_arg(lua, engine, args, after, "EasingDirection")?) };
                 let mut ends = Vec::with_capacity(fields.len());
                 for index in (0..fields.len()).rev() {
                     ends.push(Value::UDim2(udim2_argument(engine, args.get(1 + index), 1 + index)?));
@@ -3005,15 +3004,9 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
                 if !in_data_model(&engine.state.borrow(), id) {
                     return raise("Can only tween objects in the workspace");
                 }
-                for (field, end) in fields.iter().zip(ends) {
-                    set_property(engine, id, *field, end);
-                }
-                if let Some(callback) = callback {
-                    let thread = lua.create_thread(callback)?;
-                    let status = engine.reflection.enum_item("TweenStatus", "Completed").map_or(Value::Nil, Value::EnumItem);
-                    super::lua::instance::defer_thread(engine, thread, vec![status]);
-                }
-                Ok(values([LuaValue::Boolean(true)]))
+                let goals: Vec<(NameId, Value)> = fields.iter().copied().zip(ends).collect();
+                let motion = tween::GuiMotion { direction, style, time, overrides };
+                Ok(values([LuaValue::Boolean(tween::play_gui(lua, engine, member, id, &goals, &motion, callback.as_ref())?)]))
             }));
         }
     }

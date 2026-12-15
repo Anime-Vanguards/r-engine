@@ -15208,10 +15208,8 @@ fn gui_tween_methods_cast_refuse_and_need_the_data_model() {
         fails("GuiObject:TweenPosition does not support Enum.EasingStyle.Spring or Enum.EasingStyle.Bezier", Loose.TweenPosition, Loose, To, Out, Spring)
         task.wait()
         assert(Frame.Position == UDim2.new() and Frame.Size == UDim2.new() and Loose.Position == UDim2.new() and not Called)
-        assert(Frame:TweenPosition(To, Out, Quad, 0.05, true, function() Called = true end) == true and Frame.Position == To)
-        assert(Frame:TweenSize(To) == true and Frame.Size == To)
-        task.wait()
-        assert(Called)
+        -- (the motion itself: documented_tests.rs)
+        assert(Frame:TweenPosition(To, Out, Quad, 0.05, true, function() Called = true end) == true and Frame.Position == UDim2.new() and not Called)
         "#,
     );
 }

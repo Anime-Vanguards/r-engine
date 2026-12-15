@@ -975,6 +975,7 @@ A harness talks to the program that started `r-engine` while the run goes on: `C
 Written from the public reference alone, not measured. What it leaves open reports itself.
 
 - **Small members:** the Terrain's cell conversions and `MaxExtents` (`src/world/terrain_cells.rs`), `Humanoid:RemoveAccessories`, `game:GetMessage`, HapticService's motors (`src/services/haptics.rs`), `VRService:GetUserCFrameEnabled` without VR, and `Lighting.LightingChanged` (`src/services/lighting_changed.rs`).
+- **GuiObject's tween methods:** they move over their time, give way only to an override, and call back with a TweenStatus (`src/services/tween.rs` `play_gui`).
 
 ## Output and `LogService`
 
