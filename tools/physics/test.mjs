@@ -1278,8 +1278,9 @@ test("the score cache stays off where a run must score from scratch, and keys a 
 test("a board scored from the score cache is byte-identical to one scored from scratch", (t) => {
 	const rEngine = process.env.R_ENGINE_BIN || path.join(here, "../../target/release", process.platform === "win32" ? "r-engine.exe" : "r-engine");
 	if (!fs.existsSync(rEngine)) return t.skip("set R_ENGINE_BIN to a built r-engine");
-	const names = ["core-review/world-roots-client", "events/explosion-extent", "events/touch-mute", "filters/anchored-touch-tangency",
-		"drop/block-corner-low", "bounce/ball-on-ball-glancing", "measure-constraints/spring-rate-sweep", "shapes/cylinder-on-cylinder"];
+	// (scenes whose takes are all in the repository, so a checkout without the local archive scores them as CI does)
+	const names = ["core-review/world-roots-client", "events/explosion-contact-shapes", "events/point-velocity", "filters/sensor-watched",
+		"drop/block-corner-low", "bounce/ball-on-ball-glancing", "measure-constraints/pair-collision", "shapes/cylinder-on-cylinder"];
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "score-cache-board-"));
 	try {
 		const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GATE_|^AV_MERGE_?TRAIN|^AV_SCORE_CACHE/i.test(k)));

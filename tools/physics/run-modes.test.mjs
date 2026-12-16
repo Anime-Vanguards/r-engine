@@ -240,7 +240,7 @@ test("compact board mode leaves scoreboard.json, scoreboard.index.json and score
 	const here = path.dirname(fileURLToPath(import.meta.url));
 	const rEngine = process.env.R_ENGINE_BIN || path.join(here, "../../target/release", process.platform === "win32" ? "r-engine.exe" : "r-engine");
 	if (!fs.existsSync(rEngine)) return t.skip("set R_ENGINE_BIN to a built r-engine");
-	const names = ["drop/block-flat-low", "events/touch-mute", "shapes/cylinder-on-cylinder"];
+	const names = ["drop/block-flat-low", "filters/sensor-watched", "shapes/cylinder-on-cylinder"];
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "compact-board-e2e-"));
 	try {
 		const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GATE_|^AV_MERGE_?TRAIN|^AV_COMPACT_BOARD/i.test(k)));
