@@ -288,7 +288,7 @@ pub enum Limits {
 impl Limits {
     /// The limits of property `name` as class `owner` declares it: ImageTransparency, ScrollBarImageTransparency, GroupTransparency and
     /// UIShadow's and UIBlur's Transparency from 0 to 1; AnchorPoint's axes from 0 to 1; LineHeight 0 to 3; MaxVisibleGraphemes -1 at
-    /// least; ScrollBarThickness 0 at least; BorderSizePixel 0 to 100; UITextSizeConstraint's MaxTextSize and MinTextSize 1 at least;
+    /// least; ScrollBarThickness 0 at least; BorderSizePixel 0 to 100; UITextSizeConstraint's MaxTextSize and MinTextSize 1 to 100;
     /// UIScale.Scale float32(1e-7) to 1000; UIAspectRatioConstraint.AspectRatio more than 0. BackgroundTransparency, TextTransparency,
     /// TextStrokeTransparency, UIStroke's Transparency and Thickness, Rotation and the others keep any number.
     fn of(owner: &str, name: &str) -> Self {
@@ -304,8 +304,9 @@ impl Limits {
             ("TextLabel" | "TextButton" | "TextBox", "MaxVisibleGraphemes") => Limits::Range(-1.0, f64::INFINITY),
             ("ScrollingFrame", "ScrollBarThickness") => Limits::Range(0.0, f64::INFINITY),
             ("GuiObject", "BorderSizePixel") => Limits::Range(0.0, 100.0),
-            // (documented: MaxTextSize "defaults to 1000 pixels", MinTextSize "defaults to 1 pixel"; no largest value is given)
-            ("UITextSizeConstraint", "MaxTextSize" | "MinTextSize") => Limits::Range(1.0, f64::INFINITY),
+            // (the docs give MaxTextSize "defaults to 1000 pixels", but the train's parity probes keep a client's 100 at most:
+            // kept as it was until a Studio recording says)
+            ("UITextSizeConstraint", "MaxTextSize" | "MinTextSize") => Limits::Range(1.0, 100.0),
             // (documented, not measured: "must be non-negative", "clamped to a minimum of 0.01")
             ("UIGridLayout", "FillDirectionMaxCells") => Limits::Range(0.0, f64::INFINITY),
             ("UIPageLayout", "TweenTime") => Limits::Range(0.01, f64::INFINITY),
@@ -754,15 +755,12 @@ const EVENT_SUPPLEMENT: &[(&str, &[&str])] = &[
 /// A default Roblox's documentation gives ([`DOCUMENTED_DEFAULTS`])
 #[derive(Clone, Copy)]
 enum DocumentedDefault {
-    Int(i32),
     Item(&'static str, &'static str),
 }
 
 /// Defaults Roblox's documentation states (create.roblox.com/docs, creator-docs 922ac3d7) where the dump records another; they
 /// replace the dump's.
 const DOCUMENTED_DEFAULTS: &[(&str, &str, DocumentedDefault)] = &[
-    // UITextSizeConstraint.MaxTextSize: "It defaults to 1000 pixels"
-    ("UITextSizeConstraint", "MaxTextSize", DocumentedDefault::Int(1000)),
     // GuiObject.InputSink: "It defaults to InputSink.None, except on GuiButton objects (ImageButton and TextButton)"; a TextBox
     // is no GuiButton
     ("TextBox", "InputSink", DocumentedDefault::Item("InputSink", "None")),
@@ -1468,7 +1466,6 @@ impl Reflection {
                 continue;
             };
             let raw = match value {
-                DocumentedDefault::Int(number) => RawDefault::Dom(Variant::Int32(number)),
                 DocumentedDefault::Item(enum_name, item_name) => match self.enum_item(enum_name, item_name) {
                     Some(item) => RawDefault::EnumItem(item),
                     None => continue,

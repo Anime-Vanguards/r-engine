@@ -818,7 +818,7 @@ impl<'a> Pass<'a> {
         let n = self.l.ids.n;
         let constraint = self.first_part_of(id, self.l.ids.c.UITextSizeConstraint).map(|part| SizeConstraint {
             min_text_size: self.num(part, n.MinTextSize).unwrap_or(1.0),
-            max_text_size: self.num(part, n.MaxTextSize).unwrap_or(1000.0),
+            max_text_size: self.num(part, n.MaxTextSize).unwrap_or(100.0),
         });
         let mut object = text_object(self.state, &self.l.ids, self.reflection, self.l.styled.get(), id, constraint);
         // (only TextScaled text has a billboard rule of its own: the root is looked up for it alone)

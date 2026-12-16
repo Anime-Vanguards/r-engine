@@ -2400,8 +2400,7 @@ fn number_and_boolean_properties_take_any_value_as_in_roblox() {
 /// Number and Vector2 properties keep the ranges a client keeps (measured, a 0.747 playing client and its server:
 /// tools/parity/probes/style_clamps.luau, twice on each side): ImageTransparency within 0 to 1 (infinity 1, not-a-number staying),
 /// AnchorPoint's axes too, LineHeight 0 to 3, MaxVisibleGraphemes -1 at least (an int's least value too), ScrollBarThickness 0 at
-/// least, and a non-positive AspectRatio refused with its error, the value kept. The text size constraint's sizes are 1 at least,
-/// as documented (UITextSizeConstraint.MaxTextSize "defaults to 1000 pixels", so 100 is not its largest).
+/// least, the text size constraint's sizes 1 to 100, and a non-positive AspectRatio refused with its error, the value kept.
 #[test]
 fn number_and_vector2_properties_keep_the_ranges_a_client_keeps() {
     assert_script(
@@ -2435,7 +2434,7 @@ fn number_and_vector2_properties_keep_the_ranges_a_client_keeps() {
         local Size = Instance.new("UITextSizeConstraint")
         Size.MaxTextSize = 200
         Size.MinTextSize = -3
-        assert(Size.MaxTextSize == 200 and Size.MinTextSize == 1)
+        assert(Size.MaxTextSize == 100 and Size.MinTextSize == 1)
         local Ratio = Instance.new("UIAspectRatioConstraint")
         local Ok, Error = pcall(function() Ratio.AspectRatio = 0 end)
         assert(not Ok and Error == "UIAspectRatioConstraint.AspectRatio set to a non-positive value. Value must be a positive.", Error)
@@ -2444,16 +2443,12 @@ fn number_and_vector2_properties_keep_the_ranges_a_client_keeps() {
     );
 }
 
-/// Defaults Roblox's documentation gives where the dump records others: UITextSizeConstraint.MaxTextSize "defaults to 1000
-/// pixels" (MinTextSize "defaults to 1 pixel"), and GuiObject.InputSink "defaults to InputSink.None, except on GuiButton objects
-/// (ImageButton and TextButton), where it defaults to InputSink.Activate"
+/// Defaults Roblox's documentation gives where the dump records others: GuiObject.InputSink "defaults to InputSink.None, except
+/// on GuiButton objects (ImageButton and TextButton), where it defaults to InputSink.Activate"
 #[test]
 fn documented_defaults_beat_the_dumps() {
     assert_script(
         r#"
-        local Size = Instance.new("UITextSizeConstraint")
-        assert(Size.MaxTextSize == 1000, Size.MaxTextSize)
-        assert(Size.MinTextSize == 1, Size.MinTextSize)
         assert(Instance.new("TextBox").InputSink == Enum.InputSink.None, tostring(Instance.new("TextBox").InputSink))
         assert(Instance.new("Frame").InputSink == Enum.InputSink.None)
         assert(Instance.new("TextLabel").InputSink == Enum.InputSink.None)

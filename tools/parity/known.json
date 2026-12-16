@@ -1430,31 +1430,5 @@
 			"line": "while-local",
 			"why": "r-engine runs upstream Luau's flag defaults, and `while local` is behind one that is off"
 		}
-	],
-	"style_clamps": [
-		{
-			"line": "UITextSizeConstraint.MaxTextSize 200 ",
-			"why": "Roblox's documentation (UITextSizeConstraint.MaxTextSize, creator-docs 922ac3d7): \"It defaults to 1000 pixels\", so sizes above 100 are kept and the default is 1000; this older capture's client kept 100 at most. r-engine follows the docs until a Studio recording (studio-captures WANTED.md, PARITY-2 LAYOUT T1) says otherwise"
-		},
-		{
-			"line": "UITextSizeConstraint.MinTextSize 200 ",
-			"why": "Roblox's documentation (UITextSizeConstraint.MaxTextSize, creator-docs 922ac3d7): \"It defaults to 1000 pixels\", so sizes above 100 are kept and the default is 1000; this older capture's client kept 100 at most. r-engine follows the docs until a Studio recording (studio-captures WANTED.md, PARITY-2 LAYOUT T1) says otherwise"
-		}
-	],
-	"style_properties": [
-		{
-			"line": "UITextSizeConstraint styled=",
-			"why": "Roblox's documentation (UITextSizeConstraint.MaxTextSize, creator-docs 922ac3d7): \"It defaults to 1000 pixels\", so sizes above 100 are kept and the default is 1000; this older capture's client kept 100 at most. r-engine follows the docs until a Studio recording (studio-captures WANTED.md, PARITY-2 LAYOUT T1) says otherwise"
-		},
-		{
-			"line": "UITextSizeConstraint not=",
-			"why": "Roblox's documentation (UITextSizeConstraint.MaxTextSize, creator-docs 922ac3d7): \"It defaults to 1000 pixels\", so sizes above 100 are kept and the default is 1000; this older capture's client kept 100 at most. r-engine follows the docs until a Studio recording (studio-captures WANTED.md, PARITY-2 LAYOUT T1) says otherwise"
-		}
-	],
-	"style_unstyled": [
-		{
-			"line": "second value not styled UITextSizeConstraint ",
-			"why": "Roblox's documentation (UITextSizeConstraint.MaxTextSize, creator-docs 922ac3d7): \"It defaults to 1000 pixels\", so sizes above 100 are kept and the default is 1000; this older capture's client kept 100 at most. r-engine follows the docs until a Studio recording (studio-captures WANTED.md, PARITY-2 LAYOUT T1) says otherwise"
-		}
 	]
 }
