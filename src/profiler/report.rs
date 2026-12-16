@@ -4691,19 +4691,11 @@ fn fidelity_json<'a>(input: &Input<'a>, total: f64, kinds: &[f64; vm::SPLITS], l
     }
 
     let device = input.device;
-    let phone = device == "phone";
-    let (device_lo, device_hi) = if phone { crate::cost::PHONE_SCRIPTS_BAND } else { (1.0, 1.0) };
-    // (against a phone: the figures are the desktop prices times PHONE_SCRIPTS where a phone's factor lies within the band)
-    let (ratio_lo, ratio_hi) = if phone { (crate::cost::PHONE_SCRIPTS / device_hi, crate::cost::PHONE_SCRIPTS / device_lo) } else { (1.0, 1.0) };
-    let (lo, hi) = (clock_lo * ratio_lo, clock_hi * ratio_hi);
-    let device_note = if phone {
-        format!(
-            "; a phone's figures are the desktop prices times {:.2}, a factor measured at {:.2}-{:.2} over phones and scenes, so against a phone they read {:.2}-{:.2}x again, which the band includes",
-            crate::cost::PHONE_SCRIPTS, device_lo, device_hi, ratio_lo, ratio_hi
-        )
-    } else {
-        String::new()
-    };
+    // (every device is priced as a desktop: cost.rs device_scale)
+    let (device_lo, device_hi) = (1.0, 1.0);
+    let (ratio_lo, ratio_hi) = (1.0, 1.0);
+    let (lo, hi) = (clock_lo, clock_hi);
+    let device_note = if device == "phone" { "; a phone run is priced as a desktop client".to_string() } else { String::new() };
 
     let mut parts: Vec<String> = Vec::new();
     for component in &components {
@@ -4720,11 +4712,7 @@ fn fidelity_json<'a>(input: &Input<'a>, total: f64, kinds: &[f64; vm::SPLITS], l
         "fidelity: the work clock reads about {lo:.2}-{hi:.2}x a client's time on {what}: each component's error on rows no fit saw (r-engine / client from the 10th to the 90th percentile, the Studio-era prices' over the range of their rows), weighted by that code's work: {}{device_note}. Size a cut in a client",
         parts.join(", ")
     );
-    let prices = if phone {
-        format!("phone prices: {} times {:.2}", crate::cost::REFERENCE_CLIENT, crate::cost::PHONE_SCRIPTS)
-    } else {
-        format!("desktop prices: {}", crate::cost::REFERENCE_CLIENT)
-    };
+    let prices = format!("desktop prices: {}", crate::cost::REFERENCE_CLIENT);
 
     let mut component_map = SortedMap::new();
     for component in &components {
@@ -6320,7 +6308,8 @@ mod frame_tests {
 
     #[test]
     fn frame_evidence_and_issue_peaks_use_the_devices_units() {
-        let scale = crate::cost::PHONE_SCRIPTS;
+        // (a device scale other than 1, as a timing check's clock factor gives the clock)
+        let scale = 2.5;
         let desktop_scale = SCALE.with(|value| value.replace(scale));
         // Frame 1 is two parts of 2 ms, frame 2 one part of 2 ms. A cache site saved 0.8 ms in frame 1's first part.
         let mut rows = vec![row(1, 1, 2.0), row(1, 2, 2.0), row(2, 1, 2.0)];
@@ -6328,7 +6317,7 @@ mod frame_tests {
         let scope = [1, 2];
         let fps = 60.0;
 
-        // Frame 1 is heavy at phone prices (4 ms desktop is over half of 16.7 ms once scaled); frame 2 is below half its budget.
+        // Frame 1 is heavy at that scale (4 ms desktop is over half of 16.7 ms once scaled); frame 2 is below half its budget.
         let (stats, nodes, sites) = frame_evidence(&rows, &scope, fps);
         let function_us = 6_000.0 * scale;
         let largest_frame_us = 4_000.0 * scale;

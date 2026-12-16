@@ -36,7 +36,7 @@ pub const SCHEMA: &str = include_str!("../data/client-profile.schema.json");
 /// JSON may hold `;`: [`split_spec`]). The command line's `--client-profile` layers go over it.
 pub const ENV: &str = "R_ENGINE_CLIENT_PROFILE";
 
-/// What a client is played on: its inputs' defaults ([`Device`]), and for a phone the work clock's phone prices
+/// What a client is played on: its inputs' defaults ([`Device`]); every kind uses the work clock's desktop prices
 /// (cost.rs `device_scale`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum DeviceKind {

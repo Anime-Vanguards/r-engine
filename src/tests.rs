@@ -14600,10 +14600,10 @@ fn a_cast_pays_for_the_parts_up_to_its_hit() {
     }
 }
 
-/// `--device phone` (Options::device) emulates a touch device and scales the script work the clock charges by a sim-to-phone
-/// calibration of script time (cost.rs PHONE_SCRIPTS, 2.77): a conversion of the desktop prices, not a measurement on a phone.
+/// `--device phone` (Options::device) emulates a touch device and prices its script work as a desktop client's (cost.rs
+/// device_scale): r-engine has no measurement of a phone's.
 #[test]
-fn a_phone_run_pays_the_calibrated_factor_on_its_script_work() {
+fn a_phone_run_prices_its_script_work_as_a_desktop() {
     let per = |device: &str| -> (f64, String) {
         let (lua, engine) = start_with(Options { profile: crate::client_profile::ClientProfile::parse(&format!(r#"{{"device":{{"kind":"{device}"}}}}"#)).unwrap(), ..Options::default() });
         engine_lua::modules::interpret_all(&lua, &engine);
@@ -14622,7 +14622,7 @@ fn a_phone_run_pays_the_calibrated_factor_on_its_script_work() {
     };
     let (desktop, desktop_touch) = per("desktop");
     let (phone, phone_touch) = per("phone");
-    assert!((phone / desktop - crate::cost::PHONE_SCRIPTS).abs() < 0.02, "a phone {phone} ns a Folder, a desktop {desktop}");
+    assert!((phone / desktop - 1.0).abs() < 0.02, "a phone {phone} ns a Folder, a desktop {desktop}");
     assert_eq!((desktop_touch.as_str(), phone_touch.as_str()), ("false", "true"));
 }
 

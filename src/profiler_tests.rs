@@ -2362,8 +2362,7 @@ fn handlers_are_booked_to_the_site_that_connected_them() {
     assert!(section(&summary, "handlers by the site that connected them").contains("(handlers:4)"), "{summary}");
 }
 
-/// A phone's profile reads in the units its clock ran on (the desktop prices times cost::PHONE_SCRIPTS), names its device and
-/// gives the factor's band (the audit: 0.78 ms on a phone against 1.42 on a desktop, no device named)
+/// A phone's profile names its device and reads in the desktop prices its clock ran on (cost.rs device_scale)
 #[test]
 fn a_phone_profile_reads_in_its_clocks_units() {
     let source = luau(r#"
@@ -2382,17 +2381,13 @@ fn a_phone_profile_reads_in_its_clocks_units() {
         || stepped_profile("phone", source, 6, Options { profile: crate::client_profile::ClientProfile::parse(r#"{"device":{"kind":"phone"}}"#).unwrap(), ..Options::default() }, false),
     );
     let work = |json: &serde_json::Value| json["work"]["total_ms"].as_f64().unwrap();
-    assert!((work(&phone) / work(&desktop) - crate::cost::PHONE_SCRIPTS).abs() < 1e-6, "{} against {}", work(&phone), work(&desktop));
-    assert_eq!(phone["work"]["units"], serde_json::json!({"device": "phone", "scale": crate::cost::PHONE_SCRIPTS}));
-    assert_eq!(phone["fidelity"]["device"]["band"], serde_json::json!([crate::cost::PHONE_SCRIPTS_BAND.0, crate::cost::PHONE_SCRIPTS_BAND.1]));
-    // (the band folds the factor's spread in: against a phone the figures read PHONE_SCRIPTS over its band's ends again)
-    let (band, clock) = (&phone["fidelity"]["band"], &phone["fidelity"]["clock_band"]);
-    let low = clock[0].as_f64().unwrap() * crate::cost::PHONE_SCRIPTS / crate::cost::PHONE_SCRIPTS_BAND.1;
-    let high = clock[1].as_f64().unwrap() * crate::cost::PHONE_SCRIPTS / crate::cost::PHONE_SCRIPTS_BAND.0;
-    assert!((band[0].as_f64().unwrap() - low).abs() < 2e-3 && (band[1].as_f64().unwrap() - high).abs() < 2e-3, "{}", phone["fidelity"]);
+    assert!((work(&phone) / work(&desktop) - 1.0).abs() < 1e-6, "{} against {}", work(&phone), work(&desktop));
+    assert_eq!(phone["work"]["units"], serde_json::json!({"device": "phone", "scale": 1.0}));
+    assert_eq!(phone["fidelity"]["device"]["band"], serde_json::json!([1.0, 1.0]));
+    assert_eq!(phone["fidelity"]["band"], phone["fidelity"]["clock_band"]);
     assert_eq!(desktop["fidelity"]["band"], desktop["fidelity"]["clock_band"]);
     assert_eq!(phone["fidelity"]["weighted"], "the game's code in phase steady");
-    assert!(phone_summary.contains("at phone prices") && desktop_summary.contains("at desktop prices"), "{phone_summary}");
+    assert!(phone_summary.contains("at desktop prices") && desktop_summary.contains("at desktop prices"), "{phone_summary}");
 }
 
 #[test]
@@ -2415,18 +2410,18 @@ fn cache_and_builtin_prices_use_the_same_device_units_as_the_clock() {
         || stepped_profile_kinds("device-sites", source, 4, Options::default(), false, kinds),
         || stepped_profile_kinds("device-sites", source, 4, Options { profile: crate::client_profile::ClientProfile::parse(r#"{"device":{"kind":"phone"}}"#).unwrap(), ..Options::default() }, false, kinds),
     );
-    assert_eq!(phone["luau_caches"]["prices"]["scale"], crate::cost::PHONE_SCRIPTS);
+    assert_eq!(phone["luau_caches"]["prices"]["scale"], 1.0);
     for field in ["charged_work_us", "extra_work_us"] {
         let sum = |json: &serde_json::Value| json["luau_caches"]["sites"].as_array().unwrap().iter().map(|site| site[field].as_f64().unwrap()).sum::<f64>();
         let (desktop, phone) = (sum(&desktop), sum(&phone));
         assert!(desktop > 0.0);
-        assert!((phone - desktop * crate::cost::PHONE_SCRIPTS).abs() < 1e-3, "{field}: desktop {desktop}, phone {phone}");
+        assert!((phone - desktop).abs() < 1e-3, "{field}: desktop {desktop}, phone {phone}");
     }
     let sub = |json: &serde_json::Value| json["builtins"].as_array().unwrap().iter().find(|row| row["name"] == "string.sub").unwrap().clone();
     for field in ["decline_charged_us", "fast_equivalent_us"] {
         let (desktop, phone) = (sub(&desktop)[field].as_f64().unwrap(), sub(&phone)[field].as_f64().unwrap());
         assert!(desktop > 0.0);
-        assert!((phone - desktop * crate::cost::PHONE_SCRIPTS).abs() < 1e-3, "{field}: desktop {desktop}, phone {phone}");
+        assert!((phone - desktop).abs() < 1e-3, "{field}: desktop {desktop}, phone {phone}");
     }
 }
 

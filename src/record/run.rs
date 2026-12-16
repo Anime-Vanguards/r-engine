@@ -2878,11 +2878,11 @@ mod warm_tests {
 }
 
 // The work clock owns the measured fidelity band; the probes follow its current calibration.
-use crate::cost::{FIDELITY_BAND, PHONE_SCRIPTS_BAND};
+use crate::cost::FIDELITY_BAND;
 
 /// The in-frame clock factors a timing check probes, each against the modelled work (the run's own device scale already on
-/// it), with what client each stands for: the fastest and the slowest client of the run's device the fidelity band allows,
-/// and for a desktop run the slowest phone as well (a game played on phones runs its scripts 2-4x slower there).
+/// it), with what client each stands for: the fastest and the slowest desktop client the fidelity band allows (a phone run is
+/// priced as a desktop: cost.rs device_scale).
 /// `R_ENGINE_TIMING_PROBES=a,b` names factors instead.
 pub(crate) fn timing_probes(device: &str) -> Vec<(f64, String)> {
     if let Some(given) = crate::env_track::var(crate::env_track::Key::R_ENGINE_TIMING_PROBES) {
@@ -2893,11 +2893,7 @@ pub(crate) fn timing_probes(device: &str) -> Vec<(f64, String)> {
     }
     let (low, high) = FIDELITY_BAND;
     let scale = crate::cost::device_scale(device);
-    if device == "phone" {
-        // (a phone run's clock already carries PHONE_SCRIPTS: the phones' spread around it, and the band's)
-        return vec![(PHONE_SCRIPTS_BAND.0 / (scale * high), "the fastest phone".into()), (PHONE_SCRIPTS_BAND.1 / (scale * low), "the slowest phone".into())];
-    }
-    vec![(1.0 / high, "the fastest desktop client".into()), (1.0 / low, "the slowest desktop client".into()), (PHONE_SCRIPTS_BAND.1 / low, "the slowest phone".into())]
+    vec![(1.0 / (scale * high), "the fastest desktop client".into()), (1.0 / (scale * low), "the slowest desktop client".into())]
 }
 
 /// Why a recording with a host has no timing check (record_done)
@@ -2953,7 +2949,7 @@ fn check_timing(args: &RecordArgs, host: &Host, mut done: Done) -> Done {
         "probes": probes,
         "range": {
             "factors": [lowest, highest],
-            "band": [FIDELITY_BAND.0, FIDELITY_BAND.1], "phone": [PHONE_SCRIPTS_BAND.0, PHONE_SCRIPTS_BAND.1], "device": device,
+            "band": [FIDELITY_BAND.0, FIDELITY_BAND.1], "device": device,
             "basis": probe_range_basis(),
         },
         "moved": format!("the in-frame clock ran on {} the modelled work, never frozen", factors.iter().map(|factor| format!("{}x", trim_factor(*factor))).collect::<Vec<_>>().join(", ")),
@@ -2996,14 +2992,13 @@ fn difference_rank(at: f64, list: &str, fps: f64) -> (i64, u8) {
 }
 
 /// What the probed range rests on, in words: the work clock's fidelity band, as r-engine's figures against a client's and as a
-/// client's script time against r-engine's modelled work (the band's inverse), and a phone's script time against a desktop client's
+/// client's script time against r-engine's modelled work (the band's inverse)
 fn probe_range_basis() -> String {
     let (r_engine_over_client_low, r_engine_over_client_high) = FIDELITY_BAND;
     let client_over_r_engine_low = trim_factor(1.0 / r_engine_over_client_high);
     let client_over_r_engine_high = trim_factor(1.0 / r_engine_over_client_low);
-    let (phone_low, phone_high) = PHONE_SCRIPTS_BAND;
     format!(
-        "the work clock's fidelity band (r-engine/client {r_engine_over_client_low}-{r_engine_over_client_high}x; client/model {client_over_r_engine_low}-{client_over_r_engine_high}x) and phone/desktop script time ({phone_low}-{phone_high}x)"
+        "the work clock's fidelity band (r-engine/client {r_engine_over_client_low}-{r_engine_over_client_high}x; client/model {client_over_r_engine_low}-{client_over_r_engine_high}x)"
     )
 }
 

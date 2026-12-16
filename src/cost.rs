@@ -3748,19 +3748,10 @@ pub const BENCH_BANDS: &[BenchBand] = &[
 /// percentile; median |err| 16.5 %, median |ln(r-engine/client)| 15.8 %, p90/p10 2.14x, including all 7 held-out large buffer rows now priced
 /// across cache tiers; previously 0.53-1.36x and 17.6 % with large buffers unpriced, or 0.60-1.38x on the 175 non-buffer rows).
 pub const FIDELITY_BAND: (f64, f64) = (0.63, 1.35);
-/// The phone factor's measured spread ([`PHONE_SCRIPTS`]): 2.13-4.16 over the phones and scenes compared
-pub const PHONE_SCRIPTS_BAND: (f64, f64) = (2.13, 4.16);
-
-/// What a device's client takes for a script's work, against the desktop prices above (`--device phone`): a conversion, not a measurement.
-/// Every price in this file is a desktop client's (the parity bench's client, a Studio 0.744 engine on a desktop CPU); a phone's is that
-/// times a sim-to-phone calibration of script time (phones' captured script milliseconds against the same scenes' desktop client: 2.77,
-/// ranging 2.13-4.16 over the phones and scenes compared; weighted to live frames, 1.94). Its GUI figure (4.09) is the engine's layout
-/// and drawing, which runs outside a script's os.clock and which the work clock does not charge.
-pub const PHONE_SCRIPTS: f64 = 2.77;
-
-/// The factor the work clock scales script work by for `device` (Options::device): [`PHONE_SCRIPTS`] for a phone, else 1.
-pub fn device_scale(device: &str) -> f64 {
-    if device == "phone" { PHONE_SCRIPTS } else { 1.0 }
+/// The factor the work clock scales script work by for `device` (Options::device): 1 for every device. Every price in this file is a
+/// desktop client's; r-engine has no measurement of a phone's, so a phone run (`--device phone`) is priced as a desktop.
+pub fn device_scale(_device: &str) -> f64 {
+    1.0
 }
 
 /// An EditableMesh's own work, per vertex of the mesh, none of it yielding: RemoveUnused

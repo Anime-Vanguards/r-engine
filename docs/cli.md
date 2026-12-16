@@ -227,7 +227,7 @@ r-engine run --harness Walk.luau --run-context loopback --client-profile '{"play
 |---|---|
 | `default` | Nothing: the engine's own answers. |
 | `desktop-us` | A desktop, `en-us` locales and the player's `LocaleId`, country `US`. |
-| `phone` | A phone (touch input, the phone's work-clock prices) with an 844 x 390 screen. |
+| `phone` | A phone (touch input; its work clock uses the desktop prices) with an 844 x 390 screen. |
 | `console` | A gamepad console: gamepad input only, `IsTenFootInterface()` true, a 1920 x 1080 screen. |
 | `locale-de` | `de-de` locales and the player's `LocaleId`, country `DE`. |
 | `china-policy` | `zh-cn` locales, country `CN`, a policy with `IsSubjectToChinaPolicies`, paid random items restricted and no external links. |
@@ -468,8 +468,7 @@ An `AudioPlayer` whose output reaches an `AudioDeviceOutput` along Connected wir
 ### Sub-frame timing sensitivity (`--timing-check`)
 
 Pass `--timing-check` (or `R_ENGINE_TIMING_CHECK=1`) to test whether your script's visual or audio output depends on intra-frame `os.clock()` speed. `r-engine` re-records across scaled in-frame work clocks covering real client variance:
-- Desktop calibration spans `0.63–1.35x` client time → probes `0.74x` (fast desktop), `1.59x` (slow desktop), and `6.6x` (slow phone, since phones run `2.13–4.16x` slower than desktop).
-- `--device phone` (already `2.77x`) probes `0.56x` and `2.50x`.
+- Desktop calibration spans `0.63–1.35x` client time → probes `0.74x` (fast desktop) and `1.59x` (slow desktop). A `--device phone` run is priced as a desktop and takes the same probes.
 - Override probe factors with `R_ENGINE_TIMING_PROBES=a,b`.
 
 Each probe diffs `playback.json`, `camera.json`, `events.json`, and per-frame `frame_work_ms`. The result goes to `timing.json` and `summary.timing` (`hinges`, earliest divergence, tested `range`), and `r-engine` cleans up the temporary probe files. A recording with a host (`R_ENGINE_HOST_CALL`, [Context.HostCall](#talking-to-the-program-that-started-the-run-contexthostcall)) skips the check: a probe would record it again and talk to the host each time; `summary.timing.skipped` and the status line say so.
