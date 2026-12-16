@@ -16184,7 +16184,7 @@ fn input_actions_keep_their_state_and_fire() {
             action.Type = kind
             table.insert(defaults, tostring(action:GetState()))
         end
-        assert(table.concat(defaults, ";") == "false;0;0, 0;0, 0, 0;-1, -1", table.concat(defaults, ";"))
+        assert(table.concat(defaults, ";") == "false;0;0, 0;0, 0, 0;-1, -1;false", table.concat(defaults, ";"))
         local context, a = make(nil, RS)
         watch("a", a)
         a:Fire(true)
@@ -16236,6 +16236,22 @@ fn input_actions_keep_their_state_and_fire() {
         InputBinding:Fire() can only be called when Type is Scriptable|\
         The current thread cannot call 'GetInputActions' (lacking capability RobloxScript)";
     assert!(output.iter().any(|line| line == &format!("print: errors {errors}")), "{output:?}");
+}
+
+/// Studio 0.751 has Enum.InputActionType.CFrame, listed after ViewportPosition, and an action of that type reads false until
+/// set (recording parity/input_actions, 2026-12-16).
+#[test]
+fn input_action_type_cframe_reads_false() {
+    let (lua, engine) = start();
+    let output = run(&lua, &engine, r#"
+        local Names = {}
+        for _, Item in Enum.InputActionType:GetEnumItems() do table.insert(Names, Item.Name) end
+        local Action = Instance.new("InputAction")
+        Action.Type = Enum.InputActionType.CFrame
+        print("types", table.concat(Names, ","), typeof(Action:GetState()), tostring(Action:GetState()))
+    "#);
+    let line = "print: types Bool,Direction1D,Direction2D,Direction3D,ViewportPosition,CFrame boolean false";
+    assert!(output.iter().any(|l| l == line), "{output:?}");
 }
 
 /// A host's device input reaches bound actions through services::input_actions::deliver as a 0.747 client delivers keys

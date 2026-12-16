@@ -90,6 +90,9 @@ enum Kind {
     Direction2D,
     Direction3D,
     ViewportPosition,
+    /// Studio 0.751's item after ViewportPosition: its state reads false until set (recording parity/input_actions,
+    /// 2026-12-16); what Fire and bindings do with it is not recorded yet, so Fire refuses every value and no binding drives it
+    CFrame,
 }
 
 impl Kind {
@@ -100,6 +103,7 @@ impl Kind {
             Kind::Direction2D => "Direction2D",
             Kind::Direction3D => "Direction3D",
             Kind::ViewportPosition => "ViewportPosition",
+            Kind::CFrame => "CFrame",
         }
     }
 
@@ -110,6 +114,7 @@ impl Kind {
             Kind::Direction2D => ActionState::Vector2([0.0; 2]),
             Kind::Direction3D => ActionState::Vector3([0.0; 3]),
             Kind::ViewportPosition => ActionState::Vector2([-1.0; 2]),
+            Kind::CFrame => ActionState::Bool(false),
         }
     }
 
@@ -120,6 +125,7 @@ impl Kind {
             Kind::Direction1D => "number",
             Kind::Direction2D | Kind::ViewportPosition => "Vector2",
             Kind::Direction3D => "Vector3",
+            Kind::CFrame => "CFrame",
         }
     }
 
@@ -162,7 +168,7 @@ struct Names {
     pressed: NameId,
     released: NameId,
     state_changed: NameId,
-    kinds: [(EnumItemId, Kind); 5],
+    kinds: [(EnumItemId, Kind); 6],
     scriptable: EnumItemId,
     no_key: EnumItemId,
     mouse_wheel: Option<EnumItemId>,
@@ -232,6 +238,7 @@ fn names(engine: &Engine) -> Option<Rc<Names>> {
                     kind("Direction2D", Kind::Direction2D)?,
                     kind("Direction3D", Kind::Direction3D)?,
                     kind("ViewportPosition", Kind::ViewportPosition)?,
+                    kind("CFrame", Kind::CFrame)?,
                 ],
                 scriptable: r.enum_item("InputBindingType", "Scriptable")?,
                 no_key: r.enum_item("KeyCode", "None")?,
@@ -670,6 +677,7 @@ fn composite(state: &State, names: &Names, binding: InstanceId, kind: Kind, held
             Some(ActionState::Vector3([v.x * s[0] * scale, v.y * s[1] * scale, v.z * s[2] * scale]))
         }
         Kind::Bool | Kind::ViewportPosition => None,
+        Kind::CFrame => None,
     }
 }
 
@@ -769,7 +777,7 @@ fn press(state: &mut State, input: &InputActions, names: &Names, pressed: EnumIt
                     }
                     None => {
                         let is_direction = names.directions.iter().any(|&d| key(state, binding, d) == Some(pressed));
-                        if !is_direction || matches!(kind, Kind::Bool | Kind::ViewportPosition) {
+                        if !is_direction || matches!(kind, Kind::Bool | Kind::ViewportPosition | Kind::CFrame) {
                             false
                         } else {
                             let held = {

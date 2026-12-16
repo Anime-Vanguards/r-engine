@@ -3129,6 +3129,7 @@ print("OK")
             "ImageCombineType.Darken", "ImageCombineType.Difference", "ImageCombineType.HardLight", "ImageCombineType.Lighten",
             "ImageCombineType.Overlay", "ImageCombineType.Screen", "ImageCombineType.SoftLight", "PartType.Capsule",
             "PioneerSource.RobloxPioneerTest",
+            "InputActionType.CFrame",
         ];
         let reflection = crate::reflection::Reflection::shared().unwrap();
         let mut names = Vec::new();

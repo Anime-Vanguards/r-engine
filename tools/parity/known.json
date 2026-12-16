@@ -1535,16 +1535,6 @@
 			"why": "a cost comparison: whether a write in the DataModel takes longer than out of it is measured in real time, so it follows the machine and Studio's own work, not a rule (LEDGER-r-engine C7, the work clock)"
 		}
 	],
-	"input_actions": [
-		{
-			"line": "default CFrame boolean:false",
-			"why": "a Studio 0.751 play test (Deferred signals, recording parity input_actions): Studio 0.751 has Enum.InputActionType.CFrame, which r-engine does not have yet; open as INPUT-ACTION-CFRAME (C4)"
-		},
-		{
-			"line": "probe-error @149: attempt to iterate over a nil value",
-			"why": "a Studio 0.751 play test (Deferred signals, recording parity input_actions): the probe has no cases for Studio 0.751's new InputActionType.CFrame and stops there; the probe gets a guard and a new recording (C4)"
-		}
-	],
 	"signal_cut": [
 		{
 			"line": "a waiting thread, fired at step 80: fired suspended,handler again,later suspended [Maximum re-entrancy depth (80) exceeded | Maximum re-entrancy depth (80) exceeded calling task.defer | Stack Begin | Script 'Players.Player.PlayerScripts.HarnessProbes.P052', Line 328 - function Next | Stack End | Maximum event re-entrancy depth exceeded for BindableEvent.Event when calling anonymous function]",
