@@ -1,6 +1,25 @@
 //! Instance query selectors (port of `runtime/engine/query.luau`): Instance:QueryDescendants (Studio has
 //! no QueryFirstDescendant: it is not a member) with class (IsA), #Name, .Tag, [Prop = v], [$Attribute = v], the
 //! combinators " ", ">>", ">", selector lists and :not(...) / :has(...).
+//!
+//! A Rust host runs the same selectors through [`Query`], without Luau: [`Query::parse`] reads one as QueryDescendants
+//! does (its error is the text QueryDescendants raises), [`Query::descendants`] answers what `root:QueryDescendants(text)`
+//! answers (the same instances in the same order, duplicates of a selector list kept), and [`Query::matches`] says
+//! whether one instance is among them.
+//!
+//! ```no_run
+//! use r_engine::{Emulator, Engine, Options, mount::ProjectSpec, services::query::Query};
+//! let engine = Engine::new(Options { mode: "play".into(), ..Options::default() })?;
+//! let emulator = Emulator::start(engine, &ProjectSpec::default())?;
+//! emulator.run("Make", "local Model = Instance.new('Model') Instance.new('Part', Model) Model.Parent = workspace")?;
+//! let workspace = emulator.engine.world().workspace;
+//! let query = Query::parse("Model > Part").map_err(|error| error.to_string())?;
+//! let found = query.descendants(&emulator.lua, &emulator.engine, workspace).map_err(|error| error.to_string())?;
+//! assert_eq!(found.len(), 1);
+//! assert!(query.matches(&emulator.lua, &emulator.engine, workspace, found[0]).map_err(|error| error.to_string())?);
+//! assert_eq!(Query::parse("Part)").unwrap_err().message(), "Unexpected trailing character: ')'");
+//! # Ok::<(), String>(())
+//! ```
 
 use std::rc::Rc;
 
@@ -228,6 +247,92 @@ fn parse_list(text: &[u8]) -> Result<Vec<Selector>, String> {
     }
 }
 
+/// A parsed instance query: the selectors `Instance:QueryDescendants` takes, run from Rust on the same code (module docs).
+/// Parse once and reuse it: a `Query` holds no engine state.
+#[derive(Debug)]
+pub struct Query {
+    selectors: Vec<Selector>,
+    /// (whether a selector tests descendants (`:has(...)`): matching one instance then needs its subtree made)
+    has: bool,
+}
+
+/// A query QueryDescendants refuses: the message is the text it raises (`pcall` gives it with no position), for a malformed
+/// query ("Expected at least one filter") or a comparison Studio does not support ("Property Size of type Vector3 is not
+/// supported for comparison").
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QueryError {
+    message: String,
+}
+
+impl QueryError {
+    /// The text QueryDescendants raises.
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+}
+
+impl std::fmt::Display for QueryError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for QueryError {}
+
+impl From<LuaError> for QueryError {
+    fn from(error: LuaError) -> Self {
+        QueryError { message: crate::scheduler::error_message(&error) }
+    }
+}
+
+impl Query {
+    /// Reads `text` as QueryDescendants reads its selector; an empty or blank query has no selectors and matches nothing.
+    pub fn parse(text: &str) -> Result<Query, QueryError> {
+        Query::parse_bytes(text.as_bytes())
+    }
+
+    fn parse_bytes(text: &[u8]) -> Result<Query, QueryError> {
+        let selectors = parse_list(text).map_err(|message| QueryError { message })?;
+        let has = has_filter(&selectors);
+        Ok(Query { selectors, has })
+    }
+
+    /// What `root:QueryDescendants(text)` answers: each selector of the list in turn, its matches in tree order, an instance
+    /// two selectors match listed twice. `lua` is the engine's Luau VM (`Emulator::lua`): property filters read through the
+    /// same getters scripts do. Unlike the Luau call, this charges nothing to the work clock.
+    pub fn descendants(&self, lua: &Lua, engine: &Rc<Engine>, root: InstanceId) -> Result<Vec<InstanceId>, QueryError> {
+        project::materialize_deep(engine, root);
+        Ok(query_descendants(&Matcher { lua, engine }, root, &self.selectors)?)
+    }
+
+    /// Whether `id` is one of the instances [`Query::descendants`] of `root` answers (a descendant of `root` that a
+    /// selector matches, its combinators counted within `root`). Pass the DataModel (`engine.world().game`) as `root` to
+    /// test an instance against the whole place.
+    pub fn matches(&self, lua: &Lua, engine: &Rc<Engine>, root: InstanceId, id: InstanceId) -> Result<bool, QueryError> {
+        if self.has {
+            project::materialize_deep(engine, id);
+        }
+        Ok(Matcher { lua, engine }.matches_list(id, &self.selectors, Some(root))?)
+    }
+}
+
+/// Whether a selector of `list`, or one in its :not() lists, has a :has() filter.
+fn has_filter(list: &[Selector]) -> bool {
+    list.iter().any(|selector| {
+        selector.steps.iter().any(|step| !step.compound.has.is_empty() || step.compound.not.iter().any(|inner| has_filter(inner)))
+    })
+}
+
+/// What `root:QueryDescendants` of `list` answers, `root`'s subtree made already: each selector of a list in turn, in tree
+/// order, an instance two of them match listed twice.
+fn query_descendants(matcher: &Matcher, root: InstanceId, list: &[Selector]) -> LuaResult<Vec<InstanceId>> {
+    let mut result = Vec::new();
+    for selector in list {
+        matcher.collect(root, std::slice::from_ref(selector), root, &mut result)?;
+    }
+    Ok(result)
+}
+
 struct Matcher<'a> {
     lua: &'a Lua,
     engine: &'a Rc<Engine>,
@@ -426,15 +531,11 @@ pub(super) fn matches(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, list: &[Se
 /// What `scope:QueryDescendants` of `list` answers, each instance once (in the order it first comes), raising as it raises.
 pub(super) fn collect_once(lua: &Lua, engine: &Rc<Engine>, scope: InstanceId, list: &[Selector]) -> Result<Vec<InstanceId>, Flow> {
     project::materialize_deep(engine, scope);
-    let matcher = Matcher { lua, engine };
-    let mut result = Vec::new();
-    for selector in list {
-        match matcher.collect(scope, std::slice::from_ref(selector), scope, &mut result) {
-            Ok(()) => {}
-            Err(LuaError::RuntimeError(message)) if message.starts_with("Property ") => return raise_plain(message),
-            Err(error) => return Err(error.into()),
-        }
-    }
+    let mut result = match query_descendants(&Matcher { lua, engine }, scope, list) {
+        Ok(result) => result,
+        Err(LuaError::RuntimeError(message)) if message.starts_with("Property ") => return raise_plain(message),
+        Err(error) => return Err(error.into()),
+    };
     let mut seen = rustc_hash::FxHashSet::default();
     result.retain(|id| seen.insert(*id));
     Ok(result)
@@ -468,35 +569,29 @@ pub(super) fn compared(list: &[Selector]) -> (bool, Vec<String>, Vec<String>) {
 pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     let reflection = engine.reflection.clone();
     let Some(base) = reflection.class_id("Instance") else { return };
-    let cache: Rc<RefCell<FxHashMap<Vec<u8>, Rc<Vec<Selector>>>>> = Rc::default();
+    let cache: Rc<RefCell<FxHashMap<Vec<u8>, Rc<Query>>>> = Rc::default();
     let query = {
         let cache = cache.clone();
         move |lua: &Lua, engine: &Rc<Engine>, id: InstanceId, text: &[u8]| -> Result<Vec<InstanceId>, Flow> {
             project::materialize_deep(engine, id);
             let cached = cache.borrow().get(text).cloned();
-            let list = match cached {
-                Some(list) => list,
+            let query = match cached {
+                Some(query) => query,
                 None => {
-                    let list = match parse_list(text) {
-                        Ok(list) => Rc::new(list),
-                        Err(message) => return raise_plain(message),
+                    let query = match Query::parse_bytes(text) {
+                        Ok(query) => Rc::new(query),
+                        Err(error) => return raise_plain(error.message),
                     };
-                    cache.borrow_mut().insert(text.to_vec(), list.clone());
-                    list
+                    cache.borrow_mut().insert(text.to_vec(), query.clone());
+                    query
                 }
             };
-            let matcher = Matcher { lua, engine };
-            // (each selector of a list answers in turn, in tree order, and an instance two of them match is listed twice)
-            let mut result = Vec::new();
-            for selector in list.iter() {
-                match matcher.collect(id, std::slice::from_ref(selector), id, &mut result) {
-                    Ok(()) => {}
-                    // (a comparison Studio does not support raises its own text, with no position)
-                    Err(LuaError::RuntimeError(message)) if message.starts_with("Property ") => return raise_plain(message),
-                    Err(error) => return Err(error.into()),
-                }
+            match query_descendants(&Matcher { lua, engine }, id, &query.selectors) {
+                Ok(result) => Ok(result),
+                // (a comparison Studio does not support raises its own text, with no position)
+                Err(LuaError::RuntimeError(message)) if message.starts_with("Property ") => raise_plain(message),
+                Err(error) => Err(error.into()),
             }
-            Ok(result)
         }
     };
     let query = Rc::new(query);

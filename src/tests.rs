@@ -8776,6 +8776,93 @@ fn signal_handlers_and_queries_run_in_studios_order() {
     assert!(output.contains(&"print: ok".to_string()), "{output:?}");
 }
 
+/// The Rust API (`services::query::Query`) answers as Instance:QueryDescendants does, on the tree and selectors of the test above
+/// (each row measured in Studio) and on property, attribute and enum filters: the same instances in the same order, a selector
+/// list's duplicates kept, the same error text, and `matches` true for exactly the instances `descendants` lists.
+#[test]
+fn the_rust_query_api_answers_as_query_descendants() {
+    use crate::services::query::Query;
+    let (lua, engine) = start();
+    run(
+        &lua,
+        &engine,
+        r##"
+        local Root = Instance.new("Folder")
+        Root.Name = "QueryRoot"
+        local function Make(Class, Name, Parent)
+            local Child = Instance.new(Class)
+            Child.Name = Name
+            Child.Parent = Parent
+            return Child
+        end
+        local M = Make("Model", "M", Root)
+        local F = Make("Folder", "F", M)
+        local X = Make("Part", "X", F)
+        Make("Part", "Y", M)
+        local N = Make("Model", "N", Root)
+        local Z = Make("Part", "Z", N)
+        game:GetService("CollectionService"):AddTag(F, "T")
+        game:GetService("CollectionService"):AddTag(M, "T")
+        X.Anchored = true
+        X:SetAttribute("Flag", 2)
+        Z:SetAttribute("Flag", true)
+        Z.Material = Enum.Material.Neon
+        Root.Parent = workspace
+        "##,
+    );
+    let root = engine.state.borrow().dom.find_child(engine.world().workspace, b"QueryRoot").expect("the query root");
+    let selectors = [
+        "Model > Part", "Model>Part", "Model  >  Part", "Model >> Part", "Model > Folder > Part", "Folder > Part", "#M >> #X", "#M > #X",
+        "Part Part", ".T Part", "Model .T", "Part #X", "#X Part", "#M #X", "Model :has(>Part)", "Part :not(#Y)", "Model Folder", ".T", "T",
+        "Model, Folder, Part", "Part, Model", "Part, Part", "Part, #X", "> Part", ">> Part", "Model > Part:not(#Y)", "Model:not(:has(> Part))",
+        "", " ", "*", "Part,", ",Part", "Part >", "#", "Part:bad", "Part)", "[Anchored]", "Part[Size = 1]",
+        "Part[Anchored = true]", "Part[Anchored = false]", "[Name = X]", "[$Flag]", "[$Flag = 2]", "[$Flag = true]", "Part[Material = Neon]",
+        "Part[Material = Enum.Material.Plastic]", "Model:has(Part[$Flag])", "Model:not(:has(.T))", "Folder:has(> Part[Anchored = true]), #Z",
+    ];
+    let mut source = String::from("local Root = workspace.QueryRoot\nfor Index, Selector in {");
+    for selector in selectors {
+        source += &format!("[==[{selector}]==], ");
+    }
+    source += r#"} do
+            local Ok, Found = pcall(function() return Root:QueryDescendants(Selector) end)
+            local Names = {}
+            if Ok then for _, Item in Found do table.insert(Names, Item.Name) end end
+            print("Q" .. Index .. " " .. (if Ok then table.concat(Names, ",") else "ERROR " .. tostring(Found)))
+        end"#;
+    let output = run(&lua, &engine, &source);
+    let name = |id: crate::InstanceId| engine.state.borrow().dom.at(id).name.to_string();
+    let everything = engine.state.borrow().dom.descendants(root);
+    for (index, selector) in selectors.iter().enumerate() {
+        let prefix = format!("print: Q{} ", index + 1);
+        let luau = output.iter().find_map(|line| line.strip_prefix(&prefix)).unwrap_or_else(|| panic!("no Luau answer for {selector:?}: {output:?}"));
+        let rust = match Query::parse(selector) {
+            Err(error) => format!("ERROR {error}"),
+            Ok(query) => match query.descendants(&lua, &engine, root) {
+                Err(error) => {
+                    // (matching the instance the comparison fails on fails the same way)
+                    let failed = everything.iter().find_map(|&id| query.matches(&lua, &engine, root, id).err());
+                    assert_eq!(failed.as_ref(), Some(&error), "{selector:?}: matches fails as descendants does");
+                    format!("ERROR {}", error.message())
+                }
+                Ok(found) => {
+                    for &id in &everything {
+                        assert_eq!(query.matches(&lua, &engine, root, id).expect("matches"), found.contains(&id), "{selector:?} matches {}", name(id));
+                    }
+                    assert!(!query.matches(&lua, &engine, root, root).expect("matches"), "{selector:?}: the root is not its own descendant");
+                    found.into_iter().map(name).collect::<Vec<_>>().join(",")
+                }
+            },
+        };
+        assert_eq!(rust, luau, "{selector:?}: the Rust API and QueryDescendants differ");
+    }
+    // (rows whose answers are worth reading on their own)
+    let names = |text: &str| Query::parse(text).unwrap().descendants(&lua, &engine, root).unwrap().into_iter().map(name).collect::<Vec<_>>().join(",");
+    assert_eq!(names("Part, Part"), "X,Y,Z,X,Y,Z");
+    assert_eq!(names("[$Flag]"), "X,Z");
+    assert_eq!(Query::parse("Part[Anchored = false").unwrap_err().message(), "Expected ']' to complete a property filter");
+    assert_eq!(Query::parse("*").unwrap_err().to_string(), "Expected at least one filter");
+}
+
 /// SharedTableRegistry:GetSharedTable makes the table of a new name and returns the same one after (measured
 /// in Studio 2026-10-23); r-engine returned nil, so a rig module's bridge host counts were nil and its
 /// PreAnimation handler failed 1,199 times in a lobby's boot.
