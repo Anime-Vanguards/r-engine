@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-02
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/style_api_edges/2026-12-16-173958-4c26ea
+# captured: 2026-12-16
 no derive | A 0 | GetDerives 0
 a derive in a Folder | A 0 | GetDerives 0
 a derive two Folders down | A 0 | GetDerives 0

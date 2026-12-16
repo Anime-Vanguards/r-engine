@@ -197,6 +197,74 @@
 		{
 			"line": "line-point 3",
 			"why": "a smoothed DrawLine of one point plots its pixel twice at half: the client's colour comes out a level lower (254), r-engine's 255"
+		},
+		{
+			"line": "rect-fraction 0 00000000 00000000 00000000 00000000 00000000 00000000",
+			"why": "WANTED E2 (HANDOVERS), recorded in a Studio play test: EditableImage draws take transparency and combineType as optional (the docs' defaults), so a call without them draws; r-engine still says \"Argument N missing or nil\" until the HANDOVERS fix lands"
+		},
+		{
+			"line": "rect-fraction 1 00000000 ff0000ff ff0000ff ff0000ff 00000000 00000000",
+			"why": "WANTED E2 (HANDOVERS), recorded in a Studio play test: EditableImage draws take transparency and combineType as optional (the docs' defaults), so a call without them draws; r-engine still says \"Argument N missing or nil\" until the HANDOVERS fix lands"
+		},
+		{
+			"line": "rect-fraction 2 00000000 ff0000ff ff0000ff ff0000ff 00000000 00000000",
+			"why": "WANTED E2 (HANDOVERS), recorded in a Studio play test: EditableImage draws take transparency and combineType as optional (the docs' defaults), so a call without them draws; r-engine still says \"Argument N missing or nil\" until the HANDOVERS fix lands"
+		},
+		{
+			"line": "rect-fraction 3 00000000 00000000 00000000 00000000 00000000 00000000",
+			"why": "WANTED E2 (HANDOVERS), recorded in a Studio play test: EditableImage draws take transparency and combineType as optional (the docs' defaults), so a call without them draws; r-engine still says \"Argument N missing or nil\" until the HANDOVERS fix lands"
+		},
+		{
+			"line": "rect-fraction 4 00000000 00000000 00000000 00000000 00000000 00000000",
+			"why": "WANTED E2 (HANDOVERS), recorded in a Studio play test: EditableImage draws take transparency and combineType as optional (the docs' defaults), so a call without them draws; r-engine still says \"Argument N missing or nil\" until the HANDOVERS fix lands"
+		},
+		{
+			"line": "rect-fraction 5 00000000 00000000 00000000 00000000 00000000 00000000",
+			"why": "WANTED E2 (HANDOVERS), recorded in a Studio play test: EditableImage draws take transparency and combineType as optional (the docs' defaults), so a call without them draws; r-engine still says \"Argument N missing or nil\" until the HANDOVERS fix lands"
+		},
+		{
+			"line": "rect-outside error EditableImage:DrawRectangle expects position.X and position.Y to be greater than or equal to 0",
+			"why": "WANTED E2 (HANDOVERS), recorded in a Studio play test: EditableImage draws take transparency and combineType as optional (the docs' defaults), so a call without them draws; r-engine still says \"Argument N missing or nil\" until the HANDOVERS fix lands"
+		},
+		{
+			"line": "image-fraction 0 00000000 ff0000ff 00ff00ff 00000000",
+			"why": "WANTED E2 (HANDOVERS), recorded in a Studio play test: EditableImage draws take transparency and combineType as optional (the docs' defaults), so a call without them draws; r-engine still says \"Argument N missing or nil\" until the HANDOVERS fix lands"
+		},
+		{
+			"line": "image-fraction 1 00000000 0000ffff ffffffff 00000000",
+			"why": "WANTED E2 (HANDOVERS), recorded in a Studio play test: EditableImage draws take transparency and combineType as optional (the docs' defaults), so a call without them draws; r-engine still says \"Argument N missing or nil\" until the HANDOVERS fix lands"
+		},
+		{
+			"line": "image-fraction 2 00000000 00000000 00000000 00000000",
+			"why": "WANTED E2 (HANDOVERS), recorded in a Studio play test: EditableImage draws take transparency and combineType as optional (the docs' defaults), so a call without them draws; r-engine still says \"Argument N missing or nil\" until the HANDOVERS fix lands"
+		},
+		{
+			"line": "image-fraction 3 00000000 00000000 00000000 00000000",
+			"why": "WANTED E2 (HANDOVERS), recorded in a Studio play test: EditableImage draws take transparency and combineType as optional (the docs' defaults), so a call without them draws; r-engine still says \"Argument N missing or nil\" until the HANDOVERS fix lands"
+		},
+		{
+			"line": "rect-no-combine ok",
+			"why": "WANTED E2 (HANDOVERS), recorded in a Studio play test: EditableImage draws take transparency and combineType as optional (the docs' defaults), so a call without them draws; r-engine still says \"Argument N missing or nil\" until the HANDOVERS fix lands"
+		},
+		{
+			"line": "rect-no-transparency ok",
+			"why": "WANTED E2 (HANDOVERS), recorded in a Studio play test: EditableImage draws take transparency and combineType as optional (the docs' defaults), so a call without them draws; r-engine still says \"Argument N missing or nil\" until the HANDOVERS fix lands"
+		},
+		{
+			"line": "rect-nil-combine ok",
+			"why": "WANTED E2 (HANDOVERS), recorded in a Studio play test: EditableImage draws take transparency and combineType as optional (the docs' defaults), so a call without them draws; r-engine still says \"Argument N missing or nil\" until the HANDOVERS fix lands"
+		},
+		{
+			"line": "image-no-combine ok",
+			"why": "WANTED E2 (HANDOVERS), recorded in a Studio play test: EditableImage draws take transparency and combineType as optional (the docs' defaults), so a call without them draws; r-engine still says \"Argument N missing or nil\" until the HANDOVERS fix lands"
+		},
+		{
+			"line": "circle-no-combine ok",
+			"why": "WANTED E2 (HANDOVERS), recorded in a Studio play test: EditableImage draws take transparency and combineType as optional (the docs' defaults), so a call without them draws; r-engine still says \"Argument N missing or nil\" until the HANDOVERS fix lands"
+		},
+		{
+			"line": "line-no-combine ok",
+			"why": "WANTED E2 (HANDOVERS), recorded in a Studio play test: EditableImage draws take transparency and combineType as optional (the docs' defaults), so a call without them draws; r-engine still says \"Argument N missing or nil\" until the HANDOVERS fix lands"
 		}
 	],
 	"errors": [
@@ -1303,20 +1371,6 @@
 			"why": "a client keeps a Ray, a Region3, a Vector2int16, a Vector3int16, PhysicalProperties, Faces, Axes, a buffer and a TweenInfo in a rule (and a Ray in a condition) with no warning, where r-engine drops them with its warning: their bytes in the blob (styles/codec.rs) are not measured (STYLE-VALUE-TYPES)"
 		}
 	],
-	"style_pseudo_edges": [
-		{
-			"line": "strokes on Frame #B 5, #C 7 | ::UIStroke error GetStyled: Selector segment 'UIStroke' not found (pseudo-instance does not exist) | ::UIStroke#B ok 5 | ::UIStroke#C ok 7",
-			"why": "a non-text GuiObject keeps one UIStroke pseudo-instance for each name its rules give (#B, #C and the unnamed one side by side), where r-engine keeps one per class named by the last matching rule, as a client does on a TextLabel (STYLE-NAMED-PSEUDO-SEVERAL)"
-		},
-		{
-			"line": "strokes on Frame #B 5, #C 7, unnamed 3 | ::UIStroke ok 3 | ::UIStroke#B ok 5 | ::UIStroke#C ok 7",
-			"why": "a non-text GuiObject keeps one UIStroke pseudo-instance for each name its rules give (#B, #C and the unnamed one side by side), where r-engine keeps one per class named by the last matching rule, as a client does on a TextLabel (STYLE-NAMED-PSEUDO-SEVERAL)"
-		},
-		{
-			"line": "strokes on Frame unnamed 3 { #B 9 } | ::UIStroke ok 3 | ::UIStroke#B ok 9 | ::UIStroke#C error GetStyled: Selector segment 'UIStroke#C' not found (pseudo-instance does not exist)",
-			"why": "a non-text GuiObject keeps one UIStroke pseudo-instance for each name its rules give (#B, #C and the unnamed one side by side), where r-engine keeps one per class named by the last matching rule, as a client does on a TextLabel (STYLE-NAMED-PSEUDO-SEVERAL)"
-		}
-	],
 	"text_bounds": [
 		{
 			"line": "cloud 12187607287 ExtraBold Normal \"Hello world, Level 12\" 140 20",
@@ -1425,6 +1479,12 @@
 		{
 			"line": "while-local",
 			"why": "r-engine runs upstream Luau's flag defaults, and `while local` is behind one that is off"
+		}
+	],
+	"style_cascade": [
+		{
+			"line": "three rules A1/0,A2/0,A3/0 changes 3",
+			"why": "StyleRulesChanged after ClearAllChildren then three new rules, counted from a reset after the clear: a Studio play test counts 3 (the clear's own changes are not counted after the reset), r-engine 7"
 		}
 	]
 }

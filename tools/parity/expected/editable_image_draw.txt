@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-27
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/editable_image_draw/2026-12-16-173957-3159a5
+# captured: 2026-12-16
 t-scale2 0 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
 t-scale2 1 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
 t-scale2 2 00000000 00000000 ff0000ff bf4000ff 40bf00ff 00ff00ff 00000000 00000000
@@ -116,9 +116,17 @@ i-combine-Subtract 1 0a640000 0a64c8a0
 r-combine-Multiply 0 08141460 00000000
 i-combine-Multiply 0 0a000051 00640029
 i-combine-Multiply 1 0000c8a0 0a64c800
-rect-fraction error Argument 5 missing or nil
-rect-outside error Argument 5 missing or nil
-image-fraction error Argument 3 missing or nil
+rect-fraction 0 00000000 00000000 00000000 00000000 00000000 00000000
+rect-fraction 1 00000000 ff0000ff ff0000ff ff0000ff 00000000 00000000
+rect-fraction 2 00000000 ff0000ff ff0000ff ff0000ff 00000000 00000000
+rect-fraction 3 00000000 00000000 00000000 00000000 00000000 00000000
+rect-fraction 4 00000000 00000000 00000000 00000000 00000000 00000000
+rect-fraction 5 00000000 00000000 00000000 00000000 00000000 00000000
+rect-outside error EditableImage:DrawRectangle expects position.X and position.Y to be greater than or equal to 0
+image-fraction 0 00000000 ff0000ff 00ff00ff 00000000
+image-fraction 1 00000000 0000ffff ffffffff 00000000
+image-fraction 2 00000000 00000000 00000000 00000000
+image-fraction 3 00000000 00000000 00000000 00000000
 circle 0 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
 circle 1 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
 circle 2 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
@@ -176,9 +184,6 @@ line-point 2 00000000 00000000 00000000 00000000 00000000 00000000 00000000 0000
 line-point 3 00000000 00000000 00000000 fefefebf 00000000 00000000 00000000 00000000
 line-point 4 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
 line-point 5 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
-triangle error The current thread cannot call 'DrawTriangle' (lacking capability RobloxScript)
-triangle-hard error The current thread cannot call 'DrawTriangle' (lacking capability RobloxScript)
-triangle-back error The current thread cannot call 'DrawTriangle' (lacking capability RobloxScript)
 image-BlendSourceOver 1 0a64e600 0a64e601 0a64e640 0a64e680 0a64e6ff c8321901 694a7f01 0c63e240 0b63e480 0a63e5ff c8321940 c5321b40 7647706f 564f939f 3957b2ff c832197f c732197f a13c429f 88425dbf 684b7fff c8321980 c7321980 a23b419f 88425dbf 694a7fff c83219bf c73219bf b93528cf ac3936df 983e4cff c83219fe c73219fe c73219fe c73219fe c73219ff c83219ff c83219ff c83219ff c83219ff c83219ff
 image-BlendSourceOver 2 00ff4000 00ff4001 00ff4040 00ff4080 00ff40ff ff008001 7f7f6001 03fb4040 01fd4080 01fe40ff ff008040 fc027f40 916d646f 6698599f 40bf50ff ff00807f fd017f7f cb33739f a9556abf 7f7f5fff ff008080 fe007f80 cc32739f aa546abf 807e60ff ff0080bf fe007fbf eb137bcf da2476df bf3f6fff ff0080fe fe007ffe fe007ffe fe007ffe fe007fff ff0080ff ff0080ff ff0080ff ff0080ff ff0080ff
 image-BlendSourceOver 3 ffffff00 ffffff01 ffffff40 ffffff80 ffffffff 03fa8101 80fcbf01 fbfefd40 fdfefe80 fefefeff 03fa8140 05fa8240 6efcb66f 9afccc9f bffddfff 03fa817f 03fa817f 35fb9a9f 57fbabbf 81fcc0ff 03fa8180 03fa8180 35fa9a9f 56fbaabf 80fcbfff 03fa81bf 03fa81bf 16fa8acf 27fa93df 42fba0ff 03fa81fe 03fa81fe 03fa81fe 03fa81fe 03fa81ff 03fa81ff 03fa81ff 03fa81ff 03fa81ff 03fa81ff
@@ -413,16 +418,16 @@ line-hard-steep 6 00 00 00 ff 00 00 00 00 00 00
 line-hard-steep 7 00 00 00 00 ff 00 00 00 00 00
 line-hard-steep 8 00 00 00 00 ff 00 00 00 00 00
 line-hard-steep 9 00 00 00 00 00 00 00 00 00 00
-rect-no-combine error Argument 5 missing or nil
-rect-no-transparency error Argument 5 missing or nil
-rect-nil-combine error Argument 5 missing or nil
-image-no-combine error Argument 3 missing or nil
+rect-no-combine ok
+rect-no-transparency ok
+rect-nil-combine ok
+image-no-combine ok
 image-not-image error EditableImage:DrawImage expects non nil srcImage
 image-nil error EditableImage:DrawImage expects non nil srcImage
-circle-no-combine error Argument 5 missing or nil
+circle-no-combine ok
 circle-negative error EditableImage:DrawCircle expects radius must be > 0
 circle-fraction error EditableImage:DrawCircle expects radius must be > 0
-line-no-combine error Argument 5 missing or nil
+line-no-combine ok
 transformed-no-options ok
 transformed-nil-image error EditableImage:DrawImageTransformed expects non-nil srcImage
 transformed-bad-option ok

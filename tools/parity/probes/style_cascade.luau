@@ -94,7 +94,6 @@ R1.Name = "Z1"
 Settle()
 print("R1 renamed", V(A), Names(Sheet:GetStyleRules()))
 R1.Name = "R1"
-print("Index", P.try(function() return (R1 :: any).Index end))
 -- no specificity
 R2:Destroy()
 local RId = R("RId", "#A", 0.3, Sheet)

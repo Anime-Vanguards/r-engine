@@ -119,17 +119,6 @@ for _, Case in {
 		dump(Case[1], Target)
 	end)
 end
-for _, Case in {
-	{ "triangle", Vector2.new(1, 1), Vector2.new(6, 1), Vector2.new(1, 6), {} },
-	{ "triangle-hard", Vector2.new(1, 1), Vector2.new(6, 1), Vector2.new(1, 6), { Enum.AntiAliasing.Disabled } },
-	{ "triangle-back", Vector2.new(1, 1), Vector2.new(1, 6), Vector2.new(6, 1), {} },
-} do
-	draw(Case[1], function()
-		local Target = image(8, 8)
-		Target:DrawTriangle(Case[2], Case[3], Case[4], Color3.new(1, 1, 1), 0, Enum.ImageCombineType.BlendSourceOver, table.unpack(Case[5]))
-		dump(Case[1], Target)
-	end)
-end
 
 local function image(Width, Height, Pixels)
 	local Image = AssetService:CreateEditableImage({ Size = Vector2.new(Width, Height) })
