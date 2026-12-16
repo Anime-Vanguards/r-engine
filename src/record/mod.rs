@@ -999,8 +999,8 @@ impl std::ops::IndexMut<usize> for Records {
 
 #[derive(Default)]
 struct Inner {
-    /// The copies of the recorded instances' pseudo-instances (styles::pseudo), by instance: (class, record, shown)
-    pseudo: FxHashMap<InstanceId, Vec<(ClassId, usize, bool)>>,
+    /// The copies of the recorded instances' pseudo-instances (styles::pseudo), by instance: (key, record, shown)
+    pseudo: FxHashMap<InstanceId, Vec<(u64, usize, bool)>>,
     /// Instances whose pseudo-instances the style pass changed since the last sample
     pseudo_dirty: FxHashSet<InstanceId>,
     frame: u32,
@@ -5603,18 +5603,23 @@ fn pseudo_records(inner: &mut Inner, state: &State, engine: &Engine, owner: Inst
     let frame = inner.frame;
     let owner_index = inner.by_id.get(&owner).copied().filter(|&index| inner.present.get(index).copied().unwrap_or(false));
     let live = state.dom.get(owner).is_some();
+    // (top-level ones first, then those under them: a `::UIStroke`'s UIGradient goes under that stroke's copy)
     let wanted: Vec<&crate::styles::Pseudo> = match owner_index {
-        Some(_) if live => crate::styles::pseudo(state, owner)
-            .iter()
-            .filter(|pseudo| !state.dom.children_of(owner).iter().any(|&child| state.dom.at(child).class == pseudo.class))
-            .collect(),
+        Some(_) if live => {
+            let top: Vec<&crate::styles::Pseudo> = crate::styles::pseudo(state, owner)
+                .iter()
+                .filter(|pseudo| !state.dom.children_of(owner).iter().any(|&child| state.dom.at(child).class == pseudo.class))
+                .collect();
+            let nested = crate::styles::pseudo_nested(state, owner).iter().filter(|pseudo| pseudo.parent.is_some_and(|parent| top.iter().any(|held| held.key == parent)));
+            top.iter().copied().chain(nested).collect()
+        }
         _ => Vec::new(),
     };
     let mut held = inner.pseudo.remove(&owner).unwrap_or_default();
     let fast_paths = inner.fast_paths;
     // (gone: parented out until it comes back)
-    for (class, index, shown) in held.iter_mut() {
-        if *shown && !wanted.iter().any(|pseudo| pseudo.class == *class) {
+    for (key, index, shown) in held.iter_mut() {
+        if *shown && !wanted.iter().any(|pseudo| pseudo.key == *key) {
             *shown = false;
             inner.mark_touched(*index);
             let cursor = if fast_paths { inner.stream.as_deref().and_then(|s| s.cursor_of(*index)) } else { None };
@@ -5624,11 +5629,15 @@ fn pseudo_records(inner: &mut Inner, state: &State, engine: &Engine, owner: Inst
     for pseudo in wanted {
         let class = pseudo.class;
         let value_of = |name: NameId| pseudo.get(name).or_else(|| state.dom.defaults.get(class, name));
-        match held.iter_mut().find(|(held_class, _, _)| *held_class == class) {
+        let under = match pseudo.parent {
+            Some(parent) => held.iter().find(|(key, _, _)| *key == parent).map(|&(_, index, _)| index),
+            None => owner_index,
+        };
+        match held.iter_mut().find(|(key, _, _)| *key == pseudo.key) {
             None => {
-                let Some(parent) = owner_index else { continue };
+                let Some(parent) = under else { continue };
                 let index = pseudo_appear(inner, state, engine, owner, parent, pseudo);
-                held.push((class, index, true));
+                held.push((pseudo.key, index, true));
             }
             Some((_, index, shown)) => {
                 let index = *index;

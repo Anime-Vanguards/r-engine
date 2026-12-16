@@ -79,6 +79,20 @@ pub(crate) struct PseudoGroup {
     pub index: u8,
     /// The name it gives the pseudo-instance (a UIStroke's or UIShadow's: `selector::PSEUDO_NAMED`)
     pub name: Option<Str>,
+    /// The pseudo-instance's key (`Styles::pseudo_key`)
+    pub key: u64,
+    /// The pseudo-instance it sits under (`::UIStroke::UIGradient`), which the rule gives the element too
+    pub parent: Option<ParentPseudo>,
+}
+
+/// The outer pseudo-instance of a nested one
+#[derive(Clone, Debug)]
+pub(crate) struct ParentPseudo {
+    pub key: u64,
+    pub class: ClassId,
+    /// The class's place in `selector::PSEUDO_CLASSES`
+    pub index: u8,
+    pub name: Option<Str>,
 }
 
 /// A rule as a cascade applies it
@@ -256,16 +270,17 @@ impl Entry {
         get(&self.values, name)
     }
 
+    /// Its pseudo-instance of a key ([`Pseudo::key`])
     #[inline]
-    pub fn pseudo(&self, class: ClassId) -> Option<&Pseudo> {
-        self.pseudo.iter().find(|pseudo| pseudo.class == class)
+    pub fn pseudo_keyed(&self, key: u64) -> Option<&Pseudo> {
+        self.pseudo.iter().find(|pseudo| pseudo.key == key)
     }
 
-    /// The values of the instance's own properties (None) or of its pseudo-instance of a class
-    fn values_of_mut(&mut self, of: Option<ClassId>) -> Option<&mut Vec<(NameId, Value)>> {
+    /// The values of the instance's own properties (None) or of its pseudo-instance of a key
+    fn values_of_mut(&mut self, of: Option<u64>) -> Option<&mut Vec<(NameId, Value)>> {
         match of {
             None => Some(&mut self.values),
-            Some(class) => self.pseudo.iter_mut().find(|pseudo| pseudo.class == class).map(|pseudo| &mut pseudo.values),
+            Some(key) => self.pseudo.iter_mut().find(|pseudo| pseudo.key == key).map(|pseudo| &mut pseudo.values),
         }
     }
 }
@@ -372,8 +387,8 @@ fn put(values: &mut Vec<(NameId, Value)>, name: NameId, value: Option<Value>) {
     }
 }
 
-/// A running transition's key: the instance, its pseudo-instance's class (None: its own property), the property
-pub(crate) type RunKey = (InstanceId, Option<ClassId>, NameId);
+/// A running transition's key: the instance, its pseudo-instance's key (None: its own property), the property
+pub(crate) type RunKey = (InstanceId, Option<u64>, NameId);
 
 /// Running transitions kept in exact start order so [`step`] iterates without allocating or sorting,
 /// while point lookups, frees, and per-instance removal stay O(1) when an instance has none.
@@ -471,7 +486,7 @@ impl RunningSet {
         }
     }
 
-    pub fn retain_for_instance(&mut self, id: InstanceId, keep: impl Fn(Option<ClassId>) -> bool) {
+    pub fn retain_for_instance(&mut self, id: InstanceId, keep: impl Fn(Option<u64>) -> bool) {
         if self.live == 0 || !self.per_instance.contains_key(&id) {
             return;
         }
@@ -535,7 +550,7 @@ pub(crate) struct PassScratch {
     own_buf: Vec<(NameId, Value)>,
     pseudo_buf: Vec<Pseudo>,
     pseudo_pool: Vec<Vec<(NameId, Value)>>,
-    pseudo_made: Vec<ClassId>,
+    pseudo_made: Vec<u64>,
     candidates: Vec<u32>,
     ni_path: Vec<(InstanceId, bool)>,
     walk_stack: Vec<(InstanceId, Option<u32>, bool, usize)>,
@@ -941,13 +956,14 @@ fn merge_tail_unique_arena_slow<T: Copy + PartialEq>(pool: &mut Vec<T>, start: &
 #[derive(Default)]
 struct Matched {
     own: Vec<u32>,
-    pseudo: Vec<(ClassId, Vec<u32>)>,
+    pseudo: Vec<(u64, Vec<u32>)>,
 }
 
 impl Cx<'_> {
     /// Records one transition step's changed property for `id` (merging into an existing Change if `track_map`).
     #[inline]
-    fn record_step(&mut self, id: InstanceId, of: Option<ClassId>, name: NameId, track_map: bool) {
+    fn record_step(&mut self, id: InstanceId, of: Option<u64>, name: NameId, track_map: bool) {
+        let of = of.map(super::pseudo::class_of);
         if !track_map {
             let (names_start, names_len, pseudo_start, pseudo_len) = match of {
                 None => {
@@ -1207,14 +1223,32 @@ impl Cx<'_> {
                     groups.push(group.clone());
                     continue;
                 }
-                // (the group up to its element, and the pseudo-instance's class; a group of only `::Class` has no element)
+                // (the group up to its element, and the pseudo-instance's class, and the outer one's for a nested one
+                // (`::UIStroke::UIGradient`); a group of only `::Class` has no element)
                 let Some((last, head)) = group.segments.split_last() else { continue };
-                if let (Some(class), false) = (last.class, head.is_empty()) {
+                let Some(class) = last.class else { continue };
+                let place = |class: ClassId| {
                     let class_name = &*self.reflection.class(class).name;
                     let index = selector::PSEUDO_CLASSES.iter().position(|held| *held == class_name).unwrap_or(0) as u8;
-                    let name = if selector::PSEUDO_NAMED.contains(&class_name) { last.name.clone() } else { None };
-                    pseudo.push(PseudoGroup { group: Group { segments: head.to_vec() }, class, index, name });
+                    (index, selector::PSEUDO_NAMED.contains(&class_name))
+                };
+                let (head, parent) = match head.split_last() {
+                    Some((outer, rest)) if outer.combinator == selector::Combinator::Pseudo => {
+                        let Some(outer_class) = outer.class else { continue };
+                        let (index, named) = place(outer_class);
+                        let name = if named { outer.name.clone() } else { None };
+                        let key = state.styles.pseudo_key(outer_class, name.as_ref(), None);
+                        (rest, Some(ParentPseudo { key, class: outer_class, index, name }))
+                    }
+                    _ => (head, None),
+                };
+                if head.is_empty() {
+                    continue;
                 }
+                let (index, named) = place(class);
+                let name = if named { last.name.clone() } else { None };
+                let key = state.styles.pseudo_key(class, name.as_ref(), parent.as_ref().map(|outer| outer.key));
+                pseudo.push(PseudoGroup { group: Group { segments: head.to_vec() }, class, index, name, key, parent });
             }
         }
         if !groups.is_empty() || !pseudo.is_empty() {
@@ -1326,9 +1360,9 @@ impl Cx<'_> {
         let mut candidates_scratch = std::mem::take(&mut self.buf.candidates);
         let used_scratch = cascade.extra_candidates(&base_rc, instance, &mut candidates_scratch);
         let candidates: &[u32] = if used_scratch { &candidates_scratch } else { &base_rc };
-        // (only a GuiBase2d has pseudo-instances, of the classes its class takes: pseudo.rs takes)
-        let pseudo_capable = cascade.pseudo && self.reflection.class(class).is_a(self.names.gui_base);
-        let takes = if pseudo_capable { self.buf.takes(self.reflection, class) } else { 0 };
+        // (only a GuiBase2d, a UIStroke and a UIGridLayout have pseudo-instances, of the classes its class takes: pseudo.rs takes)
+        let takes = if cascade.pseudo { self.buf.takes(self.reflection, class) } else { 0 };
+        let pseudo_capable = takes != 0;
         let element = WalkStates {
             names: &self.names,
             reflection: self.reflection,
@@ -1358,32 +1392,38 @@ impl Cx<'_> {
                 self.buf.pseudo_made.clear();
             }
             for pseudo in rule.pseudo.iter() {
-                if (check_dup && self.buf.pseudo_made.contains(&pseudo.class)) || !selector::matches(state, self.reflection, &element, &pseudo.group, id, root)
+                if (check_dup && self.buf.pseudo_made.contains(&pseudo.key)) || !selector::matches(state, self.reflection, &element, &pseudo.group, id, root)
                 {
                     continue;
                 }
                 self.matched_any = true;
-                if takes & (1 << pseudo.index) == 0 {
+                // (the element takes the outer one of a nested pair, which takes the inner one: selector::nests)
+                if takes & (1 << pseudo.parent.as_ref().map_or(pseudo.index, |outer| outer.index)) == 0 {
                     continue;
                 }
                 if check_dup {
-                    self.buf.pseudo_made.push(pseudo.class);
+                    self.buf.pseudo_made.push(pseudo.key);
                 }
-                let at = match self.buf.pseudo_buf.iter().position(|held| held.class == pseudo.class) {
+                if let Some(outer) = &pseudo.parent
+                    && !self.buf.pseudo_buf.iter().any(|held| held.key == outer.key)
+                {
+                    let values = self.buf.pseudo_pool.pop().unwrap_or_default();
+                    self.buf.pseudo_buf.push(Pseudo { class: outer.class, values, name: outer.name.clone(), key: outer.key, parent: None });
+                }
+                let at = match self.buf.pseudo_buf.iter().position(|held| held.key == pseudo.key) {
                     Some(at) => at,
                     None => {
                         let values = self.buf.pseudo_pool.pop().unwrap_or_default();
-                        self.buf.pseudo_buf.push(Pseudo { class: pseudo.class, values, name: None });
+                        let parent = pseudo.parent.as_ref().map(|outer| outer.key);
+                        self.buf.pseudo_buf.push(Pseudo { class: pseudo.class, values, name: pseudo.name.clone(), key: pseudo.key, parent });
                         self.buf.pseudo_buf.len() - 1
                     }
                 };
-                // (the last matching rule names it)
-                self.buf.pseudo_buf[at].name.clone_from(&pseudo.name);
                 Self::apply(self.engine, self.reflection, self.styled, &self.names, &mut self.warnings, state, rule, pseudo.class, &mut self.buf.pseudo_buf[at].values);
                 if cascade.transitions {
-                    match self.matched.pseudo.iter_mut().find(|(held, _)| *held == pseudo.class) {
+                    match self.matched.pseudo.iter_mut().find(|(held, _)| *held == pseudo.key) {
                         Some((_, list)) => list.push(index),
-                        None => self.matched.pseudo.push((pseudo.class, vec![index])),
+                        None => self.matched.pseudo.push((pseudo.key, vec![index])),
                     }
                 }
             }
@@ -1391,7 +1431,8 @@ impl Cx<'_> {
         self.buf.candidates = candidates_scratch;
         self.class_rules_cache = Some((cascade_ptr, class, base_rc));
         if self.buf.pseudo_buf.len() > 1 {
-            self.buf.pseudo_buf.sort_unstable_by_key(|pseudo| pseudo.class);
+            // (the ones directly under the instance first, then the nested ones: styles::pseudo gives the first)
+            self.buf.pseudo_buf.sort_unstable_by_key(Pseudo::order);
         }
     }
 
@@ -1427,7 +1468,7 @@ impl Cx<'_> {
         running_list: &mut RunningSet,
         cascade: &Cascade,
         id: InstanceId,
-        of: Option<ClassId>,
+        of: Option<u64>,
         class: ClassId,
         matched: &[u32],
         old: &[(NameId, Value)],
@@ -1485,8 +1526,8 @@ impl Cx<'_> {
     /// its rules resolve to) where nothing moves, else where a transition is (one starts where a value changed and a matching rule
     /// has a transition for it)
     #[allow(clippy::too_many_arguments)]
-    fn settle(&mut self, state: &State, running_list: &mut RunningSet, cascade: &Cascade, id: InstanceId, of: Option<ClassId>, matched: &[u32], old: &[(NameId, Value)], new: &mut Vec<(NameId, Value)>, now: f64) {
-        let class = of.unwrap_or_else(|| state.dom.at(id).class);
+    fn settle(&mut self, state: &State, running_list: &mut RunningSet, cascade: &Cascade, id: InstanceId, of: Option<u64>, matched: &[u32], old: &[(NameId, Value)], new: &mut Vec<(NameId, Value)>, now: f64) {
+        let class = of.map_or_else(|| state.dom.at(id).class, super::pseudo::class_of);
         if old.len() == 1 && new.len() == 1 && old[0].0 == new[0].0 {
             self.settle_one(state, running_list, cascade, id, of, class, matched, old, new, old[0].0, now);
             return;
@@ -1554,15 +1595,15 @@ impl Cx<'_> {
                 let matched = if wl.cascade.transitions { std::mem::take(&mut self.matched) } else { Matched::default() };
                 self.settle(state, &mut pass.running, &wl.cascade, id, None, &matched.own, &existing.values, &mut own, now);
                 for p in &mut pseudo {
-                    let pclass = p.class;
+                    let key = p.key;
                     // (a pseudo-instance made now takes its values at once, as an instance entering reach does)
-                    let Some(before) = existing.pseudo(pclass) else { continue };
-                    let rules = matched.pseudo.iter().find(|(held, _)| *held == pclass).map_or(&[][..], |(_, list)| list.as_slice());
-                    self.settle(state, &mut pass.running, &wl.cascade, id, Some(pclass), rules, &before.values, &mut p.values, now);
+                    let Some(before) = existing.pseudo_keyed(key) else { continue };
+                    let rules = matched.pseudo.iter().find(|(held, _)| *held == key).map_or(&[][..], |(_, list)| list.as_slice());
+                    self.settle(state, &mut pass.running, &wl.cascade, id, Some(key), rules, &before.values, &mut p.values, now);
                 }
                 self.matched = matched;
-                if !pass.running.is_empty() && existing.pseudo.iter().any(|held| !pseudo.iter().any(|p| p.class == held.class)) {
-                    pass.running.retain_for_instance(id, |of| of.is_none() || pseudo.iter().any(|p| Some(p.class) == of));
+                if !pass.running.is_empty() && existing.pseudo.iter().any(|held| !pseudo.iter().any(|p| p.key == held.key)) {
+                    pass.running.retain_for_instance(id, |of| of.is_none() || pseudo.iter().any(|p| Some(p.key) == of));
                 }
             }
             self.record_raw(id, Some((existing.link, &existing.values, &existing.pseudo)), Some((wl.link, &own, &pseudo)));
@@ -1582,6 +1623,8 @@ impl Cx<'_> {
                 for (i, mut new_p) in pseudo.drain(..).enumerate() {
                     if i < existing.pseudo.len() {
                         existing.pseudo[i].class = new_p.class;
+                        existing.pseudo[i].key = new_p.key;
+                        existing.pseudo[i].parent = new_p.parent;
                         existing.pseudo[i].name = new_p.name.take();
                         existing.pseudo[i].values.clear();
                         existing.pseudo[i].values.append(&mut new_p.values);
@@ -1633,7 +1676,7 @@ impl Cx<'_> {
             let (mut i, mut j) = (0, 0);
             while i < pseudo_before.len() || j < pseudo_after.len() {
                 let (class, a, b) = match (pseudo_before.get(i), pseudo_after.get(j)) {
-                    (Some(pa), Some(pb)) => match pa.class.cmp(&pb.class) {
+                    (Some(pa), Some(pb)) => match pa.order().cmp(&pb.order()) {
                         std::cmp::Ordering::Less => {
                             i += 1;
                             (pa.class, Some(pa.values.as_slice()), None)

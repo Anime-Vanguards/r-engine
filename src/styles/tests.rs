@@ -1548,3 +1548,117 @@ fn selector_error_names_an_unsupported_class() {
         "##, 0.3);
     assert_eq!(output, ["print: true true    "]);
 }
+
+/// StyleRule.Selector's `::` row: "Multiple instances can be created for StyleQuery and UIStroke by aliasing the instance with a
+/// name selector" (its example `"::UIStroke #Outer"`): two named strokes and an unnamed one live side by side, each with its own
+/// values, each read by its own `::UIStroke#Name`.
+/// Source: docs https://create.roblox.com/docs/reference/engine/classes/StyleRule#Selector
+#[test]
+fn aliased_strokes_are_separate_pseudo_instances() {
+    let (lua, engine) = start_play();
+    let output = run_in(
+        &lua,
+        &engine,
+        r##"
+        local Gui = Instance.new("ScreenGui")
+        local A = Instance.new("Frame")
+        A.Name = "A"
+        A:AddTag("S")
+        A.Parent = Gui
+        local Sheet = Instance.new("StyleSheet")
+        Sheet.Parent = Gui
+        local function rule(selector, name, value)
+            local R = Instance.new("StyleRule")
+            R.Selector = selector
+            R:SetProperty(name, value)
+            R.Parent = Sheet
+            return R
+        end
+        rule(".S::UIStroke #Outer", "Thickness", 4)
+        rule(".S::UIStroke #Inner", "Thickness", 2)
+        rule(".S::UIStroke", "Thickness", 7)
+        local Link = Instance.new("StyleLink")
+        Link.StyleSheet = Sheet
+        Link.Parent = Gui
+        Gui.Parent = workspace
+        task.wait()
+        task.wait()
+        print(A:GetStyled("Thickness", "::UIStroke#Outer"), A:GetStyled("Thickness", "::UIStroke#Inner"), A:GetStyled("Thickness", "::UIStroke"))
+        "##,
+        0.2,
+    );
+    assert_eq!(output, ["print: 4 2 7"]);
+    let state = engine.state.borrow();
+    let stroke = engine.reflection.class_id("UIStroke").unwrap();
+    let strokes: Vec<_> = super::pseudo(&state, named(&engine, "A")).iter().filter(|p| p.class == stroke).collect();
+    assert_eq!(strokes.len(), 3);
+}
+
+/// StyleRule.Selector's `::` row: "Some nested instances are supported, including UIGradient under UIStroke or UIConstraint under
+/// a UIGridLayout": `.S::UIStroke::UIGradient` and a `::UIGradient` rule nested in a `.S::UIStroke` rule give the stroke a
+/// gradient (`styles::pseudo_nested`, its parent the stroke), with no SelectorError; a real UIStroke takes one too
+/// (`UIStroke::UIGradient`), which GetStyled reads through `::UIGradient`. Another pair stays an error.
+/// Source: docs https://create.roblox.com/docs/reference/engine/classes/StyleRule#Selector
+#[test]
+fn a_gradient_sits_under_a_stroke_pseudo_instance() {
+    let (lua, engine) = start_play();
+    let output = run_in(
+        &lua,
+        &engine,
+        r##"
+        local Gui = Instance.new("ScreenGui")
+        local A = Instance.new("Frame")
+        A.Name = "A"
+        A:AddTag("S")
+        A.Parent = Gui
+        local B = Instance.new("Frame")
+        B.Name = "B"
+        B:AddTag("T")
+        B.Parent = Gui
+        local C = Instance.new("Frame")
+        C.Name = "C"
+        C.Parent = Gui
+        local Real = Instance.new("UIStroke")
+        Real.Name = "Real"
+        Real.Parent = C
+        local Sheet = Instance.new("StyleSheet")
+        Sheet.Parent = Gui
+        local function rule(selector, name, value, parent)
+            local R = Instance.new("StyleRule")
+            R.Selector = selector
+            if name then
+                R:SetProperty(name, value)
+            end
+            R.Parent = parent or Sheet
+            return R
+        end
+        local Stroke = rule(".S::UIStroke #Outer", "Thickness", 3)
+        local Nested = rule("::UIGradient", "Rotation", 45, Stroke)
+        local Chained = rule(".T::UIStroke::UIGradient", "Rotation", 90)
+        local OnReal = rule("UIStroke::UIGradient", "Rotation", 30)
+        local Bad = rule(".S::UICorner::UIGradient", "Rotation", 10)
+        local Link = Instance.new("StyleLink")
+        Link.StyleSheet = Sheet
+        Link.Parent = Gui
+        Gui.Parent = workspace
+        task.wait()
+        task.wait()
+        print(Nested.SelectorError, Chained.SelectorError, OnReal.SelectorError, Bad.SelectorError ~= "", A:GetStyled("Thickness", "::UIStroke#Outer"), Real:GetStyled("Rotation", "::UIGradient"))
+        "##,
+        0.2,
+    );
+    assert_eq!(output, ["print:    true 3 30"]);
+    let state = engine.state.borrow();
+    let reflection = &engine.reflection;
+    let (stroke, gradient) = (reflection.class_id("UIStroke").unwrap(), reflection.class_id("UIGradient").unwrap());
+    let rotation = reflection.name_id("Rotation").unwrap();
+    for (name, turned) in [("A", 45.0), ("B", 90.0)] {
+        let id = named(&engine, name);
+        let outer = super::pseudo(&state, id).iter().find(|p| p.class == stroke).unwrap_or_else(|| panic!("{name}: no stroke"));
+        let inner = super::pseudo_nested(&state, id);
+        assert_eq!(inner.len(), 1, "{name}");
+        assert_eq!((inner[0].class, inner[0].parent), (gradient, Some(outer.key)), "{name}");
+        assert!(matches!(inner[0].get(rotation), Some(Value::Number(r)) if *r == turned), "{name}: {:?}", inner[0].get(rotation));
+        assert!(super::pseudo(&state, id).iter().all(|p| p.class != gradient), "{name}: the gradient is the stroke's, not the frame's");
+    }
+}

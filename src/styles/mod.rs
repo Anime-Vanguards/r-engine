@@ -119,6 +119,8 @@ pub struct Styles {
     pub(crate) pass: resolve::Pass,
     /// The StyleQueries' activation
     pub(crate) queries: query::Queries,
+    /// The names and parents of the pseudo-instances' keys ([`Styles::pseudo_key`]), by the key's high half less one
+    pseudo_variants: std::cell::RefCell<Vec<(Option<crate::value::Str>, Option<u64>)>>,
 }
 
 impl Default for Styles {
@@ -134,6 +136,7 @@ impl Default for Styles {
             styled: None,
             pass: resolve::Pass::default(),
             queries: query::Queries::default(),
+            pseudo_variants: std::cell::RefCell::default(),
         }
     }
 }
@@ -143,6 +146,33 @@ impl Styles {
     #[inline]
     pub(crate) fn any_live(&self) -> bool {
         self.pass.live || self.queries.live
+    }
+
+    /// The key of the pseudo-instance of `class` named `name` under the one keyed `parent` ([`Pseudo::key`]): the class's id in the
+    /// low half, and in the high half 0 for an unnamed one at the top, else the name and parent's place in a table kept for the run
+    pub(crate) fn pseudo_key(&self, class: ClassId, name: Option<&crate::value::Str>, parent: Option<u64>) -> u64 {
+        if name.is_none() && parent.is_none() {
+            return u64::from(class);
+        }
+        let mut variants = self.pseudo_variants.borrow_mut();
+        let at = match variants.iter().position(|(held, under)| held.as_ref() == name && *under == parent) {
+            Some(at) => at,
+            None => {
+                variants.push((name.cloned(), parent));
+                variants.len() - 1
+            }
+        };
+        u64::from(class) | ((at as u64 + 1) << 32)
+    }
+
+    /// [`Self::pseudo_key`] where one was made (None: no rule has named it)
+    fn find_pseudo_key(&self, class: ClassId, name: Option<&crate::value::Str>, parent: Option<u64>) -> Option<u64> {
+        if name.is_none() && parent.is_none() {
+            return Some(u64::from(class));
+        }
+        let variants = self.pseudo_variants.borrow();
+        let at = variants.iter().position(|(held, under)| held.as_ref() == name && *under == parent)?;
+        Some(u64::from(class) | ((at as u64 + 1) << 32))
     }
 }
 
@@ -640,11 +670,16 @@ pub(crate) fn get_styled_at(state: &State, reflection: &Reflection, hooks: &Hook
     };
     let class = state.dom.at(id).class;
     let entry = state.styles.pass.store.get(&id);
-    let target = pseudo::target(reflection, class, reflection.class(class).is_a(names.gui_base), entry.is_some_and(|entry| entry.active), selector)?;
+    let capable = reflection.class(class).is_a(names.gui_base) || pseudo::takes(reflection, class) != 0;
+    let target = pseudo::target(reflection, class, capable, entry.is_some_and(|entry| entry.active), selector)?;
+    let key = match &target {
+        pseudo::Target::Own => None,
+        pseudo::Target::Pseudo(of, name) => state.styles.find_pseudo_key(*of, name.as_ref(), None),
+    };
     let read = match &target {
         pseudo::Target::Own => class,
         &pseudo::Target::Pseudo(of, ref name) => {
-            if entry.and_then(|entry| entry.pseudo(of)).is_none_or(|held| held.name != *name) {
+            if key.and_then(|key| entry.and_then(|entry| entry.pseudo_keyed(key))).is_none() {
                 let shown = match name {
                     Some(name) => format!("{}#{name}", reflection.class(of).name),
                     None => reflection.class(of).name.to_string(),
@@ -665,7 +700,7 @@ pub(crate) fn get_styled_at(state: &State, reflection: &Reflection, hooks: &Hook
     match target {
         pseudo::Target::Own => Ok(get_styled(state, reflection, hooks, id, property).flatten()),
         pseudo::Target::Pseudo(of, _) => {
-            let held = state.styles.pass.store.get(&id).and_then(|entry| entry.pseudo(of)).and_then(|pseudo| pseudo.get(view(&names, of, target_name.name)));
+            let held = key.and_then(|key| state.styles.pass.store.get(&id).and_then(|entry| entry.pseudo_keyed(key))).and_then(|pseudo| pseudo.get(view(&names, of, target_name.name)));
             let value = held.or_else(|| state.dom.defaults.get(of, view(&names, of, target_name.name))).cloned();
             Ok(match target_name.legacy {
                 None => value,
@@ -719,9 +754,11 @@ fn styled_lookup(state: &State, id: InstanceId, name: NameId) -> Option<&Value> 
     }
 }
 
-/// For a layer (a GUI host): the pseudo-instances the rules give `id` (`Frame::UICorner`), by class, each with its styled values
+/// For a layer (a GUI host): the pseudo-instances the rules give `id` (`Frame::UICorner`), by key, each with its styled values
 /// (a property they leave reads the class's default). Lay out and draw each as a child of its class, after the instance's real
-/// children; a real child of the same class wins (measured for a UISizeConstraint, style_pseudo.luau). A change reaches
+/// children; a real child of the same class wins (measured for a UISizeConstraint, style_pseudo.luau). One whose
+/// [`Pseudo::parent`] is set is a child of that pseudo-instance (a UIGradient of a `::UIStroke`); one of a real UIStroke or
+/// UIGridLayout (`UIStroke::UIGradient`) is that component's. A change reaches
 /// `hooks.property_changed` with [`State::styled_write`] and [`State::styled_pseudo`] raised (`Parent` for one made or gone).
 ///
 /// ```ignore
@@ -743,7 +780,19 @@ pub fn pseudo(state: &State, id: InstanceId) -> &[Pseudo] {
 #[inline(never)]
 fn pseudo_lookup(state: &State, id: InstanceId) -> &[Pseudo] {
     match state.styles.pass.store.get(&id) {
-        Some(entry) => &entry.pseudo,
+        Some(entry) => &entry.pseudo[..entry.pseudo.iter().position(|pseudo| pseudo.parent.is_some()).unwrap_or(entry.pseudo.len())],
+        None => &[],
+    }
+}
+
+/// For a layer: the pseudo-instances the rules give `id` under its other pseudo-instances (a UIGradient under a `::UIStroke`:
+/// `::UIStroke::UIGradient`), each naming its parent by key ([`Pseudo::parent`], [`Pseudo::key`])
+pub fn pseudo_nested(state: &State, id: InstanceId) -> &[Pseudo] {
+    if state.styles.pass.store.is_empty() {
+        return &[];
+    }
+    match state.styles.pass.store.get(&id) {
+        Some(entry) => &entry.pseudo[entry.pseudo.iter().position(|pseudo| pseudo.parent.is_some()).unwrap_or(entry.pseudo.len())..],
         None => &[],
     }
 }

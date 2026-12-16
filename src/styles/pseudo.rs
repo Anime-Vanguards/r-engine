@@ -12,10 +12,16 @@
 //!   it out and draws it as a child of that class ([`super::pseudo`]; a real child of the class wins, measured for a
 //!   UISizeConstraint).
 //! - A UICorner's CornerRadius sets its four corners, and reads TopLeftRadius (as a real one's does).
-//! - A UIStroke's or UIShadow's may be named (`::UIStroke#Outline`): here an element has one of the class, named by its last
-//!   matching rule (its class's name where that rule names none), as a TextLabel's is; a name a nested rule merges in counts as
-//!   the rule's own. Not matched (STYLE-NAMED-PSEUDO-SEVERAL): a client gives another GuiObject one for each name its rules give
-//!   (`#B`, `#C` and the unnamed one side by side, each read by its own `::UIStroke#Name`).
+//! - A UIStroke's or UIShadow's may be named (`::UIStroke#Outline`), and an element has one for each name its matching rules give
+//!   (`#Outer`, `#Inner` and the unnamed one side by side, each read by its own `::UIStroke#Name`): "Multiple instances can be
+//!   created for StyleQuery and UIStroke by aliasing the instance with a name selector" (the docs' StyleRule.Selector, `::` row,
+//!   https://create.roblox.com/docs/reference/engine/classes/StyleRule#Selector). A name a nested rule merges in counts as the
+//!   rule's own.
+//! - A pseudo-instance may sit under another (`::UIStroke::UIGradient`, a `::UIGradient` rule nested in a `::UIStroke` one), for
+//!   the pairs the same row names: "Some nested instances are supported, including UIGradient under UIStroke or UIConstraint
+//!   under a UIGridLayout" ([`super::selector::nests`]). The rule gives the element the outer one too (with no values of its own
+//!   where no rule sets them); [`Pseudo::parent`] names it. A real UIStroke or UIGridLayout takes the inner ones the same way
+//!   (`UIStroke::UIGradient`), and GetStyled reads them (`::UIGradient`).
 //! - `GetStyled(name, selector)`: `""`, or any selector on a class that has none (a UICorner, a StyleSheet), raises
 //!   ``GetStyled(): Selectors are not supported on class <Class>``; then on an instance with no active styles (no rule has matched
 //!   it, nor was its link's whole reach styled since it came in: [`super::resolve`] `Entry::active`) any text raises
@@ -37,9 +43,27 @@ use crate::{ClassId, NameId, Reflection, value::{Str, Value}};
 pub struct Pseudo {
     pub class: ClassId,
     pub values: Vec<(NameId, Value)>,
-    /// The name its last matching rule gave it (a UIStroke's or UIShadow's; None: its class's name), which GetStyled's
-    /// `::Class#Name` reads it by
+    /// Its name (a UIStroke's or UIShadow's `::UIStroke#Name`; None: unnamed), which GetStyled's `::Class#Name` reads it by
     pub(crate) name: Option<Str>,
+    /// What tells it from the instance's other pseudo-instances: its class, name and parent ([`key`]); the unnamed one of a
+    /// class at the top is the class's id
+    pub key: u64,
+    /// The pseudo-instance it sits under, by key (a UIGradient under a `::UIStroke`); None: directly under the instance
+    pub parent: Option<u64>,
+}
+
+impl Pseudo {
+    /// Its place in an instance's list: the ones directly under the instance first, each part by key
+    #[inline]
+    pub(crate) fn order(&self) -> (bool, u64) {
+        (self.parent.is_some(), self.key)
+    }
+}
+
+/// The class of the pseudo-instance a key names
+#[inline]
+pub fn class_of(key: u64) -> ClassId {
+    key as ClassId
 }
 
 impl Pseudo {
@@ -70,6 +94,11 @@ pub(crate) fn takes(reflection: &Reflection, class: ClassId) -> u16 {
     if is("GuiObject") {
         let text = is("TextLabel") || is("TextButton") || is("TextBox");
         all & !bit("UITableLayout") & !bit(if text { "UIShadow" } else { "UITextSizeConstraint" })
+    } else if !is("GuiBase2d") {
+        // (a real UIStroke or UIGridLayout: the classes that may sit under one, selector::nests)
+        let Some(stroke_or_grid) = ["UIStroke", "UIGridLayout"].into_iter().find(|name| is(name)) else { return 0 };
+        let parent = reflection.class_id(stroke_or_grid).unwrap_or(class);
+        selector::PSEUDO_CLASSES.iter().filter(|name| reflection.class_id(name).is_some_and(|child| selector::nests(reflection, parent, child))).fold(0, |bits, name| bits | bit(name))
     } else {
         ["UIPadding", "UIAspectRatioConstraint", "UISizeConstraint", "UIListLayout", "UIGridLayout", "UIScale", "UIPageLayout"].iter().fold(0, |bits, name| bits | bit(name))
     }

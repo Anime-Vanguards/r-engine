@@ -87,8 +87,8 @@ impl Timing {
 #[derive(Clone, Debug)]
 pub(crate) struct Running {
     pub id: InstanceId,
-    /// The pseudo-instance's class whose value it moves (None: the instance's own)
-    pub pseudo: Option<ClassId>,
+    /// The pseudo-instance whose value it moves, by its key ([`super::Pseudo::key`]; None: the instance's own)
+    pub pseudo: Option<u64>,
     /// The resolved class whose property moves (`pseudo` or the instance's class)
     class: ClassId,
     pub name: NameId,
@@ -113,7 +113,7 @@ pub(crate) struct Running {
 impl Running {
     /// A transition of `name` from `from` to `to` (None: the default) starting at the pass at time `now`
     #[allow(clippy::too_many_arguments)]
-    pub fn new(reflection: &Reflection, id: InstanceId, pseudo: Option<ClassId>, class: ClassId, name: NameId, from: Value, to: Option<Value>, timing: Timing, now: f64) -> Running {
+    pub fn new(reflection: &Reflection, id: InstanceId, pseudo: Option<u64>, class: ClassId, name: NameId, from: Value, to: Option<Value>, timing: Timing, now: f64) -> Running {
         let blend = reflection.class_property(class, name).and_then(blend_spec);
         Running {
             id,

@@ -455,6 +455,7 @@ impl<'a> Parser<'a> {
                 segments += 1;
                 if let Some(prev_class) = prev_pseudo
                     && first_pseudo_err.is_none()
+                    && !(combinator == Combinator::Pseudo && class.is_some_and(|child| nests(self.reflection, prev_class, child)))
                 {
                     let name = &*self.reflection.class(prev_class).name;
                     first_pseudo_err = Some(Cow::Owned(match combinator {
@@ -600,6 +601,16 @@ impl<'a> Parser<'a> {
     }
 }
 
+/// Whether a pseudo-instance of `child` may sit under one of `parent` (`::UIStroke::UIGradient`): "Some nested instances are
+/// supported, including UIGradient under UIStroke or UIConstraint under a UIGridLayout" (StyleRule.Selector's `::` row, docs
+/// https://create.roblox.com/docs/reference/engine/classes/StyleRule#Selector). Those two are the ones the docs name; any other
+/// pair stays the error `Pseudo-element `::X` is not a valid child of `::Y``.
+pub(crate) fn nests(reflection: &Reflection, parent: ClassId, child: ClassId) -> bool {
+    let named = |class: ClassId| &*reflection.class(class).name;
+    let constraint = reflection.class_id("UIConstraint").is_some_and(|of| reflection.class(child).is_a(of));
+    matches!((named(parent), named(child)), ("UIStroke", "UIGradient")) || (named(parent) == "UIGridLayout" && constraint)
+}
+
 /// Where a pseudo segment may not be: followed by another segment, or holding a tag, a state or a query; the first such error
 fn pseudo_error(reflection: &Reflection, group: &Group) -> Option<Cow<'static, str>> {
     for (index, segment) in group.segments.iter().enumerate() {
@@ -617,6 +628,12 @@ fn pseudo_error(reflection: &Reflection, group: &Group) -> Option<Cow<'static, s
             return Some(Cow::Owned(format!("Pseudo-element `::{name}` cannot contain queries (@{query}).")));
         }
         if let Some(next) = group.segments.get(index + 1) {
+            if next.combinator == Combinator::Pseudo
+                && let (Some(parent), Some(child)) = (segment.class, next.class)
+                && nests(reflection, parent, child)
+            {
+                continue;
+            }
             return Some(Cow::Owned(match next.combinator {
                 Combinator::Child => format!("Pseudo-element `::{name}` cannot contain children (>)."),
                 Combinator::Descendant => format!("Pseudo-element `::{name}` cannot contain descendants (>>)."),
