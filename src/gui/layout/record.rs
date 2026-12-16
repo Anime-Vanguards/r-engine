@@ -156,8 +156,7 @@ pub struct Record {
     /// written through `place` / `set_place` (crate-visible, like `cold` and `placed`, for `..Record::default()`)
     pub(crate) place: [f32; 6],
     pub(crate) cold: Option<Box<RecordCold>>,
-    /// The records of this object's laid-out subtree, itself included (what a client lays out again under an unchanged
-    /// object it re-lays: Stats::relaid_under; not an input or output of the layout)
+    /// The records of this object's laid-out subtree, itself included (a count; not an input or output of the layout)
     pub count: u32,
     pub visible: bool,
     pub(crate) placed: bool,

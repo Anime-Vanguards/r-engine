@@ -1,5 +1,5 @@
 //! Layout tests through the script API of what needs no font: frames, lists, grids, pages, canvases, AutomaticSize, UIScale,
-//! the top bar's band, the lazy layout's prices and the layout's caches. Expected values were recorded from the Luau runtime
+//! the top bar's band and the layout's caches. Expected values were recorded from the Luau runtime
 //! (the reference) running the same script. Text laid out with a host's fonts is the host's to test (r-interface's
 //! layout tests run this layout with its text engine).
 
@@ -250,9 +250,6 @@ end
 /// Lazy getters, change events of computed properties, lists (sort orders, alignment),
 /// AutomaticSize with padding and UIScale, CanvasPosition clamping and physical-pixel canvas
 /// offsets, rotation, UIPageLayout navigation and grids: the Luau runtime's values at DPI 1.5.
-/// A rect read pays the lazy layout a client runs for it (install.rs `ensure`): a canvas moved and read in the same Heartbeat
-/// handler pays the scroll's pass (123 us and 0.051 a record moved); moved in Heartbeat and read in the next frame's PreRender,
-/// after the frame's layout point, where a client has laid it out already, it pays nothing.
 /// A BillboardGui sized in pixels alone reads its Size's offsets as its AbsoluteSize (at device scale 1.5,
 /// round(1.5 x offset) / 1.5: r-object's gui-billboard-basics probes of a 0.747 client), and its content is laid out in it: the
 /// game's 544 x 85 name tag read 800 x 600, its content centred 128 pixels right of where a client centres it. One sized in
@@ -284,60 +281,6 @@ fn a_billboard_sized_in_pixels_reads_its_size() {
     assert!(lines.iter().any(|line| line == "print: studs 800 600"), "{lines:#?}");
     let lines = run(script, 1.5, 0.1);
     assert!(lines.iter().any(|line| line.starts_with("print: tag 544 85.333")), "{lines:#?}");
-}
-
-#[test]
-fn a_rect_read_after_a_change_pays_the_lazy_layout_a_client_runs() {
-    let output = run(
-        r#"
-        return function(Target)
-            local Scroller = Instance.new("ScrollingFrame")
-            Scroller.Size = UDim2.fromOffset(200, 200)
-            Scroller.CanvasSize = UDim2.fromOffset(0, 2200)
-            Scroller.Parent = Target
-            local Cards = {}
-            for I = 1, 20 do
-                local Card = Instance.new("Frame")
-                Card.Size = UDim2.fromOffset(100, 100)
-                Card.Position = UDim2.fromOffset(0, I * 100)
-                Card.Parent = Scroller
-                Cards[I] = Card
-            end
-            local RunService = game:GetService("RunService")
-            local function Twice()
-                local T0 = os.clock()
-                local _ = Cards[1].AbsolutePosition
-                local T1 = os.clock()
-                local _ = Cards[1].AbsolutePosition
-                local T2 = os.clock()
-                return ((T1 - T0) - (T2 - T1)) * 1e6
-            end
-            task.spawn(function()
-                RunService.Heartbeat:Wait()
-                RunService.Heartbeat:Wait()
-                local _ = Cards[1].AbsolutePosition
-                Scroller.CanvasPosition = Vector2.new(0, 50)
-                print(string.format("same %.3f", Twice()))
-                RunService.Heartbeat:Wait()
-                Scroller.CanvasPosition = Vector2.new(0, 100)
-                RunService.PreRender:Wait()
-                local _ = Cards[2].AbsolutePosition
-                local _ = Cards[1].Name
-                print(string.format("prerender %.3f", Twice()))
-            end)
-        end
-        "#,
-        1.0,
-        1.0,
-    );
-    let value = |name: &str| -> f64 {
-        let line = output.iter().find(|line| line.contains(&format!(": {name} "))).unwrap_or_else(|| panic!("{name} missing: {output:?}"));
-        line.rsplit(' ').next().unwrap().parse().unwrap()
-    };
-    let same = value("same");
-    assert!((120.0..130.0).contains(&same), "a read after a scroll in its handler pays {same:.2} us, a 0.747 client 123 + 0.05 a card");
-    let after = value("prerender");
-    assert!(after.abs() < 0.05, "a read in PreRender of a scroll made before the frame's layout point pays {after:.3} us");
 }
 
 #[test]
@@ -471,76 +414,6 @@ fn slots_are_guarded_by_generation_and_grow_by_chunks() {
     assert_eq!(slots.get(id(3, 2)).map(String::as_str), Some("again"));
 }
 
-/// Pins `shift_children`'s `stats.moved += 1` feeding `lazy_layout_price` (`install.rs`):
-/// moving a non-scroll parent with 100 nested children and reading a child's `AbsolutePosition`
-/// in the same Heartbeat charges `23 + (stored + 101) * 0.312` us (~55 us), not just the
-/// pass (~24 us) and not a 123 us scroll pass.
-#[test]
-fn lazy_layout_read_after_non_scroll_parent_move_charges_moved_descendants() {
-    let output = run(
-        r#"
-        return function(Target)
-            local Panel = Instance.new("Frame")
-            Panel.Size = UDim2.fromOffset(200, 200)
-            Panel.Position = UDim2.fromOffset(0, 0)
-            Panel.Parent = Target
-            local Wrapper = Instance.new("Frame")
-            Wrapper.Size = UDim2.fromOffset(180, 180)
-            Wrapper.Parent = Panel
-            local Children = {}
-            for I = 1, 100 do
-                local Child = Instance.new("Frame")
-                Child.Size = UDim2.fromOffset(40, 10)
-                Child.Position = UDim2.fromOffset(0, I)
-                Child.Parent = Wrapper
-                Children[I] = Child
-            end
-            local RunService = game:GetService("RunService")
-            local function Twice()
-                local T0 = os.clock()
-                local _ = Children[1].AbsolutePosition
-                local T1 = os.clock()
-                local _ = Children[1].AbsolutePosition
-                local T2 = os.clock()
-                return ((T1 - T0) - (T2 - T1)) * 1e6
-            end
-            task.spawn(function()
-                RunService.Heartbeat:Wait()
-                RunService.Heartbeat:Wait()
-                local _ = Children[1].AbsolutePosition
-                Panel.Position = UDim2.fromOffset(30, 15)
-                print(string.format("same %.3f", Twice()))
-                RunService.Heartbeat:Wait()
-                Panel.Position = UDim2.fromOffset(60, 15)
-                RunService.PreRender:Wait()
-                local _ = Children[2].AbsolutePosition
-                local _ = Children[1].Name
-                print(string.format("prerender %.3f", Twice()))
-            end)
-        end
-        "#,
-        1.0,
-        1.0,
-    );
-    let value = |name: &str| -> f64 {
-        let line = output
-            .iter()
-            .find(|line| line.contains(&format!(": {name} ")))
-            .unwrap_or_else(|| panic!("{name} missing: {output:?}"));
-        line.rsplit(' ').next().unwrap().parse().unwrap()
-    };
-    let same = value("same");
-    assert!(
-        (50.0..62.0).contains(&same),
-        "same-Heartbeat read after moving parent + 101 descendants should pay ~55 us (23 + ~102 * 0.312), got {same:.2} us"
-    );
-    let after = value("prerender");
-    assert!(
-        after.abs() < 0.05,
-        "PreRender read after the frame's layout point should pay ~0 us, got {after:.3} us"
-    );
-}
-
 /// Direct `engine::layout` stats check for ScrollingFrame coalescing (`clamp_canvas_position`
 /// does not force `ensure` on write) and separation of `scroll_moved`/`scroll_passes` from `moved`.
 #[test]
@@ -620,9 +493,9 @@ fn scroll_stats_coalesce_within_frame_and_separate_from_moved() {
 
 /// A scroll written after the layout that moves the canvas basis (layout-canvas-rescroll's g10 frame at device scale 2,
 /// UIScale 0.77: (13.37, 21.71) moves the basis an ulp) lays the canvas children out again to the rects a frame scrolled
-/// from the start has, and is priced as a scroll: one scroll pass moving its 5 children, nothing stored or laid out.
+/// from the start has, and counts as a scroll: one scroll pass moving its 5 children, nothing stored or laid out.
 #[test]
-fn a_scroll_that_moves_the_canvas_basis_lays_the_children_out_again_at_a_scrolls_price() {
+fn a_scroll_that_moves_the_canvas_basis_lays_the_children_out_again_as_a_scroll() {
     let (lua, engine) = start(2.0);
     let script = {
         let mut state = engine.state.borrow_mut();

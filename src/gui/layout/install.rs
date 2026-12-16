@@ -29,69 +29,24 @@ fn with_pass<R>(engine: &Engine, f: impl FnOnce(&mut Pass) -> R) -> Option<R> {
 }
 
 /// `Layout.Ensure(Proxy)`: lays out `id`'s tree when it changed (lazy computed-property reads),
-/// then applies pending scrolls. A tree changed since the frame's layout point (`Layout::mark_frame_layout`) is one a client lays
-/// out for this read: the script pays the pass ([`lazy_layout_price`]); one changed before it the client had laid out already.
+/// then applies pending scrolls.
 pub fn ensure(engine: &Engine, id: InstanceId) {
     crate::gui::wake(engine);
     let _memory = crate::gui::memory_scope();
-    let price = with_pass(engine, |pass| {
+    with_pass(engine, |pass| {
         if pass.state.dom.get(id).is_none() {
-            return 0.0;
+            return;
         }
         let root = pass.find_root(id);
         if pass.l.server {
             pass.l.read_on_server(pass.state, pass.reflection, root);
         }
-        // (what the per-frame pass laid out of this tree's changes since the frame's layout point: a client lays them out now)
-        let mut price = pass.l.owed.remove(&root).unwrap_or(0.0);
         if !pass.is_laid_out(root) {
-            let charged = pass.l.changed_since_frame_layout(root);
-            let before = pass.l.stats;
-            let version = pass.l.record(id).map(|record| record.version);
             pass.run(root);
-            // (measured: a read of an object the change left alone, after a write that re-lays nothing, such as another
-            // label's Text, lays nothing out for the read: about 1 us over a clean read)
-            let read_changed = pass.l.record(id).map(|record| record.version) != version;
-            let relaid = pass.l.stats.relaid > before.relaid;
-            if charged && (read_changed || relaid) {
-                price += lazy_layout_price(&before, &pass.l.stats, read_changed);
-                if pass.l.print_stats {
-                    let (after, before) = (pass.l.stats, before);
-                    eprintln!(
-                        "layout-lazy {:.2} us computed={} stored={} moved={} skipped={} memo={} near={}",
-                        price * 1e6,
-                        after.computed - before.computed,
-                        after.stored - before.stored,
-                        after.moved - before.moved,
-                        after.skipped - before.skipped,
-                        after.memo - before.memo,
-                        after.relaid_near - before.relaid_near
-                    );
-                }
-            }
         }
-        // (a scroll made since the frame's layout point: a client lays the scrolled tree out at its next read, this one for this
-        // tree; every pending scroll is applied here, another tree's is owed to its own next read)
-        for (scrolled, moved, after) in pass.process_scrolls() {
-            if !after || moved == 0 {
-                continue;
-            }
-            let scroll = LAZY_SCROLL_PASS + LAZY_SCROLL_OBJECT * moved as f64;
-            if pass.l.print_stats {
-                eprintln!("layout-lazy-scroll {:.2} us moved={moved}", scroll * 1e6);
-            }
-            let scrolled_root = pass.find_root(scrolled);
-            if scrolled_root == root {
-                price += scroll;
-            } else {
-                *pass.l.owed.entry(scrolled_root).or_default() += scroll;
-            }
-        }
-        price
+        // (every pending scroll is applied here)
+        pass.process_scrolls();
     });
-    if let Some(price) = price.filter(|price| *price > 0.0) {
-        engine.state.borrow().sched.charge(price);
-    }
 }
 
 /// Lays out `id`'s tree when it changed, at no price: Roblox's own GUI (chrome.rs), which a client's core scripts lay out
@@ -102,40 +57,11 @@ pub fn ensure_uncharged(engine: &Engine, id: InstanceId) {
             return;
         }
         let root = pass.find_root(id);
-        pass.l.owed.remove(&root);
         if !pass.is_laid_out(root) {
             pass.run(root);
         }
     });
 }
-
-/// What a client spends laying a changed GUI out for a script's read (`ensure`): a pass, the records it stored or moved, the
-/// texts it laid out when the read object is among what changed (`texts_read`: a label's TextBounds after its Text), and
-/// after a geometry write the written objects' unchanged siblings, which the read lays out again (`Stats::relaid_near`; one
-/// it skipped elsewhere, unchanged, costs about nothing).
-fn lazy_layout_price(before: &super::Stats, after: &super::Stats, texts_read: bool) -> f64 {
-    let objects = (after.stored - before.stored) + (after.moved - before.moved);
-    let siblings = after.relaid_near - before.relaid_near;
-    let texts = if texts_read { after.texts - before.texts } else { 0 };
-    LAZY_LAYOUT_PASS + LAZY_LAYOUT_OBJECT * objects as f64 + LAZY_LAYOUT_SIBLING * siblings as f64 + LAZY_LAYOUT_TEXT * texts as f64
-}
-
-// A client's lazy layout, measured in a rendered Studio 0.747 client (Roblox, notes/cost-calibration.md "Lazy reads"): the
-// first computed-property read after a write in Heartbeat, less a first read after no write (about 8 us, which a read costs
-// whatever it lays out), 25 rounds a case, the geometric mean of two sessions (one ran 1.3 to 2.1x slower throughout on a
-// loaded machine). One card's inner frame resized among 100 / 300 / 1,000 cards of a grid (4 records stored, no sibling of
-// the frame re-laid): 23 us, flat; a frame's leaf resized at depth 1 or 32 among 20 siblings: 38 / 35 us (the ancestors cost
-// nothing seen); one child of a plain frame resized among 100 / 300 / 1,000 children: 80 / 205 / 707 us, 0.68 us a sibling
-// (a read lays out the written object's siblings again, not the rest of the tree as the frame's layout does); a label's Text
-// changed and its TextBounds read: 64 us; a ScrollingFrame of 100 / 300 / 1,000 cards scrolled and a card's AbsolutePosition
-// read: 138 / 169 / 276 us, 123 us and 0.051 a moved record. (A Studio 0.744 lobby probe priced 2.3 us a pass, 0.312 a
-// record and 62 a scroll; the record price is kept, the new cases do not tell it apart.)
-const LAZY_LAYOUT_PASS: f64 = 23e-6;
-const LAZY_LAYOUT_OBJECT: f64 = 0.312e-6;
-const LAZY_LAYOUT_SIBLING: f64 = 0.68e-6;
-const LAZY_LAYOUT_TEXT: f64 = 40e-6;
-const LAZY_SCROLL_PASS: f64 = 123e-6;
-const LAZY_SCROLL_OBJECT: f64 = 0.051e-6;
 
 /// `Layout.Ensure(Proxy)` for a caller that already holds the engine state: a PropertyChanged
 /// hook (runtime/input scrolling.luau refreshes a presented ScrollingFrame when ScrollingEnabled
@@ -165,8 +91,8 @@ pub fn ensure_with_state(engine: &Engine, state: &mut crate::State, id: Instance
 /// are laid out: their stored sizes reach the queries through `styles::size_changed`, a size written in a binding, by the
 /// tween step, in Heartbeat or in deferred work before it included (measured in a 0.747 client, the parity backlog's
 /// probe/r-interface-U03 style_late job: IsActive reads true at the same frame's RenderStepped for each of those writes,
-/// data/studio/style-query-late/). What this lays out of a change since the frame's layout point (none, at that point) stays
-/// owed to the tree's next read (as in [`update_all`]). One count a frame while no StyleQuery exists.
+/// data/studio/style-query-late/). One count a frame while no StyleQuery
+/// exists.
 fn query_layout(engine: &Engine, query: ClassId) {
     let version = {
         let state = engine.state.borrow();
@@ -218,12 +144,7 @@ fn query_layout(engine: &Engine, query: ClassId) {
             let root = pass.l.query_roots[index];
             index += 1;
             if !pass.is_laid_out(root) {
-                let owed = pass.l.changed_since_frame_layout(root);
-                let before = pass.l.stats;
                 pass.run(root);
-                if owed {
-                    *pass.l.owed.entry(root).or_default() += lazy_layout_price(&before, &pass.l.stats, true);
-                }
             }
         }
         pass.l.query_checked = Some((pass.l.clock, pass.l.generation));
@@ -250,33 +171,21 @@ pub fn update_all(engine: &Engine) {
         // (a server lays out at a frame only the LayerCollectors its scripts' reads laid out: Layout::read_on_server)
         let roots = if pass.l.server { pass.l.server_roots(pass.state) } else { pass.displayed_roots(game, &nested) };
         let mut ran = false;
-        // (a change since the frame's layout point that this pass lays out is still owed to the tree's next read: ensure)
         for root in roots {
             if !pass.is_laid_out(root) {
-                let owed = pass.l.changed_since_frame_layout(root);
-                let before = pass.l.stats;
                 pass.run(root);
-                if owed {
-                    *pass.l.owed.entry(root).or_default() += lazy_layout_price(&before, &pass.l.stats, true);
-                }
                 ran = true;
             }
         }
         if !pass.l.scrolled_is_empty() {
             let started = std::time::Instant::now();
-            for (scrolled, moved, after) in pass.process_scrolls() {
-                if after && moved > 0 {
-                    let root = pass.find_root(scrolled);
-                    *pass.l.owed.entry(root).or_default() += LAZY_SCROLL_PASS + LAZY_SCROLL_OBJECT * moved as f64;
-                }
-            }
+            pass.process_scrolls();
             pass.l.stats.time += super::elapsed(started);
             ran = true;
         }
         // (the frame's layout lays out the TextBounds a first read did not see: pass.rs holds_text_bounds)
         pass.release_held_bounds(None);
-        pass.l.count_resorts();
-        if pass.l.scrolled_is_empty() && pass.l.held_bounds.is_empty() && pass.l.resort_roots.is_empty() {
+        if pass.l.scrolled_is_empty() && pass.l.held_bounds.is_empty() {
             pass.l.update_all_clean = Some((pass.l.clock, pass.l.generation, pass.state.dom.structure_version, game));
         } else {
             pass.l.update_all_clean = None;
@@ -284,7 +193,7 @@ pub fn update_all(engine: &Engine) {
         if ran && pass.l.print_stats {
             let stats = pass.l.stats;
             eprintln!(
-                "layout-stats {} passes={} computed={} memo={} measures={} stored={} skipped={} moved={} texts={} relaid={} relaidUnder={}",
+                "layout-stats {} passes={} computed={} memo={} measures={} stored={} skipped={} moved={} texts={}",
                 stats.time * 1000.0,
                 stats.passes,
                 stats.computed,
@@ -293,9 +202,7 @@ pub fn update_all(engine: &Engine) {
                 stats.stored,
                 stats.skipped,
                 stats.moved,
-                stats.texts,
-                stats.relaid,
-                stats.relaid_under
+                stats.texts
             );
             pass.l.cumulative.add(&pass.l.stats);
             pass.l.stats = Default::default();
@@ -429,8 +336,6 @@ pub fn take_churn(engine: &Engine) -> Vec<super::LayoutChurnEntry> {
             moved: churn.moved,
             scroll_passes: churn.scroll_passes,
             scroll_moved: churn.scroll_moved,
-            relaid: churn.relaid,
-            relaid_under: churn.relaid_under,
         });
     }
     entries.sort_by(|a, b| a.id.cmp(&b.id));
@@ -528,28 +433,18 @@ pub fn turn_page(engine: &Engine, owner: InstanceId, step: i64) -> Option<bool> 
 fn ensure_laid_out(engine: &Engine, id: InstanceId) {
     crate::gui::wake(engine);
     let _memory = crate::gui::memory_scope();
-    let price = with_pass(engine, |pass| {
+    with_pass(engine, |pass| {
         if pass.state.dom.get(id).is_none() {
-            return 0.0;
+            return;
         }
         let root = pass.find_root(id);
         if pass.l.server {
             pass.l.read_on_server(pass.state, pass.reflection, root);
         }
-        let mut price = pass.l.owed.remove(&root).unwrap_or(0.0);
         if !pass.is_laid_out(root) {
-            let charged = pass.l.changed_since_frame_layout(root);
-            let before = pass.l.stats;
             pass.run(root);
-            if charged {
-                price += lazy_layout_price(&before, &pass.l.stats, true);
-            }
         }
-        price
     });
-    if let Some(price) = price.filter(|price| *price > 0.0) {
-        engine.state.borrow().sched.charge(price);
-    }
 }
 
 /// `Layout.ClampCanvasPosition`: the assigned position clamped against the frame's current layout
@@ -868,7 +763,7 @@ fn part_motion_leaves_an_attached_surface_gui_laid_out() {
     let snapshot = || {
         let guard = engine.layout().borrow();
         let layout = guard.as_ref().unwrap();
-        (layout.clock, layout.geometry_version, layout.changed.clone(), layout.resort_roots.clone(), layout.styled.get())
+        (layout.clock, layout.geometry_version, layout.changed.clone(), layout.styled.get())
     };
     let before = snapshot();
     let scene = state.physics.take();

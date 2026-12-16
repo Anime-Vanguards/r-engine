@@ -3112,8 +3112,7 @@ impl<'a> Pass<'a> {
     }
 
     /// Lays a scrolled ScrollingFrame's canvas out again in place, its own record unchanged (a scroll that moved its canvas
-    /// basis: `apply_scroll`), and counts what it laid out as the scroll's moved records, as a client prices a scroll
-    /// (install.rs LAZY_SCROLL_*, cost.rs CLIENT_LAYOUT_SCROLL_MOVED_MS) whichever way the children change.
+    /// basis: `apply_scroll`), and counts what it laid out as the scroll's moved records whichever way the children change.
     fn relay_canvas(&mut self, id: InstanceId) {
         let Some(record) = self.l.records.get(id).cloned() else { return };
         let before = self.l.stats;
@@ -3208,15 +3207,6 @@ impl<'a> Pass<'a> {
             if old.same_inputs(&record) {
                 self.l.stats.skipped += 1;
                 let count = old.count.max(1);
-                if let Some(parents) = &self.l.relaying {
-                    // (a client lays it out again after a geometry write in the tree, and walks its subtree; a read lays out
-                    // the written objects' siblings only)
-                    self.l.stats.relaid += 1;
-                    self.l.stats.relaid_under += u64::from(count - 1);
-                    if self.state.dom.at(id).parent.is_some_and(|parent| parents.contains(&parent)) {
-                        self.l.stats.relaid_near += 1;
-                    }
-                }
                 self.add_count(count);
                 cache_counts::hit(Cache::Records);
                 return;
@@ -3930,16 +3920,11 @@ impl<'a> Pass<'a> {
         if self.l.track_churn {
             self.l.pass_churn.clear();
         }
-        // (a pass after a geometry write in this tree: a client re-lays its unchanged objects too, Stats::relaid)
-        self.l.relaying = self.l.take_relay(root);
         self.loose = self.unheld(root);
-        let relaid_before = (self.l.stats.relaid, self.l.stats.relaid_under);
         self.l.count_stack.clear();
         self.layout_root(root);
-        self.l.relaying = None;
         if self.l.track_churn {
-            let relaid = (self.l.stats.relaid - relaid_before.0, self.l.stats.relaid_under - relaid_before.1);
-            self.attribute_pass_churn(root, relaid);
+            self.attribute_pass_churn(root);
         }
         let elapsed = super::elapsed(started);
         self.l.stats.time += elapsed;
@@ -3951,9 +3936,8 @@ impl<'a> Pass<'a> {
     /// object(s) in `root`'s tree whose change dirtied the pass (`dirty_sources`), so ancestors
     /// re-stored only because a descendant changed transfer their records to the changed
     /// descendant(s), and reflowed siblings/descendants transfer theirs to the nearest changed
-    /// container/source. Conserves exact totals across all attributed drivers. `relaid`: the pass's re-laid records (and
-    /// those under them), shared by the pass's sources.
-    fn attribute_pass_churn(&mut self, root: InstanceId, relaid: (u64, u64)) {
+    /// container/source. Conserves exact totals across all attributed drivers.
+    fn attribute_pass_churn(&mut self, root: InstanceId) {
         let raw = std::mem::take(&mut self.l.pass_churn);
         let mut sources_in_root: Vec<InstanceId> = Vec::new();
         let mut remove_sources: Vec<InstanceId> = Vec::new();
@@ -3967,15 +3951,6 @@ impl<'a> Pass<'a> {
         }
         for src in remove_sources {
             self.l.dirty_sources.remove(&src);
-        }
-        if relaid != (0, 0) {
-            let targets: Vec<InstanceId> = if sources_in_root.is_empty() { vec![root] } else { sources_in_root.clone() };
-            let share = 1.0 / targets.len() as f64;
-            for src in targets {
-                let entry = self.l.churn.entry(src).or_default();
-                entry.relaid += relaid.0 as f64 * share;
-                entry.relaid_under += relaid.1 as f64 * share;
-            }
         }
         if raw.is_empty() {
             return;
