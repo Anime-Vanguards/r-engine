@@ -303,6 +303,9 @@ impl Limits {
             ("ScrollingFrame", "ScrollBarThickness") => Limits::Range(0.0, f64::INFINITY),
             ("GuiObject", "BorderSizePixel") => Limits::Range(0.0, 100.0),
             ("UITextSizeConstraint", "MaxTextSize" | "MinTextSize") => Limits::Range(1.0, 100.0),
+            // (documented, not measured: "must be non-negative", "clamped to a minimum of 0.01")
+            ("UIGridLayout", "FillDirectionMaxCells") => Limits::Range(0.0, f64::INFINITY),
+            ("UIPageLayout", "TweenTime") => Limits::Range(0.01, f64::INFINITY),
             ("UIScale", "Scale") => Limits::Range(1e-7_f32 as f64, 1000.0),
             ("UIAspectRatioConstraint", "AspectRatio") => Limits::Positive,
             _ => Limits::None,

@@ -14,6 +14,7 @@
 
 pub mod ids;
 mod install;
+mod pages;
 mod pass;
 pub mod record;
 #[cfg(test)]
@@ -23,7 +24,7 @@ use std::time::Instant;
 
 use rustc_hash::{FxHashMap, FxHashSet};
 
-pub use install::{displayed_roots, ensure, ensure_uncharged, ensure_with_state, install, install_server, invalidate, mark_changed, pages, resize_screen, set_track_churn, start, stats_snapshot, take_churn, topbar_moved, turn_page, update_all};
+pub use install::{displayed_roots, ensure, ensure_uncharged, ensure_with_state, install, install_server, invalidate, mark_changed, page_layout, pages, resize_screen, set_focused_box, set_track_churn, start, stats_snapshot, take_churn, topbar_moved, turn_page, turn_page_by, update_all};
 pub use record::{Rect, Record, ScrollBars, TextInfo, Transform, absolute_position};
 
 use crate::{InstanceId, K, NameId, Reflection, State, styles};
@@ -515,6 +516,8 @@ pub struct Layout {
     /// By object, the page the wheel turned the pseudo UIPageLayout a style gives it to (a pseudo-instance has no CurrentPage:
     /// install.rs `turn_page`); none: its first page
     pub pseudo_pages: FxHashMap<InstanceId, InstanceId>,
+    /// The UIPageLayouts whose page changed and that have not come to rest, in the order they started (pages.rs)
+    pub(crate) page_turns: Vec<pages::PageTurn>,
     /// Counters already flushed by `print_stats` so [`Self::total_stats`] stays monotonic
     cumulative: Stats,
     pub print_stats: bool,
@@ -606,6 +609,7 @@ impl Layout {
             stats: Stats::default(),
             styled: Default::default(),
             pseudo_pages: FxHashMap::default(),
+            page_turns: Vec::new(),
             cumulative: Stats::default(),
             frame_layout_clock: 0,
             scroll_marks: FxHashMap::default(),
@@ -989,6 +993,7 @@ impl Layout {
         self.unmark_scrolled(id);
         self.overscroll.remove(&id);
         self.pseudo_pages.remove(&id);
+        self.page_turns.retain(|turn| turn.layout != id);
         self.changed.remove(&id);
         self.churn.remove(&id);
         self.dirty_sources.remove(&id);

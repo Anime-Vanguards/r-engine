@@ -412,12 +412,7 @@ pub fn pages(engine: &Engine, layout: InstanceId) -> Vec<InstanceId> {
 pub fn turn_page(engine: &Engine, owner: InstanceId, step: i64) -> Option<bool> {
     let Some((layout, page)) = with_pass(engine, |pass| pass.wheel_page(owner, step)).flatten()? else { return Some(false) };
     match layout {
-        crate::gui::styled::Part::Instance(layout) => {
-            if let Some(current_page) = engine.reflection.name_id("CurrentPage") {
-                set_property(engine, layout, current_page, Value::Instance(page));
-            }
-            mark_changed(engine, layout);
-        }
+        crate::gui::styled::Part::Instance(layout) => super::pages::turn_to(engine, layout, page, Some(step)),
         crate::gui::styled::Part::Pseudo(of, _) => {
             if let Ok(mut guard) = engine.layout().try_borrow_mut() && let Some(layout) = guard.as_mut() {
                 layout.pseudo_pages.insert(of, page);
@@ -426,6 +421,39 @@ pub fn turn_page(engine: &Engine, owner: InstanceId, step: i64) -> Option<bool> 
         }
     }
     Some(true)
+}
+
+/// A gamepad's L1 (`step` -1) or R1 (1) over `owner`: as [`turn_page`], where its UIPageLayout has GamepadInputEnabled; a swipe
+/// (`touch`) where it has TouchInputEnabled. None when `owner` has no UIPageLayout child that takes it.
+pub fn turn_page_by(engine: &Engine, owner: InstanceId, step: i64, touch: bool) -> Option<bool> {
+    let layout = page_layout(engine, owner)?;
+    if !super::pages::flag(engine, layout, if touch { "TouchInputEnabled" } else { "GamepadInputEnabled" }, true) {
+        return None;
+    }
+    Some(super::pages::step(engine, layout, step))
+}
+
+/// `owner`'s UIPageLayout child, when it lays `owner` out
+pub fn page_layout(engine: &Engine, owner: InstanceId) -> Option<InstanceId> {
+    crate::gui::wake(engine);
+    with_pass(engine, |pass| pass.page_layout_of(owner)).flatten()
+}
+
+/// The pages of a UIPageLayout whose rects meet their container's
+pub(super) fn pages_shown(engine: &Engine, layout: InstanceId) -> Vec<InstanceId> {
+    with_pass(engine, |pass| pass.pages_shown(layout)).unwrap_or_default()
+}
+
+/// The TextBox that has the focus, or none: it shows its text with its RichText tags (documented, TextBox.RichText)
+pub fn set_focused_box(engine: &Engine, id: Option<InstanceId>) {
+    let old = std::mem::replace(&mut engine.state.borrow_mut().focused_text_box, id);
+    if old != id {
+        for id in [old, id].into_iter().flatten() {
+            if engine.state.borrow().dom.get(id).is_some() {
+                mark_changed(engine, id);
+            }
+        }
+    }
 }
 
 /// Ensures `id`'s tree is laid out so its records (e.g. `scroll_max`) are current, without flushing
@@ -621,53 +649,8 @@ fn install_members(engine: &Rc<Engine>) {
         }
     }
 
-    // UIPageLayout navigation (offline pages switch immediately, as with Animated = false)
-    if let (Some(page), Some(current_page)) = (class("UIPageLayout"), n("CurrentPage")) {
-        let set_page = move |engine: &Engine, layout: InstanceId, target: Option<InstanceId>| {
-            if let Some(target) = target {
-                set_property(engine, layout, current_page, Value::Instance(target));
-                mark_changed(engine, layout);
-            }
-        };
-        if let Some(name) = n("JumpTo") {
-            let jump: MethodFn = Rc::new(move |_, engine, id, args| {
-                set_page(engine, id, args.instance(1));
-                Ok(none())
-            });
-            behaviors.add_method(page, name, jump);
-        }
-        if let Some(name) = n("JumpToIndex") {
-            let jump: MethodFn = Rc::new(move |_, engine, id, args| {
-                let index = args.number(1).unwrap_or(0.0);
-                let list = pages(engine, id);
-                let target = if index >= 0.0 && index.fract() == 0.0 { list.get(index as usize).copied() } else { None };
-                set_page(engine, id, target);
-                Ok(none())
-            });
-            behaviors.add_method(page, name, jump);
-        }
-        let circular = n("Circular");
-        for (member, step) in [("Next", 1i64), ("Previous", -1i64)] {
-            let Some(name) = n(member) else { continue };
-            let navigate: MethodFn = Rc::new(move |_, engine, id, _| {
-                let list = pages(engine, id);
-                let current = engine.state.borrow().dom.raw_get(id, current_page).and_then(Value::as_instance);
-                let index = list.iter().position(|p| Some(*p) == current).map_or(0, |i| i as i64);
-                let is_circular = circular.is_some_and(|c| matches!(engine.state.borrow().dom.raw_get(id, c), Some(Value::Bool(true))));
-                let wanted = index + step;
-                let target = if wanted >= 0 && (wanted as usize) < list.len() {
-                    Some(list[wanted as usize])
-                } else if is_circular && !list.is_empty() {
-                    Some(if step > 0 { list[0] } else { list[list.len() - 1] })
-                } else {
-                    None
-                };
-                set_page(engine, id, target);
-                Ok(none())
-            });
-            behaviors.add_method(page, name, navigate);
-        }
-    }
+    // UIPageLayout navigation (pages.rs)
+    super::pages::install(engine, &mut behaviors);
 
     if let Some(scrolling) = class("ScrollingFrame") {
         for name in ["AbsoluteCanvasSize", "AbsoluteWindowSize"] {
@@ -726,6 +709,8 @@ fn install_members(engine: &Rc<Engine>) {
         }),
         IdleHook { idle: Rc::new(frame_pass_idle), skipped: None },
     );
+    // (after the frame's pass: the pages' events go by where it laid them)
+    super::pages::install_hooks(engine);
 }
 
 #[test]

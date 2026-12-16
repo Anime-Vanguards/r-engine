@@ -1012,6 +1012,8 @@ pub struct State {
     /// The style pass is telling the property hooks of a styled value it changed (styles/resolve.rs): no script wrote the property,
     /// whose own value is as it was (a layer redraws it; loopback's server and the recorder tell it from a write)
     pub styled_write: bool,
+    /// The TextBox that has the focus (gui::layout::set_focused_box): it shows its text with the RichText tags
+    pub focused_text_box: Option<InstanceId>,
     /// With [`State::styled_write`]: the class of the pseudo-instance (styles::pseudo) whose value the pass changed, the property
     /// hooks given the instance it belongs to and the pseudo-instance's property (`Parent` where the pseudo-instance was made or went)
     pub styled_pseudo: Option<ClassId>,
@@ -1481,6 +1483,7 @@ impl Engine {
                 loopback_log: None,
                 quiet_write: false,
                 styled_write: false,
+                focused_text_box: None,
                 styled_pseudo: None,
                 ancestry_signals: 0,
                 scripts: Default::default(),

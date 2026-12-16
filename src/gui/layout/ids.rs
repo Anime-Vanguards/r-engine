@@ -117,6 +117,7 @@ pub mod E {
     pub const AT_END: u8 = 37;
     pub const SPLIT_WORD: u8 = 38;
     pub const TOP: u8 = 39;
+    pub const ALWAYS: u8 = 40;
 
     pub const NAMES: &[(&str, u8)] = &[
         ("None", NONE),
@@ -157,6 +158,7 @@ pub mod E {
         ("AtEnd", AT_END),
         ("SplitWord", SPLIT_WORD),
         ("Top", TOP),
+        ("Always", ALWAYS),
     ];
 }
 
@@ -224,7 +226,6 @@ const APPEARANCE: &[&str] = &[
     "ScaleType",
     "ScrollBarImageColor3",
     "ScrollBarImageTransparency",
-    "ScrollingEnabled",
     "Selectable",
     "Selected",
     "SelectionGroup",
@@ -276,7 +277,7 @@ names!(
     VerticalAlignment, Padding, Wraps, HorizontalFlex, VerticalFlex, ItemLineAlignment, FlexMode,
     GrowRatio, ShrinkRatio, CellSize, CellPadding, FillDirectionMaxCells, StartCorner, CurrentPage,
     MajorAxis, FillEmptySpaceColumns, FillEmptySpaceRows, ScrollBarThickness, CanvasSize,
-    ScrollingDirection, AutomaticCanvasSize, VerticalScrollBarInset, HorizontalScrollBarInset,
+    ScrollingDirection, ScrollingEnabled, AutomaticCanvasSize, VerticalScrollBarInset, HorizontalScrollBarInset,
     VerticalScrollBarPosition, CanvasPosition, ScreenInsets, Enabled, DisplayOrder, ClipsDescendants,
     AbsolutePosition, AbsoluteSize, AbsoluteRotation, TextBounds, TextFits, AbsoluteContentSize,
     AbsoluteCellSize, AbsoluteCellCount, AbsoluteCanvasSize, AbsoluteWindowSize, Circular, ScrollWheelInputEnabled,

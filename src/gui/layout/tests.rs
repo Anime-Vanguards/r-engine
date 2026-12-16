@@ -223,6 +223,7 @@ return function(Target)
 	Pages.Size = UDim2.fromOffset(100, 100)
 	Pages.Parent = Holder
 	local PageLayout = Instance.new("UIPageLayout")
+	PageLayout.Animated = false
 	PageLayout.Parent = Pages
 	for Index = 1, 3 do
 		local Page = Instance.new("Frame")
@@ -1576,4 +1577,152 @@ fn a_change_moves_the_subtree_stamp_of_its_screen_gui_only() {
     let (a1, b1) = stamps();
     assert!(a1 > a0, "a descendant's write stamps its ScreenGui: {a0} -> {a1}");
     assert_eq!(b1, b0, "another ScreenGui's stamp stays");
+}
+
+/// Runs `source` (statements, which may wait) to its end
+fn documented(source: &str) {
+    let lines = run(&format!("return function(Target)\ntask.spawn(function()\n{source}\nprint('done')\nend)\nend"), 1.0, 3.0);
+    assert!(lines.iter().any(|line| line == "print: done"), "{lines:#?}");
+}
+
+const PAGES: &str = r#"
+local Box = Instance.new("Frame")
+Box.Size = UDim2.fromOffset(200, 100)
+Box.Parent = Target
+local Layout = Instance.new("UIPageLayout")
+Layout.SortOrder = Enum.SortOrder.LayoutOrder
+Layout.EasingStyle = Enum.EasingStyle.Linear
+Layout.TweenTime = 0.5
+Layout.Parent = Box
+local Pages = {}
+for I = 1, 4 do
+    Pages[I] = Instance.new("Frame")
+    Pages[I].LayoutOrder = I
+    Pages[I].Size = UDim2.fromScale(1, 1)
+    Pages[I].Parent = Box
+end
+local Log = {}
+for _, Name in { "PageEnter", "PageLeave", "Stopped" } do
+    Layout[Name]:Connect(function(Page)
+        table.insert(Log, Name .. table.find(Pages, Page))
+    end)
+end
+task.wait(0.1)
+"#;
+
+/// UIPageLayout, as documented (classes/UIPageLayout): "Sets UIPageLayout.CurrentPage to the target and animates the transition";
+/// "PageEnter: Fires when a sibling page's bounding rect begins intersecting the parent's clip region", PageLeave when it stops;
+/// "Stopped: Fires when a page-navigation animation reaches its target"
+#[test]
+fn a_page_layout_moves_to_its_page_and_tells_of_it() {
+    documented(&format!(
+        r#"{PAGES}
+        Layout:Next()
+        assert(Layout.CurrentPage == Pages[2])
+        task.wait(0.25)
+        local X = Pages[2].AbsolutePosition.X
+        assert(X > 50 and X < 150, "halfway: " .. X)
+        assert(table.concat(Log, " ") == "PageEnter2", table.concat(Log, " "))
+        task.wait(0.5)
+        assert(Pages[2].AbsolutePosition.X == 0)
+        assert(table.concat(Log, " ") == "PageEnter2 PageLeave1 Stopped2", table.concat(Log, " "))"#
+    ));
+}
+
+/// "Animated transitions take the shortest rotational path around the wrap boundary" (UIPageLayout.Circular); "When set to false,
+/// page transitions are instantaneous", and Stopped "does not fire" for those (UIPageLayout.Animated, Stopped)
+#[test]
+fn a_circular_page_layout_goes_round_its_ends() {
+    documented(&format!(
+        r#"{PAGES}
+        Layout.Circular = true
+        Layout:Previous()
+        assert(Layout.CurrentPage == Pages[4])
+        task.wait(0.25)
+        local X = Pages[4].AbsolutePosition.X
+        assert(X < -50 and X > -150, "from the left: " .. X)
+        task.wait(0.5)
+        Layout.Animated = false
+        table.clear(Log)
+        Layout:Next()
+        assert(Layout.CurrentPage == Pages[1] and Pages[1].AbsolutePosition.X == 0)
+        task.wait(0.1)
+        assert(table.concat(Log, " ") == "PageEnter1 PageLeave4", table.concat(Log, " "))"#
+    ));
+}
+
+/// "passing nil or an instance that is not part of the layout throws an error" (JumpTo); "Out-of-bounds indices are wrapped modulo
+/// the page count" (JumpToIndex); "The value is clamped to a minimum of 0.01" (TweenTime)
+#[test]
+fn a_page_layout_jumps_to_its_own_pages() {
+    documented(&format!(
+        r#"{PAGES}
+        Layout.Animated = false
+        assert(not pcall(Layout.JumpTo, Layout, nil) and not pcall(Layout.JumpTo, Layout, Target))
+        Layout:JumpTo(Pages[3])
+        assert(Layout.CurrentPage == Pages[3])
+        Layout:JumpToIndex(5)
+        assert(Layout.CurrentPage == Pages[2])
+        Layout:JumpToIndex(-1)
+        assert(Layout.CurrentPage == Pages[4])
+        Layout.TweenTime = 0
+        assert(math.abs(Layout.TweenTime - 0.01) < 1e-6)"#
+    ));
+}
+
+/// ScrollBarInset.Always: "The canvas will always be inset for the respective scroll bar, regardless of whether that scroll bar is
+/// showing"; ScrollingFrame.ScrollingEnabled: "If false, no scroll bars will be rendered"
+#[test]
+fn a_scrolling_frame_insets_its_canvas_as_documented() {
+    documented(
+        r#"
+        local Scroll = Instance.new("ScrollingFrame")
+        Scroll.Size = UDim2.fromOffset(200, 100)
+        Scroll.CanvasSize = UDim2.new()
+        Scroll.ScrollBarThickness = 10
+        Scroll.BorderSizePixel = 0
+        Scroll.VerticalScrollBarInset = Enum.ScrollBarInset.Always
+        Scroll.Parent = Target
+        local Child = Instance.new("Frame")
+        Child.Size = UDim2.new(1, 0, 0, 10)
+        Child.Parent = Scroll
+        assert(Child.AbsoluteSize.X == 190 and Scroll.AbsoluteWindowSize.X == 200, tostring(Child.AbsoluteSize))
+        Scroll.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
+        assert(Child.AbsoluteSize.X == 200)
+        Scroll.CanvasSize = UDim2.fromOffset(0, 300)
+        assert(Child.AbsoluteSize.X == 190 and Scroll.AbsoluteWindowSize.X == 190)
+        Scroll.ScrollingEnabled = false
+        assert(Child.AbsoluteSize.X == 200 and Scroll.AbsoluteWindowSize.X == 200, tostring(Child.AbsoluteSize))"#,
+    );
+}
+
+/// ui/grid-table-layouts: "if the UISizeConstraint.MaxSize property restricts a cell's size from filling the allotted space of a row
+/// or column that is wider than the cell, the object aligns to the top-left of the cell"
+#[test]
+fn a_table_cell_keeps_its_largest_size() {
+    documented(
+        r#"
+        local Box = Instance.new("Frame")
+        Box.Size = UDim2.fromOffset(400, 200)
+        Box.Parent = Target
+        local Layout = Instance.new("UITableLayout")
+        Layout.FillEmptySpaceColumns, Layout.FillEmptySpaceRows = true, true
+        Layout.Parent = Box
+        local Cells = {}
+        for _ = 1, 2 do
+            local Row = Instance.new("Frame")
+            Row.Parent = Box
+            for _ = 1, 2 do
+                local Cell = Instance.new("Frame")
+                Cell.Size = UDim2.fromOffset(50, 20)
+                Cell.Parent = Row
+                table.insert(Cells, Cell)
+            end
+        end
+        local Limit = Instance.new("UISizeConstraint")
+        Limit.MaxSize = Vector2.new(30, 10)
+        Limit.Parent = Cells[4]
+        assert(Cells[4].AbsoluteSize == Vector2.new(30, 10), tostring(Cells[4].AbsoluteSize))
+        assert(Cells[4].AbsolutePosition == Vector2.new(Cells[2].AbsolutePosition.X, Cells[3].AbsolutePosition.Y))"#,
+    );
 }

@@ -414,7 +414,7 @@ fn text_object<'s>(
         E::SPLIT_WORD => Truncate::SplitWord,
         _ => Truncate::None,
     };
-    let rich = lays_out_rich(state, ids, reflection, seen, id);
+    let rich = lays_out_rich(state, ids, reflection, seen, id) && state.focused_text_box != Some(id);
     TextObject {
         text: display_text(state, ids, reflection, seen, id),
         rich,
@@ -2454,12 +2454,19 @@ impl<'a> Pass<'a> {
                 current = (index + 1) as f64;
             }
         }
+        // (a turn under way shows the pages between; a Circular one goes round the end, its pages in a ring about the view)
+        let turn = layout.instance().and_then(|layout| self.l.page_turns.iter().find(|turn| turn.layout == layout && turn.moving()));
+        let ring = turn.filter(|turn| turn.circular).map(|_| items.len() as f64);
+        current -= turn.map_or(0.0, |turn| turn.left());
 
         let mut offsets = Vec::with_capacity(items.len());
         for (index, size) in sizes.iter().enumerate() {
-            let position = (index + 1) as f64;
-            let slot_x = if horizontal { (position - current) * stride } else { 0.0 };
-            let slot_y = if horizontal { 0.0 } else { (position - current) * stride };
+            let mut from_view = (index + 1) as f64 - current;
+            if let Some(count) = ring {
+                from_view -= (from_view / count).round() * count;
+            }
+            let slot_x = if horizontal { from_view * stride } else { 0.0 };
+            let slot_y = if horizontal { 0.0 } else { from_view * stride };
             offsets.push((
                 slot_x + aligned_start(horizontal_alignment, content_w, size.0),
                 slot_y + aligned_start(vertical_alignment, content_h, size.1),
@@ -2756,7 +2763,8 @@ impl<'a> Pass<'a> {
                 if let Some((_, cell)) = cells.iter().find(|(c, _)| *c == child) {
                     let child_scale = scale * resolved[index].own_scale;
                     offsets[index] = Some((cell[0] / scale, cell[1] / scale));
-                    forced[index] = Some((cell[2] / child_scale, cell[3] / child_scale));
+                    // (documented: a cell its UISizeConstraint keeps from filling the row or column aligns to the top left)
+                    forced[index] = Some(self.apply_size_constraint(child, cell[2] / child_scale, cell[3] / child_scale));
                 }
             }
         }
@@ -3365,6 +3373,11 @@ impl<'a> Pass<'a> {
         let horizontal_inset = self.code(id, n.HorizontalScrollBarInset);
         let inset_x = vertical_inset != E::NONE && vertical_inset != E::EMPTY;
         let inset_y = horizontal_inset != E::NONE && horizontal_inset != E::EMPTY;
+        // (documented: ScrollBarInset.Always insets the canvas "regardless of whether that scroll bar is showing", and
+        // ScrollingEnabled false shows no bars)
+        let always_x = vertical_inset == E::ALWAYS;
+        let always_y = horizontal_inset == E::ALWAYS;
+        let bars_on = !matches!(self.get(id, n.ScrollingEnabled), Some(Value::Bool(false)));
         let left_bar = self.code(id, n.VerticalScrollBarPosition) == E::LEFT;
         let auto_x = auto_canvas == E::X || auto_canvas == E::XY;
         let auto_y = auto_canvas == E::Y || auto_canvas == E::XY;
@@ -3392,8 +3405,9 @@ impl<'a> Pass<'a> {
         let mut carried: Option<usize> = None;
         for _ in 0..4 {
             // Measured: the canvas is at least the frame size, or the window size on an inset axis.
-            min_w = if inset_x { window_w } else { frame_w };
-            min_h = if inset_y { window_h } else { frame_h };
+            let (inset_w, inset_h) = (if always_x { frame_w - gutter } else { window_w }, if always_y { frame_h - gutter } else { window_h });
+            min_w = if inset_x { inset_w } else { frame_w };
+            min_h = if inset_y { inset_h } else { frame_h };
             content_w = raw_w;
             content_h = raw_h;
             if auto_x || auto_y {
@@ -3404,8 +3418,8 @@ impl<'a> Pass<'a> {
                 // BorderSizePixel, not the window), the UIPadding still resolved against the frame,
                 // and the canvas is that extent plus the thickness: max(CanvasSize, extent + UIPadding
                 // offsets + thickness).
-                let cut_w = if inset_x && window_w < frame_w { thickness } else { 0.0 };
-                let cut_h = if inset_y && window_h < frame_h { thickness } else { 0.0 };
+                let cut_w = if inset_x && inset_w < frame_w { thickness } else { 0.0 };
+                let cut_h = if inset_y && inset_h < frame_h { thickness } else { 0.0 };
                 let measure_w = if auto_x { frame_w - cut_w } else { min_w };
                 let measure_h = if auto_y { frame_h - cut_h } else { min_h };
                 let (canvas_base_w, canvas_base_h) = (lmax(raw_w, measure_w), lmax(raw_h, measure_h));
@@ -3491,8 +3505,8 @@ impl<'a> Pass<'a> {
                 need_vertical = need_vertical || (need_horizontal && content_h >= frame_h - gutter - 1e-6);
                 need_horizontal = need_horizontal || (need_vertical && content_w >= frame_w - gutter - 1e-6);
             }
-            show_vertical = need_vertical && direction != E::X;
-            show_horizontal = need_horizontal && direction != E::Y;
+            show_vertical = need_vertical && direction != E::X && bars_on;
+            show_horizontal = need_horizontal && direction != E::Y && bars_on;
 
             let new_w = frame_w - if show_vertical { gutter } else { 0.0 };
             let new_h = frame_h - if show_horizontal { gutter } else { 0.0 };
@@ -3504,11 +3518,12 @@ impl<'a> Pass<'a> {
         }
         // Measured (round 9, layout-probe-autocanvas7): the final placement on an automatic axis uses
         // the frame even when that axis is inset (list gaps, item scale sizes, anchored children).
-        min_w = if inset_x && !auto_x { window_w } else { frame_w };
-        min_h = if inset_y && !auto_y { window_h } else { frame_h };
+        let (inset_w, inset_h) = (if always_x { frame_w - gutter } else { window_w }, if always_y { frame_h - gutter } else { window_h });
+        min_w = if inset_x && !auto_x { inset_w } else { frame_w };
+        min_h = if inset_y && !auto_y { inset_h } else { frame_h };
 
-        let canvas_w = lmax(content_w, if inset_x { window_w } else { frame_w });
-        let canvas_h = lmax(content_h, if inset_y { window_h } else { frame_h });
+        let canvas_w = lmax(content_w, if inset_x { inset_w } else { frame_w });
+        let canvas_h = lmax(content_h, if inset_y { inset_h } else { frame_h });
 
         // Measured: an axis scrolls when its bar is needed; with a single ScrollingDirection the other
         // axis scrolls only when the canvas exceeds the frame itself.
@@ -3571,7 +3586,7 @@ impl<'a> Pass<'a> {
         // excludes bars.
         let dpi = self.l.pixel_scale;
         let (offset_x, offset_y) = (scroll_offset(scroll_x, dpi), scroll_offset(scroll_y, dpi));
-        let left_width = if left_bar && show_vertical { gutter } else { 0.0 };
+        let left_width = if left_bar && (show_vertical || always_x) { gutter } else { 0.0 };
         let canvas_shift = if inset_x { left_width } else { 0.0 };
 
         // Measured (layout-probe-autocanvas*): UIPadding scale resolves against the canvas, in local units (fixtures/
@@ -3619,8 +3634,8 @@ impl<'a> Pass<'a> {
         let local_canvas = |inset: bool, canvas: f64, window: f64, frame: f64, local_frame: f64| {
             if inset && canvas == window && window != frame { f32r(local_frame - gutter_local) } else { local_units(canvas, scale) }
         };
-        let canvas_local_w = local_canvas(inset_x, canvas_w, window_w, frame_w, local_frame_w);
-        let canvas_local_h = local_canvas(inset_y, canvas_h, window_h, frame_h, local_frame_h);
+        let canvas_local_w = local_canvas(inset_x, canvas_w, inset_w, frame_w, local_frame_w);
+        let canvas_local_h = local_canvas(inset_y, canvas_h, inset_h, frame_h, local_frame_h);
         if !auto_x {
             canvas_record.local_w = Opt::some(canvas_basis(local_frame_w, offset_x, canvas_local_w, pad_left, pad_right, scale));
         }
@@ -4130,6 +4145,25 @@ impl<'a> Pass<'a> {
         };
         // (the page shown: CurrentPage, else the first)
         Some((list.get(index as usize) != Some(&target)).then_some((layout, target)))
+    }
+
+    /// `owner`'s own UIPageLayout, when it is the layout object
+    pub(crate) fn page_layout_of(&mut self, owner: InstanceId) -> Option<InstanceId> {
+        self.layout_object(owner).filter(|layout| layout.class(self.state) == self.l.ids.c.UIPageLayout)?.instance()
+    }
+
+    /// The pages of `layout` whose rects meet their container's, as they were last laid out
+    pub(crate) fn pages_shown(&mut self, layout: InstanceId) -> Vec<InstanceId> {
+        let Some(parent) = self.parent(layout) else { return Vec::new() };
+        let Some(view) = self.l.records.get(parent).map(|r| [r.x, r.y, r.x + r.w, r.y + r.h]) else { return Vec::new() };
+        const SLACK: f64 = 0.01;
+        let mut pages = self.pages(layout);
+        pages.retain(|&page| {
+            self.l.records.get(page).is_some_and(|r| {
+                r.x + r.w > view[0] + SLACK && r.y + r.h > view[1] + SLACK && r.x < view[2] - SLACK && r.y < view[3] - SLACK
+            })
+        });
+        pages
     }
 
     /// ClampCanvasPosition's clamp (after the frame was laid out).
