@@ -87,13 +87,13 @@ fn has_error(lines: &[String], label: &str, message: &str) -> bool {
     lines.iter().any(|line| line.starts_with(&start) && line.ends_with(message))
 }
 
-/// A server measures text as a client does: TextService's sizes, and a label's TextBounds, TextFits and AutomaticSize. Measured
-/// in the server of a Studio 0.750 play test with a client and of a 0.747 play session with its fonts loaded (gui_server.luau,
-/// text_bounds.luau and text_fit.luau: the server's lines are the client's). A 120 x 24 TextLabel showing "7" at its default
-/// TextSize 8 reads 6 x 12 and fits (5 x 12 in the first two frames of a session, before the Legacy face loads, on a client
-/// too); one held by nothing reads (0, 0). r-engine's servers measured no text, from a session whose server had no fonts.
+/// A server measures text as a client at pixel scale 1 does: TextService's sizes, and a label's TextBounds, TextFits and
+/// AutomaticSize (this test's client runs at scale 1 too, so their lines agree; a Studio 0.751 client measures at 1.5 and reads
+/// some sizes a pixel apart from its server: parity-server/text_fit). Measured in the server of Studio 0.750 and 0.751 play tests
+/// with a client (gui_server.luau and text_fit.luau). A 120 x 24 TextLabel showing "7" at its default TextSize 8 reads 6 x 12 and
+/// fits; one held by nothing reads (0, 0). r-engine's servers measured no text, from a session whose server had no fonts.
 #[test]
-fn a_server_measures_text_as_a_client_does() {
+fn a_server_measures_text_as_a_client_at_scale_one_does() {
     let source = r#"
         local TextService = game:GetService("TextService")
         print("size", TextService:GetTextSize("Hello world", 20, Enum.Font.SourceSans, Vector2.new(1e5, 1e5)))

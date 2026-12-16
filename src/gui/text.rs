@@ -3,8 +3,8 @@
 //!
 //! The layout asks one question of text: `LayoutText` (a TextLabel's, TextButton's or TextBox's text in a content box,
 //! with TextWrapped, TextScaled, a UITextSizeConstraint, LineHeight and the automatic width it measures). r-engine answers it
-//! with [`StudioText`], from Studio's measured per-font advances (crate::text_measure, the same tables as
-//! TextService:GetTextSize): no fonts are read. A host that draws text lays it out with its fonts and gives its own
+//! with [`StudioText`], from the open font files' tables (crate::text_measure, the same tables as
+//! TextService:GetTextSize): no font file is read at run time. A host that draws text lays it out with its fonts and gives its own
 //! [`TextLayouter`] (`gui::set_text_layouter`, in its `Layer`, as it gives TextService's methods); what it laid out rides
 //! along in [`TextMeasure::drawn`] for it to draw.
 
@@ -233,16 +233,16 @@ fn rich_content(text: &str) -> String {
     shown
 }
 
-/// r-engine's [`TextLayouter`]: the text measured with Studio's per-font advances (crate::text_measure), as
-/// TextService:GetTextSize measures it, so TextBounds and the sizes text gives are those of a client to within that
-/// measurement's error (whole-pixel advances fitted per character; a line `floor(ratio x size)` tall). TextScaled takes
-/// the largest whole size whose text fits the box; a UITextSizeConstraint bounds the size; LineHeight spaces the lines
-/// apart; rich text is measured as the text its markup shows. Truncation leaves TextBounds as they are.
+/// r-engine's [`TextLayouter`]: the text measured with the open font files' tables (crate::text_measure), as
+/// TextService:GetTextSize measures it: laid out in device px at floor(size x DPI), so TextBounds are a client's for the faces it
+/// has tables of. TextScaled takes the largest whole size whose text fits the box; a UITextSizeConstraint bounds the size;
+/// LineHeight spaces the lines apart; rich text is measured as the text its markup shows. Truncation leaves TextBounds as they
+/// are.
 pub struct StudioText;
 
 impl TextLayouter for StudioText {
     fn layout_text(&self, _engine: &Engine, object: &TextObject, width: f64, height: f64, scale: f64, dpi: f64, auto_width: bool) -> TextMeasure {
-        let table = crate::text_measure::face_table(object.family, object.weight, object.style);
+        let face = crate::text_measure::face_sized(object.family, object.weight, object.style);
         let raw = String::from_utf8_lossy(object.text);
         let text = if object.rich { rich_content(&raw) } else { raw.into_owned() };
         let wrapped = object.wrapped && !auto_width;
@@ -253,11 +253,11 @@ impl TextLayouter for StudioText {
         let line_height = if object.line_height > 0.0 { object.line_height } else { 1.0 };
         // (LineHeight spaces the lines apart, the last one as tall as the text: three lines of 16 at 1.5 are 64, measured)
         let measure = |size: f64| {
-            let (w, h) = crate::text_measure::measure(table, &text, size, limit);
+            let (w, h) = crate::text_measure::measure(face, &text, size, limit, dpi);
             if line_height == 1.0 {
                 return (w, h);
             }
-            let line = crate::text_measure::measure(table, "", size, f64::INFINITY).1;
+            let line = crate::text_measure::line_height(face, size, dpi);
             let lines = if line > 0.0 { (h / line).round() } else { 0.0 };
             (w, if lines > 0.0 { line + (lines - 1.0) * (line * line_height + 1e-6).floor() } else { h })
         };

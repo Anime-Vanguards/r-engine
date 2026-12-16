@@ -1,20 +1,29 @@
-//! TextService:GetTextSize without a text layer (a host layer, r-interface's, measures with real fonts and replaces this): a script
-//! that reads `.X` of it ran into nil in a plain `r-engine run` (a settings window). The answer comes from Studio's own
-//! measurements, per Enum.Font (data/text-advances.json, from a text_advances probe): Studio hints its fonts, so a glyph's advance
-//! is a whole number of pixels at the size asked and does not scale down from a large size. A least-squares line per character over 23
-//! sizes (8-100), `round(a x size + c)` summed over the string, reproduces 76 % of 3,744 sample strings exactly (mean error 0.66 px, 95th
-//! percentile 3). A line is `floor(ratio x size)` high (Legacy 1.5, every other font 1.0). FredokaOne at the integer sizes 1-100 is a
-//! client's own table (data/fredoka-sizes.json: advances, kerns, ligatures). Lines break as a client breaks them ([`measure`]).
+//! Text measurement without a text layer (a host layer, r-interface's, measures with its own fonts and replaces this):
+//! TextService:GetTextSize and GetTextBoundsAsync, and the TextBounds the GUI layout gives (gui::text::StudioText).
 //!
-//! TextService:GetTextBoundsAsync (a GetTextBoundsParams: Text, Font, Size, Width, RichText) is the same measurement of a Font face
-//! (measured in a playing client, Studio 0.747, tools/parity/probes/text_bounds.luau): the bounds of an Enum.Font face are what
-//! GetTextSize answers for it, with Width as the frame's width (none when not above 0), but for SourceSansItalic, which GetTextSize
-//! measures upright. Every other face of the family files a client has measures as data/text-faces.json says (tools/text-faces.mjs):
-//! as an Enum.Font face, or with a table of its own fitted as data/text-advances.json's are, and so do the faces of the cloud
-//! families (Roblox's font catalogue, `rbxassetid://<id>`) data/text-cloud-faces.json lists. A family file a client lacks raises
-//! "Temp read failed." once its load is done, and an `rbxassetid://` that is no asset id "Request asset was not found"; any other
-//! cloud family and rich text markup are measured as SourceSans and plain text, and reported missing. A client loads a face on its
-//! first call, which yields (the faces it starts with do not). A server measures as a client does.
+//! The numbers come from the open font files of the families Roblox Studio names (data/text-fonts.json, which
+//! tools/text-fonts/build.py reads from each family's own public project, pinned in tools/text-fonts/sources.json): each
+//! face's advances, ligatures and pair adjustments in font units, and its hhea ascender, descender and line gap. No font
+//! file is in the repository.
+//!
+//! The layout rule, as an unmodified Studio 0.751 measures (the recordings parity/text_fit, parity-server/text_fit and the
+//! ui-text board's fonts-sizes and size-sweep):
+//! - Text is laid out in device pixels: a face at TextSize S is set at `floor(S x DPI)` px (a client's device scale; a server's
+//!   is 1), and sized so its line, ascender to descender plus the line gap, is that many px plus one. With a line gap the
+//!   ascender to descender part is requested, cut to a whole 26.6 unit (FreeType's real-dimension request).
+//! - A glyph advances by its font-unit advance at that scale and its pair adjustment at the shaper's scale, in 26.6 fixed point.
+//!   One pen runs through the whole text, newlines too, and each glyph stands at the pen rounded half up, so a line is as wide as
+//!   the rounded pen at its end minus the rounded pen at its start.
+//! - The marks `"` `'` `,` `.` before the text's first letter are not kerned with the glyph after them.
+//! - Lines break greedily ([`measure`]) against the frame's width in device px; a line is `floor(S x DPI)` px tall.
+//! - The answer is in GUI units, the device px divided by the device scale, rounded up to whole units (gui::text::text_bounds).
+//!
+//! A family file is one of those the Font datatype's reference names (and the ones Font.fromEnum gives: data/font-enums.json).
+//! A face a family lacks measures as the face a client picks ([`picked`]). A family with no open font file to read (Builder
+//! Sans, Builder Extended, Builder Mono, Guru, Highway Gothic, Roman Antique, Zekton, Press Start 2P, Comic Neue Angular,
+//! Accanthis ADF Std) and a cloud family (`rbxassetid://`) measure as SourceSans and are reported missing. A family file a
+//! client lacks raises "Temp read failed." once its load is done, and an `rbxassetid://` that is no asset id "Request asset was
+//! not found". A client loads a face on its first call, which yields (the faces it starts with do not).
 
 use std::{
     cell::RefCell,
@@ -28,6 +37,7 @@ use serde::Deserialize;
 
 use crate::{
     Engine, K, NameId, Value,
+    gui::num::f32r,
     lua::{Args, Flow, Ret, convert, raise, values},
     scheduler::JobTarget,
     services::{Behaviors, FIRST, method, strings},
@@ -35,119 +45,81 @@ use crate::{
 };
 
 #[derive(Deserialize)]
-struct Font {
-    height: f64,
-    a: Vec<f64>,
-    c: Vec<f64>,
+#[serde(rename_all = "camelCase")]
+struct File {
+    family_files: Vec<String>,
+    aliases: HashMap<String, Alias>,
+    faces: HashMap<String, FaceData>,
 }
 
-fn fonts() -> &'static HashMap<String, Font> {
-    static FONTS: OnceLock<HashMap<String, Font>> = OnceLock::new();
-    FONTS.get_or_init(|| serde_json::from_slice(include_bytes!("../data/text-advances.json")).expect("data/text-advances.json"))
-}
-
-/// FredokaOne, a font games measure their UI with, size by size (data/fredoka-sizes.json, measured in a playing client, Studio 0.747):
-/// the advance of each printable ASCII glyph at every integer size `first`.. (a whole number of pixels), a line's height, the kerns
-/// of glyph pairs within a text, and the font's ligatures with their kerns. A string's width is its clusters' advances and the
-/// kerns between them.
 #[derive(Deserialize)]
-struct SizedFile {
-    first: usize,
-    heights: Vec<f64>,
-    advances: Vec<Vec<f64>>,
-    /// per size: `[first code, second code, kern]` for each pair that moves (whole pixels; a space kerns with nothing). A ligature's
-    /// pair holds what the ligature changes: its width is the two advances and that kern.
-    kerns: Vec<Vec<(u32, u32, f64)>>,
-    /// the pairs the font draws as one glyph, which a line never breaks
-    ligatures: Vec<String>,
-    /// per size: `[left, right, kern]` between a ligature and a glyph or another ligature (a ligature kerns as a glyph of its own,
-    /// not as the letters it joins)
-    ligature_kerns: Vec<Vec<(String, String, f64)>>,
+struct Alias {
+    family: String,
+    #[serde(default)]
+    size: Option<f64>,
 }
 
-struct Sized {
-    first: usize,
-    heights: Vec<f64>,
-    advances: Vec<Vec<f64>>,
-    /// per size, by cluster ([`Sized::cluster`]): the kern between two clusters next to each other in a text
-    kerns: Vec<HashMap<(u32, u32), f64>>,
-    ligatures: Vec<(char, char)>,
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct FaceData {
+    units_per_em: i64,
+    ascender: i64,
+    descender: i64,
+    line_gap: i64,
+    chars: String,
+    advances: Vec<i64>,
+    ligatures: Vec<String>,
+    ligature_advances: Vec<i64>,
+    /// the pair adjustments, three numbers a pair: the left unit's code and the right one's (a char's own, or 128 + a ligature's
+    /// index) and the adjustment (tools/text-fonts/build.py `pack`)
+    kerns: Vec<i64>,
+}
+
+/// One face's tables, in font units
+struct Table {
+    units_per_em: i64,
+    ascender: i64,
+    descender: i64,
+    line_gap: i64,
+    advances: HashMap<char, i64>,
+    /// the mean advance of its printable ASCII, for a character neither it nor SourceSans has
+    mean: i64,
+    /// longest first
+    ligatures: Vec<(Vec<char>, i64)>,
+    /// by cluster ([`LIGATURE`] + index for a ligature, else the char)
+    kerns: HashMap<(u32, u32), i64>,
 }
 
 /// A ligature's cluster id: past every char's
 const LIGATURE: u32 = 0x11_0000;
 
-impl Sized {
-    /// The cluster id of a char or of a ligature named by its two chars
-    fn cluster(&self, text: &str) -> u32 {
-        let mut chars = text.chars();
-        match (chars.next(), chars.next()) {
-            (Some(one), None) => one as u32,
-            (Some(a), Some(b)) => LIGATURE + self.ligatures.iter().position(|&pair| pair == (a, b)).expect("a ligature of data/fredoka-sizes.json") as u32,
-            _ => panic!("an empty cluster in data/fredoka-sizes.json"),
-        }
+impl Table {
+    fn of(data: FaceData) -> Table {
+        let advances: HashMap<char, i64> = data.chars.chars().zip(data.advances.iter().copied()).collect();
+        let printable: Vec<i64> = (' '..='~').filter_map(|c| advances.get(&c).copied()).collect();
+        let mean = if printable.is_empty() { data.units_per_em / 2 } else { printable.iter().sum::<i64>() / printable.len() as i64 };
+        let ligatures: Vec<(Vec<char>, i64)> = data.ligatures.iter().map(|text| text.chars().collect()).zip(data.ligature_advances.iter().copied()).collect();
+        let cluster = |code: i64| -> u32 {
+            let code = u32::try_from(code).unwrap_or(u32::MAX);
+            if code < 128 { code } else { LIGATURE + (code - 128) }
+        };
+        let kerns = data.kerns.chunks_exact(3).map(|pair| ((cluster(pair[0]), cluster(pair[1])), pair[2])).collect();
+        Table { units_per_em: data.units_per_em, ascender: data.ascender, descender: data.descender, line_gap: data.line_gap, advances, mean, ligatures, kerns }
+    }
+
+    /// FreeType's 16.16 x scale for a line of `pixels + 1` px and the shaper's scale (26.6 per em) from it
+    fn scales(&self, pixels: i64) -> (i64, i64) {
+        let real = self.ascender - self.descender;
+        let line = (pixels + 1) * 64;
+        let request = if self.line_gap == 0 { line } else { (line * real).div_euclid(real + self.line_gap) };
+        let x_scale = (request * 65536 + real / 2).div_euclid(real);
+        (x_scale, (x_scale * self.units_per_em + 32768).div_euclid(65536))
     }
 }
 
-fn sized() -> &'static Sized {
-    static SIZED: OnceLock<Sized> = OnceLock::new();
-    SIZED.get_or_init(|| {
-        let file: SizedFile = serde_json::from_slice(include_bytes!("../data/fredoka-sizes.json")).expect("data/fredoka-sizes.json");
-        let ligatures = file.ligatures.iter().map(|pair| {
-            let mut chars = pair.chars();
-            (chars.next().expect("a ligature's first char"), chars.next().expect("a ligature's second char"))
-        }).collect();
-        let mut table = Sized { first: file.first, heights: file.heights, advances: file.advances, kerns: Vec::new(), ligatures };
-        let kerns = file
-            .kerns
-            .iter()
-            .zip(&file.ligature_kerns)
-            .map(|(pairs, ligature)| {
-                let mut kerns: HashMap<(u32, u32), f64> = pairs.iter().map(|&(a, b, kern)| ((a, b), kern)).collect();
-                kerns.extend(ligature.iter().map(|(a, b, kern)| ((table.cluster(a), table.cluster(b)), *kern)));
-                kerns
-            })
-            .collect();
-        table.kerns = kerns;
-        table
-    })
-}
-
-/// data/text-faces.json (tools/text-faces.mjs, a sweep of every weight and style of the family files a playing client has, Studio
-/// 0.747): the family files (`families`), and per family file `"<FontWeight> <FontStyle>"` of a face no Enum.Font names and the
-/// Enum.Font face it measures as (`same`), or the table of `tables` it measures with when it measures as none (`own`, which also
-/// holds SourceSansItalic's face: the tables hold GetTextSize's upright answer for it). A family without the weight or style asked
-/// measures as the face it has that a client picks: Bold (from SemiBold up) or Regular, in the style asked, else the other.
-/// data/text-cloud-faces.json is the same for the cloud families measured (`rbxassetid://<id>`, Roblox's font catalogue: `families`),
-/// with `cloud`, the faces each has (`"<FontWeight> <FontStyle>"`); a run reads it only when it measures one of them.
-#[derive(Deserialize)]
-struct FaceFile {
-    families: Vec<String>,
-    #[serde(default)]
-    cloud: HashMap<String, Cloud>,
-    same: HashMap<String, HashMap<String, String>>,
-    own: HashMap<String, HashMap<String, String>>,
-    tables: HashMap<String, Font>,
-}
-
-#[derive(Deserialize)]
-struct Cloud {
-    faces: Vec<String>,
-}
-
-/// How a face of a family file measures: with `table`, loading the face `load` when it measures as another (an Enum.Font face's own,
-/// `"<family> <weight> <style>"`), else the face asked.
-struct Measured {
-    table: String,
-    load: Option<String>,
-}
-
-/// data/text-faces.json (or data/text-cloud-faces.json), and each family's 18 faces (by [`slot`]) as they measure: an Enum.Font face
-/// the tables hold with its own table, a `same` face with the one it measures as, an `own` face with its table (SourceSansItalic's
-/// too).
-struct Faces {
-    file: FaceFile,
-    families: HashMap<String, [Option<Measured>; 18]>,
+/// A glyph's advance in 26.6: the font-unit advance scaled as FreeType's 16.16 advance, rounded to 26.6
+fn advance_26(units: i64, x_scale: i64) -> i64 {
+    ((units * x_scale + 32).div_euclid(64) + 512).div_euclid(1024)
 }
 
 const WEIGHTS: [&str; 9] = ["Thin", "ExtraLight", "Light", "Regular", "Medium", "SemiBold", "Bold", "ExtraBold", "Heavy"];
@@ -162,58 +134,62 @@ fn slot(weight: &str, style: &str) -> Option<usize> {
     WEIGHTS.iter().position(|name| *name == weight).map(|weight| weight * 2 + style)
 }
 
-fn faces() -> &'static Faces {
-    static FACES: OnceLock<Faces> = OnceLock::new();
-    FACES.get_or_init(|| index(serde_json::from_slice(include_bytes!("../data/text-faces.json")).expect("data/text-faces.json")))
+/// A family file's faces: the table of each of its 18 slots it has a face for, and the size its faces are set at (LegacyArial's
+/// 1.5 times the TextSize)
+struct Family {
+    slots: [Option<usize>; 18],
+    size: f64,
 }
 
-fn cloud_faces() -> &'static Faces {
-    static FACES: OnceLock<Faces> = OnceLock::new();
-    FACES.get_or_init(|| index(serde_json::from_slice(include_bytes!("../data/text-cloud-faces.json")).expect("data/text-cloud-faces.json")))
+struct Fonts {
+    tables: Vec<Table>,
+    /// by `rbxasset://fonts/families/<name>.json`
+    families: HashMap<String, Family>,
+    source_sans: usize,
 }
 
-fn index(file: FaceFile) -> Faces {
-    #[derive(Deserialize)]
-    struct Enums {
-        #[serde(rename = "fromEnum")]
-        from_enum: HashMap<String, (String, String, String)>,
-    }
-    let enums: Enums = serde_json::from_slice(crate::data::FONT_ENUMS).expect("data/font-enums.json");
-    let mut families: HashMap<String, [Option<Measured>; 18]> = file.families.iter().map(|family| (family.clone(), Default::default())).collect();
-    let mut put = |family: &str, face: Option<usize>, measured: Measured| {
-        if let (Some(slots), Some(face)) = (families.get_mut(family), face) {
-            slots[face] = Some(measured);
+fn fonts() -> &'static Fonts {
+    static FONTS: OnceLock<Fonts> = OnceLock::new();
+    FONTS.get_or_init(|| {
+        let file: File = serde_json::from_slice(include_bytes!("../data/text-fonts.json")).expect("data/text-fonts.json");
+        let mut tables = Vec::new();
+        let mut own: HashMap<String, [Option<usize>; 18]> = HashMap::new();
+        let mut faces: Vec<(String, FaceData)> = file.faces.into_iter().collect();
+        faces.sort_by(|a, b| a.0.cmp(&b.0));
+        for (key, data) in faces {
+            let mut parts = key.split(' ');
+            let (Some(family), Some(weight), Some(style)) = (parts.next(), parts.next(), parts.next()) else { continue };
+            let Some(face) = slot(weight, style) else { continue };
+            own.entry(family.to_string()).or_default()[face] = Some(tables.len());
+            tables.push(Table::of(data));
         }
-    };
-    // (a face two Enum.Font names share measures as the first by name: put last)
-    let mut named: Vec<_> = enums.from_enum.iter().filter(|(name, _)| fonts().contains_key(name.as_str())).collect();
-    named.sort_by(|a, b| b.0.cmp(a.0));
-    for (name, (family, weight, style)) in named {
-        put(family, slot(weight, style), Measured { table: name.clone(), load: None });
-    }
-    for (family, faces) in &file.same {
-        for (face, name) in faces {
-            let load = enums.from_enum.get(name).map(|(family, weight, style)| format!("{family} {weight} {style}"));
-            let (weight, style) = face.split_once(' ').unwrap_or_default();
-            put(family, slot(weight, style), Measured { table: name.clone(), load });
+        let path = |name: &str| format!("rbxasset://fonts/families/{name}.json");
+        let mut families = HashMap::new();
+        for name in &file.family_files {
+            let (slots, size) = match file.aliases.get(name) {
+                Some(alias) => (own.get(&alias.family).copied().unwrap_or_default(), alias.size.unwrap_or(1.0)),
+                None => (own.get(name).copied().unwrap_or_default(), 1.0),
+            };
+            families.insert(path(name), Family { slots, size });
         }
-    }
-    for (family, faces) in &file.own {
-        for (face, name) in faces {
-            let (weight, style) = face.split_once(' ').unwrap_or_default();
-            put(family, slot(weight, style), Measured { table: name.clone(), load: None });
-        }
-    }
-    Faces { file, families }
+        let source_sans = own.get("SourceSansPro").and_then(|slots| slots[slot("Regular", "Normal").unwrap_or(0)]).expect("SourceSansPro Regular in data/text-fonts.json");
+        Fonts { tables, families, source_sans }
+    })
 }
 
-/// How GetTextBoundsAsync measures a Font face: with the table `table` (an Enum.Font face's, or one of data/text-faces.json's), or
-/// `Err` with what its load raises once done (a family file a client does not have, an `rbxasset://` path or no scheme: "Temp read
-/// failed."; an `rbxassetid://` that is no asset id: "Request asset was not found"); `exact` unless it is a cloud family
-/// data/text-cloud-faces.json does not list, which this engine cannot download (measured as SourceSans), and `load`, the face the
-/// client loads for it.
+/// A face as it measures: its table and the size its family sets it at
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sized {
+    table: usize,
+    size: f64,
+}
+
+/// How a Font face measures: [`Sized`], or `Err` with what its load raises once done (a family file a client does not have, an
+/// `rbxasset://` path or no scheme: "Temp read failed."; an `rbxassetid://` that is no asset id: "Request asset was not found");
+/// `exact` unless it measures as SourceSans for want of a font file (a family file without an open font, a cloud family), and
+/// `load`, the face the client loads for it.
 pub struct Face {
-    pub table: Result<&'static str, &'static str>,
+    pub sized: Result<Sized, &'static str>,
     pub exact: bool,
     pub load: String,
 }
@@ -224,50 +200,42 @@ pub fn face(engine: &Engine, font: &FontValue) -> Face {
     face_named(&named, &reflection.enum_item_info(font.weight).name, &reflection.enum_item_info(font.style).name)
 }
 
-/// The table [`measure`] reads for a FontFace as the GUI layout gives it (gui::text: its family, numeric weight and "normal" /
-/// "italic"): [`face`]'s, and SourceSans's where that face's load fails.
-pub fn face_table(family: &str, weight: f64, style: &str) -> &'static str {
+/// What [`measure`] reads for a FontFace as the GUI layout gives it (gui::text: its family, numeric weight and "normal" /
+/// "italic"): [`face`]'s, and SourceSans where that face's load fails.
+pub fn face_sized(family: &str, weight: f64, style: &str) -> Sized {
     let weight = WEIGHTS[((weight / 100.0).round().clamp(1.0, 9.0) as usize) - 1];
     let style = if style.eq_ignore_ascii_case("italic") { "Italic" } else { "Normal" };
-    face_named(family, weight, style).table.unwrap_or("SourceSans")
+    face_named(family, weight, style).sized.unwrap_or(Sized { table: fonts().source_sans, size: 1.0 })
 }
 
 /// [`face`] of a family and its weight and style names
 fn face_named(named: &str, weight: &str, style: &str) -> Face {
+    let source_sans = Sized { table: fonts().source_sans, size: 1.0 };
     let own = || format!("{named} {weight} {style}");
     match cloud_id(named) {
-        Some(CloudId::Asset(id, load)) => {
-            let family = format!("rbxassetid://{id}");
-            let (Some(slots), Some(cloud)) = (cloud_faces().families.get(&family), cloud_faces().file.cloud.get(&family)) else {
-                return Face { table: Ok("SourceSans"), exact: false, load: format!("{load} {weight} {style}") };
-            };
-            // (the face a client picks for a weight or style the family lacks is the one it loads: measured, a call of it waits
-            // for no load once that face has one)
-            let load = match picked(&cloud.faces, weight, style) {
-                Some(face) => format!("{load} {face}"),
-                None => format!("{load} {weight} {style}"),
-            };
-            let table = slot(weight, style).and_then(|face| slots[face].as_ref()).map_or("SourceSans", |measured| measured.table.as_str());
-            return Face { table: Ok(table), exact: true, load };
-        }
+        // (a cloud family: no font file of its own here)
+        Some(CloudId::Asset(load)) => return Face { sized: Ok(source_sans), exact: false, load: format!("{load} {weight} {style}") },
         // (the family's load fails: every face of it raises at once after its first call)
-        Some(CloudId::NotFound(load)) => return Face { table: Err("Request asset was not found"), exact: true, load },
-        Some(CloudId::Unread) => return Face { table: Ok("SourceSans"), exact: false, load: own() },
+        Some(CloudId::NotFound(load)) => return Face { sized: Err("Request asset was not found"), exact: true, load },
+        Some(CloudId::Unread) => return Face { sized: Ok(source_sans), exact: false, load: own() },
         None => {}
     }
-    let Some((_, slots)) = family_file(named) else {
-        return Face { table: Err("Temp read failed."), exact: true, load: own() };
+    let Some((path, family)) = family_file(named) else {
+        return Face { sized: Err("Temp read failed."), exact: true, load: own() };
     };
-    match slot(weight, style).and_then(|face| slots[face].as_ref()) {
-        // (a face measuring as another loads that one: FredokaOne Bold needs no load once FredokaOne has one)
-        Some(measured) => Face { table: Ok(&measured.table), exact: true, load: measured.load.clone().unwrap_or_else(own) },
-        // (none: data/text-faces.json names every face of a family file)
-        None => Face { table: Ok("SourceSans"), exact: false, load: own() },
+    let have: Vec<String> = (0..18).filter(|&index| family.slots[index].is_some()).map(|index| format!("{} {}", WEIGHTS[index / 2], if index % 2 == 0 { "Normal" } else { "Italic" })).collect();
+    match picked(&have, weight, style) {
+        Some(face) => {
+            let (picked_weight, picked_style) = face.split_once(' ').unwrap_or_default();
+            let table = slot(picked_weight, picked_style).and_then(|index| family.slots[index]).unwrap_or(fonts().source_sans);
+            Face { sized: Ok(Sized { table, size: family.size }), exact: true, load: format!("{path} {face}") }
+        }
+        None => Face { sized: Ok(source_sans), exact: false, load: own() },
     }
 }
 
-/// A cloud family's face a client measures and loads for a weight and style: the face asked for, else the family's Bold from
-/// SemiBold up or its Regular below, in the style asked, else in the other (as every family measures: data/text-faces.json).
+/// The face a client measures and loads for a weight and style: the face asked for, else the family's Bold from SemiBold up or its
+/// Regular below, in the style asked, else in the other (SourceSansPro ExtraBold is its Bold though the family has Black).
 fn picked<'a>(faces: &'a [String], weight: &str, style: &str) -> Option<&'a str> {
     let base = if WEIGHTS.iter().position(|name| *name == weight)? >= 5 { "Bold" } else { "Regular" };
     let other = if style == "Italic" { "Normal" } else { "Italic" };
@@ -279,10 +247,10 @@ fn picked<'a>(faces: &'a [String], weight: &str, style: &str) -> Option<&'a str>
 
 /// What a family that is a content id names, as a client reads it (measured, Studio 0.747, 2026-12-03).
 enum CloudId {
-    /// an asset, and the family its loads are of: the text with spaces around the id dropped (a zero or `+` before the id, a tab or
+    /// an asset id, as the family its loads are of: the text with spaces around the id dropped (a zero or `+` before the id, a tab or
     /// `&version=` after it, load again), a www.roblox.com/asset URL's `rbxassetid://<id>` (an assetdelivery URL's loads again on a
     /// client, not here)
-    Asset(u64, String),
+    Asset(String),
     /// an `rbxassetid://` that is no asset id (none, 0, a sign other than `+`, a fraction, letters, over 19 digits): its load fails
     NotFound(String),
     /// another cloud content id this engine does not read as a family (a web URL without `id=`, `rbxthumb://`)
@@ -308,7 +276,7 @@ fn cloud_id(named: &str) -> Option<CloudId> {
     if let Some(rest) = named.strip_prefix("rbxassetid://") {
         let load = format!("rbxassetid://{}", rest.trim_matches(' '));
         return Some(match id(rest) {
-            Some(asset) => CloudId::Asset(asset, load),
+            Some(_) => CloudId::Asset(load),
             None => CloudId::NotFound(load),
         });
     }
@@ -316,25 +284,25 @@ fn cloud_id(named: &str) -> Option<CloudId> {
     if scheme("http://") || scheme("https://") {
         let Some(at) = named.to_ascii_lowercase().find("id=") else { return Some(CloudId::Unread) };
         let text = named[at + 3..].split('&').next().unwrap_or_default().trim_matches(' ');
-        return Some(id(text).map_or(CloudId::Unread, |asset| CloudId::Asset(asset, format!("rbxassetid://{text}"))));
+        return Some(id(text).map_or(CloudId::Unread, |_| CloudId::Asset(format!("rbxassetid://{text}"))));
     }
     named.starts_with("rbxthumb://").then_some(CloudId::Unread)
 }
 
-/// The family file a family names, and its faces, read as a client reads an `rbxasset://` path on Windows: the file's name in any
-/// case, `\` as `/`, empty and `.` parts skipped, `..` a step back, spaces at the end dropped (measured, Studio 0.747:
-/// "roboto.json", "Roboto.json ", "../families/Roboto.json", "fonts//families" and "fontsamilies" read Roboto; "RBXASSET://"
-/// and "Roboto" raise).
 /// Whether a client has the family file `named` names (read as [`family_file`] reads it): rich text's `<font face>` takes one
 /// (gui/rich_text.rs)
 pub(crate) fn has_family_file(named: &str) -> bool {
     family_file(named).is_some()
 }
 
-fn family_file(named: &str) -> Option<(&'static str, &'static [Option<Measured>; 18])> {
-    let families = &faces().families;
-    if let Some((family, slots)) = families.get_key_value(named) {
-        return Some((family, slots));
+/// The family file a family names, and its faces, read as a client reads an `rbxasset://` path on Windows: the file's name in any
+/// case, `\` as `/`, empty and `.` parts skipped, `..` a step back, spaces at the end dropped (measured, Studio 0.747:
+/// "roboto.json", "Roboto.json ", "../families/Roboto.json", "fonts//families" and "fontsamilies" read Roboto; "RBXASSET://"
+/// and "Roboto" raise).
+fn family_file(named: &str) -> Option<(&'static str, &'static Family)> {
+    let families = &fonts().families;
+    if let Some((path, family)) = families.get_key_value(named) {
+        return Some((path, family));
     }
     let path = named.strip_prefix("rbxasset://")?.trim_end_matches(' ').replace('\\', "/");
     let mut parts: Vec<&str> = Vec::new();
@@ -348,7 +316,7 @@ fn family_file(named: &str) -> Option<(&'static str, &'static [Option<Measured>;
         }
     }
     let path = parts.join("/");
-    families.iter().find(|(family, _)| family["rbxasset://".len()..].eq_ignore_ascii_case(&path)).map(|(family, slots)| (family.as_str(), slots))
+    families.iter().find(|(family, _)| family["rbxasset://".len()..].eq_ignore_ascii_case(&path)).map(|(path, family)| (path.as_str(), family))
 }
 
 /// The faces a playing client has loaded: the Enum.Font faces it starts with (a call from a metamethod, which cannot yield, measured
@@ -368,107 +336,100 @@ fn loaded(engine: &Engine, load: &str) -> bool {
     !faces.0.borrow_mut().insert(load.to_string())
 }
 
-/// The column of FredokaOne's table for `size`, when the font is FredokaOne and the size is a whole number the table covers.
-fn column(font: &str, size: f64) -> Option<usize> {
-    let table = sized();
-    if font != "FredokaOne" || size.fract() != 0.0 || size < table.first as f64 {
-        return None;
-    }
-    let column = size as usize - table.first;
-    (column < table.heights.len()).then_some(column)
-}
-
-/// The marks that kern with the glyph after them only once a letter came before them in the text: before the text's first letter,
-/// a client shapes them apart from it (".T" alone, after a space or a digit or at a paragraph's start is unkerned; "a.T", "a .T",
-/// "a1.T" and "a\n.T" kern). They are the only glyphs before a letter that kern.
+/// The marks that kern with the glyph after them only once a letter came before them in the text: before the text's first letter
+/// they are not kerned (".T" alone, after a space or a digit or at a paragraph's start is unkerned; "a.T", "a .T", "a1.T" and
+/// "a\n.T" kern: recording parity/text_fit).
 const MARKS: [char; 4] = ['"', '\'', ',', '.'];
 
-/// Lays `paragraph` out on one line: `pens` gets each cluster's pen position and then the line's end (one more than the clusters),
-/// `spaces` whether each cluster is a space. A cluster is a glyph, or one of FredokaOne's ligatures (`column`: its table's size),
-/// which a line never breaks; FredokaOne's clusters kern. `lettered`: whether a letter came before, in the text's earlier
-/// paragraphs too ([`MARKS`]).
-fn shape(font: &Font, column: Option<usize>, paragraph: &str, size: f64, lettered: &mut bool, pens: &mut Vec<f64>, spaces: &mut Vec<bool>) {
-    pens.clear();
-    spaces.clear();
-    let mut pen = 0.0;
-    let Some(column) = column else {
-        let count = font.a.len() as f64;
-        let (mean_a, mean_c) = (font.a.iter().sum::<f64>() / count, font.c.iter().sum::<f64>() / count);
-        for character in paragraph.chars() {
-            let (a, c) = match (character as u32).checked_sub(32).filter(|index| *index < 95) {
-                Some(index) => (font.a[index as usize], font.c[index as usize]),
-                None => (mean_a, mean_c),
-            };
-            pens.push(pen);
-            spaces.push(character == ' ');
-            pen += (a * size + c + 0.5).floor().max(0.0);
-        }
-        pens.push(pen);
-        return;
-    };
-    let table = sized();
-    let advance = |character: char| match (character as u32).checked_sub(32).filter(|index| *index < 95) {
-        Some(index) => table.advances[index as usize][column],
-        None => table.advances.iter().map(|row| row[column]).sum::<f64>() / table.advances.len() as f64,
-    };
-    let kerns = &table.kerns[column];
-    let mut chars = paragraph.chars().peekable();
-    let mut before: Option<(u32, char)> = None;
-    while let Some(character) = chars.next() {
-        let ligature = chars.peek().and_then(|&next| table.ligatures.iter().position(|&pair| pair == (character, next)).map(|index| (index, next)));
-        let (cluster, width) = match ligature {
-            Some((index, next)) => {
-                chars.next();
-                let kern = kerns.get(&(character as u32, next as u32)).copied().unwrap_or(0.0);
-                (LIGATURE + index as u32, advance(character) + advance(next) + kern)
-            }
-            None => (character as u32, advance(character)),
-        };
-        if let Some((left, last)) = before && (*lettered || !MARKS.contains(&last)) {
-            pen += kerns.get(&(left, cluster)).copied().unwrap_or(0.0);
-        }
-        pens.push(pen);
-        spaces.push(character == ' ');
-        pen += width;
-        *lettered |= character.is_alphabetic();
-        before = Some((cluster, if ligature.is_some() { '\0' } else { character }));
-    }
-    pens.push(pen);
+/// The device px a face at `size` is set at: floor(size x DPI), LegacyArial's at 1.5 times the size, at least 1
+pub fn pixels(face: Sized, size: f64, dpi: f64) -> f64 {
+    let size = if face.size == 1.0 { size } else { f32r(size * face.size) };
+    (f32r(size * dpi) + 1e-9).floor().max(1.0)
 }
 
-/// (width, height) of `text` at `size` in `font` (an Enum.Font item's name, or a table of data/text-faces.json) inside a frame `limit`
-/// wide, as a playing client lays it out (Studio 0.747: 24,000 texts of FredokaOne, and sweeps of SourceSans, GothamBold,
-/// Arial and Legacy). Each paragraph
-/// (a newline ends one) is laid out on one line, kerned, and broken greedily: a line's width is the distance from its first cluster's
-/// pen position to the next line's, so the kern across a break counts on the line before it. A cluster that does not fit goes to the
-/// next line, after the spaces before it when the clusters from there to it fit a line of their own (the spaces before the break do
-/// not count in the line's width), else right before it (the spaces count: a word wider than the frame breaks between clusters, after
-/// what fits on the line it starts on). A paragraph whose first cluster is wider than the frame starts with an empty line. The last
+/// A line's height in GUI units at `size`: [`pixels`] over the device scale
+pub fn line_height(face: Sized, size: f64, dpi: f64) -> f64 {
+    pixels(face, size, dpi) / dpi
+}
+
+/// Lays `paragraph` out on one line: `pens` gets each cluster's rounded pen position (whole device px) and then the line's end
+/// (one more than the clusters), `spaces` whether each cluster is a space or a tab. `pen` is the text's 26.6 pen, which runs on
+/// from paragraph to paragraph; `lettered` whether a letter came before ([`MARKS`]).
+#[allow(clippy::too_many_arguments)]
+fn shape(table: &Table, scales: (i64, i64), fallback: (&Table, i64), paragraph: &[char], pen: &mut i64, lettered: &mut bool, pens: &mut Vec<i64>, spaces: &mut Vec<bool>) {
+    pens.clear();
+    spaces.clear();
+    let (x_scale, shaper_scale) = scales;
+    let round = |pen: i64| (pen + 32).div_euclid(64);
+    let advance = |character: char| -> i64 {
+        if character == '\t' {
+            return 4 * advance_26(table.advances.get(&' ').copied().unwrap_or(table.mean), x_scale);
+        }
+        match table.advances.get(&character) {
+            Some(&units) => advance_26(units, x_scale),
+            None => match fallback.0.advances.get(&character) {
+                Some(&units) => advance_26(units, fallback.1),
+                None => advance_26(table.mean, x_scale),
+            },
+        }
+    };
+    let mut index = 0;
+    let mut before: Option<(u32, char)> = None;
+    while index < paragraph.len() {
+        let character = paragraph[index];
+        let ligature = table.ligatures.iter().position(|(ligature, _)| paragraph[index..].starts_with(ligature));
+        let (cluster, width, length) = match ligature {
+            Some(found) => (LIGATURE + found as u32, advance_26(table.ligatures[found].1, x_scale), table.ligatures[found].0.len()),
+            None => (character as u32, advance(character), 1),
+        };
+        if let Some((left, first)) = before
+            && (*lettered || !MARKS.contains(&first))
+            && let Some(&kern) = table.kerns.get(&(left, cluster))
+        {
+            *pen += (kern * shaper_scale).div_euclid(table.units_per_em);
+        }
+        if let Some((_, first)) = before {
+            *lettered |= first.is_alphabetic();
+        }
+        pens.push(round(*pen));
+        spaces.push(character == ' ' || character == '\t');
+        *pen += width;
+        before = Some((cluster, character));
+        index += length;
+    }
+    if let Some((_, first)) = before {
+        *lettered |= first.is_alphabetic();
+    }
+    pens.push(round(*pen));
+}
+
+/// (width, height) of `text` at `size` in `face` inside a frame `limit` GUI units wide (none when infinite), at the device scale
+/// `dpi`, in GUI units before rounding up ([`crate::gui::text::text_bounds`] rounds them). Each paragraph (a newline ends one) is
+/// laid out on one line and broken greedily in device px: a line's width is the distance from its first cluster's pen position to
+/// the next line's, so the kern across a break counts on the line before it. A cluster that does not fit goes to the next line,
+/// after the spaces before it when the clusters from there to it fit a line of their own (the spaces before the break do not count
+/// in the line's width), else right before it (the spaces count: a word wider than the frame breaks between clusters, after what
+/// fits on the line it starts on). A paragraph whose first cluster is wider than the frame starts with an empty line. The last
 /// line's trailing spaces count when they fit, or when its other clusters do not fit either, or when it holds only spaces.
-pub fn measure(font: &str, text: &str, size: f64, limit: f64) -> (f64, f64) {
-    let table = fonts();
-    let column = column(font, size);
-    // (a face's table only when no Enum.Font's has the name, a cloud face's only when no family file's has it: GetTextSize never
-    // parses data/text-faces.json, and a run without a cloud family never parses data/text-cloud-faces.json)
-    let Some(font) = table
-        .get(font)
-        .or_else(|| faces().file.tables.get(font))
-        .or_else(|| cloud_faces().file.tables.get(font))
-        .or_else(|| table.get("SourceSans"))
-    else {
-        return (0.0, size);
-    };
-    let line_height = match column {
-        Some(column) => sized().heights[column],
-        None => (font.height * size + 1e-6).floor(),
-    };
+/// (Recordings parity/text_fit and parity-server/text_fit: 231 of 231 lines each, FredokaOne at 1-100 at device scales 1.5 and 1.)
+pub fn measure(face: Sized, text: &str, size: f64, limit: f64, dpi: f64) -> (f64, f64) {
+    let fonts = fonts();
+    let table = &fonts.tables[face.table];
+    let pixels = pixels(face, size, dpi);
+    let scales = table.scales(pixels as i64);
+    let source_sans = &fonts.tables[fonts.source_sans];
+    let fallback = (source_sans, source_sans.scales(pixels as i64).0);
+    let limit = if limit.is_finite() { f32r(limit * dpi).floor() as i64 } else { i64::MAX };
     let (mut pens, mut spaces) = (Vec::new(), Vec::new());
-    let mut lettered = false;
-    let mut widest: f64 = 0.0;
+    let (mut pen, mut lettered) = (0, false);
+    let mut widest: i64 = 0;
     let mut lines = 0.0;
+    let mut chars: Vec<char> = Vec::new();
     for paragraph in text.split('\n') {
         lines += 1.0;
-        shape(font, column, paragraph, size, &mut lettered, &mut pens, &mut spaces);
+        chars.clear();
+        chars.extend(paragraph.chars());
+        shape(table, scales, fallback, &chars, &mut pen, &mut lettered, &mut pens, &mut spaces);
         let count = spaces.len();
         if count == 0 {
             continue;
@@ -506,7 +467,12 @@ pub fn measure(font: &str, text: &str, size: f64, limit: f64) -> (f64, f64) {
         let only_spaces = spaces[start..].iter().all(|space| *space);
         widest = widest.max(if full <= limit || content > limit || only_spaces { full } else { content });
     }
-    ((widest + 0.5).floor(), lines * line_height)
+    (widest as f64 / dpi, lines * pixels / dpi)
+}
+
+/// The device scale TextService measures at: a client's, 1 on a server
+fn device_scale(engine: &Engine) -> f64 {
+    if engine.options.server() { 1.0 } else { engine.options.pixel_scale }
 }
 
 pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
@@ -521,22 +487,27 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         let text = args.string(1).map(|text| text.to_string_lossy()).unwrap_or_default();
         let size = args.number(2).unwrap_or(14.0);
         let font = match convert::from_lua(args.get(3)) {
-            Value::EnumItem(item) => engine.reflection.enum_item_info(item).name.to_string(),
-            _ => "SourceSans".to_string(),
+            Value::EnumItem(item) => crate::lua::types::font_from_enum(engine, item),
+            _ => crate::lua::types::font_from_enum(engine, engine.reflection.enum_item("Font", "SourceSans").unwrap_or(0)),
         };
         let limit = match convert::from_lua(args.get(4)) {
             Value::Vector2(frame) if frame.x > 0.0 => frame.x as f64,
             _ => f64::INFINITY,
         };
+        let face = face(engine, &font);
+        if !face.exact {
+            engine.missing(lua, "TextService", &format!("GetTextSize of {} (no open font file to measure it with; measured as SourceSans)", face.load))?;
+        }
+        let sized = face.sized.unwrap_or(Sized { table: fonts().source_sans, size: 1.0 });
         engine.state.borrow().sched.charge(crate::cost::TEXT_MEASURED);
-        let (x, y) = measure(&font, &text, size, limit);
-        let size = Value::Vector2(rbx_dom_weak::types::Vector2::new(x as f32, y as f32));
+        let (x, y) = measure(sized, &text, size, limit, device_scale(engine));
+        let size = Value::Vector2(rbx_dom_weak::types::Vector2::new(crate::gui::text::text_bounds(x) as f32, crate::gui::text::text_bounds(y) as f32));
         Ok(values([convert::to_lua(lua, engine, &size)?]))
     })));
 }
 
-/// TextService:GetTextBoundsAsync (measured in a playing client and a server, Studio 0.747: tools/parity/probes/text_bounds.luau). A
-/// server measures as a client does (Studio 0.747 and 0.750, a play session's server with its fonts loaded).
+/// TextService:GetTextBoundsAsync: the measurement of GetTextSize for a Font face, with Width as the frame's width (none when not
+/// above 0).
 fn get_text_bounds(lua: &Lua, engine: &Rc<Engine>, service: crate::InstanceId, args: &Args) -> Ret {
     // (`TextService.GetTextBoundsAsync(params)`: the params in the service's place)
     if !engine.reflection.is_a(engine.state.borrow().dom.at(service).class, "TextService") {
@@ -569,8 +540,8 @@ fn get_text_bounds(lua: &Lua, engine: &Rc<Engine>, service: crate::InstanceId, a
         return raise("Font with empty asset ID passed to TextService:GetTextBoundsAsync()");
     }
     let face = face(engine, &font);
-    let table = match face.table {
-        Ok(table) => table,
+    let sized = match face.sized {
+        Ok(sized) => sized,
         Err(message) => {
             // A family file the client does not have, or an id that is no asset: its load fails, so the first call raises once the
             // load is done (here at the next resumption point) and every later call at once; a first call that cannot yield raises
@@ -589,7 +560,7 @@ fn get_text_bounds(lua: &Lua, engine: &Rc<Engine>, service: crate::InstanceId, a
         }
     };
     if !face.exact {
-        let missing = format!("GetTextBoundsAsync of {} (a cloud family this engine cannot download; measured as {table})", face.load);
+        let missing = format!("GetTextBoundsAsync of {} (no open font file to measure it with; measured as SourceSans)", face.load);
         engine.missing(lua, "TextService", &missing)?;
     }
     if rich && text.contains(['<', '&']) {
@@ -600,8 +571,8 @@ fn get_text_bounds(lua: &Lua, engine: &Rc<Engine>, service: crate::InstanceId, a
     // (Size stores 1 to 100, whole: convert::number_for; a value from elsewhere measures within them)
     let size = if size.is_nan() { 1.0 } else { size.trunc().clamp(1.0, 100.0) };
     let limit = if width > 0.0 { width } else { f64::INFINITY };
-    let (x, y) = measure(table, &text, size, limit);
-    let bounds = Value::Vector2(rbx_dom_weak::types::Vector2::new(x as f32, y as f32));
+    let (x, y) = measure(sized, &text, size, limit, device_scale(engine));
+    let bounds = Value::Vector2(rbx_dom_weak::types::Vector2::new(crate::gui::text::text_bounds(x) as f32, crate::gui::text::text_bounds(y) as f32));
     if loaded(engine, &face.load) {
         return Ok(values([convert::to_lua(lua, engine, &bounds)?]));
     }
@@ -614,384 +585,5 @@ fn get_text_bounds(lua: &Lua, engine: &Rc<Engine>, service: crate::InstanceId, a
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{CloudId, WEIGHTS, cloud_faces, cloud_id, faces, family_file, fonts, measure, picked, slot};
-
-    /// data/text-faces.json names only tables it or data/text-advances.json holds, each face of the 45 family files a client has once
-    /// (with the Enum.Font faces, all 18), and its own tables by names no Enum.Font has. FredokaOne has one face (every weight and
-    /// style measures as it); GothamSSm is Montserrat, whose SemiBold is a face of its own; a weight a family lacks measures as its
-    /// Bold (from SemiBold up) or Regular, in the style asked, else the other (SourceSansPro ExtraBold is SourceSansBold, where the
-    /// family has Black; GrenzeGotisch has no italic).
-    #[test]
-    fn text_faces_measure_as_faces_the_tables_hold() {
-        let file = &faces().file;
-        assert_eq!(file.families.len(), 45);
-        for (family, slots) in &faces().families {
-            assert!(slots.iter().all(Option::is_some), "{family}");
-        }
-        for (family, faces) in &file.same {
-            for (face, name) in faces {
-                assert!(fonts().contains_key(name), "{family} {face}: {name}");
-                assert!(!file.own.get(family).is_some_and(|own| own.contains_key(face)), "{family} {face} is in both");
-            }
-        }
-        for (family, faces) in &file.own {
-            for (face, name) in faces {
-                assert!(file.tables.contains_key(name), "{family} {face}: {name}");
-            }
-        }
-        for family in file.same.keys().chain(file.own.keys()) {
-            assert!(file.families.contains(family), "{family}");
-        }
-        for (name, table) in &file.tables {
-            assert!(!fonts().contains_key(name.as_str()), "{name}");
-            assert_eq!((table.a.len(), table.c.len()), (95, 95), "{name}");
-        }
-        let faces = |family: &str| file.same.get(family).map_or(0, |faces| faces.len()) + file.own.get(family).map_or(0, |faces| faces.len());
-        assert_eq!(faces("rbxasset://fonts/families/Montserrat.json"), 18);
-        let fredoka = &file.same["rbxasset://fonts/families/FredokaOne.json"];
-        assert_eq!(fredoka.len(), 17);
-        assert!(fredoka.values().all(|name| name == "FredokaOne"));
-        let own = |family: &str, face: &str| file.own[&format!("rbxasset://fonts/families/{family}.json")][face].as_str();
-        let same = |family: &str, face: &str| file.same[&format!("rbxasset://fonts/families/{family}.json")][face].as_str();
-        assert_eq!(own("GothamSSm", "SemiBold Normal"), "GothamSSm SemiBold Normal");
-        assert_eq!(own("Montserrat", "SemiBold Normal"), "GothamSSm SemiBold Normal");
-        assert_eq!(same("Montserrat", "Bold Normal"), "GothamBold");
-        assert_eq!(own("SourceSansPro", "Regular Italic"), "SourceSansPro Regular Italic");
-        assert_eq!(same("SourceSansPro", "ExtraBold Normal"), "SourceSansBold");
-        assert_eq!(same("SourceSansPro", "Thin Normal"), "SourceSans");
-        assert_eq!(own("GrenzeGotisch", "SemiBold Italic"), "GrenzeGotisch Bold Normal");
-        assert_eq!(own("Roboto", "Bold Normal"), own("Roboto", "SemiBold Normal"));
-    }
-
-    /// A playing client's GetTextBoundsAsync of faces of their own (Studio 0.747, 2026-12-03, two takes alike), each of
-    /// which r-engine measured as the nearest Enum.Font face before. Their tables read 6,515 of the 8,928 sample strings exactly, 95 % within
-    /// 3 px (as data/text-advances.json reads Studio's: no kerning), and every line's height. `(family, face, text, size, width, height)`.
-    const OWN_FACES: &[(&str, &str, &str, f64, f64, f64)] = &[
-        ("GothamSSm", "SemiBold Normal", "Hello", 36.0, 82.0, 36.0),
-        ("GothamSSm", "SemiBold Normal", "The quick brown fox jumps over the lazy dog", 8.0, 171.0, 8.0),
-        ("GothamSSm", "SemiBold Normal", "Join Match", 20.0, 97.0, 20.0),
-        ("Montserrat", "SemiBold Normal", "Join Match", 20.0, 97.0, 20.0),
-        ("GothamSSm", "Regular Italic", "Hello", 36.0, 78.0, 36.0),
-        ("GothamSSm", "Regular Italic", "Join Match", 20.0, 99.0, 20.0),
-        ("Roboto", "Bold Normal", "Hello", 20.0, 43.0, 20.0),
-        ("Roboto", "Bold Normal", "Level 12 - Wave 30/40", 14.0, 125.0, 14.0),
-        ("Roboto", "ExtraBold Normal", "Join Match", 36.0, 160.0, 36.0),
-        ("SourceSansPro", "Regular Italic", "Hello", 20.0, 35.0, 20.0),
-        ("SourceSansPro", "Regular Italic", "Level 12 - Wave 30/40", 20.0, 142.0, 20.0),
-        ("SourceSansPro", "Heavy Normal", "Hello", 36.0, 69.0, 36.0),
-        ("SourceSansPro", "Heavy Normal", "Level 12 - Wave 30/40", 14.0, 108.0, 14.0),
-        ("SourceSansPro", "Heavy Normal", "Join Match", 20.0, 82.0, 20.0),
-        ("BuilderSans", "SemiBold Normal", "Hello", 36.0, 69.0, 36.0),
-        ("BuilderSans", "SemiBold Normal", "Join Match", 20.0, 85.0, 20.0),
-        ("Nunito", "Bold Normal", "Level 12 - Wave 30/40", 14.0, 120.0, 14.0),
-        ("Nunito", "Bold Normal", "Join Match", 20.0, 74.0, 20.0),
-    ];
-
-    #[test]
-    fn faces_of_their_own_measure_as_a_client_measures_them() {
-        let file = &faces().file;
-        for &(family, face, text, size, width, height) in OWN_FACES {
-            let table = &file.own[&format!("rbxasset://fonts/families/{family}.json")][face];
-            let (x, y) = measure(table, text, size, 1e5);
-            assert!((x - width).abs() <= 3.0, "{family} {face} {text:?} at {size}: width {x}, a client {width}");
-            assert_eq!(y, height, "{family} {face} {text:?} at {size}");
-        }
-    }
-
-    /// A family file is found as a client reads the path on Windows (Studio 0.747): any case, `\` and `//` as `/`, `..` and the
-    /// spaces at the end; not with another scheme's case or without the scheme.
-    #[test]
-    fn family_files_are_read_as_a_client_reads_their_paths() {
-        let roboto = Some("rbxasset://fonts/families/Roboto.json");
-        for named in [
-            "rbxasset://fonts/families/Roboto.json",
-            "rbxasset://fonts/families/roboto.json",
-            "rbxasset://fonts/families/ROBOTO.JSON",
-            "rbxasset://fonts/families/Roboto.json ",
-            "rbxasset://fonts/families/../families/Roboto.json",
-            "rbxasset://fonts//families/Roboto.json",
-            "rbxasset://fonts\\families\\Roboto.json",
-        ] {
-            assert_eq!(family_file(named).map(|(family, _)| family), roboto, "{named}");
-        }
-        for named in [
-            "rbxasset://fonts/families/Roboto",
-            "RBXASSET://fonts/families/Roboto.json",
-            "Roboto",
-            "rbxasset://fonts/families/Gotham.json",
-            "rbxasset://fonts/families/NoSuchFamily.json",
-            "rbxasset://fonts/Roboto-Regular.ttf",
-        ] {
-            assert!(family_file(named).is_none(), "{named}");
-        }
-    }
-
-    /// A client's GetTextBoundsAsync of labels in the cloud families a game's UI names (Roblox's font catalogue: Poppins, Prompt,
-    /// PT Serif, Rubik, Builder Mono; Studio 0.747, 2026-12-03), which r-engine measured as SourceSans before.
-    /// `(id, face, text, size, width)`. Poppins has no kerning (its tables read 1,249 of the sweep's 1,296 samples exactly) and Builder
-    /// Mono measures as Code; the others kern (TEXT-KERN), so within 3 px.
-    const CLOUD_FACES: &[(u64, &str, &str, f64, f64)] = &[
-        (11702779409, "Bold Normal", "Hello world, Level 12", 20.0, 141.0),
-        (11702779409, "Bold Italic", "Hello world, Level 12", 20.0, 141.0),
-        (11702779409, "ExtraBold Normal", "Wave 30/40", 28.0, 122.0),
-        (11702779409, "Medium Normal", "Search", 16.0, 40.0),
-        (12187607287, "ExtraBold Normal", "Diamond III", 24.0, 93.0),
-        (12187606624, "Bold Normal", "1,234,567", 14.0, 48.0),
-        (12187365977, "ExtraBold Normal", "1,234,567", 36.0, 158.0),
-        (16658246179, "Regular Normal", "Join Match", 20.0, 100.0),
-    ];
-
-    /// The cloud families measured (data/text-cloud-faces.json): every face of each measures with a table data/text-advances.json or
-    /// one of the two files holds, a weight or style a family lacks as the face [`picked`] names, which is also the one it loads (two
-    /// sweeps alike: Rubik Thin is its Regular, not its Light; PT Serif SemiBold Italic its Bold Italic; Builder Mono has no italic),
-    /// and labels measure as a client measures them.
-    #[test]
-    fn cloud_families_measure_with_their_own_faces() {
-        let file = &cloud_faces().file;
-        assert_eq!(file.cloud.len(), 5);
-        assert_eq!(file.families.len(), 5);
-        assert!(faces().file.cloud.is_empty());
-        for faces in file.same.values() {
-            assert!(faces.values().all(|name| fonts().contains_key(name)));
-        }
-        for own in file.own.values() {
-            assert!(own.values().all(|name| file.tables.contains_key(name) || faces().file.tables.contains_key(name)));
-        }
-        for (family, cloud) in &file.cloud {
-            let slots = &cloud_faces().families[family];
-            let table = |weight: &str, style: &str| slots[slot(weight, style).expect("a face")].as_ref().map(|measured| measured.table.as_str());
-            for weight in WEIGHTS {
-                for style in ["Normal", "Italic"] {
-                    let pick = picked(&cloud.faces, weight, style).expect("a face the family has");
-                    let (pick_weight, pick_style) = pick.split_once(' ').expect("a weight and a style");
-                    assert!(table(weight, style).is_some(), "{family} {weight} {style}");
-                    assert_eq!(table(weight, style), table(pick_weight, pick_style), "{family} {weight} {style} measures as {pick}");
-                }
-            }
-        }
-        let faces_of = |id: &str| &file.cloud[&format!("rbxassetid://{id}")].faces;
-        assert_eq!(picked(faces_of("12187365977"), "Thin", "Normal"), Some("Regular Normal"));
-        assert_eq!(picked(faces_of("12187606624"), "SemiBold", "Italic"), Some("Bold Italic"));
-        assert_eq!(picked(faces_of("16658246179"), "Heavy", "Italic"), Some("Bold Normal"));
-        for &(id, face, text, size, width) in CLOUD_FACES {
-            let (weight, style) = face.split_once(' ').expect("a weight and a style");
-            let measured = cloud_faces().families[&format!("rbxassetid://{id}")][slot(weight, style).expect("a face")].as_ref().expect("measured");
-            let (x, y) = measure(&measured.table, text, size, 1e5);
-            let slack = if id == 11702779409 || id == 16658246179 { 0.0 } else { 3.0 };
-            assert!((x - width).abs() <= slack, "{id} {face} {text:?} at {size}: width {x}, a client {width}");
-            assert_eq!(y, size, "{id} {face} {text:?} at {size}");
-        }
-    }
-
-    /// A family's content id read as a client reads it (Studio 0.747, 2026-12-03): the asset and the family its loads are
-    /// of ("load"), an id that is no asset (its load fails: "Request asset was not found"), a cloud id r-engine does not read as a family,
-    /// and a text read as a family file's path (its load fails: "Temp read failed.").
-    #[test]
-    fn cloud_family_ids_are_read_as_a_client_reads_them() {
-        let read = |named: &str| match cloud_id(named) {
-            Some(CloudId::Asset(id, load)) => format!("{id} load {load}"),
-            Some(CloudId::NotFound(load)) => format!("not found, load {load}"),
-            Some(CloudId::Unread) => "unread".to_string(),
-            None => "a file".to_string(),
-        };
-        let poppins = "11702779409 load rbxassetid://11702779409";
-        for (named, read_as) in [
-            ("rbxassetid://11702779409", poppins),
-            ("rbxassetid://11702779409 ", poppins),
-            ("rbxassetid:// 11702779409", poppins),
-            ("https://www.roblox.com/asset/?id=11702779409", poppins),
-            ("HTTPS://www.roblox.com/asset?id=11702779409", poppins),
-            ("rbxassetid://011702779409", "11702779409 load rbxassetid://011702779409"),
-            ("https://www.roblox.com/asset/?id=011702779409", "11702779409 load rbxassetid://011702779409"),
-            ("rbxassetid://+11702779409", "11702779409 load rbxassetid://+11702779409"),
-            ("rbxassetid://11702779409\t", "11702779409 load rbxassetid://11702779409\t"),
-            ("rbxassetid://11702779409&version=1", "11702779409 load rbxassetid://11702779409&version=1"),
-            ("rbxassetid://abc", "not found, load rbxassetid://abc"),
-            ("rbxassetid://0", "not found, load rbxassetid://0"),
-            ("rbxassetid://", "not found, load rbxassetid://"),
-            ("rbxassetid://-5", "not found, load rbxassetid://-5"),
-            ("rbxassetid://11702779409.0", "not found, load rbxassetid://11702779409.0"),
-            ("rbxassetid://99999999999999999999999", "not found, load rbxassetid://99999999999999999999999"),
-            ("rbxthumb://type=Asset&id=11702779409&w=150&h=150", "unread"),
-            ("RBXASSETID://11702779409", "a file"),
-            ("Rbxassetid://11702779409", "a file"),
-            (" rbxassetid://11702779409", "a file"),
-            ("foo://11702779409", "a file"),
-            ("11702779409", "a file"),
-            ("rbxasset://fonts/families/Roboto.json", "a file"),
-        ] {
-            assert_eq!(read(named), read_as, "{named:?}");
-        }
-    }
-
-    /// Studio's answers (an empty test place, 2026-10-23, the text_advances probe): single lines at sizes 14 and 20 in an unbounded
-    /// frame, and the 62 characters of "The quick brown fox jumps over the lazy dog and keeps running" in frames 40-220 px wide.
-    /// `(font, text, size, frame, width, height)`.
-    const STUDIO: &[(&str, &str, f64, f64, f64, f64)] = &[
-        ("FredokaOne", "Hello", 14.0, 1e5, 31.0, 14.0),
-        ("FredokaOne", "Hello", 20.0, 1e5, 43.0, 20.0),
-        ("FredokaOne", "WWW", 14.0, 1e5, 36.0, 14.0),
-        ("FredokaOne", "iii", 14.0, 1e5, 9.0, 14.0),
-        ("FredokaOne", "1,234,567", 20.0, 1e5, 76.0, 20.0),
-        ("FredokaOne", "Level 12 - Wave 30/40", 14.0, 1e5, 135.0, 14.0),
-        ("SourceSans", "Hello", 14.0, 1e5, 26.0, 14.0),
-        ("Legacy", "Hello", 14.0, 1e5, 44.0, 21.0),
-        ("Legacy", "Hello", 20.0, 1e5, 62.0, 30.0),
-        ("SourceSans", "The quick brown fox jumps over the lazy dog and keeps running", 14.0, 40.0, 40.0, 154.0),
-        ("SourceSans", "The quick brown fox jumps over the lazy dog and keeps running", 14.0, 100.0, 98.0, 56.0),
-        ("SourceSans", "The quick brown fox jumps over the lazy dog and keeps running", 20.0, 100.0, 82.0, 120.0),
-        ("SourceSans", "The quick brown fox jumps over the lazy dog and keeps running", 14.0, 220.0, 216.0, 28.0),
-        ("FredokaOne", "The quick brown fox jumps over the lazy dog and keeps running", 20.0, 150.0, 138.0, 80.0),
-        ("FredokaOne", "The quick brown fox jumps over the lazy dog and keeps running", 14.0, 100.0, 98.0, 56.0),
-        ("GothamBold", "The quick brown fox jumps over the lazy dog and keeps running", 20.0, 220.0, 216.0, 60.0),
-        ("SourceSans", "Hello world again and again", 20.0, 100.0, 79.0, 60.0),
-    ];
-
-    /// TextService:GetTextSize returned nil without a host's text layer (a script reading `.X` failed: the lobby's settings window); it
-    /// answers from Studio's own measurements now. Widths within 3 px (the fit's 95th percentile) and the same number of lines.
-    #[test]
-    fn text_service_measures_text_as_studio_does() {
-        for &(font, text, size, frame, width, height) in STUDIO {
-            let (x, y) = measure(font, text, size, frame);
-            assert!((x - width).abs() <= 3.0, "{font} {text:?} {size} in {frame}: width {x}, Studio {width}");
-            assert_eq!(y, height, "{font} {text:?} {size} in {frame}: height {y}, Studio {height}");
-        }
-    }
-
-    /// FredokaOne at the integer sizes UI uses, from Studio's own table (data/fredoka-sizes.json, the fredoka_sizes probe in an
-    /// empty test place, 2026-10-23; the same in a playing client, 2026-11-27): a glyph's advance is a whole number of pixels and pairs
-    /// kern by whole pixels. The per-glyph fit (data/text-advances.json) read 57 % of these samples exactly and was up to 8 px wide on
-    /// "The quick brown fox..." at 48; the table read 694 of 704 exactly, the 10 others ("Sett", "All") 1 px off where a ligature (tt,
-    /// ll) met a glyph it kerns with as a letter but not as a ligature. `(text, size, width, height)`, all pinned exactly.
-    const FREDOKA: &[(&str, f64, f64, f64)] = &[
-        ("Hello", 10.0, 22.0, 10.0),
-        ("Hello", 13.0, 29.0, 13.0),
-        ("Hello", 15.0, 33.0, 15.0),
-        ("Hello", 16.0, 35.0, 16.0),
-        ("Hello", 24.0, 51.0, 24.0),
-        ("Hello", 36.0, 76.0, 36.0),
-        ("Hello", 48.0, 100.0, 48.0),
-        ("The quick brown fox jumps over the lazy dog", 10.0, 191.0, 10.0),
-        ("The quick brown fox jumps over the lazy dog", 13.0, 252.0, 13.0),
-        ("The quick brown fox jumps over the lazy dog", 15.0, 284.0, 15.0),
-        ("The quick brown fox jumps over the lazy dog", 16.0, 306.0, 16.0),
-        ("The quick brown fox jumps over the lazy dog", 24.0, 443.0, 24.0),
-        ("The quick brown fox jumps over the lazy dog", 36.0, 662.0, 36.0),
-        ("The quick brown fox jumps over the lazy dog", 48.0, 869.0, 48.0),
-        ("Level 12 - Wave 30/40", 10.0, 98.0, 10.0),
-        ("Level 12 - Wave 30/40", 13.0, 125.0, 13.0),
-        ("Level 12 - Wave 30/40", 15.0, 140.0, 15.0),
-        ("Level 12 - Wave 30/40", 16.0, 155.0, 16.0),
-        ("Level 12 - Wave 30/40", 24.0, 222.0, 24.0),
-        ("Level 12 - Wave 30/40", 36.0, 331.0, 36.0),
-        ("Level 12 - Wave 30/40", 48.0, 434.0, 48.0),
-        ("Wa Yo Ty AV", 10.0, 52.0, 10.0),
-        ("Wa Yo Ty AV", 13.0, 71.0, 13.0),
-        ("Wa Yo Ty AV", 15.0, 78.0, 15.0),
-        ("Wa Yo Ty AV", 16.0, 85.0, 16.0),
-        ("Wa Yo Ty AV", 24.0, 123.0, 24.0),
-        ("Wa Yo Ty AV", 36.0, 184.0, 36.0),
-        ("Wa Yo Ty AV", 48.0, 244.0, 48.0),
-        ("Join Match", 10.0, 48.0, 10.0),
-        ("Join Match", 13.0, 61.0, 13.0),
-        ("Join Match", 15.0, 70.0, 15.0),
-        ("Join Match", 16.0, 75.0, 16.0),
-        ("Join Match", 24.0, 109.0, 24.0),
-        ("Join Match", 36.0, 163.0, 36.0),
-        ("Join Match", 48.0, 213.0, 48.0),
-        ("Unit Limit: 6/6", 10.0, 61.0, 10.0),
-        ("Unit Limit: 6/6", 13.0, 78.0, 13.0),
-        ("Unit Limit: 6/6", 15.0, 88.0, 15.0),
-        ("Unit Limit: 6/6", 16.0, 97.0, 16.0),
-        ("Unit Limit: 6/6", 24.0, 141.0, 24.0),
-        ("Unit Limit: 6/6", 36.0, 210.0, 36.0),
-        ("Unit Limit: 6/6", 48.0, 275.0, 48.0),
-    ];
-
-    /// A playing client's FredokaOne layouts (Studio 0.747, GetTextSize), each one r-engine measured otherwise before:
-    /// sizes 1-3 (the table started at 4), ligatures (never broken, kerned as glyphs of their own), the marks before a text's first
-    /// letter (unkerned), a word wider than the frame breaking after what fits and never inside a ligature, a line's width up to the
-    /// next line's pen position, the empty first line of a frame narrower than the first glyph, and trailing spaces.
-    /// `(text, size, frame, width, height)`.
-    const CLIENT: &[(&str, f64, f64, f64, f64)] = &[
-        ("Hello", 1.0, 1e5, 4.0, 1.0),
-        ("The quick brown fox jumps over the lazy dog", 1.0, 1e5, 33.0, 1.0),
-        ("Hello", 2.0, 1e5, 6.0, 2.0),
-        ("Hello", 3.0, 1e5, 8.0, 3.0),
-        ("All", 3.0, 1e5, 5.0, 3.0),
-        ("Sett", 3.0, 1e5, 7.0, 3.0),
-        ("lll", 20.0, 1e5, 17.0, 20.0),
-        ("Alll", 20.0, 1e5, 30.0, 20.0),
-        ("affluent", 20.0, 1e5, 68.0, 20.0),
-        ("Office", 48.0, 1e5, 117.0, 48.0),
-        ("fft", 48.0, 1e5, 51.0, 48.0),
-        (".T", 20.0, 1e5, 17.0, 20.0),
-        ("..T", 20.0, 1e5, 21.0, 20.0),
-        ("1.T", 20.0, 1e5, 24.0, 20.0),
-        ("\"A", 48.0, 1e5, 48.0, 48.0),
-        ("\"\"A", 20.0, 1e5, 27.0, 20.0),
-        (".\"A", 20.0, 1e5, 24.0, 20.0),
-        ("(.T", 48.0, 1e5, 56.0, 48.0),
-        ("\n.T", 20.0, 1e5, 17.0, 40.0),
-        ("Hello", 20.0, 21.0, 21.0, 60.0),
-        ("Hello", 20.0, 28.0, 22.0, 40.0),
-        ("Hello", 20.0, 33.0, 33.0, 40.0),
-        ("Hello", 20.0, 16.0, 12.0, 80.0),
-        ("ll", 20.0, 9.0, 11.0, 40.0),
-        ("T.T", 20.0, 11.0, 13.0, 40.0),
-        ("Wa.", 20.0, 14.0, 16.0, 60.0),
-        ("WWWWW", 20.0, 1.0, 17.0, 120.0),
-        ("WWWWW", 20.0, 16.0, 17.0, 120.0),
-        ("iiiiiiiiii", 20.0, 3.0, 4.0, 220.0),
-        ("e", 20.0, 9.0, 10.0, 40.0),
-        ("Ho", 20.0, 11.0, 12.0, 60.0),
-        ("a b", 20.0, 9.0, 14.0, 60.0),
-        ("W i", 20.0, 3.0, 21.0, 60.0),
-        ("W i", 20.0, 4.0, 17.0, 60.0),
-        ("Hello ", 20.0, 9.0, 14.0, 100.0),
-        ("Hello ", 20.0, 10.0, 12.0, 100.0),
-        ("Hello ", 20.0, 22.0, 22.0, 40.0),
-        ("Hello ", 20.0, 25.0, 25.0, 40.0),
-        (" ", 20.0, 1.0, 4.0, 20.0),
-        ("  ", 14.0, 3.0, 6.0, 14.0),
-        ("  Hello  ", 20.0, 12.0, 12.0, 100.0),
-        ("  Hello  ", 20.0, 20.0, 20.0, 80.0),
-        ("  Hello  ", 20.0, 30.0, 30.0, 40.0),
-        ("ab cd", 20.0, 8.0, 14.0, 100.0),
-        ("ab cd", 20.0, 9.0, 10.0, 100.0),
-        ("The quick brown fox jumps over the lazy dog and keeps running", 14.0, 1.0, 11.0, 714.0),
-        ("The quick brown fox jumps over the lazy dog and keeps running", 14.0, 12.0, 12.0, 616.0),
-    ];
-
-    #[test]
-    fn fredoka_one_lays_out_as_a_client_does() {
-        for &(text, size, frame, width, height) in CLIENT {
-            let (x, y) = measure("FredokaOne", text, size, frame);
-            assert_eq!((x, y), (width, height), "FredokaOne {text:?} at {size} in {frame}: {x} x {y}, a client {width} x {height}");
-        }
-        // a letter in an earlier paragraph lets a mark kern: "a\n.T" is 14 wide where "\n.T" is 17
-        assert_eq!(measure("FredokaOne", "a\n.T", 20.0, 1e5), (14.0, 40.0));
-    }
-
-    /// The table names only ligatures whose pairs it measures, and each size holds every ligature's kerns (the cluster ids resolve).
-    #[test]
-    fn the_fredoka_table_covers_sizes_1_to_100_with_its_ligatures() {
-        let table = super::sized();
-        assert_eq!((table.first, table.heights.len()), (1, 100));
-        assert!(table.advances.iter().all(|row| row.len() == 100));
-        assert_eq!(table.ligatures.iter().map(|(a, b)| format!("{a}{b}")).collect::<Vec<_>>(), ["ff", "fi", "fl", "ft", "jj", "ll", "tt"]);
-        assert_eq!(table.heights[..3], [1.0, 2.0, 3.0]);
-    }
-
-    #[test]
-    fn fredoka_one_is_exact_at_the_sizes_the_game_measures() {
-        for &(text, size, width, height) in FREDOKA {
-            let (x, y) = measure("FredokaOne", text, size, 1e5);
-            assert_eq!((x, y), (width, height), "FredokaOne {text:?} at {size}: {x} x {y}, Studio {width} x {height}");
-        }
-        // a size the table does not hold (a fraction) falls back to the per-glyph fit
-        let (x, _) = measure("FredokaOne", "Hello", 14.5, 1e5);
-        assert!((x - 33.0).abs() <= 3.0, "{x}");
-    }
-}
+#[path = "text_measure_tests.rs"]
+mod tests;

@@ -1,5 +1,5 @@
 // The command a capture runs its probes in Roblox Studio through (R_ENGINE_PARITY_CAPTURE; README.md "Capture harness contract"),
-// for tools/parity/run.mjs --capture and tools/text-faces.mjs. A capture may only come from an unmodified Studio, run and signed in
+// for tools/parity/run.mjs --capture. A capture may only come from an unmodified Studio, run and signed in
 // normally, through its documented scripting and plugin APIs (CONTRIBUTING.md "Measuring against Studio"), so a command that names
 // a simulator is refused.
 const SIMULATOR = /roblox[-_]?sim|capture[-_]sim|simjob|simslots/i;

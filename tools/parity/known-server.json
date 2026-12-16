@@ -1374,27 +1374,27 @@
 	"text_bounds": [
 		{
 			"line": "cloud 12187607287 ExtraBold Normal \"Hello world, Level 12\" 140 20",
-			"why": "a cloud family that kerns (Prompt, PT Serif, Rubik): r-engine measures its faces with per-glyph tables fitted without kerning (data/text-cloud-faces.json), 1 to 3 px wider here than a client, whose faces kern glyph pairs; open as TEXT-KERN"
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
 		},
 		{
 			"line": "cloud 12187607287 ExtraBold Normal \"Join Match\" 73 20",
-			"why": "a cloud family that kerns (Prompt, PT Serif, Rubik): r-engine measures its faces with per-glyph tables fitted without kerning (data/text-cloud-faces.json), 1 to 3 px wider here than a client, whose faces kern glyph pairs; open as TEXT-KERN"
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
 		},
 		{
 			"line": "cloud 12187607287 ExtraBold Normal wraps 59 28",
-			"why": "a cloud family that kerns (Prompt, PT Serif, Rubik): r-engine measures its faces with per-glyph tables fitted without kerning (data/text-cloud-faces.json), 1 to 3 px wider here than a client, whose faces kern glyph pairs; open as TEXT-KERN"
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
 		},
 		{
 			"line": "cloud 12187606624 Bold Normal \"Hello world, Level 12\" 156 20",
-			"why": "a cloud family that kerns (Prompt, PT Serif, Rubik): r-engine measures its faces with per-glyph tables fitted without kerning (data/text-cloud-faces.json), 1 to 3 px wider here than a client, whose faces kern glyph pairs; open as TEXT-KERN"
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
 		},
 		{
 			"line": "cloud 12187365977 ExtraBold Normal \"Hello world, Level 12\" 180 20",
-			"why": "a cloud family that kerns (Prompt, PT Serif, Rubik): r-engine measures its faces with per-glyph tables fitted without kerning (data/text-cloud-faces.json), 1 to 3 px wider here than a client, whose faces kern glyph pairs; open as TEXT-KERN"
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
 		},
 		{
 			"line": "cloud 12187365977 ExtraBold Normal wraps 53 42",
-			"why": "a cloud family that kerns (Prompt, PT Serif, Rubik): r-engine measures its faces with per-glyph tables fitted without kerning (data/text-cloud-faces.json), 1 to 3 px wider here than a client, whose faces kern glyph pairs; open as TEXT-KERN"
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
 		},
 		{
 			"line": "rich \"<b>Hello</b>\" 116 20 | 43 20",
@@ -1419,34 +1419,348 @@
 		{
 			"line": "rich \"a < b\" 39 20 | error Error parsing rich text",
 			"why": "rich text markup: a client reads its tags, entities and <br/>, and raises on markup that does not parse; without a host layer r-engine has no rich-text parser, measures the text as written and reports it missing"
+		},
+		{
+			"line": "first call returned: 38 20",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "the same face again: dead 38 20",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "the same face from a metamethod: ok 38 20",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "SourceSansPro Medium from a metamethod: ok 36 20",
+			"why": "which face a family file's weight or style measures as (SourceSansPro Thin and Medium, FredokaOne Bold, BuilderSans, BuilderMono, LegacyArimo, Font.fromEnum of SourceSansItalic): r-engine takes the faces a family has from the public docs and the open font files, and a face with no open file (Builder) measures as SourceSans and is reported; the 0.747 lines came with face lists r-engine no longer has; open as TEXT-FACES until the round 3 text_family_faces and text_glyphs recordings"
+		},
+		{
+			"line": "SourceSansPro Thin from a metamethod: ok 36 20",
+			"why": "which face a family file's weight or style measures as (SourceSansPro Thin and Medium, FredokaOne Bold, BuilderSans, BuilderMono, LegacyArimo, Font.fromEnum of SourceSansItalic): r-engine takes the faces a family has from the public docs and the open font files, and a face with no open file (Builder) measures as SourceSans and is reported; the 0.747 lines came with face lists r-engine no longer has; open as TEXT-FACES until the round 3 text_family_faces and text_glyphs recordings"
+		},
+		{
+			"line": "Size = 99.900000000000006 reads 99 measures 207 99",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "Size = 100.40000000000001 reads 100 measures 208 100",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "Size = 500 reads 100 measures 208 100",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "Size = 2147483648 reads 100 measures 208 100",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "Size = inf reads 100 measures 208 100",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "Enum.Font.SourceSansItalic measures otherwise",
+			"why": "which face a family file's weight or style measures as (SourceSansPro Thin and Medium, FredokaOne Bold, BuilderSans, BuilderMono, LegacyArimo, Font.fromEnum of SourceSansItalic): r-engine takes the faces a family has from the public docs and the open font files, and a face with no open file (Builder) measures as SourceSans and is reported; the 0.747 lines came with face lists r-engine no longer has; open as TEXT-FACES until the round 3 text_family_faces and text_glyphs recordings"
+		},
+		{
+			"line": "face BuilderSans.json Heavy Normal measures as Enum.Font.BuilderSansBold",
+			"why": "which face a family file's weight or style measures as (SourceSansPro Thin and Medium, FredokaOne Bold, BuilderSans, BuilderMono, LegacyArimo, Font.fromEnum of SourceSansItalic): r-engine takes the faces a family has from the public docs and the open font files, and a face with no open file (Builder) measures as SourceSans and is reported; the 0.747 lines came with face lists r-engine no longer has; open as TEXT-FACES until the round 3 text_family_faces and text_glyphs recordings"
+		},
+		{
+			"line": "face BuilderSans.json SemiBold Normal measures as no Enum.Font face",
+			"why": "which face a family file's weight or style measures as (SourceSansPro Thin and Medium, FredokaOne Bold, BuilderSans, BuilderMono, LegacyArimo, Font.fromEnum of SourceSansItalic): r-engine takes the faces a family has from the public docs and the open font files, and a face with no open file (Builder) measures as SourceSans and is reported; the 0.747 lines came with face lists r-engine no longer has; open as TEXT-FACES until the round 3 text_family_faces and text_glyphs recordings"
+		},
+		{
+			"line": "FredokaOne Bold: 94 20",
+			"why": "which face a family file's weight or style measures as (SourceSansPro Thin and Medium, FredokaOne Bold, BuilderSans, BuilderMono, LegacyArimo, Font.fromEnum of SourceSansItalic): r-engine takes the faces a family has from the public docs and the open font files, and a face with no open file (Builder) measures as SourceSans and is reported; the 0.747 lines came with face lists r-engine no longer has; open as TEXT-FACES until the round 3 text_family_faces and text_glyphs recordings"
+		},
+		{
+			"line": "face Montserrat.json SemiBold 180 20",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "face GothamSSm.json SemiBold 180 20",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "face SourceSansPro.json Heavy 156 20",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "face LegacyArimo.json Bold Normal measures as Arimo.json Bold Normal true",
+			"why": "which face a family file's weight or style measures as (SourceSansPro Thin and Medium, FredokaOne Bold, BuilderSans, BuilderMono, LegacyArimo, Font.fromEnum of SourceSansItalic): r-engine takes the faces a family has from the public docs and the open font files, and a face with no open file (Builder) measures as SourceSans and is reported; the 0.747 lines came with face lists r-engine no longer has; open as TEXT-FACES until the round 3 text_family_faces and text_glyphs recordings"
+		},
+		{
+			"line": "face BuilderMono.json Regular Normal measures as Inconsolata.json Regular Normal true",
+			"why": "which face a family file's weight or style measures as (SourceSansPro Thin and Medium, FredokaOne Bold, BuilderSans, BuilderMono, LegacyArimo, Font.fromEnum of SourceSansItalic): r-engine takes the faces a family has from the public docs and the open font files, and a face with no open file (Builder) measures as SourceSans and is reported; the 0.747 lines came with face lists r-engine no longer has; open as TEXT-FACES until the round 3 text_family_faces and text_glyphs recordings"
+		},
+		{
+			"line": "family \"roboto.json\" 88 20",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "family \"ROBOTO.JSON\" 88 20",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "family \"Roboto.json \" 88 20",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "family \"../families/Roboto.json\" 88 20",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "first call returned: 36 20",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "the same face from a metamethod: ok 36 20",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "family \"rbxassetid://11702779409 \" Bold from a metamethod: ok 36 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "family \"rbxassetid:// 11702779409\" Bold from a metamethod: ok 36 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "family \"https://www.roblox.com/asset/?id=11702779409\" Bold from a metamethod: ok 36 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "family \"HTTPS://www.roblox.com/asset?id=11702779409\" Bold from a metamethod: ok 36 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "PT Serif Regular: 39 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "PT Serif Thin from a metamethod: ok 39 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "PT Serif Medium from a metamethod: ok 39 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "PT Serif Bold: 40 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "PT Serif ExtraBold from a metamethod: ok 40 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 11702779409 Bold Normal \"Hello world, Level 12\" 141 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 11702779409 Bold Normal \"Join Match\" 79 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 11702779409 Bold Normal wraps 59 28",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 11702779409 Bold Italic \"Hello world, Level 12\" 141 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 11702779409 Bold Italic \"Join Match\" 79 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 11702779409 Bold Italic \"x2 +5%\" 48 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 11702779409 Bold Italic wraps 59 28",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 11702779409 ExtraBold Normal \"Hello world, Level 12\" 141 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 11702779409 ExtraBold Normal \"Join Match\" 82 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 11702779409 ExtraBold Normal \"x2 +5%\" 50 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 11702779409 ExtraBold Normal wraps 59 28",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 11702779409 Medium Normal \"Hello world, Level 12\" 139 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 11702779409 Medium Normal \"Join Match\" 77 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 11702779409 Medium Normal wraps 58 28",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 12187607287 ExtraBold Normal \"x2 +5%\" 47 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 12187606624 Bold Normal \"Join Match\" 82 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 12187606624 Bold Normal \"x2 +5%\" 53 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 12187606624 Bold Normal wraps 44 42",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 12187365977 ExtraBold Normal \"Join Match\" 102 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 12187365977 ExtraBold Normal \"x2 +5%\" 65 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 16658246179 Regular Normal \"Hello world, Level 12\" 210 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 16658246179 Regular Normal \"Join Match\" 100 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 16658246179 Regular Normal \"x2 +5%\" 60 20",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud 16658246179 Regular Normal wraps 56 42",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud face 12187365977 Thin Normal measures as 12187365977 Light Normal false",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "cloud face 11702779409 SemiBold Normal measures as 11702779409 Bold Normal false",
+			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+		},
+		{
+			"line": "size 8 18 8",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "size 10 22 10",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "size 24 51 24",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "size 48 100 48",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "size 100 208 100",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "width 0 377 14 as GetTextSize",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "width 10 11 686 as GetTextSize",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "width 40 37 182 as GetTextSize",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "width 100 98 56 as GetTextSize",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "width 220 213 28 as GetTextSize",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "width 1000 377 14 as GetTextSize",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "width -10 377 14 as GetTextSize",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "width inf 377 14 as GetTextSize",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "width 99.5 98 56 as GetTextSize",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "text \"a\\x0Ab\" 0 10 40",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "text \"a\\x0Ab\" 30 10 40",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "text \"a\\x0A\\x0Ab\" 0 10 60",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "text \"a\\x0A\\x0Ab\" 30 10 60",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "text \"  Hello  \" 0 59 20",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "text \"  Hello  \" 30 30 40",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "text \"Hello \" 0 47 20",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "text \"Hello \" 30 25 40",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "text \"Hello world again and again\" 0 227 20",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+		},
+		{
+			"line": "text \"Hello world again and again\" 30 30 200",
+			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
 		}
 	],
 	"gui_server": [
 		{
-			"line": "text 80 24 @ 0 0 65 24 true automatic 165 27 @ 5 100 165 27",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "label too long 120 24 @ 0 0 460 27 false",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
 			"line": "label wrapped 120 24 @ 0 0 117 27 false",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "label scaled 120 24 @ 0 0 116 24 true",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "list of texts 91 42 @ 0 0 91 42",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		}
-	],
-	"style_values": [
-		{
-			"line": "L TextBounds = Vector2:1, 1 | set ok  | get ok Vector2:1, 1 | styled ok Vector2:28, 12 | own ok Vector2:28, 12",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
+			"why": "a wrapped label whose lines overflow its 24 px box: a Studio 0.751 server reads its TextBounds 27 high (one line), r-engine 135 (all five lines); the width, 117, matches; how TextBounds counts lines past the box is a layout rule (r-interface's text layout lane); open as TEXT-WRAP-BOUNDS"
 		}
 	],
 	"content_text": [
@@ -1475,480 +1789,6 @@
 		{
 			"line": "transition a link of its own moving,moving,moving,moving | then moving",
 			"why": "a transition's per-frame signals: a Studio play test's client here runs about four frames to r-engine's one (about 240 a second against r-engine's 1/60 s step), so what the probe reads a fixed number of frames after a change follows Studio's frame rate, not a rule r-engine can match; open as STUDIO-FRAME-RATE (C10)"
-		}
-	],
-	"text_fit": [
-		{
-			"line": "rule \"Sett\" 3 0 6 3",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \"The quick brown fox jumps over the lazy dog\" 1 0 35 1",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \"The quick brown fox jumps over the lazy dog\" 3 40 38 6",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \"Office\" 48 0 118 48",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \"'J\" 48 0 31 48",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \",T\" 48 0 39 48",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \".V\" 48 0 41 48",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \"(.T\" 48 0 55 48",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \"Wa.\" 20 14 16 80",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \"WWWWW\" 20 1 18 120",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \"WWWWW\" 20 16 18 120",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \"WWWWW\" 20 17 18 100",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \"iiiiiiiiii\" 20 3 5 220",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \"oH\" 20 11 13 40",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \"a b\" 20 9 15 60",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \"W i\" 20 3 22 60",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \"Hello \" 20 9 15 100",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \"Hello \" 20 25 22 40",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \"  Hello  \" 20 20 19 100",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \"  Hello  \" 20 30 30 60",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \"ab cd\" 20 8 15 100",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \"ab cd\" 20 9 11 100",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \"a  b\" 20 9 19 60",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \"      W\" 20 20 18 40",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "rule \"The quick brown fox jumps over the lazy dog and keeps running\" 14 12 12 644",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 2 100 1253 996 200",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 4 48 104 102 432",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 6 6 56 32 12",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 10 5 8 8 50",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 11 40 292 203 120",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 13 40 188 156 120",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 14 1 2 2 13",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 15 18 95 84 54",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 16 40 153 144 240",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 17 5 5 5 115",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 18 1 3 3 2",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 19 40 19 43 760",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 23 5 1 6 235",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 24 100 1153 738 200",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 25 18 247 247 36",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 28 3 31 31 6",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 29 36 486 441 72",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 30 8 1 8 120",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 32 28 125 121 168",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 34 32 146 133 96",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 37 1 1 2 19",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 40 12 2 12 156",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 43 4 26 18 8",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 44 13 256 200 26",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 45 64 263 250 192",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 48 36 207 187 144",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 49 16 21 21 96",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 50 4 36 23 12",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 51 6 19 18 30",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 52 100 438 423 400",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 54 4 43 34 8",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 58 10 66 65 20",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 59 24 112 112 48",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 60 4 71 55 8",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 62 72 1039 866 216",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 63 10 58 51 40",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 64 32 317 290 96",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 65 64 811 679 128",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 69 20 83 76 40",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 70 24 34 33 168",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 73 12 2 12 48",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 74 40 708 614 80",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 75 24 55 54 192",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 76 22 23 23 286",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 77 56 345 267 168",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 78 8 2 7 128",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 80 48 253 219 144",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 83 16 1 18 288",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 85 72 431 403 504",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 86 100 465 465 200",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 87 56 19 36 1120",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 88 28 251 205 84",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 89 48 17 55 1776",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 90 6 21 21 6",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 91 56 655 498 112",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 93 56 469 376 112",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 95 28 263 246 84",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 96 48 433 383 96",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 98 2 15 13 4",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 100 36 122 112 108",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 101 13 134 109 39",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 106 6 56 32 12",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 110 5 8 8 50",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 111 40 292 203 120",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 113 40 188 156 120",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 114 1 2 2 13",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 115 18 95 84 54",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 116 40 153 144 240",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 117 5 5 5 115",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 118 1 3 3 2",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 119 40 19 43 760",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 123 5 1 6 235",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 124 100 1153 738 200",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 125 18 247 247 36",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 128 3 31 31 6",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 129 36 486 441 72",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 130 8 1 8 120",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 132 28 125 121 168",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 134 32 146 133 96",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 137 1 1 2 19",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 140 12 2 12 156",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 143 4 26 18 8",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 144 13 256 200 26",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 145 64 263 250 192",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 148 36 207 187 144",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 149 16 21 21 96",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 150 4 36 23 12",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 151 6 19 18 30",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 152 100 438 423 400",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 154 4 43 34 8",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 158 10 66 65 20",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 159 24 112 112 48",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
-		},
-		{
-			"line": "random 160 4 71 55 8",
-			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
 		}
 	],
 	"docs_assembly_constraint_ranges": [

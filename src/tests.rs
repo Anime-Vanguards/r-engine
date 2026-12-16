@@ -8299,12 +8299,17 @@ fn text_service_returns_a_vector2_without_a_text_layer() {
     assert!(output.contains(&"print: measured".to_string()), "{output:?}");
 }
 
+/// A client's engine (the launch's pixel scale 1.5, which a Studio client's text measures at).
+fn start_client() -> (Lua, Rc<Engine>) {
+    start_with(Options { pixel_scale: 1.5, ..Options::default() })
+}
+
 /// TextService:GetTextBoundsAsync returned nothing without a host's text layer (it was an unemulated stub), so a UI view that read the
 /// bounds failed. It measures as GetTextSize does now, with the GetTextBoundsParams' Font face, Size and Width (measured in a playing
-/// client, Studio 0.747: tools/parity/probes/text_bounds.luau).
+/// client, Studio 0.747: tools/parity/probes/text_bounds.luau; the sizes are a client's, at pixel scale 1.5).
 #[test]
 fn text_service_measures_text_bounds_without_a_text_layer() {
-    let (lua, engine) = start();
+    let (lua, engine) = start_client();
     let output = run(
         &lua,
         &engine,
@@ -8347,9 +8352,8 @@ fn text_service_measures_text_bounds_without_a_text_layer() {
         "#,
     );
     assert!(output.contains(&"print: measured".to_string()), "{output:?}");
-    // a face of its own measures with its table (GothamSSm SemiBold: a client reads "Hello world, Level 12" 180 px wide at 20, where
-    // r-engine measured it as GothamBold, 181, and said so); a cloud family is measured as SourceSans and said; the faces above were all
-    // measurable
+    // a face of its own measures with its own weight (GothamSSm SemiBold, Montserrat's weight 600: "Hello world, Level 12" is 175 px wide
+    // at 20, GothamBold 179); a cloud family is measured as SourceSans and said; the faces above were all measurable
     assert!(engine.state.borrow().output.missing.is_empty(), "{:?}", engine.state.borrow().output.missing);
     let output = run(
         &lua,
@@ -8370,12 +8374,12 @@ fn text_service_measures_text_bounds_without_a_text_layer() {
         "#,
     );
     let printed: Vec<&str> = output.iter().filter_map(|line| line.strip_prefix("print: ")).filter(|line| *line != "measured").collect();
-    assert_eq!(printed, ["SemiBold 180, 20", "GothamBold 181, 20"]);
+    assert_eq!(printed, ["SemiBold 175, 20", "GothamBold 179, 20"]);
     let missing: Vec<String> = engine.state.borrow().output.missing.iter().map(|(name, _)| name.clone()).collect();
     assert_eq!(
         missing,
         [
-            "TextService.GetTextBoundsAsync of rbxassetid://12187365364 Regular Normal (a cloud family this engine cannot download; measured as SourceSans)",
+            "TextService.GetTextBoundsAsync of rbxassetid://12187365364 Regular Normal (no open font file to measure it with; measured as SourceSans)",
             "TextService.GetTextBoundsAsync of rich text markup (measured as plain text)",
         ]
     );
@@ -8461,7 +8465,7 @@ fn text_bounds_of_a_family_file_a_client_lacks_raise() {
 /// client, Studio 0.747: tools/parity/probes/text_bounds.luau).
 #[test]
 fn text_bounds_wait_for_a_face_to_load() {
-    let (lua, engine) = start();
+    let (lua, engine) = start_client();
     let output = run(
         &lua,
         &engine,

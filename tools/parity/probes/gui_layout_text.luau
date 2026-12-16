@@ -1,9 +1,9 @@
 -- parity: device=desktop rendered
 -- The GUI layout of what text sizes, read by a script with nothing drawn for it: TextBounds of plain, wrapped, line-spaced
 -- and capped labels in several fonts, under a UIScale, a TextButton's, an empty label's, and the AbsoluteSize text gives
--- AutomaticSize labels and the frame around them. r-engine measures text with Studio's measured per-font advances
--- (text_measure.rs): the cases here are those it lays out as a client does; the ones it measures a pixel or a line off
--- are in docs/engine.md ("GUI layout"), not here.
+-- AutomaticSize labels and the frame around them. r-engine measures text from the open font files (text_measure.rs,
+-- data/text-fonts.json); the expected lines are a 0.747 client's, and the ones r-engine's 0.751 measuring reads apart
+-- are in known.json until this probe is recorded in 0.751.
 local Players = game:GetService("Players")
 P.sync()
 local function V(Value)

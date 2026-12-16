@@ -1,0 +1,1323 @@
+{
+	"about": "Open font files r-engine reads its text metrics from (tools/text-fonts/build.py). Each family file of Roblox Studio is measured with its own family project; a version is pinned where Studio 0.751 measures as it (recording ui-text/fonts-sizes).",
+	"familyFiles": [
+		"AccanthisADFStd",
+		"AmaticSC",
+		"Arial",
+		"Arimo",
+		"Balthazar",
+		"Bangers",
+		"BuilderExtended",
+		"BuilderMono",
+		"BuilderSans",
+		"ComicNeueAngular",
+		"Creepster",
+		"DenkOne",
+		"Fondamento",
+		"FredokaOne",
+		"GothamSSm",
+		"GrenzeGotisch",
+		"Guru",
+		"HighwayGothic",
+		"Inconsolata",
+		"IndieFlower",
+		"JosefinSans",
+		"Jura",
+		"Kalam",
+		"LegacyArial",
+		"LuckiestGuy",
+		"Merriweather",
+		"Michroma",
+		"Montserrat",
+		"Nunito",
+		"Oswald",
+		"PatrickHand",
+		"PermanentMarker",
+		"PressStart2P",
+		"Roboto",
+		"RobotoCondensed",
+		"RobotoMono",
+		"RomanAntique",
+		"Sarpanch",
+		"SourceSansPro",
+		"SpecialElite",
+		"TitilliumWeb",
+		"Ubuntu",
+		"Zekton"
+	],
+	"familyFilesSource": "The 40 families the Font datatype reference lists (Roblox/creator-docs@77814f23 content/en-us/reference/engine/datatypes/Font.yaml), and the ones Font.fromEnum gives for Arial, Gotham and Legacy (data/font-enums.json; Arial.json in recording parity/style_values)",
+	"aliases": {
+		"Arial": {
+			"family": "Arimo",
+			"source": "docs Enum.Font: Arial maps to the Arimo family; recording ui-text/fonts-sizes"
+		},
+		"GothamSSm": {
+			"family": "Montserrat",
+			"source": "docs Enum.Font: Gotham maps to the Montserrat family; recording ui-text/fonts-sizes"
+		},
+		"LegacyArial": {
+			"family": "Arimo",
+			"size": 1.5,
+			"source": "recording ui-text/fonts-sizes: Legacy measures as Arimo at 1.5 times the TextSize"
+		}
+	},
+	"families": [
+		{
+			"family": "AmaticSC",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/amaticsc/AmaticSC-Bold.ttf",
+					"sha256": "d367beadee66efbb657d24d3d8f30f3b60633e9d5c8ded7385541cf775cabb4d",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/amaticsc",
+					"faces": [
+						"Bold Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/amaticsc/AmaticSC-Regular.ttf",
+					"sha256": "513a76f96d39a5366bd27c258674aaea35ee51c42b8f3060387f74649ee8c8aa",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/amaticsc",
+					"faces": [
+						"Regular Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "Arimo",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/arimo/Arimo-Italic%5Bwght%5D.ttf",
+					"sha256": "a80fc54fd0233c1dfe298577c4d00f5ae81d5bb83510975e473c47e699b7f4ed",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/arimo",
+					"variable": [
+						"wght"
+					],
+					"axes": {},
+					"faces": [
+						"Regular Italic",
+						"Medium Italic",
+						"SemiBold Italic",
+						"Bold Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/arimo/Arimo%5Bwght%5D.ttf",
+					"sha256": "e43898b143ec826ac8cb4034816458a7047fbe0836558de2a1f8c6223ae3e0ca",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/arimo",
+					"variable": [
+						"wght"
+					],
+					"axes": {},
+					"faces": [
+						"Regular Normal",
+						"Medium Normal",
+						"SemiBold Normal",
+						"Bold Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "Balthazar",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/balthazar/Balthazar-Regular.ttf",
+					"sha256": "b495856b693458a99a4fcfe420944b6034afe823eb159e8437b4e8929d5aceaa",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/balthazar",
+					"faces": [
+						"Regular Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "Bangers",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/bangers/Bangers-Regular.ttf",
+					"sha256": "4160a7311de9342674cce9160cde9fcbb30f48190397d86ff1b70b455af65824",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/bangers",
+					"faces": [
+						"Regular Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "Creepster",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/creepster/Creepster-Regular.ttf",
+					"sha256": "402aeb734586c74aecd3dbdc454589b1fb12e2e1c71f782fd019ae68066d9f44",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/creepster",
+					"faces": [
+						"Regular Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "DenkOne",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/701bd391b1a4b3238de193a8523009ecef1be42c/ofl/denkone/DenkOne-Regular.ttf",
+					"sha256": "0d2efbe8916c14f7ce30afed5cd09a503fd6b3b1498bfaad436ee47d3bde8ec0",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@701bd391b1a4 ofl/denkone",
+					"faces": [
+						"Regular Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "Fondamento",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/fondamento/Fondamento-Italic.ttf",
+					"sha256": "8303c76ccfaf81a065c3653a1d559f76e8223a3200a79451d5dedd33cebbef9e",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/fondamento",
+					"faces": [
+						"Regular Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/fondamento/Fondamento-Regular.ttf",
+					"sha256": "ee03a7ccb3b7cdf3cd095d0cc34f9e70c16b1779cbc7c466bf9077323a6ea764",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/fondamento",
+					"faces": [
+						"Regular Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "FredokaOne",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/90abd17b4f97671435798b6147b698aa9087612f/ofl/fredokaone/FredokaOne-Regular.ttf",
+					"sha256": "a2fbb1416510efe20330272bc182d667efe1507db5faecde893084fb15953973",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@90abd17b4f97 ofl/fredokaone",
+					"faces": [
+						"Regular Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "GrenzeGotisch",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/grenzegotisch/GrenzeGotisch%5Bwght%5D.ttf",
+					"sha256": "701b299d8dc002a2b4bea2ff0f1272c0e4081a2835914354804565c410d0c637",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/grenzegotisch",
+					"variable": [
+						"wght"
+					],
+					"axes": {},
+					"faces": [
+						"Thin Normal",
+						"ExtraLight Normal",
+						"Light Normal",
+						"Regular Normal",
+						"Medium Normal",
+						"SemiBold Normal",
+						"Bold Normal",
+						"ExtraBold Normal",
+						"Heavy Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "IndieFlower",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/indieflower/IndieFlower-Regular.ttf",
+					"sha256": "ccc94b22b156e9c5dfe50fd051f01b097600b252c24473e624bb43a143140a94",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/indieflower",
+					"faces": [
+						"Regular Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "Inconsolata",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/inconsolata/Inconsolata%5Bwdth%2Cwght%5D.ttf",
+					"sha256": "23ded25b447074d00659392bf9b1123d89df55cb07b0ad9bfef3366d199b5fcb",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/inconsolata",
+					"variable": [
+						"wght"
+					],
+					"axes": {
+						"wdth": 100
+					},
+					"faces": [
+						"ExtraLight Normal",
+						"Light Normal",
+						"Regular Normal",
+						"Medium Normal",
+						"SemiBold Normal",
+						"Bold Normal",
+						"ExtraBold Normal",
+						"Heavy Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "JosefinSans",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/josefinsans/JosefinSans-Italic%5Bwght%5D.ttf",
+					"sha256": "c22b42ca690be7ea07d04415ac70b48603dff88e854738cba4bd87027b905ef1",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/josefinsans",
+					"variable": [
+						"wght"
+					],
+					"axes": {},
+					"faces": [
+						"Thin Italic",
+						"ExtraLight Italic",
+						"Light Italic",
+						"Regular Italic",
+						"Medium Italic",
+						"SemiBold Italic",
+						"Bold Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/josefinsans/JosefinSans%5Bwght%5D.ttf",
+					"sha256": "9255abdb5f393bc51e101abbd07a716a977fd3e15472b1b84b260f426a342bfd",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/josefinsans",
+					"variable": [
+						"wght"
+					],
+					"axes": {},
+					"faces": [
+						"Thin Normal",
+						"ExtraLight Normal",
+						"Light Normal",
+						"Regular Normal",
+						"Medium Normal",
+						"SemiBold Normal",
+						"Bold Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "Jura",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/jura/Jura%5Bwght%5D.ttf",
+					"sha256": "188b415d44810d68b4d6b4a8c281f864184c2b8edc5e88e6357c89f7b44075bf",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/jura",
+					"variable": [
+						"wght"
+					],
+					"axes": {},
+					"faces": [
+						"Light Normal",
+						"Regular Normal",
+						"Medium Normal",
+						"SemiBold Normal",
+						"Bold Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "Kalam",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/kalam/Kalam-Bold.ttf",
+					"sha256": "2f6576601db015d4f6c08678120277fc8510b98c06e932ce7a6a9cbff4cbdded",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/kalam",
+					"faces": [
+						"Bold Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/kalam/Kalam-Light.ttf",
+					"sha256": "2b8f2c0208d397a1823688783da3317d6af18ea007a9a1b56ddb17e27820507e",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/kalam",
+					"faces": [
+						"Light Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/kalam/Kalam-Regular.ttf",
+					"sha256": "57cecb63d4608019371954274ae1d8c397764debd5b19d4a33c1efa4dc923c0b",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/kalam",
+					"faces": [
+						"Regular Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "LuckiestGuy",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/apache/luckiestguy/LuckiestGuy-Regular.ttf",
+					"sha256": "cfbdd68a039f92df51cf3721506af6242e64594c6325fe0bedbeff3fe385d980",
+					"licence": "Apache-2.0",
+					"source": "google/fonts@214da10a99e5 apache/luckiestguy",
+					"faces": [
+						"Regular Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "Merriweather",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/6392e4f212bab750be373234f29966cb268e1cfd/ofl/merriweather/Merriweather-Black.ttf",
+					"sha256": "dff1048499a2c245713dfa41e3683cfecfd15df757cc4cb20f85bceba7bfd58b",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@6392e4f212ba ofl/merriweather",
+					"faces": [
+						"Heavy Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/6392e4f212bab750be373234f29966cb268e1cfd/ofl/merriweather/Merriweather-BlackItalic.ttf",
+					"sha256": "42b5cdd80b293acb1d7a15958a2c2f8b6b95213709110777486763c75bc83ebf",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@6392e4f212ba ofl/merriweather",
+					"faces": [
+						"Heavy Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/6392e4f212bab750be373234f29966cb268e1cfd/ofl/merriweather/Merriweather-Bold.ttf",
+					"sha256": "55139769a87085bff777f68e3ecf92450c21a04c5ddd1e9e9528960ba4088c9f",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@6392e4f212ba ofl/merriweather",
+					"faces": [
+						"Bold Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/6392e4f212bab750be373234f29966cb268e1cfd/ofl/merriweather/Merriweather-BoldItalic.ttf",
+					"sha256": "403b1bece3d70420e65c670315693e9bca255e9c95884d9cb2b334838e67b509",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@6392e4f212ba ofl/merriweather",
+					"faces": [
+						"Bold Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/6392e4f212bab750be373234f29966cb268e1cfd/ofl/merriweather/Merriweather-Italic.ttf",
+					"sha256": "fc80dbac0ca9da894ae1801df9abe58f6dcca179ec4f8f6f7ea80fd13a1d387d",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@6392e4f212ba ofl/merriweather",
+					"faces": [
+						"Regular Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/6392e4f212bab750be373234f29966cb268e1cfd/ofl/merriweather/Merriweather-Light.ttf",
+					"sha256": "d3ecc46bab128ed073ad9189bd7efdd2df455d8942ec056f14129bf35bcea7e5",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@6392e4f212ba ofl/merriweather",
+					"faces": [
+						"Light Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/6392e4f212bab750be373234f29966cb268e1cfd/ofl/merriweather/Merriweather-LightItalic.ttf",
+					"sha256": "8521c8eb542adf178b19c7ab7a0210fb4715fe68bb6ea578be129277b642c1f0",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@6392e4f212ba ofl/merriweather",
+					"faces": [
+						"Light Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/6392e4f212bab750be373234f29966cb268e1cfd/ofl/merriweather/Merriweather-Regular.ttf",
+					"sha256": "bc38fe756b3e259248183fc0b75ad81b02774f3ca68e5e544e925827b0186d40",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@6392e4f212ba ofl/merriweather",
+					"faces": [
+						"Regular Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "Michroma",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/michroma/Michroma-Regular.ttf",
+					"sha256": "b62301163788bc5b7f8fcac0b74b184e34e1827e577b499ecb724da065098f87",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/michroma",
+					"faces": [
+						"Regular Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "Montserrat",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/6392e4f212bab750be373234f29966cb268e1cfd/ofl/montserrat/Montserrat-Italic%5Bwght%5D.ttf",
+					"sha256": "970a7595f5468e87be6107ffc86b93d4af21ed50293b2571186f6c89bece9d1f",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@6392e4f212ba ofl/montserrat",
+					"variable": [
+						"wght"
+					],
+					"axes": {},
+					"faces": [
+						"Thin Italic",
+						"ExtraLight Italic",
+						"Light Italic",
+						"Regular Italic",
+						"Medium Italic",
+						"SemiBold Italic",
+						"Bold Italic",
+						"ExtraBold Italic",
+						"Heavy Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/6392e4f212bab750be373234f29966cb268e1cfd/ofl/montserrat/Montserrat%5Bwght%5D.ttf",
+					"sha256": "faac83453081c6287619fffbb41e41c0a72c21f3fb6fbcd43d7d6a4f6221bced",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@6392e4f212ba ofl/montserrat",
+					"variable": [
+						"wght"
+					],
+					"axes": {},
+					"faces": [
+						"Thin Normal",
+						"ExtraLight Normal",
+						"Light Normal",
+						"Regular Normal",
+						"Medium Normal",
+						"SemiBold Normal",
+						"Bold Normal",
+						"ExtraBold Normal",
+						"Heavy Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "Nunito",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/d7b9dbfef17c42868fd757fbeef337d714aedc62/ofl/nunito/Nunito-Black.ttf",
+					"sha256": "77f1c5d03d002c065040291b2412a0dd80329cb36e056e21e30b4729877f0a90",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@d7b9dbfef17c ofl/nunito",
+					"faces": [
+						"Heavy Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/d7b9dbfef17c42868fd757fbeef337d714aedc62/ofl/nunito/Nunito-BlackItalic.ttf",
+					"sha256": "e0f827763498f3938756ed4b70a80e4ca65d1352b4ecc2c57daab52222994fe8",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@d7b9dbfef17c ofl/nunito",
+					"faces": [
+						"Heavy Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/d7b9dbfef17c42868fd757fbeef337d714aedc62/ofl/nunito/Nunito-Bold.ttf",
+					"sha256": "8f8b4d63ad4d4726fd13c9b63173fdcf1284684166ad8856e1aba47800ddd294",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@d7b9dbfef17c ofl/nunito",
+					"faces": [
+						"Bold Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/d7b9dbfef17c42868fd757fbeef337d714aedc62/ofl/nunito/Nunito-BoldItalic.ttf",
+					"sha256": "3fc7565b4ceaca3b9aeb55416ea12c13ecf9aaf30c7181611a623735e0aa906a",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@d7b9dbfef17c ofl/nunito",
+					"faces": [
+						"Bold Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/d7b9dbfef17c42868fd757fbeef337d714aedc62/ofl/nunito/Nunito-ExtraBold.ttf",
+					"sha256": "22c6a54591a87141950916021b576938c841df962e36785c1949109bdf160b8e",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@d7b9dbfef17c ofl/nunito",
+					"faces": [
+						"ExtraBold Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/d7b9dbfef17c42868fd757fbeef337d714aedc62/ofl/nunito/Nunito-ExtraBoldItalic.ttf",
+					"sha256": "62865408add3fc85b87d0bbc24ca916088028cdaca1cecaeb00e6cc1a7e281ec",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@d7b9dbfef17c ofl/nunito",
+					"faces": [
+						"ExtraBold Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/d7b9dbfef17c42868fd757fbeef337d714aedc62/ofl/nunito/Nunito-ExtraLight.ttf",
+					"sha256": "a142ae947ecbbf110feeb6528b459c456f115aa53dbee18b58ff91a8c40e2cee",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@d7b9dbfef17c ofl/nunito",
+					"faces": [
+						"ExtraLight Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/d7b9dbfef17c42868fd757fbeef337d714aedc62/ofl/nunito/Nunito-ExtraLightItalic.ttf",
+					"sha256": "b60d0c9c37d36b30ce2294013056d61b91bb87e3ce870b66e5a0104059a0a261",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@d7b9dbfef17c ofl/nunito",
+					"faces": [
+						"ExtraLight Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/d7b9dbfef17c42868fd757fbeef337d714aedc62/ofl/nunito/Nunito-Italic.ttf",
+					"sha256": "7809caa2a71d9d0f6bd507f4ab843cd8526fff5477d99c51e077e3192c07f5aa",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@d7b9dbfef17c ofl/nunito",
+					"faces": [
+						"Regular Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/d7b9dbfef17c42868fd757fbeef337d714aedc62/ofl/nunito/Nunito-Light.ttf",
+					"sha256": "7bed5eaa42d12193fcdbc8d51ce6558bac95aa2a2315f52d6963be700a2d5cd4",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@d7b9dbfef17c ofl/nunito",
+					"faces": [
+						"Light Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/d7b9dbfef17c42868fd757fbeef337d714aedc62/ofl/nunito/Nunito-LightItalic.ttf",
+					"sha256": "fabddc93d0a456ea0a16ae14d10a8c905434a7dc943d4fcca393416c231afa80",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@d7b9dbfef17c ofl/nunito",
+					"faces": [
+						"Light Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/d7b9dbfef17c42868fd757fbeef337d714aedc62/ofl/nunito/Nunito-Regular.ttf",
+					"sha256": "e79365a355c337ace9781dc341a0a2e414c6f541178958b8a5a1b5be255de2f5",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@d7b9dbfef17c ofl/nunito",
+					"faces": [
+						"Regular Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/d7b9dbfef17c42868fd757fbeef337d714aedc62/ofl/nunito/Nunito-SemiBold.ttf",
+					"sha256": "bd83689d0ed7ae14e0e7f94c757ba16800398f4a199784c9a9f35f7a5c0306cf",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@d7b9dbfef17c ofl/nunito",
+					"faces": [
+						"SemiBold Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/d7b9dbfef17c42868fd757fbeef337d714aedc62/ofl/nunito/Nunito-SemiBoldItalic.ttf",
+					"sha256": "3a02f965884fc0e242a13c61d0d263413856f7c8ebc70f0ded87253628a0ebb2",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@d7b9dbfef17c ofl/nunito",
+					"faces": [
+						"SemiBold Italic"
+					]
+				}
+			]
+		},
+		{
+			"family": "Oswald",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/1e5d467208dd1306173960dc7b176686d630f307/ofl/oswald/Oswald-Bold.ttf",
+					"sha256": "0cde70ba3b3398ab0bc19be74c7517442ef711846d33f286d7932fef9784e2d8",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@1e5d467208dd ofl/oswald",
+					"faces": [
+						"Bold Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/1e5d467208dd1306173960dc7b176686d630f307/ofl/oswald/Oswald-ExtraLight.ttf",
+					"sha256": "f7e415a9685e50df9b4821a4c676089ed3cfea4037232f2ad4a994932bc9a24a",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@1e5d467208dd ofl/oswald",
+					"faces": [
+						"ExtraLight Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/1e5d467208dd1306173960dc7b176686d630f307/ofl/oswald/Oswald-Light.ttf",
+					"sha256": "292165793dab020fbe32fc3741d912b7fdc23e13c19c45451ea591f7ddfc7732",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@1e5d467208dd ofl/oswald",
+					"faces": [
+						"Light Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/1e5d467208dd1306173960dc7b176686d630f307/ofl/oswald/Oswald-Medium.ttf",
+					"sha256": "8be76fb078487d3abe20d8d068d8ad8fc47bd25b504ac7b1e6642321feab149f",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@1e5d467208dd ofl/oswald",
+					"faces": [
+						"Medium Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/1e5d467208dd1306173960dc7b176686d630f307/ofl/oswald/Oswald-Regular.ttf",
+					"sha256": "43b55a174fb3f5a1e6218a5385f647d2eace04776ab58673f4a439381930006e",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@1e5d467208dd ofl/oswald",
+					"faces": [
+						"Regular Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/1e5d467208dd1306173960dc7b176686d630f307/ofl/oswald/Oswald-SemiBold.ttf",
+					"sha256": "4d6421e9e384ebca3db447336fc5e0e9f85e083ad4ca5e865c5f58a880808537",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@1e5d467208dd ofl/oswald",
+					"faces": [
+						"SemiBold Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "PatrickHand",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/patrickhand/PatrickHand-Regular.ttf",
+					"sha256": "0f173b3e6cb6d1af25babf7f0057c5ac4ee11f9992b0469bb817e967ef4ad0fc",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/patrickhand",
+					"faces": [
+						"Regular Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "PermanentMarker",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/apache/permanentmarker/PermanentMarker-Regular.ttf",
+					"sha256": "28f82c8a7943cb8e9d599f8554da1d4fc75dbcf69b9885ad6c0611d20c6946c5",
+					"licence": "Apache-2.0",
+					"source": "google/fonts@214da10a99e5 apache/permanentmarker",
+					"faces": [
+						"Regular Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "Roboto",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/724bf98e9f5cb98a1d3d5044f45a2e286b817401/apache/roboto/Roboto-Black.ttf",
+					"sha256": "3872e9b39760a1b59ac1e192633dbb3b58e595b4d423930ac7ded525e9ae25e0",
+					"licence": "Apache-2.0",
+					"source": "google/fonts@724bf98e9f5c apache/roboto",
+					"faces": [
+						"Heavy Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/724bf98e9f5cb98a1d3d5044f45a2e286b817401/apache/roboto/Roboto-BlackItalic.ttf",
+					"sha256": "013d22a4fb2638adba28555ee19366f4585f6dc533b7c332f4931a231497cb22",
+					"licence": "Apache-2.0",
+					"source": "google/fonts@724bf98e9f5c apache/roboto",
+					"faces": [
+						"Heavy Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/724bf98e9f5cb98a1d3d5044f45a2e286b817401/apache/roboto/Roboto-Bold.ttf",
+					"sha256": "7d0b991ee3e0be7af01ad7ea8cd2beea6c00a25e679a0226b6737f079aafff86",
+					"licence": "Apache-2.0",
+					"source": "google/fonts@724bf98e9f5c apache/roboto",
+					"faces": [
+						"Bold Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/724bf98e9f5cb98a1d3d5044f45a2e286b817401/apache/roboto/Roboto-BoldItalic.ttf",
+					"sha256": "a4bcac14f419a97de0917198a4bc51c3ed4fc4a3db9f68a5102f23664ee01354",
+					"licence": "Apache-2.0",
+					"source": "google/fonts@724bf98e9f5c apache/roboto",
+					"faces": [
+						"Bold Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/724bf98e9f5cb98a1d3d5044f45a2e286b817401/apache/roboto/Roboto-Italic.ttf",
+					"sha256": "5fce8b6f8ba9f4d19f0d535e241d56a2b8e72bb07e7df711d968d092ef7f9fca",
+					"licence": "Apache-2.0",
+					"source": "google/fonts@724bf98e9f5c apache/roboto",
+					"faces": [
+						"Regular Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/724bf98e9f5cb98a1d3d5044f45a2e286b817401/apache/roboto/Roboto-Light.ttf",
+					"sha256": "a6d343d425bc38db90152fa06058b1c7391eca9264f334ef65c1ce175085c6f6",
+					"licence": "Apache-2.0",
+					"source": "google/fonts@724bf98e9f5c apache/roboto",
+					"faces": [
+						"Light Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/724bf98e9f5cb98a1d3d5044f45a2e286b817401/apache/roboto/Roboto-LightItalic.ttf",
+					"sha256": "364a23e13c64937c3fcea3db778628b89379c893849bbade6e5bf83c5f605c6a",
+					"licence": "Apache-2.0",
+					"source": "google/fonts@724bf98e9f5c apache/roboto",
+					"faces": [
+						"Light Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/724bf98e9f5cb98a1d3d5044f45a2e286b817401/apache/roboto/Roboto-Medium.ttf",
+					"sha256": "f205cc511821ea56078a105557fcea6253129404d411c997e1866fbd006abb68",
+					"licence": "Apache-2.0",
+					"source": "google/fonts@724bf98e9f5c apache/roboto",
+					"faces": [
+						"Medium Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/724bf98e9f5cb98a1d3d5044f45a2e286b817401/apache/roboto/Roboto-MediumItalic.ttf",
+					"sha256": "f177eed10d2470d13ec68d04907a582829d0ee8281f8a02a906f6954c7816e58",
+					"licence": "Apache-2.0",
+					"source": "google/fonts@724bf98e9f5c apache/roboto",
+					"faces": [
+						"Medium Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/724bf98e9f5cb98a1d3d5044f45a2e286b817401/apache/roboto/Roboto-Regular.ttf",
+					"sha256": "79e851404657dac2106b3d22ad256d47824a9a5765458edb72c9102a45816d95",
+					"licence": "Apache-2.0",
+					"source": "google/fonts@724bf98e9f5c apache/roboto",
+					"faces": [
+						"Regular Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/724bf98e9f5cb98a1d3d5044f45a2e286b817401/apache/roboto/Roboto-Thin.ttf",
+					"sha256": "3d91f7aa69cb7f7064035895c566ac5cb9b2084582d351af7267bb4e0fba60f5",
+					"licence": "Apache-2.0",
+					"source": "google/fonts@724bf98e9f5c apache/roboto",
+					"faces": [
+						"Thin Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/724bf98e9f5cb98a1d3d5044f45a2e286b817401/apache/roboto/Roboto-ThinItalic.ttf",
+					"sha256": "f5e89a344894a60f0f98f1c0182ba51f5046e29dde3118820d39025445aeaae8",
+					"licence": "Apache-2.0",
+					"source": "google/fonts@724bf98e9f5c apache/roboto",
+					"faces": [
+						"Thin Italic"
+					]
+				}
+			]
+		},
+		{
+			"family": "RobotoCondensed",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/robotocondensed/RobotoCondensed-Italic%5Bwght%5D.ttf",
+					"sha256": "78f643b1923008b00dfc9b371a2ecd4d80a017722925f1a3fac9940be56d1b7d",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/robotocondensed",
+					"variable": [
+						"wght"
+					],
+					"axes": {},
+					"faces": [
+						"Thin Italic",
+						"ExtraLight Italic",
+						"Light Italic",
+						"Regular Italic",
+						"Medium Italic",
+						"SemiBold Italic",
+						"Bold Italic",
+						"ExtraBold Italic",
+						"Heavy Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/robotocondensed/RobotoCondensed%5Bwght%5D.ttf",
+					"sha256": "dace262afcee68a5276f200d8026c57221735c0118ab5fda8c2c0d3dc409a8d0",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/robotocondensed",
+					"variable": [
+						"wght"
+					],
+					"axes": {},
+					"faces": [
+						"Thin Normal",
+						"ExtraLight Normal",
+						"Light Normal",
+						"Regular Normal",
+						"Medium Normal",
+						"SemiBold Normal",
+						"Bold Normal",
+						"ExtraBold Normal",
+						"Heavy Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "RobotoMono",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/robotomono/RobotoMono-Italic%5Bwght%5D.ttf",
+					"sha256": "49ac343bb7b070071e53f0a8a501d68d140ed98ebd0a43b6b8fb96cf22f09ff7",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/robotomono",
+					"variable": [
+						"wght"
+					],
+					"axes": {},
+					"faces": [
+						"Thin Italic",
+						"ExtraLight Italic",
+						"Light Italic",
+						"Regular Italic",
+						"Medium Italic",
+						"SemiBold Italic",
+						"Bold Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/robotomono/RobotoMono%5Bwght%5D.ttf",
+					"sha256": "66a80e79d17e4c7cabd162e2916578a4cc08fd19eef6e2a643305eae9c567b2b",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/robotomono",
+					"variable": [
+						"wght"
+					],
+					"axes": {},
+					"faces": [
+						"Thin Normal",
+						"ExtraLight Normal",
+						"Light Normal",
+						"Regular Normal",
+						"Medium Normal",
+						"SemiBold Normal",
+						"Bold Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "Sarpanch",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/sarpanch/Sarpanch-Black.ttf",
+					"sha256": "a1e1f81adb8404de57803bcd42096ec6702bf85bfb9524049f03f26cfcf4f771",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/sarpanch",
+					"faces": [
+						"Heavy Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/sarpanch/Sarpanch-Bold.ttf",
+					"sha256": "c23f96c15d1d075b339bb7a5ede342591d1389924331464b98584865d88c8ebf",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/sarpanch",
+					"faces": [
+						"Bold Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/sarpanch/Sarpanch-ExtraBold.ttf",
+					"sha256": "5ffb125033d467fafd79e8b13dc11fa88c3ce317840d6042afb56d3bb94dc32b",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/sarpanch",
+					"faces": [
+						"ExtraBold Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/sarpanch/Sarpanch-Medium.ttf",
+					"sha256": "9f1ab5f1ba96df5a968c5f7f02bbb560b1af1bdd92bba8a33ef09384cc41b7be",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/sarpanch",
+					"faces": [
+						"Medium Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/sarpanch/Sarpanch-Regular.ttf",
+					"sha256": "2828287b0825b08c7b2cbba15779fd8b3b85c1907df8b9a987f08848cd6947f4",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/sarpanch",
+					"faces": [
+						"Regular Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/sarpanch/Sarpanch-SemiBold.ttf",
+					"sha256": "ced773bc2a7597ec1a5145ffce6dfacec076255204cf02f1303907a82c6102f2",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/sarpanch",
+					"faces": [
+						"SemiBold Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "SourceSansPro",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/a4f3deeca2d7547351ff746f7bf3b51f5528dbcf/ofl/sourcesanspro/SourceSansPro-Black.ttf",
+					"sha256": "51fb02911c19199d2b0b35789ef52b0179380e7294abaac93855bfd1b0b1b704",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@a4f3deeca2d7 ofl/sourcesanspro",
+					"faces": [
+						"Heavy Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/a4f3deeca2d7547351ff746f7bf3b51f5528dbcf/ofl/sourcesanspro/SourceSansPro-BlackItalic.ttf",
+					"sha256": "0de64da2f8b859920cb60e8ea617274b9f1c9dba427773be61307d79c982204a",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@a4f3deeca2d7 ofl/sourcesanspro",
+					"faces": [
+						"Heavy Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/a4f3deeca2d7547351ff746f7bf3b51f5528dbcf/ofl/sourcesanspro/SourceSansPro-Bold.ttf",
+					"sha256": "e1ac971e7b62b2ad0b0bb9f55bc15f6215df8af5bf69e894905341cfdfa51aea",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@a4f3deeca2d7 ofl/sourcesanspro",
+					"faces": [
+						"Bold Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/a4f3deeca2d7547351ff746f7bf3b51f5528dbcf/ofl/sourcesanspro/SourceSansPro-BoldItalic.ttf",
+					"sha256": "0ad42cce23ed61aada9e6a156bfa411fd03354067711e04b3bb3c8470f82d8c6",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@a4f3deeca2d7 ofl/sourcesanspro",
+					"faces": [
+						"Bold Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/a4f3deeca2d7547351ff746f7bf3b51f5528dbcf/ofl/sourcesanspro/SourceSansPro-ExtraLight.ttf",
+					"sha256": "7a44c30e92eda0963633377ff584dd83505f56e65e6c118c5ca327190db42dcd",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@a4f3deeca2d7 ofl/sourcesanspro",
+					"faces": [
+						"ExtraLight Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/a4f3deeca2d7547351ff746f7bf3b51f5528dbcf/ofl/sourcesanspro/SourceSansPro-ExtraLightItalic.ttf",
+					"sha256": "609d64c048f49ffc52b5f1d6f4cd2f3f87840c0639b3564adaf2e47097a01ef3",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@a4f3deeca2d7 ofl/sourcesanspro",
+					"faces": [
+						"ExtraLight Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/a4f3deeca2d7547351ff746f7bf3b51f5528dbcf/ofl/sourcesanspro/SourceSansPro-Italic.ttf",
+					"sha256": "740798947aa0151c6bec4508ba73eb7cb22f9ef2e4354314fc638f66eaa2f072",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@a4f3deeca2d7 ofl/sourcesanspro",
+					"faces": [
+						"Regular Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/a4f3deeca2d7547351ff746f7bf3b51f5528dbcf/ofl/sourcesanspro/SourceSansPro-Light.ttf",
+					"sha256": "719319e7fe1ed06a6bc5e66a1cfea8c52250eefee502d175780cf4571ddc5bf0",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@a4f3deeca2d7 ofl/sourcesanspro",
+					"faces": [
+						"Light Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/a4f3deeca2d7547351ff746f7bf3b51f5528dbcf/ofl/sourcesanspro/SourceSansPro-LightItalic.ttf",
+					"sha256": "605425dc687ecc7bdce9329c0fc976ea38eb38a910c24144ced60d73f35e855e",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@a4f3deeca2d7 ofl/sourcesanspro",
+					"faces": [
+						"Light Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/a4f3deeca2d7547351ff746f7bf3b51f5528dbcf/ofl/sourcesanspro/SourceSansPro-Regular.ttf",
+					"sha256": "3d2e962599d4bd83b797ab813f2017f2c7f7e7e0e2e8e3a497f4e713a0b3c9c9",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@a4f3deeca2d7 ofl/sourcesanspro",
+					"faces": [
+						"Regular Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/a4f3deeca2d7547351ff746f7bf3b51f5528dbcf/ofl/sourcesanspro/SourceSansPro-SemiBold.ttf",
+					"sha256": "37bb472f47d33a04f5616c6e9120723ed944c31306838ecd692feb7c69084da2",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@a4f3deeca2d7 ofl/sourcesanspro",
+					"faces": [
+						"SemiBold Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/a4f3deeca2d7547351ff746f7bf3b51f5528dbcf/ofl/sourcesanspro/SourceSansPro-SemiBoldItalic.ttf",
+					"sha256": "8e1136c1c135261a389118f9758d477d3582c9dda10fec6b7511e27e866adfbc",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@a4f3deeca2d7 ofl/sourcesanspro",
+					"faces": [
+						"SemiBold Italic"
+					]
+				}
+			]
+		},
+		{
+			"family": "SpecialElite",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/apache/specialelite/SpecialElite-Regular.ttf",
+					"sha256": "a776fcb4ceb8bdf03e2967688ebdad42680de5b91a7e62c17e718ae212d14bc4",
+					"licence": "Apache-2.0",
+					"source": "google/fonts@214da10a99e5 apache/specialelite",
+					"faces": [
+						"Regular Normal"
+					]
+				}
+			]
+		},
+		{
+			"family": "TitilliumWeb",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/titilliumweb/TitilliumWeb-Black.ttf",
+					"sha256": "6e064771c29aee4c79c9aebbd560db79faa71f4c1944ea27f12d82be8a04b1cb",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/titilliumweb",
+					"faces": [
+						"Heavy Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/titilliumweb/TitilliumWeb-Bold.ttf",
+					"sha256": "e2e8e1812041e2c5868f1d03ac24994312052c5381cca2e80748f08cb7e13093",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/titilliumweb",
+					"faces": [
+						"Bold Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/titilliumweb/TitilliumWeb-BoldItalic.ttf",
+					"sha256": "744068ee0f1623c61567b0981d51c49edba012d74c5ba73076847c0143284a25",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/titilliumweb",
+					"faces": [
+						"Bold Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/titilliumweb/TitilliumWeb-ExtraLight.ttf",
+					"sha256": "38d310af66c015016c39455b0fde799d83980b844fd1f5d4c45ef558e6d700a2",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/titilliumweb",
+					"faces": [
+						"ExtraLight Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/titilliumweb/TitilliumWeb-ExtraLightItalic.ttf",
+					"sha256": "3160c0243db4ba708a5a6ffade89847d506a5fe7accc06423dd1705a6a47aebb",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/titilliumweb",
+					"faces": [
+						"ExtraLight Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/titilliumweb/TitilliumWeb-Italic.ttf",
+					"sha256": "4f08e681c1b38f825125a1a5a9c8a38d0eb94eea51b04cdb2a17cbec47f90833",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/titilliumweb",
+					"faces": [
+						"Regular Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/titilliumweb/TitilliumWeb-Light.ttf",
+					"sha256": "c9bbaf3fdb9cfcfa4a1b4e860f2c5ee32158e80b6b0f1160b40dda2c98037d10",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/titilliumweb",
+					"faces": [
+						"Light Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/titilliumweb/TitilliumWeb-LightItalic.ttf",
+					"sha256": "cc48c25d01e36a414864de23e223145e9b76234e2a12beeac8d204c83ccafc45",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/titilliumweb",
+					"faces": [
+						"Light Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/titilliumweb/TitilliumWeb-Regular.ttf",
+					"sha256": "7b6b4452c65cc8b8522e92e7d4d4c2e6d7675341ceafd041bb6bd30297517ea5",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/titilliumweb",
+					"faces": [
+						"Regular Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/titilliumweb/TitilliumWeb-SemiBold.ttf",
+					"sha256": "7c92f15302d7ac1836015cb9cf4068796406667b304a061b75df8e11f1648c81",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/titilliumweb",
+					"faces": [
+						"SemiBold Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/titilliumweb/TitilliumWeb-SemiBoldItalic.ttf",
+					"sha256": "dcc38dfead3e114992922cb06844d467ce5cfe62baba841ff4053c250dcb41e9",
+					"licence": "OFL-1.1",
+					"source": "google/fonts@214da10a99e5 ofl/titilliumweb",
+					"faces": [
+						"SemiBold Italic"
+					]
+				}
+			]
+		},
+		{
+			"family": "Ubuntu",
+			"files": [
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ufl/ubuntu/Ubuntu-Bold.ttf",
+					"sha256": "679b5c1e09cab3156bb8ef529735f9382bf31ca7ac737382ab959297f8d82ad4",
+					"licence": "Ubuntu-font-1.0",
+					"source": "google/fonts@214da10a99e5 ufl/ubuntu",
+					"faces": [
+						"Bold Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ufl/ubuntu/Ubuntu-BoldItalic.ttf",
+					"sha256": "875d776e7f33c50b1d1b594791da0eba9865648f232f08bcba00bba9dfa01d96",
+					"licence": "Ubuntu-font-1.0",
+					"source": "google/fonts@214da10a99e5 ufl/ubuntu",
+					"faces": [
+						"Bold Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ufl/ubuntu/Ubuntu-Italic.ttf",
+					"sha256": "4ab857e72f781a8967a6e4a9ac8858fbd6b3a9f9782db349d4b62b78ed02860b",
+					"licence": "Ubuntu-font-1.0",
+					"source": "google/fonts@214da10a99e5 ufl/ubuntu",
+					"faces": [
+						"Regular Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ufl/ubuntu/Ubuntu-Light.ttf",
+					"sha256": "a5d3ef89f219e90e1f22616adf2bd4a86c8ddd37aff58cd223482c44e3a92eef",
+					"licence": "Ubuntu-font-1.0",
+					"source": "google/fonts@214da10a99e5 ufl/ubuntu",
+					"faces": [
+						"Light Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ufl/ubuntu/Ubuntu-LightItalic.ttf",
+					"sha256": "8fc50d6238be2076f602578d846c81a680f3c1ad58c372cc272b4dee6e68ff90",
+					"licence": "Ubuntu-font-1.0",
+					"source": "google/fonts@214da10a99e5 ufl/ubuntu",
+					"faces": [
+						"Light Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ufl/ubuntu/Ubuntu-Medium.ttf",
+					"sha256": "3cd952b8b52581e48a8fa95b31c8829c2baa41b635042a69587d57f98092961e",
+					"licence": "Ubuntu-font-1.0",
+					"source": "google/fonts@214da10a99e5 ufl/ubuntu",
+					"faces": [
+						"Medium Normal"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ufl/ubuntu/Ubuntu-MediumItalic.ttf",
+					"sha256": "54f65387b462fef9b4fb45f4e84344d5a9cfa660e281189e8d5e0ddcfccf5e8c",
+					"licence": "Ubuntu-font-1.0",
+					"source": "google/fonts@214da10a99e5 ufl/ubuntu",
+					"faces": [
+						"Medium Italic"
+					]
+				},
+				{
+					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ufl/ubuntu/Ubuntu-Regular.ttf",
+					"sha256": "3128df86a31805618436d0ae5651ba4285d0c9de0a39057d025f64ee33bceb64",
+					"licence": "Ubuntu-font-1.0",
+					"source": "google/fonts@214da10a99e5 ufl/ubuntu",
+					"faces": [
+						"Regular Normal"
+					]
+				}
+			]
+		}
+	]
+}
