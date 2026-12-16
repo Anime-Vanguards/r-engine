@@ -104,6 +104,16 @@ pub(crate) fn takes(reflection: &Reflection, class: ClassId) -> u16 {
     }
 }
 
+/// Whether an element that takes `takes` ([`takes`]) keeps one pseudo-instance of each class, named by its last matching rule,
+/// however many names the rules give: a TextLabel, TextButton or TextBox (the only elements that take a UITextSizeConstraint).
+/// The docs' aliasing ("Multiple instances can be created for StyleQuery and UIStroke by aliasing the instance with a name
+/// selector") holds for the other GuiObjects; for the text objects r-engine keeps what it did before, until a Studio recording
+/// says (a recording through the public API is asked for).
+pub(crate) fn one_of_each(takes: u16) -> bool {
+    let bit = selector::PSEUDO_CLASSES.iter().position(|held| *held == "UITextSizeConstraint").map_or(0, |at| 1u16 << at);
+    takes & bit != 0
+}
+
 fn space(byte: &u8) -> bool {
     matches!(byte, b' ' | b'\t' | b'\n' | b'\r')
 }

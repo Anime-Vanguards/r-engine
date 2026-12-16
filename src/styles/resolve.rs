@@ -1386,13 +1386,25 @@ impl Cx<'_> {
             if !pseudo_capable || rule.pseudo.is_empty() {
                 continue;
             }
-            // (each class once per rule, whichever of its groups matches)
+            // (each class once per rule, whichever of its groups matches; a text object one of each class, unnamed in its key:
+            // pseudo::one_of_each)
+            let one_of_each = super::pseudo::one_of_each(takes);
             let check_dup = rule.pseudo.len() > 1;
             if check_dup {
                 self.buf.pseudo_made.clear();
             }
             for pseudo in rule.pseudo.iter() {
-                if (check_dup && self.buf.pseudo_made.contains(&pseudo.key)) || !selector::matches(state, self.reflection, &element, &pseudo.group, id, root)
+                let (key, outer_key) = if one_of_each {
+                    let outer_key = pseudo.parent.as_ref().map(|outer| u64::from(outer.class));
+                    let key = match outer_key {
+                        None => u64::from(pseudo.class),
+                        Some(outer_key) => state.styles.pseudo_key(pseudo.class, None, Some(outer_key)),
+                    };
+                    (key, outer_key)
+                } else {
+                    (pseudo.key, pseudo.parent.as_ref().map(|outer| outer.key))
+                };
+                if (check_dup && self.buf.pseudo_made.contains(&key)) || !selector::matches(state, self.reflection, &element, &pseudo.group, id, root)
                 {
                     continue;
                 }
@@ -1402,28 +1414,36 @@ impl Cx<'_> {
                     continue;
                 }
                 if check_dup {
-                    self.buf.pseudo_made.push(pseudo.key);
+                    self.buf.pseudo_made.push(key);
                 }
-                if let Some(outer) = &pseudo.parent
-                    && !self.buf.pseudo_buf.iter().any(|held| held.key == outer.key)
-                {
-                    let values = self.buf.pseudo_pool.pop().unwrap_or_default();
-                    self.buf.pseudo_buf.push(Pseudo { class: outer.class, values, name: outer.name.clone(), key: outer.key, parent: None });
+                if let (Some(outer), Some(outer_key)) = (&pseudo.parent, outer_key) {
+                    match self.buf.pseudo_buf.iter().position(|held| held.key == outer_key) {
+                        Some(at) if one_of_each => self.buf.pseudo_buf[at].name.clone_from(&outer.name),
+                        Some(_) => {}
+                        None => {
+                            let values = self.buf.pseudo_pool.pop().unwrap_or_default();
+                            self.buf.pseudo_buf.push(Pseudo { class: outer.class, values, name: outer.name.clone(), key: outer_key, parent: None });
+                        }
+                    }
                 }
-                let at = match self.buf.pseudo_buf.iter().position(|held| held.key == pseudo.key) {
-                    Some(at) => at,
+                let at = match self.buf.pseudo_buf.iter().position(|held| held.key == key) {
+                    Some(at) => {
+                        if one_of_each {
+                            self.buf.pseudo_buf[at].name.clone_from(&pseudo.name);
+                        }
+                        at
+                    }
                     None => {
                         let values = self.buf.pseudo_pool.pop().unwrap_or_default();
-                        let parent = pseudo.parent.as_ref().map(|outer| outer.key);
-                        self.buf.pseudo_buf.push(Pseudo { class: pseudo.class, values, name: pseudo.name.clone(), key: pseudo.key, parent });
+                        self.buf.pseudo_buf.push(Pseudo { class: pseudo.class, values, name: pseudo.name.clone(), key, parent: outer_key });
                         self.buf.pseudo_buf.len() - 1
                     }
                 };
                 Self::apply(self.engine, self.reflection, self.styled, &self.names, &mut self.warnings, state, rule, pseudo.class, &mut self.buf.pseudo_buf[at].values);
                 if cascade.transitions {
-                    match self.matched.pseudo.iter_mut().find(|(held, _)| *held == pseudo.key) {
+                    match self.matched.pseudo.iter_mut().find(|(held, _)| *held == key) {
                         Some((_, list)) => list.push(index),
-                        None => self.matched.pseudo.push((pseudo.key, vec![index])),
+                        None => self.matched.pseudo.push((key, vec![index])),
                     }
                 }
             }

@@ -672,14 +672,18 @@ pub(crate) fn get_styled_at(state: &State, reflection: &Reflection, hooks: &Hook
     let entry = state.styles.pass.store.get(&id);
     let capable = reflection.class(class).is_a(names.gui_base) || pseudo::takes(reflection, class) != 0;
     let target = pseudo::target(reflection, class, capable, entry.is_some_and(|entry| entry.active), selector)?;
+    // (a text object's one of each class is keyed by its class and read by the name its last rule gave it: pseudo::one_of_each)
+    let one_of_each = pseudo::one_of_each(pseudo::takes(reflection, class));
     let key = match &target {
         pseudo::Target::Own => None,
+        pseudo::Target::Pseudo(of, _) if one_of_each => Some(u64::from(*of)),
         pseudo::Target::Pseudo(of, name) => state.styles.find_pseudo_key(*of, name.as_ref(), None),
     };
     let read = match &target {
         pseudo::Target::Own => class,
         &pseudo::Target::Pseudo(of, ref name) => {
-            if key.and_then(|key| entry.and_then(|entry| entry.pseudo_keyed(key))).is_none() {
+            let held = key.and_then(|key| entry.and_then(|entry| entry.pseudo_keyed(key)));
+            if held.is_none_or(|held| one_of_each && held.name != *name) {
                 let shown = match name {
                     Some(name) => format!("{}#{name}", reflection.class(of).name),
                     None => reflection.class(of).name.to_string(),
