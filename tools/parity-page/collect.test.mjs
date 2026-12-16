@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { NETWORKING, networkingCategory, physicsBoard, physicsCategory, probeGroup } from './collect.mjs';
+import { NETWORKING, networkingCategory, physicsBoard, physicsCategory, probeGroup, recording, scriptsCategory, unrecordedProbes, UNMEASURED } from './collect.mjs';
 import { renderSite, validate, validateResults } from './render.mjs';
 
 const PARITY = join(dirname(fileURLToPath(import.meta.url)), '..', 'parity');
@@ -114,10 +114,12 @@ test('a matched scenario is listed by name among the matching ones', () => {
 
 // (real probes, as probeGroup reads each one's file for the rendered directive)
 const probe = (name, lines, differ) => ({ name, total: lines.length, missing: differ.length, lines, differ });
+// (every probe recorded in Studio, none waiting for a recording: the counting alone)
+const recorded = { recordingOf: () => 'studio', unrecorded: [] };
 
 test('every probe is a case with its results: the ones that differ with their counts, the others by name', () => {
 	const rows = [probe('animation_clips', ['a', 'b', 'c'], [[1, 'B']]), probe('arg_checks', ['x'], []), probe('errors', ['e1', 'e2'], [[0, null], [1, null]])];
-	const made = probeGroup('client', 'Client', rows);
+	const made = probeGroup('client', 'Client', rows, recorded);
 	assert.deepEqual(made.group, {
 		name: 'Client',
 		total: 3,
@@ -137,15 +139,17 @@ test('every probe is a case with its results: the ones that differ with their co
 	assert.deepEqual(validate(data), []);
 	assert.deepEqual(validateResults(data, { schema: 1, engine: 'r-engine', commit: 'c', categories: { scripts: { Client: made.results } } }), []);
 	// (loopback probes live in their own folder)
-	assert.equal(probeGroup('loopback', 'Client and server', [probe('character_placement', ['a'], [])]).group.passing[0].path, 'tools/parity/probes/loopback/character_placement.luau');
+	assert.equal(probeGroup('loopback', 'Client and server', [probe('character_placement', ['a'], [])], recorded).group.passing[0].path, 'tools/parity/probes/loopback/character_placement.luau');
 });
 
 test('the command writes parity.json and, with --results, the results that go with it', () => {
 	// (the probes Networking lists have records too: it fails on a listed probe without one)
 	const net = networkingRows({ 'loopback:remote_values': 1 });
+	// (tween_args is recorded in a Studio play test on both sides; animation_clips and character_placement were captured in
+	// simulated sessions, so they are unmeasured and have no results)
 	const records = layout({
-		'probes-client.json': [probe('animation_clips', ['a', 'b', 'c'], [[1, 'B']]), probe('arg_checks', ['x'], []), ...net.client],
-		'probes-server.json': [probe('animation_clips', ['a'], []), ...net.server],
+		'probes-client.json': [probe('tween_args', ['a', 'b', 'c'], [[1, 'B']]), probe('animation_clips', ['x'], []), ...net.client],
+		'probes-server.json': [probe('tween_args', ['a'], []), ...net.server],
 		'probes-loopback.json': [probe('character_placement', ['a'], [[0, null]]), ...net.loopback],
 		'physics/scoreboard.json': board('legacy', '0.747.0.1'),
 	});
@@ -158,18 +162,62 @@ test('the command writes parity.json and, with --results, the results that go wi
 		assert.deepEqual(validateResults(data, written), []);
 		assert.deepEqual(data.categories.map((c) => c.id), ['scripts', 'networking', 'physics']);
 		assert.deepEqual(written.categories.networking['Remote arguments']['loopback/remote_values'].differ, [[0, null]]);
-		assert.deepEqual(Object.keys(written.categories.scripts), ['Client', 'Server', 'Client and server']);
-		assert.deepEqual(written.categories.scripts.Client.animation_clips, { lines: ['a', 'b', 'c'], differ: [[1, 'B']] });
+		assert.deepEqual(Object.keys(written.categories.scripts), ['Client', 'Server']);
+		assert.deepEqual(written.categories.scripts.Client.tween_args, { lines: ['a', 'b', 'c'], differ: [[1, 'B']] });
+		assert.equal(written.categories.scripts.Client.animation_clips, undefined);
+		const [client, server, paired] = data.categories[0].groups;
+		assert.deepEqual([client.match, server.match, paired.match], [0, 1, 0]);
+		assert.ok(client.failing.some((f) => f.name === 'animation_clips' && f.note === UNMEASURED));
+		assert.ok(paired.failing.some((f) => f.name === 'character_placement' && f.note === UNMEASURED));
+		assert.match(data.categories[0].roblox, /^Roblox Studio 0\.751$/);
 	} finally {
 		rmSync(records, { recursive: true, force: true });
 	}
 });
 
+test('only a Studio play test recording or the docs are a source: earlier captures are unmeasured', () => {
+	assert.equal(recording('tools/parity/expected/tween_args.txt'), 'studio');
+	assert.equal(recording('tools/parity/expected/server/tween_args.txt'), 'studio');
+	assert.equal(recording('tools/parity/expected/animation_clips.txt'), null);
+	assert.equal(recording('tools/parity/expected/no_such_probe.txt'), null);
+	const dir = mkdtempSync(join(PARITY, 'expected', '.collect-test-'));
+	const rel = (file) => `tools/parity/expected/${dir.split(/[\\/]/).pop()}/${file}`;
+	try {
+		writeFileSync(join(dir, 'docs.txt'), '# source: docs https://create.roblox.com/docs/reference/engine/datatypes/Color3\na\n');
+		writeFileSync(join(dir, 'elsewhere.txt'), '# source: docs https://example.com/color3\na\n');
+		// (a header that only claims a play test, with no recording, is not one)
+		writeFileSync(join(dir, 'claimed.txt'), "# engine: Roblox Studio 0.751.0.1, a Studio play test's client\na\n");
+		assert.equal(recording(rel('docs.txt')), 'docs');
+		assert.equal(recording(rel('elsewhere.txt')), null);
+		assert.equal(recording(rel('claimed.txt')), null);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test('a probe with no allowed source, or with nothing recorded, is a miss marked unmeasured', () => {
+	// (real probe files, as probeGroup reads each one for the rendered directive; the sources stand in)
+	const rows = [probe('arg_checks', ['x'], []), probe('errors', ['y'], []), probe('json', ['z'], [[0, 'Z']])];
+	const recordingOf = (name) => ({ arg_checks: 'studio', json: 'docs' })[name] ?? null;
+	const made = probeGroup('client', 'Client', rows, { recordingOf, unrecorded: ['style_timing'] });
+	assert.deepEqual([made.group.match, made.group.total], [1, 4]);
+	assert.deepEqual(made.group.failing.map((f) => [f.name, f.note ?? `${f.match}/${f.total}`]), [['json', '0/1'], ['errors', UNMEASURED], ['style_timing', UNMEASURED]]);
+	assert.deepEqual(Object.keys(made.results).sort(), ['arg_checks', 'json']);
+	assert.deepEqual([...made.sources].sort(), ['docs', 'studio']);
+	const category = scriptsCategory([made.group], ['0.751'], true);
+	assert.equal(category.roblox, 'Roblox Studio 0.751 and Roblox\'s documentation');
+	const data = { schema: 1, engine: 'r-engine', repo: 'o/r', commit: 'c', measured: 'm', categories: [category] };
+	assert.deepEqual(validate(data), []);
+	// (the client folder's probes with no expected file wait for a recording; the server set has none such)
+	assert.ok(unrecordedProbes('client').includes('style_timing'));
+	assert.deepEqual(unrecordedProbes('server'), []);
+});
+
 test('records without lines give counts alone, and records whose lines disagree with their counts fail', () => {
-	const made = probeGroup('server', 'Server', [{ name: 'animation_clips', total: 3, missing: 1 }]);
+	const made = probeGroup('server', 'Server', [{ name: 'animation_clips', total: 3, missing: 1 }], recorded);
 	assert.equal(made.group.failing[0].match, 2);
 	assert.deepEqual(Object.keys(made.results), []);
-	assert.throws(() => probeGroup('server', 'Server', [{ ...probe('animation_clips', ['a', 'b'], [[1, null]]), missing: 2 }]), /counts 2 \/ 2 but lists 1 \/ 2/);
+	assert.throws(() => probeGroup('server', 'Server', [{ ...probe('animation_clips', ['a', 'b'], [[1, null]]), missing: 2 }], recorded), /counts 2 \/ 2 but lists 1 \/ 2/);
 });
 
 // Records as tests/parity.rs writes them for every probe Networking lists (a probes/ probe in the client and server sets, a

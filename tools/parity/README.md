@@ -68,6 +68,20 @@ A probe that plays an animation names a real asset, which the real engine fetche
 - Capture new probes twice and verify identical output before checking them in.
 - A probe of what crosses between a server and its clients (remotes, replication, shared clocks) or how a value is packed to cross (JSON, buffers, attributes) goes into a group of `NETWORKING` in `tools/parity-page/collect.mjs`, the parity page's Networking category. `collect.test.mjs` fails when a `remote_*`, `replicat*` or `clients_*` probe is left out.
 
+## Where expected lines come from
+
+The parity page (`tools/parity-page/collect.mjs`, `recording()`) counts a probe as matching only when its expected file has
+an allowed source, named in its header:
+
+- **A Studio recording:** an `# engine:` line naming "a Studio play test's" client or server and the `recording` it came from.
+- **Roblox's documentation:** a `# source: docs https://create.roblox.com/docs/...` line for each page the lines come from, written
+  by hand from the values the page states exactly (an example's output, a default, a limit, an error the page quotes). Such a probe
+  prints only lines the page decides; anything it cannot decide waits for a Studio recording.
+
+Every other expected file (captured before 2026-12-16 in simulated headless clients and servers, or by hand with no recording
+kept) and every client or paired probe with no expected file is shown as unmeasured, a miss, until Studio records it. The
+gate (`cargo test --test parity`) still runs them as regression checks.
+
 ## Capture harness contract
 
 `expected/*.txt` headers record the Roblox engine version and date. `--capture` executes `<R_ENGINE_PARITY_CAPTURE> <bodies.json> <outputs.json>`:

@@ -8,7 +8,7 @@
 //
 // --results writes each probe's results (its expected lines and the ones r-engine printed differently, which the probe
 // records carry) for build.mjs's results pages. --repo and --commit default to CI's GITHUB_REPOSITORY and GITHUB_SHA.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -37,29 +37,84 @@ function rendered(rel) {
 const probesDir = (set) => set === 'loopback' ? `${PARITY}/probes/loopback` : `${PARITY}/probes`;
 const expectedDir = (set) => set === 'client' ? `${PARITY}/expected` : `${PARITY}/expected/${set}`;
 
-export function probeGroup(set, name, rows) {
+// Where an expected file's lines came from, by its header: 'studio' for a recording in an unmodified Studio play test
+// through documented APIs (its `# engine:` line names "a Studio play test's" client or server and the recording), 'docs'
+// for lines written from Roblox's public documentation (a `# source: docs <url>` line), null for anything else. Null is
+// every capture taken before 2026-12-16 in a simulated headless client or server, or by hand with no recording kept: the
+// sources rules of 2026-12-15 no longer accept those as a source of what Roblox does, so they cannot make a case match.
+export function recording(rel) {
+	if (!existsSync(join(ROOT, rel))) return null;
+	const header = text(rel).split(/\r?\n/).filter((line) => line.startsWith('# '));
+	if (header.some((line) => /^# engine: Roblox Studio \d/.test(line) && line.includes("a Studio play test's") && /\brecording \S+/.test(line))) return 'studio';
+	if (header.some((line) => /^# source: docs https:\/\/create\.roblox\.com\/docs\//.test(line))) return 'docs';
+	return null;
+}
+
+// The probes of a set that have no expected file at all (client and paired probes: every file in their folder is one;
+// the server set runs only the probes a server recording exists for, so it has none of these): waiting for a Studio
+// recording, so counted as not measured rather than left out of the share
+export function unrecordedProbes(set) {
+	if (set === 'server') return [];
+	const dir = probesDir(set);
+	return readdirSync(join(ROOT, dir))
+		.filter((file) => file.endsWith('.luau'))
+		.map((file) => file.slice(0, -'.luau'.length))
+		.filter((probe) => !existsSync(join(ROOT, expectedDir(set), `${probe}.txt`)) && !rendered(`${dir}/${probe}.luau`))
+		.sort();
+}
+
+// The note of a case with no expected value from an allowed source (README.md, "unmeasured")
+export const UNMEASURED = 'unmeasured';
+
+// One group of Script API from a set's records. A probe matches only when every expected line printed alike and its expected
+// file is a Studio recording or written from the docs (recording()); any other probe, and each probe with no expected
+// file yet (unrecordedProbes()), is a miss marked unmeasured, with no results page (its lines are not Roblox's by an
+// allowed source). `recordingOf` and `unrecorded` stand in for the files in tests.
+export function probeGroup(set, name, rows, { recordingOf = (probe) => recording(`${expectedDir(set)}/${probe}.txt`), unrecorded = unrecordedProbes(set) } = {}) {
 	const probes = probesDir(set);
 	const expected = expectedDir(set);
 	const scored = rows.filter((row) => !rendered(`${probes}/${row.name}.luau`));
 	const path = (row) => `${probes}/${row.name}.luau`;
-	const failing = scored.filter((row) => row.missing > 0).map((row) => ({
+	const measured = scored.filter((row) => recordingOf(row.name));
+	const unmeasured = [...scored.filter((row) => !recordingOf(row.name)).map((row) => row.name), ...unrecorded].sort();
+	const failing = measured.filter((row) => row.missing > 0).map((row) => ({
 		name: row.name,
 		path: path(row),
 		// (the page draws the probe's share of matching results as a small bar)
 		match: row.total - row.missing,
 		total: row.total,
 	}));
-	const passing = scored.filter((row) => row.missing === 0).map((row) => ({ name: row.name, path: path(row) }));
-	// (each probe's lines and the ones r-engine printed differently, when its record carries them)
+	failing.push(...unmeasured.map((probe) => ({ name: probe, path: `${probes}/${probe}.luau`, note: UNMEASURED })));
+	const passing = measured.filter((row) => row.missing === 0).map((row) => ({ name: row.name, path: path(row) }));
+	// (each measured probe's lines and the ones r-engine printed differently, when its record carries them)
 	const results = Object.create(null);
 	for (const row of scored.filter((r) => Array.isArray(r.lines))) {
 		if (row.lines.length !== row.total || row.differ?.length !== row.missing) throw new Error(`collect: the ${set} record of ${row.name} counts ${row.missing} / ${row.total} but lists ${row.differ?.length} / ${row.lines.length}`);
-		results[row.name] = { lines: row.lines, differ: row.differ };
+		if (recordingOf(row.name)) results[row.name] = { lines: row.lines, differ: row.differ };
 	}
 	return {
-		group: { name, total: scored.length, match: passing.length, failing, passing },
+		group: { name, total: scored.length + unrecorded.length, match: passing.length, failing, passing },
 		results,
-		files: scored.map((row) => `${expected}/${row.name}.txt`),
+		files: measured.map((row) => `${expected}/${row.name}.txt`),
+		sources: new Set(measured.map((row) => recordingOf(row.name))),
+	};
+}
+
+// The Script API category from its groups, the Studio versions its recordings come from, and whether any expected file is
+// written from the docs
+export function scriptsCategory(groups, studio, docs) {
+	const from = [studio.length ? `Roblox Studio ${studio.join(' and ')}` : null, docs ? 'Roblox\'s documentation' : null].filter(Boolean);
+	return {
+		id: 'scripts',
+		name: 'Script API',
+		match: 'A probe matches when all its printed results equal Roblox\'s, as recorded in Studio or stated in Roblox\'s documentation.',
+		roblox: from.length ? from.join(' and ') : 'nothing recorded yet',
+		how: [
+			'Each probe is a script that runs unchanged in Roblox and in r-engine and prints its results, one line each. A probe matches when r-engine prints every line Roblox does.',
+			'Roblox\'s lines come from one of two sources: a recording in an unmodified Roblox Studio play test, made through Studio\'s documented scripting APIs, or the exact values Roblox\'s documentation states, with its page named in the expected file.',
+			'A probe whose expected lines have neither source is marked unmeasured and counts as a miss until Studio records it. That covers the lines captured before 2026-12-16 in simulated clients and servers, and probes with nothing recorded yet.',
+		],
+		groups,
 	};
 }
 
@@ -68,7 +123,7 @@ export function collect(records, { repo, commit, measured = new Date().toISOStri
 	const categories = [];
 
 	const sets = [['client', 'Client'], ['server', 'Server'], ['loopback', 'Client and server']];
-	const groups = [], files = [], scripts = {}, rows = {};
+	const groups = [], files = [], scripts = {}, rows = {}, sources = new Set();
 	for (const [set, name] of sets) {
 		const file = join(records, `probes-${set}.json`);
 		if (!existsSync(file)) throw new Error(`collect: no ${file}: run tests/parity.rs with R_ENGINE_PARITY_RECORDS set`);
@@ -76,15 +131,10 @@ export function collect(records, { repo, commit, measured = new Date().toISOStri
 		const made = probeGroup(set, name, rows[set]);
 		groups.push(made.group);
 		files.push(...made.files);
+		for (const source of made.sources) sources.add(source);
 		if (Object.keys(made.results).length) scripts[name] = made.results;
 	}
-	categories.push({
-		id: 'scripts',
-		name: 'Script API',
-		match: 'A probe matches when all its printed results equal Roblox\'s.',
-		roblox: `Roblox Studio ${versions(files).join(' and ')}`,
-		groups,
-	});
+	categories.push(scriptsCategory(groups, versions(files), sources.has('docs')));
 	const networking = networkingCategory(rows);
 	categories.push(networking.category);
 
