@@ -2,6 +2,8 @@
 
 Differential tests comparing `r-engine` directly against a real Roblox client or server. Each script in `probes/` runs unmodified on both engines and prints canonical output lines; `expected/` stores the real engine's output, and the runner diffs them.
 
+New expected output comes only from a source [CONTRIBUTING.md](../../CONTRIBUTING.md#sources) allows: an unmodified Roblox Studio, run normally, through its documented scripting and plugin APIs, captured by hand as `capture=hand` below describes. A capture command that runs Studio or a client with injected code or engine flags is not one.
+
 ## Commands
 
 ```sh
