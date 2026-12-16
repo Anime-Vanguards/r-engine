@@ -331,7 +331,8 @@ export function physicsScenarios(root = join(ROOT, PHYSICS, 'scenarios')) {
 }
 
 // Whether a scenario's Roblox takes (tools/physics/expected/<name>.json) are a recording of an unmodified Studio through
-// its documented APIs: the file names that recording in a top-level `recording`. The Studio 0.747 takes the repository
+// its documented APIs: the file names that recording in a top-level `recording` and its checksum in `recordingSha256`
+// (tools/physics/import.mjs writes both; truth.mjs isRecorded is the scorer's side). The Studio 0.747 takes the repository
 // holds came from a simulator (the physics tool's capture command, removed 2026-12-16) and name none: they still score
 // r-engine for regressions (run.mjs --ci, known.json), but here they count as unmeasured.
 export function physicsRecorded(name) {
@@ -339,7 +340,7 @@ export function physicsRecorded(name) {
 	if (!existsSync(join(ROOT, rel))) return false;
 	try {
 		const truth = read(join(ROOT, rel));
-		return typeof truth.recording === 'string' && truth.recording.length > 0;
+		return typeof truth.recording === 'string' && truth.recording.startsWith(`physics/${name}/`) && /^[0-9a-f]{64}$/.test(truth.recordingSha256 ?? '');
 	} catch {
 		return false;
 	}

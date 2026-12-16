@@ -8,7 +8,8 @@ import { birthMeasurement, creationInventory, heartbeatWait, stepMeasurement, ti
 import { compareBirthPhases, effectivePhase, phaseGroups } from "./birth-comparison.mjs";
 import { close32, rotationExcess, spacing } from "./precision.mjs";
 import { prepareTimeComparison } from "./time-alignment.mjs";
-import { base32, fromBase32, bytes, bytesAsync, checkTruthClients, decode, expandFixture, fixture, matchingRecording, serializeFixture, timingTakes } from "./truth.mjs";
+import { base32, fromBase32, bytes, bytesAsync, checkTruthClients, decode, expandFixture, fixture, isRecorded, matchingRecording, recordedFixture, serializeFixture, staleTruth, timingTakes } from "./truth.mjs";
+import { importArgs } from "./import.mjs";
 import { markdown, options, regression, timingSelection, updateKnown } from "./run.mjs";
 import { explainedRegressions, notComparableLines, regressions, regressionLines } from "./regressions.mjs";
 import { scoreDistributions } from "./score-distribution.mjs";
@@ -1636,4 +1637,37 @@ test("a board waits for an exclusive timing session running or next in the queue
 	assert.deepEqual(wants, [0], "a held board asks the ledger for no workers, once");
 	held = false;
 	assert.deepEqual(await done, [1, 2, 3]);
+});
+
+test("takes a Studio play test recorded make a fixture that names its recording and scores whatever the pin", () => {
+	const build = "0.751.630.7511057";
+	const take = x => ({ studio: build, hash: s.hash, preludeHash, sides: { server: lines([row(0), row(1, x), row(2, x)]) } });
+	const recording = { recording: "physics/test/cube/2026-12-18-101500-a1b2c3", sha256: "ab".repeat(32), studio: build };
+	const truth = recordedFixture(s, [take(1), take(2)], recording);
+	assert.equal(truth.studio, build);
+	assert.equal(truth.recording, recording.recording);
+	assert.equal(truth.recordingSha256, recording.sha256);
+	assert.ok(isRecorded(truth));
+	// (the stored file keeps both fields and expands to the same truth)
+	assert.deepStrictEqual(expandFixture(JSON.parse(serializeFixture(truth))), truth);
+	// (a recording's build is no stale truth; a simulator-era fixture on another build, or another scene, is)
+	assert.equal(staleTruth(s, truth), null);
+	assert.match(staleTruth(s, { ...truth, recording: undefined }), /stale truth \(captured Studio 0\.751/);
+	assert.match(staleTruth({ ...s, hash: "other" }, truth), /stale truth/);
+	assert.equal(staleTruth(s, fixture(s, [take(1), take(2)].map(raw => ({ ...raw, studio })))), null);
+	// (each part is checked: the build, the folder under physics/<scene>/, the checksum, the takes' build and clock)
+	const bad = [
+		[{ ...recording, studio: "latest" }, /Studio build/],
+		[{ ...recording, recording: "physics/test/other/2026-12-18-101500-a1b2c3" }, /recording must be physics\/test\/cube\//],
+		[{ ...recording, recording: "captures/physics/test/cube/2026-12-18-101500-a1b2c3" }, /recording must be/],
+		[{ ...recording, sha256: "AB".repeat(32) }, /SHA-256/],
+	];
+	for (const [given, error] of bad) assert.throws(() => recordedFixture(s, [take(1), take(2)], given), error);
+	assert.throws(() => recordedFixture(s, [take(1), { ...take(2), studio }], recording), /keys differ/);
+	assert.throws(() => recordedFixture(s, [take(1), { ...take(2), clock: "frame" }], recording), /forced frame clock/);
+	assert.throws(() => recordedFixture(s, [take(1)], recording), /at least two takes/);
+	assert.equal(isRecorded({ ...truth, recordingSha256: undefined }), false);
+	assert.deepEqual(importArgs(["seed/ball-drop", "--recording", recording.recording, "--sha256", recording.sha256, "--studio", build, "a.json", "b.json"]),
+		{ scene: "seed/ball-drop", recording: recording.recording, sha256: recording.sha256, studio: build, takes: ["a.json", "b.json"] });
+	assert.throws(() => importArgs(["seed/ball-drop", "--recording", recording.recording, "--sha256", recording.sha256, "--studio", build, "a.json"]), /usage/);
 });

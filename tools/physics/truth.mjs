@@ -98,8 +98,8 @@ function unpack(column, n) {
 	return result;
 }
 
-function checkedSides(s, raw) {
-	if (raw.studio !== studio || raw.hash !== s.hash || raw.preludeHash !== preludeHash) throw new Error("capture and checkout keys differ");
+function checkedSides(s, raw, build = studio) {
+	if (raw.studio !== build || raw.hash !== s.hash || raw.preludeHash !== preludeHash) throw new Error("capture and checkout keys differ");
 	if ((raw.clock && !["frame", "normal", "normal-fallback"].includes(raw.clock)) ||
 		(raw.mode && !["trace", "timing"].includes(raw.mode)) || (raw.mode === "timing" && raw.clock && raw.clock !== "normal"))
 		throw new Error("invalid capture clock or timing mode");
@@ -120,7 +120,7 @@ function checkedSides(s, raw) {
 	});
 }
 
-export function fixture(s, captures, horizontalClock = true) {
+export function fixture(s, captures, horizontalClock = true, build = studio) {
 	if (captures.length < 2) throw new Error("at least two takes are required");
 	if (new Set(captures.map(raw => raw.clock === "frame")).size > 1) throw new Error("a truth pair must use the same Studio clock");
 	const versions = new Set(captures.flatMap(raw => Object.keys(raw.sides).map(side => raw.birth?.[side]?.version ?? 0)));
@@ -151,7 +151,7 @@ export function fixture(s, captures, horizontalClock = true) {
 		return byTrace.get(key);
 	}
 	const takes = captures.map(raw => {
-		return Object.fromEntries(checkedSides(s, raw).map(([side, t, clock]) => {
+		return Object.fromEntries(checkedSides(s, raw, build).map(([side, t, clock]) => {
 			const timing = t.timing && { ...t.timing };
 			if (timing) timing.series = t.samples.map(([frame, seconds, dt]) => [frame, Math.round(seconds * 1e9), dt]);
 			if (timing && s.cohorts?.length) timing.observations = Object.fromEntries(t.notes);
@@ -183,7 +183,44 @@ export function fixture(s, captures, horizontalClock = true) {
 					[raw.clock === "frame" ? "maxGameInterval" : "maxWall"]: Math.max(...clock.wall) } } : {}) }];
 		}));
 	});
-	return { format, studio, scenarioHash: s.hash, preludeHash, ...(captures[0].mode ? { captureMode: captures[0].mode } : {}), columns, traces, takes };
+	return { format, studio: build, scenarioHash: s.hash, preludeHash, ...(captures[0].mode ? { captureMode: captures[0].mode } : {}), columns, traces, takes };
+}
+
+// Takes recorded in an unmodified Roblox Studio through its documented APIs (a play test running prelude.luau and the
+// scene; tools/physics/import.mjs). The raw takes stay in the recording's archive folder; the fixture in the repository
+// names it in `recording` ("physics/<group>/<name>/<UTC date-time>-<id>", relative to the Studio captures' root, as a
+// parity probe's header names its recording) and carries the SHA-256 of that folder's SHA256SUMS in `recordingSha256`,
+// and is kept in the repository whatever the selection's target, so CI scores it and the parity page counts it. Its
+// `studio` is the play test's build, which need not be the pin the simulator-era takes share (`studio`).
+const recordingPattern = /^physics\/[A-Za-z0-9_.\/-]+\/\d{4}-\d{2}-\d{2}-\d{6}-[0-9a-f]{4,}$/;
+export function isRecorded(truth) {
+	return typeof truth?.recording === "string" && recordingPattern.test(truth.recording) && /^[0-9a-f]{64}$/.test(truth.recordingSha256 ?? "")
+		&& /^\d+\.\d+\.\d+\.\d+$/.test(truth.studio ?? "");
+}
+
+export function recordedFixture(s, captures, { recording, sha256, studio: build }) {
+	if (!/^\d+\.\d+\.\d+\.\d+$/.test(build ?? "")) throw new Error(`${s.name}: name the play test's Studio build, e.g. 0.751.630.7511057`);
+	if (typeof recording !== "string" || !recordingPattern.test(recording) || !recording.startsWith(`physics/${s.name}/`))
+		throw new Error(`${s.name}: the recording must be physics/${s.name}/<YYYY-MM-DD-HHMMSS>-<id>, its folder under the Studio captures`);
+	if (!/^[0-9a-f]{64}$/.test(sha256 ?? "")) throw new Error(`${s.name}: give the SHA-256 (64 lowercase hex digits) of the recording's SHA256SUMS`);
+	// (the frame clock was a simulator's: an unmodified Studio runs its normal clock)
+	if (captures.some(raw => raw.clock === "frame")) throw new Error(`${s.name}: a Studio play test has no forced frame clock; leave clock unset or normal`);
+	const truth = { ...fixture(s, captures, true, build), recording, recordingSha256: sha256 };
+	if (!isRecorded(truth)) throw new Error(`${s.name}: the recorded fixture is incomplete`);
+	return truth;
+}
+
+export function writeRecordedFixture(s, captures, recording) {
+	const truth = recordedFixture(s, captures, recording);
+	writeFixture(s, truth);
+	return truth;
+}
+
+// Why a fixture cannot score the checkout's scene, or null: another scene text or prelude, or a Studio build other than
+// the pin unless the fixture is a recording (isRecorded)
+export function staleTruth(s, truth) {
+	if ((truth.studio === studio || isRecorded(truth)) && truth.scenarioHash === s.hash && truth.preludeHash === preludeHash) return null;
+	return `stale truth (captured Studio ${truth.studio}, scenario ${truth.scenarioHash?.slice(0, 12)}, prelude ${truth.preludeHash?.slice(0, 12)})`;
 }
 
 export function timingTakes(truth) {
@@ -362,8 +399,8 @@ export function checkTruthClients(s, truth) {
 function finalizeTruth(s, rawTruth, archivedBuf, archivedFile, compact = false) {
 	let truth = rawTruth;
 	if (![format, 2, 3, archiveFormat].includes(truth.format)) throw new Error("Unsupported physics reference format. Update the runner.");
-	if (truth.studio !== studio || truth.scenarioHash !== s.hash || truth.preludeHash !== preludeHash)
-		throw new Error(`stale truth (captured Studio ${truth.studio}, scenario ${truth.scenarioHash?.slice(0, 12)}, prelude ${truth.preludeHash?.slice(0, 12)})`);
+	const stale = staleTruth(s, truth);
+	if (stale) throw new Error(stale);
 	const location = truth.format === archiveFormat ? { storage: "local archive", coverage: "full", sha256: truth.sha256 } : { storage: "repository", coverage: "full" };
 	const manifest = truth.format === archiveFormat ? truth : null;
 	if (manifest) {
@@ -748,7 +785,7 @@ function prepareFixture(s, truth, decimal = false) {
 		truth.numericStorage === "plain" ? traceJson(truth) + "\n" : full;
 	const external = traceJson(manifest) + "\n";
 	return { s, inline, external, extra: Buffer.byteLength(inline) - Buffer.byteLength(external),
-		required: decimal || s.name.startsWith("seed/") || protectedNames().has(s.name), timed: timings.length > 0 };
+		required: decimal || s.name.startsWith("seed/") || protectedNames().has(s.name) || isRecorded(truth), timed: timings.length > 0 };
 }
 
 function writeFixture(s, truth) {
