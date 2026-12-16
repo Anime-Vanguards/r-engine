@@ -1830,6 +1830,36 @@ fn text_fits_counts_the_height_only_for_wrapped_text() {
     );
 }
 
+/// TextFits on unwrapped text of more lines than one needs the box's height: "Two\nlines" in 18 px SourceSans is 36 high and
+/// does not fit a 120 x 20 label, where one line does (Studio 0.751, recording ui-layout/automatic-size/2026-12-16-115239-60530f:
+/// Text3X, TextBounds 30, 36, TextFits false; Text1X "Short" fits)
+#[test]
+fn text_fits_counts_the_height_of_unwrapped_text_past_its_first_line() {
+    documented(
+        r#"
+        local function Label(Text)
+            local L = Instance.new("TextLabel")
+            L.Font = Enum.Font.SourceSans
+            L.TextSize = 18
+            L.Text = Text
+            L.Size = UDim2.fromOffset(120, 20)
+            L.Parent = Target
+            return L
+        end
+        local Two = Label("Two\nlines")
+        assert(Two.TextBounds.Y > 20 and Two.TextFits == false, `two {Two.TextBounds} {Two.TextFits}`)
+        local One = Label("Short")
+        assert(One.TextFits == true, `one {One.TextBounds} {One.TextFits}`)
+        local Tall = Instance.new("TextLabel")
+        Tall.Font = Enum.Font.SourceSans
+        Tall.TextSize = 18
+        Tall.Text = "Two\nlines"
+        Tall.Size = UDim2.fromOffset(120, 40)
+        Tall.Parent = Target
+        assert(Tall.TextFits == true, `tall {Tall.TextBounds} {Tall.TextFits}`)"#,
+    );
+}
+
 /// A flex list's space between items is a float32 value: SpaceBetween over a 330 px line holding 40, 55 and 70 px items 5 px
 /// apart places them f32(125 / 3) apart (Studio 0.751, recording ui-layout/flex/2026-12-16-115239-42c11f: Wrap330's C7 at
 /// 441.666687 and C8 at 538.333374)

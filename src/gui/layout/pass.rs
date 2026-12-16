@@ -3328,11 +3328,14 @@ impl<'a> Pass<'a> {
             let box_h = record.content.h / record.scale;
             let slack_w = lmax(1e-6, box_w * 4.0 * f64::from(f32::EPSILON));
             let slack_h = lmax(1e-6, box_h * 4.0 * f64::from(f32::EPSILON));
-            // (the text as laid out, not TextBounds rounded up to whole logical px: measure.rs text_bounds; text that neither
-            // wraps nor scales fits on its width alone: Studio 0.751, recordings ui-text/size-sweep/2026-12-16-115244-62e0e2
-            // and ui-text/fonts-sizes/2026-12-16-115242-084721, a 40 px line in a box 30 high fits and a line wider than its box
-            // does not)
-            let height_counts = self.is_true(id, n.TextWrapped) || self.is_true(id, n.TextScaled);
+            // (the text as laid out, not TextBounds rounded up to whole logical px: measure.rs text_bounds; a single line of text
+            // that neither wraps nor scales fits on its width alone, and more lines than one need the box's height: Studio 0.751,
+            // recordings ui-text/size-sweep/2026-12-16-115244-62e0e2 and ui-text/fonts-sizes/2026-12-16-115242-084721, a 40 px
+            // line in a box 30 high fits and a line wider than its box does not;
+            // ui-layout/automatic-size/2026-12-16-115239-60530f, "Two\nlines" in 18 px, 36 high in a box 20 high, does not fit.
+            // One line is TextSize high.)
+            let lines_past_one = info.fit_y > info.text_size + 1e-3;
+            let height_counts = self.is_true(id, n.TextWrapped) || self.is_true(id, n.TextScaled) || lines_past_one;
             let fits = !self.loose
                 && info.layout_fits
                 && info.fit_x <= box_w + slack_w
