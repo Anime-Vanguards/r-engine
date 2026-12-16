@@ -1726,3 +1726,22 @@ fn a_table_cell_keeps_its_largest_size() {
         assert(Cells[4].AbsolutePosition == Vector2.new(Cells[2].AbsolutePosition.X, Cells[3].AbsolutePosition.Y))"#,
     );
 }
+
+/// GuiService:GetInspectMenuEnabled: "The feature is enabled by default and can be disabled using the
+/// GuiService:SetInspectMenuEnabled() method"; the gameplay-paused notification and the emotes menu keep what their Set was given
+#[test]
+fn the_switches_of_robloxs_menus_are_kept() {
+    documented(
+        r#"
+        local GuiService = game:GetService("GuiService")
+        for Get, Case in {
+            GetInspectMenuEnabled = { "SetInspectMenuEnabled", true },
+            GetGameplayPausedNotificationEnabled = { "SetGameplayPausedNotificationEnabled", true },
+            GetEmotesMenuOpen = { "SetEmotesMenuOpen", false },
+        } do
+            assert(GuiService[Get](GuiService) == Case[2], Get)
+            GuiService[Case[1]](GuiService, not Case[2])
+            assert(GuiService[Get](GuiService) == not Case[2], Case[1])
+        end"#,
+    );
+}

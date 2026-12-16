@@ -2098,15 +2098,23 @@ fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, opt
         if let Some(n) = name(reflection, "IsTenFootInterface") {
             behaviors.add_method(gui, n, constant(move |_| Ok(LuaValue::Boolean(ten_foot))));
         }
-        // (no emotes menu opens here: SetEmotesMenuOpen reports itself)
-        if let Some(n) = name(reflection, "GetEmotesMenuOpen") {
-            behaviors.add_method(gui, n, constant(|_| Ok(LuaValue::Boolean(false))));
-        }
-        // (neither setting is kept or measured: a stand-in)
-        for member in ["GetInspectMenuEnabled", "GetGameplayPausedNotificationEnabled"] {
-            if let Some(n) = name(reflection, member) {
-                behaviors.add_method(gui, n, stand_in("GuiService", member, |_| Ok(LuaValue::Boolean(false))));
-            }
+        // Switches of Roblox's own menus, which draw nothing here: each Get reads what its Set was last given (documented, not
+        // measured: the inspect menu and the gameplay-paused notification start enabled, the emotes menu starts closed)
+        for (get, set, start) in [
+            ("GetInspectMenuEnabled", "SetInspectMenuEnabled", true),
+            ("GetGameplayPausedNotificationEnabled", "SetGameplayPausedNotificationEnabled", true),
+            ("GetEmotesMenuOpen", "SetEmotesMenuOpen", false),
+        ] {
+            let (Some(get), Some(set)) = (name(reflection, get), name(reflection, set)) else { continue };
+            let held = Rc::new(std::cell::Cell::new(start));
+            let kept = held.clone();
+            behaviors.add_method(gui, get, method(move |_, _, _, _| Ok(values([LuaValue::Boolean(kept.get())]))));
+            behaviors.add_method(gui, set, method(move |_, _, _, args| {
+                if let LuaValue::Boolean(on) = args.get(1) {
+                    held.set(*on);
+                }
+                Ok(none())
+            }));
         }
         // the player's accessibility settings, where the profile sets them (else the properties' defaults)
         if let (Some(item), Some(n)) = (settings.preferred_text_size.clone(), name(reflection, "PreferredTextSize")) {
@@ -2153,8 +2161,8 @@ fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, opt
                 behaviors.add_method(gui, n, strings(params, method(|_, _, _, _| Ok(none()))));
             }
         }
-        // (not kept: GetEmotesMenuOpen stays false, SelectedObject unset)
-        for (member, params) in [("SetEmotesMenuOpen", NONE), ("Select", NONE), ("AddSelectionParent", FIRST)] {
+        // (not kept: SelectedObject unset)
+        for (member, params) in [("Select", NONE), ("AddSelectionParent", FIRST)] {
             if let Some(n) = name(reflection, member) {
                 behaviors.add_method(gui, n, strings(params, unemulated("GuiService", member)));
             }
