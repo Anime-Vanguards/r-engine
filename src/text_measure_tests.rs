@@ -57,35 +57,53 @@ fn fredoka_one_measures_as_a_studio_client_and_server_do() {
     }
 }
 
-/// The ui-text board's sample text (its A and V a kerned pair)
-const SAMPLE: &str = "Hamburgevons 0123, A\u{56}.ji!";
-
-/// TextBounds of [`SAMPLE`] in TextLabels of a Studio 0.751 play test's client at device scale 1.5, sizes 8, 14,
-/// 20, 32 and 48 (recording ui-text/fonts-sizes/2026-12-16-172527-9cb7a9). Gotham measures as Montserrat, Arial as Arimo, and
-/// Legacy as Arimo at 1.5 times the size. `(Enum.Font, family file, weight, bounds by size)`.
+/// TextBounds of "Mg" and of a space in TextLabels of a Studio 0.751 play test's client at device scale 1.5, at the sizes of
+/// [`SWEEP_SIZES`] (recording ui-text/size-sweep/2026-12-16-172529-b70639; the fonts-sizes board's labels, in twelve more faces,
+/// are scored on the board itself). GothamMedium measures as Montserrat at weight 500. Pairs kern in
+/// fredoka_one_measures_as_a_studio_client_and_server_do. `(Enum.Font, family file, weight, "Mg" bounds, " " bounds)`.
 #[test]
 fn labels_measure_as_a_studio_client_measures_them() {
-    let labels = [
-        ("SourceSans", "SourceSansPro", "Regular", [(76.0, 8.0), (129.0, 14.0), (182.0, 20.0), (288.0, 32.0), (428.0, 48.0)]),
-        ("SourceSansBold", "SourceSansPro", "Bold", [(82.0, 8.0), (138.0, 14.0), (194.0, 20.0), (306.0, 32.0), (456.0, 48.0)]),
-        ("SourceSansLight", "SourceSansPro", "Light", [(74.0, 8.0), (124.0, 14.0), (175.0, 20.0), (277.0, 32.0), (412.0, 48.0)]),
-        ("Gotham", "GothamSSm", "Regular", [(93.0, 8.0), (158.0, 14.0), (222.0, 20.0), (350.0, 32.0), (522.0, 48.0)]),
-        ("GothamBlack", "GothamSSm", "Heavy", [(102.0, 8.0), (172.0, 14.0), (242.0, 20.0), (383.0, 32.0), (570.0, 48.0)]),
-        ("Arial", "Arial", "Regular", [(90.0, 8.0), (153.0, 14.0), (215.0, 20.0), (340.0, 32.0), (506.0, 48.0)]),
-        ("Legacy", "LegacyArial", "Regular", [(132.0, 12.0), (222.0, 21.0), (319.0, 30.0), (506.0, 48.0), (756.0, 72.0)]),
-        ("FredokaOne", "FredokaOne", "Regular", [(90.0, 8.0), (151.0, 14.0), (213.0, 20.0), (336.0, 32.0), (501.0, 48.0)]),
-        ("RobotoMono", "RobotoMono", "Regular", [(99.0, 8.0), (167.0, 14.0), (236.0, 20.0), (372.0, 32.0), (554.0, 48.0)]),
-        ("Roboto", "Roboto", "Regular", [(88.0, 8.0), (148.0, 14.0), (209.0, 20.0), (330.0, 32.0), (492.0, 48.0)]),
-        ("Oswald", "Oswald", "Regular", [(57.0, 8.0), (96.0, 14.0), (136.0, 20.0), (214.0, 32.0), (318.0, 48.0)]),
-        ("Nunito", "Nunito", "Regular", [(78.0, 8.0), (132.0, 14.0), (186.0, 20.0), (293.0, 32.0), (437.0, 48.0)]),
+    let labels: [(&str, &str, &str, [(i32, i32); 34], [(i32, i32); 34]); 3] = [
+        ("SourceSans", "SourceSansPro", "Regular", [
+            (2, 1), (3, 2), (6, 5), (7, 6), (8, 7), (9, 8), (10, 9), (11, 10), (12, 11), (13, 12), (14, 13), (15, 14), (16, 15),
+            (16, 16), (17, 17), (18, 18), (19, 19), (20, 20), (22, 22), (24, 24), (26, 26), (28, 28), (30, 30), (32, 32),
+            (36, 36), (40, 40), (44, 44), (48, 48), (56, 56), (64, 64), (72, 72), (80, 80), (89, 90), (99, 100),
+        ], [
+            (0, 1), (1, 2), (1, 5), (2, 6), (2, 7), (2, 8), (2, 9), (2, 10), (2, 11), (2, 12), (2, 13), (3, 14), (3, 15),
+            (3, 16), (3, 17), (3, 18), (4, 19), (4, 20), (4, 22), (4, 24), (4, 26), (5, 28), (5, 30), (6, 32), (6, 36), (7, 40),
+            (8, 44), (8, 48), (10, 56), (10, 64), (12, 72), (13, 80), (15, 90), (16, 100),
+        ]),
+        ("GothamMedium", "GothamSSm", "Medium", [
+            (2, 1), (4, 2), (8, 5), (9, 6), (10, 7), (12, 8), (13, 9), (15, 10), (16, 11), (18, 12), (18, 13), (20, 14),
+            (21, 15), (23, 16), (24, 17), (26, 18), (26, 19), (28, 20), (31, 22), (34, 24), (36, 26), (39, 28), (42, 30),
+            (44, 32), (50, 36), (55, 40), (60, 44), (66, 48), (77, 56), (88, 64), (98, 72), (109, 80), (123, 90), (136, 100),
+        ], [
+            (0, 1), (1, 2), (2, 5), (2, 6), (2, 7), (2, 8), (2, 9), (3, 10), (3, 11), (3, 12), (3, 13), (4, 14), (4, 15),
+            (4, 16), (4, 17), (4, 18), (4, 19), (5, 20), (6, 22), (6, 24), (6, 26), (6, 28), (7, 30), (8, 32), (8, 36), (9, 40),
+            (10, 44), (11, 48), (13, 56), (14, 64), (16, 72), (18, 80), (20, 90), (22, 100),
+        ]),
+        ("RobotoMono", "RobotoMono", "Regular", [
+            (2, 1), (3, 2), (5, 5), (6, 6), (7, 7), (8, 8), (9, 9), (10, 10), (10, 11), (12, 12), (12, 13), (14, 14), (14, 15),
+            (16, 16), (16, 17), (17, 18), (18, 19), (19, 20), (21, 22), (23, 24), (24, 26), (26, 28), (28, 30), (30, 32),
+            (34, 36), (38, 40), (41, 44), (44, 48), (52, 56), (59, 64), (66, 72), (74, 80), (83, 90), (92, 100),
+        ], [
+            (1, 1), (2, 2), (3, 5), (4, 6), (4, 7), (4, 8), (4, 9), (5, 10), (6, 11), (6, 12), (6, 13), (7, 14), (7, 15),
+            (8, 16), (8, 17), (9, 18), (9, 19), (10, 20), (10, 22), (12, 24), (12, 26), (14, 28), (14, 30), (15, 32), (17, 36),
+            (19, 40), (20, 44), (22, 48), (26, 56), (30, 64), (34, 72), (37, 80), (42, 90), (46, 100),
+        ]),
     ];
-    for (name, file, weight, bounds) in labels {
+    for (name, file, weight, mg, space) in labels {
         let face = sized(file, weight, "Normal");
-        for (size, expected) in [8.0, 14.0, 20.0, 32.0, 48.0].into_iter().zip(bounds) {
-            assert_eq!(text_size(face, SAMPLE, size, 0.0, 1.5), expected, "{name} at {size}");
+        for ((size, mg), space) in SWEEP_SIZES.into_iter().zip(mg).zip(space) {
+            let want = |(x, y): (i32, i32)| (f64::from(x), f64::from(y));
+            assert_eq!(text_size(face, "Mg", size, 0.0, 1.5), want(mg), "{name} Mg at {size}");
+            assert_eq!(text_size(face, " ", size, 0.0, 1.5), want(space), "{name} space at {size}");
         }
     }
 }
+
+/// The TextSizes the ui-text size-sweep board measures at
+const SWEEP_SIZES: [f64; 34] = [1.0, 2.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 36.0, 40.0, 44.0, 48.0, 56.0, 64.0, 72.0, 80.0, 90.0, 100.0];
 
 /// Every family file the Font datatype's reference lists is one a client has; a face its family lacks measures as the one a client
 /// picks (SourceSansPro ExtraBold is its Bold though the family has Black); a family with no open font file to read measures as

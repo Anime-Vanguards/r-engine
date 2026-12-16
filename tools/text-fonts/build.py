@@ -172,7 +172,7 @@ def pens(face, text):
 def check(face, shaper):
     rng = random.Random(751)
     alphabet = [c for c in face['chars'] if c < '\x7f']
-    texts = ['The quick brown fox jumps over the lazy dog', 'Hamburgevons 0123, A\u0056.ji!', 'office affluent fft jj ll tt']
+    texts = ['The quick brown fox jumps over the lazy dog', 'Hamburgevons 0123, AW To.ji!', 'office affluent fft jj ll tt']
     texts += [''.join(rng.choice(alphabet) for _ in range(rng.randint(2, 40))) for _ in range(400)]
     bad = 0
     for text in texts:
