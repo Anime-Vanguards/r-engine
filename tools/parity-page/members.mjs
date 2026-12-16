@@ -4,9 +4,9 @@
 //
 //   node tools/parity-page/members.mjs --docs <creator-docs checkout> [--check]
 //
-// In scope: every datatype, library and global the reference documents, and the classes in CLASSES (the instance tree,
-// services and script objects r-engine emulates for scripts; GUI, physics, networking and avatar classes are other
-// categories' or not yet counted). A member counts when a game script can use it: not deprecated, not Hidden or
+// In scope: every datatype, library and global the reference documents, the classes in CLASSES (the instance tree,
+// services and script objects) and WORLD_CLASSES (scene, content, avatar, sound, lighting, animation and player
+// classes); GUI, text and input classes are r-interface's page's. A member counts when a game script can use it: not deprecated, not Hidden or
 // NotScriptable, and readable (a property) or callable (a method, event or callback) at no security above None.
 // --check fails when members.json differs from what the checkout gives.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -24,6 +24,34 @@ export const CLASSES = [
 	'Folder', 'Configuration', 'LuaSourceContainer', 'BaseScript', 'Script', 'LocalScript', 'ModuleScript', 'LogService',
 	'ScriptContext', 'Actor', 'SharedTableRegistry', 'ReplicatedFirst', 'ReplicatedStorage', 'ServerStorage',
 	'ServerScriptService',
+];
+
+// The scene, content, avatar, sound, lighting, animation and player classes r-engine also emulates (its reflection data
+// lists every class; these are the ones no other row counts): a group of their own, "world classes". Members the
+// Networking or Physics row lists are left to that row (collect.mjs scriptMembers).
+export const WORLD_CLASSES = [
+	'PVInstance', 'Model', 'WorldModel', 'BasePart', 'Part', 'FormFactorPart', 'MeshPart', 'PartOperation',
+	'UnionOperation', 'IntersectOperation', 'NegateOperation', 'WedgePart', 'CornerWedgePart', 'TrussPart',
+	'SpawnLocation', 'Seat', 'VehicleSeat', 'SpecialMesh', 'DataModelMesh', 'FileMesh', 'BlockMesh', 'CylinderMesh',
+	'Decal', 'Texture', 'FaceInstance', 'SurfaceAppearance', 'Bone', 'Animator', 'Animation', 'AnimationTrack',
+	'AnimationController', 'AnimationClip', 'AnimationClipProvider', 'KeyframeSequence', 'Keyframe', 'KeyframeMarker',
+	'Pose', 'PoseBase', 'NumberPose', 'CurveAnimation', 'FloatCurve', 'RotationCurve', 'Vector3Curve', 'MarkerCurve',
+	'KeyframeSequenceProvider', 'Sound', 'SoundGroup', 'SoundService', 'SoundEffect', 'ChorusSoundEffect',
+	'CompressorSoundEffect', 'DistortionSoundEffect', 'EchoSoundEffect', 'EqualizerSoundEffect', 'FlangeSoundEffect',
+	'PitchShiftSoundEffect', 'ReverbSoundEffect', 'TremoloSoundEffect', 'AudioPlayer', 'AudioEmitter', 'AudioListener',
+	'AudioDeviceOutput', 'AudioFader', 'AudioEqualizer', 'AudioReverb', 'AudioAnalyzer', 'Wire', 'Lighting', 'Atmosphere',
+	'Sky', 'Clouds', 'PostEffect', 'BloomEffect', 'BlurEffect', 'ColorCorrectionEffect', 'ColorGradingEffect',
+	'SunRaysEffect', 'DepthOfFieldEffect', 'Light', 'PointLight', 'SpotLight', 'SurfaceLight', 'ParticleEmitter', 'Beam',
+	'Trail', 'Fire', 'Smoke', 'Sparkles', 'Explosion', 'Highlight', 'Players', 'Player', 'Teams', 'Team', 'Tool',
+	'BackpackItem', 'Backpack', 'Accessory', 'Accoutrement', 'Clothing', 'Shirt', 'Pants', 'ShirtGraphic', 'BodyColors',
+	'CharacterMesh', 'HumanoidDescription', 'MarketplaceService', 'BadgeService', 'GroupService', 'PolicyService',
+	'LocalizationService', 'LocalizationTable', 'Translator', 'PathfindingService', 'Path', 'PathfindingModifier',
+	'PathfindingLink', 'ProximityPrompt', 'ProximityPromptService', 'ClickDetector', 'StarterPlayer',
+	'StarterPlayerScripts', 'StarterCharacterScripts', 'StarterPack', 'StarterGear', 'PlayerScripts', 'EditableImage',
+	'EditableMesh', 'AssetService', 'ContentProvider', 'InsertService', 'MaterialService', 'MaterialVariant', 'Workspace',
+	'WorldRoot', 'Terrain', 'Camera', 'Chat', 'TextChatService', 'TextChannel', 'TextChatMessage', 'Dialog',
+	'DialogChoice', 'Selection', 'ChangeHistoryService', 'TeleportService', 'SocialService', 'AvatarEditorService',
+	'UserService', 'AnalyticsService', 'ExperienceNotificationService', 'GamePassService',
 ];
 
 const SECTIONS = ['constructors', 'constants', 'properties', 'methods', 'functions', 'events', 'callbacks', 'math_operations'];
@@ -73,8 +101,12 @@ export function readReference(text, file) {
 	return { name, type, items };
 }
 
+// Members r-engine's sources rules keep out of every case: the physics solver's rollout switch
+const OFF_LIMITS = new Set(['Workspace.NextGenerationPhysicsSolver']);
+
 // Whether a game script can use a member (the module's opening comment)
 export function scriptable(item) {
+	if (OFF_LIMITS.has(item.name)) return false;
 	if (item.deprecated || item.tags.some((tag) => ['Deprecated', 'Hidden', 'NotScriptable'].includes(tag))) return false;
 	return item.read === 'None' && item.call === 'None';
 }
@@ -97,6 +129,7 @@ export function members(docs) {
 	if (!existsSync(root)) throw new Error(`members: ${root} not found: --docs takes a creator-docs checkout`);
 	const files = [
 		...CLASSES.map((name) => join('classes', `${name}.yaml`)),
+		...WORLD_CLASSES.map((name) => join('classes', `${name}.yaml`)),
 		...['datatypes', 'libraries', 'globals'].flatMap((dir) => readdirSync(join(root, dir)).filter((f) => f.endsWith('.yaml')).sort().map((f) => join(dir, f))),
 	];
 	const out = [];
@@ -109,6 +142,7 @@ export function members(docs) {
 		for (const item of ref.items.filter(scriptable)) {
 			const entry = { kind: ref.type, owner: ref.type === 'global' ? page : ref.name, section: item.section, name: memberName(ref.name, item), url: `https://create.roblox.com/docs/reference/engine/${PAGE[ref.type]}/${page}#${anchor(item)}` };
 			if (item.section === 'math_operations') Object.assign(entry, { a: item.a, b: item.b, operation: item.operation });
+			if (WORLD_CLASSES.includes(ref.name)) entry.area = 'world';
 			out.push(entry);
 		}
 	}
@@ -125,7 +159,7 @@ function main(argv) {
 	const docs = argv[argv.indexOf('--docs') + 1];
 	if (!argv.includes('--docs') || !docs) throw new Error('usage: members.mjs --docs <creator-docs checkout> [--check]');
 	const sha = spawnSync('git', ['-C', docs, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim() || 'unknown';
-	const data = { source: `https://github.com/Roblox/creator-docs/tree/${sha}/content/en-us/reference/engine`, classes: CLASSES, members: members(docs) };
+	const data = { source: `https://github.com/Roblox/creator-docs/tree/${sha}/content/en-us/reference/engine`, classes: CLASSES, worldClasses: WORLD_CLASSES, members: members(docs) };
 	const textOut = `${JSON.stringify(data, null, '\t')}\n`;
 	if (argv.includes('--check')) {
 		if (!existsSync(MEMBERS) || readFileSync(MEMBERS, 'utf8') !== textOut) throw new Error('members: members.json is not what this checkout gives: run members.mjs --docs <checkout> without --check');

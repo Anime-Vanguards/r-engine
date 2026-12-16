@@ -113,7 +113,7 @@ export function scriptsCategory(groups, studio, docs) {
 			'Each probe is a script that runs unchanged in Roblox and in r-engine and prints its results, one line each. A probe matches when r-engine prints every line Roblox does.',
 			'Roblox\'s lines come from one of two sources: a recording in an unmodified Roblox Studio play test, made through Studio\'s documented scripting APIs, or the exact values Roblox\'s documentation states, with its page named in the expected file.',
 			'A probe whose expected lines have neither source is marked unmeasured and counts as a miss until Studio records it. That covers the lines captured before 2026-12-16 in simulated clients and servers, and probes with nothing recorded yet.',
-			'The documented members groups list every member of the datatypes, libraries and globals in Roblox\'s engine reference, and of the instance, service and script classes r-engine emulates, that a game script can use (not deprecated, hidden or above a game script\'s security). Each probe names the members it tests; a member matches when a probe that names it matches. Otherwise it differs (only probes that differ name it), is unmeasured (only unmeasured probes name it) or is untested (no probe names it). A probe that only calls a member to do its job, such as print, does not test it.',
+			'The documented members groups list every member of the datatypes, libraries and globals in Roblox\'s engine reference, and of the classes r-engine emulates (the instance, service and script classes, and the world classes: scene, content, avatar, sound, lighting, animation and player classes) that a game script can use, less those the Networking and Physics rows count (not deprecated, hidden or above a game script\'s security). Each probe names the members it tests; a member matches when a probe that names it matches. Otherwise it differs (only probes that differ name it), is unmeasured (only unmeasured probes name it) or is untested (no probe names it). A probe that only calls a member to do its job, such as print, does not test it.',
 		],
 		groups,
 	};
@@ -152,7 +152,9 @@ export function scriptMembers() {
 	return read(join(ROOT, 'tools/parity-page/members.json')).members.filter((m) => !elsewhere.has(m.name));
 }
 
-const KINDS = [['class', 'Documented members: classes'], ['datatype', 'Documented members: datatypes'], ['library', 'Documented members: libraries'], ['global', 'Documented members: globals']];
+// Each group's members: its kind, and for classes whether members.json puts them among the world classes (area)
+const KINDS = [['class', 'Documented members: classes'], ['world', 'Documented members: world classes'], ['datatype', 'Documented members: datatypes'], ['library', 'Documented members: libraries'], ['global', 'Documented members: globals']];
+const kindOf = (member) => (member.kind === 'class' && member.area === 'world' ? 'world' : member.kind);
 
 // Script API's documented members groups (members.json, from members.mjs), from each probe's outcome (probeStatuses) and
 // its declared members. A member is a case: matching when a probe that declares it matches, else a miss with the note
@@ -170,7 +172,7 @@ export function coverageGroups(statuses, { list = scriptMembers(), declared = ne
 	}
 	return KINDS.map(([kind, name]) => {
 		const group = { name, total: 0, match: 0, failing: [], passing: [] };
-		for (const member of list.filter((m) => m.kind === kind)) {
+		for (const member of list.filter((m) => kindOf(m) === kind)) {
 			group.total++;
 			const probes = by.get(member.name) ?? [];
 			const best = probes.find((p) => p.status === 'match') ?? probes.find((p) => p.status === 'differs') ?? probes[0];

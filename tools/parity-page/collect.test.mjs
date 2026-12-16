@@ -459,3 +459,17 @@ test('Physics scores its documented-behaviour probes from the probe records, aft
 		assert.ok(files.some((f) => recording(f) === 'docs'), `${probe}: no docs-sourced expected file`);
 	}
 });
+
+test('documented members: a world class member counts in its own group, and the other rows keep theirs', () => {
+	const list = [
+		{ kind: 'class', owner: 'Instance', section: 'methods', name: 'Instance:Clone' },
+		{ kind: 'class', owner: 'Sound', section: 'properties', name: 'Sound.Volume', area: 'world' },
+	];
+	const groups = coverageGroups(new Map([['p/a.luau', 'match']]), { list, declared: new Map([['p/a.luau', ['Sound.Volume']]]) });
+	assert.deepEqual(groups.map((g) => [g.name, g.match, g.total]), [['Documented members: classes', 0, 1], ['Documented members: world classes', 1, 1]]);
+	// (a member the Networking or Physics row lists is theirs: RaycastParams' are physics')
+	const members = JSON.parse(readFileSync(join(PARITY, '..', 'parity-page', 'members.json'), 'utf8')).members;
+	assert.ok(members.some((m) => m.name === 'RaycastParams.new'));
+	assert.ok(coverageGroups(new Map()).every((g) => !g.failing.some((f) => f.name === 'RaycastParams.new')));
+	assert.ok(coverageGroups(new Map()).find((g) => g.name === 'Documented members: world classes').total > 1000);
+});
