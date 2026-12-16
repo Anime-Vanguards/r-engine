@@ -1,0 +1,9 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/PhysicalProperties
+3-arg in range: 3 1.5 0.25
+5-arg in range: 3 1.5 0.25 7 9
+5-arg above range: 100 2 1 100 100
+5-arg below range: 0.0001 0 0 0 0
+6-arg absorption 0.5: 0.5
+6-arg absorption 2: 1
+6-arg absorption -1: 0
+3-arg density 0: 0.0001 true

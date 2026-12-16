@@ -1,0 +1,12 @@
+# source: docs https://create.roblox.com/docs/workspace/collisions
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BasePart
+# source: docs https://create.roblox.com/docs/reference/engine/classes/NoCollisionConstraint
+server: plain block: on the floor
+server: plain block touched the floor: true
+server: CanCollide false block: below the floor
+server: CanCollide false block touched the floor: true
+server: CanCollide false, CanTouch false block: below the floor
+server: CanCollide false, CanTouch false block touched the floor: false
+server: block in a group not colliding with the floor's: below the floor
+server: block with a NoCollisionConstraint to the floor: below the floor
+server: block with a NoCollisionConstraint to another part: on the floor

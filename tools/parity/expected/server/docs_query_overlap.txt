@@ -1,0 +1,17 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/WorldRoot#GetPartBoundsInBox
+# source: docs https://create.roblox.com/docs/reference/engine/classes/WorldRoot#GetPartBoundsInRadius
+# source: docs https://create.roblox.com/docs/reference/engine/classes/WorldRoot#GetPartsInPart
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams
+box row type table
+box row [A B C]
+box miss []
+radius B [B]
+radius miss []
+box row MaxParts 2 2
+box row MaxParts 1 1
+box row MaxParts 0 3
+radius in ball corner true
+box in ball corner true
+part in ball corner false
+part at ball centre true
+box 1 stud from D, Tolerance 1 []

@@ -1,0 +1,17 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BasePart
+# source: docs https://create.roblox.com/docs/reference/engine/classes/WeldConstraint
+# source: docs https://create.roblox.com/docs/reference/engine/classes/JointInstance
+# source: docs https://create.roblox.com/docs/physics/assemblies
+before weld, B in A's assembly: false
+welded, B in A's assembly: true
+welded, Active: true
+welded, B grounded: true C grounded: false
+B joints: 1 true
+GetRootPart matches: true
+disabled, Active: false B in A's assembly: false B grounded: false
+re-enabled, Active: true B in A's assembly: true
+re-pointed, C in A's assembly: true B in A's assembly: false
+two anchored, Active: false own roots: true true
+part outside workspace, Active: false
+part outside workspace, F joints: 0
+Weld, I in H's assembly: true Active: true

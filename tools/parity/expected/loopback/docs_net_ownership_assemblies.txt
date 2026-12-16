@@ -1,0 +1,7 @@
+# source: docs https://create.roblox.com/docs/physics/network-ownership
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BasePart
+server: welded part's owner after SetNetworkOwner on the other: player true
+server: hinged assembly's owner after SetNetworkOwner on the other: player true
+server: lone assembly anchored and unanchored: GetNetworkOwnershipAuto true
+server: other assembly's owner while one is anchored: player true
+server: anchored assembly unanchored: owner player true

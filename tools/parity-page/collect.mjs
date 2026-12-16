@@ -204,14 +204,17 @@ export function collect(records, { repo, commit, measured = new Date().toISOStri
 	const networking = networkingCategory(rows);
 	categories.push(networking.category);
 
-	// tools/physics/run.mjs --ci --out physics/ writes physics/scoreboard.json
-	categories.push(physicsBoard(join(records, 'physics')));
+	// tools/physics/run.mjs --ci --out physics/ writes physics/scoreboard.json; the documented-behaviour probes come from the
+	// probe records
+	categories.push(physicsBoard(join(records, 'physics'), { rows }));
+	const physicsResults = listedGroups(PHYSICS_PROBES, rows, recording, 'Physics').results;
 
 	// (the results file goes with this commit's data alone: build.mjs refuses any other)
 	const data = { schema: 1, engine: 'r-engine', repo, commit, version, measured, categories };
 	const results = {};
 	if (Object.keys(scripts).length) results.scripts = scripts;
 	if (Object.keys(networking.results).length) results.networking = networking.results;
+	if (Object.keys(physicsResults).length) results.physics = physicsResults;
 	return { data, results: { schema: 1, engine: 'r-engine', commit, categories: results } };
 }
 
@@ -258,7 +261,84 @@ export const NETWORKING = [
 		'json', 'json_more', 'json_numbers', 'json_limits', 'encoding', 'buffer_vector_f32', 'buffer_vector_time',
 		'instance_attributes',
 	] },
+	// (probes whose every line Roblox's documentation decides: `# source: docs` expected files)
+	{ name: 'Documented behaviour', probes: [
+		'loopback/docs_remote_arguments', 'loopback/docs_net_remote_events', 'loopback/docs_net_unreliable',
+		'loopback/docs_net_invoke_client', 'loopback/docs_net_invoke_server', 'loopback/docs_net_players', 'loopback/docs_net_kick',
+		'loopback/docs_net_containers', 'loopback/docs_net_ownership', 'loopback/docs_net_ownership_assemblies', 'docs_net_json',
+	] },
 ];
+
+// The probes the Physics category scores beside its scenarios, by group, as NETWORKING lists its own: script probes whose
+// every line Roblox's documentation decides (collisions and collision groups, spatial queries, assemblies, mass, physical
+// properties, constraint ranges, Humanoid states). They stay in Script API too.
+export const PHYSICS_PROBES = [
+	{ name: 'Documented: collisions', probes: [
+		'docs_collision_defaults', 'docs_collision_errors', 'docs_collision_can_collide_with', 'docs_collision_can_query',
+		'docs_collision_can_touch', 'docs_collision_moved_touch', 'docs_collision_world_model',
+		'loopback/docs_collision_registry', 'loopback/docs_collision_filtering',
+	] },
+	{ name: 'Documented: spatial queries', probes: [
+		'docs_query_raycast_hit', 'docs_query_raycast_filter', 'docs_query_include_exclude', 'docs_query_params_defaults',
+		'docs_query_canquery', 'docs_query_overlap', 'docs_query_shapecast_hit', 'docs_query_cast_limits', 'docs_query_touching',
+		'docs_query_collision_group',
+	] },
+	{ name: 'Documented: assemblies and mass', probes: [
+		'docs_assembly_root_rules', 'docs_assembly_root_types', 'docs_assembly_mass', 'docs_assembly_material_physics',
+		'docs_assembly_physprops_clamp', 'docs_assembly_current_physprops', 'docs_assembly_weld_join', 'docs_assembly_weld_moves',
+		'docs_assembly_connected_parts', 'docs_assembly_constraint_ranges', 'docs_assembly_size_range', 'docs_assembly_humanoid_states',
+	] },
+];
+
+// The groups of listed probes ([{ name, probes }]) scored from the three sets' records ({ client, server, loopback }:
+// tests/parity.rs's rows), with their results by group and probe and the expected files they read. A listed probe with no
+// record fails, as does one listed twice or one CI cannot score (rendered), rather than shrink the count. A probe matches
+// only when its expected lines on every side it runs on have an allowed source (recordingOf: recording()); any other is
+// unmeasured, a miss with no results. A probes/ probe is its client and server runs together (its results the client's
+// lines, then the server's, each named by its side), a paired probe its one session (its lines name their side already).
+export function listedGroups(spec, rows, recordingOf, label) {
+	const bySet = Object.fromEntries(Object.entries(rows).map(([set, list]) => [set, new Map(list.map((row) => [row.name, row]))]));
+	const seen = new Set(), files = [], results = Object.create(null);
+	const groups = spec.map(({ name, probes }) => {
+		const group = { name, total: 0, match: 0, failing: [], passing: [] };
+		for (const probe of probes) {
+			if (seen.has(probe)) throw new Error(`collect: ${probe} is listed twice in ${label}`);
+			seen.add(probe);
+			const paired = probe.startsWith('loopback/');
+			const base = paired ? probe.slice('loopback/'.length) : probe;
+			const path = `${PARITY}/probes/${probe}.luau`;
+			if (rendered(path)) throw new Error(`collect: the ${label} probe ${probe} draws through r-interface, which CI cannot score`);
+			const runs = (paired ? ['loopback'] : ['client', 'server']).map((set) => [set, bySet[set]?.get(base)]).filter(([, row]) => row);
+			if (runs.length === 0) throw new Error(`collect: the ${label} probe ${probe} has no record: renamed, removed or not captured?`);
+			group.total++;
+			// (the headless sessions' captures are no allowed source: such a probe is a miss whatever r-engine printed)
+			if (runs.some(([set]) => !recordingOf(`${expectedDir(set)}/${base}.txt`))) {
+				group.failing.push({ name: probe, path, note: UNMEASURED });
+				continue;
+			}
+			// (a probe that differs is drawn as the share of its results that match, a client's and a server's run together)
+			const total = runs.reduce((sum, [, row]) => sum + row.total, 0);
+			const missing = runs.reduce((sum, [, row]) => sum + row.missing, 0);
+			if (missing === 0) {
+				group.match++;
+				group.passing.push({ name: probe, path });
+			} else group.failing.push({ name: probe, path, match: total - missing, total });
+			if (runs.every(([, row]) => Array.isArray(row.lines))) {
+				const lines = [], differ = [];
+				for (const [set, row] of runs) {
+					if (row.lines.length !== row.total || row.differ?.length !== row.missing) throw new Error(`collect: the ${set} record of ${row.name} counts ${row.missing} / ${row.total} but lists ${row.differ?.length} / ${row.lines.length}`);
+					const side = (line) => (paired || line === null ? line : `${set}: ${line}`);
+					for (const [index, line] of row.differ) differ.push([lines.length + index, side(line)]);
+					lines.push(...row.lines.map(side));
+				}
+				(results[name] ??= Object.create(null))[probe] = { lines, differ };
+			}
+			for (const [set] of runs) files.push(`${expectedDir(set)}/${base}.txt`);
+		}
+		return group;
+	});
+	return { groups, results, files };
+}
 
 // The documented surface of a category (tools/parity-page/documented/<name>.json: each member, enum item, datatype member or
 // library function a game script can use, with its reference page, listed from Roblox's creator-docs) less what some
@@ -313,51 +393,10 @@ export function caseSources() {
 }
 
 // The Networking category and its probes' results (by group, then probe, when the records carry lines) from the three
-// sets' records ({ client, server, loopback }: tests/parity.rs's rows). A listed probe with no record fails, as does one
-// listed twice or one CI cannot score (rendered), rather than shrink the count. A probe matches only when its expected
-// lines on every side it runs on have an allowed source (recording()); any other is unmeasured, a miss with no results.
-// `recordingOf` stands in for the files in tests.
+// sets' records (listedGroups), and its documented entries with no case. `recordingOf`, `documented` and `exercised` stand
+// in for the files in tests.
 export function networkingCategory(rows, { recordingOf = recording, documented = readDocumented('networking'), exercised = caseSources() } = {}) {
-	const bySet = Object.fromEntries(Object.entries(rows).map(([set, list]) => [set, new Map(list.map((row) => [row.name, row]))]));
-	const seen = new Set(), files = [], results = Object.create(null);
-	const groups = NETWORKING.map(({ name, probes }) => {
-		const group = { name, total: 0, match: 0, failing: [], passing: [] };
-		for (const probe of probes) {
-			if (seen.has(probe)) throw new Error(`collect: ${probe} is listed twice in Networking`);
-			seen.add(probe);
-			const paired = probe.startsWith('loopback/');
-			const base = paired ? probe.slice('loopback/'.length) : probe;
-			const path = `${PARITY}/probes/${probe}.luau`;
-			if (rendered(path)) throw new Error(`collect: the Networking probe ${probe} draws through r-interface, which CI cannot score`);
-			const runs = (paired ? ['loopback'] : ['client', 'server']).map((set) => [set, bySet[set]?.get(base)]).filter(([, row]) => row);
-			if (runs.length === 0) throw new Error(`collect: the Networking probe ${probe} has no record: renamed, removed or not captured?`);
-			group.total++;
-			// (the headless sessions' captures are no allowed source: such a probe is a miss whatever r-engine printed)
-			if (runs.some(([set]) => !recordingOf(`${expectedDir(set)}/${base}.txt`))) {
-				group.failing.push({ name: probe, path, note: UNMEASURED });
-				continue;
-			}
-			// (a probe that differs is drawn as the share of its results that match, a client's and a server's run together)
-			const total = runs.reduce((sum, [, row]) => sum + row.total, 0);
-			const missing = runs.reduce((sum, [, row]) => sum + row.missing, 0);
-			if (missing === 0) {
-				group.match++;
-				group.passing.push({ name: probe, path });
-			} else group.failing.push({ name: probe, path, match: total - missing, total });
-			if (runs.every(([, row]) => Array.isArray(row.lines))) {
-				const lines = [], differ = [];
-				for (const [set, row] of runs) {
-					if (row.lines.length !== row.total || row.differ?.length !== row.missing) throw new Error(`collect: the ${set} record of ${row.name} counts ${row.missing} / ${row.total} but lists ${row.differ?.length} / ${row.lines.length}`);
-					const side = (line) => (paired || line === null ? line : `${set}: ${line}`);
-					for (const [index, line] of row.differ) differ.push([lines.length + index, side(line)]);
-					lines.push(...row.lines.map(side));
-				}
-				(results[name] ??= Object.create(null))[probe] = { lines, differ };
-			}
-			for (const [set] of runs) files.push(`${expectedDir(set)}/${base}.txt`);
-		}
-		return group;
-	});
+	const { groups, results, files } = listedGroups(NETWORKING, rows, recordingOf, 'Networking');
 	const gaps = gapGroup(documented, exercised);
 	if (gaps) groups.push(gaps);
 	const found = versions(files);
@@ -415,7 +454,7 @@ export function physicsRecorded(name) {
 // The physics category: every scenario in the repository is a case. One matches only when CI scored it, over its whole
 // run, against takes in the repository that an allowed source recorded (physicsRecorded); takes only in a local archive or
 // from a simulator, or none at all, leave it unmeasured. `scenarios` and `recorded` stand in for the files in tests.
-export function physicsCategory(report, { scenarios = physicsScenarios(), recorded = physicsRecorded, documented = readDocumented('physics'), exercised = caseSources() } = {}) {
+export function physicsCategory(report, { scenarios = physicsScenarios(), recorded = physicsRecorded, documented = readDocumented('physics'), exercised = caseSources(), rows = null, recordingOf = recording } = {}) {
 	if (report.solver !== 'legacy') throw new Error(`collect: the physics scoreboard scores the ${report.solver} solver`);
 	const byGroup = new Map();
 	const add = (name) => {
@@ -445,6 +484,8 @@ export function physicsCategory(report, { scenarios = physicsScenarios(), record
 	}
 	if (byGroup.size === 0) throw new Error('collect: no physics scenario: neither the scoreboard nor tools/physics/scenarios lists one');
 	const gaps = gapGroup(documented, exercised);
+	// (the documented-behaviour probes, from the probe records, when the caller has them)
+	const probes = rows ? listedGroups(PHYSICS_PROBES, rows, recordingOf, 'Physics') : { groups: [], results: {} };
 	const studio = report.studio.split('.').slice(0, 2).join('.');
 	return {
 		id: 'physics',
@@ -454,10 +495,11 @@ export function physicsCategory(report, { scenarios = physicsScenarios(), record
 		how: [
 			'Each scenario builds a scene in code and records its bodies\' poses, velocities and events every frame, in r-engine and in Roblox. Every scenario in the repository is a case.',
 			`A scenario is marked unmeasured, a miss, when its Roblox takes are not a recording of an unmodified Roblox Studio through its documented APIs (the Studio ${studio} takes came from a simulator) or are not in the repository for CI to score.`,
+			'The "Documented" groups are script probes whose every printed line Roblox\'s documentation states, each matching when r-engine prints them all.',
 			'"Documented, no case" lists each member, enum item and datatype member of the constraints, joints, body movers, collisions, assemblies, spatial queries, Humanoid and controllers in Roblox\'s reference that no case on this page exercises, each a miss.',
 		],
 		// (the groups with most matching first, then by name; the documented entries with no case last)
-		groups: [...[...byGroup.values()].sort((a, b) => b.match / b.total - a.match / a.total || a.name.localeCompare(b.name)), ...(gaps ? [gaps] : [])],
+		groups: [...[...byGroup.values()].sort((a, b) => b.match / b.total - a.match / a.total || a.name.localeCompare(b.name)), ...probes.groups, ...(gaps ? [gaps] : [])],
 	};
 }
 

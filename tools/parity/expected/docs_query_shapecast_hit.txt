@@ -1,0 +1,21 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/WorldRoot#Spherecast
+# source: docs https://create.roblox.com/docs/reference/engine/classes/WorldRoot#Blockcast
+# source: docs https://create.roblox.com/docs/reference/engine/classes/WorldRoot#Shapecast
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/RaycastResult
+sphere instance Box
+sphere distance 30
+sphere position 256 32 256
+sphere normal is +Y true
+sphere material Slate
+sphere short nil
+sphere from inside nil
+block instance Box
+block distance 31
+block normal is +Y true
+block short nil
+block from inside nil
+shape instance Box
+shape distance 30
+shape position 256 32 256
+shape cframeOverride distance 14
+shape sizeOverride distance 28

@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BasePart
+in range after 0: true
+in range after -4: true
+in range after 5000: true
+after 2048 0.5 7: 2048 0.5 7

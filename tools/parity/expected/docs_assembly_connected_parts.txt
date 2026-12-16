@@ -1,0 +1,6 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BasePart
+A direct: B true
+B direct: A true C true
+D direct: C true E (hinge) false
+A recursive: B true C true D true E (hinge) false
+A recursive includes A: true

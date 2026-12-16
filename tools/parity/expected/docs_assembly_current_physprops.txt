@@ -1,0 +1,10 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BasePart
+# source: docs https://create.roblox.com/docs/parts/materials
+Wood current: 0.35 0.2 1 0.48 1
+Wood Mass: 0.35
+custom current: 3 0.25 9 1.5 7
+custom Mass: 3
+custom kept on material change: 3 0.25 9 1.5 7
+Metal current: 7.85 0.25 1 0.4 1
+Metal Mass: 7.85
+Ice current: 0.919 0.15 1 0.02 3

@@ -1,0 +1,14 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/WorldRoot#Blockcast
+# source: docs https://create.roblox.com/docs/reference/engine/classes/WorldRoot#Spherecast
+# source: docs https://create.roblox.com/docs/reference/engine/classes/WorldRoot#Shapecast
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#Margin
+blockcast size 512 ok
+blockcast size 600 error
+spherecast radius 256 ok
+spherecast radius 300 error
+blockcast size 500 margin 0 ok
+blockcast size 500 margin 20 error
+spherecast radius 250 margin 0 ok
+spherecast radius 250 margin 20 error
+shapecast nil part error
+shapecast Terrain error

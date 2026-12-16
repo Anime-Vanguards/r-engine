@@ -1,0 +1,7 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Player
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Players
+# source: docs https://create.roblox.com/docs/reference/engine/classes/RemoteFunction
+server: player 1 in the game after client 2's Kick of it: true
+server: InvokeClient waiting on the kicked client: error
+server: events: PlayerRemoving 2, ChildRemoved 2
+server: after: GetPlayers 1, GetPlayerByUserId(2) nil

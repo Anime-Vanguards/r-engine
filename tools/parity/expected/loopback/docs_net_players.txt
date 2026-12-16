@@ -1,0 +1,13 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Players
+server: CharacterAutoLoads: true
+server: RespawnTime: 5
+server: LocalPlayer: nil
+server: PlayerAdded fired for the player: true
+server: GetPlayers with a Folder under Players: 1, the player true
+server: GetPlayerByUserId(player.UserId) is the player: true
+server: GetPlayerByUserId(an id no player has): nil
+server: GetPlayerFromCharacter(player.Character) is the player: true
+server: GetPlayerFromCharacter(a model no player has): nil
+client: LocalPlayer: Instance Player
+client: GetPlayers: 1, LocalPlayer true
+client: GetPlayerByUserId(LocalPlayer.UserId) is LocalPlayer: true

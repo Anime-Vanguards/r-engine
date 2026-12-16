@@ -1,0 +1,16 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BasePart#CanQuery
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#RespectCanCollide
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams#RespectCanCollide
+raycast through Hidden Floor1
+blockcast through Hidden Floor1
+spherecast through Hidden Floor1
+box over Hidden []
+radius over Hidden []
+part over Hidden []
+raycast onto Ghost Ghost
+box over Ghost [Ghost]
+part over Ghost [Ghost]
+raycast RespectCanCollide past Ghost Floor2
+raycast RespectCanCollide onto Floor2 Floor2
+box RespectCanCollide over Ghost []
+box RespectCanCollide over Floor2 [Floor2]

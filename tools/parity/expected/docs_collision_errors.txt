@@ -1,0 +1,14 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/WorldRoot
+# source: docs https://create.roblox.com/docs/reference/engine/classes/PhysicsService
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BasePart
+# source: docs https://create.roblox.com/docs/workspace/collisions
+SetCollidable, first group unregistered: error
+SetCollidable, second group unregistered: error
+SetCollidable, both unregistered: error
+PhysicsService SetCollidable, unregistered: error
+Unregister Default: error
+PhysicsService Unregister Default: error
+Default still registered: true
+CanCollideWith a Folder: error
+CanCollideWith nil: error
+CanCollideWith the Workspace: error

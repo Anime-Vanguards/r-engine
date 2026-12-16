@@ -1,0 +1,15 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/HttpService
+JSONEncode({}): []
+mixed keys, encoded as: [, decoded back: 1=10 2=20
+dictionary, encoded as: {, decoded back: Flag=true Name=x
+cyclic table: error
+inf: ok
+nan: ok
+buffer: ok, encoded as: {
+JSONDecode('{}'): table, empty true
+JSONDecode('[1,2,3]') keys: number, 1=1 2=2 3=3
+JSONDecode('{"a":1}') keys: string
+JSONDecode of invalid JSON: error
+UrlEncode: https%3A%2F%2Fwww%2Eroblox%2Ecom%2Fdiscover%23%2F
+GenerateGUID(): 38 characters, braces true, 8-4-4-4-12 true
+GenerateGUID(false): 36 characters, 8-4-4-4-12 true

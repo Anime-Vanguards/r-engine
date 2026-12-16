@@ -1,0 +1,15 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/WorldRoot#Raycast
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/RaycastResult
+down type RaycastResult
+down instance Box
+down position 256 32 256
+down distance 32
+down normal is +Y true
+down material Neon
+side instance Box
+side position 252 31 256
+side distance 32
+side normal is -X true
+short ray nil
+away ray nil
+long ray Far

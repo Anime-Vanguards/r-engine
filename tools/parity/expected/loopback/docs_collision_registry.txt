@@ -1,0 +1,47 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/WorldRoot
+# source: docs https://create.roblox.com/docs/reference/engine/classes/PhysicsService
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BasePart
+# source: docs https://create.roblox.com/docs/workspace/collisions
+server: DocsA registered: true
+server: DocsA listed: 1
+server: DocsA registered (PhysicsService): true
+server: DocsP from PhysicsService registered on the Workspace: true
+server: Default listed after registering Default: 1
+server: DocsA with DocsA: true
+server: DocsA with DocsP: true
+server: DocsA with Default: true
+server: SetCollidable DocsA DocsP false: ok
+server: DocsA with DocsP: false
+server: DocsP with DocsA: false
+server: DocsA with Default: true
+server: DocsP with DocsP after setting it false: false
+server: part groups: DocsA DocsP Default
+server: CanCollideWith DocsA part, DocsP part: false
+server: CanCollideWith DocsP part, DocsA part: false
+server: CanCollideWith DocsP part, DocsP part: false
+server: CanCollideWith DocsA part, Default part: true
+server: after renaming DocsA to DocsB, DocsA registered: false
+server: after renaming DocsA to DocsB, DocsB registered: true
+server: after renaming, the DocsA part's group: DocsA
+server: rename a missing group: ok
+server: DocsX registered: false
+server: rename DocsB to an empty name: error
+server: unregister a missing group: ok
+server: unregister DocsP: ok
+server: DocsP registered: false
+server: DocsP listed: 0
+server: the DocsP part's group after unregistering: DocsP
+server: the DocsP part's group id after unregistering: -1
+server: DocsB with unregistered DocsP: true
+server: unregister DocsB through PhysicsService: ok
+server: DocsB registered: false
+server: Workspace Projectile with Wall: false
+server: WorldModel Projectile with Wall: true
+server: WorldModel-only group registered on the Workspace: false
+server: WorldModel Projectile with Wall, using the Workspace's groups: true
+server: Workspace Projectile with Wall after the WorldModel sets it: false
+client: rename Default on the client: error
+client: rename Default on the client (PhysicsService): error
+client: unregister Default on the client: error
+client: Default registered on the client: true
+client: DocsRenamed registered on the client: false

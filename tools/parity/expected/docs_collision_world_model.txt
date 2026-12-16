@@ -1,0 +1,8 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/WorldModel
+# source: docs https://create.roblox.com/docs/reference/engine/classes/WorldRoot
+UseWorkspaceCollisionGroups: false
+max groups: ok 32
+unregistered pair: ok true
+unregistered with Default: ok true
+SetCollidable, unregistered: error
+UseWorkspaceCollisionGroups after setting: true

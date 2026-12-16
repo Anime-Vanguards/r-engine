@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/workspace/collisions
+Touched after setting CFrame into A: 0
+TouchEnded after setting CFrame out of A: 0
+Touched after setting Position into A: 0
+TouchEnded after setting Position out of A: 0

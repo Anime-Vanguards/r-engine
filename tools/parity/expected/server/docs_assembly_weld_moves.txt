@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/WeldConstraint
+B Position set: A 900 200 0 B 904 210 0
+A Position set: A 900 190 0 B 904 210 0
+A CFrame set: A 900 230 0 B 904 250 0
+B CFrame set: A 906 230 0 B 910 250 0

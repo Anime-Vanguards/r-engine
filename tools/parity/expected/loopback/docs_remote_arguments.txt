@@ -1,0 +1,11 @@
+# source: docs https://create.roblox.com/docs/scripting/events/remote#argument-limitations
+server: array from the client: 1=Sword 2=Bow
+server: dictionary from the client: CharClass=Rogue CharName=Diva Dragonslayer
+server: function from the client: nil
+server: metatable from the client: Name MyTruck NumWheels nil metatable false
+server: part made on the client: nil
+client: table key from the server: string
+client: function from the server: nil
+client: part in ServerStorage from the server: nil
+client: returned table is a copy: true
+client: returned array: 1=Sword 2=Bow

@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BasePart
+# source: docs https://create.roblox.com/docs/workspace/collisions
+A with B: ok true
+B with A: ok true
+groups: Default Default

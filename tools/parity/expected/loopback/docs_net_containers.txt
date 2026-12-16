@@ -1,0 +1,12 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ServerStorage
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ServerScriptService
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ReplicatedStorage
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ReplicatedFirst
+server: ReplicatedStorage value the client changed, on the server: server
+server: folder the client made in ReplicatedStorage, on the server: false
+server: folder the client made in ReplicatedFirst, on the server: false
+client: ServerStorage folder on the client: false
+client: ServerScriptService folder on the client: false
+client: ReplicatedStorage value on the client: server
+client: ReplicatedFirst folder on the client: true
+client: ReplicatedStorage value the client changed, on the client: client

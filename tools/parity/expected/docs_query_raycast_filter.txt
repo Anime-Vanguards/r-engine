@@ -1,0 +1,17 @@
+# source: docs https://create.roblox.com/docs/workspace/raycasting#filter-options
+# source: docs https://create.roblox.com/docs/reference/engine/enums/RaycastFilterType
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#AddToFilter
+Exclude value 0
+Include value 1
+exclude {Top} Bottom
+exclude {Group} Bottom
+exclude {Top, Bottom} nil
+exclude {Root} nil
+include {Bottom} Bottom
+include {Group} Top
+include {Root} Top
+include {} nil
+AddToFilter(Top) list 1 true
+AddToFilter(Top) cast Bottom
+AddToFilter({Bottom}) list 2
+AddToFilter({Bottom}) cast nil

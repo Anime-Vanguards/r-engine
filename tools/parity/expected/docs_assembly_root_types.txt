@@ -1,0 +1,7 @@
+# source: docs https://create.roblox.com/docs/physics/assemblies
+Seat over plain part: true
+VehicleSeat over plain part: true
+HumanoidRootPart over plain part: true
+Torso over plain part: true
+HumanoidRootPart over Torso: true
+Seat over HumanoidRootPart: true

@@ -1,0 +1,10 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/RemoteEvent
+# source: docs https://create.roblox.com/docs/scripting/events/remote
+server: FireClient from a new thread, when resume returns: dead
+server: FireAllClients from a new thread, when resume returns: dead
+server: from the client, in order: A0 B1 A2
+server: first parameter is the client's player: true
+server: fired before a handler connected: 1 2 3
+client: FireServer from a new thread, when resume returns: dead
+client: from the server, in order: A0 A0 A1 B2 A3 B4 A5
+client: fired before a handler connected: 1 2 3

@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { caseSources, coverageGroups, declaredMembers, documentedGaps, NETWORKING, networkingCategory, NO_CASE, physicsBoard, physicsCategory, physicsRecorded, physicsScenarios, probeGroup, readDocumented, recording, scriptsCategory, unrecordedProbes, UNMEASURED } from './collect.mjs';
+import { caseSources, coverageGroups, declaredMembers, documentedGaps, NETWORKING, networkingCategory, NO_CASE, PHYSICS_PROBES, physicsBoard, physicsCategory, physicsRecorded, physicsScenarios, probeGroup, readDocumented, recording, scriptsCategory, UNMEASURED, unrecordedProbes } from './collect.mjs';
 import { readReference, scriptable } from './members.mjs';
 import { renderSite, validate, validateResults } from './render.mjs';
 
@@ -173,14 +173,19 @@ test('the command writes parity.json and, with --results, the results that go wi
 		const values = written.categories.networking?.['Remote arguments']?.['loopback/remote_values'];
 		if (recording('tools/parity/expected/loopback/remote_values.txt')) assert.deepEqual(values.differ, [[0, null]]);
 		else assert.equal(values, undefined);
-		assert.deepEqual(Object.keys(written.categories.scripts), ['Client', 'Server']);
+		// (the docs-sourced loopback probes Networking and Physics list are script probes too)
+		assert.deepEqual(Object.keys(written.categories.scripts), ['Client', 'Server', 'Client and server']);
+		assert.equal(written.categories.scripts['Client and server'].character_placement, undefined);
+		assert.ok(written.categories.physics?.['Documented: collisions']?.['loopback/docs_collision_registry']);
 		assert.deepEqual(written.categories.scripts.Client.tween_args, { lines: ['a', 'b', 'c'], differ: [[1, 'B']] });
 		assert.equal(written.categories.scripts.Client.animation_clips, undefined);
 		const [client, server, paired] = data.categories[0].groups;
-		assert.deepEqual([client.match, server.match, paired.match], [0, 1, 0]);
+		// (the listed probes' rows all match, and the docs-sourced ones among them count; tween_args matches on the server)
+		const listed = (set) => net[set].filter((r) => recording(`tools/parity/expected/${set === 'client' ? '' : set === 'server' ? 'server/' : 'loopback/'}${r.name}.txt`)).length;
+		assert.deepEqual([client.match, server.match, paired.match], [listed('client'), 1 + listed('server'), listed('loopback')]);
 		assert.ok(client.failing.some((f) => f.name === 'animation_clips' && f.note === UNMEASURED));
 		assert.ok(paired.failing.some((f) => f.name === 'character_placement' && f.note === UNMEASURED));
-		assert.match(data.categories[0].roblox, /^Roblox Studio 0\.751$/);
+		assert.match(data.categories[0].roblox, /^Roblox Studio 0\.751 and Roblox's documentation$/);
 	} finally {
 		rmSync(records, { recursive: true, force: true });
 	}
@@ -236,7 +241,7 @@ test('records without lines give counts alone, and records whose lines disagree 
 // first printed by neither engine, the others printed differently)
 function networkingRows(missing = {}) {
 	const rows = { client: [], server: [], loopback: [] };
-	for (const { probes } of NETWORKING) {
+	for (const { probes } of [...NETWORKING, ...PHYSICS_PROBES]) {
 		for (const probe of probes) {
 			const paired = probe.startsWith('loopback/');
 			const name = paired ? probe.slice('loopback/'.length) : probe;
@@ -250,8 +255,8 @@ function networkingRows(missing = {}) {
 	return rows;
 }
 
-test('every probe Networking lists exists and has a capture', () => {
-	for (const { probes } of NETWORKING) {
+test('every probe Networking and Physics list exists and has a capture', () => {
+	for (const { probes } of [...NETWORKING, ...PHYSICS_PROBES]) {
 		for (const probe of probes) {
 			assert.ok(existsSync(join(PARITY, 'probes', `${probe}.luau`)), `${probe}: no probe file`);
 			const captures = probe.startsWith('loopback/') ? [join(PARITY, 'expected', `${probe}.txt`)] : [join(PARITY, 'expected', `${probe}.txt`), join(PARITY, 'expected', 'server', `${probe}.txt`)];
@@ -431,4 +436,24 @@ test('members.mjs reads the reference layout and keeps what a game script can us
 	assert.match(list.source, /^https:\/\/github\.com\/Roblox\/creator-docs\/tree\/[0-9a-f]{40}\//);
 	assert.ok(list.members.every((m) => m.url.startsWith('https://create.roblox.com/docs/reference/engine/')));
 	assert.ok(['Object:IsA', 'Instance:Clone', 'Vector3.new', 'Vector3 + Vector3', 'task.wait', 'print', 'typeof'].every((name) => list.members.some((m) => m.name === name)));
+});
+
+test('Physics scores its documented-behaviour probes from the probe records, after its scenarios', () => {
+	const rows = networkingRows({ 'client:docs_query_overlap': 2, 'loopback:docs_collision_registry': 1 });
+	const category = physicsCategory({ solver: 'legacy', studio: '0.747.0.1', rows: [row('drop/cube', 'exact')] }, { ...allowed, rows, recordingOf: () => 'docs' });
+	assert.deepEqual(category.groups.map((g) => g.name), ['drop', ...PHYSICS_PROBES.map((g) => g.name)]);
+	const listed = category.groups.slice(1);
+	assert.deepEqual(listed.map((g) => [g.total, g.match]), PHYSICS_PROBES.map((g) => [g.probes.length, g.probes.length - (g.probes.includes('docs_query_overlap') || g.probes.includes('loopback/docs_collision_registry') ? 1 : 0)]));
+	assert.deepEqual(listed.flatMap((g) => g.failing.map((f) => [f.name, f.match, f.total])), [['loopback/docs_collision_registry', 9, 10], ['docs_query_overlap', 18, 20]]);
+	// (without the records, the scenarios alone; a listed probe without a record fails)
+	assert.deepEqual(physicsCategory({ solver: 'legacy', studio: '0.747.0.1', rows: [row('drop/cube', 'exact')] }, allowed).groups.map((g) => g.name), ['drop']);
+	const short = networkingRows();
+	short.client = short.client.filter((r) => r.name !== 'docs_query_overlap');
+	short.server = short.server.filter((r) => r.name !== 'docs_query_overlap');
+	assert.throws(() => physicsCategory({ solver: 'legacy', studio: '0.747.0.1', rows: [row('drop/cube', 'exact')] }, { ...allowed, rows: short }), /Physics probe docs_query_overlap has no record/);
+	// (the repository's docs probes say where their lines come from)
+	for (const { probes } of PHYSICS_PROBES) for (const probe of probes) {
+		const files = probe.startsWith('loopback/') ? [`tools/parity/expected/${probe}.txt`] : [`tools/parity/expected/${probe}.txt`, `tools/parity/expected/server/${probe}.txt`];
+		assert.ok(files.some((f) => recording(f) === 'docs'), `${probe}: no docs-sourced expected file`);
+	}
 });

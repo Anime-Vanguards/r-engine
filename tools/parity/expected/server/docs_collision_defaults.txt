@@ -1,0 +1,16 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/WorldRoot
+# source: docs https://create.roblox.com/docs/reference/engine/classes/PhysicsService
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BasePart
+# source: docs https://create.roblox.com/docs/workspace/collisions
+workspace max groups: ok 32
+PhysicsService max groups: ok 32
+Default registered: ok true
+Default registered (PhysicsService): ok true
+Default entries listed: 1
+Default entry fields: name string mask number
+Default with Default: ok true
+Default with unregistered: ok true
+unregistered with unregistered: ok true
+unregistered pair (PhysicsService): ok true
+new part's group: Default
+new part's group id: 0

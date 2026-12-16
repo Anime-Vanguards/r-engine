@@ -1,0 +1,12 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BasePart
+# source: docs https://create.roblox.com/docs/physics/assemblies
+outside workspace root is nil: true
+anchored small part roots: true true
+non-massless small part roots over massless big one: true
+higher RootPriority small part roots: true
+raising the other part's RootPriority moves the root: true
+larger part roots: true
+all massless: higher RootPriority roots: true
+unwelded parts share a root: false
+RootPriority after 500 in range: true
+RootPriority after -500 in range: true

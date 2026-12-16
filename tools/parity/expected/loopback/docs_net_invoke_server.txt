@@ -1,0 +1,6 @@
+# source: docs https://create.roblox.com/docs/scripting/events/remote
+server: callback's first argument is the invoking player: true
+client: invoked before a callback was assigned: answered 7
+client: returned: 2 values, last callback, sent
+client: InvokeServer from a new thread, when resume returns: suspended
+client: InvokeServer from a new thread, once the callback returned: dead

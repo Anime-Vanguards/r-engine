@@ -1,0 +1,9 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/UnreliableRemoteEvent
+# source: docs https://create.roblox.com/docs/scripting/events/remote
+server: FireClient from a new thread, when resume returns: dead
+server: FireAllClients from a new thread, when resume returns: dead
+server: 10000-byte events from the client received: 0
+server: events from the client before a handler connected, received after: 0
+client: FireServer from a new thread, when resume returns: dead
+client: 10000-byte events from the server received: 0
+client: events from the server before a handler connected, received after: 0

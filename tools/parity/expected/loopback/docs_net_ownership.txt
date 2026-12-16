@@ -1,0 +1,17 @@
+# source: docs https://create.roblox.com/docs/physics/network-ownership
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BasePart
+server: anchored part CanSetNetworkOwnership: false
+server: anchored part SetNetworkOwner(player): error
+server: anchored part SetNetworkOwnershipAuto: error
+server: new unanchored part GetNetworkOwner: nil
+server: unanchored part CanSetNetworkOwnership: true
+server: SetNetworkOwner(player): ok
+server: GetNetworkOwner is the player: true
+server: GetNetworkOwnershipAuto after SetNetworkOwner(player): false
+server: SetNetworkOwnershipAuto: ok
+server: GetNetworkOwnershipAuto after SetNetworkOwnershipAuto: true
+server: SetNetworkOwner(nil): ok
+server: GetNetworkOwner after SetNetworkOwner(nil): nil
+server: GetNetworkOwnershipAuto after SetNetworkOwner(nil): false
+server: SetNetworkOwner() with no argument: ok
+server: GetNetworkOwner after SetNetworkOwner(): nil

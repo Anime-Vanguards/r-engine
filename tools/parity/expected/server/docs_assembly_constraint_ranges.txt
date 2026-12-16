@@ -1,0 +1,19 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BallSocketConstraint
+# source: docs https://create.roblox.com/docs/reference/engine/classes/HingeConstraint
+# source: docs https://create.roblox.com/docs/reference/engine/classes/RopeConstraint
+# source: docs https://create.roblox.com/docs/reference/engine/classes/CylindricalConstraint
+# source: docs https://create.roblox.com/docs/reference/engine/classes/TorsionSpringConstraint
+# source: docs https://create.roblox.com/docs/reference/engine/classes/UniversalConstraint
+# source: docs https://create.roblox.com/docs/reference/engine/classes/SpringConstraint
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AlignPosition
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AlignOrientation
+BallSocketConstraint Restitution in range after 5: true after -5: true
+HingeConstraint Restitution in range after 5: true after -5: true
+RopeConstraint Restitution in range after 5: true after -5: true
+CylindricalConstraint AngularRestitution in range after 5: true after -5: true
+TorsionSpringConstraint Restitution default: 0 in range after 5: true after -5: true
+UniversalConstraint Restitution default: 0 in range after 5: true after -5: true
+SpringConstraint Coils in range after 20: true after -3: true
+AlignPosition Responsiveness in range after 1000: true after 1: true
+AlignOrientation Responsiveness in range after 1000: true after 1: true
+RopeConstraint WinchSpeed after -5: 0
