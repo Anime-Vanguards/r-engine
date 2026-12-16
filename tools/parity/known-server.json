@@ -1757,12 +1757,6 @@
 			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
 		}
 	],
-	"gui_server": [
-		{
-			"line": "label wrapped 120 24 @ 0 0 117 27 false",
-			"why": "a wrapped label whose lines overflow its 24 px box: a Studio 0.751 server reads its TextBounds 27 high (one line), r-engine 135 (all five lines); the width, 117, matches; how TextBounds counts lines past the box is a layout rule (r-interface's text layout lane); open as TEXT-WRAP-BOUNDS"
-		}
-	],
 	"content_text": [
 		{
 			"line": "focused true ",
