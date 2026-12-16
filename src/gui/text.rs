@@ -280,7 +280,26 @@ impl TextLayouter for StudioText {
             }
         };
         let (exact_x, exact_y) = measure(effective);
-        let (absolute_x, absolute_y) = (text_bounds(exact_x), text_bounds(exact_y));
+        // TextBounds of wrapped plain text count the lines the box holds: the first, then each whose bottom is within the
+        // box; TextFits and an automatic size still take every line (`fit_y`, `bounds_y`). Studio 0.751: 16 px SourceSans
+        // one word to a line in a 40 x 120 label reads 112 high, TextFits false (ui-text/wrap-align/2026-12-16-172530-45acc1);
+        // 18 px Legacy in a 120 x 24 label one 27 px line (tools/parity/probes/gui_server.luau). Rich text keeps its lines.
+        let shown_y = if wrapped && !object.rich && exact_y > box_h {
+            let line = crate::text_measure::line_height(face, effective, dpi);
+            let step = if line_height == 1.0 { line } else { (line * line_height + 1e-6).floor() };
+            if line > 0.0 && step > 0.0 {
+                let slack = lmax(1e-6, box_h * 4.0 * f64::from(f32::EPSILON));
+                let lines = ((exact_y - line) / step).round() + 1.0;
+                let held = clamp(((box_h + slack - line) / step).floor() + 1.0, 1.0, lmax(lines, 1.0));
+                line + (held - 1.0) * step
+            } else {
+                exact_y
+            }
+        } else {
+            exact_y
+        };
+        let (absolute_x, absolute_y) = (text_bounds(exact_x), text_bounds(shown_y));
+        let full_y = text_bounds(exact_y);
         let text_size = if object.scaled || bounded.is_some() { effective / scale } else { object.text_size };
         TextMeasure {
             text_size,
@@ -288,7 +307,7 @@ impl TextLayouter for StudioText {
             absolute_x,
             absolute_y,
             bounds_x: local_bounds(absolute_x, scale),
-            bounds_y: local_bounds(absolute_y, scale),
+            bounds_y: local_bounds(full_y, scale),
             fit_x: local_bounds(exact_x, scale),
             fit_y: local_bounds(exact_y, scale),
             layout_fits: !wrapped || exact_x <= box_w + 1e-6,

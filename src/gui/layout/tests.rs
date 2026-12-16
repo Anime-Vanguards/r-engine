@@ -1860,6 +1860,39 @@ fn text_fits_counts_the_height_of_unwrapped_text_past_its_first_line() {
     );
 }
 
+/// The TextBounds of wrapped text count only the lines its box holds, at least one, while TextFits and an automatic size
+/// still take every line: 16 px SourceSans wrapped one word to a line in a 40 x 120 label reads 112 high (seven lines of
+/// 16), and 18 px Legacy in a 120 x 24 label one 27 px line (Studio 0.751: recording
+/// ui-text/wrap-align/2026-12-16-172530-45acc1, WrapSourceSansW40.TextBounds 40 x 112 with TextFits false; and
+/// tools/parity/probes/gui_server.luau's "label wrapped 120 24 @ 0 0 117 27 false")
+#[test]
+fn wrapped_text_bounds_count_the_lines_the_box_holds() {
+    documented(
+        r#"
+        local function Label(Font, Size, Text, W, H)
+            local L = Instance.new("TextLabel")
+            L.Font = Font
+            L.TextSize = Size
+            L.TextWrapped = true
+            L.Text = Text
+            L.Size = UDim2.fromOffset(W, H)
+            L.Parent = Target
+            return L
+        end
+        local Fox = "The quick brown fox jumps over the lazy dog, then naps for 12 minutes."
+        local Cut = Label(Enum.Font.SourceSans, 16, Fox, 40, 120)
+        assert(Cut.TextBounds.Y == 112 and Cut.TextFits == false, `cut {Cut.TextBounds} {Cut.TextFits}`)
+        local Whole = Label(Enum.Font.SourceSans, 16, Fox, 40, 400)
+        assert(Whole.TextBounds.Y > 120 and Whole.TextFits == true, `whole {Whole.TextBounds} {Whole.TextFits}`)
+        local One = Label(Enum.Font.Legacy, 18, "A sentence too long for its label at this size", 120, 24)
+        assert(One.TextBounds.Y == 27 and One.TextFits == false, `one {One.TextBounds} {One.TextFits}`)
+        local Grown = Label(Enum.Font.SourceSans, 16, Fox, 40, 0)
+        Grown.AutomaticSize = Enum.AutomaticSize.Y
+        assert(Grown.AbsoluteSize.Y == Whole.TextBounds.Y and Grown.TextBounds.Y == Whole.TextBounds.Y,
+            `grown {Grown.AbsoluteSize} {Grown.TextBounds}`)"#,
+    );
+}
+
 /// A flex list's space between items is a float32 value: SpaceBetween over a 330 px line holding 40, 55 and 70 px items 5 px
 /// apart places them f32(125 / 3) apart (Studio 0.751, recording ui-layout/flex/2026-12-16-115239-42c11f: Wrap330's C7 at
 /// 441.666687 and C8 at 538.333374)
