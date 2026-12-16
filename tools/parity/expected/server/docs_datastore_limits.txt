@@ -1,0 +1,14 @@
+# source: docs https://create.roblox.com/docs/cloud-services/data-stores/error-codes-and-limits#data-limits
+data store name of 50 characters: ok
+data store name of 51 characters: error
+scope of 50 characters: ok
+scope of 51 characters: error
+SetAsync key of 50 characters: ok
+SetAsync key of 51 characters: error
+SetAsync value serialized to 4,194,304 characters: ok
+SetAsync value serialized to 4,194,305 characters: error
+metadata key of 50 characters: ok
+metadata key of 51 characters: error
+metadata value of 250 characters: ok
+metadata value of 251 characters: error
+metadata of 4 pairs, 440 characters in all: error

@@ -2050,5 +2050,15 @@
 			"line": "box 1 stud from D, Tolerance 1 []",
 			"why": "the reference says GetPartBoundsInBox and GetPartBoundsInRadius test parts' bounding boxes, and OverlapParams.Tolerance is clamped to 0 to 0.05; r-engine tests a ball's own shape and raises on a Tolerance of 1"
 		}
+	],
+	"docs_datastore_limits": [
+		{
+			"line": "metadata key of 51 characters: error",
+			"why": "the data store guide limits user-defined metadata to a key of at most 50 characters and a value of at most 250; r-engine checks only the 300-character total"
+		},
+		{
+			"line": "metadata value of 251 characters: error",
+			"why": "the data store guide limits user-defined metadata to a key of at most 50 characters and a value of at most 250; r-engine checks only the 300-character total"
+		}
 	]
 }

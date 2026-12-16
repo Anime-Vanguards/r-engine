@@ -266,6 +266,7 @@ export const NETWORKING = [
 		'loopback/docs_remote_arguments', 'loopback/docs_net_remote_events', 'loopback/docs_net_unreliable',
 		'loopback/docs_net_invoke_client', 'loopback/docs_net_invoke_server', 'loopback/docs_net_players', 'loopback/docs_net_kick',
 		'loopback/docs_net_containers', 'loopback/docs_net_ownership', 'loopback/docs_net_ownership_assemblies', 'docs_net_json',
+		'docs_datastore_limits',
 	] },
 ];
 

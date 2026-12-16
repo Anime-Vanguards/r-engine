@@ -246,6 +246,8 @@ function networkingRows(missing = {}) {
 			const paired = probe.startsWith('loopback/');
 			const name = paired ? probe.slice('loopback/'.length) : probe;
 			for (const set of paired ? ['loopback'] : ['client', 'server']) {
+				// (as tests/parity.rs writes them: a side with no expected file has no record)
+				if (!existsSync(join(PARITY, 'expected', ...(set === 'client' ? [] : [set]), `${name}.txt`))) continue;
 				const differ = Array.from({ length: missing[`${set}:${name}`] ?? 0 }, (_, index) => [index, index === 0 ? null : `${name} ${index} r-engine`]);
 				const lines = Array.from({ length: 10 }, (_, index) => `${name} ${index}`);
 				rows[set].push({ name, total: lines.length, missing: differ.length, lines, differ });
