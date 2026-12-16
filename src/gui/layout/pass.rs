@@ -818,7 +818,7 @@ impl<'a> Pass<'a> {
         let n = self.l.ids.n;
         let constraint = self.first_part_of(id, self.l.ids.c.UITextSizeConstraint).map(|part| SizeConstraint {
             min_text_size: self.num(part, n.MinTextSize).unwrap_or(1.0),
-            max_text_size: self.num(part, n.MaxTextSize).unwrap_or(100.0),
+            max_text_size: self.num(part, n.MaxTextSize).unwrap_or(1000.0),
         });
         let mut object = text_object(self.state, &self.l.ids, self.reflection, self.l.styled.get(), id, constraint);
         // (only TextScaled text has a billboard rule of its own: the root is looked up for it alone)
@@ -2247,11 +2247,12 @@ impl<'a> Pass<'a> {
             cross_start = Some(0.0);
         }
 
-        // Measured: items without an explicit ItemLineAlignment stretch in filled lines and otherwise
-        // follow the cross-axis alignment.
+        // Items without an explicit ItemLineAlignment follow the cross-axis alignment, and stretch where the cross direction's flex
+        // is on. Documented (ItemLineAlignment.Automatic): "If HorizontalFlex or VerticalFlex is enabled for the UIListLayout
+        // cross-direction, Stretch will be used for that direction" (any UIFlexAlignment but None).
         let mut default_line_alignment = layout_line_alignment;
         if default_line_alignment == E::AUTOMATIC || default_line_alignment == E::EMPTY {
-            default_line_alignment = if cross_flex == E::FILL {
+            default_line_alignment = if matches!(cross_flex, E::FILL | E::SPACE_BETWEEN | E::SPACE_AROUND | E::SPACE_EVENLY) {
                 E::STRETCH
             } else if cross_alignment == E::CENTER {
                 E::CENTER

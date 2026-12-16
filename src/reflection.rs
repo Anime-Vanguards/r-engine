@@ -288,7 +288,7 @@ pub enum Limits {
 impl Limits {
     /// The limits of property `name` as class `owner` declares it: ImageTransparency, ScrollBarImageTransparency, GroupTransparency and
     /// UIShadow's and UIBlur's Transparency from 0 to 1; AnchorPoint's axes from 0 to 1; LineHeight 0 to 3; MaxVisibleGraphemes -1 at
-    /// least; ScrollBarThickness 0 at least; BorderSizePixel 0 to 100; UITextSizeConstraint's MaxTextSize and MinTextSize 1 to 100;
+    /// least; ScrollBarThickness 0 at least; BorderSizePixel 0 to 100; UITextSizeConstraint's MaxTextSize and MinTextSize 1 at least;
     /// UIScale.Scale float32(1e-7) to 1000; UIAspectRatioConstraint.AspectRatio more than 0. BackgroundTransparency, TextTransparency,
     /// TextStrokeTransparency, UIStroke's Transparency and Thickness, Rotation and the others keep any number.
     fn of(owner: &str, name: &str) -> Self {
@@ -298,11 +298,14 @@ impl Limits {
             | ("CanvasGroup", "GroupTransparency")
             | ("UIShadow" | "UIBlur", "Transparency")
             | ("GuiObject", "AnchorPoint") => Limits::Range(0.0, 1.0),
+            // (the docs give "Valid values range from 1.0 to 3.0" but not what a value below 1 does: kept as it was until a recording
+            // says)
             ("TextLabel" | "TextButton" | "TextBox", "LineHeight") => Limits::Range(0.0, 3.0),
             ("TextLabel" | "TextButton" | "TextBox", "MaxVisibleGraphemes") => Limits::Range(-1.0, f64::INFINITY),
             ("ScrollingFrame", "ScrollBarThickness") => Limits::Range(0.0, f64::INFINITY),
             ("GuiObject", "BorderSizePixel") => Limits::Range(0.0, 100.0),
-            ("UITextSizeConstraint", "MaxTextSize" | "MinTextSize") => Limits::Range(1.0, 100.0),
+            // (documented: MaxTextSize "defaults to 1000 pixels", MinTextSize "defaults to 1 pixel"; no largest value is given)
+            ("UITextSizeConstraint", "MaxTextSize" | "MinTextSize") => Limits::Range(1.0, f64::INFINITY),
             // (documented, not measured: "must be non-negative", "clamped to a minimum of 0.01")
             ("UIGridLayout", "FillDirectionMaxCells") => Limits::Range(0.0, f64::INFINITY),
             ("UIPageLayout", "TweenTime") => Limits::Range(0.01, f64::INFINITY),
@@ -748,6 +751,23 @@ const EVENT_SUPPLEMENT: &[(&str, &[&str])] = &[
 // the rest of rbx-dom's Lighting is what they read: docs/engine.md "Lighting a place does not save"). And a new ParticleEmitter's
 // Detail & Warp members ([`PROPERTY_SUPPLEMENT`]), as Studio 0.749.0.7491426 with the beta on reads them (tools/dump-reflection.luau).
 // A default of a [`PROPERTY_SUPPLEMENT`] row that the dump or rbx-dom lists already is theirs (apply_supplements skips it).
+/// A default Roblox's documentation gives ([`DOCUMENTED_DEFAULTS`])
+#[derive(Clone, Copy)]
+enum DocumentedDefault {
+    Int(i32),
+    Item(&'static str, &'static str),
+}
+
+/// Defaults Roblox's documentation states (create.roblox.com/docs, creator-docs 922ac3d7) where the dump records another; they
+/// replace the dump's.
+const DOCUMENTED_DEFAULTS: &[(&str, &str, DocumentedDefault)] = &[
+    // UITextSizeConstraint.MaxTextSize: "It defaults to 1000 pixels"
+    ("UITextSizeConstraint", "MaxTextSize", DocumentedDefault::Int(1000)),
+    // GuiObject.InputSink: "It defaults to InputSink.None, except on GuiButton objects (ImageButton and TextButton)"; a TextBox
+    // is no GuiButton
+    ("TextBox", "InputSink", DocumentedDefault::Item("InputSink", "None")),
+];
+
 fn default_supplement() -> [(&'static str, &'static str, Variant); 30] {
     use rbx_dom_weak::types::{Content, NumberRange, NumberSequence, NumberSequenceKeypoint};
     let first = || Variant::Enum(rbx_dom_weak::types::Enum::from_u32(0));
@@ -1441,6 +1461,21 @@ impl Reflection {
                 let name = self.intern(name);
                 self.classes[id as usize].raw_defaults.get_or_insert_with(FxHashMap::default).insert(name, RawDefault::Dom(value));
             }
+        }
+        // (Roblox's documentation beats the dump here: [`DOCUMENTED_DEFAULTS`])
+        for &(class, name, value) in DOCUMENTED_DEFAULTS {
+            let Some(&id) = self.class_ids.get(class) else {
+                continue;
+            };
+            let raw = match value {
+                DocumentedDefault::Int(number) => RawDefault::Dom(Variant::Int32(number)),
+                DocumentedDefault::Item(enum_name, item_name) => match self.enum_item(enum_name, item_name) {
+                    Some(item) => RawDefault::EnumItem(item),
+                    None => continue,
+                },
+            };
+            let name = self.intern(name);
+            self.classes[id as usize].raw_defaults.get_or_insert_with(FxHashMap::default).insert(name, raw);
         }
 
         for &(class, name, instance_type) in INSTANCE_TYPE_SUPPLEMENT {

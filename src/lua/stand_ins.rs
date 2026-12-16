@@ -86,8 +86,6 @@ const SWITCHED_OFF: &[(&str, &str)] = &[
     ("ControlState", "HasField"),
     ("FeatureMatchingService", "CreateTable"),
     ("FeatureMatchingTable", "GetSchema"),
-    ("GuiService", "DismissNotification"),
-    ("GuiService", "SendNotification"),
     ("HttpRbxApiService", "RequestLimitedAsync"),
     ("LayerCollector", "GetLayoutNodeTree"),
     ("MLService", "CreateSessionAsync"),

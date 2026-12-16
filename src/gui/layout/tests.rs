@@ -1745,3 +1745,60 @@ fn the_switches_of_robloxs_menus_are_kept() {
         end"#,
     );
 }
+
+/// ItemLineAlignment.Automatic: "If HorizontalFlex or VerticalFlex is enabled for the UIListLayout cross-direction, Stretch will
+/// be used for that direction": each cross flex but None stretches an item to its line
+#[test]
+fn automatic_line_alignment_stretches_with_any_cross_flex() {
+    documented(
+        r#"
+        for _, Flex in { Enum.UIFlexAlignment.SpaceBetween, Enum.UIFlexAlignment.SpaceAround, Enum.UIFlexAlignment.SpaceEvenly, Enum.UIFlexAlignment.Fill } do
+            local Box = Instance.new("Frame")
+            Box.Size = UDim2.fromOffset(300, 200)
+            Box.Parent = Target
+            local Layout = Instance.new("UIListLayout")
+            Layout.FillDirection = Enum.FillDirection.Horizontal
+            Layout.SortOrder = Enum.SortOrder.LayoutOrder
+            Layout.VerticalFlex = Flex
+            Layout.Parent = Box
+            local Short = Instance.new("Frame")
+            Short.Size = UDim2.fromOffset(50, 20)
+            Short.LayoutOrder = 1
+            Short.Parent = Box
+            local Tall = Instance.new("Frame")
+            Tall.Size = UDim2.fromOffset(50, 40)
+            Tall.LayoutOrder = 2
+            Tall.Parent = Box
+            if Flex == Enum.UIFlexAlignment.Fill then
+                assert(Short.AbsoluteSize.Y == 200, `{Flex}: {Short.AbsoluteSize}`)
+            else
+                assert(Short.AbsoluteSize.Y == 40, `{Flex}: {Short.AbsoluteSize}`)
+            end
+            Layout.VerticalFlex = Enum.UIFlexAlignment.None
+            assert(Short.AbsoluteSize.Y == 20, `None after {Flex}: {Short.AbsoluteSize}`)
+            Box:Destroy()
+        end"#,
+    );
+}
+
+/// GuiService:SendNotification "returns a unique identifier string for the notification"; DismissNotification: "If the
+/// notification was created with an OnDismiss callback, that callback is invoked. Returns true when a matching notification is
+/// found and dismissed, or false when no active notification has the given notificationId"
+#[test]
+fn notifications_are_dismissed_by_their_identifier() {
+    documented(
+        r#"
+        local GuiService = game:GetService("GuiService")
+        assert(GuiService:DismissNotification("none") == false)
+        local Dismissed = 0
+        local Id = GuiService:SendNotification({ Title = "a", Text = "b", OnDismiss = function() Dismissed += 1 end })
+        assert(type(Id) == "string" and Id ~= "", tostring(Id))
+        local Other = GuiService:SendNotification({ Title = "c", Text = "d" })
+        assert(type(Other) == "string" and Other ~= "" and Other ~= Id, tostring(Other))
+        assert(GuiService:DismissNotification(Id) == true)
+        assert(Dismissed == 1, Dismissed)
+        assert(GuiService:DismissNotification(Id) == false)
+        assert(Dismissed == 1, Dismissed)
+        assert(GuiService:DismissNotification(Other) == true)"#,
+    );
+}

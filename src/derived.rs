@@ -513,16 +513,27 @@ pub fn install(engine: &Rc<Engine>) {
     });
     derive(&mut views, "GuiObject", "Transparency", "BackgroundTransparency", ViewEvents::None, identity, write);
 
-    // Measured: IgnoreGuiInset is true unless ScreenInsets is CoreUISafeInsets; setting it true
-    // selects DeviceSafeInsets (events: IgnoreGuiInset, ScreenInsets).
+    // IgnoreGuiInset is true unless ScreenInsets is CoreUISafeInsets (events: IgnoreGuiInset, ScreenInsets). Documented
+    // (ScreenGui.IgnoreGuiInset): false sets ScreenInsets to CoreUISafeInsets; "If this property is changed to true and
+    // ScreenInsets is currently set to CoreUISafeInsets, ScreenInsets will be set to DeviceSafeInsets", so true leaves any
+    // other inset as it is.
     let core_insets = reflection.enum_item("ScreenInsets", "CoreUISafeInsets");
     let device_insets = reflection.enum_item("ScreenInsets", "DeviceSafeInsets");
     let read: ReadFn = Rc::new(move |insets| Value::Bool(insets.and_then(Value::as_enum) != core_insets));
     let screen_insets = name_of("ScreenInsets");
     let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
+        let Some(name) = screen_insets else {
+            return;
+        };
         let on = !matches!(value, Value::Nil | Value::Bool(false));
-        let item = if on { device_insets } else { core_insets };
-        if let (Some(name), Some(item)) = (screen_insets, item) {
+        let item = if !on {
+            core_insets
+        } else if state.dom.raw_get(id, name).and_then(Value::as_enum) == core_insets {
+            device_insets
+        } else {
+            None
+        };
+        if let Some(item) = item {
             raw_set(state, reflection, hooks, id, name, Value::EnumItem(item));
         }
     });

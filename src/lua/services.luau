@@ -3589,4 +3589,37 @@ do
 	end)
 end
 
+-- GuiService:SendNotification and DismissNotification (Roblox's documentation, creator-docs 922ac3d7): SendNotification "returns a
+-- unique identifier string for the notification", which DismissNotification takes: "If the notification was created with an
+-- OnDismiss callback, that callback is invoked. Returns true when a matching notification is found and dismissed, or false when
+-- no active notification has the given notificationId." Roblox's notification is not drawn here (so OnDisplay is never invoked);
+-- one that is not a table "could not be queued" and gets the empty string.
+do
+	local Notifications = {}
+	local Sent = 0
+	Method("GuiService", "SendNotification", function(_, Info)
+		if type(Info) ~= "table" then
+			return ""
+		end
+		Missing("GuiService", "SendNotification (Roblox's notification is not drawn)")
+		Sent += 1
+		local Id = `notification-{Sent}`
+		Notifications[Id] = Info
+		return Id
+	end)
+	Method("GuiService", "DismissNotification", function(_, Id)
+		Id = StringParam.Read(Id, 1)
+		local Info = Notifications[Id]
+		if Info == nil then
+			return false
+		end
+		Notifications[Id] = nil
+		local OnDismiss = rawget(Info, "OnDismiss")
+		if type(OnDismiss) == "function" then
+			task.spawn(OnDismiss)
+		end
+		return true
+	end)
+end
+
 return true
