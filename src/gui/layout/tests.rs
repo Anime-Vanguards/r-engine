@@ -1802,3 +1802,120 @@ fn notifications_are_dismissed_by_their_identifier() {
         assert(GuiService:DismissNotification(Other) == true)"#,
     );
 }
+
+/// TextFits on text that neither wraps nor scales counts the width alone: a 40 px line in a box 30 high fits, a line wider
+/// than its box does not, and wrapped text still needs the height (Studio 0.751, recordings
+/// ui-text/size-sweep/2026-12-16-115244-62e0e2 and ui-text/fonts-sizes/2026-12-16-115242-084721: SourceSansMg.S40 is 40 x 40 in
+/// a 180 x 30 label and fits)
+#[test]
+fn text_fits_counts_the_height_only_for_wrapped_text() {
+    documented(
+        r#"
+        local function Label(Text, Wrapped)
+            local L = Instance.new("TextLabel")
+            L.Font = Enum.Font.SourceSans
+            L.TextSize = 40
+            L.Text = Text
+            L.TextWrapped = Wrapped
+            L.Size = UDim2.fromOffset(180, 30)
+            L.Parent = Target
+            return L
+        end
+        local Short = Label("Mg", false)
+        assert(Short.TextBounds.Y > 30 and Short.TextFits == true, `short {Short.TextBounds} {Short.TextFits}`)
+        local Long = Label(string.rep("Mg", 12), false)
+        assert(Long.TextBounds.X > 180 and Long.TextFits == false, `long {Long.TextBounds} {Long.TextFits}`)
+        local Wrapped = Label("Mg", true)
+        assert(Wrapped.TextFits == false, `wrapped {Wrapped.TextBounds} {Wrapped.TextFits}`)"#,
+    );
+}
+
+/// A flex list's space between items is a float32 value: SpaceBetween over a 330 px line holding 40, 55 and 70 px items 5 px
+/// apart places them f32(125 / 3) apart (Studio 0.751, recording ui-layout/flex/2026-12-16-115239-42c11f: Wrap330's C7 at
+/// 441.666687 and C8 at 538.333374)
+#[test]
+fn flex_space_between_steps_in_float32() {
+    documented(
+        r#"
+        local Holder = Instance.new("Frame")
+        Holder.Position = UDim2.fromOffset(360 - Target.AbsolutePosition.X, 300 - Target.AbsolutePosition.Y)
+        Holder.Size = UDim2.fromOffset(330, 300)
+        Holder.Parent = Target
+        local List = Instance.new("UIListLayout")
+        List.FillDirection = Enum.FillDirection.Horizontal
+        List.SortOrder = Enum.SortOrder.LayoutOrder
+        List.Wraps = true
+        List.Padding = UDim.new(0, 5)
+        List.HorizontalFlex = Enum.UIFlexAlignment.SpaceBetween
+        List.Parent = Holder
+        local Items = {}
+        for K = 1, 9 do
+            local F = Instance.new("Frame")
+            F.LayoutOrder = K
+            F.Size = UDim2.fromOffset(40 + (K % 3) * 15, 30)
+            F.Parent = Holder
+            Items[K] = F
+        end
+        local function At(K) return string.format("%.9g", Items[K].AbsolutePosition.X) end
+        assert(At(6) == "360" and At(7) == "441.666687" and At(8) == "538.333374" and At(9) == "650", `{At(6)} {At(7)} {At(8)} {At(9)}`)"#,
+    );
+}
+
+/// UIAspectRatioConstraint FitWithinMaxSize shrinks the dominant axis by a float32 factor: an 88 x 60.0000038 box (Size 0.8,
+/// 0.6 of 110 x 100) at ratio 0.5 and 1 is 30.0000038 and 60.0000076 wide; dominant Height at ratio 0.5 keeps 60.0000038 x 0.5
+/// (Studio 0.751, recording ui-layout/padding-constraints/2026-12-16-115241-8e2f28: ArHolder1, 2 and 4)
+#[test]
+fn aspect_ratio_fits_through_a_float32_factor() {
+    documented(
+        r#"
+        local function Box(Ratio, Axis)
+            local Holder = Instance.new("Frame")
+            Holder.Size = UDim2.fromOffset(110, 100)
+            Holder.Parent = Target
+            local Child = Instance.new("Frame")
+            Child.Position = UDim2.fromOffset(5, 5)
+            Child.Size = UDim2.new(0.8, 0, 0.6, 0)
+            Child.Parent = Holder
+            local Constraint = Instance.new("UIAspectRatioConstraint")
+            Constraint.AspectRatio = Ratio
+            Constraint.AspectType = Enum.AspectType.FitWithinMaxSize
+            Constraint.DominantAxis = Axis
+            Constraint.Parent = Child
+            local Size = Child.AbsoluteSize
+            return string.format("%.9g,%.9g", Size.X, Size.Y)
+        end
+        local Half, One, Tall = Box(0.5, Enum.DominantAxis.Width), Box(1, Enum.DominantAxis.Width), Box(0.5, Enum.DominantAxis.Height)
+        assert(Half == "30.0000038,60.0000038" and One == "60.0000076,60.0000038" and Tall == "30.0000019,60.0000038", `{Half} {One} {Tall}`)"#,
+    );
+}
+
+/// An automatic canvas whose horizontal bar is inset Always grows by the bar's thickness on Y even with Y scrolling only
+/// (Studio 0.751, recording ui-layout/scrolling/2026-12-16-115241-739040: Scroll4, 12 rows of 40 px 6 apart and a 20 px bar,
+/// canvas 566 for content 546, scrolled to its end at 246)
+#[test]
+fn an_always_inset_bar_adds_its_thickness_to_an_automatic_canvas() {
+    documented(
+        r#"
+        local Scroll = Instance.new("ScrollingFrame")
+        Scroll.Size = UDim2.fromOffset(300, 320)
+        Scroll.CanvasSize = UDim2.fromOffset(0, 100)
+        Scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+        Scroll.ScrollBarThickness = 20
+        Scroll.VerticalScrollBarInset = Enum.ScrollBarInset.Always
+        Scroll.HorizontalScrollBarInset = Enum.ScrollBarInset.Always
+        Scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+        Scroll.Parent = Target
+        local List = Instance.new("UIListLayout")
+        List.Padding = UDim.new(0, 6)
+        List.Parent = Scroll
+        for K = 1, 12 do
+            local F = Instance.new("Frame")
+            F.Size = UDim2.new(1, 0, 0, 40)
+            F.Parent = Scroll
+        end
+        Scroll.CanvasPosition = Vector2.new(0, 10000)
+        task.wait()
+        assert(List.AbsoluteContentSize.Y == 546, `content {List.AbsoluteContentSize}`)
+        assert(Scroll.AbsoluteCanvasSize.Y == 566 and Scroll.CanvasPosition.Y == 246, `canvas {Scroll.AbsoluteCanvasSize} at {Scroll.CanvasPosition}`)"#,
+    );
+}

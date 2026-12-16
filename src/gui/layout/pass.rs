@@ -1017,18 +1017,21 @@ impl<'a> Pass<'a> {
             }
             return (width, height);
         }
+        // (FitWithinMaxSize shrinks the dominant axis by the float32 factor that brings the other axis into the box: Studio
+        // 0.751, recording ui-layout/padding-constraints/2026-12-16-115241-8e2f28, an 88 x 60.0000038 box at ratio 0.5 is
+        // f32(88 x f32(60.0000038 / 176)) = 30.0000038 wide, not 60.0000038 x 0.5)
         if dominant == E::HEIGHT {
-            let from_height = height * ratio;
+            let from_height = f32r(height * ratio);
             if from_height <= width {
                 return (from_height, height);
             }
-            return (width, width / ratio);
+            return (width, f32r(height * f32r(width / from_height)));
         }
-        let from_width = width / ratio;
+        let from_width = f32r(width / ratio);
         if from_width <= height {
             return (width, from_width);
         }
-        (height * ratio, height)
+        (f32r(width * f32r(height / from_width)), height)
     }
 
     /// Base size from Size / SizeConstraint against the parent's content size (all unscaled).
@@ -2277,6 +2280,9 @@ impl<'a> Pass<'a> {
         for line in lines.iter() {
             let count = (line.end - line.start) as f64;
             let (start, between) = space_distribution(main_flex, main_size, line.sum, count, gap);
+            // (the space between items in float32 too: Studio 0.751, recording ui-layout/flex/2026-12-16-115239-42c11f,
+            // Wrap330's second line at f32(125 / 3) steps, 441.666687 and 538.333374)
+            let between = f32r(between);
             let mut start = start.map_or_else(|| aligned_start_f32(main_alignment, main_size, line.used), f32r);
             if main_zero {
                 start = 0.0;
@@ -3322,11 +3328,15 @@ impl<'a> Pass<'a> {
             let box_h = record.content.h / record.scale;
             let slack_w = lmax(1e-6, box_w * 4.0 * f64::from(f32::EPSILON));
             let slack_h = lmax(1e-6, box_h * 4.0 * f64::from(f32::EPSILON));
-            // (the text as laid out, not TextBounds rounded up to whole logical px: measure.rs text_bounds)
+            // (the text as laid out, not TextBounds rounded up to whole logical px: measure.rs text_bounds; text that neither
+            // wraps nor scales fits on its width alone: Studio 0.751, recordings ui-text/size-sweep/2026-12-16-115244-62e0e2
+            // and ui-text/fonts-sizes/2026-12-16-115242-084721, a 40 px line in a box 30 high fits and a line wider than its box
+            // does not)
+            let height_counts = self.is_true(id, n.TextWrapped) || self.is_true(id, n.TextScaled);
             let fits = !self.loose
                 && info.layout_fits
                 && info.fit_x <= box_w + slack_w
-                && info.fit_y <= box_h + slack_h;
+                && (!height_counts || info.fit_y <= box_h + slack_h);
             self.set_bool(id, n_fits, fits);
             record.text = Some(info);
         }
