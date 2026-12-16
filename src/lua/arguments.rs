@@ -139,7 +139,13 @@ pub(crate) const CHECKED_EMULATED: &[(&str, &str)] = &[
     ("SoundService", "PlayLocalSound"),
     // (tools/parity/probes/terrain_material_colors.luau)
     ("Terrain", "GetMaterialColor"),
+    // (the slot methods and ReplaceMaterial: checked as they were before world/terrain.rs emulated them)
+    ("Terrain", "GetMaterialSlot"),
+    ("Terrain", "ReplaceMaterial"),
+    ("Terrain", "ResetMaterialSlot"),
+    // (tools/parity/probes/terrain_material_colors.luau)
     ("Terrain", "SetMaterialColor"),
+    ("Terrain", "SetMaterialSlot"),
     ("TestService", "Check"), ("TestService", "Error"), ("TestService", "Message"), ("TestService", "Warn"),
     ("TextService", "GetTextSize"),
     ("TweenService", "GetValue"), ("TweenService", "SmoothDamp"),
