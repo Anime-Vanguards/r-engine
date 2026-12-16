@@ -107,6 +107,16 @@ pub struct Voxels {
     version: u64,
     /// The material slots SetMaterialSlot set and ResetMaterialSlot cleared, by slot index (None: cleared)
     slots: Vec<(u8, Option<Slot>)>,
+    /// The cells each TerrainRegion CopyRegion made holds, by the region's instance
+    regions: FxHashMap<crate::InstanceId, Copied>,
+}
+
+/// A TerrainRegion's cells: "a snapshot of Terrain retrieved from the CopyRegion method"
+struct Copied {
+    /// Its SizeInCells
+    size: IVec3,
+    /// Its cells, x-major ([`index`])
+    cells: Vec<Cell>,
 }
 
 /// The material slots a voxel's material index names: "Slot 0 is Air and slot 1 is Water ... Slots 2 to 22 hold the default
@@ -876,6 +886,75 @@ fn write_voxel_channels(lua: &Lua, engine: &Engine, materials: &Materials, args:
     Ok(none())
 }
 
+/// Terrain:CopyRegion(region): "Stores a chunk of terrain into a TerrainRegion object so it can be loaded back later", the
+/// region "in cell coordinates". Its max corner's cells are copied too (own: the docs don't say whether the max is included); a
+/// region past [`MOST_READ`] cells raises "Region is too large" (ReadVoxels' limit and message, ours here)
+fn copy_region(lua: &Lua, engine: &Engine, args: &Args) -> Result<LuaMultiValue, Flow> {
+    let region = match args.get(1) {
+        LuaValue::UserData(ud) => ud.borrow::<lune_roblox::datatypes::types::Region3int16>().ok().map(|region| rbx_dom_weak::types::Region3int16::from(*region)),
+        _ => None,
+    };
+    let Some(region) = region else { return raise("Argument 1 missing or nil") };
+    let lo = IVec3::new(i32::from(region.min.x), i32::from(region.min.y), i32::from(region.min.z));
+    let hi = IVec3::new(i32::from(region.max.x), i32::from(region.max.y), i32::from(region.max.z));
+    let size = (hi - lo + IVec3::ONE).max(IVec3::ZERO);
+    if cell_total(size) > MOST_READ {
+        return raise("Region is too large");
+    }
+    let Some(class) = engine.reflection.class_id("TerrainRegion") else { return Ok(values([LuaValue::Nil])) };
+    let mut cells = vec![Cell::EMPTY; cell_total(size) as usize];
+    {
+        let voxels = &engine.state.borrow().terrain;
+        for x in 0..size.x {
+            for y in 0..size.y {
+                for z in 0..size.z {
+                    let at = IVec3::new(x, y, z);
+                    cells[index(at, size)] = voxels.get(lo + at);
+                }
+            }
+        }
+    }
+    let id = {
+        let mut state = engine.state.borrow_mut();
+        let id = crate::instance::create_named(&mut state, &engine.reflection, class, "TerrainRegion");
+        if let Some(name) = engine.reflection.name_id("SizeInCells") {
+            let vector = rbx_dom_weak::types::Vector3::new(size.x as f32, size.y as f32, size.z as f32);
+            crate::instance::raw_set_silent(&mut state, &engine.reflection, id, name, Value::Vector3(vector));
+        }
+        state.terrain.regions.insert(id, Copied { size, cells });
+        id
+    };
+    Ok(values([crate::lua::instance_value(lua, engine, id)?]))
+}
+
+/// Terrain:PasteRegion(region, corner, pasteEmptyCells): "Applies a chunk of terrain", its lower corner at the cell `corner`,
+/// empty cells written only with pasteEmptyCells ("Whether to overwrite existing terrain with empty (air) cells from the
+/// region"). A TerrainRegion CopyRegion did not make pastes nothing.
+fn paste_region(engine: &Engine, args: &Args) -> Result<LuaMultiValue, Flow> {
+    let Some(region) = crate::lua::instance_id(args.get(1)) else { return raise("Argument 1 missing or nil") };
+    let corner = match args.get(2) {
+        LuaValue::UserData(ud) => ud.borrow::<lune_roblox::datatypes::types::Vector3int16>().ok().map(|corner| corner.0),
+        _ => None,
+    };
+    let Some(corner) = corner else { return raise("Argument 2 missing or nil") };
+    let paste_empty = args.get(3).as_boolean().unwrap_or(false);
+    let mut state = engine.state.borrow_mut();
+    let voxels = &mut state.terrain;
+    let Some(Copied { size, cells }) = voxels.regions.get(&region).map(|copied| Copied { size: copied.size, cells: copied.cells.clone() }) else { return Ok(none()) };
+    for x in 0..size.x {
+        for y in 0..size.y {
+            for z in 0..size.z {
+                let at = IVec3::new(x, y, z);
+                let cell = cells[index(at, size)];
+                if cell.occupancy != 0 || paste_empty {
+                    voxels.set(corner + at, if cell.occupancy == 0 { Cell::EMPTY } else { cell });
+                }
+            }
+        }
+    }
+    Ok(none())
+}
+
 /// SetMaterialSlot's and ResetMaterialSlot's slot index: "throws an error if `slotIndex` is `0` or `1` ... or is outside the
 /// valid range of `2` to `63`" (the message is not documented: ours)
 fn writable_slot(lua: &Lua, engine: &Engine, args: &Args) -> Result<u8, Flow> {
@@ -965,6 +1044,8 @@ pub fn install(engine: &Rc<Engine>) {
                 ]))
             })
         }),
+        ("CopyRegion", Rc::new(|lua, engine, _, args| copy_region(lua, engine, args))),
+        ("PasteRegion", Rc::new(|_, engine, _, args| paste_region(engine, args))),
         ("ReadVoxelChannels", {
             let materials = materials.clone();
             Rc::new(move |lua, engine, _, args| read_voxel_channels(lua, engine, &materials, args))
@@ -1405,6 +1486,36 @@ mod tests {
             assert(Read.SolidMaterial[1][1][1] == Enum.Material.Sand and Read.LiquidOccupancy[2][1][1] == 1)
             assert(Read.SolidOccupancy == nil)
             assert(not pcall(Terrain.ReadVoxelChannels, Terrain, Region, 4, { "Color" }))
+            "#,
+        );
+    }
+
+    /// Terrain:CopyRegion "Stores a chunk of terrain into a TerrainRegion object so it can be loaded back later"; TerrainRegion
+    /// SizeInCells "the number of terrain cells along each axis of the stored region"; PasteRegion places "the
+    /// lower-left-forward corner of the region" at `corner`, and pasteEmptyCells is "Whether to overwrite existing terrain with
+    /// empty (air) cells from the region".
+    #[test]
+    fn copy_region_and_paste_region_move_cells() {
+        let (lua, engine) = super::super::tests::start();
+        super::super::tests::run(
+            &lua,
+            &engine,
+            r#"
+            local Terrain = workspace.Terrain
+            Terrain:FillBlock(CFrame.new(2, 2, 2), Vector3.new(4, 4, 4), Enum.Material.Rock)
+            local Copied = Terrain:CopyRegion(Region3int16.new(Vector3int16.new(0, 0, 0), Vector3int16.new(1, 0, 0)))
+            assert(Copied:IsA("TerrainRegion") and Copied.SizeInCells == Vector3.new(2, 1, 1), tostring(Copied.SizeInCells))
+            local function At(X, Y, Z)
+                local Materials = Terrain:ReadVoxels(Region3.new(Vector3.new(X, Y, Z) * 4, Vector3.new(X + 1, Y + 1, Z + 1) * 4), 4)
+                return Materials[1][1][1]
+            end
+            -- cell (11, 0, 0) holds Sand: pasting the copy's empty second cell over it keeps it unless pasteEmptyCells
+            Terrain:FillBlock(CFrame.new(46, 2, 2), Vector3.new(4, 4, 4), Enum.Material.Sand)
+            Terrain:PasteRegion(Copied, Vector3int16.new(10, 0, 0), false)
+            assert(At(10, 0, 0) == Enum.Material.Rock and At(11, 0, 0) == Enum.Material.Sand, tostring(At(11, 0, 0)))
+            Terrain:PasteRegion(Copied, Vector3int16.new(10, 0, 0), true)
+            assert(At(11, 0, 0) == Enum.Material.Air)
+            assert(Terrain:CountCells() == 2)
             "#,
         );
     }

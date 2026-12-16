@@ -137,10 +137,12 @@ pub(crate) const CHECKED_EMULATED: &[(&str, &str)] = &[
     ("RunService", "BindToAnimation"), ("RunService", "BindToAnimationParallel"), ("RunService", "BindToRenderStep"), ("RunService", "BindToSimulation"),
     ("RunService", "BindToSimulationParallel"),
     ("SoundService", "PlayLocalSound"),
+    // (CopyRegion, PasteRegion, the slot methods and ReplaceMaterial: checked as they were before world/terrain.rs emulated them)
+    ("Terrain", "CopyRegion"),
     // (tools/parity/probes/terrain_material_colors.luau)
     ("Terrain", "GetMaterialColor"),
-    // (the slot methods and ReplaceMaterial: checked as they were before world/terrain.rs emulated them)
     ("Terrain", "GetMaterialSlot"),
+    ("Terrain", "PasteRegion"),
     ("Terrain", "ReplaceMaterial"),
     ("Terrain", "ResetMaterialSlot"),
     // (tools/parity/probes/terrain_material_colors.luau)
