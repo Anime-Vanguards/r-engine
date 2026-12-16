@@ -2098,6 +2098,16 @@ fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, opt
         if let Some(n) = name(reflection, "IsTenFootInterface") {
             behaviors.add_method(gui, n, constant(move |_| Ok(LuaValue::Boolean(ten_foot))));
         }
+        // (a ScrollingFrame nobody scrolls never coasts: documented. Here, before a host's layer, whose input replaces both; Luau
+        // behaviours come after it)
+        if let Some(frame) = class(reflection, "ScrollingFrame") {
+            if let Some(n) = name(reflection, "GetScrollVelocity") {
+                behaviors.add_method(frame, n, method(|lua, _, _, _| Ok(values([vector2(lua, 0.0, 0.0)?]))));
+            }
+            if let Some(n) = name(reflection, "ResetScrollVelocity") {
+                behaviors.add_method(frame, n, method(|_, _, _, _| Ok(none())));
+            }
+        }
         // Switches of Roblox's own menus, which draw nothing here: each Get reads what its Set was last given (documented, not
         // measured: the inspect menu and the gameplay-paused notification start enabled, the emotes menu starts closed)
         for (get, set, start) in [

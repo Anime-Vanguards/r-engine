@@ -3463,13 +3463,6 @@ Method("Humanoid", "AddAccessory", function(Self, Accessory)
 	end
 end)
 
--- ScrollingFrame:GetScrollVelocity is (0, 0) while the frame is not coasting, and ResetScrollVelocity sets it to that (Roblox's
--- documentation). No player scrolls here, so nothing coasts; a host's input layer (r-interface's) replaces both.
-Method("ScrollingFrame", "GetScrollVelocity", function()
-	return Vector2.zero
-end)
-Method("ScrollingFrame", "ResetScrollVelocity", function() end)
-
 -- UIDragDetector:GetReferencePosition and GetReferenceRotation, as Roblox documents them: the Position and Rotation of ReferenceUIInstance where
 -- it is set, else of the GuiObject that holds the dragged object, else of the dragged object itself (the detector's parent). Of a
 -- detector that drags nothing the documentation says nothing: it reports itself and answers zero, as before.
