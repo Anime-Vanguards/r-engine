@@ -1316,8 +1316,8 @@ dependencies = [
 
 [[package]]
 name = "r-object-archive"
-version = "0.24.0"
-source = "git+https://github.com/Anime-Vanguards/r-object?rev=8685a50464bab12cfbde320339b501f40e92a382#8685a50464bab12cfbde320339b501f40e92a382"
+version = "0.28.0"
+source = "git+https://github.com/Anime-Vanguards/r-object?rev=4dc1e5db310ebf27897d36f37b0f3f4260b9cc71#4dc1e5db310ebf27897d36f37b0f3f4260b9cc71"
 dependencies = [
  "blake3",
  "crc32fast",
@@ -1330,8 +1330,8 @@ dependencies = [
 
 [[package]]
 name = "r-object-mesh"
-version = "0.24.0"
-source = "git+https://github.com/Anime-Vanguards/r-object?rev=8685a50464bab12cfbde320339b501f40e92a382#8685a50464bab12cfbde320339b501f40e92a382"
+version = "0.28.0"
+source = "git+https://github.com/Anime-Vanguards/r-object?rev=4dc1e5db310ebf27897d36f37b0f3f4260b9cc71#4dc1e5db310ebf27897d36f37b0f3f4260b9cc71"
 dependencies = [
  "draco-core",
  "lz4_flex",
