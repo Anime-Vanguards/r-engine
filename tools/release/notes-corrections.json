@@ -1,3 +1,5 @@
 {
-	"e6be7da1699b181ff738784e466e97abdbe5d42d": "Under --native, debug.loadmodule clones each module's cached template and compiles no native code for data modules, JSON module values and script environments are built on faster paths in every mode, and r-engine run --batch runs many jobs in one process"
+	"e6be7da1699b181ff738784e466e97abdbe5d42d": "Under --native, debug.loadmodule clones each module's cached template and compiles no native code for data modules, JSON module values and script environments are built on faster paths in every mode, and r-engine run --batch runs many jobs in one process",
+	"80fd646ea96830f9712868b919d270c62c087352": "A SoundGroup's volume no longer depends on where the group sits in the game, and the sound log's documentation is shorter.",
+	"0b53d38bcf27a4a054448eaa5a6dcb2c16c443e2": "The Luau VM runs with upstream Luau's default settings, so `while local` no longer parses."
 }
