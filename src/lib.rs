@@ -996,6 +996,8 @@ pub struct State {
     pub humanoids: world::humanoid::Humanoids,
     /// Sounds' loads and playback (world/sound.rs)
     pub sounds: world::sound::Sounds,
+    /// WireframeHandleAdornments' lines and texts (world/wireframe.rs)
+    pub wireframes: world::wireframe::Wireframes,
     /// A client's own character's mood track (world/character_mood.rs; none until its Character changes)
     pub(crate) mood: Option<Box<world::character_mood::Mood>>,
     /// The Terrain's voxels (world::terrain)
@@ -1476,6 +1478,7 @@ impl Engine {
                 cameras: Default::default(),
                 humanoids: Default::default(),
                 sounds: Default::default(),
+                wireframes: Default::default(),
                 mood: None,
                 terrain: Default::default(),
                 spatial: Default::default(),

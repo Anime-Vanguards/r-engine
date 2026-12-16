@@ -15319,6 +15319,44 @@ fn new_properties_of_0_747_ignore_and_clamp_as_studio_does() {
 /// = 0" ("Default is `0`") and "combineType ... Default is `Enum.ImageCombineType.Overwrite`", DrawImage "Default is
 /// `Enum.ImageCombineType.AlphaBlend`".
 /// Source: docs https://create.roblox.com/docs/reference/engine/classes/EditableImage
+/// WireframeHandleAdornment.AddLines: "Each pair of Vector3 points in the array acts as a starting point and ending point for a
+/// line" and "lines are rendered independently"; AddPath: "multiple line segments ... in a sequence from point to point", closed
+/// with `loop`; AddText "adds a text label ... You can adjust the size of the text through the size parameter" (12 by default); Clear
+/// "instantly clears all lines and text".
+/// Source: docs https://create.roblox.com/docs/reference/engine/classes/WireframeHandleAdornment
+#[test]
+fn wireframe_adornments_keep_what_their_methods_draw() {
+    let (lua, engine) = start();
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Wire = Instance.new("WireframeHandleAdornment")
+        Wire.Name = "Wire"
+        Wire.Parent = workspace
+        Wire:AddLines({ Vector3.zero, Vector3.xAxis, Vector3.yAxis, Vector3.zAxis, Vector3.one })
+        Wire:AddPath({ Vector3.zero, Vector3.xAxis, Vector3.yAxis }, false)
+        Wire:AddPath({ Vector3.zero, Vector3.xAxis, Vector3.yAxis }, true)
+        Wire:AddText(Vector3.one, "hi")
+        Wire.Color3 = Color3.new(0, 0, 1)
+        Wire:AddText(Vector3.zero, "big", 30)
+        "#,
+    );
+    let state = engine.state.borrow();
+    let wire = state.dom.find_child(engine.world().workspace, b"Wire").expect("the adornment");
+    let held = state.wireframes.of(wire).expect("lines");
+    let ends: Vec<([f32; 3], [f32; 3])> = held.lines.iter().map(|line| (line.from, line.to)).collect();
+    let (o, x, y, z) = ([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]);
+    assert_eq!(ends, vec![(o, x), (y, z), (o, x), (x, y), (o, x), (x, y), (y, o)]);
+    let texts: Vec<(&str, i32, [f32; 3])> = held.texts.iter().map(|text| (text.text.as_str(), text.size, text.color)).collect();
+    assert_eq!(texts[0].0, "hi");
+    assert_eq!(texts[0].1, 12);
+    assert_eq!((texts[1].0, texts[1].1, texts[1].2), ("big", 30, [0.0, 0.0, 1.0]));
+    drop(state);
+    run(&lua, &engine, "workspace.Wire:Clear()");
+    assert!(engine.state.borrow().wireframes.of(wire).is_none(), "Clear leaves nothing");
+}
+
 #[test]
 fn editable_image_draws_take_their_documented_defaults() {
     assert_script(

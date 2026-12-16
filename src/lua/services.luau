@@ -2534,30 +2534,30 @@ Method("DataStoreOptions", "SetExperimentalFeatures", function(_, ...)
 	CastAll({ { "Dictionary" } }, ...)
 end)
 
--- WireframeHandleAdornment's lines, paths and texts are drawn, not read back: the calls cast their arguments (a list's points
--- Vector3s, else "Variant cast failed") and draw nothing here.
+-- WireframeHandleAdornment's lines, paths and texts are kept in Rust (world/wireframe.rs), each in the Color3, Transparency and
+-- Thickness the adornment has at the call (the docs: those "only affect subsequent draws"); points are Vector3s, else "Variant cast failed".
 local function Points(Value)
 	Cast.Array(Value, 1)
+	local Flat = table.create(#Value * 3)
 	for _, Point in Value do
-		if typeof(Point) ~= "Vector3" then
-			error("Variant cast failed", 0)
-		end
+		if typeof(Point) ~= "Vector3" then error("Variant cast failed", 0) end
+		table.insert(Flat, Point.X); table.insert(Flat, Point.Y); table.insert(Flat, Point.Z)
 	end
+	return Flat
 end
-Method("WireframeHandleAdornment", "AddLine", function(_, ...)
-	CastAll({ { "Vector3" }, { "Vector3" } }, ...)
+local function Draw(Self, Flat, Joined) local C = Self.Color3; R.WireframeAdd(Self, Flat, Joined, C.R, C.G, C.B, Self.Transparency, Self.Thickness) end
+Method("WireframeHandleAdornment", "AddLine", function(Self, ...)
+	local From, To = CastAll({ { "Vector3" }, { "Vector3" } }, ...); Draw(Self, { From.X, From.Y, From.Z, To.X, To.Y, To.Z }, "pairs")
 end)
-Method("WireframeHandleAdornment", "AddLines", function(_, Value)
-	Points(Value)
+Method("WireframeHandleAdornment", "AddLines", function(Self, Value) Draw(Self, Points(Value), "pairs") end)
+Method("WireframeHandleAdornment", "AddPath", function(Self, Value, Loop)
+	CastAll({ { "Array" }, { "bool" } }, Value, Loop); Draw(Self, Points(Value), if Loop then "loop" else "path")
 end)
-Method("WireframeHandleAdornment", "AddPath", function(_, Value, Loop)
-	CastAll({ { "Array" }, { "bool" } }, Value, Loop)
-	Points(Value)
+Method("WireframeHandleAdornment", "AddText", function(Self, ...)
+	local Point, Text, Size = CastAll({ { "Vector3" }, { "string" }, { "float", 12 } }, ...)
+	local C = Self.Color3; R.WireframeText(Self, Point.X, Point.Y, Point.Z, Text, Size, C.R, C.G, C.B, Self.Transparency)
 end)
-Method("WireframeHandleAdornment", "AddText", function(_, ...)
-	CastAll({ { "Vector3" }, { "string" }, { "float", 12 } }, ...)
-end)
-Method("WireframeHandleAdornment", "Clear", function() end)
+Method("WireframeHandleAdornment", "Clear", function(Self) R.WireframeClear(Self) end)
 -- (a Beam's texture offset is drawn too)
 Method("Beam", "SetTextureOffset", function(_, ...)
 	CastAll({ { "float", 0 } }, ...)

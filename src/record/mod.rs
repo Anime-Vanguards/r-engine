@@ -1003,6 +1003,8 @@ struct Inner {
     pseudo: FxHashMap<InstanceId, Vec<(u64, usize, bool)>>,
     /// Instances whose pseudo-instances the style pass changed since the last sample
     pseudo_dirty: FxHashSet<InstanceId>,
+    /// The WireframeHandleAdornments whose lines were written ([`sample_wireframes`])
+    wired: FxHashSet<InstanceId>,
     frame: u32,
     fps: f64,
     /// The moments of frames 1.. when they are not every 1 / fps
@@ -1277,6 +1279,8 @@ impl Recorder {
             let reflection = &engine.reflection;
             state.core_gui_items = reflection.enums[id as usize].items.iter().map(|&item| (item, reflection.enum_item_info(item).name.to_string())).filter(|(_, name)| name != "All").collect();
         }
+        state.property_names.insert(WIRE_LINES, WIRE_LINES_NAME.to_string());
+        state.names_of.insert(WIRE_LINES, WIRE_LINES_NAME.into());
         for property in ["Transparency", "Enabled", "Visible", "CameraCFrame", "CameraFieldOfView"] {
             if let Some(name) = engine.reflection.name_id(property) {
                 state.property_names.insert(name, property.to_string());
@@ -4326,6 +4330,10 @@ fn sample(inner: &mut Inner, engine: &Rc<Engine>) {
     if !inner.pseudo.is_empty() || !inner.pseudo_dirty.is_empty() {
         sample_pseudo(inner, &state, engine, walk);
     }
+    // (the lines WireframeHandleAdornments draw)
+    if !state.wireframes.is_empty() || !inner.wired.is_empty() {
+        sample_wireframes(inner, &state);
+    }
     if inner.client {
         player_references(inner, &state);
         core_gui_switches(inner, &state);
@@ -5576,6 +5584,39 @@ fn camera_view(state: &State, engine: &Engine, camera: Option<InstanceId>, spot_
 #[inline]
 fn drawn(state: &State, id: InstanceId, name: NameId) -> Option<&Value> {
     crate::styles::styled(state, id, name).or_else(|| state.dom.raw_get(id, name))
+}
+
+/// The lines of a WireframeHandleAdornment (world/wireframe.rs), which no property keeps: written as a `set` of this name
+/// ([`WIRE_LINES_NAME`]), the text [`crate::world::wireframe::encoded`] gives, from the frame the adornment appears and at each frame
+/// they change ("" once cleared). r-object draws them (its scene/adornments.rs). No name of the reflection's: the property names
+/// the recorder writes are its own table's (`property_names`).
+const WIRE_LINES: NameId = NameId::MAX;
+const WIRE_LINES_NAME: &str = "WireframeLines";
+
+fn sample_wireframes(inner: &mut Inner, state: &State) {
+    let mut ids: Vec<InstanceId> = state.wireframes.iter().map(|(id, _)| id).chain(inner.wired.iter().copied()).collect();
+    ids.sort_unstable_by_key(|id| (id.index, id.generation));
+    ids.dedup();
+    let frame = inner.frame;
+    for id in ids {
+        let Some(index) = inner.by_id.get(&id).copied().filter(|&index| inner.present.get(index).copied().unwrap_or(false)) else {
+            continue;
+        };
+        let text = crate::world::wireframe::encoded(state, id);
+        let same = match inner.records[index].last.get(&WIRE_LINES) {
+            Some(Json::String(last)) => *last == text,
+            Some(_) => false,
+            None => text.is_empty(),
+        };
+        if same {
+            continue;
+        }
+        inner.wired.insert(id);
+        let cursor = if inner.fast_paths { inner.stream.as_deref().and_then(|s| s.cursor_of(index)) } else { None };
+        if change_with_cursor(&mut inner.records[index], WIRE_LINES, Track::Stepped, Json::String(text), frame, cursor) {
+            inner.mark_touched(index);
+        }
+    }
 }
 
 /// The pseudo-instances (styles::pseudo) of the recorded instances: each a copy of its class under its instance's copy, made when

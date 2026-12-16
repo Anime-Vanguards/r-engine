@@ -267,6 +267,47 @@ fn a_scripted_world_plays_back() {
     assert!(summary["unsupported"].as_array().unwrap().is_empty(), "{summary}");
 }
 
+/// WireframeHandleAdornment: it "begins empty"; AddLine adds "a line to the wireframe adornment from a starting point to an ending
+/// point, both defined as a Vector3 relative to the center of the Adornee"; AddPath's "path can be closed (ending point connected to
+/// starting point) by setting the loop parameter to true"; Color3 and Thickness "only affect subsequent draws and do not update lines
+/// already drawn"; Clear "instantly clears all lines and text". The recording carries the lines as `WireframeLines` sets (from the
+/// frame the adornment appears, then at each change), which r-object draws.
+/// Source: docs https://create.roblox.com/docs/reference/engine/classes/WireframeHandleAdornment
+#[test]
+fn a_wireframes_lines_are_recorded() {
+    let (playback, _, _, _) = record(
+        r#"
+        local Post = Instance.new("Part")
+        Post.Name = "Post"
+        Post.Anchored = true
+        Post.Parent = workspace
+        local Wire = Instance.new("WireframeHandleAdornment")
+        Wire.Name = "Wire"
+        Wire.Adornee = Post
+        Wire.Color3 = Color3.new(1, 0, 0)
+        Wire.Thickness = 2
+        Wire:AddLine(Vector3.zero, Vector3.new(1, 0, 0))
+        Wire.Parent = Post
+        task.delay(0.1, function()
+            Wire.Color3 = Color3.new(0, 1, 0)
+            Wire.Thickness = 3
+            Wire:AddPath({ Vector3.zero, Vector3.yAxis, Vector3.zAxis }, true)
+        end)
+        task.delay(0.2, function()
+            Wire:Clear()
+        end)
+        "#,
+        20,
+    );
+    let sets: Vec<&str> = find(&playback["actions"], |action| action["target"] == "Post.Wire" && action["set"]["WireframeLines"].is_string())
+        .iter()
+        .map(|action| action["set"]["WireframeLines"].as_str().unwrap())
+        .collect();
+    let red = "0 0 0 1 0 0 1 0 0 0 2\n";
+    let path = "0 0 0 0 1 0 0 1 0 0 3\n0 1 0 0 0 1 0 1 0 0 3\n0 0 1 0 0 0 0 1 0 0 3\n";
+    assert_eq!(sets, vec![red.to_string(), format!("{red}{path}"), String::new()]);
+}
+
 #[test]
 fn lighting_additions_play_in_the_lighting() {
     let (playback, _, scene, _) = record(

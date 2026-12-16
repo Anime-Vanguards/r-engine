@@ -45,6 +45,7 @@ pub(crate) mod sound_rules;
 pub mod terrain;
 mod terrain_cells;
 mod terrain_colors;
+pub mod wireframe;
 
 #[cfg(test)]
 mod model_bounds_tests;

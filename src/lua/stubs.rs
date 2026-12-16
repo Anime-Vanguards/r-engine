@@ -360,6 +360,42 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             })
         })?,
     )?;
+    // WireframeHandleAdornment:AddLine, AddLines and AddPath (`joined`: "pairs", "path" or "loop"; the points as x, y, z each), AddText
+    // and Clear: world/wireframe.rs
+    let e = engine.clone();
+    r.set(
+        "WireframeAdd",
+        super::lua_fn(lua, move |_, (target, flat, joined, red, green, blue, transparency, thickness): (LuaValue, Vec<f32>, LuaString, f32, f32, f32, f32, f32)| {
+            let id = instance_of(&target)?;
+            let joined = match &*joined.as_bytes() {
+                b"path" => crate::world::wireframe::Joined::Path,
+                b"loop" => crate::world::wireframe::Joined::Loop,
+                _ => crate::world::wireframe::Joined::Pairs,
+            };
+            let points: Vec<[f32; 3]> = flat.chunks_exact(3).map(|point| [point[0], point[1], point[2]]).collect();
+            e.state.borrow_mut().wireframes.add_lines(id, &points, joined, [red, green, blue], transparency, thickness);
+            Ok(())
+        })?,
+    )?;
+    let e = engine.clone();
+    r.set(
+        "WireframeText",
+        super::lua_fn(lua, move |_, (target, x, y, z, text, size, red, green, blue, transparency): (LuaValue, f32, f32, f32, String, f64, f32, f32, f32, f32)| {
+            let id = instance_of(&target)?;
+            let text = crate::world::wireframe::Text { at: [x, y, z], text, size: size as i32, color: [red, green, blue], transparency };
+            e.state.borrow_mut().wireframes.add_text(id, text);
+            Ok(())
+        })?,
+    )?;
+    let e = engine.clone();
+    r.set(
+        "WireframeClear",
+        super::lua_fn(lua, move |_, target: LuaValue| {
+            let id = instance_of(&target)?;
+            e.state.borrow_mut().wireframes.clear(id);
+            Ok(())
+        })?,
+    )?;
     // an instance one of whose properties shows an EditableImage (services.luau), and the function the engine's Luau gives a clone
     // of one: (template, copy), for each such instance a clone copies (image_cloned)
     let e = engine.clone();
