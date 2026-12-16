@@ -110,6 +110,8 @@ mod teams_tests;
 #[cfg(test)]
 mod loading_tests;
 #[cfg(test)]
+mod layer_tests;
+#[cfg(test)]
 mod script_env_tests;
 #[cfg(test)]
 mod script_start_tests;

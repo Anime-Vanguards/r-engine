@@ -1076,11 +1076,14 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     }
     super::arguments::check_stand_ins(engine);
     super::capabilities::guard_emulated(engine);
-    // The host's layers (r-interface: its text measurement, input, drawing), in their order
+    // The host's layers (r-interface: its text measurement, input, drawing), in their order; what they register stays theirs when the
+    // engine's Luau loads below (services::Behaviors add_lua_method)
+    engine.behaviors.borrow_mut().layers_install(true);
     for layer in engine.layers() {
         layer.install(engine);
         engine.clear_member_cache();
     }
+    engine.behaviors.borrow_mut().layers_install(false);
 
     timer.stop();
     let timer = crate::timing::start("start: DataModel, services");

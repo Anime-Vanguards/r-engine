@@ -99,6 +99,11 @@ pub struct Behaviors {
     twins: FxHashMap<(ClassId, NameId), NameId>,
     getters: FxHashMap<(ClassId, NameId), GetterFn>,
     setters: FxHashMap<(ClassId, NameId), SetterFn>,
+    /// The host's layers are being installed ([`Self::layers_install`])
+    installing_layers: bool,
+    /// The methods and the getters the host's layers registered, which the engine's Luau defaults, loaded after them, leave alone
+    layer_methods: FxHashSet<(ClassId, NameId)>,
+    layer_getters: FxHashSet<(ClassId, NameId)>,
 }
 
 fn find<'a, T>(
@@ -118,20 +123,42 @@ fn find<'a, T>(
 }
 
 impl Behaviors {
+    /// Whether what is registered from now on is a host layer's (lua/globals.rs, around the layers' install)
+    pub(crate) fn layers_install(&mut self, on: bool) {
+        self.installing_layers = on;
+    }
+
     #[inline(never)]
     pub fn add_method(&mut self, class: ClassId, name: NameId, method: MethodFn) {
+        if self.installing_layers {
+            self.layer_methods.insert((class, name));
+        }
         self.checked.remove(&(class, name));
         self.guarded.remove(&(class, name));
         self.twins.remove(&(class, name));
         self.methods.insert((class, name), Method::Rust(method));
     }
 
+    /// A Luau behaviour of `class`'s method `name`: the engine's own (services.luau and the rest), which load after the host's layers, so
+    /// one for a method a layer registered is left out. Whether it is the method's behaviour now.
     #[inline(never)]
-    pub fn add_lua_method(&mut self, class: ClassId, name: NameId, function: LuaFunction) {
+    pub fn add_lua_method(&mut self, class: ClassId, name: NameId, function: LuaFunction) -> bool {
+        if self.installing_layers {
+            self.layer_methods.insert((class, name));
+        } else if self.layer_methods.contains(&(class, name)) {
+            return false;
+        }
         self.checked.remove(&(class, name));
         self.guarded.remove(&(class, name));
         self.twins.remove(&(class, name));
         self.methods.insert((class, name), Method::Lua(function));
+        true
+    }
+
+    /// The methods with a Luau behaviour
+    #[cfg(test)]
+    pub(crate) fn lua_methods(&self) -> Vec<(ClassId, NameId)> {
+        self.methods.iter().filter(|(_, method)| matches!(method, Method::Lua(_))).map(|(&key, _)| key).collect()
     }
 
     /// The engine's Luau behaviour of `class`'s method `name`, if it has one
@@ -194,7 +221,17 @@ impl Behaviors {
 
     #[inline(never)]
     pub fn add_getter(&mut self, class: ClassId, name: NameId, getter: GetterFn) {
+        if self.installing_layers {
+            self.layer_getters.insert((class, name));
+        }
         self.getters.insert((class, name), getter);
+    }
+
+    /// [`Self::add_getter`] for a getter of the engine's own Luau, left out where a host's layer registered one ([`Self::add_lua_method`])
+    pub(crate) fn add_lua_getter(&mut self, class: ClassId, name: NameId, getter: GetterFn) {
+        if !self.layer_getters.contains(&(class, name)) {
+            self.getters.insert((class, name), getter);
+        }
     }
 
     #[inline(never)]

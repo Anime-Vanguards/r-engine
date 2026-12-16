@@ -246,7 +246,10 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 return Ok(());
             };
             let mut behaviors = e.behaviors.borrow_mut();
-            behaviors.add_lua_method(class, name, function);
+            // (a host layer's own method stays)
+            if !behaviors.add_lua_method(class, name, function) {
+                return Ok(());
+            }
             if super::arguments::is_checked_stand_in(&e, &e.reflection.class(class).name, e.reflection.name(name)) {
                 behaviors.check_arguments(class, name);
             }
@@ -264,7 +267,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             let (Some(class), Some(name)) = (e.reflection.class_id(&class_name), e.reflection.name_id(&name)) else {
                 return Ok(());
             };
-            e.behaviors.borrow_mut().add_getter(
+            e.behaviors.borrow_mut().add_lua_getter(
                 class,
                 name,
                 Rc::new(move |lua, engine, id| Ok(function.call::<LuaValue>(instance_value(lua, engine, id)?)?)),
