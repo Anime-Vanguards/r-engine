@@ -1,0 +1,5552 @@
+{
+	"source": "https://github.com/Roblox/creator-docs/tree/998990ac2260ba40f9225b432e02d05d9015d739/content/en-us/reference/engine",
+	"classes": [
+		"Object",
+		"Instance",
+		"DataModel",
+		"ServiceProvider",
+		"RunService",
+		"TweenService",
+		"TweenBase",
+		"Tween",
+		"HttpService",
+		"CollectionService",
+		"Debris",
+		"BindableEvent",
+		"BindableFunction",
+		"ValueBase",
+		"BoolValue",
+		"BrickColorValue",
+		"CFrameValue",
+		"Color3Value",
+		"IntValue",
+		"NumberValue",
+		"ObjectValue",
+		"RayValue",
+		"StringValue",
+		"Vector3Value",
+		"Folder",
+		"Configuration",
+		"LuaSourceContainer",
+		"BaseScript",
+		"Script",
+		"LocalScript",
+		"ModuleScript",
+		"LogService",
+		"ScriptContext",
+		"Actor",
+		"SharedTableRegistry",
+		"ReplicatedFirst",
+		"ReplicatedStorage",
+		"ServerStorage",
+		"ServerScriptService"
+	],
+	"members": [
+		{
+			"kind": "class",
+			"owner": "Object",
+			"section": "properties",
+			"name": "Object.ClassName",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Object#ClassName"
+		},
+		{
+			"kind": "class",
+			"owner": "Object",
+			"section": "methods",
+			"name": "Object:GetPropertyChangedSignal",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Object#GetPropertyChangedSignal"
+		},
+		{
+			"kind": "class",
+			"owner": "Object",
+			"section": "methods",
+			"name": "Object:IsA",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Object#IsA"
+		},
+		{
+			"kind": "class",
+			"owner": "Object",
+			"section": "events",
+			"name": "Object.Changed",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Object#Changed"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "properties",
+			"name": "Instance.Archivable",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#Archivable"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "properties",
+			"name": "Instance.Capabilities",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#Capabilities"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "properties",
+			"name": "Instance.Name",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#Name"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "properties",
+			"name": "Instance.Parent",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#Parent"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "properties",
+			"name": "Instance.Sandboxed",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#Sandboxed"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:AddTag",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#AddTag"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:ClearAllChildren",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#ClearAllChildren"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:Clone",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#Clone"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:Destroy",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#Destroy"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:FindFirstAncestor",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#FindFirstAncestor"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:FindFirstAncestorOfClass",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#FindFirstAncestorOfClass"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:FindFirstAncestorWhichIsA",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#FindFirstAncestorWhichIsA"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:FindFirstChild",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#FindFirstChild"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:FindFirstChildOfClass",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#FindFirstChildOfClass"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:FindFirstChildWhichIsA",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#FindFirstChildWhichIsA"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:FindFirstDescendant",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#FindFirstDescendant"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:GetActor",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#GetActor"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:GetAttribute",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#GetAttribute"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:GetAttributeChangedSignal",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#GetAttributeChangedSignal"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:GetAttributes",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#GetAttributes"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:GetChildren",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#GetChildren"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:GetDescendants",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#GetDescendants"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:GetFullName",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#GetFullName"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:GetStyled",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#GetStyled"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:GetStyledPropertyChangedSignal",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#GetStyledPropertyChangedSignal"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:GetTags",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#GetTags"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:HasTag",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#HasTag"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:IsAncestorOf",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#IsAncestorOf"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:IsDescendantOf",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#IsDescendantOf"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:IsPropertyModified",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#IsPropertyModified"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:QueryDescendants",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#QueryDescendants"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:RemoveTag",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#RemoveTag"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:ResetPropertyToDefault",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#ResetPropertyToDefault"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:SetAttribute",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#SetAttribute"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "methods",
+			"name": "Instance:WaitForChild",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#WaitForChild"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "events",
+			"name": "Instance.AncestryChanged",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#AncestryChanged"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "events",
+			"name": "Instance.AttributeChanged",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#AttributeChanged"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "events",
+			"name": "Instance.ChildAdded",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#ChildAdded"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "events",
+			"name": "Instance.ChildRemoved",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#ChildRemoved"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "events",
+			"name": "Instance.DescendantAdded",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#DescendantAdded"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "events",
+			"name": "Instance.DescendantRemoving",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#DescendantRemoving"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "events",
+			"name": "Instance.Destroying",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#Destroying"
+		},
+		{
+			"kind": "class",
+			"owner": "Instance",
+			"section": "events",
+			"name": "Instance.StyledPropertiesChanged",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Instance#StyledPropertiesChanged"
+		},
+		{
+			"kind": "class",
+			"owner": "DataModel",
+			"section": "properties",
+			"name": "DataModel.CreatorId",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataModel#CreatorId"
+		},
+		{
+			"kind": "class",
+			"owner": "DataModel",
+			"section": "properties",
+			"name": "DataModel.CreatorType",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataModel#CreatorType"
+		},
+		{
+			"kind": "class",
+			"owner": "DataModel",
+			"section": "properties",
+			"name": "DataModel.GameId",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataModel#GameId"
+		},
+		{
+			"kind": "class",
+			"owner": "DataModel",
+			"section": "properties",
+			"name": "DataModel.JobId",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataModel#JobId"
+		},
+		{
+			"kind": "class",
+			"owner": "DataModel",
+			"section": "properties",
+			"name": "DataModel.MatchmakingType",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataModel#MatchmakingType"
+		},
+		{
+			"kind": "class",
+			"owner": "DataModel",
+			"section": "properties",
+			"name": "DataModel.PlaceId",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataModel#PlaceId"
+		},
+		{
+			"kind": "class",
+			"owner": "DataModel",
+			"section": "properties",
+			"name": "DataModel.PlaceVersion",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataModel#PlaceVersion"
+		},
+		{
+			"kind": "class",
+			"owner": "DataModel",
+			"section": "properties",
+			"name": "DataModel.PrivateServerId",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataModel#PrivateServerId"
+		},
+		{
+			"kind": "class",
+			"owner": "DataModel",
+			"section": "properties",
+			"name": "DataModel.PrivateServerOwnerId",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataModel#PrivateServerOwnerId"
+		},
+		{
+			"kind": "class",
+			"owner": "DataModel",
+			"section": "properties",
+			"name": "DataModel.RunService",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataModel#RunService"
+		},
+		{
+			"kind": "class",
+			"owner": "DataModel",
+			"section": "properties",
+			"name": "DataModel.ServerRegion",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataModel#ServerRegion"
+		},
+		{
+			"kind": "class",
+			"owner": "DataModel",
+			"section": "properties",
+			"name": "DataModel.Workspace",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataModel#Workspace"
+		},
+		{
+			"kind": "class",
+			"owner": "DataModel",
+			"section": "methods",
+			"name": "DataModel:BindToClose",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataModel#BindToClose"
+		},
+		{
+			"kind": "class",
+			"owner": "DataModel",
+			"section": "methods",
+			"name": "DataModel:IsLoaded",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataModel#IsLoaded"
+		},
+		{
+			"kind": "class",
+			"owner": "DataModel",
+			"section": "events",
+			"name": "DataModel.GraphicsQualityChangeRequest",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataModel#GraphicsQualityChangeRequest"
+		},
+		{
+			"kind": "class",
+			"owner": "DataModel",
+			"section": "events",
+			"name": "DataModel.Loaded",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataModel#Loaded"
+		},
+		{
+			"kind": "class",
+			"owner": "DataModel",
+			"section": "events",
+			"name": "DataModel.ServerLowMemoryWarning",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataModel#ServerLowMemoryWarning"
+		},
+		{
+			"kind": "class",
+			"owner": "DataModel",
+			"section": "events",
+			"name": "DataModel.ServerRestartScheduled",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataModel#ServerRestartScheduled"
+		},
+		{
+			"kind": "class",
+			"owner": "ServiceProvider",
+			"section": "methods",
+			"name": "ServiceProvider:FindService",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ServiceProvider#FindService"
+		},
+		{
+			"kind": "class",
+			"owner": "ServiceProvider",
+			"section": "methods",
+			"name": "ServiceProvider:GetService",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ServiceProvider#GetService"
+		},
+		{
+			"kind": "class",
+			"owner": "ServiceProvider",
+			"section": "events",
+			"name": "ServiceProvider.Close",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ServiceProvider#Close"
+		},
+		{
+			"kind": "class",
+			"owner": "ServiceProvider",
+			"section": "events",
+			"name": "ServiceProvider.ServiceAdded",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ServiceProvider#ServiceAdded"
+		},
+		{
+			"kind": "class",
+			"owner": "ServiceProvider",
+			"section": "events",
+			"name": "ServiceProvider.ServiceRemoving",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ServiceProvider#ServiceRemoving"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "properties",
+			"name": "RunService.RunState",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#RunState"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "methods",
+			"name": "RunService:BindToAnimation",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#BindToAnimation"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "methods",
+			"name": "RunService:BindToAnimationParallel",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#BindToAnimationParallel"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "methods",
+			"name": "RunService:BindToRenderStep",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#BindToRenderStep"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "methods",
+			"name": "RunService:BindToSimulation",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#BindToSimulation"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "methods",
+			"name": "RunService:BindToSimulationParallel",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#BindToSimulationParallel"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "methods",
+			"name": "RunService:GetPredictionStatus",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#GetPredictionStatus"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "methods",
+			"name": "RunService:IsClient",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#IsClient"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "methods",
+			"name": "RunService:IsEdit",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#IsEdit"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "methods",
+			"name": "RunService:IsResimulating",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#IsResimulating"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "methods",
+			"name": "RunService:IsRunMode",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#IsRunMode"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "methods",
+			"name": "RunService:IsRunning",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#IsRunning"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "methods",
+			"name": "RunService:IsServer",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#IsServer"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "methods",
+			"name": "RunService:IsStudio",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#IsStudio"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "methods",
+			"name": "RunService:SetPredictionMode",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#SetPredictionMode"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "methods",
+			"name": "RunService:UnbindFromRenderStep",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#UnbindFromRenderStep"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "events",
+			"name": "RunService.Heartbeat",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#Heartbeat"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "events",
+			"name": "RunService.Misprediction",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#Misprediction"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "events",
+			"name": "RunService.PostSimulation",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#PostSimulation"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "events",
+			"name": "RunService.PreAnimation",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#PreAnimation"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "events",
+			"name": "RunService.PreRender",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#PreRender"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "events",
+			"name": "RunService.PreSimulation",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#PreSimulation"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "events",
+			"name": "RunService.RenderStepped",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#RenderStepped"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "events",
+			"name": "RunService.Rollback",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#Rollback"
+		},
+		{
+			"kind": "class",
+			"owner": "RunService",
+			"section": "events",
+			"name": "RunService.Stepped",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RunService#Stepped"
+		},
+		{
+			"kind": "class",
+			"owner": "TweenService",
+			"section": "methods",
+			"name": "TweenService:Create",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/TweenService#Create"
+		},
+		{
+			"kind": "class",
+			"owner": "TweenService",
+			"section": "methods",
+			"name": "TweenService:GetValue",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/TweenService#GetValue"
+		},
+		{
+			"kind": "class",
+			"owner": "TweenService",
+			"section": "methods",
+			"name": "TweenService:SmoothDamp",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/TweenService#SmoothDamp"
+		},
+		{
+			"kind": "class",
+			"owner": "TweenBase",
+			"section": "properties",
+			"name": "TweenBase.PlaybackState",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/TweenBase#PlaybackState"
+		},
+		{
+			"kind": "class",
+			"owner": "TweenBase",
+			"section": "methods",
+			"name": "TweenBase:Cancel",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/TweenBase#Cancel"
+		},
+		{
+			"kind": "class",
+			"owner": "TweenBase",
+			"section": "methods",
+			"name": "TweenBase:Pause",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/TweenBase#Pause"
+		},
+		{
+			"kind": "class",
+			"owner": "TweenBase",
+			"section": "methods",
+			"name": "TweenBase:Play",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/TweenBase#Play"
+		},
+		{
+			"kind": "class",
+			"owner": "TweenBase",
+			"section": "events",
+			"name": "TweenBase.Completed",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/TweenBase#Completed"
+		},
+		{
+			"kind": "class",
+			"owner": "Tween",
+			"section": "properties",
+			"name": "Tween.Instance",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Tween#Instance"
+		},
+		{
+			"kind": "class",
+			"owner": "Tween",
+			"section": "properties",
+			"name": "Tween.TweenInfo",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Tween#TweenInfo"
+		},
+		{
+			"kind": "class",
+			"owner": "HttpService",
+			"section": "properties",
+			"name": "HttpService.HttpEnabled",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HttpService#HttpEnabled"
+		},
+		{
+			"kind": "class",
+			"owner": "HttpService",
+			"section": "methods",
+			"name": "HttpService:CreateWebStreamClient",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HttpService#CreateWebStreamClient"
+		},
+		{
+			"kind": "class",
+			"owner": "HttpService",
+			"section": "methods",
+			"name": "HttpService:GenerateGUID",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HttpService#GenerateGUID"
+		},
+		{
+			"kind": "class",
+			"owner": "HttpService",
+			"section": "methods",
+			"name": "HttpService:GetAsync",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HttpService#GetAsync"
+		},
+		{
+			"kind": "class",
+			"owner": "HttpService",
+			"section": "methods",
+			"name": "HttpService:GetSecret",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HttpService#GetSecret"
+		},
+		{
+			"kind": "class",
+			"owner": "HttpService",
+			"section": "methods",
+			"name": "HttpService:JSONDecode",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HttpService#JSONDecode"
+		},
+		{
+			"kind": "class",
+			"owner": "HttpService",
+			"section": "methods",
+			"name": "HttpService:JSONEncode",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HttpService#JSONEncode"
+		},
+		{
+			"kind": "class",
+			"owner": "HttpService",
+			"section": "methods",
+			"name": "HttpService:PostAsync",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HttpService#PostAsync"
+		},
+		{
+			"kind": "class",
+			"owner": "HttpService",
+			"section": "methods",
+			"name": "HttpService:RequestAsync",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HttpService#RequestAsync"
+		},
+		{
+			"kind": "class",
+			"owner": "HttpService",
+			"section": "methods",
+			"name": "HttpService:UrlEncode",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HttpService#UrlEncode"
+		},
+		{
+			"kind": "class",
+			"owner": "CollectionService",
+			"section": "methods",
+			"name": "CollectionService:AddTag",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CollectionService#AddTag"
+		},
+		{
+			"kind": "class",
+			"owner": "CollectionService",
+			"section": "methods",
+			"name": "CollectionService:CreateCollection",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CollectionService#CreateCollection"
+		},
+		{
+			"kind": "class",
+			"owner": "CollectionService",
+			"section": "methods",
+			"name": "CollectionService:GetAllTags",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CollectionService#GetAllTags"
+		},
+		{
+			"kind": "class",
+			"owner": "CollectionService",
+			"section": "methods",
+			"name": "CollectionService:GetCollections",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CollectionService#GetCollections"
+		},
+		{
+			"kind": "class",
+			"owner": "CollectionService",
+			"section": "methods",
+			"name": "CollectionService:GetInstanceAddedSignal",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CollectionService#GetInstanceAddedSignal"
+		},
+		{
+			"kind": "class",
+			"owner": "CollectionService",
+			"section": "methods",
+			"name": "CollectionService:GetInstanceRemovedSignal",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CollectionService#GetInstanceRemovedSignal"
+		},
+		{
+			"kind": "class",
+			"owner": "CollectionService",
+			"section": "methods",
+			"name": "CollectionService:GetTagged",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CollectionService#GetTagged"
+		},
+		{
+			"kind": "class",
+			"owner": "CollectionService",
+			"section": "methods",
+			"name": "CollectionService:GetTags",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CollectionService#GetTags"
+		},
+		{
+			"kind": "class",
+			"owner": "CollectionService",
+			"section": "methods",
+			"name": "CollectionService:HasTag",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CollectionService#HasTag"
+		},
+		{
+			"kind": "class",
+			"owner": "CollectionService",
+			"section": "methods",
+			"name": "CollectionService:RemoveTag",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CollectionService#RemoveTag"
+		},
+		{
+			"kind": "class",
+			"owner": "CollectionService",
+			"section": "events",
+			"name": "CollectionService.TagAdded",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CollectionService#TagAdded"
+		},
+		{
+			"kind": "class",
+			"owner": "CollectionService",
+			"section": "events",
+			"name": "CollectionService.TagRemoved",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CollectionService#TagRemoved"
+		},
+		{
+			"kind": "class",
+			"owner": "Debris",
+			"section": "methods",
+			"name": "Debris:AddItem",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Debris#AddItem"
+		},
+		{
+			"kind": "class",
+			"owner": "BindableEvent",
+			"section": "methods",
+			"name": "BindableEvent:Fire",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BindableEvent#Fire"
+		},
+		{
+			"kind": "class",
+			"owner": "BindableEvent",
+			"section": "events",
+			"name": "BindableEvent.Event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BindableEvent#Event"
+		},
+		{
+			"kind": "class",
+			"owner": "BindableFunction",
+			"section": "methods",
+			"name": "BindableFunction:Invoke",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BindableFunction#Invoke"
+		},
+		{
+			"kind": "class",
+			"owner": "BindableFunction",
+			"section": "callbacks",
+			"name": "BindableFunction.OnInvoke",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BindableFunction#OnInvoke"
+		},
+		{
+			"kind": "class",
+			"owner": "BoolValue",
+			"section": "properties",
+			"name": "BoolValue.Value",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BoolValue#Value"
+		},
+		{
+			"kind": "class",
+			"owner": "BoolValue",
+			"section": "events",
+			"name": "BoolValue.Changed",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BoolValue#Changed"
+		},
+		{
+			"kind": "class",
+			"owner": "BrickColorValue",
+			"section": "properties",
+			"name": "BrickColorValue.Value",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BrickColorValue#Value"
+		},
+		{
+			"kind": "class",
+			"owner": "BrickColorValue",
+			"section": "events",
+			"name": "BrickColorValue.Changed",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BrickColorValue#Changed"
+		},
+		{
+			"kind": "class",
+			"owner": "CFrameValue",
+			"section": "properties",
+			"name": "CFrameValue.Value",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CFrameValue#Value"
+		},
+		{
+			"kind": "class",
+			"owner": "CFrameValue",
+			"section": "events",
+			"name": "CFrameValue.Changed",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CFrameValue#Changed"
+		},
+		{
+			"kind": "class",
+			"owner": "Color3Value",
+			"section": "properties",
+			"name": "Color3Value.Value",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Color3Value#Value"
+		},
+		{
+			"kind": "class",
+			"owner": "Color3Value",
+			"section": "events",
+			"name": "Color3Value.Changed",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Color3Value#Changed"
+		},
+		{
+			"kind": "class",
+			"owner": "IntValue",
+			"section": "properties",
+			"name": "IntValue.Value",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/IntValue#Value"
+		},
+		{
+			"kind": "class",
+			"owner": "IntValue",
+			"section": "events",
+			"name": "IntValue.Changed",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/IntValue#Changed"
+		},
+		{
+			"kind": "class",
+			"owner": "NumberValue",
+			"section": "properties",
+			"name": "NumberValue.Value",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/NumberValue#Value"
+		},
+		{
+			"kind": "class",
+			"owner": "NumberValue",
+			"section": "events",
+			"name": "NumberValue.Changed",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/NumberValue#Changed"
+		},
+		{
+			"kind": "class",
+			"owner": "ObjectValue",
+			"section": "properties",
+			"name": "ObjectValue.Value",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ObjectValue#Value"
+		},
+		{
+			"kind": "class",
+			"owner": "ObjectValue",
+			"section": "events",
+			"name": "ObjectValue.Changed",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ObjectValue#Changed"
+		},
+		{
+			"kind": "class",
+			"owner": "RayValue",
+			"section": "properties",
+			"name": "RayValue.Value",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RayValue#Value"
+		},
+		{
+			"kind": "class",
+			"owner": "RayValue",
+			"section": "events",
+			"name": "RayValue.Changed",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RayValue#Changed"
+		},
+		{
+			"kind": "class",
+			"owner": "StringValue",
+			"section": "properties",
+			"name": "StringValue.Value",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/StringValue#Value"
+		},
+		{
+			"kind": "class",
+			"owner": "StringValue",
+			"section": "events",
+			"name": "StringValue.Changed",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/StringValue#Changed"
+		},
+		{
+			"kind": "class",
+			"owner": "Vector3Value",
+			"section": "properties",
+			"name": "Vector3Value.Value",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Vector3Value#Value"
+		},
+		{
+			"kind": "class",
+			"owner": "Vector3Value",
+			"section": "events",
+			"name": "Vector3Value.Changed",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Vector3Value#Changed"
+		},
+		{
+			"kind": "class",
+			"owner": "BaseScript",
+			"section": "properties",
+			"name": "BaseScript.Disabled",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BaseScript#Disabled"
+		},
+		{
+			"kind": "class",
+			"owner": "BaseScript",
+			"section": "properties",
+			"name": "BaseScript.Enabled",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BaseScript#Enabled"
+		},
+		{
+			"kind": "class",
+			"owner": "BaseScript",
+			"section": "properties",
+			"name": "BaseScript.RunContext",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BaseScript#RunContext"
+		},
+		{
+			"kind": "class",
+			"owner": "Script",
+			"section": "properties",
+			"name": "Script.Source",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Script#Source"
+		},
+		{
+			"kind": "class",
+			"owner": "ModuleScript",
+			"section": "properties",
+			"name": "ModuleScript.Source",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ModuleScript#Source"
+		},
+		{
+			"kind": "class",
+			"owner": "LogService",
+			"section": "methods",
+			"name": "LogService:ClearOutput",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LogService#ClearOutput"
+		},
+		{
+			"kind": "class",
+			"owner": "LogService",
+			"section": "methods",
+			"name": "LogService:Error",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LogService#Error"
+		},
+		{
+			"kind": "class",
+			"owner": "LogService",
+			"section": "methods",
+			"name": "LogService:GetLogHistory",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LogService#GetLogHistory"
+		},
+		{
+			"kind": "class",
+			"owner": "LogService",
+			"section": "methods",
+			"name": "LogService:GetLogHistoryAsync",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LogService#GetLogHistoryAsync"
+		},
+		{
+			"kind": "class",
+			"owner": "LogService",
+			"section": "methods",
+			"name": "LogService:GetLogger",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LogService#GetLogger"
+		},
+		{
+			"kind": "class",
+			"owner": "LogService",
+			"section": "methods",
+			"name": "LogService:Info",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LogService#Info"
+		},
+		{
+			"kind": "class",
+			"owner": "LogService",
+			"section": "methods",
+			"name": "LogService:Log",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LogService#Log"
+		},
+		{
+			"kind": "class",
+			"owner": "LogService",
+			"section": "methods",
+			"name": "LogService:Output",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LogService#Output"
+		},
+		{
+			"kind": "class",
+			"owner": "LogService",
+			"section": "methods",
+			"name": "LogService:Warn",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LogService#Warn"
+		},
+		{
+			"kind": "class",
+			"owner": "LogService",
+			"section": "events",
+			"name": "LogService.MessageOut",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LogService#MessageOut"
+		},
+		{
+			"kind": "class",
+			"owner": "ScriptContext",
+			"section": "methods",
+			"name": "ScriptContext:EnableCoverage",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ScriptContext#EnableCoverage"
+		},
+		{
+			"kind": "class",
+			"owner": "ScriptContext",
+			"section": "methods",
+			"name": "ScriptContext:GetCoverageStats",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ScriptContext#GetCoverageStats"
+		},
+		{
+			"kind": "class",
+			"owner": "ScriptContext",
+			"section": "events",
+			"name": "ScriptContext.Error",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ScriptContext#Error"
+		},
+		{
+			"kind": "class",
+			"owner": "Actor",
+			"section": "methods",
+			"name": "Actor:BindToMessage",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Actor#BindToMessage"
+		},
+		{
+			"kind": "class",
+			"owner": "Actor",
+			"section": "methods",
+			"name": "Actor:BindToMessageParallel",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Actor#BindToMessageParallel"
+		},
+		{
+			"kind": "class",
+			"owner": "Actor",
+			"section": "methods",
+			"name": "Actor:SendMessage",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Actor#SendMessage"
+		},
+		{
+			"kind": "class",
+			"owner": "SharedTableRegistry",
+			"section": "methods",
+			"name": "SharedTableRegistry:GetSharedTable",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SharedTableRegistry#GetSharedTable"
+		},
+		{
+			"kind": "class",
+			"owner": "SharedTableRegistry",
+			"section": "methods",
+			"name": "SharedTableRegistry:SetSharedTable",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SharedTableRegistry#SetSharedTable"
+		},
+		{
+			"kind": "class",
+			"owner": "ReplicatedFirst",
+			"section": "methods",
+			"name": "ReplicatedFirst:RemoveDefaultLoadingScreen",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ReplicatedFirst#RemoveDefaultLoadingScreen"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Axes",
+			"section": "constructors",
+			"name": "Axes.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Axes#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Axes",
+			"section": "properties",
+			"name": "Axes.X",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Axes#X"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Axes",
+			"section": "properties",
+			"name": "Axes.Y",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Axes#Y"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Axes",
+			"section": "properties",
+			"name": "Axes.Z",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Axes#Z"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Axes",
+			"section": "properties",
+			"name": "Axes.Top",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Axes#Top"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Axes",
+			"section": "properties",
+			"name": "Axes.Bottom",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Axes#Bottom"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Axes",
+			"section": "properties",
+			"name": "Axes.Left",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Axes#Left"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Axes",
+			"section": "properties",
+			"name": "Axes.Right",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Axes#Right"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Axes",
+			"section": "properties",
+			"name": "Axes.Back",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Axes#Back"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Axes",
+			"section": "properties",
+			"name": "Axes.Front",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Axes#Front"
+		},
+		{
+			"kind": "datatype",
+			"owner": "BrickColor",
+			"section": "constructors",
+			"name": "BrickColor.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/BrickColor#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "BrickColor",
+			"section": "constructors",
+			"name": "BrickColor.palette",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/BrickColor#palette"
+		},
+		{
+			"kind": "datatype",
+			"owner": "BrickColor",
+			"section": "constructors",
+			"name": "BrickColor.random",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/BrickColor#random"
+		},
+		{
+			"kind": "datatype",
+			"owner": "BrickColor",
+			"section": "constructors",
+			"name": "BrickColor.White",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/BrickColor#White"
+		},
+		{
+			"kind": "datatype",
+			"owner": "BrickColor",
+			"section": "constructors",
+			"name": "BrickColor.Gray",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/BrickColor#Gray"
+		},
+		{
+			"kind": "datatype",
+			"owner": "BrickColor",
+			"section": "constructors",
+			"name": "BrickColor.DarkGray",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/BrickColor#DarkGray"
+		},
+		{
+			"kind": "datatype",
+			"owner": "BrickColor",
+			"section": "constructors",
+			"name": "BrickColor.Black",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/BrickColor#Black"
+		},
+		{
+			"kind": "datatype",
+			"owner": "BrickColor",
+			"section": "constructors",
+			"name": "BrickColor.Red",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/BrickColor#Red"
+		},
+		{
+			"kind": "datatype",
+			"owner": "BrickColor",
+			"section": "constructors",
+			"name": "BrickColor.Yellow",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/BrickColor#Yellow"
+		},
+		{
+			"kind": "datatype",
+			"owner": "BrickColor",
+			"section": "constructors",
+			"name": "BrickColor.Green",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/BrickColor#Green"
+		},
+		{
+			"kind": "datatype",
+			"owner": "BrickColor",
+			"section": "constructors",
+			"name": "BrickColor.Blue",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/BrickColor#Blue"
+		},
+		{
+			"kind": "datatype",
+			"owner": "BrickColor",
+			"section": "properties",
+			"name": "BrickColor.Number",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/BrickColor#Number"
+		},
+		{
+			"kind": "datatype",
+			"owner": "BrickColor",
+			"section": "properties",
+			"name": "BrickColor.r",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/BrickColor#r"
+		},
+		{
+			"kind": "datatype",
+			"owner": "BrickColor",
+			"section": "properties",
+			"name": "BrickColor.g",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/BrickColor#g"
+		},
+		{
+			"kind": "datatype",
+			"owner": "BrickColor",
+			"section": "properties",
+			"name": "BrickColor.b",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/BrickColor#b"
+		},
+		{
+			"kind": "datatype",
+			"owner": "BrickColor",
+			"section": "properties",
+			"name": "BrickColor.Name",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/BrickColor#Name"
+		},
+		{
+			"kind": "datatype",
+			"owner": "BrickColor",
+			"section": "properties",
+			"name": "BrickColor.Color",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/BrickColor#Color"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "constructors",
+			"name": "CFrame.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "constructors",
+			"name": "CFrame.lookAt",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#lookAt"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "constructors",
+			"name": "CFrame.lookAlong",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#lookAlong"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "constructors",
+			"name": "CFrame.fromRotationBetweenVectors",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#fromRotationBetweenVectors"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "constructors",
+			"name": "CFrame.fromEulerAngles",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#fromEulerAngles"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "constructors",
+			"name": "CFrame.fromEulerAnglesXYZ",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#fromEulerAnglesXYZ"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "constructors",
+			"name": "CFrame.fromEulerAnglesYXZ",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#fromEulerAnglesYXZ"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "constructors",
+			"name": "CFrame.Angles",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#Angles"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "constructors",
+			"name": "CFrame.fromOrientation",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#fromOrientation"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "constructors",
+			"name": "CFrame.fromAxisAngle",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#fromAxisAngle"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "constructors",
+			"name": "CFrame.fromMatrix",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#fromMatrix"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "constants",
+			"name": "CFrame.identity",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#identity"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "properties",
+			"name": "CFrame.Position",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#Position"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "properties",
+			"name": "CFrame.Rotation",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#Rotation"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "properties",
+			"name": "CFrame.X",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#X"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "properties",
+			"name": "CFrame.Y",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#Y"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "properties",
+			"name": "CFrame.Z",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#Z"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "properties",
+			"name": "CFrame.LookVector",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#LookVector"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "properties",
+			"name": "CFrame.RightVector",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#RightVector"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "properties",
+			"name": "CFrame.UpVector",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#UpVector"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "properties",
+			"name": "CFrame.XVector",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#XVector"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "properties",
+			"name": "CFrame.YVector",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#YVector"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "properties",
+			"name": "CFrame.ZVector",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#ZVector"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "methods",
+			"name": "CFrame:Inverse",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#Inverse"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "methods",
+			"name": "CFrame:Lerp",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#Lerp"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "methods",
+			"name": "CFrame:Orthonormalize",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#Orthonormalize"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "methods",
+			"name": "CFrame:ToWorldSpace",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#ToWorldSpace"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "methods",
+			"name": "CFrame:ToObjectSpace",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#ToObjectSpace"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "methods",
+			"name": "CFrame:PointToWorldSpace",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#PointToWorldSpace"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "methods",
+			"name": "CFrame:PointToObjectSpace",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#PointToObjectSpace"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "methods",
+			"name": "CFrame:VectorToWorldSpace",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#VectorToWorldSpace"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "methods",
+			"name": "CFrame:VectorToObjectSpace",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#VectorToObjectSpace"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "methods",
+			"name": "CFrame:GetComponents",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#GetComponents"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "methods",
+			"name": "CFrame:ToEulerAngles",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#ToEulerAngles"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "methods",
+			"name": "CFrame:ToEulerAnglesXYZ",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#ToEulerAnglesXYZ"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "methods",
+			"name": "CFrame:ToEulerAnglesYXZ",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#ToEulerAnglesYXZ"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "methods",
+			"name": "CFrame:ToOrientation",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#ToOrientation"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "methods",
+			"name": "CFrame:ToAxisAngle",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#ToAxisAngle"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "methods",
+			"name": "CFrame:components",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#components"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "methods",
+			"name": "CFrame:FuzzyEq",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#FuzzyEq"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "methods",
+			"name": "CFrame:AngleBetween",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#AngleBetween"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "math_operations",
+			"name": "CFrame * CFrame",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#math-operations",
+			"a": "CFrame",
+			"b": "CFrame",
+			"operation": "*"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "math_operations",
+			"name": "CFrame * Vector3",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#math-operations",
+			"a": "CFrame",
+			"b": "Vector3",
+			"operation": "*"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "math_operations",
+			"name": "CFrame + Vector3",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#math-operations",
+			"a": "CFrame",
+			"b": "Vector3",
+			"operation": "+"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CFrame",
+			"section": "math_operations",
+			"name": "CFrame - Vector3",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CFrame#math-operations",
+			"a": "CFrame",
+			"b": "Vector3",
+			"operation": "-"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CatalogSearchParams",
+			"section": "constructors",
+			"name": "CatalogSearchParams.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CatalogSearchParams#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CatalogSearchParams",
+			"section": "properties",
+			"name": "CatalogSearchParams.SearchKeyword",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CatalogSearchParams#SearchKeyword"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CatalogSearchParams",
+			"section": "properties",
+			"name": "CatalogSearchParams.MinPrice",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CatalogSearchParams#MinPrice"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CatalogSearchParams",
+			"section": "properties",
+			"name": "CatalogSearchParams.MaxPrice",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CatalogSearchParams#MaxPrice"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CatalogSearchParams",
+			"section": "properties",
+			"name": "CatalogSearchParams.SortType",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CatalogSearchParams#SortType"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CatalogSearchParams",
+			"section": "properties",
+			"name": "CatalogSearchParams.SortAggregation",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CatalogSearchParams#SortAggregation"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CatalogSearchParams",
+			"section": "properties",
+			"name": "CatalogSearchParams.CategoryFilter",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CatalogSearchParams#CategoryFilter"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CatalogSearchParams",
+			"section": "properties",
+			"name": "CatalogSearchParams.SalesTypeFilter",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CatalogSearchParams#SalesTypeFilter"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CatalogSearchParams",
+			"section": "properties",
+			"name": "CatalogSearchParams.BundleTypes",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CatalogSearchParams#BundleTypes"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CatalogSearchParams",
+			"section": "properties",
+			"name": "CatalogSearchParams.AssetTypes",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CatalogSearchParams#AssetTypes"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CatalogSearchParams",
+			"section": "properties",
+			"name": "CatalogSearchParams.IncludeOffSale",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CatalogSearchParams#IncludeOffSale"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CatalogSearchParams",
+			"section": "properties",
+			"name": "CatalogSearchParams.CreatorName",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CatalogSearchParams#CreatorName"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CatalogSearchParams",
+			"section": "properties",
+			"name": "CatalogSearchParams.CreatorType",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CatalogSearchParams#CreatorType"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CatalogSearchParams",
+			"section": "properties",
+			"name": "CatalogSearchParams.CreatorId",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CatalogSearchParams#CreatorId"
+		},
+		{
+			"kind": "datatype",
+			"owner": "CatalogSearchParams",
+			"section": "properties",
+			"name": "CatalogSearchParams.Limit",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/CatalogSearchParams#Limit"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Collection",
+			"section": "properties",
+			"name": "Collection.Enabled",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Collection#Enabled"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Collection",
+			"section": "properties",
+			"name": "Collection.Query",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Collection#Query"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Collection",
+			"section": "properties",
+			"name": "Collection.Root",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Collection#Root"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Collection",
+			"section": "methods",
+			"name": "Collection:Destroy",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Collection#Destroy"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Collection",
+			"section": "methods",
+			"name": "Collection:ForEach",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Collection#ForEach"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Collection",
+			"section": "methods",
+			"name": "Collection:GetCount",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Collection#GetCount"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Color3",
+			"section": "constructors",
+			"name": "Color3.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Color3#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Color3",
+			"section": "constructors",
+			"name": "Color3.fromRGB",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Color3#fromRGB"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Color3",
+			"section": "constructors",
+			"name": "Color3.fromHSV",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Color3#fromHSV"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Color3",
+			"section": "constructors",
+			"name": "Color3.fromHex",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Color3#fromHex"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Color3",
+			"section": "properties",
+			"name": "Color3.R",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Color3#R"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Color3",
+			"section": "properties",
+			"name": "Color3.G",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Color3#G"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Color3",
+			"section": "properties",
+			"name": "Color3.B",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Color3#B"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Color3",
+			"section": "methods",
+			"name": "Color3:Lerp",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Color3#Lerp"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Color3",
+			"section": "methods",
+			"name": "Color3:ToHSV",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Color3#ToHSV"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Color3",
+			"section": "methods",
+			"name": "Color3:ToHex",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Color3#ToHex"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Color3",
+			"section": "methods",
+			"name": "Color3:GetLuminance",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Color3#GetLuminance"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Color3",
+			"section": "methods",
+			"name": "Color3:GetContrastRatio",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Color3#GetContrastRatio"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Color3",
+			"section": "methods",
+			"name": "Color3:GetContrastingColor",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Color3#GetContrastingColor"
+		},
+		{
+			"kind": "datatype",
+			"owner": "ColorSequence",
+			"section": "constructors",
+			"name": "ColorSequence.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/ColorSequence#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "ColorSequence",
+			"section": "properties",
+			"name": "ColorSequence.Keypoints",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/ColorSequence#Keypoints"
+		},
+		{
+			"kind": "datatype",
+			"owner": "ColorSequenceKeypoint",
+			"section": "constructors",
+			"name": "ColorSequenceKeypoint.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/ColorSequenceKeypoint#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "ColorSequenceKeypoint",
+			"section": "properties",
+			"name": "ColorSequenceKeypoint.Time",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/ColorSequenceKeypoint#Time"
+		},
+		{
+			"kind": "datatype",
+			"owner": "ColorSequenceKeypoint",
+			"section": "properties",
+			"name": "ColorSequenceKeypoint.Value",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/ColorSequenceKeypoint#Value"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Content",
+			"section": "constructors",
+			"name": "Content.fromUri",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Content#fromUri"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Content",
+			"section": "constructors",
+			"name": "Content.fromAssetId",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Content#fromAssetId"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Content",
+			"section": "constructors",
+			"name": "Content.fromObject",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Content#fromObject"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Content",
+			"section": "constants",
+			"name": "Content.none",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Content#none"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Content",
+			"section": "properties",
+			"name": "Content.SourceType",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Content#SourceType"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Content",
+			"section": "properties",
+			"name": "Content.Uri",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Content#Uri"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Content",
+			"section": "properties",
+			"name": "Content.Object",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Content#Object"
+		},
+		{
+			"kind": "datatype",
+			"owner": "DateTime",
+			"section": "constructors",
+			"name": "DateTime.now",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/DateTime#now"
+		},
+		{
+			"kind": "datatype",
+			"owner": "DateTime",
+			"section": "constructors",
+			"name": "DateTime.fromUnixTimestamp",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/DateTime#fromUnixTimestamp"
+		},
+		{
+			"kind": "datatype",
+			"owner": "DateTime",
+			"section": "constructors",
+			"name": "DateTime.fromUnixTimestampMillis",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/DateTime#fromUnixTimestampMillis"
+		},
+		{
+			"kind": "datatype",
+			"owner": "DateTime",
+			"section": "constructors",
+			"name": "DateTime.fromUniversalTime",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/DateTime#fromUniversalTime"
+		},
+		{
+			"kind": "datatype",
+			"owner": "DateTime",
+			"section": "constructors",
+			"name": "DateTime.fromLocalTime",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/DateTime#fromLocalTime"
+		},
+		{
+			"kind": "datatype",
+			"owner": "DateTime",
+			"section": "constructors",
+			"name": "DateTime.fromIsoDate",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/DateTime#fromIsoDate"
+		},
+		{
+			"kind": "datatype",
+			"owner": "DateTime",
+			"section": "properties",
+			"name": "DateTime.UnixTimestamp",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/DateTime#UnixTimestamp"
+		},
+		{
+			"kind": "datatype",
+			"owner": "DateTime",
+			"section": "properties",
+			"name": "DateTime.UnixTimestampMillis",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/DateTime#UnixTimestampMillis"
+		},
+		{
+			"kind": "datatype",
+			"owner": "DateTime",
+			"section": "methods",
+			"name": "DateTime:ToUniversalTime",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/DateTime#ToUniversalTime"
+		},
+		{
+			"kind": "datatype",
+			"owner": "DateTime",
+			"section": "methods",
+			"name": "DateTime:ToLocalTime",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/DateTime#ToLocalTime"
+		},
+		{
+			"kind": "datatype",
+			"owner": "DateTime",
+			"section": "methods",
+			"name": "DateTime:ToIsoDate",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/DateTime#ToIsoDate"
+		},
+		{
+			"kind": "datatype",
+			"owner": "DateTime",
+			"section": "methods",
+			"name": "DateTime:FormatUniversalTime",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/DateTime#FormatUniversalTime"
+		},
+		{
+			"kind": "datatype",
+			"owner": "DateTime",
+			"section": "methods",
+			"name": "DateTime:FormatLocalTime",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/DateTime#FormatLocalTime"
+		},
+		{
+			"kind": "datatype",
+			"owner": "DockWidgetPluginGuiInfo",
+			"section": "constructors",
+			"name": "DockWidgetPluginGuiInfo.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/DockWidgetPluginGuiInfo#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "DockWidgetPluginGuiInfo",
+			"section": "properties",
+			"name": "DockWidgetPluginGuiInfo.InitialEnabled",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/DockWidgetPluginGuiInfo#InitialEnabled"
+		},
+		{
+			"kind": "datatype",
+			"owner": "DockWidgetPluginGuiInfo",
+			"section": "properties",
+			"name": "DockWidgetPluginGuiInfo.InitialEnabledShouldOverrideRestore",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/DockWidgetPluginGuiInfo#InitialEnabledShouldOverrideRestore"
+		},
+		{
+			"kind": "datatype",
+			"owner": "DockWidgetPluginGuiInfo",
+			"section": "properties",
+			"name": "DockWidgetPluginGuiInfo.FloatingXSize",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/DockWidgetPluginGuiInfo#FloatingXSize"
+		},
+		{
+			"kind": "datatype",
+			"owner": "DockWidgetPluginGuiInfo",
+			"section": "properties",
+			"name": "DockWidgetPluginGuiInfo.FloatingYSize",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/DockWidgetPluginGuiInfo#FloatingYSize"
+		},
+		{
+			"kind": "datatype",
+			"owner": "DockWidgetPluginGuiInfo",
+			"section": "properties",
+			"name": "DockWidgetPluginGuiInfo.MinWidth",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/DockWidgetPluginGuiInfo#MinWidth"
+		},
+		{
+			"kind": "datatype",
+			"owner": "DockWidgetPluginGuiInfo",
+			"section": "properties",
+			"name": "DockWidgetPluginGuiInfo.MinHeight",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/DockWidgetPluginGuiInfo#MinHeight"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Enum",
+			"section": "methods",
+			"name": "Enum:GetEnumItems",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Enum#GetEnumItems"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Enum",
+			"section": "methods",
+			"name": "Enum:FromName",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Enum#FromName"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Enum",
+			"section": "methods",
+			"name": "Enum:FromValue",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Enum#FromValue"
+		},
+		{
+			"kind": "datatype",
+			"owner": "EnumItem",
+			"section": "properties",
+			"name": "EnumItem.Name",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/EnumItem#Name"
+		},
+		{
+			"kind": "datatype",
+			"owner": "EnumItem",
+			"section": "properties",
+			"name": "EnumItem.Value",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/EnumItem#Value"
+		},
+		{
+			"kind": "datatype",
+			"owner": "EnumItem",
+			"section": "properties",
+			"name": "EnumItem.EnumType",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/EnumItem#EnumType"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Enums",
+			"section": "methods",
+			"name": "Enums:GetEnums",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Enums#GetEnums"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Faces",
+			"section": "constructors",
+			"name": "Faces.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Faces#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Faces",
+			"section": "properties",
+			"name": "Faces.Top",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Faces#Top"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Faces",
+			"section": "properties",
+			"name": "Faces.Bottom",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Faces#Bottom"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Faces",
+			"section": "properties",
+			"name": "Faces.Left",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Faces#Left"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Faces",
+			"section": "properties",
+			"name": "Faces.Right",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Faces#Right"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Faces",
+			"section": "properties",
+			"name": "Faces.Back",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Faces#Back"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Faces",
+			"section": "properties",
+			"name": "Faces.Front",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Faces#Front"
+		},
+		{
+			"kind": "datatype",
+			"owner": "FloatCurveKey",
+			"section": "constructors",
+			"name": "FloatCurveKey.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/FloatCurveKey#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "FloatCurveKey",
+			"section": "properties",
+			"name": "FloatCurveKey.Interpolation",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/FloatCurveKey#Interpolation"
+		},
+		{
+			"kind": "datatype",
+			"owner": "FloatCurveKey",
+			"section": "properties",
+			"name": "FloatCurveKey.Time",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/FloatCurveKey#Time"
+		},
+		{
+			"kind": "datatype",
+			"owner": "FloatCurveKey",
+			"section": "properties",
+			"name": "FloatCurveKey.Value",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/FloatCurveKey#Value"
+		},
+		{
+			"kind": "datatype",
+			"owner": "FloatCurveKey",
+			"section": "properties",
+			"name": "FloatCurveKey.RightTangent",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/FloatCurveKey#RightTangent"
+		},
+		{
+			"kind": "datatype",
+			"owner": "FloatCurveKey",
+			"section": "properties",
+			"name": "FloatCurveKey.LeftTangent",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/FloatCurveKey#LeftTangent"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Font",
+			"section": "constructors",
+			"name": "Font.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Font#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Font",
+			"section": "constructors",
+			"name": "Font.fromEnum",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Font#fromEnum"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Font",
+			"section": "constructors",
+			"name": "Font.fromName",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Font#fromName"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Font",
+			"section": "constructors",
+			"name": "Font.fromId",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Font#fromId"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Font",
+			"section": "properties",
+			"name": "Font.Family",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Font#Family"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Font",
+			"section": "properties",
+			"name": "Font.Weight",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Font#Weight"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Font",
+			"section": "properties",
+			"name": "Font.Style",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Font#Style"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Font",
+			"section": "properties",
+			"name": "Font.Bold",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Font#Bold"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Instance",
+			"section": "constructors",
+			"name": "Instance.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Instance#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Instance",
+			"section": "constructors",
+			"name": "Instance.fromExisting",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Instance#fromExisting"
+		},
+		{
+			"kind": "datatype",
+			"owner": "InstanceHandle",
+			"section": "constructors",
+			"name": "InstanceHandle.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/InstanceHandle#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "InstanceHandle",
+			"section": "methods",
+			"name": "InstanceHandle:Get",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/InstanceHandle#Get"
+		},
+		{
+			"kind": "datatype",
+			"owner": "InstanceHandle",
+			"section": "methods",
+			"name": "InstanceHandle:Wait",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/InstanceHandle#Wait"
+		},
+		{
+			"kind": "datatype",
+			"owner": "NumberRange",
+			"section": "constructors",
+			"name": "NumberRange.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/NumberRange#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "NumberRange",
+			"section": "properties",
+			"name": "NumberRange.Min",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/NumberRange#Min"
+		},
+		{
+			"kind": "datatype",
+			"owner": "NumberRange",
+			"section": "properties",
+			"name": "NumberRange.Max",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/NumberRange#Max"
+		},
+		{
+			"kind": "datatype",
+			"owner": "NumberSequence",
+			"section": "constructors",
+			"name": "NumberSequence.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/NumberSequence#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "NumberSequence",
+			"section": "properties",
+			"name": "NumberSequence.Keypoints",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/NumberSequence#Keypoints"
+		},
+		{
+			"kind": "datatype",
+			"owner": "NumberSequenceKeypoint",
+			"section": "constructors",
+			"name": "NumberSequenceKeypoint.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/NumberSequenceKeypoint#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "NumberSequenceKeypoint",
+			"section": "properties",
+			"name": "NumberSequenceKeypoint.Envelope",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/NumberSequenceKeypoint#Envelope"
+		},
+		{
+			"kind": "datatype",
+			"owner": "NumberSequenceKeypoint",
+			"section": "properties",
+			"name": "NumberSequenceKeypoint.Time",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/NumberSequenceKeypoint#Time"
+		},
+		{
+			"kind": "datatype",
+			"owner": "NumberSequenceKeypoint",
+			"section": "properties",
+			"name": "NumberSequenceKeypoint.Value",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/NumberSequenceKeypoint#Value"
+		},
+		{
+			"kind": "datatype",
+			"owner": "OverlapParams",
+			"section": "constructors",
+			"name": "OverlapParams.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "OverlapParams",
+			"section": "properties",
+			"name": "OverlapParams.ExcludeInstances",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams#ExcludeInstances"
+		},
+		{
+			"kind": "datatype",
+			"owner": "OverlapParams",
+			"section": "properties",
+			"name": "OverlapParams.IncludeInstances",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams#IncludeInstances"
+		},
+		{
+			"kind": "datatype",
+			"owner": "OverlapParams",
+			"section": "properties",
+			"name": "OverlapParams.MaxParts",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams#MaxParts"
+		},
+		{
+			"kind": "datatype",
+			"owner": "OverlapParams",
+			"section": "properties",
+			"name": "OverlapParams.CollisionGroup",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams#CollisionGroup"
+		},
+		{
+			"kind": "datatype",
+			"owner": "OverlapParams",
+			"section": "properties",
+			"name": "OverlapParams.Tolerance",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams#Tolerance"
+		},
+		{
+			"kind": "datatype",
+			"owner": "OverlapParams",
+			"section": "properties",
+			"name": "OverlapParams.RespectCanCollide",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams#RespectCanCollide"
+		},
+		{
+			"kind": "datatype",
+			"owner": "OverlapParams",
+			"section": "properties",
+			"name": "OverlapParams.BruteForceAllSlow",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams#BruteForceAllSlow"
+		},
+		{
+			"kind": "datatype",
+			"owner": "OverlapParams",
+			"section": "properties",
+			"name": "OverlapParams.FilterDescendantsInstances",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams#FilterDescendantsInstances"
+		},
+		{
+			"kind": "datatype",
+			"owner": "OverlapParams",
+			"section": "properties",
+			"name": "OverlapParams.FilterType",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams#FilterType"
+		},
+		{
+			"kind": "datatype",
+			"owner": "OverlapParams",
+			"section": "methods",
+			"name": "OverlapParams:AddToFilter",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams#AddToFilter"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Path2DControlPoint",
+			"section": "constructors",
+			"name": "Path2DControlPoint.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Path2DControlPoint#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Path2DControlPoint",
+			"section": "properties",
+			"name": "Path2DControlPoint.Position",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Path2DControlPoint#Position"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Path2DControlPoint",
+			"section": "properties",
+			"name": "Path2DControlPoint.LeftTangent",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Path2DControlPoint#LeftTangent"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Path2DControlPoint",
+			"section": "properties",
+			"name": "Path2DControlPoint.RightTangent",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Path2DControlPoint#RightTangent"
+		},
+		{
+			"kind": "datatype",
+			"owner": "PathWaypoint",
+			"section": "constructors",
+			"name": "PathWaypoint.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/PathWaypoint#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "PathWaypoint",
+			"section": "properties",
+			"name": "PathWaypoint.Action",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/PathWaypoint#Action"
+		},
+		{
+			"kind": "datatype",
+			"owner": "PathWaypoint",
+			"section": "properties",
+			"name": "PathWaypoint.Position",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/PathWaypoint#Position"
+		},
+		{
+			"kind": "datatype",
+			"owner": "PathWaypoint",
+			"section": "properties",
+			"name": "PathWaypoint.Label",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/PathWaypoint#Label"
+		},
+		{
+			"kind": "datatype",
+			"owner": "PhysicalProperties",
+			"section": "constructors",
+			"name": "PhysicalProperties.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/PhysicalProperties#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "PhysicalProperties",
+			"section": "properties",
+			"name": "PhysicalProperties.AcousticAbsorption",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/PhysicalProperties#AcousticAbsorption"
+		},
+		{
+			"kind": "datatype",
+			"owner": "PhysicalProperties",
+			"section": "properties",
+			"name": "PhysicalProperties.Density",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/PhysicalProperties#Density"
+		},
+		{
+			"kind": "datatype",
+			"owner": "PhysicalProperties",
+			"section": "properties",
+			"name": "PhysicalProperties.Friction",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/PhysicalProperties#Friction"
+		},
+		{
+			"kind": "datatype",
+			"owner": "PhysicalProperties",
+			"section": "properties",
+			"name": "PhysicalProperties.Elasticity",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/PhysicalProperties#Elasticity"
+		},
+		{
+			"kind": "datatype",
+			"owner": "PhysicalProperties",
+			"section": "properties",
+			"name": "PhysicalProperties.FrictionWeight",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/PhysicalProperties#FrictionWeight"
+		},
+		{
+			"kind": "datatype",
+			"owner": "PhysicalProperties",
+			"section": "properties",
+			"name": "PhysicalProperties.ElasticityWeight",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/PhysicalProperties#ElasticityWeight"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RBXScriptConnection",
+			"section": "properties",
+			"name": "RBXScriptConnection.Connected",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RBXScriptConnection#Connected"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RBXScriptConnection",
+			"section": "methods",
+			"name": "RBXScriptConnection:Disconnect",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RBXScriptConnection#Disconnect"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RBXScriptSignal",
+			"section": "methods",
+			"name": "RBXScriptSignal:Connect",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RBXScriptSignal#Connect"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RBXScriptSignal",
+			"section": "methods",
+			"name": "RBXScriptSignal:ConnectParallel",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RBXScriptSignal#ConnectParallel"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RBXScriptSignal",
+			"section": "methods",
+			"name": "RBXScriptSignal:Once",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RBXScriptSignal#Once"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RBXScriptSignal",
+			"section": "methods",
+			"name": "RBXScriptSignal:Wait",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RBXScriptSignal#Wait"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Random",
+			"section": "constructors",
+			"name": "Random.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Random#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Random",
+			"section": "methods",
+			"name": "Random:NextInteger",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Random#NextInteger"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Random",
+			"section": "methods",
+			"name": "Random:NextNumber",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Random#NextNumber"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Random",
+			"section": "methods",
+			"name": "Random:Shuffle",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Random#Shuffle"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Random",
+			"section": "methods",
+			"name": "Random:NextUnitVector",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Random#NextUnitVector"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Random",
+			"section": "methods",
+			"name": "Random:Clone",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Random#Clone"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Ray",
+			"section": "constructors",
+			"name": "Ray.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Ray#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Ray",
+			"section": "properties",
+			"name": "Ray.Unit",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Ray#Unit"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Ray",
+			"section": "properties",
+			"name": "Ray.Origin",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Ray#Origin"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Ray",
+			"section": "properties",
+			"name": "Ray.Direction",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Ray#Direction"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Ray",
+			"section": "methods",
+			"name": "Ray:ClosestPoint",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Ray#ClosestPoint"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Ray",
+			"section": "methods",
+			"name": "Ray:Distance",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Ray#Distance"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RaycastParams",
+			"section": "constructors",
+			"name": "RaycastParams.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RaycastParams",
+			"section": "properties",
+			"name": "RaycastParams.ExcludeInstances",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#ExcludeInstances"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RaycastParams",
+			"section": "properties",
+			"name": "RaycastParams.IncludeInstances",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#IncludeInstances"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RaycastParams",
+			"section": "properties",
+			"name": "RaycastParams.IgnoreWater",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#IgnoreWater"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RaycastParams",
+			"section": "properties",
+			"name": "RaycastParams.CollisionGroup",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#CollisionGroup"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RaycastParams",
+			"section": "properties",
+			"name": "RaycastParams.RespectCanCollide",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#RespectCanCollide"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RaycastParams",
+			"section": "properties",
+			"name": "RaycastParams.BruteForceAllSlow",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#BruteForceAllSlow"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RaycastParams",
+			"section": "properties",
+			"name": "RaycastParams.Margin",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#Margin"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RaycastParams",
+			"section": "properties",
+			"name": "RaycastParams.SizeGradient",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#SizeGradient"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RaycastParams",
+			"section": "properties",
+			"name": "RaycastParams.FilterDescendantsInstances",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#FilterDescendantsInstances"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RaycastParams",
+			"section": "properties",
+			"name": "RaycastParams.FilterType",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#FilterType"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RaycastParams",
+			"section": "methods",
+			"name": "RaycastParams:AddToFilter",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#AddToFilter"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RaycastResult",
+			"section": "properties",
+			"name": "RaycastResult.Distance",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastResult#Distance"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RaycastResult",
+			"section": "properties",
+			"name": "RaycastResult.Instance",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastResult#Instance"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RaycastResult",
+			"section": "properties",
+			"name": "RaycastResult.Material",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastResult#Material"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RaycastResult",
+			"section": "properties",
+			"name": "RaycastResult.Position",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastResult#Position"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RaycastResult",
+			"section": "properties",
+			"name": "RaycastResult.Normal",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastResult#Normal"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Rect",
+			"section": "constructors",
+			"name": "Rect.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Rect#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Rect",
+			"section": "properties",
+			"name": "Rect.Width",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Rect#Width"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Rect",
+			"section": "properties",
+			"name": "Rect.Height",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Rect#Height"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Rect",
+			"section": "properties",
+			"name": "Rect.Min",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Rect#Min"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Rect",
+			"section": "properties",
+			"name": "Rect.Max",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Rect#Max"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Region3",
+			"section": "constructors",
+			"name": "Region3.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Region3#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Region3",
+			"section": "properties",
+			"name": "Region3.CFrame",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Region3#CFrame"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Region3",
+			"section": "properties",
+			"name": "Region3.Size",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Region3#Size"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Region3",
+			"section": "methods",
+			"name": "Region3:ExpandToGrid",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Region3#ExpandToGrid"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Region3int16",
+			"section": "constructors",
+			"name": "Region3int16.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Region3int16#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Region3int16",
+			"section": "properties",
+			"name": "Region3int16.Min",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Region3int16#Min"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Region3int16",
+			"section": "properties",
+			"name": "Region3int16.Max",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Region3int16#Max"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RotationCurveKey",
+			"section": "constructors",
+			"name": "RotationCurveKey.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RotationCurveKey#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RotationCurveKey",
+			"section": "properties",
+			"name": "RotationCurveKey.Interpolation",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RotationCurveKey#Interpolation"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RotationCurveKey",
+			"section": "properties",
+			"name": "RotationCurveKey.Time",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RotationCurveKey#Time"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RotationCurveKey",
+			"section": "properties",
+			"name": "RotationCurveKey.Value",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RotationCurveKey#Value"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RotationCurveKey",
+			"section": "properties",
+			"name": "RotationCurveKey.RightTangent",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RotationCurveKey#RightTangent"
+		},
+		{
+			"kind": "datatype",
+			"owner": "RotationCurveKey",
+			"section": "properties",
+			"name": "RotationCurveKey.LeftTangent",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RotationCurveKey#LeftTangent"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Secret",
+			"section": "methods",
+			"name": "Secret:AddPrefix",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Secret#AddPrefix"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Secret",
+			"section": "methods",
+			"name": "Secret:AddSuffix",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Secret#AddSuffix"
+		},
+		{
+			"kind": "datatype",
+			"owner": "SecurityCapabilities",
+			"section": "constructors",
+			"name": "SecurityCapabilities.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/SecurityCapabilities#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "SecurityCapabilities",
+			"section": "constructors",
+			"name": "SecurityCapabilities.fromCurrent",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/SecurityCapabilities#fromCurrent"
+		},
+		{
+			"kind": "datatype",
+			"owner": "SecurityCapabilities",
+			"section": "methods",
+			"name": "SecurityCapabilities:Add",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/SecurityCapabilities#Add"
+		},
+		{
+			"kind": "datatype",
+			"owner": "SecurityCapabilities",
+			"section": "methods",
+			"name": "SecurityCapabilities:Remove",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/SecurityCapabilities#Remove"
+		},
+		{
+			"kind": "datatype",
+			"owner": "SecurityCapabilities",
+			"section": "methods",
+			"name": "SecurityCapabilities:Contains",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/SecurityCapabilities#Contains"
+		},
+		{
+			"kind": "datatype",
+			"owner": "SharedTable",
+			"section": "constructors",
+			"name": "SharedTable.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/SharedTable#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "SharedTable",
+			"section": "functions",
+			"name": "SharedTable.clear",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/SharedTable#clear"
+		},
+		{
+			"kind": "datatype",
+			"owner": "SharedTable",
+			"section": "functions",
+			"name": "SharedTable.clone",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/SharedTable#clone"
+		},
+		{
+			"kind": "datatype",
+			"owner": "SharedTable",
+			"section": "functions",
+			"name": "SharedTable.cloneAndFreeze",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/SharedTable#cloneAndFreeze"
+		},
+		{
+			"kind": "datatype",
+			"owner": "SharedTable",
+			"section": "functions",
+			"name": "SharedTable.increment",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/SharedTable#increment"
+		},
+		{
+			"kind": "datatype",
+			"owner": "SharedTable",
+			"section": "functions",
+			"name": "SharedTable.isFrozen",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/SharedTable#isFrozen"
+		},
+		{
+			"kind": "datatype",
+			"owner": "SharedTable",
+			"section": "functions",
+			"name": "SharedTable.size",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/SharedTable#size"
+		},
+		{
+			"kind": "datatype",
+			"owner": "SharedTable",
+			"section": "functions",
+			"name": "SharedTable.update",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/SharedTable#update"
+		},
+		{
+			"kind": "datatype",
+			"owner": "TweenInfo",
+			"section": "constructors",
+			"name": "TweenInfo.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/TweenInfo#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "TweenInfo",
+			"section": "properties",
+			"name": "TweenInfo.EasingDirection",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/TweenInfo#EasingDirection"
+		},
+		{
+			"kind": "datatype",
+			"owner": "TweenInfo",
+			"section": "properties",
+			"name": "TweenInfo.Time",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/TweenInfo#Time"
+		},
+		{
+			"kind": "datatype",
+			"owner": "TweenInfo",
+			"section": "properties",
+			"name": "TweenInfo.DelayTime",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/TweenInfo#DelayTime"
+		},
+		{
+			"kind": "datatype",
+			"owner": "TweenInfo",
+			"section": "properties",
+			"name": "TweenInfo.RepeatCount",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/TweenInfo#RepeatCount"
+		},
+		{
+			"kind": "datatype",
+			"owner": "TweenInfo",
+			"section": "properties",
+			"name": "TweenInfo.EasingStyle",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/TweenInfo#EasingStyle"
+		},
+		{
+			"kind": "datatype",
+			"owner": "TweenInfo",
+			"section": "properties",
+			"name": "TweenInfo.Reverses",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/TweenInfo#Reverses"
+		},
+		{
+			"kind": "datatype",
+			"owner": "UDim",
+			"section": "constructors",
+			"name": "UDim.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/UDim#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "UDim",
+			"section": "properties",
+			"name": "UDim.Scale",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/UDim#Scale"
+		},
+		{
+			"kind": "datatype",
+			"owner": "UDim",
+			"section": "properties",
+			"name": "UDim.Offset",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/UDim#Offset"
+		},
+		{
+			"kind": "datatype",
+			"owner": "UDim",
+			"section": "math_operations",
+			"name": "UDim + UDim",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/UDim#math-operations",
+			"a": "UDim",
+			"b": "UDim",
+			"operation": "+"
+		},
+		{
+			"kind": "datatype",
+			"owner": "UDim",
+			"section": "math_operations",
+			"name": "UDim - UDim",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/UDim#math-operations",
+			"a": "UDim",
+			"b": "UDim",
+			"operation": "-"
+		},
+		{
+			"kind": "datatype",
+			"owner": "UDim2",
+			"section": "constructors",
+			"name": "UDim2.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/UDim2#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "UDim2",
+			"section": "constructors",
+			"name": "UDim2.fromScale",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/UDim2#fromScale"
+		},
+		{
+			"kind": "datatype",
+			"owner": "UDim2",
+			"section": "constructors",
+			"name": "UDim2.fromOffset",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/UDim2#fromOffset"
+		},
+		{
+			"kind": "datatype",
+			"owner": "UDim2",
+			"section": "properties",
+			"name": "UDim2.X",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/UDim2#X"
+		},
+		{
+			"kind": "datatype",
+			"owner": "UDim2",
+			"section": "properties",
+			"name": "UDim2.Y",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/UDim2#Y"
+		},
+		{
+			"kind": "datatype",
+			"owner": "UDim2",
+			"section": "properties",
+			"name": "UDim2.Width",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/UDim2#Width"
+		},
+		{
+			"kind": "datatype",
+			"owner": "UDim2",
+			"section": "properties",
+			"name": "UDim2.Height",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/UDim2#Height"
+		},
+		{
+			"kind": "datatype",
+			"owner": "UDim2",
+			"section": "methods",
+			"name": "UDim2:Lerp",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/UDim2#Lerp"
+		},
+		{
+			"kind": "datatype",
+			"owner": "UDim2",
+			"section": "math_operations",
+			"name": "UDim2 + UDim2",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/UDim2#math-operations",
+			"a": "UDim2",
+			"b": "UDim2",
+			"operation": "+"
+		},
+		{
+			"kind": "datatype",
+			"owner": "UDim2",
+			"section": "math_operations",
+			"name": "UDim2 - UDim2",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/UDim2#math-operations",
+			"a": "UDim2",
+			"b": "UDim2",
+			"operation": "-"
+		},
+		{
+			"kind": "datatype",
+			"owner": "User",
+			"section": "constructors",
+			"name": "User.fromId",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/User#fromId"
+		},
+		{
+			"kind": "datatype",
+			"owner": "User",
+			"section": "constructors",
+			"name": "User.fromString",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/User#fromString"
+		},
+		{
+			"kind": "datatype",
+			"owner": "User",
+			"section": "properties",
+			"name": "User.Id",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/User#Id"
+		},
+		{
+			"kind": "datatype",
+			"owner": "User",
+			"section": "properties",
+			"name": "User.DomainType",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/User#DomainType"
+		},
+		{
+			"kind": "datatype",
+			"owner": "User",
+			"section": "properties",
+			"name": "User.DomainId",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/User#DomainId"
+		},
+		{
+			"kind": "datatype",
+			"owner": "User",
+			"section": "methods",
+			"name": "User:ToString",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/User#ToString"
+		},
+		{
+			"kind": "datatype",
+			"owner": "ValueCurveKey",
+			"section": "constructors",
+			"name": "ValueCurveKey.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/ValueCurveKey#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "ValueCurveKey",
+			"section": "properties",
+			"name": "ValueCurveKey.Interpolation",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/ValueCurveKey#Interpolation"
+		},
+		{
+			"kind": "datatype",
+			"owner": "ValueCurveKey",
+			"section": "properties",
+			"name": "ValueCurveKey.Time",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/ValueCurveKey#Time"
+		},
+		{
+			"kind": "datatype",
+			"owner": "ValueCurveKey",
+			"section": "properties",
+			"name": "ValueCurveKey.Value",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/ValueCurveKey#Value"
+		},
+		{
+			"kind": "datatype",
+			"owner": "ValueCurveKey",
+			"section": "properties",
+			"name": "ValueCurveKey.RightTangent",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/ValueCurveKey#RightTangent"
+		},
+		{
+			"kind": "datatype",
+			"owner": "ValueCurveKey",
+			"section": "properties",
+			"name": "ValueCurveKey.LeftTangent",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/ValueCurveKey#LeftTangent"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "constructors",
+			"name": "Vector2.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "constants",
+			"name": "Vector2.zero",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#zero"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "constants",
+			"name": "Vector2.one",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#one"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "constants",
+			"name": "Vector2.xAxis",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#xAxis"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "constants",
+			"name": "Vector2.yAxis",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#yAxis"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "properties",
+			"name": "Vector2.X",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#X"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "properties",
+			"name": "Vector2.Y",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#Y"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "properties",
+			"name": "Vector2.Magnitude",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#Magnitude"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "properties",
+			"name": "Vector2.Unit",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#Unit"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "methods",
+			"name": "Vector2:Cross",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#Cross"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "methods",
+			"name": "Vector2:Abs",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#Abs"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "methods",
+			"name": "Vector2:Ceil",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#Ceil"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "methods",
+			"name": "Vector2:Floor",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#Floor"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "methods",
+			"name": "Vector2:Sign",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#Sign"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "methods",
+			"name": "Vector2:Angle",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#Angle"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "methods",
+			"name": "Vector2:Dot",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#Dot"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "methods",
+			"name": "Vector2:Lerp",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#Lerp"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "methods",
+			"name": "Vector2:Max",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#Max"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "methods",
+			"name": "Vector2:Min",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#Min"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "methods",
+			"name": "Vector2:FuzzyEq",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#FuzzyEq"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "math_operations",
+			"name": "Vector2 + Vector2",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#math-operations",
+			"a": "Vector2",
+			"b": "Vector2",
+			"operation": "+"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "math_operations",
+			"name": "Vector2 - Vector2",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#math-operations",
+			"a": "Vector2",
+			"b": "Vector2",
+			"operation": "-"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "math_operations",
+			"name": "Vector2 * Vector2",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#math-operations",
+			"a": "Vector2",
+			"b": "Vector2",
+			"operation": "*"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "math_operations",
+			"name": "Vector2 / Vector2",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#math-operations",
+			"a": "Vector2",
+			"b": "Vector2",
+			"operation": "/"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "math_operations",
+			"name": "Vector2 * number",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#math-operations",
+			"a": "Vector2",
+			"b": "number",
+			"operation": "*"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2",
+			"section": "math_operations",
+			"name": "Vector2 / number",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2#math-operations",
+			"a": "Vector2",
+			"b": "number",
+			"operation": "/"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2int16",
+			"section": "constructors",
+			"name": "Vector2int16.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2int16#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2int16",
+			"section": "properties",
+			"name": "Vector2int16.X",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2int16#X"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2int16",
+			"section": "properties",
+			"name": "Vector2int16.Y",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2int16#Y"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2int16",
+			"section": "math_operations",
+			"name": "Vector2int16 + Vector2int16",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2int16#math-operations",
+			"a": "Vector2int16",
+			"b": "Vector2int16",
+			"operation": "+"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2int16",
+			"section": "math_operations",
+			"name": "Vector2int16 - Vector2int16",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2int16#math-operations",
+			"a": "Vector2int16",
+			"b": "Vector2int16",
+			"operation": "-"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2int16",
+			"section": "math_operations",
+			"name": "Vector2int16 * Vector2int16",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2int16#math-operations",
+			"a": "Vector2int16",
+			"b": "Vector2int16",
+			"operation": "*"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2int16",
+			"section": "math_operations",
+			"name": "Vector2int16 / Vector2int16",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2int16#math-operations",
+			"a": "Vector2int16",
+			"b": "Vector2int16",
+			"operation": "/"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2int16",
+			"section": "math_operations",
+			"name": "Vector2int16 * number",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2int16#math-operations",
+			"a": "Vector2int16",
+			"b": "number",
+			"operation": "*"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector2int16",
+			"section": "math_operations",
+			"name": "Vector2int16 / number",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector2int16#math-operations",
+			"a": "Vector2int16",
+			"b": "number",
+			"operation": "/"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "constructors",
+			"name": "Vector3.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "constructors",
+			"name": "Vector3.FromNormalId",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#FromNormalId"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "constructors",
+			"name": "Vector3.FromAxis",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#FromAxis"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "constants",
+			"name": "Vector3.zero",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#zero"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "constants",
+			"name": "Vector3.one",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#one"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "constants",
+			"name": "Vector3.xAxis",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#xAxis"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "constants",
+			"name": "Vector3.yAxis",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#yAxis"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "constants",
+			"name": "Vector3.zAxis",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#zAxis"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "properties",
+			"name": "Vector3.X",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#X"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "properties",
+			"name": "Vector3.Y",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#Y"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "properties",
+			"name": "Vector3.Z",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#Z"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "properties",
+			"name": "Vector3.Magnitude",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#Magnitude"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "properties",
+			"name": "Vector3.Unit",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#Unit"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "methods",
+			"name": "Vector3:Abs",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#Abs"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "methods",
+			"name": "Vector3:Ceil",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#Ceil"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "methods",
+			"name": "Vector3:Floor",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#Floor"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "methods",
+			"name": "Vector3:Sign",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#Sign"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "methods",
+			"name": "Vector3:Cross",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#Cross"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "methods",
+			"name": "Vector3:Angle",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#Angle"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "methods",
+			"name": "Vector3:Dot",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#Dot"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "methods",
+			"name": "Vector3:FuzzyEq",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#FuzzyEq"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "methods",
+			"name": "Vector3:Lerp",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#Lerp"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "methods",
+			"name": "Vector3:Max",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#Max"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "methods",
+			"name": "Vector3:Min",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#Min"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "math_operations",
+			"name": "Vector3 + Vector3",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#math-operations",
+			"a": "Vector3",
+			"b": "Vector3",
+			"operation": "+"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "math_operations",
+			"name": "Vector3 - Vector3",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#math-operations",
+			"a": "Vector3",
+			"b": "Vector3",
+			"operation": "-"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "math_operations",
+			"name": "Vector3 * Vector3",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#math-operations",
+			"a": "Vector3",
+			"b": "Vector3",
+			"operation": "*"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "math_operations",
+			"name": "Vector3 / Vector3",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#math-operations",
+			"a": "Vector3",
+			"b": "Vector3",
+			"operation": "/"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "math_operations",
+			"name": "Vector3 // Vector3",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#math-operations",
+			"a": "Vector3",
+			"b": "Vector3",
+			"operation": "//"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "math_operations",
+			"name": "Vector3 * number",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#math-operations",
+			"a": "Vector3",
+			"b": "number",
+			"operation": "*"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "math_operations",
+			"name": "Vector3 / number",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#math-operations",
+			"a": "Vector3",
+			"b": "number",
+			"operation": "/"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3",
+			"section": "math_operations",
+			"name": "Vector3 // number",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3#math-operations",
+			"a": "Vector3",
+			"b": "number",
+			"operation": "//"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3int16",
+			"section": "constructors",
+			"name": "Vector3int16.new",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3int16#new"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3int16",
+			"section": "properties",
+			"name": "Vector3int16.X",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3int16#X"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3int16",
+			"section": "properties",
+			"name": "Vector3int16.Y",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3int16#Y"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3int16",
+			"section": "properties",
+			"name": "Vector3int16.Z",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3int16#Z"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3int16",
+			"section": "math_operations",
+			"name": "Vector3int16 + Vector3int16",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3int16#math-operations",
+			"a": "Vector3int16",
+			"b": "Vector3int16",
+			"operation": "+"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3int16",
+			"section": "math_operations",
+			"name": "Vector3int16 - Vector3int16",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3int16#math-operations",
+			"a": "Vector3int16",
+			"b": "Vector3int16",
+			"operation": "-"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3int16",
+			"section": "math_operations",
+			"name": "Vector3int16 * Vector3int16",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3int16#math-operations",
+			"a": "Vector3int16",
+			"b": "Vector3int16",
+			"operation": "*"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3int16",
+			"section": "math_operations",
+			"name": "Vector3int16 / Vector3int16",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3int16#math-operations",
+			"a": "Vector3int16",
+			"b": "Vector3int16",
+			"operation": "/"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3int16",
+			"section": "math_operations",
+			"name": "Vector3int16 * number",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3int16#math-operations",
+			"a": "Vector3int16",
+			"b": "number",
+			"operation": "*"
+		},
+		{
+			"kind": "datatype",
+			"owner": "Vector3int16",
+			"section": "math_operations",
+			"name": "Vector3int16 / number",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/Vector3int16#math-operations",
+			"a": "Vector3int16",
+			"b": "number",
+			"operation": "/"
+		},
+		{
+			"kind": "library",
+			"owner": "bit32",
+			"section": "functions",
+			"name": "bit32.arshift",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/bit32#arshift"
+		},
+		{
+			"kind": "library",
+			"owner": "bit32",
+			"section": "functions",
+			"name": "bit32.band",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/bit32#band"
+		},
+		{
+			"kind": "library",
+			"owner": "bit32",
+			"section": "functions",
+			"name": "bit32.bnot",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/bit32#bnot"
+		},
+		{
+			"kind": "library",
+			"owner": "bit32",
+			"section": "functions",
+			"name": "bit32.bor",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/bit32#bor"
+		},
+		{
+			"kind": "library",
+			"owner": "bit32",
+			"section": "functions",
+			"name": "bit32.btest",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/bit32#btest"
+		},
+		{
+			"kind": "library",
+			"owner": "bit32",
+			"section": "functions",
+			"name": "bit32.bxor",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/bit32#bxor"
+		},
+		{
+			"kind": "library",
+			"owner": "bit32",
+			"section": "functions",
+			"name": "bit32.byteswap",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/bit32#byteswap"
+		},
+		{
+			"kind": "library",
+			"owner": "bit32",
+			"section": "functions",
+			"name": "bit32.countlz",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/bit32#countlz"
+		},
+		{
+			"kind": "library",
+			"owner": "bit32",
+			"section": "functions",
+			"name": "bit32.countrz",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/bit32#countrz"
+		},
+		{
+			"kind": "library",
+			"owner": "bit32",
+			"section": "functions",
+			"name": "bit32.extract",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/bit32#extract"
+		},
+		{
+			"kind": "library",
+			"owner": "bit32",
+			"section": "functions",
+			"name": "bit32.replace",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/bit32#replace"
+		},
+		{
+			"kind": "library",
+			"owner": "bit32",
+			"section": "functions",
+			"name": "bit32.lrotate",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/bit32#lrotate"
+		},
+		{
+			"kind": "library",
+			"owner": "bit32",
+			"section": "functions",
+			"name": "bit32.lshift",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/bit32#lshift"
+		},
+		{
+			"kind": "library",
+			"owner": "bit32",
+			"section": "functions",
+			"name": "bit32.rrotate",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/bit32#rrotate"
+		},
+		{
+			"kind": "library",
+			"owner": "bit32",
+			"section": "functions",
+			"name": "bit32.rshift",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/bit32#rshift"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.create",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#create"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.fromstring",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#fromstring"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.tostring",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#tostring"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.len",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#len"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.readbits",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readbits"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.readi8",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readi8"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.readu8",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readu8"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.readi16",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readi16"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.readu16",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readu16"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.readi32",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readi32"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.readu32",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readu32"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.readf32",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readf32"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.readvectorf32x2",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readvectorf32x2"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.readvectorf32x3",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readvectorf32x3"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.readf64",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readf64"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.writebits",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writebits"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.writei8",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writei8"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.writeu8",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writeu8"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.writei16",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writei16"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.writeu16",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writeu16"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.writei32",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writei32"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.writeu32",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writeu32"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.writef32",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writef32"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.writevectorf32x2",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writevectorf32x2"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.writevectorf32x3",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writevectorf32x3"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.writef64",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writef64"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.readstring",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readstring"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.writestring",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writestring"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.copy",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#copy"
+		},
+		{
+			"kind": "library",
+			"owner": "buffer",
+			"section": "functions",
+			"name": "buffer.fill",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#fill"
+		},
+		{
+			"kind": "library",
+			"owner": "coroutine",
+			"section": "functions",
+			"name": "coroutine.close",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/coroutine#close"
+		},
+		{
+			"kind": "library",
+			"owner": "coroutine",
+			"section": "functions",
+			"name": "coroutine.create",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/coroutine#create"
+		},
+		{
+			"kind": "library",
+			"owner": "coroutine",
+			"section": "functions",
+			"name": "coroutine.finally",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/coroutine#finally"
+		},
+		{
+			"kind": "library",
+			"owner": "coroutine",
+			"section": "functions",
+			"name": "coroutine.isyieldable",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/coroutine#isyieldable"
+		},
+		{
+			"kind": "library",
+			"owner": "coroutine",
+			"section": "functions",
+			"name": "coroutine.resume",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/coroutine#resume"
+		},
+		{
+			"kind": "library",
+			"owner": "coroutine",
+			"section": "functions",
+			"name": "coroutine.running",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/coroutine#running"
+		},
+		{
+			"kind": "library",
+			"owner": "coroutine",
+			"section": "functions",
+			"name": "coroutine.status",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/coroutine#status"
+		},
+		{
+			"kind": "library",
+			"owner": "coroutine",
+			"section": "functions",
+			"name": "coroutine.wrap",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/coroutine#wrap"
+		},
+		{
+			"kind": "library",
+			"owner": "coroutine",
+			"section": "functions",
+			"name": "coroutine.yield",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/coroutine#yield"
+		},
+		{
+			"kind": "library",
+			"owner": "debug",
+			"section": "functions",
+			"name": "debug.traceback",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/debug#traceback"
+		},
+		{
+			"kind": "library",
+			"owner": "debug",
+			"section": "functions",
+			"name": "debug.info",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/debug#info"
+		},
+		{
+			"kind": "library",
+			"owner": "debug",
+			"section": "functions",
+			"name": "debug.profilebegin",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/debug#profilebegin"
+		},
+		{
+			"kind": "library",
+			"owner": "debug",
+			"section": "functions",
+			"name": "debug.profileend",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/debug#profileend"
+		},
+		{
+			"kind": "library",
+			"owner": "debug",
+			"section": "functions",
+			"name": "debug.getmemorycategory",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/debug#getmemorycategory"
+		},
+		{
+			"kind": "library",
+			"owner": "debug",
+			"section": "functions",
+			"name": "debug.setmemorycategory",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/debug#setmemorycategory"
+		},
+		{
+			"kind": "library",
+			"owner": "debug",
+			"section": "functions",
+			"name": "debug.resetmemorycategory",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/debug#resetmemorycategory"
+		},
+		{
+			"kind": "library",
+			"owner": "debug",
+			"section": "functions",
+			"name": "debug.dumpcodesize",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/debug#dumpcodesize"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "properties",
+			"name": "math.e",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#e"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "properties",
+			"name": "math.huge",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#huge"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "properties",
+			"name": "math.nan",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#nan"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "properties",
+			"name": "math.phi",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#phi"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "properties",
+			"name": "math.pi",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#pi"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "properties",
+			"name": "math.sqrt2",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#sqrt2"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "properties",
+			"name": "math.tau",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#tau"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.abs",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#abs"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.acos",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#acos"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.asin",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#asin"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.atan",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#atan"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.atan2",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#atan2"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.ceil",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#ceil"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.clamp",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#clamp"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.cos",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#cos"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.cosh",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#cosh"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.deg",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#deg"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.exp",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#exp"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.floor",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#floor"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.fmod",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#fmod"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.frexp",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#frexp"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.isfinite",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#isfinite"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.isinf",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#isinf"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.isnan",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#isnan"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.ldexp",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#ldexp"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.lerp",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#lerp"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.log",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#log"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.log10",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#log10"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.map",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#map"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.max",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#max"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.min",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#min"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.modf",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#modf"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.noise",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#noise"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.pow",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#pow"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.rad",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#rad"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.random",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#random"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.randomseed",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#randomseed"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.round",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#round"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.sign",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#sign"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.sin",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#sin"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.sinh",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#sinh"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.sqrt",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#sqrt"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.tan",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#tan"
+		},
+		{
+			"kind": "library",
+			"owner": "math",
+			"section": "functions",
+			"name": "math.tanh",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/math#tanh"
+		},
+		{
+			"kind": "library",
+			"owner": "os",
+			"section": "functions",
+			"name": "os.clock",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/os#clock"
+		},
+		{
+			"kind": "library",
+			"owner": "os",
+			"section": "functions",
+			"name": "os.date",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/os#date"
+		},
+		{
+			"kind": "library",
+			"owner": "os",
+			"section": "functions",
+			"name": "os.difftime",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/os#difftime"
+		},
+		{
+			"kind": "library",
+			"owner": "os",
+			"section": "functions",
+			"name": "os.time",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/os#time"
+		},
+		{
+			"kind": "library",
+			"owner": "string",
+			"section": "functions",
+			"name": "string.byte",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/string#byte"
+		},
+		{
+			"kind": "library",
+			"owner": "string",
+			"section": "functions",
+			"name": "string.char",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/string#char"
+		},
+		{
+			"kind": "library",
+			"owner": "string",
+			"section": "functions",
+			"name": "string.find",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/string#find"
+		},
+		{
+			"kind": "library",
+			"owner": "string",
+			"section": "functions",
+			"name": "string.format",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/string#format"
+		},
+		{
+			"kind": "library",
+			"owner": "string",
+			"section": "functions",
+			"name": "string.gmatch",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/string#gmatch"
+		},
+		{
+			"kind": "library",
+			"owner": "string",
+			"section": "functions",
+			"name": "string.gsub",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/string#gsub"
+		},
+		{
+			"kind": "library",
+			"owner": "string",
+			"section": "functions",
+			"name": "string.len",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/string#len"
+		},
+		{
+			"kind": "library",
+			"owner": "string",
+			"section": "functions",
+			"name": "string.lower",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/string#lower"
+		},
+		{
+			"kind": "library",
+			"owner": "string",
+			"section": "functions",
+			"name": "string.match",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/string#match"
+		},
+		{
+			"kind": "library",
+			"owner": "string",
+			"section": "functions",
+			"name": "string.pack",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/string#pack"
+		},
+		{
+			"kind": "library",
+			"owner": "string",
+			"section": "functions",
+			"name": "string.packsize",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/string#packsize"
+		},
+		{
+			"kind": "library",
+			"owner": "string",
+			"section": "functions",
+			"name": "string.rep",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/string#rep"
+		},
+		{
+			"kind": "library",
+			"owner": "string",
+			"section": "functions",
+			"name": "string.reverse",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/string#reverse"
+		},
+		{
+			"kind": "library",
+			"owner": "string",
+			"section": "functions",
+			"name": "string.split",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/string#split"
+		},
+		{
+			"kind": "library",
+			"owner": "string",
+			"section": "functions",
+			"name": "string.sub",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/string#sub"
+		},
+		{
+			"kind": "library",
+			"owner": "string",
+			"section": "functions",
+			"name": "string.unpack",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/string#unpack"
+		},
+		{
+			"kind": "library",
+			"owner": "string",
+			"section": "functions",
+			"name": "string.upper",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/string#upper"
+		},
+		{
+			"kind": "library",
+			"owner": "table",
+			"section": "functions",
+			"name": "table.clear",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/table#clear"
+		},
+		{
+			"kind": "library",
+			"owner": "table",
+			"section": "functions",
+			"name": "table.clone",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/table#clone"
+		},
+		{
+			"kind": "library",
+			"owner": "table",
+			"section": "functions",
+			"name": "table.concat",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/table#concat"
+		},
+		{
+			"kind": "library",
+			"owner": "table",
+			"section": "functions",
+			"name": "table.create",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/table#create"
+		},
+		{
+			"kind": "library",
+			"owner": "table",
+			"section": "functions",
+			"name": "table.find",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/table#find"
+		},
+		{
+			"kind": "library",
+			"owner": "table",
+			"section": "functions",
+			"name": "table.freeze",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/table#freeze"
+		},
+		{
+			"kind": "library",
+			"owner": "table",
+			"section": "functions",
+			"name": "table.insert",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/table#insert"
+		},
+		{
+			"kind": "library",
+			"owner": "table",
+			"section": "functions",
+			"name": "table.isfrozen",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/table#isfrozen"
+		},
+		{
+			"kind": "library",
+			"owner": "table",
+			"section": "functions",
+			"name": "table.maxn",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/table#maxn"
+		},
+		{
+			"kind": "library",
+			"owner": "table",
+			"section": "functions",
+			"name": "table.move",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/table#move"
+		},
+		{
+			"kind": "library",
+			"owner": "table",
+			"section": "functions",
+			"name": "table.pack",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/table#pack"
+		},
+		{
+			"kind": "library",
+			"owner": "table",
+			"section": "functions",
+			"name": "table.remove",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/table#remove"
+		},
+		{
+			"kind": "library",
+			"owner": "table",
+			"section": "functions",
+			"name": "table.sort",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/table#sort"
+		},
+		{
+			"kind": "library",
+			"owner": "table",
+			"section": "functions",
+			"name": "table.unpack",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/table#unpack"
+		},
+		{
+			"kind": "library",
+			"owner": "task",
+			"section": "functions",
+			"name": "task.spawn",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/task#spawn"
+		},
+		{
+			"kind": "library",
+			"owner": "task",
+			"section": "functions",
+			"name": "task.defer",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/task#defer"
+		},
+		{
+			"kind": "library",
+			"owner": "task",
+			"section": "functions",
+			"name": "task.delay",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/task#delay"
+		},
+		{
+			"kind": "library",
+			"owner": "task",
+			"section": "functions",
+			"name": "task.desynchronize",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/task#desynchronize"
+		},
+		{
+			"kind": "library",
+			"owner": "task",
+			"section": "functions",
+			"name": "task.synchronize",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/task#synchronize"
+		},
+		{
+			"kind": "library",
+			"owner": "task",
+			"section": "functions",
+			"name": "task.wait",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/task#wait"
+		},
+		{
+			"kind": "library",
+			"owner": "task",
+			"section": "functions",
+			"name": "task.cancel",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/task#cancel"
+		},
+		{
+			"kind": "library",
+			"owner": "utf8",
+			"section": "properties",
+			"name": "utf8.charpattern",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/utf8#charpattern"
+		},
+		{
+			"kind": "library",
+			"owner": "utf8",
+			"section": "functions",
+			"name": "utf8.char",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/utf8#char"
+		},
+		{
+			"kind": "library",
+			"owner": "utf8",
+			"section": "functions",
+			"name": "utf8.codes",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/utf8#codes"
+		},
+		{
+			"kind": "library",
+			"owner": "utf8",
+			"section": "functions",
+			"name": "utf8.codepoint",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/utf8#codepoint"
+		},
+		{
+			"kind": "library",
+			"owner": "utf8",
+			"section": "functions",
+			"name": "utf8.len",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/utf8#len"
+		},
+		{
+			"kind": "library",
+			"owner": "utf8",
+			"section": "functions",
+			"name": "utf8.offset",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/utf8#offset"
+		},
+		{
+			"kind": "library",
+			"owner": "utf8",
+			"section": "functions",
+			"name": "utf8.graphemes",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/utf8#graphemes"
+		},
+		{
+			"kind": "library",
+			"owner": "utf8",
+			"section": "functions",
+			"name": "utf8.nfcnormalize",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/utf8#nfcnormalize"
+		},
+		{
+			"kind": "library",
+			"owner": "utf8",
+			"section": "functions",
+			"name": "utf8.nfdnormalize",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/utf8#nfdnormalize"
+		},
+		{
+			"kind": "library",
+			"owner": "vector",
+			"section": "properties",
+			"name": "vector.zero",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/vector#zero"
+		},
+		{
+			"kind": "library",
+			"owner": "vector",
+			"section": "properties",
+			"name": "vector.one",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/vector#one"
+		},
+		{
+			"kind": "library",
+			"owner": "vector",
+			"section": "functions",
+			"name": "vector.create",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/vector#create"
+		},
+		{
+			"kind": "library",
+			"owner": "vector",
+			"section": "functions",
+			"name": "vector.magnitude",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/vector#magnitude"
+		},
+		{
+			"kind": "library",
+			"owner": "vector",
+			"section": "functions",
+			"name": "vector.normalize",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/vector#normalize"
+		},
+		{
+			"kind": "library",
+			"owner": "vector",
+			"section": "functions",
+			"name": "vector.cross",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/vector#cross"
+		},
+		{
+			"kind": "library",
+			"owner": "vector",
+			"section": "functions",
+			"name": "vector.dot",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/vector#dot"
+		},
+		{
+			"kind": "library",
+			"owner": "vector",
+			"section": "functions",
+			"name": "vector.angle",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/vector#angle"
+		},
+		{
+			"kind": "library",
+			"owner": "vector",
+			"section": "functions",
+			"name": "vector.floor",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/vector#floor"
+		},
+		{
+			"kind": "library",
+			"owner": "vector",
+			"section": "functions",
+			"name": "vector.ceil",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/vector#ceil"
+		},
+		{
+			"kind": "library",
+			"owner": "vector",
+			"section": "functions",
+			"name": "vector.abs",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/vector#abs"
+		},
+		{
+			"kind": "library",
+			"owner": "vector",
+			"section": "functions",
+			"name": "vector.sign",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/vector#sign"
+		},
+		{
+			"kind": "library",
+			"owner": "vector",
+			"section": "functions",
+			"name": "vector.clamp",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/vector#clamp"
+		},
+		{
+			"kind": "library",
+			"owner": "vector",
+			"section": "functions",
+			"name": "vector.lerp",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/vector#lerp"
+		},
+		{
+			"kind": "library",
+			"owner": "vector",
+			"section": "functions",
+			"name": "vector.max",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/vector#max"
+		},
+		{
+			"kind": "library",
+			"owner": "vector",
+			"section": "functions",
+			"name": "vector.min",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/vector#min"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "properties",
+			"name": "_G",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#_G"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "properties",
+			"name": "_VERSION",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#_VERSION"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "functions",
+			"name": "assert",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#assert"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "functions",
+			"name": "error",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#error"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "functions",
+			"name": "gcinfo",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#gcinfo"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "functions",
+			"name": "getmetatable",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#getmetatable"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "functions",
+			"name": "ipairs",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#ipairs"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "functions",
+			"name": "loadstring",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#loadstring"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "functions",
+			"name": "newproxy",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#newproxy"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "functions",
+			"name": "next",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#next"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "functions",
+			"name": "pairs",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#pairs"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "functions",
+			"name": "pcall",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#pcall"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "functions",
+			"name": "print",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#print"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "functions",
+			"name": "rawequal",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#rawequal"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "functions",
+			"name": "rawget",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#rawget"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "functions",
+			"name": "rawlen",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#rawlen"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "functions",
+			"name": "rawset",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#rawset"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "functions",
+			"name": "require",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#require"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "functions",
+			"name": "select",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#select"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "functions",
+			"name": "setmetatable",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#setmetatable"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "functions",
+			"name": "tonumber",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#tonumber"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "functions",
+			"name": "tostring",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#tostring"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "functions",
+			"name": "type",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#type"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "functions",
+			"name": "unpack",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#unpack"
+		},
+		{
+			"kind": "global",
+			"owner": "LuaGlobals",
+			"section": "functions",
+			"name": "xpcall",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#xpcall"
+		},
+		{
+			"kind": "global",
+			"owner": "RobloxGlobals",
+			"section": "properties",
+			"name": "Enum",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/RobloxGlobals#Enum"
+		},
+		{
+			"kind": "global",
+			"owner": "RobloxGlobals",
+			"section": "properties",
+			"name": "game",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/RobloxGlobals#game"
+		},
+		{
+			"kind": "global",
+			"owner": "RobloxGlobals",
+			"section": "properties",
+			"name": "plugin",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/RobloxGlobals#plugin"
+		},
+		{
+			"kind": "global",
+			"owner": "RobloxGlobals",
+			"section": "properties",
+			"name": "shared",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/RobloxGlobals#shared"
+		},
+		{
+			"kind": "global",
+			"owner": "RobloxGlobals",
+			"section": "properties",
+			"name": "script",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/RobloxGlobals#script"
+		},
+		{
+			"kind": "global",
+			"owner": "RobloxGlobals",
+			"section": "properties",
+			"name": "workspace",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/RobloxGlobals#workspace"
+		},
+		{
+			"kind": "global",
+			"owner": "RobloxGlobals",
+			"section": "functions",
+			"name": "PluginManager",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/RobloxGlobals#PluginManager"
+		},
+		{
+			"kind": "global",
+			"owner": "RobloxGlobals",
+			"section": "functions",
+			"name": "settings",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/RobloxGlobals#settings"
+		},
+		{
+			"kind": "global",
+			"owner": "RobloxGlobals",
+			"section": "functions",
+			"name": "tick",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/RobloxGlobals#tick"
+		},
+		{
+			"kind": "global",
+			"owner": "RobloxGlobals",
+			"section": "functions",
+			"name": "time",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/RobloxGlobals#time"
+		},
+		{
+			"kind": "global",
+			"owner": "RobloxGlobals",
+			"section": "functions",
+			"name": "typeof",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/RobloxGlobals#typeof"
+		},
+		{
+			"kind": "global",
+			"owner": "RobloxGlobals",
+			"section": "functions",
+			"name": "UserSettings",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/RobloxGlobals#UserSettings"
+		},
+		{
+			"kind": "global",
+			"owner": "RobloxGlobals",
+			"section": "functions",
+			"name": "warn",
+			"url": "https://create.roblox.com/docs/reference/engine/globals/RobloxGlobals#warn"
+		}
+	]
+}

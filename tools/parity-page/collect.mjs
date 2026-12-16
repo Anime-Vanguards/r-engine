@@ -107,15 +107,80 @@ export function scriptsCategory(groups, studio, docs) {
 	return {
 		id: 'scripts',
 		name: 'Script API',
-		match: 'A probe matches when all its printed results equal Roblox\'s, as recorded in Studio or stated in Roblox\'s documentation.',
+		match: 'A probe matches when all its printed results equal Roblox\'s, as recorded in Studio or stated in Roblox\'s documentation; a documented member matches when a matching probe tests it.',
 		roblox: from.length ? from.join(' and ') : 'nothing recorded yet',
 		how: [
 			'Each probe is a script that runs unchanged in Roblox and in r-engine and prints its results, one line each. A probe matches when r-engine prints every line Roblox does.',
 			'Roblox\'s lines come from one of two sources: a recording in an unmodified Roblox Studio play test, made through Studio\'s documented scripting APIs, or the exact values Roblox\'s documentation states, with its page named in the expected file.',
 			'A probe whose expected lines have neither source is marked unmeasured and counts as a miss until Studio records it. That covers the lines captured before 2026-12-16 in simulated clients and servers, and probes with nothing recorded yet.',
+			'The documented members groups list every member of the datatypes, libraries and globals in Roblox\'s engine reference, and of the instance, service and script classes r-engine emulates, that a game script can use (not deprecated, hidden or above a game script\'s security). Each probe names the members it tests; a member matches when a probe that names it matches. Otherwise it differs (only probes that differ name it), is unmeasured (only unmeasured probes name it) or is untested (no probe names it). A probe that only calls a member to do its job, such as print, does not test it.',
 		],
 		groups,
 	};
+}
+
+// Each probe file's best outcome over the sets it runs in, from Script API's probe groups: 'match', 'differs' (measured,
+// some line differs) or 'unmeasured', by its path
+export function probeStatuses(groups) {
+	const rank = { unmeasured: 0, differs: 1, match: 2 };
+	const status = new Map();
+	const put = (path, value) => { if (!status.has(path) || rank[value] > rank[status.get(path)]) status.set(path, value); };
+	for (const g of groups) {
+		for (const p of g.passing ?? []) put(p.path, 'match');
+		for (const f of g.failing) put(f.path, f.note === UNMEASURED ? 'unmeasured' : 'differs');
+	}
+	return status;
+}
+
+// A probe's `-- members:` lines: the documented members it tests (members.json's names, comma-separated, any number of
+// lines). Only a probe's own declaration counts: a probe that calls print or task.wait to do its job does not test them.
+export function declaredMembers(source) {
+	const names = [];
+	for (const match of source.matchAll(/^-- members:([^\r\n]*)/gm)) names.push(...match[1].split(',').map((n) => n.trim()).filter(Boolean));
+	return names;
+}
+
+// Every probe file in the client and paired folders, by path
+export function probeFiles() {
+	return ['client', 'loopback'].flatMap((set) => readdirSync(join(ROOT, probesDir(set))).filter((f) => f.endsWith('.luau')).map((f) => `${probesDir(set)}/${f}`));
+}
+
+// members.json's members less those the Networking or Physics row counts (documented/networking.json, physics.json), so
+// no documented member is a case in two rows. A probe may still declare one of those: it then counts in their row.
+export function scriptMembers() {
+	const elsewhere = new Set(['networking', 'physics'].flatMap((name) => readDocumented(name).map((entry) => entry.name)));
+	return read(join(ROOT, 'tools/parity-page/members.json')).members.filter((m) => !elsewhere.has(m.name));
+}
+
+const KINDS = [['class', 'Documented members: classes'], ['datatype', 'Documented members: datatypes'], ['library', 'Documented members: libraries'], ['global', 'Documented members: globals']];
+
+// Script API's documented members groups (members.json, from members.mjs), from each probe's outcome (probeStatuses) and
+// its declared members. A member is a case: matching when a probe that declares it matches, else a miss with the note
+// differs, unmeasured or untested (the category's how says why). A declared name members.json lacks fails, rather than
+// count nothing. `list` and `declared` stand in for the files in tests.
+export function coverageGroups(statuses, { list = scriptMembers(), declared = new Map(probeFiles().map((path) => [path, declaredMembers(text(path))])) } = {}) {
+	const known = new Set(read(join(ROOT, 'tools/parity-page/members.json')).members.map((m) => m.name));
+	const by = new Map();
+	for (const [path, names] of declared) {
+		for (const name of names) {
+			if (!known.has(name)) throw new Error(`collect: ${path} declares ${name}, which members.json does not list`);
+			if (!by.has(name)) by.set(name, []);
+			by.get(name).push({ path, status: statuses.get(path) ?? 'unmeasured' });
+		}
+	}
+	return KINDS.map(([kind, name]) => {
+		const group = { name, total: 0, match: 0, failing: [], passing: [] };
+		for (const member of list.filter((m) => m.kind === kind)) {
+			group.total++;
+			const probes = by.get(member.name) ?? [];
+			const best = probes.find((p) => p.status === 'match') ?? probes.find((p) => p.status === 'differs') ?? probes[0];
+			if (best?.status === 'match') {
+				group.match++;
+				group.passing.push({ name: member.name, path: best.path });
+			} else group.failing.push({ name: member.name, ...(best ? { path: best.path } : {}), note: best ? best.status : 'untested' });
+		}
+		return group;
+	}).filter((g) => g.total > 0);
 }
 
 export function collect(records, { repo, commit, measured = new Date().toISOString() }) {
@@ -134,6 +199,7 @@ export function collect(records, { repo, commit, measured = new Date().toISOStri
 		for (const source of made.sources) sources.add(source);
 		if (Object.keys(made.results).length) scripts[name] = made.results;
 	}
+	groups.push(...coverageGroups(probeStatuses(groups)));
 	categories.push(scriptsCategory(groups, versions(files), sources.has('docs')));
 	const networking = networkingCategory(rows);
 	categories.push(networking.category);

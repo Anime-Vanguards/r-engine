@@ -80,6 +80,12 @@ an allowed source, named in its header:
   by hand from the values the page states exactly (an example's output, a default, a limit, an error the page quotes). Such a probe
   prints only lines the page decides; anything it cannot decide waits for a Studio recording.
 
+A probe names the documented members it tests on `-- members:` lines (comma-separated, as `tools/parity-page/members.json`
+writes them: `Vector3.new`, `Instance:Clone`, `Vector3 + Vector3`, `task.wait`, `print`). The page's documented members groups
+count each member there (`members.mjs` writes the list from Roblox's creator-docs reference), matching only when a probe that
+names it matches; a member no probe names is untested. Name only what the probe checks the result of, never a member it
+calls to do its job, and only names the list has (the page's tests fail on any other).
+
 Every other expected file (captured before 2026-12-16 in simulated headless clients and servers, or by hand with no recording
 kept) and every client or paired probe with no expected file is shown as unmeasured, a miss, until Studio records it. The
 gate (`cargo test --test parity`) still runs them as regression checks.

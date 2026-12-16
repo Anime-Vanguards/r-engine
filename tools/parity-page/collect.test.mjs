@@ -10,7 +10,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { caseSources, documentedGaps, NETWORKING, networkingCategory, NO_CASE, physicsBoard, physicsCategory, physicsRecorded, physicsScenarios, probeGroup, readDocumented, recording, scriptsCategory, unrecordedProbes, UNMEASURED } from './collect.mjs';
+import { caseSources, coverageGroups, declaredMembers, documentedGaps, NETWORKING, networkingCategory, NO_CASE, physicsBoard, physicsCategory, physicsRecorded, physicsScenarios, probeGroup, readDocumented, recording, scriptsCategory, unrecordedProbes, UNMEASURED } from './collect.mjs';
+import { readReference, scriptable } from './members.mjs';
 import { renderSite, validate, validateResults } from './render.mjs';
 
 const PARITY = join(dirname(fileURLToPath(import.meta.url)), '..', 'parity');
@@ -383,4 +384,51 @@ test('the documented lists come from creator-docs, each entry once, and the page
 		const gaps = documentedGaps(entries, caseSources());
 		assert.ok(gaps.length > 0 && gaps.length < entries.length, `${name}: ${gaps.length} of ${entries.length} with no case`);
 	}
+});
+
+test('documented members: a member matches only when a probe that declares it matches', () => {
+	assert.deepEqual(declaredMembers('-- parity: identity=2\n-- members: Vector3.new, Vector3:Lerp\n-- members: Vector3 + Vector3\nprint(1) -- members: task.wait\n'), ['Vector3.new', 'Vector3:Lerp', 'Vector3 + Vector3']);
+	const list = [
+		{ kind: 'datatype', owner: 'Vector3', section: 'constructors', name: 'Vector3.new' },
+		{ kind: 'datatype', owner: 'Vector3', section: 'methods', name: 'Vector3:Lerp' },
+		{ kind: 'datatype', owner: 'Vector3', section: 'math_operations', name: 'Vector3 + Vector3' },
+		{ kind: 'datatype', owner: 'Vector3', section: 'properties', name: 'Vector3.X' },
+		{ kind: 'library', owner: 'task', section: 'functions', name: 'task.wait' },
+	];
+	const declared = new Map([['p/a.luau', ['Vector3.new', 'Vector3:Lerp']], ['p/b.luau', ['Vector3.new', 'Vector3 + Vector3']], ['p/c.luau', ['Vector3:Lerp']]]);
+	const statuses = new Map([['p/a.luau', 'differs'], ['p/b.luau', 'match'], ['p/c.luau', 'unmeasured']]);
+	const groups = coverageGroups(statuses, { list, declared });
+	assert.deepEqual(groups.map((g) => [g.name, g.match, g.total]), [['Documented members: datatypes', 2, 4], ['Documented members: libraries', 0, 1]]);
+	assert.deepEqual(groups[0].passing, [{ name: 'Vector3.new', path: 'p/b.luau' }, { name: 'Vector3 + Vector3', path: 'p/b.luau' }]);
+	assert.deepEqual(groups[0].failing, [{ name: 'Vector3:Lerp', path: 'p/a.luau', note: 'differs' }, { name: 'Vector3.X', note: 'untested' }]);
+	assert.deepEqual(groups[1].failing, [{ name: 'task.wait', note: 'untested' }]);
+	assert.throws(() => coverageGroups(statuses, { list, declared: new Map([['p/a.luau', ['Vector3.new()']]]) }), /p\/a\.luau declares Vector3\.new\(\), which members\.json does not list/);
+	const data = { schema: 1, engine: 'r-engine', repo: 'o/r', commit: 'c', measured: 'm', categories: [scriptsCategory(groups, [], false)] };
+	assert.deepEqual(validate(data), []);
+});
+
+test('every member a probe declares is in members.json', () => {
+	const groups = coverageGroups(new Map());
+	assert.ok(groups.reduce((sum, g) => sum + g.total, 0) > 700);
+});
+
+test('members.mjs reads the reference layout and keeps what a game script can use', () => {
+	const ref = readReference([
+		'name: Thing', 'type: class', 'properties:',
+		'  - name: Thing.Open', '    tags: []', "    deprecation_message: ''", '    security:', '      read: None', '      write: None',
+		'  - name: Thing.Locked', '    tags: []', "    deprecation_message: ''", '    security:', '      read: RobloxScriptSecurity', '      write: None',
+		'  - name: Thing.old', '    tags:', '      - Deprecated', '    deprecation_message: |', '      Use Open.', '    security:', '      read: None', '      write: None',
+		'methods:',
+		'  - name: Thing:Do', '    tags: []', "    deprecation_message: ''", '    security: None',
+		'  - name: Thing:Plugin', '    tags: []', "    deprecation_message: ''", '    security: PluginSecurity',
+		'  - name: Thing:Hidden', '    tags:', '      - NotScriptable', "    deprecation_message: ''", '    security: None',
+		'math_operations:',
+		"  - name: '-'", "    operation: '-'", '    type_a: Thing', '    type_b: number', '    tags: []', "    deprecation_message: ''",
+	].join('\n'), 'Thing.yaml');
+	assert.deepEqual(ref.items.filter(scriptable).map((i) => i.name), ['Thing.Open', 'Thing:Do', '-']);
+	assert.deepEqual(ref.items.find((i) => i.section === 'math_operations'), { section: 'math_operations', name: '-', operation: '-', a: 'Thing', b: 'number', tags: [], deprecated: false, read: 'None', call: 'None' });
+	const list = JSON.parse(readFileSync(join(PARITY, '..', 'parity-page', 'members.json'), 'utf8'));
+	assert.match(list.source, /^https:\/\/github\.com\/Roblox\/creator-docs\/tree\/[0-9a-f]{40}\//);
+	assert.ok(list.members.every((m) => m.url.startsWith('https://create.roblox.com/docs/reference/engine/')));
+	assert.ok(['Object:IsA', 'Instance:Clone', 'Vector3.new', 'Vector3 + Vector3', 'task.wait', 'print', 'typeof'].every((name) => list.members.some((m) => m.name === name)));
 });
