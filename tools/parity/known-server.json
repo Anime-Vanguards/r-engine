@@ -1461,20 +1461,6 @@
 			"why": "r-engine runs upstream Luau's flag defaults, and `while local` is behind one that is off"
 		}
 	],
-	"deferred_fanout_shape": [
-		{
-			"line": "fan2-roots40: runs 2520 depths 40,80,160,320,640,1280 logged 0",
-			"why": "in a Studio play test (Deferred signals) a deferred fan-out runs one level deeper before its re-entrancy cut than r-engine does (the depths go on to the next doubling, so about twice the runs); open as DEFER-FANOUT-DEPTH (C10)"
-		},
-		{
-			"line": "fan2-roots300: runs 12298 depths 300,600,1200,2400,4800,2998 logged 0",
-			"why": "in a Studio play test (Deferred signals) a deferred fan-out runs one level deeper before its re-entrancy cut than r-engine does (the depths go on to the next doubling, so about twice the runs); open as DEFER-FANOUT-DEPTH (C10)"
-		},
-		{
-			"line": "handlers2-roots40: runs 5040 depths 80,160,320,640,1280,2560 logged 0",
-			"why": "in a Studio play test (Deferred signals) a deferred fan-out runs one level deeper before its re-entrancy cut than r-engine does (the depths go on to the next doubling, so about twice the runs); open as DEFER-FANOUT-DEPTH (C10)"
-		}
-	],
 	"signal_cut": [
 		{
 			"line": "a waiting thread, fired at step 80: fired suspended,handler again,later suspended [Maximum re-entrancy depth (80) exceeded | Maximum re-entrancy depth (80) exceeded calling task.defer | Stack Begin | Script 'ServerScriptService.HarnessProbes.P040', Line 328 - function Next | Stack End | Maximum event re-entrancy depth exceeded for BindableEvent.Event when calling anonymous function]",

@@ -544,6 +544,50 @@ fn growing_deferred_work_is_cut_as_on_a_client() {
     assert!(!output.iter().any(|line| line.starts_with("error")), "{output:?}");
 }
 
+/// Work that doubles from a flush's first round on is cut one round later than work that grew faster at that step (scheduler.rs
+/// FIRST_ROUND_EXTRA; recordings parity/deferred_fanout_rule and parity/deferred_fanout_shape, 2026-12-16, a Studio 0.751 play
+/// test with Deferred signals): 32 fires whose handler fires twice run 2,016 times, to a round of 1,024; one fire whose handler
+/// fires 128 times and then doubles, 3,969; while 40 fires of a handler firing three times stop after the round of 3,240 and a
+/// jump of 64 times between doublings after its round of 512, as before.
+#[test]
+fn doubling_from_a_flush_first_round_is_cut_a_round_later() {
+    let (lua, engine) = start();
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Counts = {}
+        local function Fan(Label, Roots, Widths, After)
+            Counts[Label] = 0
+            local Event = Instance.new("BindableEvent")
+            Event.Event:Connect(function(Depth)
+                Counts[Label] += 1
+                if Counts[Label] < 6000 then
+                    for _ = 1, Widths[Depth] or After do Event:Fire(Depth + 1) end
+                end
+            end)
+            for _ = 1, Roots do Event:Fire(1) end
+        end
+        task.spawn(function()
+            task.wait(0.05)
+            Fan("fan2", 32, {}, 2)
+            task.wait(0.05)
+            Fan("x128", 1, { 128, 2, 2, 2, 2 }, 1)
+            task.wait(0.05)
+            Fan("fan3", 40, {}, 3)
+            task.wait(0.05)
+            Fan("x64", 1, { 2, 64, 2, 2, 2, 2 }, 1)
+            task.wait(0.05)
+            print("fan2", Counts.fan2, "x128", Counts.x128, "fan3", Counts.fan3, "x64", Counts.x64)
+        end)
+        "#,
+    );
+    scheduler::run_until(&lua, &engine, 0.5).unwrap();
+    let output = lines(&engine);
+    assert!(output.contains(&"print: fan2 2016 x128 3969 fan3 4840 x64 899".to_string()), "{output:?}");
+    assert!(!output.iter().any(|line| line.starts_with("error")), "{output:?}");
+}
+
 #[test]
 fn scheduler_chains_depth_and_timers() {
     let (lua, engine) = start();

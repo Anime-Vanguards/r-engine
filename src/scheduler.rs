@@ -49,8 +49,17 @@ pub const MAX_REENTRANCY: u32 = 80;
 /// that fires its event three times after 2,187, while a chain (each round as large as the last), a burst of any size from one
 /// job, growth by half a round and growth that pauses every other round run on to the depth cut ([`MAX_REENTRANCY`]). The
 /// rounds count from each flush's start, every job of the queue together. The floor is 97 to 100 (rounds of 96 two back are not
-/// cut, of 100 are); 100 here.
+/// cut, of 100 are); 100 here. A flush's first round counts one job more than it holds ([`FIRST_ROUND_EXTRA`]).
 pub const GROWTH_CUT_FLOOR: usize = 100;
+
+/// How many jobs more than it holds a flush's first round counts for the cut of growing work ([`GROWTH_CUT_FLOOR`]). So work that
+/// doubles from the flush's first round on is cut one round later than work that grew faster at that step: in a Studio 0.751 play
+/// test with Deferred signals (client and server alike) 32 fires whose handler fires twice run 32, 64, ..., 1,024 (a round of 512
+/// is not cut, two rounds of 32 and 64 before it in one flush are), while one that fires three times from 40 fires stops after its
+/// round of 3,240, and a jump of 64 times followed by two doublings after its round of 512. Recordings parity/deferred_fanout_rule,
+/// parity/deferred_fanout_shape, parity-server/deferred_fanout_shape and parity/deferred_fanout (2026-12-16); all 46 of their
+/// fan-outs fit this count, and the same rule without it misses ten.
+const FIRST_ROUND_EXTRA: usize = 1;
 
 /// The rounds of one flush (`flush_deferred_upto`): how many jobs the current round has left, and the last rounds' sizes
 #[derive(Default)]
@@ -70,6 +79,9 @@ impl Rounds {
         self.count += 1;
         self.sizes.rotate_left(1);
         self.sizes[3] = size;
+        if self.count == 1 {
+            self.sizes[3] += FIRST_ROUND_EXTRA;
+        }
         let [a, b, c, d] = self.sizes;
         self.count >= 4 && b >= 2 * a && c >= 2 * b && d >= 2 * c && b >= GROWTH_CUT_FLOOR
     }

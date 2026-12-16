@@ -1485,50 +1485,6 @@
 			"why": "r-engine runs upstream Luau's flag defaults, and `while local` is behind one that is off"
 		}
 	],
-	"deferred_fanout_rule": [
-		{
-			"line": "fan2-roots25: runs 1575 depths 25,50,100,200,400,800",
-			"why": "in a Studio play test (Deferred signals) a deferred fan-out runs one level deeper before its re-entrancy cut than r-engine does (the depths go on to the next doubling, so about twice the runs); open as DEFER-FANOUT-DEPTH (C10)"
-		},
-		{
-			"line": "fan2-roots26: runs 1638 depths 26,52,104,208,416,832",
-			"why": "in a Studio play test (Deferred signals) a deferred fan-out runs one level deeper before its re-entrancy cut than r-engine does (the depths go on to the next doubling, so about twice the runs); open as DEFER-FANOUT-DEPTH (C10)"
-		},
-		{
-			"line": "fan2-roots28: runs 1764 depths 28,56,112,224,448,896",
-			"why": "in a Studio play test (Deferred signals) a deferred fan-out runs one level deeper before its re-entrancy cut than r-engine does (the depths go on to the next doubling, so about twice the runs); open as DEFER-FANOUT-DEPTH (C10)"
-		},
-		{
-			"line": "fan2-roots30: runs 1890 depths 30,60,120,240,480,960",
-			"why": "in a Studio play test (Deferred signals) a deferred fan-out runs one level deeper before its re-entrancy cut than r-engine does (the depths go on to the next doubling, so about twice the runs); open as DEFER-FANOUT-DEPTH (C10)"
-		},
-		{
-			"line": "fan2-roots31: runs 1953 depths 31,62,124,248,496,992",
-			"why": "in a Studio play test (Deferred signals) a deferred fan-out runs one level deeper before its re-entrancy cut than r-engine does (the depths go on to the next doubling, so about twice the runs); open as DEFER-FANOUT-DEPTH (C10)"
-		},
-		{
-			"line": "fan2-roots32: runs 2016 depths 32,64,128,256,512,1024",
-			"why": "in a Studio play test (Deferred signals) a deferred fan-out runs one level deeper before its re-entrancy cut than r-engine does (the depths go on to the next doubling, so about twice the runs); open as DEFER-FANOUT-DEPTH (C10)"
-		},
-		{
-			"line": "x128-x2-x2-x2: runs 3969 depths 1,128,256,512,1024,2048",
-			"why": "in a Studio play test (Deferred signals) a deferred fan-out runs one level deeper before its re-entrancy cut than r-engine does (the depths go on to the next doubling, so about twice the runs); open as DEFER-FANOUT-DEPTH (C10)"
-		}
-	],
-	"deferred_fanout_shape": [
-		{
-			"line": "fan2-roots40: runs 2520 depths 40,80,160,320,640,1280 logged 0",
-			"why": "in a Studio play test (Deferred signals) a deferred fan-out runs one level deeper before its re-entrancy cut than r-engine does (the depths go on to the next doubling, so about twice the runs); open as DEFER-FANOUT-DEPTH (C10)"
-		},
-		{
-			"line": "fan2-roots300: runs 12298 depths 300,600,1200,2400,4800,2998 logged 0",
-			"why": "in a Studio play test (Deferred signals) a deferred fan-out runs one level deeper before its re-entrancy cut than r-engine does (the depths go on to the next doubling, so about twice the runs); open as DEFER-FANOUT-DEPTH (C10)"
-		},
-		{
-			"line": "handlers2-roots40: runs 5040 depths 80,160,320,640,1280,2560 logged 0",
-			"why": "in a Studio play test (Deferred signals) a deferred fan-out runs one level deeper before its re-entrancy cut than r-engine does (the depths go on to the next doubling, so about twice the runs); open as DEFER-FANOUT-DEPTH (C10)"
-		}
-	],
 	"deferred_flush": [
 		{
 			"line": "due-together start,[Heartbeat],[PreAnimation],[PreSimulation],[PostSimulation],delay-a,wait-a,delay-b,wait-b,delay-a-defer,wait-a-defer,[Heartbeat],[PreAnimation],[PreSimulation],[PostSimulation]",
