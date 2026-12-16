@@ -133,6 +133,11 @@ pub enum Packet {
     Grant { root: InstanceId, serial: Option<u64>, motion: Option<Motion> },
     Pose { root: InstanceId, serial: u64, motion: Motion },
     Walk { humanoid: InstanceId, direction: Vec3, strength: f32 },
+    /// A client to the server: a touch that the body it owns began or ended, the parts by the server's ids, a bit in `ends` for each
+    /// part it is reported to (world/physics/events/reports.rs)
+    Touch { root: InstanceId, serial: u64, began: bool, parts: [InstanceId; 2], ends: u8 },
+    /// A client to the server: it has named every touch of the body under this grant
+    TouchesKnown { root: InstanceId, serial: u64 },
     /// Server to a client, `--receive-buffer`: another player owns `root` from now on (`on`) or no longer does
     Relayed { root: InstanceId, on: bool },
 }
@@ -144,6 +149,11 @@ impl Ownership {
         self.manual.get(&root).or_else(|| self.held.get(&root)).copied().unwrap_or_else(|| {
             if self.taken.contains_key(&root) { None } else { self.grants.get(&root).map(|grant| grant.player) }
         })
+    }
+
+    /// Server: the player that simulates `root`, and its grant.
+    pub(super) fn granted(&self, root: InstanceId) -> Option<(InstanceId, u64)> {
+        self.grants.get(&root).map(|grant| (grant.player, grant.serial))
     }
 
     pub(super) fn automatic(&self, root: InstanceId) -> bool {
@@ -236,6 +246,11 @@ fn notify(state: &mut State, root: InstanceId) {
     if let Some(scene) = &mut state.physics {
         scene.ownership_changed(root);
     }
+}
+
+/// Client: whether it simulates a body of its server's.
+pub(super) fn simulates_for_server(state: &State) -> bool {
+    state.ownership.client.is_some() && !state.ownership.local.is_empty()
 }
 
 pub(super) fn remote(engine: &Engine, state: &State, root: InstanceId) -> bool {
@@ -562,6 +577,7 @@ fn assign(engine: &Engine, frame_end: bool) {
         false
     });
     state.ownership.deferred = false;
+    let mut given = Vec::new();
     for (&root, &player) in &wanted {
         if grants.contains_key(&root) && !state.ownership.corrections.contains(&root) {
             continue;
@@ -587,6 +603,7 @@ fn assign(engine: &Engine, frame_end: bool) {
         state.ownership.next += 1;
         let serial = state.ownership.next;
         grants.insert(root, Grant { player, serial });
+        given.push(root);
         let link = links.iter().find(|b| connected_player(b) == Some(player)).expect("connected owner");
         send(link, Side::Server, Packet::Grant { root, serial: Some(serial), motion });
         notify(&mut state, root);
@@ -594,6 +611,9 @@ fn assign(engine: &Engine, frame_end: bool) {
     state.ownership.corrections.clear();
     state.ownership.grants = grants;
     state.ownership.desired = wanted;
+    for root in given {
+        super::physics::events::reports::hand_over(engine, &mut state, root);
+    }
 }
 
 pub(super) fn restore_velocities(state: &mut State, reflection: &crate::Reflection) {
@@ -615,7 +635,10 @@ pub(crate) fn finish_step(engine: &Engine) {
         return;
     }
     let mut state = engine.state.borrow_mut();
-    if state.ownership.local.is_empty() { return; }
+    if state.ownership.local.is_empty() {
+        super::physics::events::reports::send(engine, &mut state, &endpoint.bridge, &FxHashMap::default());
+        return;
+    }
     let player_body = engine.world().local_player.and_then(|p| character_body(&mut state, engine, p));
     let roots = std::mem::take(&mut state.ownership.local);
     for (&root, &serial) in &roots {
@@ -629,6 +652,7 @@ pub(crate) fn finish_step(engine: &Engine) {
             state.ownership.last.insert(root, current);
         }
     }
+    super::physics::events::reports::send(engine, &mut state, &endpoint.bridge, &roots);
     state.ownership.local = roots;
 }
 
@@ -715,6 +739,18 @@ pub(crate) fn receive(engine: &Engine, bridge: &Bridge, side: Side, msg: &Packet
                 state.ownership.from_player = Some(player);
                 super::humanoid::receive_walk(engine, &mut state, h, direction, strength);
                 state.ownership.from_player = None;
+            }
+        }
+        Packet::Touch { root, serial, began, parts: [a, b], ends } => {
+            let Some(root) = ids.to_server.get(root) else { return };
+            if state.ownership.granted(root) == Some((player, serial)) {
+                super::physics::events::reports::receive(engine, &mut state, [root, a, b], serial, began, ends);
+            }
+        }
+        Packet::TouchesKnown { root, serial } => {
+            let Some(root) = ids.to_server.get(root) else { return };
+            if state.ownership.granted(root) == Some((player, serial)) {
+                super::physics::events::reports::receive_known(engine, &mut state, root, serial);
             }
         }
         Packet::Grant { .. } | Packet::Relayed { .. } => {}

@@ -4,6 +4,8 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use crate::{ClassId, Engine, InstanceId, NameId, Reflection, State, instance, signal::SignalId, value::Value, world::joints};
 use super::{Substep, body::Bodies, broad::{Broad, Pair}, collide::{self, Manifold}, sleep::Sleep};
 
+pub(in crate::world) mod reports;
+
 type PartPair = (InstanceId, InstanceId);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -41,6 +43,8 @@ pub(super) struct Events {
     owners: FxHashMap<SignalId, InstanceId>,
     interested: FxHashSet<InstanceId>,
     touches: TouchPairs,
+    /// A loopback session's touches of the parts a player owns
+    reports: reports::Reports,
 }
 
 impl Events {
@@ -48,7 +52,8 @@ impl Events {
         Self { names: TouchNames::resolve(r), groups: r.name_id("TouchesUseCollisionGroups"),
             blast: BlastNames::resolve(r), pending_blasts: Vec::new(), armed_blasts: FxHashSet::default(), blast_expiries: VecDeque::new(),
             deferred_touches: false, spent: Vec::new(), changed_parts: Vec::new(),
-            owners: FxHashMap::default(), interested: FxHashSet::default(), touches: TouchPairs::default() }
+            owners: FxHashMap::default(), interested: FxHashSet::default(), touches: TouchPairs::default(),
+            reports: reports::Reports::default() }
     }
 
     pub fn listening(&self) -> bool { !self.interested.is_empty() }
@@ -170,6 +175,7 @@ impl Events {
     }
 
     fn mute_part(&mut self, part: InstanceId) {
+        self.reports.mute(part);
         let Some(links) = self.touches.adjacent.get(part.index as usize) else { return };
         for link in links {
             let touch = &mut self.touches.edges[link.edge];
@@ -216,18 +222,12 @@ impl Events {
         if self.touches.check.is_empty() { return; }
         self.touches.finish(state.sched.frame, |part| bodies.find(part).is_some_and(|id| bodies.inv_mass[id] > 0.0 && !sleep.sleeping(id)));
         let Some(names) = self.names else { return };
-        for (began, (a, b), ends) in self.touches.transitions.drain(..) {
-            let event = if began { names.begin } else { names.end };
-            if state.dom.get(a).is_none() || state.dom.get(b).is_none() { continue; }
-            for (end, (part, other)) in [(a, b), (b, a)].into_iter().enumerate() {
-                if ends & (1 << end) != 0 && instance::has_event_handlers(state, part, event) {
-                    instance::fire_event(state, part, event, vec![Value::Instance(other)]);
-                    self.deferred_touches = true;
-                    if !instance::has_event_handlers(state, part, names.begin) && !instance::has_event_handlers(state, part, names.end) {
-                        self.spent.push(part);
-                    }
-                }
-            }
+        let reporting = reports::reporting(state);
+        for (began, pair, ends) in self.touches.transitions.drain(..) {
+            if reporting { self.reports.found.push((began, pair, ends)); }
+            // (a body a player had until now: what it touched goes on)
+            let ends = if began { ends & !self.reports.taken_over(pair) } else { ends };
+            self.deferred_touches |= reports::fire(state, &names, began, pair, ends, &mut self.spent);
         }
     }
 }
@@ -256,6 +256,8 @@ pub(super) enum InterestChange {
     Connect,
     Disconnect,
     CanTouch,
+    /// A client got the server's TouchInterest of the part ([`reports::watch_copies`])
+    Copied,
 }
 
 /// Studio 0.747 events/touch-lifecycle: the first listener creates TouchInterest, and the last
@@ -265,7 +267,8 @@ pub(super) fn sync_interest(engine: &Engine, state: &mut State, part: InstanceId
     let Some(names) = state.physics.as_ref().and_then(|scene| scene.events.names) else { return Ok(()) };
     if state.dom.get(part).is_none() { return Ok(()); }
     let can_touch = state.dom.boolean(part, names.can_touch) != Some(false);
-    let enabled = can_touch && (change == InterestChange::Connect
+    let copied = state.physics.as_ref().is_some_and(|scene| scene.events.reports.copied.contains(&part));
+    let enabled = can_touch && (change == InterestChange::Connect || copied
         || instance::has_event_handlers(state, part, names.begin) || instance::has_event_handlers(state, part, names.end));
     let mut owned = state.physics.take().expect("installed physics state");
     let was_listening = owned.events.listening();
@@ -279,7 +282,9 @@ pub(super) fn sync_interest(engine: &Engine, state: &mut State, part: InstanceId
     }
     // events/touch-sleep: connecting the floor at frame 48 reopens its resting
     // contact. Both endpoints receive TouchEnded followed by Touched.
-    if change == InterestChange::Connect { owned.events.reset_part(part); } else { owned.events.invalidate(part); }
+    // (the copy of a TouchInterest made anew as CanTouch came back finds the muted contact, and goes on with it)
+    let renewed = change == InterestChange::Copied && owned.events.touches.muted(part);
+    if matches!(change, InterestChange::Connect | InterestChange::Copied) && !renewed { owned.events.reset_part(part); } else { owned.events.invalidate(part); }
     if let Some((_, body, index)) = owned.bodies.slot(part) {
         owned.events.changed_parts.push(part);
         let shapes = owned.bodies.part_shapes[index].clone();
@@ -319,7 +324,8 @@ pub(super) fn sync_interest(engine: &Engine, state: &mut State, part: InstanceId
     }
     state.physics = Some(owned);
     if !changed { return Ok(()); }
-    let child = state.dom.find_child_of_class(part, names.transmitter);
+    // (the server takes its own away)
+    let child = state.dom.find_child_of_class(part, names.transmitter).filter(|&child| enabled || !crate::loopback::is_copy(engine, child));
     if enabled && child.is_none() {
         let child = instance::create_named(state, &engine.reflection, names.transmitter, "TouchInterest");
         instance::set_parent(state, &engine.reflection, &engine.hooks.borrow(), child, Some(part))?;
@@ -445,6 +451,19 @@ impl TouchPairs {
         self.adjacent.get(part.index as usize).is_some_and(|links| links.iter().any(|link| {
             let edge = &self.edges[link.edge];
             edge.open && edge.parts[link.end] == part
+        }))
+    }
+
+    /// Whether a touch between the two parts goes on.
+    fn is_open(&self, pair: [InstanceId; 2]) -> bool {
+        self.find(pair).is_some_and(|at| self.edges[at].open)
+    }
+
+    /// Whether a touch of `part` goes on that CanTouch of one of its ends muted.
+    fn muted(&self, part: InstanceId) -> bool {
+        self.adjacent.get(part.index as usize).is_some_and(|links| links.iter().any(|link| {
+            let edge = &self.edges[link.edge];
+            edge.open && !edge.can_report && edge.parts[link.end] == part
         }))
     }
 
@@ -647,6 +666,9 @@ pub(crate) fn withdraw_tree(state: &mut State, r: &Reflection, root: InstanceId,
 
 pub(super) fn install(engine: &std::rc::Rc<crate::Engine>) {
     install_explosions(engine);
+    engine.hooks.borrow_mut().hierarchy_changed.push(Box::new(|state, _, _, _| {
+        if state.ownership.client.is_some() && let Some(scene) = &mut state.physics { scene.events.reports.moved = true; }
+    }));
     let reflection = &engine.reflection;
     let (Some(class), Some(method), Some(collide), Some(touch)) = (reflection.class_id("BasePart"),
         reflection.name_id("GetTouchingParts"), reflection.name_id("CanCollide"), reflection.name_id("CanTouch")) else { return };

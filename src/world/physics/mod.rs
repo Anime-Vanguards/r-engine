@@ -1981,9 +1981,11 @@ impl FlightShape {
 pub(crate) fn step(engine: &Engine, delta: f64) -> bool {
     let start = engine.state.borrow().physics.as_ref().filter(|scene| scene.timings.is_some()).map(|scene| (Instant::now(), scene.clock.next));
     super::ownership::restore_velocities(&mut engine.state.borrow_mut(), &engine.reflection);
-    let (skipped, signals_pending) = simulate(engine, delta);
+    events::reports::watch_copies(engine);
+    let (skipped, mut signals_pending) = simulate(engine, delta);
     humanoid::publish(engine);
     super::ownership::finish_step(engine);
+    signals_pending |= events::reports::settle(engine);
     if let Some((start, first_fine_tick)) = start {
         let wall_ns = start.elapsed().as_nanos() as u64;
         let mut state = engine.state.borrow_mut();

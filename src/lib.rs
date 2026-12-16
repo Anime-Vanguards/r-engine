@@ -106,6 +106,8 @@ mod player_scripts_tests;
 #[cfg(test)]
 mod loopback_session_tests;
 #[cfg(test)]
+mod loopback_touch_tests;
+#[cfg(test)]
 mod teams_tests;
 #[cfg(test)]
 mod loading_tests;
