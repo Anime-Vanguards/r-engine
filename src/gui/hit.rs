@@ -24,6 +24,12 @@
 //!   the CoreGui (and the StarterGui in edit mode) and the ScreenGuis nested in them; a ScreenGui elsewhere (in the Workspace)
 //!   lists its own objects. A SurfaceGui lists nothing, and a BillboardGui need not be Active. A server lists what it lays out
 //!   as a client would, on a screen without a top bar.
+//! - The StarterGui's own call on a playing client lists its ScreenGuis' objects, laid out as on the screen, the point taken as
+//!   a PlayerGui takes it; a PlayerGui's call lists none of them. Recorded in a Studio 0.751 play test's client
+//!   (gui_objects_at_position.luau, recording parity/gui_objects_at_position/2026-12-16-183053-ff0069):
+//!   StarterGui:GetGuiObjectsAtPosition(110, 110) answers 14, the frames covering that point below the 58 px inset that the
+//!   session's earlier probes gui_detached (13) and gui_grid_constraints (1) left in ScreenGuis of the StarterGui, while the
+//!   PlayerGui's call at the same point lists only the probe's own four.
 
 use std::{
     cell::{Cell, RefCell},
@@ -37,6 +43,9 @@ use super::{
 use crate::{ClassId, Engine, InstanceId, NameId, Reflection, State, value::Value};
 
 mod world;
+
+#[cfg(test)]
+mod tests;
 
 /// A CanvasGroup an entry is drawn in: its rect, and whether it is culled. A turned one cuts nothing off its descendants (None).
 #[derive(Clone, Debug)]
@@ -237,7 +246,7 @@ fn screen_order(engine: &Engine, ids: &Ids) -> Rc<Vec<Entry>> {
     {
         return order.clone();
     }
-    let roots = displayed_roots(engine, &state, ids);
+    let roots = displayed_roots(engine, &state, ids, engine.options.edit_mode());
     let mut out = Vec::new();
     for root in roots {
         if state.dom.at(root).class == ids.ScreenGui {
@@ -281,9 +290,10 @@ fn collect_root(engine: &Engine, state: &State, layout: &Layout, ids: &Ids, root
     }
 }
 
-/// The LayerCollectors on the screen, bottom first: those in the CoreGui (and the StarterGui in edit mode) and every player's
-/// PlayerGui, through Folders, and the ScreenGuis nested in them, by DisplayOrder, then the order they came in, then creation
-fn displayed_roots(engine: &Engine, state: &State, ids: &Ids) -> Vec<InstanceId> {
+/// The LayerCollectors on the screen, bottom first: those in the CoreGui (and the StarterGui with `starter`: in edit mode, and
+/// for its own call on a playing client) and every player's PlayerGui, through Folders, and the ScreenGuis nested in them, by
+/// DisplayOrder, then the order they came in, then creation
+fn displayed_roots(engine: &Engine, state: &State, ids: &Ids, starter: bool) -> Vec<InstanceId> {
     fn collect(engine: &Engine, ids: &Ids, state: &State, holder: InstanceId, out: &mut Vec<InstanceId>) {
         for &child in &state.dom.at(holder).children {
             let class = state.dom.at(child).class;
@@ -295,11 +305,10 @@ fn displayed_roots(engine: &Engine, state: &State, ids: &Ids) -> Vec<InstanceId>
         }
     }
     let game = engine.world().game;
-    let edit = engine.options.edit_mode();
     let mut result = Vec::new();
     for &child in &state.dom.at(game).children {
         let class = Some(state.dom.at(child).class);
-        if class == ids.CoreGui || (class == ids.StarterGui && edit) {
+        if class == ids.CoreGui || (class == ids.StarterGui && starter) {
             collect(engine, ids, state, child, &mut result);
         } else if class == ids.Players {
             for &player in &state.dom.at(child).children {
@@ -312,7 +321,7 @@ fn displayed_roots(engine: &Engine, state: &State, ids: &Ids) -> Vec<InstanceId>
         }
     }
     for id in super::layers::nested_screen_guis(engine, state) {
-        if !result.contains(&id) && displayed(engine, state, ids, id) {
+        if !result.contains(&id) && displayed(state, ids, id, starter) {
             result.push(id);
         }
     }
@@ -329,8 +338,8 @@ fn displayed_roots(engine: &Engine, state: &State, ids: &Ids) -> Vec<InstanceId>
     result
 }
 
-/// Whether a LayerCollector is in a PlayerGui, the CoreGui or (in edit mode) the StarterGui
-fn displayed(engine: &Engine, state: &State, ids: &Ids, root: InstanceId) -> bool {
+/// Whether a LayerCollector is in a PlayerGui, the CoreGui or (with `starter`) the StarterGui
+fn displayed(state: &State, ids: &Ids, root: InstanceId, starter: bool) -> bool {
     let mut current = state.dom.at(root).parent;
     while let Some(node) = current {
         let class = Some(state.dom.at(node).class);
@@ -338,7 +347,19 @@ fn displayed(engine: &Engine, state: &State, ids: &Ids, root: InstanceId) -> boo
             return true;
         }
         if class == ids.StarterGui {
-            return engine.options.edit_mode();
+            return starter;
+        }
+        current = state.dom.at(node).parent;
+    }
+    false
+}
+
+/// Whether `id` is the StarterGui or in it
+fn in_starter_gui(state: &State, ids: &Ids, id: InstanceId) -> bool {
+    let mut current = Some(id);
+    while let Some(node) = current {
+        if Some(state.dom.at(node).class) == ids.StarterGui {
+            return true;
         }
         current = state.dom.at(node).parent;
     }
@@ -660,12 +681,18 @@ pub fn objects_at(engine: &Engine, holder: InstanceId, x: f64, y: f64) -> Vec<In
     let Some(ids) = ids(engine) else { return Vec::new() };
     let (holder_class, server) = (engine.state.borrow().dom.at(holder).class, engine.options.server());
     let collector = ids.is(&engine.reflection, holder_class, ids.LayerCollector);
+    // (the StarterGui's GUIs for its own call on a playing client: laid out as they are read, apart from the screen's order)
+    let starter = !server && !engine.options.edit_mode() && in_starter_gui(&engine.state.borrow(), &ids, holder);
     // (a server lays out what its scripts read: these roots, as a client lays them out)
-    let roots = displayed_roots(engine, &engine.state.borrow(), &ids);
-    if server {
-        crate::gui::wake(engine);
+    let roots = displayed_roots(engine, &engine.state.borrow(), &ids, engine.options.edit_mode() || starter);
+    if server || starter {
+        if server {
+            crate::gui::wake(engine);
+        }
         for &root in &roots {
-            super::layout::ensure_uncharged(engine, root);
+            if server || in_starter_gui(&engine.state.borrow(), &ids, root) {
+                super::layout::ensure_uncharged(engine, root);
+            }
         }
     }
     super::layout::update_all(engine);
@@ -692,8 +719,15 @@ pub fn objects_at(engine: &Engine, holder: InstanceId, x: f64, y: f64) -> Vec<In
         if elsewhere && holder_class == ids.ScreenGui {
             collect_root(engine, &state, layout, &ids, holder, None, &mut order);
         }
+        if starter {
+            for &root in &roots {
+                if state.dom.at(root).class == ids.ScreenGui && (root == holder || state.dom.is_descendant_of(root, holder)) {
+                    collect_root(engine, &state, layout, &ids, root, None, &mut order);
+                }
+            }
+        }
     }
-    if !elsewhere {
+    if !elsewhere && !starter {
         let screen = screen_order(engine, &ids);
         let state = engine.state.borrow();
         order.extend(screen.iter().filter(|entry| entry.root == holder || state.dom.is_descendant_of(entry.root, holder)).cloned());

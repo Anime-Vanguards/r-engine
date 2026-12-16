@@ -565,6 +565,8 @@ pub struct Layout {
     /// Where GuiObjects taken out of a GUI were last placed there ([`Layout::kept_placement`]): the point in their parent's
     /// content, in its local units, and the anchor it was placed by
     kept: FxHashMap<InstanceId, [f32; 4]>,
+    /// The screen rect ScreenGuis taken out of the DataModel were last laid out in there ([`Layout::kept_screen`])
+    kept_screens: FxHashMap<InstanceId, [f64; 4]>,
 }
 
 impl Layout {
@@ -634,6 +636,7 @@ impl Layout {
             server,
             server_roots: Vec::new(),
             kept: FxHashMap::default(),
+            kept_screens: FxHashMap::default(),
         }
     }
 
@@ -650,6 +653,53 @@ impl Layout {
         match self.kept.get(&id) {
             Some(kept) => (Some((f64::from(kept[0]), f64::from(kept[1]))), (f64::from(kept[2]), f64::from(kept[3]))),
             None => (Some((0.0, 0.0)), (0.0, 0.0)),
+        }
+    }
+
+    /// The rect a ScreenGui held by nothing is laid out in (pass.rs `layout_root`): the screen's rect its last layout in the
+    /// DataModel gave it, when it was laid out there before it was taken out, in screen pixels, its AbsolutePosition read with
+    /// the top bar's inset no longer taken off (pass.rs `set_absolute_position`); None for one never laid out there (800 x 600
+    /// at (0, 0)). Recorded in a Studio 0.751 play test's client under a 58 px top-bar inset (r-engine tools/parity/probes/
+    /// gui_detached.luau, recording parity/gui_detached/2026-12-16-183053-3a9926): a 300 x 200 frame at (100, 50) of a ScreenGui
+    /// in StarterGui reads (100, 50), then (100, 108) at once when the ScreenGui's Parent is nil, its 5 x 1 label at (1, 2)
+    /// (101, 110); a Studio server, which has no inset, reads (100, 50) both times.
+    pub(crate) fn kept_screen(&self, id: InstanceId) -> Option<[f64; 4]> {
+        self.kept_screens.get(&id).copied()
+    }
+
+    /// A ScreenGui's parent changed: taken out of the DataModel, it keeps the rect its last layout gave it
+    /// ([`Layout::kept_screen`]); put back, it is laid out as the screen's again. Either way its rect may stay what it was while
+    /// its objects' AbsolutePosition changes by the top bar's inset (taken off only in the DataModel), so their stored records
+    /// are laid out again rather than kept.
+    fn keep_screen(&mut self, state: &State, id: InstanceId) {
+        let Some(instance) = state.dom.get(id) else { return };
+        if instance.class != self.ids.c.ScreenGui {
+            return;
+        }
+        if instance.parent.is_some() {
+            if self.kept_screens.remove(&id).is_some() {
+                self.restore_subtree(state, id);
+            }
+            return;
+        }
+        match self.records.get(id).map(|record| [record.x, record.y, record.w, record.h]) {
+            Some(rect) => {
+                self.kept_screens.insert(id, rect);
+                self.restore_subtree(state, id);
+            }
+            None => {
+                self.kept_screens.remove(&id);
+            }
+        }
+    }
+
+    /// `id`'s descendants' records are stored again at the next pass, not kept as they are
+    fn restore_subtree(&mut self, state: &State, id: InstanceId) {
+        let mut pending = vec![id];
+        while let Some(node) = pending.pop() {
+            let Some(instance) = state.dom.get(node) else { continue };
+            self.stored_stamps.take(node);
+            pending.extend(instance.children.iter().copied());
         }
     }
 
@@ -973,6 +1023,9 @@ impl Layout {
         if !self.kept.is_empty() {
             self.kept.remove(&id);
         }
+        if !self.kept_screens.is_empty() {
+            self.kept_screens.remove(&id);
+        }
         if self.records.take(id).is_some() {
             self.geometry_version += 1;
         }
@@ -1009,6 +1062,9 @@ impl Layout {
     pub fn hierarchy_changed(&mut self, state: &State, reflection: &Reflection, id: InstanceId, old_parent: Option<InstanceId>) {
         if old_parent.is_some() {
             self.keep_placements(state, reflection, id, old_parent);
+        }
+        if !self.kept_screens.is_empty() || old_parent.is_some() {
+            self.keep_screen(state, id);
         }
         if self.track_churn {
             if state.dom.get(id).and_then(|i| i.parent).is_some() {

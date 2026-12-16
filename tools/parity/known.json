@@ -1497,12 +1497,6 @@
 			"why": "legacy wait: a Studio play test's client here runs about four frames to r-engine's one (about 240 a second against r-engine's 1/60 s step), so what the probe reads a fixed number of frames after a change follows Studio's frame rate, not a rule r-engine can match; open as STUDIO-FRAME-RATE (C10); at 240 frames a second its 1/30 s minimum spans more frames than the probe watches"
 		}
 	],
-	"gui_detached": [
-		{
-			"line": "the gui detached 300 200 @ 100 108 label 5 1 @ 101 110",
-			"why": "a Studio 0.751 play test (Deferred signals, recording parity gui_detached): a ScreenGui reports its frame 58 lower (the top bar's inset) where r-engine reports none; open as GUI-DETACHED-INSET (C8)"
-		}
-	],
 	"gui_layout": [
 		{
 			"line": "clamped 2663 77.5 -1191.83325 1600.91663",
@@ -1520,7 +1514,7 @@
 	"gui_objects_at_position": [
 		{
 			"line": "args [Child,Low,Base,OnBoard] error Argument 2 missing or nil ok 0 ok 14",
-			"why": "a Studio 0.751 play test (Deferred signals, recording parity gui_objects_at_position): StarterGui:GetGuiObjectsAtPosition(110, 110) answers 14 objects in a play test where r-engine answers none; open as GUI-AT-POSITION-STARTERGUI (C8)"
+			"why": "the capture session, not a rule: the Studio play test (recording parity gui_objects_at_position) ran its batch one probe after another in one session, and gui_detached (13) and gui_grid_constraints (1), run before this probe, left 14 frames covering (110, 110) in ScreenGuis of the StarterGui; r-engine lists the StarterGui's own ScreenGuis for its call on a client too (src/gui/hit/tests.rs), but runs each probe alone, where the StarterGui holds none. For STUDIO-HARNESS: a probe that puts its own ScreenGui in the StarterGui, or a session that clears it between probes (GUI-AT-POSITION-STARTERGUI)"
 		}
 	],
 	"gui_write_place": [

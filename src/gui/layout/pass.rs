@@ -3797,11 +3797,9 @@ impl<'a> Pass<'a> {
             // (a ScreenGui that is not displayed, in ReplicatedStorage or inside a frame there, reads the screen's size too:
             // measured in a 0.747 client, notes/layout.md "ScreenGuis inside GuiObjects")
             if class == c.ScreenGui && self.loose {
-                // (held by nothing: 800 x 600, as a LayerCollector without a screen; `unheld`)
-                x = 0.0;
-                y = 0.0;
-                width = 800.0;
-                height = 600.0;
+                // (held by nothing: 800 x 600, as a LayerCollector without a screen (`unheld`); one taken out of the DataModel
+                // keeps the screen's rect its last layout there gave it, `Layout::kept_screen`)
+                [x, y, width, height] = self.l.kept_screen(root).unwrap_or([0.0, 0.0, 800.0, 600.0]);
             } else if class == c.ScreenGui {
                 let insets = self.get(root, n.ScreenInsets).map(|value| value.as_enum());
                 let below_topbar = insets.is_none_or(|item| item == self.l.ids.core_ui_safe_insets);
