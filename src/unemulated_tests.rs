@@ -109,9 +109,9 @@ fn an_unemulated_method_answers_a_value_of_its_type() {
 	Is("CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1", game:GetService("VRService"):GetUserCFrame(Enum.UserCFrame.Head))
 	assert(Instance.new("AudioRecorder"):GetTemporaryContent().SourceType == Enum.ContentSourceType.None)
 	-- a class a script can make: new, named as it, without a parent; each call's own
-	local Region = Region3int16.new(Vector3int16.new(), Vector3int16.new(1, 1, 1))
-	local First, Second = Terrain:CopyRegion(Region), Terrain:CopyRegion(Region)
-	assert(First.ClassName == "TerrainRegion" and First.Name == "TerrainRegion" and First.Parent == nil and First ~= Second)
+	local Assets = game:GetService("AssetService")
+	local First, Second = Assets:CreateDecalAsync({}), Assets:CreateDecalAsync({})
+	assert(First.ClassName == "Decal" and First.Name == "Decal" and First.Parent == nil and First ~= Second)
 	First.Parent = workspace
 	assert(Analyzer:GetSpectrum() ~= Analyzer:GetSpectrum())
 	-- a connection nothing fires
@@ -141,7 +141,7 @@ end
     // (GetScrollVelocity answers: lua/services.luau)
     assert_eq!(counts.len(), 17, "{summary}");
     assert!(!counts.contains_key("ScrollingFrame.GetScrollVelocity"), "{summary}");
-    assert_eq!((counts["AudioAnalyzer.GetSpectrum"], counts["DragDetector.AddConstraintFunction"], counts["Terrain.CopyRegion"]), (3, 2, 2));
+    assert_eq!((counts["AudioAnalyzer.GetSpectrum"], counts["DragDetector.AddConstraintFunction"], counts["AssetService.CreateDecalAsync"]), (3, 2, 2));
     assert_eq!(counts["AssetService.CreateTextureAsync"], 1);
 }
 
