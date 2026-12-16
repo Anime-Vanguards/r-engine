@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-25
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/localization_formats/2026-12-16-183053-212343
+# captured: 2026-12-16
 "en-us" "en-us" "1,234,567.89" | "-0.50" | "100,000,000,000,000,000,000.00" | "12.00" | "1,234.50" | "-9,876.12" | dt="1970-01-01 00:20:35" | def="1234.50" | fix="1234.50"
 "es-es" "es-es" "1.234.567,89" | "-0,50" | "100.000.000.000.000.000.000,00" | "12,00" | "1.234,50" | "-9.876,12" | dt="1970-01-01 00:20:35" | def="1234.50" | fix="1234.50"
 "fr-fr" "fr-fr" "1 234 567,89" | "-0,50" | "100 000 000 000 000 000 000,00" | "12,00" | "1 234,50" | "-9 876,12" | dt="1970-01-01 00:20:35" | def="1234.50" | fix="1234.50"

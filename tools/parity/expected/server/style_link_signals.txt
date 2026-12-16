@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-02
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 17 of 19 lines all 4 sessions print alike; recording parity-server/style_link_signals/2026-12-16-182659-3ab1ac
+# captured: 2026-12-16
 same link, a sheet alike | A.spc=1 A.BackgroundTransparency=0 A.Rotation=0 A.Size=0 A.ZIndex=0 B.spc=1 B.LayoutOrder=0 B.Size=0 | A rot 10 B lo 3
 same link, a sheet with another Rotation | A.spc=1 A.BackgroundTransparency=0 A.Rotation=1 A.Size=0 A.ZIndex=0 B.spc=1 B.LayoutOrder=0 B.Size=0 | A rot 20 B lo 3
 same link, back to S1 | A.spc=1 A.BackgroundTransparency=0 A.Rotation=1 A.Size=0 A.ZIndex=0 B.spc=1 B.LayoutOrder=0 B.Size=0 | A rot 10 B lo 3
@@ -15,7 +15,5 @@ that link gone again | A.spc=1 A.BackgroundTransparency=0 A.Rotation=1 A.Size=0 
 the link's sheet removed | A.spc=1 A.BackgroundTransparency=1 A.Rotation=1 A.Size=1 A.ZIndex=1 B.spc=1 B.LayoutOrder=1 B.Size=1 | A rot 0 B lo 0
 the link's sheet set | A.spc=1 A.BackgroundTransparency=1 A.Rotation=1 A.Size=1 A.ZIndex=1 B.spc=1 B.LayoutOrder=1 B.Size=1 | A rot 10 B lo 3
 a rule's same values set | A.spc=1 A.BackgroundTransparency=0 A.Rotation=0 A.Size=0 A.ZIndex=0 B.spc=1 B.LayoutOrder=0 B.Size=0 | A rot 10 B lo 3
-transition the link's sheet changed start,moving,moving,moving | then end
-transition a link of its own start,moving,moving,moving | then end
-transition that link gone start,moving,moving,moving | then end
-transition moved under another link start,moving,moving,moving | then end
+transition the link's sheet changed start,moving,moving,moving | then moving
+transition a link of its own moving,moving,moving,moving | then moving

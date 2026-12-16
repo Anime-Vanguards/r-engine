@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/style_pseudo/2026-12-16-173958-ef4f5f
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/style_pseudo/2026-12-16-183052-f3ec69
 # captured: 2026-12-16
 pseudo UICorner err=[]
 pseudo UIStroke err=[]

@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/style_selector_errors/2026-12-16-173958-29dd03
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/style_selector_errors/2026-12-16-183052-2304df
 # captured: 2026-12-16
 links at the start 0
 made ReplicatedStorage [Selector was invalid, but no error message was generated.]

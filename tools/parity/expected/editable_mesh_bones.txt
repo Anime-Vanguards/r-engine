@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-27
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/editable_mesh_bones/2026-12-16-183052-e9017a
+# captured: 2026-12-16
 slots ok n=5 string:6:3=b3 14:2=c 14:1=d 14:4=e 6:5=f 14:2 14:1 14:4 6:5
 slots-again ok n=3 6:1 14:1 22:1
 removed-id error Invalid id

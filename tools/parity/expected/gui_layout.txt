@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a rendered desktop playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-10
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/gui_layout/2026-12-16-183053-59840e
+# captured: 2026-12-16
 read at once 443.066833 312.220398 309.017456 27.8113861
 gui 0 0 1920 1022 0
 flat 0 -58 1920 1080 0
@@ -29,7 +29,7 @@ Cell11 1377.57007 40 70.4000015 33 0
 grid down 458.249969 72 6 2 1532.71008 40 1610.28003 40
 canvas 2893 2306.5 230 170
 Inside 1471.5 1678.25 1446.5 576.625 0
-clamped 2663 77.5 -1191.5 1600.25
+clamped 2663 77.5 -1191.83325 1600.91663
 scrolled 0 120 1471.5 1558.25
 automatic canvas 200 262 193 150 190 262
 Grows 560 520 96 59 0
@@ -39,8 +39,8 @@ Turned 960 560 160 90 33
 TurnedChild 1036.17847 596.401367 44 42 20.5
 Clip 1200 560 100 60 0
 Outside 1270 605 80 40 0
-Board 0 0 217 61 0
-BoardChild 55.75 14.25 105.5 46.75 0
+Board 0 0 217.333328 61.3333321 0
+BoardChild 55.8333321 14.3333321 105.666664 47 0
 Surface 0 0 413 257 0
 SurfaceChild 41.3000031 54.3999939 128.899994 147.200012 0
 loose Frame Loose 0 0 120 40 0

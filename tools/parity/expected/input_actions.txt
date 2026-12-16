@@ -1,10 +1,11 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-18
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/input_actions/2026-12-16-183053-da5488
+# captured: 2026-12-16
 default Bool boolean:false
 default Direction1D number:0
 default Direction2D Vector2:0 0
 default Direction3D Vector3:0 0 0
 default ViewportPosition Vector2:-1 -1
+default CFrame boolean:false
 default-type Enum.InputActionType.Bool
 fire no-context ok boolean:false 0
 after no-context: defer-marker
@@ -144,67 +145,4 @@ ViewportPosition fire-nil error Argument 1 missing or nil
 ViewportPosition nil: (nothing)
 ViewportPosition fire-noarg error Argument 1 missing or nil
 ViewportPosition noarg: (nothing)
-twice state boolean:false
-twice: twice Pressed(0) now boolean:false | twice StateChanged(1) boolean:true now boolean:false | twice Released(0) now boolean:false | twice StateChanged(1) boolean:false now boolean:false
-twice1d: twice1d StateChanged(1) number:0.40000000596046448 now number:0.20000000298023224 | twice1d StateChanged(1) number:0.89999997615814209 now number:0.20000000298023224 | twice1d StateChanged(1) number:0.20000000298023224 now number:0.20000000298023224
-bind-bool fire boolean:true error InputBinding:Fire() can only be called when Type is Scriptable
-bind-bool boolean:true: (nothing)
-bind-bool fire boolean:false error InputBinding:Fire() can only be called when Type is Scriptable
-bind-bool boolean:false: (nothing)
-bind-bool fire number:0.69999999999999996 error InputBinding:Fire() can only be called when Type is Scriptable
-bind-bool number:0.69999999999999996: (nothing)
-bind-bool fire number:0.29999999999999999 error InputBinding:Fire() can only be called when Type is Scriptable
-bind-bool number:0.29999999999999999: (nothing)
-bind-bool fire number:0.10000000000000001 error InputBinding:Fire() can only be called when Type is Scriptable
-bind-bool number:0.10000000000000001: (nothing)
-bind-bool fire number:1 error InputBinding:Fire() can only be called when Type is Scriptable
-bind-bool number:1: (nothing)
-bind-bool fire number:0 error InputBinding:Fire() can only be called when Type is Scriptable
-bind-bool number:0: (nothing)
-bind-bool fire Vector2:1 0 error InputBinding:Fire() can only be called when Type is Scriptable
-bind-bool Vector2:1 0: (nothing)
-bind-bool fire string:x error InputBinding:Fire() can only be called when Type is Scriptable
-bind-bool string:x: (nothing)
-bind-1d fire number:0.25 error InputBinding:Fire() can only be called when Type is Scriptable
-bind-1d number:0.25: (nothing)
-bind-1d fire number:0.050000000000000003 error InputBinding:Fire() can only be called when Type is Scriptable
-bind-1d number:0.050000000000000003: (nothing)
-bind-1d fire number:0.59999999999999998 error InputBinding:Fire() can only be called when Type is Scriptable
-bind-1d number:0.59999999999999998: (nothing)
-bind-1d fire boolean:true error InputBinding:Fire() can only be called when Type is Scriptable
-bind-1d boolean:true: (nothing)
-bind-1d fire boolean:false error InputBinding:Fire() can only be called when Type is Scriptable
-bind-1d boolean:false: (nothing)
-bind-1d fire number:-0.29999999999999999 error InputBinding:Fire() can only be called when Type is Scriptable
-bind-1d number:-0.29999999999999999: (nothing)
-bind-1d fire number:0 error InputBinding:Fire() can only be called when Type is Scriptable
-bind-1d number:0: (nothing)
-bind-1d-curve fire number:0.5 error InputBinding:Fire() can only be called when Type is Scriptable
-bind-1d-curve number:0.5: (nothing)
-bind-1d-curve fire number:0.050000000000000003 error InputBinding:Fire() can only be called when Type is Scriptable
-bind-1d-curve number:0.050000000000000003: (nothing)
-bind-1d-curve fire number:1 error InputBinding:Fire() can only be called when Type is Scriptable
-bind-1d-curve number:1: (nothing)
-bind-2d fire Vector2:0.300000012 0.400000006 error InputBinding:Fire() can only be called when Type is Scriptable
-bind-2d Vector2:0.300000012 0.400000006: (nothing)
-bind-2d fire Vector2:0.0500000007 0 error InputBinding:Fire() can only be called when Type is Scriptable
-bind-2d Vector2:0.0500000007 0: (nothing)
-bind-2d fire Vector2:3 4 error InputBinding:Fire() can only be called when Type is Scriptable
-bind-2d Vector2:3 4: (nothing)
-bind-2d fire number:0.5 error InputBinding:Fire() can only be called when Type is Scriptable
-bind-2d number:0.5: (nothing)
-bind-2d fire boolean:true error InputBinding:Fire() can only be called when Type is Scriptable
-bind-2d boolean:true: (nothing)
-bind-thresh fire number:0.69999999999999996 error InputBinding:Fire() can only be called when Type is Scriptable
-bind-thresh number:0.69999999999999996: (nothing)
-bind-thresh fire number:0.84999999999999998 error InputBinding:Fire() can only be called when Type is Scriptable
-bind-thresh number:0.84999999999999998: (nothing)
-bind-thresh fire number:0.5 error InputBinding:Fire() can only be called when Type is Scriptable
-bind-thresh number:0.5: (nothing)
-bind-thresh fire number:0.29999999999999999 error InputBinding:Fire() can only be called when Type is Scriptable
-bind-thresh number:0.29999999999999999: (nothing)
-bind-thresh fire number:0.90000000000000002 error InputBinding:Fire() can only be called when Type is Scriptable
-bind-thresh number:0.90000000000000002: (nothing)
-bind-thresh fire boolean:false error InputBinding:Fire() can only be called when Type is Scriptable
-bind-thresh boolean:false: (nothing)
-binding-type-default Enum.InputBindingType.Automatic
+probe-error @149: attempt to iterate over a nil value

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-30
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/style_tokens/2026-12-16-183054-6b945d
+# captured: 2026-12-16
 BackgroundColor3 = "$Primary" | styled Color3:200,100,50
 BackgroundColor3 = "$primary" | styled Color3:163,162,165 | warn Failed to apply StyleRule property 'BackgroundColor3' from 'Probe': Unable to cast string to Color3
 BackgroundColor3 = "$Nope" | styled Color3:163,162,165 | warn Failed to apply StyleRule property 'BackgroundColor3' from 'Probe': Unable to cast string to Color3

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-24
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/content_ids/2026-12-16-183052-91902e
+# captured: 2026-12-16
 kept rbxassetid://4848&version=1 true true true true true true
 kept rbxassetid://4848&Version=2&foo=bar true true true true true true
 kept rbxassetid://4848?version=1 true true true true true true

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-30
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), only the 15 of 22 lines all 4 sessions print alike; recording parity/style_transitions/2026-12-16-182428-02e56a
+# captured: 2026-12-16
 set TweenInfo ok  | get ok {BackgroundTransparency=TweenInfo:Time:0.2 DelayTime:0 RepeatCount:0 Reverses:False EasingDirection:Out EasingStyle:Quad}
 set number ok  | get ok {BackgroundTransparency=TweenInfo:Time:0.2 DelayTime:0 RepeatCount:0 Reverses:False EasingDirection:Out EasingStyle:Quad}
 set table ok  | get ok {BackgroundTransparency=TweenInfo:Time:0.2 DelayTime:0 RepeatCount:0 Reverses:False EasingDirection:Out EasingStyle:Quad}
@@ -12,13 +12,6 @@ errors error Argument 1 missing or nil error Unable to cast double to Dictionary
 default ok nil:nil ok  ok TweenInfo:Time:0.3 DelayTime:0 RepeatCount:0 Reverses:False EasingDirection:Out EasingStyle:Quad ok  ok TweenInfo:Time:0.3 DelayTime:0 RepeatCount:0 Reverses:False EasingDirection:Out EasingStyle:Quad ok  ok nil:nil
 table ok  ok {BackgroundTransparency=TweenInfo:Time:0.2 DelayTime:0 RepeatCount:0 Reverses:False EasingDirection:Out EasingStyle:Linear}
 table replaces ok  ok {BackgroundTransparency=TweenInfo:Time:0.2 DelayTime:0 RepeatCount:0 Reverses:False EasingDirection:Out EasingStyle:Linear}
-linear 0.2 s, 0.5 to 1 from 0.50 to 1.00 moved true on the curve true
-linear 0.2 s, 1 to 0 from 1.00 to 0.00 moved true on the curve true
-quad out 0.2 s, 0 to 1 from 0.00 to 1.00 moved true on the curve true
-quad out 0.2 s against a linear curve from 1.00 to 0.00 moved true on the curve false
-reversed half way to 1.00
-a later rule without a transition takes over from 1.00 to 0.25 moved true on the curve true
-it goes, the first rule's 1 comes back from 0.25 to 1.00 moved true on the curve true
 unmatched by the selector from 0.00 to 0.00 moved false on the curve true
 a direct write during it 0.69999998807907104
 signals over a 0.2 s transition per frame per frame

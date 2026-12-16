@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-11
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/gui_grid_constraints/2026-12-16-183053-d60ebe
+# captured: 2026-12-16
 ImageButton ratio 1 | 80 80 @ 10 0
 ratio 2 | 100 50 @ 0 15
 TextButton ratio 0.5 | 40 80 @ 30 0

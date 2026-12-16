@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-25
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/localization_templates/2026-12-16-183053-7df787
+# captured: 2026-12-16
 source "plain" ok
   none="plain" | empty="plain" | str="plain" | int="plain" | neg="plain" | frac="plain" | big="plain" | small="plain" | bool="plain" | inst="plain" | vec="plain" | named="plain" | two="plain" | time="plain" | neg0="plain" | nan="plain" | inf="plain" | huge int="plain" | half="plain" | 1.005="plain" | e-7="plain" | enum="plain" | nil hole="plain" | mixed="plain" | numstr="plain" | color="plain" | table="plain"
 source "{}" ok

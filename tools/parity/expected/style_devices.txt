@@ -1,6 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless phone playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-01
-device Enum.PreferredInput.Touch Enum.DisplaySize.Small Enum.PreferredTextSize.Medium false
-inputs touch true keyboard false mouse false gamepad false
-active InputTouch DisplaySmall TextMedium ReducedOff
-styled LayoutOrder 3 ZIndex 1 Rotation 1 SelectionOrder 2
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/style_devices/2026-12-16-183053-1559ee
+# captured: 2026-12-16
+device Enum.PreferredInput.KeyboardAndMouse Enum.DisplaySize.Medium Enum.PreferredTextSize.Medium false
+inputs touch false keyboard true mouse true gamepad false
+active InputKeyboardAndMouse DisplayMedium TextMedium ReducedOff
+styled LayoutOrder 1 ZIndex 2 Rotation 1 SelectionOrder 2

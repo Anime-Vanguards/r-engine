@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/style_selectors/2026-12-16-173958-c441e1
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/style_selectors/2026-12-16-183052-acaba2
 # captured: 2026-12-16
 [Frame] err=[] match=A,B,C,D
 [frame] err=[No class named `frame` exists] match=

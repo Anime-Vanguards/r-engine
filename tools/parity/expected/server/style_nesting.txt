@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/style_nesting/2026-12-16-174104-a886e4
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/style_nesting/2026-12-16-183313-143d55
 # captured: 2026-12-16
 [Frame]{:Idle} err=[] match=A,B
 [Frame]{> TextLabel} err=[] match=L1,L2

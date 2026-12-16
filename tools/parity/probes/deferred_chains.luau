@@ -26,7 +26,14 @@ local function Run(Label, Start)
 	for _ = 1, 4 do
 		task.wait()
 	end
-	print(Label .. " steps " .. Steps .. ": " .. table.concat(Log, " "))
+	-- up to the last step: the frame marks after it count how many frames four waits took, which follows real time
+	local Last = 0
+	for Index, Entry in Log do
+		if tonumber(Entry) then
+			Last = Index
+		end
+	end
+	print(Label .. " steps " .. Steps .. ": " .. table.concat(Log, " ", 1, Last))
 end
 
 Run("defer-chain", function(Step)

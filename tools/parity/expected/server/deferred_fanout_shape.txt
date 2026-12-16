@@ -1,9 +1,9 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-03
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/deferred_fanout_shape/2026-12-16-183313-4d7e86
+# captured: 2026-12-16
 fan2-roots1: runs 1023 depths 1,2,4,8,16,32,64,128,256,512 logged 0
 fan2-roots5: runs 1275 depths 5,10,20,40,80,160,320,640 logged 0
-fan2-roots40: runs 1240 depths 40,80,160,320,640 logged 0
-fan2-roots300: runs 9300 depths 300,600,1200,2400,4800 logged 0
+fan2-roots40: runs 2520 depths 40,80,160,320,640,1280 logged 0
+fan2-roots300: runs 12298 depths 300,600,1200,2400,4800,2998 logged 0
 fan3-roots1: runs 3280 depths 1,3,9,27,81,243,729,2187 logged 0
 fan3-roots5: runs 1820 depths 5,15,45,135,405,1215 logged 0
 fan3-roots40: runs 4840 depths 40,120,360,1080,3240 logged 0
@@ -21,7 +21,7 @@ fan8-roots5: runs 23405 depths 5,40,320,2560,20480 logged 0
 fan8-roots40: runs 48032 depths 40,320,2560,20480,24632 logged 0
 fan8-roots300: runs 48292 depths 300,2400,19200,26392 logged 0
 handlers2-roots1: runs 1022 depths 2,4,8,16,32,64,128,256,512 logged 0
-handlers2-roots40: runs 2480 depths 80,160,320,640,1280 logged 0
+handlers2-roots40: runs 5040 depths 80,160,320,640,1280,2560 logged 0
 handlers3-roots1: runs 3279 depths 3,9,27,81,243,729,2187 logged 0
 handlers3-roots40: runs 14520 depths 120,360,1080,3240,9720 logged 0
 handlers4-roots1: runs 5460 depths 4,16,64,256,1024,4096 logged 0

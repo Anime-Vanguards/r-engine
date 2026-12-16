@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-11
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/gui_server/2026-12-16-183053-81bae8
+# captured: 2026-12-16
 StarterGui at once frame 100 50 @ 10 20 label 50 25 @ 10 20
 StarterGui a frame later frame 100 50 @ 10 20 label 50 25 @ 10 20
 StarterGui first read a frame later frame 100 50 @ 10 20 label 50 25 @ 10 20

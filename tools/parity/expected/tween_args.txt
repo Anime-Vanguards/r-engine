@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/tween_args/2026-12-16-183054-ade79c
+# captured: 2026-12-16
 create info-string ok Tween info=[Time:0 DelayTime:0 RepeatCount:0 Reverses:False EasingDirection: EasingStyle:Linear] inst=V state=Begin
 create info-number error Unable to cast double to TweenInfo
 create info-table error Unable to cast Array to TweenInfo

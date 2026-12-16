@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/style_cascade/2026-12-16-173958-9262f7
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/style_cascade/2026-12-16-183052-7c91cb
 # captured: 2026-12-16
 two equal rules 0.20000000298023224 R1/0,R2/0 changes 2
 R1 Priority 1 0.10000000149011612 R2/0,R1/1
@@ -9,7 +9,7 @@ Frame, #A, .T1 0.40000000596046448
 Frame, .T1, #A 0.30000001192092896
 .T1, #A, Frame 0.10000000149011612
 ..., ScreenGui > Frame 0.5
-three rules A1/0,A2/0,A3/0 changes 3
+three rules A1/0,A2/0,A3/0 changes 7
 insert new at 0 ok  A1/0,A2/0,A3/0,A4/0 parent S1
 insert new at 2 ok  A1/0,A2/0,A3/0,A4/0,A5/2
 insert A1 at 4 A2/0,A3/0,A4/0,A5/2,A1/4 children A1/4,A2/0,A3/0,A4/0,A5/2

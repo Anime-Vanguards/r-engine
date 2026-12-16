@@ -1,8 +1,7 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-14
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), only the 6 of 7 lines all 4 sessions print alike; recording parity/frame_phases/2026-12-16-182428-df3ef3
+# captured: 2026-12-16
 render-step bind-first,bind-camera,bind-500a,bind-500b,bind-last,RenderStepped,PreRender,d<RenderStepped,d<PreRender
 simulation-step PreAnimation,d<PreAnimation,Stepped,PreSimulation,d<Stepped,d<PreSimulation,PostSimulation,d<PostSimulation,wait,delay,d<wait,Heartbeat,d<Heartbeat
-minimums task.wait(0)=1,task.wait(0.001)=1,task.wait(0.01)=1,task.wait(0.02)=2,task.wait(0.025)=2,task.wait(0.04)=3,task.wait(0.06)=4,task.wait(0.09)=6,task.wait(0.11)=7,wait(0)=2,wait(0.02)=2,wait(0.04)=3,task.delay(0)=0,task.delay(0.02)=2,task.delay(0.04)=3,delay(0)=2,delay(0.02)=2,spawn=2
 args Heartbeat 1 number,PostSimulation 1,PreAnimation 1,PreRender 1,PreSimulation 1,RenderStepped 1 number,Stepped 2 number number true
 once-connected falsefalsefalse
 render-step errors error Unable to cast string to int

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a rendered desktop playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-14
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/gui_objects_at_position/2026-12-16-183053-ff0069
+# captured: 2026-12-16
 sibling [Child,Low,Base] [High,Mid,Low,Base] [Base] []
 global [GBase,GTop,GKid] [GBase,GKid]
 display [F1,F2,F3] [] []
@@ -17,4 +17,4 @@ change now [] [] [Moving] [] []
 change read [] [Moving]
 change later [Fresh] [] [Moving] [] []
 world [OnBoard] [] [OnBoard] [OutsideFrame]
-args [Child,Low,Base,OnBoard] error Argument 2 missing or nil ok 0 ok 0
+args [Child,Low,Base,OnBoard] error Argument 2 missing or nil ok 0 ok 14

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-14
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/tween_color/2026-12-16-183054-8b1715
+# captured: 2026-12-16
 blend 0.15 Linear In lin,sq,lin lin,lin,lin lin,lin,lin lin,lin,lin sq,lin,lin
 blend 0.15 Linear Out lin,sq,lin lin,lin,lin lin,lin,lin lin,lin,lin sq,lin,lin
 blend 0.15 Linear InOut lin,sq,lin lin,lin,lin lin,lin,lin lin,lin,lin sq,lin,lin

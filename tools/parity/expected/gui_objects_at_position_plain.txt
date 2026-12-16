@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-14
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/gui_objects_at_position_plain/2026-12-16-183053-4c2d57
+# captured: 2026-12-16
 now [] []
-later [PlainKid,PlainFrame] [PlainFrame] [] [PlainKid,PlainFrame]
+later [PlainKid,PlainFrame] [PlainFrame] [] []
 size 100 100 [PlainKid,PlainFrame]

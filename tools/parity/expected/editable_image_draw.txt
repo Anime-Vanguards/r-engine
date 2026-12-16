@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/editable_image_draw/2026-12-16-173957-3159a5
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/editable_image_draw/2026-12-16-183052-67a83c
 # captured: 2026-12-16
 t-scale2 0 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
 t-scale2 1 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
