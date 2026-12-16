@@ -1,0 +1,14 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Vector3Value
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ValueBase
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Object
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+classname Vector3Value
+isa-valuebase true
+value-type Vector3
+value 1 -2.5 3
+value-zero 0 0 0
+changed-count 1
+changed-args 1
+changed-type Vector3
+changed-value 4 5 -6
+changed-on-rename 0

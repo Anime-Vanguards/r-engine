@@ -1,0 +1,14 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/UDim
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+new-defaults 0 0
+new-scale-only 0.5 0
+new 0.5 10
+new-negative -0.25 -20
+offset-integer true
+scale-read-only true 0.5 10
+offset-read-only true 0.5 10
+add 0.75 15
+add-negative -0.5 -20
+sub 0.25 5
+sub-below-zero -0.25 -5
+add-type UDim

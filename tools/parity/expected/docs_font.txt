@@ -1,0 +1,66 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/Font
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+new rbxasset://fonts/families/Arimo.json Regular Normal false
+new-asset-id rbxassetid://12187365364 Regular Normal false
+new-bold rbxasset://fonts/families/Arimo.json Bold Normal true
+new-semibold rbxasset://fonts/families/Arimo.json SemiBold Normal true
+new-italic rbxasset://fonts/families/Arimo.json Regular Italic false
+new-bold-italic rbxasset://fonts/families/Arimo.json Bold Italic true
+typeof Font
+set-bold-true rbxasset://fonts/families/Arimo.json Bold Normal true
+set-bold-false rbxasset://fonts/families/Arimo.json Regular Normal false
+set-weight-semibold rbxasset://fonts/families/Arimo.json SemiBold Normal true
+set-weight-regular rbxasset://fonts/families/Arimo.json Regular Normal false
+from-enum-AmaticSC rbxasset://fonts/families/AmaticSC.json
+from-enum-Antique rbxasset://fonts/families/RomanAntique.json
+from-enum-Arcade rbxasset://fonts/families/PressStart2P.json
+from-enum-Arimo rbxasset://fonts/families/Arimo.json
+from-enum-ArimoBold rbxasset://fonts/families/Arimo.json
+from-enum-Bangers rbxasset://fonts/families/Bangers.json
+from-enum-Bodoni rbxasset://fonts/families/AccanthisADFStd.json
+from-enum-BuilderSans rbxasset://fonts/families/BuilderSans.json
+from-enum-BuilderSansMedium rbxasset://fonts/families/BuilderSans.json
+from-enum-BuilderSansBold rbxasset://fonts/families/BuilderSans.json
+from-enum-BuilderSansExtraBold rbxasset://fonts/families/BuilderSans.json
+from-enum-Cartoon rbxasset://fonts/families/ComicNeueAngular.json
+from-enum-Code rbxasset://fonts/families/Inconsolata.json
+from-enum-Creepster rbxasset://fonts/families/Creepster.json
+from-enum-DenkOne rbxasset://fonts/families/DenkOne.json
+from-enum-Fantasy rbxasset://fonts/families/Balthazar.json
+from-enum-Fondamento rbxasset://fonts/families/Fondamento.json
+from-enum-FredokaOne rbxasset://fonts/families/FredokaOne.json
+from-enum-Garamond rbxasset://fonts/families/Guru.json
+from-enum-GrenzeGotisch rbxasset://fonts/families/GrenzeGotisch.json
+from-enum-Highway rbxasset://fonts/families/HighwayGothic.json
+from-enum-IndieFlower rbxasset://fonts/families/IndieFlower.json
+from-enum-JosefinSans rbxasset://fonts/families/JosefinSans.json
+from-enum-Jura rbxasset://fonts/families/Jura.json
+from-enum-Kalam rbxasset://fonts/families/Kalam.json
+from-enum-Legacy rbxasset://fonts/families/LegacyArial.json
+from-enum-LuckiestGuy rbxasset://fonts/families/LuckiestGuy.json
+from-enum-Merriweather rbxasset://fonts/families/Merriweather.json
+from-enum-Michroma rbxasset://fonts/families/Michroma.json
+from-enum-Nunito rbxasset://fonts/families/Nunito.json
+from-enum-Oswald rbxasset://fonts/families/Oswald.json
+from-enum-PatrickHand rbxasset://fonts/families/PatrickHand.json
+from-enum-PermanentMarker rbxasset://fonts/families/PermanentMarker.json
+from-enum-Roboto rbxasset://fonts/families/Roboto.json
+from-enum-RobotoCondensed rbxasset://fonts/families/RobotoCondensed.json
+from-enum-RobotoMono rbxasset://fonts/families/RobotoMono.json
+from-enum-Sarpanch rbxasset://fonts/families/Sarpanch.json
+from-enum-SciFi rbxasset://fonts/families/Zekton.json
+from-enum-SourceSans rbxasset://fonts/families/SourceSansPro.json
+from-enum-SourceSansBold rbxasset://fonts/families/SourceSansPro.json
+from-enum-SourceSansItalic rbxasset://fonts/families/SourceSansPro.json
+from-enum-SourceSansLight rbxasset://fonts/families/SourceSansPro.json
+from-enum-SourceSansSemibold rbxasset://fonts/families/SourceSansPro.json
+from-enum-SpecialElite rbxasset://fonts/families/SpecialElite.json
+from-enum-TitilliumWeb rbxasset://fonts/families/TitilliumWeb.json
+from-enum-Ubuntu rbxasset://fonts/families/Ubuntu.json
+from-enum-unknown-throws true
+from-name rbxasset://fonts/families/BuilderSans.json Regular Normal false
+from-name-fredoka rbxasset://fonts/families/FredokaOne.json Regular Normal false
+from-name-weight-style rbxasset://fonts/families/BuilderSans.json Bold Italic true
+from-id-defaults Regular Normal false
+from-id-family true true
+from-id-weight-style SemiBold Italic true

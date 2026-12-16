@@ -1,0 +1,18 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/RunService
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+is-client true
+is-server false
+is-running true
+is-run-mode false
+is-resimulating false
+frame-order PreAnimation PreSimulation PostSimulation Heartbeat PreAnimation PreSimulation PostSimulation Heartbeat PreAnimation PreSimulation PostSimulation Heartbeat
+args-preanimation number
+args-presimulation number
+args-postsimulation number
+args-heartbeat number
+args-stepped number,number
+heartbeat-positive true
+render-order early middle late early middle late
+render-delta number number
+render-after-unbind early early early
+unbind-unknown ok 

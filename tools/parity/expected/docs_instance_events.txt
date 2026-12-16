@@ -1,0 +1,25 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Instance
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+child-added A
+child-added-parent-set true
+descendant-added 3 A,A1,A2
+removed-on-add 0
+grandchild-child-added 0
+grandchild-descendant-added X
+descendant-removing-count 4
+descendant-removing-first A
+descendant-removing-all A,A1,A2,X
+child-removed A
+descendant-removing-before-child-removed true
+child-removed-moved Moved
+descendant-removing-moved Moved
+child-removed-destroyed Doomed
+descendant-removing-destroyed Doomed
+grandchild-child-removed 0
+grandchild-descendant-removing Inner
+ancestry-ancestor-moved M<M>Top2,N<M>Top2
+ancestry-self-moved N<N>Top1
+ancestry-to-nil N<N>nil
+destroying-before-resume 0
+destroying Q,R
+destroying-descendant-parent nil

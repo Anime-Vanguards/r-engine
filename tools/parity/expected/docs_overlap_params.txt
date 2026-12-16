@@ -1,0 +1,20 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+new-type OverlapParams
+max-parts-default 0
+max-parts-set 3
+respect-can-collide-set true
+brute-force-set true
+collision-group-set Default
+filter-type-set Include
+tolerance-set 0.03125
+tolerance-clamp-high 0.05000
+tolerance-clamp-low 0.00000
+filter-set 1 true
+add-to-filter-instance 2
+add-to-filter-array 3
+include-nil 4
+include-empty 0
+include-folder 4
+include-and-exclude 2
+max-parts-limit 2

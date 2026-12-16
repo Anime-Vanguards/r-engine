@@ -1,0 +1,78 @@
+# source: docs https://create.roblox.com/docs/reference/engine/libraries/math
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is a value the page states or its formula gives exactly)
+pi 3.14159
+e 2.71828
+phi 1.61803
+sqrt2 1.41421
+tau 6.28319 true
+huge inf
+huge-ge true true
+huge-div-zero true true
+nan nan
+nan-eq false false
+nan-isnan true
+abs 5 3.5 0.25 inf
+acos 0.00000 1.57080 3.14159 1.04720
+asin 1.57080 -1.57080 0.52360
+atan 0.78540 -0.78540 1.57080 -1.57080
+atan2-q1 0.78540
+atan2-q2 2.35619
+atan2-q3 -2.35619
+atan2-q4 -0.78540
+atan2-x-zero 1.57080 -1.57080
+atan2-scale 0.78540 2.35619
+ceil 3 -2 5 1
+clamp 5 0 10
+clamp-ends 0 10 2 -1.5
+cos 1.00000 -1.00000 0.50000
+sin 1.00000 -1.00000 0.50000
+tan 1.00000 -1.00000
+cosh 1.00000 1.54308
+sinh 1.17520 -1.17520
+tanh 0.76159 -0.76159
+deg 180.00000 90.00000 -180.00000
+rad 3.14159 1.57080 -6.28319
+exp 1.00000 2.71828 7.38906
+floor 2 -3 7 -1
+fmod 1 -1 1 -1 1.5
+frexp-8 0.5 4
+frexp-1 0.5 1
+frexp-neg -0.75 2
+frexp-small 0.75 0
+frexp-fraction 0.5 -2
+frexp-zero-m 0
+isfinite true false false false
+isinf true true false false
+isnan false false false
+ldexp 8 1.5 1024 -3
+lerp 5 2 4 7.5
+lerp-outside 20 -5
+log 0.00000 1.00000 3.00000
+log-base 3.00000 2.00000 4.00000 -2.00000
+log10 3.00000 0.00000 -2.00000
+map 50.00000 0.00000 100.00000
+map-offset 120.00000 0.00000
+map-reversed 75.00000
+max 5 -2 -1 inf
+min 1 -2 -7 -inf
+modf 3 0.75
+modf-neg -3 -0.75
+modf-int-part 5 0
+noise-example 0.48397532105446
+noise-example-2 0.15315161645412
+noise-defaults true true
+noise-integers 0 0 0 0
+noise-period 0.484 0.484 0.484
+pow 1024 3 0.5 1
+pow-operator true true
+random-real-range true
+random-m-range true true
+random-mn-range true
+random-single 1 5 -2
+random-empty true true true
+randomseed-equal true
+round 6 1 -1 -6
+round-half 1 -1 3 -3 2
+sign -1 0 1 -1 1 -1
+sqrt 4 0.5 1 1.41421
+sqrt-pow 3.16228 3.16228

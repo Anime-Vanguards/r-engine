@@ -1,0 +1,13 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/Axes
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+none x=false y=false z=false top=false bottom=false left=false right=false back=false front=false
+axis-x-z x=true y=false z=true top=false bottom=false left=true right=true back=true front=true
+axis-y x=false y=true z=false top=true bottom=true left=false right=false back=false front=false
+axis-all x=true y=true z=true top=true bottom=true left=true right=true back=true front=true
+normal-top-right x=true y=true z=false top=true bottom=true left=true right=true back=false front=false
+normal-bottom x=false y=true z=false top=true bottom=true left=false right=false back=false front=false
+normal-left x=true y=false z=false top=false bottom=false left=true right=true back=false front=false
+normal-front x=false y=false z=true top=false bottom=false left=false right=false back=true front=true
+normal-back x=false y=false z=true top=false bottom=false left=false right=false back=true front=true
+mixed-six x=true y=true z=false top=true bottom=true left=true right=true back=false front=false
+typeof Axes

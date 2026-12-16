@@ -1,0 +1,86 @@
+-- Sequence and range limits Roblox's reference states as "must" without saying what happens otherwise, for a Studio
+-- recording: NumberRange with its minimum above its maximum, NumberSequence and ColorSequence with one keypoint, a first
+-- time other than 0, a last time other than 1, descending times, 21 keypoints (the stated maximum is 20) and exactly 20,
+-- a keypoint time outside [0, 1], a negative envelope, and Color3 components outside [0, 1] in a ColorSequenceKeypoint.
+-- Each line is the call's outcome (P.try).
+-- members: NumberRange.new, NumberSequence.new, NumberSequenceKeypoint.new, ColorSequence.new, ColorSequenceKeypoint.new
+local NK = NumberSequenceKeypoint.new
+local CK = ColorSequenceKeypoint.new
+local Red = Color3.new(1, 0, 0)
+local function Count(Sequence)
+	return #Sequence.Keypoints
+end
+local function Many(Make, Total)
+	local List = {}
+	for Index = 0, Total - 1 do
+		table.insert(List, Make(Index / (Total - 1)))
+	end
+	return List
+end
+print("range-inverted " .. P.try(function()
+	local Range = NumberRange.new(3, 1)
+	return P.nums(Range.Min, Range.Max)
+end))
+print("number-one-keypoint " .. P.try(function()
+	return Count(NumberSequence.new({ NK(0, 1) }))
+end))
+print("number-first-not-0 " .. P.try(function()
+	return Count(NumberSequence.new({ NK(0.1, 1), NK(1, 1) }))
+end))
+print("number-last-not-1 " .. P.try(function()
+	return Count(NumberSequence.new({ NK(0, 1), NK(0.9, 1) }))
+end))
+print("number-descending " .. P.try(function()
+	return Count(NumberSequence.new({ NK(0, 1), NK(0.6, 1), NK(0.4, 1), NK(1, 1) }))
+end))
+print("number-equal-times " .. P.try(function()
+	return Count(NumberSequence.new({ NK(0, 1), NK(0.5, 1), NK(0.5, 2), NK(1, 1) }))
+end))
+print("number-20-keypoints " .. P.try(function()
+	return Count(NumberSequence.new(Many(function(Time)
+		return NK(Time, 1)
+	end, 20)))
+end))
+print("number-21-keypoints " .. P.try(function()
+	return Count(NumberSequence.new(Many(function(Time)
+		return NK(Time, 1)
+	end, 21)))
+end))
+print("number-empty " .. P.try(function()
+	return Count(NumberSequence.new({}))
+end))
+print("number-keypoint-time-high " .. P.try(function()
+	return P.num(NK(1.5, 1).Time)
+end))
+print("number-keypoint-negative-envelope " .. P.try(function()
+	return P.num(NK(0.5, 1, -1).Envelope)
+end))
+print("color-one-keypoint " .. P.try(function()
+	return Count(ColorSequence.new({ CK(0, Red) }))
+end))
+print("color-first-not-0 " .. P.try(function()
+	return Count(ColorSequence.new({ CK(0.1, Red), CK(1, Red) }))
+end))
+print("color-last-not-1 " .. P.try(function()
+	return Count(ColorSequence.new({ CK(0, Red), CK(0.9, Red) }))
+end))
+print("color-descending " .. P.try(function()
+	return Count(ColorSequence.new({ CK(0, Red), CK(0.6, Red), CK(0.4, Red), CK(1, Red) }))
+end))
+print("color-20-keypoints " .. P.try(function()
+	return Count(ColorSequence.new(Many(function(Time)
+		return CK(Time, Red)
+	end, 20)))
+end))
+print("color-21-keypoints " .. P.try(function()
+	return Count(ColorSequence.new(Many(function(Time)
+		return CK(Time, Red)
+	end, 21)))
+end))
+print("color-keypoint-time-high " .. P.try(function()
+	return P.num(CK(1.5, Red).Time)
+end))
+print("color-keypoint-bright " .. P.try(function()
+	local Value = CK(0.5, Color3.new(2, -1, 0.5)).Value
+	return P.f32s(Value.R, Value.G, Value.B)
+end))

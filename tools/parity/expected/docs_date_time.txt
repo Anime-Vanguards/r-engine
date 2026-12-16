@@ -1,0 +1,125 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/DateTime
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+now-typeof DateTime
+from-unix-default 0 0
+from-unix-millis-default 0 0
+from-unix 526249825 526249825000
+from-unix-utc 1986 9 4 20 30 25 0
+from-unix-millis 1615734566 1615734566535 2021 3 14 15 9 26 535
+epoch-utc 1970 1 1 0 0 0 0
+before-epoch-utc 1969 12 31 0 0 0 0
+lowest-utc 1400 1 1 0 0 0 0
+highest-utc 9999 12 31 23 59 59 0
+lowest-millis-utc 1400 1 1 0 0 0 0
+highest-millis-utc 9999 12 31 23 59 59 999
+utc-keys Day,Hour,Millisecond,Minute,Month,Second,Year
+local-keys Day,Hour,Millisecond,Minute,Month,Second,Year
+utc-round-trip true
+local-round-trip true
+from-utc-default 0 0
+from-utc-year 1577836800 1577836800000
+from-utc 526249825 526249825000
+from-utc-millis 526249825 526249825123
+from-utc-leap-day 1582934400 1582934400000
+from-utc-january-32-throws true
+from-utc-february-29-throws true
+from-utc-month-13-throws true
+from-local-february-29-throws true
+from-utc-90-minutes 2020 1 1 1 30 0 0
+from-utc-minus-10-seconds 2020 1 1 0 0 50 0
+from-utc-1500-ms 2020 1 1 0 0 1 500
+from-utc-2.5-hours 2020 1 1 2 0 0 0
+from-local-to-local 1986 9 4 20 30 25 123
+from-local-default-to-local 1970 1 1 0 0 0 0
+from-local-format-local Thursday, September 4, 1986 8:30 PM
+from-local-format-local-lts 8:30:25 PM
+from-iso 1577961045 1577961045000 2020 1 2 10 30 45 0
+from-iso-fails nil
+to-iso 2020-01-02T10:30:45Z
+iso-round-trip true
+equal-seconds-millis true
+equal-off-by-one-ms false
+en-us-LT 8:30 PM
+en-us-LTS 8:30:25 PM
+en-us-L 09/04/1986
+en-us-l 9/4/1986
+en-us-LL September 4, 1986
+en-us-ll Sep 4, 1986
+en-us-LLL September 4, 1986 8:30 PM
+en-us-lll Sep 4, 1986 8:30 PM
+en-us-LLLL Thursday, September 4, 1986 8:30 PM
+en-us-llll Thu, Sep 4, 1986 8:30 PM
+zh-cn-LT 20:30
+zh-cn-LTS 20:30:25
+zh-cn-L 1986/09/04
+zh-cn-l 1986/9/4
+zh-cn-LL 1986年9月4日
+zh-cn-ll 1986年9月4日
+zh-cn-LLL 1986年9月4日晚上8点30分
+zh-cn-lll 1986年9月4日 20:30
+zh-cn-LLLL 1986年9月4日星期四晚上8点30分
+zh-cn-llll 1986年9月4日星期四 20:30
+token-YY 86
+token-YYYY 1986
+token-M 9
+token-MM 09
+token-MMM Sep
+token-MMMM September
+token-D 4
+token-DD 04
+token-DDD 247
+token-DDDD 247
+token-d 4
+token-dd Th
+token-ddd Thu
+token-dddd Thursday
+token-H 20
+token-HH 20
+token-h 8
+token-hh 08
+token-m 30
+token-mm 30
+token-s 25
+token-ss 25
+token-S 1
+token-SS 12
+token-SSS 123
+token-A PM
+token-a pm
+morning-YY 87
+morning-YYYY 1987
+morning-M 1
+morning-MM 01
+morning-MMM Jan
+morning-MMMM January
+morning-D 5
+morning-DD 05
+morning-DDD 5
+morning-DDDD 005
+morning-d 1
+morning-dd Mo
+morning-ddd Mon
+morning-dddd Monday
+morning-H 8
+morning-HH 08
+morning-h 8
+morning-hh 08
+morning-m 5
+morning-mm 05
+morning-s 3
+morning-ss 03
+morning-S 0
+morning-SS 00
+morning-SSS 007
+morning-A AM
+morning-a am
+midnight-d 0
+midnight-dd Su
+midnight-ddd Sun
+midnight-dddd Sunday
+midnight-H 0
+midnight-h 12
+midnight-hh 12
+midnight-A AM
+midnight-LT 12:00 AM
+format-ymd 1986-09-04

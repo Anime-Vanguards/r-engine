@@ -1,0 +1,25 @@
+# source: docs https://create.roblox.com/docs/reference/engine/libraries/task
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is an order, count, type or outcome the page states)
+spawn-order before,spawned xy,after
+spawn-returns thread
+spawn-yield s1,caller,s2
+spawn-thread co 1,between,co-resumed 2 status dead
+defer-returns thread
+defer-order a,b,deferred v heartbeats 0,waited
+defer-thread now,defer-co z
+delay-returns thread
+delay-order spawned,caller,deferred,delayed pq
+delay-zero-chain-heartbeats 1
+delay-due-order early,late
+delay-thread delay-co w
+wait-default-heartbeats 1
+wait-returns number at-least-duration true
+wait-zero-returns number
+cancel-returns 0
+cancel-status dead
+cancel-delayed-ran false
+cancel-deferred-ran false
+cancel-waiting-resumed false status dead
+cancel-running false
+cancel-normal false
+desynchronize-outside-actor-raises true

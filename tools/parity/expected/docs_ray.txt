@@ -1,0 +1,18 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/Ray
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+new-defaults 0 0 0 0 0 0
+origin 1 2 3
+direction 0 0 5
+unit-origin 1 2 3
+unit-direction 0 0 1
+unit-type Ray
+unit-magnitude 1.00000
+closest 5 0 0
+closest-on-ray 2 0 0
+closest-behind 0 0 0
+closest-offset 1 6 1
+closest-offset-behind 1 1 1
+distance 3
+distance-on-ray 0
+distance-behind 5
+distance-offset 5

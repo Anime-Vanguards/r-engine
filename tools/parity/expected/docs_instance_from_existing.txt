@@ -1,0 +1,12 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/Instance
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+archivable-returned true true
+archivable-class IntValue
+archivable-name Orig
+archivable-value 7
+archivable-children 0 1
+not-archivable-returned true true
+not-archivable-class IntValue
+not-archivable-name Orig
+not-archivable-value 7
+not-archivable-children 0 1

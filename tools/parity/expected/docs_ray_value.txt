@@ -1,0 +1,15 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/RayValue
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ValueBase
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Object
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/Ray
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+classname RayValue
+isa-valuebase true
+value-type Ray
+value-origin 0 50 0
+value-direction 10 0 0
+changed-count 1
+changed-args 1
+changed-type Ray
+changed-value 1 2 3 0 -4 0
+changed-on-rename 0

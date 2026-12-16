@@ -1,0 +1,16 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/StringValue
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ValueBase
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Object
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+classname StringValue
+isa-valuebase true
+value hello
+value-empty 0
+value-200000 true true
+value-200001-ok false
+value-200001-error true
+changed-count 1
+changed-args 1
+changed-type string
+changed-value after
+changed-on-rename 0

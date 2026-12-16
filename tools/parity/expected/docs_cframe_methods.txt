@@ -1,0 +1,60 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/CFrame
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+inverse-translation -1 -2 -3 1 0 0 0 1 0 0 0 1
+inverse-turned 3 -2 -1 0 0 -1 0 1 0 1 0 0
+inverse-product-turned 0 0 0 1 0 0 0 1 0 0 0 1
+inverse-product-tilted 0.00000 0.00000 0.00000 1.00000 0.00000 0.00000 0.00000 1.00000 0.00000 0.00000 0.00000 1.00000
+inverse-identity 0 0 0 1 0 0 0 1 0 0 0 1
+lerp-0 1.00000 2.00000 3.00000 0.00000 0.00000 1.00000 0.00000 1.00000 0.00000 -1.00000 0.00000 0.00000
+lerp-1 4.00000 -2.00000 7.00000 0.79097 -0.37722 0.48174 0.48174 0.86936 -0.11022 -0.37722 0.31925 0.86936
+lerp-position-half 5 10 15 1 0 0 0 1 0 0 0 1
+lerp-position-quarter 2.5 5 7.5 1 0 0 0 1 0 0 0 1
+lerp-slerp-half 0.00000 0.00000 0.00000 0.70711 0.00000 0.70711 0.00000 1.00000 0.00000 -0.70711 0.00000 0.70711
+lerp-slerp-quarter 2.00000 0.00000 0.00000 0.86603 -0.50000 0.00000 0.50000 0.86603 0.00000 0.00000 0.00000 1.00000
+orthonormalize-scaled 1.00000 2.00000 3.00000 1.00000 0.00000 0.00000 0.00000 1.00000 0.00000 0.00000 0.00000 1.00000
+orthonormalize-already 1 2 3 0 0 1 0 1 0 -1 0 0
+to-world-example 1 / 5 12 0 1 0 0 0 1 0 0 0 1
+to-world-two 2 / 5 12 0 1 0 0 0 1 0 0 0 1 / 6 10 0 1 0 0 0 1 0 0 0 1
+to-world-turned 1 / 1 2 2 0 0 1 0 1 0 -1 0 0
+to-object 1 / 0 2 0 1 0 0 0 1 0 0 0 1
+to-object-turned 1 / 1 0 0 0 0 -1 0 1 0 1 0 0
+to-object-two 2 / 0 2 0 1 0 0 0 1 0 0 0 1 / -5 -10 0 1 0 0 0 1 0 0 0 1
+to-object-undoes-to-world 1.00000 2.00000 3.00000 1.00000 0.00000 0.00000 0.00000 1.00000 0.00000 0.00000 0.00000 1.00000
+point-world-empty 1 / 5 10 0
+point-world-example 1 / 5 14 0
+point-world-two 2 / 5 14 0 / 6 11 1
+point-world-turned 1 / 1 2 2
+point-object 1 / 0 4 0
+point-object-turned 2 / 1 0 0 / 0 0 0
+vector-world-translation 1 / 0 4 0
+vector-world-turned 2 / 0 0 -1 / 1 0 0
+vector-object-turned 2 / 1 0 0 / 0 0 1
+vector-object-tilted 3.00000 -1.00000 2.00000
+get-components 12 1 2 3 0 0 1 0 1 0 -1 0 0
+get-components-identity 12 0 0 0 1 0 0 0 1 0 0 0 1
+get-components-example-position 1 2 3
+components 12 1 2 3 0 0 1 0 1 0 -1 0 0
+fuzzy-same true
+fuzzy-tiny true
+fuzzy-position false
+fuzzy-position-wide true
+fuzzy-rotation false
+angle-between 1.00000
+angle-between-negative 1.00000
+angle-between-half-turn 3.14159
+angle-between-position 0.00000
+angle-between-relative 0.50000
+to-axis-angle 0.00000 0.00000 1.00000 0.50000
+to-axis-angle-unit 0.00000 1.00000 0.00000 1.20000 1.00000
+to-axis-angle-tilted 0.33333 0.66667 0.66667 0.70000
+to-axis-angle-position-ignored 1.00000 0.00000 0.00000 2.00000
+mul-translations 5 7 9 1 0 0 0 1 0 0 0 1
+mul-turned 0 2 3 0 0 1 0 1 0 -1 0 0
+mul-turned-twice 4 4 2 -1 0 0 0 1 0 0 0 -1
+mul-equals-to-world true
+mul-vector 1 2 2 / 5 14 0
+mul-vector-equals-point true
+add-vector 2 2 3 0 0 1 0 1 0 -1 0 0
+sub-vector 0 2 3 0 0 1 0 1 0 -1 0 0
+sub-equals-add-negated true
+typeof CFrame Vector3 CFrame CFrame

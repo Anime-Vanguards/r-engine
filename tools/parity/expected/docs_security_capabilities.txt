@@ -1,0 +1,21 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/SecurityCapabilities
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+new-type SecurityCapabilities
+contains-one true
+contains-all true
+contains-missing false
+contains-some-missing false
+new-empty-contains false
+add-type SecurityCapabilities
+add-contains true
+add-original-unchanged false
+add-duplicate-remove-once false
+add-set true
+remove false true
+remove-original-unchanged true
+remove-absent true
+remove-set false false true
+contains-set true
+contains-set-missing false
+contains-empty-set true
+from-current-type SecurityCapabilities

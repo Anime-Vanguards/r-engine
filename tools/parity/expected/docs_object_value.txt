@@ -1,0 +1,14 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ObjectValue
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ValueBase
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Object
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+classname ObjectValue
+isa-valuebase true
+value-ref true
+value-nil nil
+value-self true
+changed-count 1
+changed-args 1
+changed-type Instance
+changed-value true Other
+changed-on-rename 0

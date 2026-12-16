@@ -1,0 +1,13 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BoolValue
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ValueBase
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Object
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+classname BoolValue
+isa-valuebase true
+value-true true
+value-false false
+changed-count 1
+changed-args 1
+changed-type boolean
+changed-value true
+changed-on-rename 0

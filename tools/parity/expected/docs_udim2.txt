@@ -1,0 +1,24 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/UDim2
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+new-defaults 0 0 0 0
+new-partial 0.5 10 0 0
+new 0.5 10 0.25 20
+new-negative -1 -5 -0.5 -15
+new-udims 0.75 4 0.125 8
+from-scale 0.5 0 0.25 0
+from-scale-defaults 0 0 0 0
+from-offset 0 100 0 50
+from-offset-defaults 0 0 0 0
+from-offset-negative 0 -30 0 40
+x 0.5 10 UDim
+y 0.25 20 UDim
+width 0.5 10 UDim
+height 0.25 20 UDim
+lerp-0 0 0 0 0
+lerp-half 0.5 50 0.25 20
+lerp-quarter 0.25 25 0.125 10
+lerp-1 1 100 0.5 40
+lerp-down 0.5 60 0.75 80
+add 0.75 15 0.75 -10
+sub 0.25 5 -0.25 50
+add-type UDim2

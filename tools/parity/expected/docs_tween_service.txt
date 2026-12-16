@@ -1,0 +1,38 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/TweenService
+# source: docs https://create.roblox.com/docs/reference/engine/enums/EasingStyle
+# source: docs https://create.roblox.com/docs/reference/engine/enums/EasingDirection
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+linear-in 0.25000
+linear-out 0.25000
+linear-inout 0.75000
+clamp-below 0.00000
+clamp-above 1.00000
+clamp-below-quad true
+clamp-above-back true
+clamp-above-elastic true
+quad-in 0.25000
+cubic-in 0.12500
+quart-in 0.06250
+quint-in 0.03125
+quad-in-quarter 0.06250
+quad-out 0.75000
+cubic-out 0.87500
+quad-out-quarter 0.43750
+quad-inout-half 0.50000
+cubic-inout-half 0.50000
+linear-inout-half 0.50000
+quad-in-start 0.00000
+quint-in-start 0.00000
+ends 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000
+bezier-ok false
+spring-ok false
+type number
+smooth-count 2
+smooth-rest 5.00000 still true
+smooth-toward true true
+smooth-down true true
+smooth-vector2 Vector2 Vector2 true
+smooth-vector3 Vector3 Vector3 true
+smooth-cframe ok CFrame CFrame true
+smooth-rest-vector3 1.00000 2.00000 3.00000
+create Instance Tween true

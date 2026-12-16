@@ -1,0 +1,15 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/TweenInfo
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+defaults 1 Quad Out 0 false 0
+time-only 2.5 Quad Out 0 false 0
+all 0.5 Linear InOut 3 true 0.25
+style-direction 4 Elastic In 0 false 0
+repeat-forever 1 Sine Out -1 false 0
+zero-time 0 Quad Out 0 false 0
+types TweenInfo EnumItem boolean
+bezier-errors true
+spring-errors true
+other-styles-ok true
+write-time-errors true 2
+write-style-errors true Quad
+write-reverses-errors true false

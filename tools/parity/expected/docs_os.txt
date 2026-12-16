@@ -1,0 +1,28 @@
+# source: docs https://create.roblox.com/docs/reference/engine/libraries/os
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is a type, range, field, specifier or difference the page states, at fixed moments; the example moment is the page's, 12 February 2024 14:14:35 PST)
+clock-type number
+clock-not-backwards true
+date-utc-epoch 1970 1 1 0 0 0 5 1 false
+date-utc-example 2024 2 12 22 14 35 2 43 false
+date-utc-leap-day 2 29 60
+date-now-types true isdst boolean
+date-now-ranges true
+date-local-now-ranges true
+date-local-example 2024 2 true
+date-format-type string
+date-format-year-month 2024-02 24
+date-format-percent %
+date-specifiers-match-fields 1707776075 all
+date-specifiers-match-fields 0 all
+date-specifiers-match-fields 951782400 all
+date-padding 2 3 2
+difftime 6
+difftime-negative -6
+difftime-same 0
+difftime-example 1707776075
+time-integer true positive true
+time-epoch-table 0
+time-example-table 1707776075
+time-day-two 86400
+time-date-roundtrip 1707776075
+time-now-roundtrip true

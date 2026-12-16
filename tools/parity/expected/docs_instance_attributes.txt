@@ -1,0 +1,37 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Instance
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+get-unset nil
+get-vector3 Vector3 0 10 0
+get-boolean boolean true
+get-number 75
+get-string Fuji
+get-overwritten -2.5
+attributes-type table
+attributes CanUse,Count,InitialPosition,Label
+attributes-value true -2.5
+attributes-empty true
+set-nil-get nil
+set-nil-attributes CanUse,Count,InitialPosition
+name-allowed-1 ok 1
+name-allowed-2 ok 2
+name-allowed-3 ok 3
+name-allowed-4 ok 4
+name-allowed-5 ok 5
+name-allowed-6 ok 6
+name-refused-1 true
+name-refused-2 true
+name-refused-3 true
+name-refused-4 true
+name-refused-5 true
+name-refused-6 true
+attribute-changed Count,CanUse,InitialPosition
+attribute-signal-fires 1
+attribute-signal-same true
+attribute-signal-type RBXScriptSignal
+tags-none 0 false
+has-tag true
+has-tag-other false
+get-tags table 2 Apple,Fruit
+get-tags-strings string string
+remove-tag false true 1
+remove-absent-ok true

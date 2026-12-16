@@ -1,0 +1,11 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/Region3int16
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/Region3
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+new-defaults 0 0 0 0 0 0
+min 0 0 -3
+max 4 4 4
+min-type Vector3int16 max-type Vector3int16
+size 4 4 7
+swapped 4 4 4 0 0 -3
+negative -100 -200 -300 -1 -2 -3
+to-region3 size 4 4 7 center 2 2 0.5

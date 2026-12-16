@@ -1,0 +1,84 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/Instance
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Instance
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Object
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+new-classname Folder
+new-parent-nil true
+new-with-parent true
+new-with-parent-child true
+new-refuses-Instance true
+new-refuses-BasePart true
+new-refuses-ValueBase true
+new-refuses-Object true
+new-refuses-Workspace true
+new-refuses-Players true
+parent Wheel:Part
+parent-root-nil true
+parent-moved Door:Part true
+ancestor-nearest Car:Folder
+ancestor-self-not-searched nil
+ancestor-top Root:Folder
+ancestor-missing nil
+ancestor-class-model Car:Model
+ancestor-class-part Wheel:Part
+ancestor-class-basepart nil
+ancestor-class-self-not-searched nil
+ancestor-isa-basepart Wheel:Part
+ancestor-isa-folder Car:Folder
+ancestor-isa-instance Wheel:Part
+ancestor-isa-missing nil
+child Door:Part
+child-missing nil
+child-grandchild-default nil
+child-grandchild-false nil
+child-recursive Wheel:Part
+child-recursive-deep Leaf:Folder
+child-recursive-missing nil
+child-class-part Door:Part
+child-class-model Car:Model
+child-class-basepart nil
+child-class-missing nil
+child-isa-basepart Wheel:Part
+child-isa-not-recursive nil
+child-isa-recursive Wheel:Part
+child-isa-instance Leaf:Folder
+child-isa-missing nil
+find-first-descendant-ok false
+children-count 3
+children Box,Car,Door
+children-leaf 0
+descendants-count 6
+descendants Box,Car,Car,Door,Leaf,Wheel
+descendants-leaf 0
+children-type table
+name-siblings 2 Twin Twin
+name-index true true
+name-index-missing-ok false
+name-property-wins Color3
+name-find-child true
+name-100 true
+name-101-at-most-100 true
+fullname Root.Car.Car.Wheel.Leaf
+fullname-root Root
+fullname-dotted Root.x.y
+fullname-workspace Workspace.Part
+is-ancestor true
+is-ancestor-parent true
+is-ancestor-reverse false
+is-ancestor-self false
+is-ancestor-sibling false
+is-descendant true
+is-descendant-parent true
+is-descendant-reverse false
+is-descendant-self false
+is-descendant-game true
+is-descendant-unparented-game false
+actor-none nil
+actor-self Act:Actor
+actor-child Act:Actor
+actor-deeper Act:Actor
+actor-closest InnerAct:Actor
+wait-existing dead Door:Part
+wait-yields suspended nil
+wait-resumed dead true
+wait-timeout nil

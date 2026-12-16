@@ -1,0 +1,15 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/Faces
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+none top=false bottom=false left=false right=false back=false front=false
+front-left top=false bottom=false left=true right=false back=false front=true
+only-top top=true bottom=false left=false right=false back=false front=false
+only-bottom top=false bottom=true left=false right=false back=false front=false
+only-left top=false bottom=false left=true right=false back=false front=false
+only-right top=false bottom=false left=false right=true back=false front=false
+only-back top=false bottom=false left=false right=false back=true front=false
+only-front top=false bottom=false left=false right=false back=false front=true
+all top=true bottom=true left=true right=true back=true front=true
+unpack top=true bottom=false left=false right=false back=true front=false
+ignored ok top=false bottom=false left=false right=true back=false front=false
+ignored-only ok top=false bottom=false left=false right=false back=false front=false
+typeof Faces

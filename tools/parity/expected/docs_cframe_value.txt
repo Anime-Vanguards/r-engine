@@ -1,0 +1,15 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/CFrameValue
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ValueBase
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Object
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+classname CFrameValue
+isa-valuebase true
+value-type CFrame
+value-components 1 2 3 0 0 1 0 1 0 -1 0 0
+value-equal true
+value-position -4 5.5 6
+changed-count 1
+changed-args 1
+changed-type CFrame
+changed-value 7 8 9
+changed-on-rename 0

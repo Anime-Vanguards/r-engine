@@ -1,0 +1,48 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/Color3
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+new-defaults 0.00000 0.00000 0.00000
+new-one 0.50000 0.00000 0.00000
+new 0.25000 0.50000 0.75000
+new-exact 0.25 0.5 0.75
+from-rgb-defaults 0.00000 0.00000 0.00000
+from-rgb-one 1.00000 0.00000 0.00000
+from-rgb 0.20000 0.40000 0.60000
+from-rgb-white 1.00000 1.00000 1.00000
+from-hex 1.00000 0.66667 0.00000
+from-hex-short 1.00000 0.66667 0.00000
+from-hex-same true
+from-hex-no-hash 1.00000 0.66667 0.00000
+from-hex-lower 1.00000 0.66667 0.00000
+from-hex-short-lower 1.00000 0.66667 0.00000
+from-hex-blue 0.00000 0.00000 1.00000
+to-hex FFAA00 length 6 hash false
+to-hex-black 000000
+to-hex-white FFFFFF
+to-hex-mixed 123456
+to-hex-round-trip true
+from-hsv-red 1.00000 0.00000 0.00000
+from-hsv-gray 0.50000 0.50000 0.50000
+from-hsv-black 0.00000 0.00000 0.00000
+to-hsv-red-saturation-value 1.00000 1.00000
+to-hsv-blue-saturation-value 1.00000 1.00000
+to-hsv-gray-saturation-value 0.00000 0.50000
+hsv-round-trip 0.30000 0.60000 0.80000
+hsv-round-trip-2 0.75000 0.25000 0.50000
+lerp-0 0.20000 0.40000 0.60000
+lerp-1 1.00000 0.00000 0.50000
+lerp-half 0.50000 0.25000 0.12500
+luminance-black 0.00000
+luminance-white 1.00000
+luminance-clamped-high true
+luminance-clamped-low true
+luminance-clamped-red true
+contrast-black-white 21.00000
+contrast-white-black 21.00000
+contrast-same 1.00000
+contrast-symmetric true
+contrasting-white 0.00000 0.00000 0.00000
+contrasting-black 1.00000 1.00000 1.00000
+contrasting-picks-darkest 0.00000 0.00000 0.00000
+contrasting-tie 2.00000 0.00000 0.00000
+contrasting-tie-swapped 1.00000 0.00000 0.00000
+typeof Color3

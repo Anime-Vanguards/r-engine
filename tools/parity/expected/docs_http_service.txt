@@ -1,0 +1,21 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/HttpService
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+url-encode https%3A%2F%2Fwww%2Eroblox%2Ecom%2Fdiscover%23%2F
+guid-default len 38 braced true groups 8-4-4-4-12 hex true version 4 variant true
+guid-braces len 38 braced true groups 8-4-4-4-12 hex true version 4 variant true
+guid-plain len 36 braced false groups 8-4-4-4-12 hex true version 4 variant true
+guid-distinct true
+encode-empty []
+encode-type string
+encode-mixed 2 10 20 nil
+encode-cycle-ok false
+encode-inf-ok true
+encode-nan-ok true
+encode-buffer true string
+round-trip hi 3 3 true
+decode-empty table nil
+decode-object 1 two true false 2.5
+decode-array 3 3 1 2
+decode-invalid-ok false
+decode-garbage-ok false
+decode-unclosed-ok false

@@ -1,0 +1,27 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Instance
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+archivable-false boolean false
+archivable-true true
+clone-parent-nil true
+clone-new-object true
+clone-class-name Folder Src
+clone-children Num,RefIn,RefOut
+clone-descendants 4 Deep,Num,RefIn,RefOut
+clone-property 5
+clone-descendant-new true
+clone-reference-cloned true true
+clone-reference-outside true
+clone-original 4 true true
+clone-not-archivable nil
+destroy-name Hello, world
+destroy-parent-nil true
+destroy-removed-from-parent true
+destroy-descendant-parent-nil true
+destroy-parent-locked-ok false
+destroy-descendant-locked-ok false
+destroy-still-unparented true
+destroy-disconnected false 0
+clear-before 3 6
+clear-after 0 0
+clear-descendant-locked-ok false
+clear-self-usable-ok true 1

@@ -2154,5 +2154,427 @@
 			"line": "random 159 24 112 112 48",
 			"why": "text measures of Studio 0.751 (TextService and TextBounds, FredokaOne and the default fonts) differ from r-engine's by about a pixel at sizes 14-48 and more at sizes 1-3; r-engine's text metric data came from the simulator (LEDGER-r-engine C2) and are re-derived through GetTextBoundsAsync in Studio; open as TEXT-METRICS-751"
 		}
+	],
+	"docs_base_script": [
+		{
+			"line": "enabled-false false disabled true",
+			"why": "the docs state this value (expected file names the page); BaseScript.Enabled is documented as the opposite of Disabled and RunContext as writable at security None with no capability; r-engine's Disabled does not follow Enabled and its RunContext write asks for PluginOrOpenCloud"
+		},
+		{
+			"line": "disabled-false false enabled true",
+			"why": "the docs state this value (expected file names the page); BaseScript.Enabled is documented as the opposite of Disabled and RunContext as writable at security None with no capability; r-engine's Disabled does not follow Enabled and its RunContext write asks for PluginOrOpenCloud"
+		},
+		{
+			"line": "enabled-true true disabled false",
+			"why": "the docs state this value (expected file names the page); BaseScript.Enabled is documented as the opposite of Disabled and RunContext as writable at security None with no capability; r-engine's Disabled does not follow Enabled and its RunContext write asks for PluginOrOpenCloud"
+		},
+		{
+			"line": "run-context ok Client",
+			"why": "the docs state this value (expected file names the page); BaseScript.Enabled is documented as the opposite of Disabled and RunContext as writable at security None with no capability; r-engine's Disabled does not follow Enabled and its RunContext write asks for PluginOrOpenCloud"
+		},
+		{
+			"line": "run-context-server ok Server",
+			"why": "the docs state this value (expected file names the page); BaseScript.Enabled is documented as the opposite of Disabled and RunContext as writable at security None with no capability; r-engine's Disabled does not follow Enabled and its RunContext write asks for PluginOrOpenCloud"
+		}
+	],
+	"docs_bindable_function": [
+		{
+			"line": "invoke-after-set dead 10",
+			"why": "the docs state this value (expected file names the page); an Invoke made before OnInvoke is set yields until the callback is found; r-engine never resumes it"
+		}
+	],
+	"docs_brick_color": [
+		{
+			"line": "number-361 361 Medium brown | 86 66 54",
+			"why": "the docs state this value (expected file names the page); the page's color table names number 361 \"Medium brown\"; r-engine calls it \"Dirt brown\" (studio_cframe_color_edges records the name)"
+		},
+		{
+			"line": "name-Medium brown 361",
+			"why": "the docs state this value (expected file names the page); the page's color table names number 361 \"Medium brown\"; r-engine calls it \"Dirt brown\" (studio_cframe_color_edges records the name)"
+		},
+		{
+			"line": "palette-120 361 Medium brown | 86 66 54",
+			"why": "the docs state this value (expected file names the page); the page's color table names number 361 \"Medium brown\"; r-engine calls it \"Dirt brown\" (studio_cframe_color_edges records the name)"
+		}
+	],
+	"docs_buffer_vector": [
+		{
+			"line": "vector3-floats 1 2.5 -3",
+			"why": "the docs state this value (expected file names the page); buffer.readvectorf32x2/x3 and writevectorf32x2/x3 are documented; r-engine has none of them (the probe stops at its first call)"
+		},
+		{
+			"line": "vector3-read 1 2.5 -3",
+			"why": "the docs state this value (expected file names the page); buffer.readvectorf32x2/x3 and writevectorf32x2/x3 are documented; r-engine has none of them (the probe stops at its first call)"
+		},
+		{
+			"line": "vector2-floats 4 -0.5 untouched 4294967295",
+			"why": "the docs state this value (expected file names the page); buffer.readvectorf32x2/x3 and writevectorf32x2/x3 are documented; r-engine has none of them (the probe stops at its first call)"
+		},
+		{
+			"line": "vector2-read 4 -0.5 0",
+			"why": "the docs state this value (expected file names the page); buffer.readvectorf32x2/x3 and writevectorf32x2/x3 are documented; r-engine has none of them (the probe stops at its first call)"
+		},
+		{
+			"line": "vector-f32 0.10000000149011612",
+			"why": "the docs state this value (expected file names the page); buffer.readvectorf32x2/x3 and writevectorf32x2/x3 are documented; r-engine has none of them (the probe stops at its first call)"
+		},
+		{
+			"line": "vector-bounds true true false",
+			"why": "the docs state this value (expected file names the page); buffer.readvectorf32x2/x3 and writevectorf32x2/x3 are documented; r-engine has none of them (the probe stops at its first call)"
+		}
+	],
+	"docs_catalog_search_params": [
+		{
+			"line": "bundle-types-read-only true 2",
+			"why": "the docs state this value (expected file names the page); BundleTypes and AssetTypes return read-only tables; r-engine's tables can be written"
+		},
+		{
+			"line": "asset-types-read-only true 1",
+			"why": "the docs state this value (expected file names the page); BundleTypes and AssetTypes return read-only tables; r-engine's tables can be written"
+		}
+	],
+	"docs_collection": [
+		{
+			"line": "type Collection",
+			"why": "the docs state this value (expected file names the page); the Collection datatype (typeof Collection, Enabled, ForEach, OnRemoved/OnAdded when Enabled changes); r-engine returns a CollectionHandle without Enabled or ForEach"
+		},
+		{
+			"line": "enabled-default true",
+			"why": "the docs state this value (expected file names the page); the Collection datatype (typeof Collection, Enabled, ForEach, OnRemoved/OnAdded when Enabled changes); r-engine returns a CollectionHandle without Enabled or ForEach"
+		},
+		{
+			"line": "for-each 3 P1,P2,P3",
+			"why": "the docs state this value (expected file names the page); the Collection datatype (typeof Collection, Enabled, ForEach, OnRemoved/OnAdded when Enabled changes); r-engine returns a CollectionHandle without Enabled or ForEach"
+		},
+		{
+			"line": "enabled-non-boolean-errors true true",
+			"why": "the docs state this value (expected file names the page); the Collection datatype (typeof Collection, Enabled, ForEach, OnRemoved/OnAdded when Enabled changes); r-engine returns a CollectionHandle without Enabled or ForEach"
+		},
+		{
+			"line": "disabled true removed 3 P2,P3,Untagged",
+			"why": "the docs state this value (expected file names the page); the Collection datatype (typeof Collection, Enabled, ForEach, OnRemoved/OnAdded when Enabled changes); r-engine returns a CollectionHandle without Enabled or ForEach"
+		},
+		{
+			"line": "enabled-again added 3 P2,P3,Untagged count 3",
+			"why": "the docs state this value (expected file names the page); the Collection datatype (typeof Collection, Enabled, ForEach, OnRemoved/OnAdded when Enabled changes); r-engine returns a CollectionHandle without Enabled or ForEach"
+		}
+	],
+	"docs_color3": [
+		{
+			"line": "luminance-black 0.00000",
+			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
+		},
+		{
+			"line": "luminance-white 1.00000",
+			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
+		},
+		{
+			"line": "luminance-clamped-high true",
+			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
+		},
+		{
+			"line": "luminance-clamped-low true",
+			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
+		},
+		{
+			"line": "luminance-clamped-red true",
+			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
+		},
+		{
+			"line": "contrast-black-white 21.00000",
+			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
+		},
+		{
+			"line": "contrast-white-black 21.00000",
+			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
+		},
+		{
+			"line": "contrast-same 1.00000",
+			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
+		},
+		{
+			"line": "contrast-symmetric true",
+			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
+		},
+		{
+			"line": "contrasting-white 0.00000 0.00000 0.00000",
+			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
+		},
+		{
+			"line": "contrasting-black 1.00000 1.00000 1.00000",
+			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
+		},
+		{
+			"line": "contrasting-picks-darkest 0.00000 0.00000 0.00000",
+			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
+		},
+		{
+			"line": "contrasting-tie 2.00000 0.00000 0.00000",
+			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
+		},
+		{
+			"line": "contrasting-tie-swapped 1.00000 0.00000 0.00000",
+			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
+		}
+	],
+	"docs_content": [
+		{
+			"line": "from-uri-empty None nil nil",
+			"why": "the docs state this value (expected file names the page); Content.fromUri(\"\") and fromAssetId(0) are Content.none, and fromObject takes any Object; r-engine gives a Uri content and refuses an Instance"
+		},
+		{
+			"line": "from-asset-id-zero None nil nil",
+			"why": "the docs state this value (expected file names the page); Content.fromUri(\"\") and fromAssetId(0) are Content.none, and fromObject takes any Object; r-engine gives a Uri content and refuses an Instance"
+		},
+		{
+			"line": "from-object Object nil object",
+			"why": "the docs state this value (expected file names the page); Content.fromUri(\"\") and fromAssetId(0) are Content.none, and fromObject takes any Object; r-engine gives a Uri content and refuses an Instance"
+		},
+		{
+			"line": "from-object-same true",
+			"why": "the docs state this value (expected file names the page); Content.fromUri(\"\") and fromAssetId(0) are Content.none, and fromObject takes any Object; r-engine gives a Uri content and refuses an Instance"
+		}
+	],
+	"docs_date_time": [
+		{
+			"line": "from-local-to-local 1986 9 4 20 30 25 123",
+			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
+		},
+		{
+			"line": "from-local-format-local Thursday, September 4, 1986 8:30 PM",
+			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
+		},
+		{
+			"line": "from-local-format-local-lts 8:30:25 PM",
+			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
+		},
+		{
+			"line": "iso-round-trip true",
+			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
+		},
+		{
+			"line": "zh-cn-LT 20:30",
+			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
+		},
+		{
+			"line": "zh-cn-LTS 20:30:25",
+			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
+		},
+		{
+			"line": "zh-cn-L 1986/09/04",
+			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
+		},
+		{
+			"line": "zh-cn-l 1986/9/4",
+			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
+		},
+		{
+			"line": "zh-cn-LL 1986年9月4日",
+			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
+		},
+		{
+			"line": "zh-cn-ll 1986年9月4日",
+			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
+		},
+		{
+			"line": "zh-cn-LLL 1986年9月4日晚上8点30分",
+			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
+		},
+		{
+			"line": "zh-cn-lll 1986年9月4日 20:30",
+			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
+		},
+		{
+			"line": "zh-cn-LLLL 1986年9月4日星期四晚上8点30分",
+			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
+		},
+		{
+			"line": "zh-cn-llll 1986年9月4日星期四 20:30",
+			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
+		}
+	],
+	"docs_debris": [
+		{
+			"line": "over-limit true true true",
+			"why": "the docs state this value (expected file names the page); past 1000 items the oldest is destroyed at once; r-engine keeps it until its time"
+		}
+	],
+	"docs_debug": [
+		{
+			"line": "dumpcodesize-raises true",
+			"why": "the docs state this value (expected file names the page); debug.dumpcodesize raises outside Studio's command bar; r-engine does not raise"
+		}
+	],
+	"docs_instance_from_existing": [
+		{
+			"line": "not-archivable-returned true true",
+			"why": "the docs state this value (expected file names the page); Instance.fromExisting returns a new object even when the original has Archivable false; r-engine returns nil"
+		},
+		{
+			"line": "not-archivable-class IntValue",
+			"why": "the docs state this value (expected file names the page); Instance.fromExisting returns a new object even when the original has Archivable false; r-engine returns nil"
+		},
+		{
+			"line": "not-archivable-name Orig",
+			"why": "the docs state this value (expected file names the page); Instance.fromExisting returns a new object even when the original has Archivable false; r-engine returns nil"
+		},
+		{
+			"line": "not-archivable-value 7",
+			"why": "the docs state this value (expected file names the page); Instance.fromExisting returns a new object even when the original has Archivable false; r-engine returns nil"
+		},
+		{
+			"line": "not-archivable-children 0 1",
+			"why": "the docs state this value (expected file names the page); Instance.fromExisting returns a new object even when the original has Archivable false; r-engine returns nil"
+		}
+	],
+	"docs_instance_handle": [
+		{
+			"line": "wait-available TargetPart",
+			"why": "the docs state this value (expected file names the page); InstanceHandle:Wait; r-engine has no Wait"
+		},
+		{
+			"line": "wait-empty nil",
+			"why": "the docs state this value (expected file names the page); InstanceHandle:Wait; r-engine has no Wait"
+		},
+		{
+			"line": "wait-no-timeout-available TargetPart",
+			"why": "the docs state this value (expected file names the page); InstanceHandle:Wait; r-engine has no Wait"
+		},
+		{
+			"line": "attribute-wait Target is TargetPart",
+			"why": "the docs state this value (expected file names the page); InstanceHandle:Wait; r-engine has no Wait"
+		}
+	],
+	"docs_log_service": [
+		{
+			"line": "warn-global \"DocsPlainWarning\" MessageWarning context-nil true",
+			"why": "the docs state this value (expected file names the page); warn's MessageOut context is nil, GetLogHistory entries carry their context, ClearOutput clears the history, the history keeps at most 512 entries, GetLogger refuses control characters; r-engine differs on each"
+		},
+		{
+			"line": "history-context Workspace.DocsLogFolder <function>",
+			"why": "the docs state this value (expected file names the page); warn's MessageOut context is nil, GetLogHistory entries carry their context, ClearOutput clears the history, the history keeps at most 512 entries, GetLogger refuses control characters; r-engine differs on each"
+		},
+		{
+			"line": "history-keys Alice 1 2 3 nil",
+			"why": "the docs state this value (expected file names the page); warn's MessageOut context is nil, GetLogHistory entries carry their context, ClearOutput clears the history, the history keeps at most 512 entries, GetLogger refuses control characters; r-engine differs on each"
+		},
+		{
+			"line": "cleared false false",
+			"why": "the docs state this value (expected file names the page); warn's MessageOut context is nil, GetLogHistory entries carry their context, ClearOutput clears the history, the history keeps at most 512 entries, GetLogger refuses control characters; r-engine differs on each"
+		},
+		{
+			"line": "history-cap 512",
+			"why": "the docs state this value (expected file names the page); warn's MessageOut context is nil, GetLogHistory entries carry their context, ClearOutput clears the history, the history keeps at most 512 entries, GetLogger refuses control characters; r-engine differs on each"
+		},
+		{
+			"line": "logger-control-ok false",
+			"why": "the docs state this value (expected file names the page); warn's MessageOut context is nil, GetLogHistory entries carry their context, ClearOutput clears the history, the history keeps at most 512 entries, GetLogger refuses control characters; r-engine differs on each"
+		}
+	],
+	"docs_lua_globals": [
+		{
+			"line": "pairs-returns true true nil",
+			"why": "the docs state this value (expected file names the page); pairs returns next as its iterator; r-engine returns another function"
+		}
+	],
+	"docs_overlap_params": [
+		{
+			"line": "tolerance-clamp-high 0.05000",
+			"why": "the docs state this value (expected file names the page); Tolerance is clamped to [0, 0.05]; r-engine raises for values outside"
+		},
+		{
+			"line": "tolerance-clamp-low 0.00000",
+			"why": "the docs state this value (expected file names the page); Tolerance is clamped to [0, 0.05]; r-engine raises for values outside"
+		}
+	],
+	"docs_security_capabilities": [
+		{
+			"line": "add-set true",
+			"why": "the docs state this value (expected file names the page); Add, Remove and Contains also take another SecurityCapabilities; r-engine has only the forms that take capabilities"
+		},
+		{
+			"line": "remove-set false false true",
+			"why": "the docs state this value (expected file names the page); Add, Remove and Contains also take another SecurityCapabilities; r-engine has only the forms that take capabilities"
+		},
+		{
+			"line": "contains-set true",
+			"why": "the docs state this value (expected file names the page); Add, Remove and Contains also take another SecurityCapabilities; r-engine has only the forms that take capabilities"
+		},
+		{
+			"line": "contains-set-missing false",
+			"why": "the docs state this value (expected file names the page); Add, Remove and Contains also take another SecurityCapabilities; r-engine has only the forms that take capabilities"
+		},
+		{
+			"line": "contains-empty-set true",
+			"why": "the docs state this value (expected file names the page); Add, Remove and Contains also take another SecurityCapabilities; r-engine has only the forms that take capabilities"
+		}
+	],
+	"docs_service_provider": [
+		{
+			"line": "find-not-a-service-ok false",
+			"why": "the docs state this value (expected file names the page); FindService raises for a name that is not a service's; r-engine returns nil (studio_service_members records the message)"
+		}
+	],
+	"docs_string": [
+		{
+			"line": "sub-default-i ok hello",
+			"why": "the docs state this value (expected file names the page); string.sub's i defaults to 1; r-engine (as Luau) raises a missing argument (studio_lib_errors records what Studio does)"
+		}
+	],
+	"docs_string_value": [
+		{
+			"line": "value-200001-ok false",
+			"why": "the docs state this value (expected file names the page); a StringValue.Value over 200,000 characters raises \"String too long\"; r-engine accepts it"
+		},
+		{
+			"line": "value-200001-error true",
+			"why": "the docs state this value (expected file names the page); a StringValue.Value over 200,000 characters raises \"String too long\"; r-engine accepts it"
+		}
+	],
+	"docs_tween_service": [
+		{
+			"line": "smooth-cframe ok CFrame CFrame true",
+			"why": "the docs state this value (expected file names the page); TweenService:SmoothDamp supports CFrame; r-engine raises"
+		}
+	],
+	"docs_utf8": [
+		{
+			"line": "charpattern true",
+			"why": "the docs state this value (expected file names the page); utf8.charpattern is written with %z where Luau's has a NUL byte (studio_lib_b_edges records the bytes), and utf8.graphemes counts negative i and j from the end; r-engine ignores them"
+		},
+		{
+			"line": "graphemes-negative 3-3 4-4",
+			"why": "the docs state this value (expected file names the page); utf8.charpattern is written with %z where Luau's has a NUL byte (studio_lib_b_edges records the bytes), and utf8.graphemes counts negative i and j from the end; r-engine ignores them"
+		}
+	],
+	"docs_vector2": [
+		{
+			"line": "sign-zero 0 -1",
+			"why": "the docs state this value (expected file names the page); Vector2:Sign of 0 is 0; r-engine gives 1"
+		}
+	],
+	"docs_vector2int16": [
+		{
+			"line": "new-round-down-negative -3 -1",
+			"why": "the docs state this value (expected file names the page); negative fractions in the constructor and vector / vector division round down; r-engine truncates toward zero"
+		},
+		{
+			"line": "div-round-down 3 -4",
+			"why": "the docs state this value (expected file names the page); negative fractions in the constructor and vector / vector division round down; r-engine truncates toward zero"
+		},
+		{
+			"line": "div-round-down-2 -3 -3",
+			"why": "the docs state this value (expected file names the page); negative fractions in the constructor and vector / vector division round down; r-engine truncates toward zero"
+		}
+	],
+	"docs_vector3int16": [
+		{
+			"line": "new-round-down-negative -3 -1 -8",
+			"why": "the docs state this value (expected file names the page); negative fractions in the constructor and vector / vector division round down; r-engine truncates toward zero"
+		},
+		{
+			"line": "div-round-down 3 -4 -3",
+			"why": "the docs state this value (expected file names the page); negative fractions in the constructor and vector / vector division round down; r-engine truncates toward zero"
+		}
 	]
 }

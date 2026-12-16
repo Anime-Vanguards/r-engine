@@ -1,0 +1,20 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/Collection
+# source: docs https://create.roblox.com/docs/reference/engine/classes/CollectionService
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+type Collection
+query Part.DocsCollectionProbe
+root true
+enabled-default true
+root-default true
+on-added-existing 3 P1,P2,P3
+get-count 3
+for-each 3 P1,P2,P3
+reassign-errors true
+misspelled-errors true
+enabled-non-boolean-errors true true
+tag-removed 1 P1 count 2
+tag-added 4 P1,P2,P3,Untagged count 3
+disabled true removed 3 P2,P3,Untagged
+enabled-again added 3 P2,P3,Untagged count 3
+destroy-removed true 3 P2,P3,Untagged
+for-each-after-destroy-errors true

@@ -1,0 +1,24 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/LogService
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+info "User Alice has 42 items" MessageInfo context Alice 42
+info-braces "Value = {result}: 42" MessageInfo
+output "Player Alice joined" MessageOutput context Alice
+warn "Memory usage at 95%" MessageWarning
+log "Event click" MessageInfo context click
+warn-global "DocsPlainWarning" MessageWarning context-nil true
+error-ok false table
+error-fields Failed: timeout / timeout / Failed: timeout / template true stack true
+error-message "Failed: timeout" MessageError
+log-error false table Broken wheel
+history-entry string MessageInfo number
+history-context Workspace.DocsLogFolder <function>
+history-keys Alice 1 2 3 nil
+history-plain MessageWarning context-nil true
+cleared false false
+after-clear true
+history-cap 512
+logger-same true
+logger-names Combat Combat
+logger-empty-ok false
+logger-dot-ok false
+logger-control-ok false

@@ -1,0 +1,36 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/Random
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (no random values: ranges, equal generators and errors the page states)
+new-type Random
+new-seeded-type Random
+seed-0-vs-0.99 true
+seed-0-vs-math-random true
+seed-out-of-range true
+seed-out-of-range-negative true
+seed-fraction true
+same-seed true
+int-in-range true
+int-hits-min true
+int-hits-max true
+int-equal-bounds 5
+int-negative-equal -7
+int-swapped-same true
+int-swapped-in-range true
+int-truncated-same true
+int-truncated-in-range true
+int-truncated-negative-in-range true
+number-unit-in-range true
+number-in-range true
+number-type number
+number-equal-bounds 3
+shuffle-returns 0
+shuffle-length 8
+shuffle-hash kept
+shuffle-elements 1,2,3,4,5,6,7,8
+shuffle-same-seed true
+shuffle-hole-throws true
+shuffle-empty true 0
+unit-vector true
+clone-type Random
+clone-same-next true
+clone-same-sequence true
+clone-same-integers true

@@ -1,0 +1,15 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BrickColorValue
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ValueBase
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Object
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/BrickColor
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+classname BrickColorValue
+isa-valuebase true
+value-type BrickColor
+value Bright blue true
+value-red Really red
+changed-count 1
+changed-args 1
+changed-type BrickColor
+changed-value Bright blue
+changed-on-rename 0

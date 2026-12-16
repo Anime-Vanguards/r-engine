@@ -1,0 +1,16 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/Content
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+none None nil nil
+none-type Content
+from-uri Uri rbxassetid://123 nil
+from-uri-http Uri rbxasset://textures/face.png nil
+from-uri-empty None nil nil
+from-asset-id Uri rbxassetid://123 nil
+from-asset-id-large Uri rbxassetid://9876543210 nil
+from-asset-id-zero None nil nil
+from-asset-id-huge-throws true
+from-asset-id-nan-throws true
+from-asset-id-negative-huge-throws true
+from-object Object nil object
+from-object-same true
+from-object-nil-throws true

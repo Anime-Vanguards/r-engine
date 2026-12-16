@@ -1,0 +1,25 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/InstanceHandle
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+new-type InstanceHandle InstanceHandle
+get TargetPart
+get-same true
+get-empty nil
+new-string-throws true
+new-number-throws true
+new-table-throws true
+equal-same-target true
+equal-other-target false
+equal-empty true
+equal-empty-vs-target false
+equal-after-destroy true
+wait-available TargetPart
+wait-empty nil
+wait-no-timeout-available TargetPart
+wait-zero-throws true
+wait-negative-throws true
+wait-string-throws true
+attribute-missing nil
+attribute-empty-handle InstanceHandle nil
+attribute-handle-type InstanceHandle
+attribute-wait Target is TargetPart
+attribute-in-get-attributes InstanceHandle

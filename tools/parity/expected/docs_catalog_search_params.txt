@@ -1,0 +1,24 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/CatalogSearchParams
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+new-type CatalogSearchParams
+min-price-default 0
+max-price-default 2147483647
+sort-type-default Relevance
+sort-aggregation-default AllTime
+category-filter-default None
+sales-type-filter-default All
+bundle-types-default 0
+include-off-sale-default false
+creator-type-default All
+creator-id-default 0
+limit-default 30
+search-keyword Test
+prices 5000 10000
+bundle-types 2 Animations,BodyParts
+bundle-types-read-only true 2
+asset-types 1 Hat
+asset-types-read-only true 1
+sort MostFavorited PastWeek
+filters Featured Premium true
+creator Roblox Group 0
+limit 120

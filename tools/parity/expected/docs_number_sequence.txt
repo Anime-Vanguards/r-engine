@@ -1,0 +1,21 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/NumberSequence
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/NumberSequenceKeypoint
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+keypoint 0.5 2 0
+keypoint-negative-value 0.25 -3 0
+keypoint-envelope 0.25 -3 1.5
+keypoint-typeof NumberSequenceKeypoint
+single 2 [0 4 0] [1 4 0]
+pair 2 [0 2 0] [1 8 0]
+list 3 [0 0 0] [0.5 0.5 0.25] [1 1 0]
+list-two 2 [0 3 1] [1 6 2]
+typeof NumberSequence
+equal-single-list true
+equal-pair-list true
+equal-same-graph false
+equal-other-envelope false
+eval-0.65 0.70000
+eval-0 0
+eval-0.25 0.5
+eval-0.5 1
+eval-1 0

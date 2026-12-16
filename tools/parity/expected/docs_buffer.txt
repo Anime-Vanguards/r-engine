@@ -1,0 +1,68 @@
+# source: docs https://create.roblox.com/docs/reference/engine/libraries/buffer
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is a value the page states or its formula gives exactly)
+create 6 0 0 0 0 0 0
+create-type buffer
+create-empty 0 true true []
+create-negative true
+create-over-limit true
+fromstring 11 1 2 255
+tostring [hello world] true
+fromstring-empty 0
+fromstring-nul 3 true
+fromstring-copy abc zbc
+little-endian 2 1 6 5 4 3 0 0
+readi8 -1 -128 127 0
+readu8 255 128 127 0
+readi16 -1 -32768 32767
+readu16 65535 32768 32767
+readi32 -1 -2147483648 2147483647
+readu32 4294967295 2147483648 2147483647
+i8-range -128 127 -1
+u8-range 0 255 200
+i16-range -32768 32767 -2
+u16-range 0 65535 4660
+i32-range -2147483648 2147483647 -100000
+u32-range 0 4294967295 3000000000
+i16-as-u16 65534 254 255
+i32-as-u32 4294967295
+f32-bytes 0 0 128 63 1065353216
+f32-from-bits -2.5
+f32-exact 1.5 -0.25 1024 16777216
+f32-rounded 0.10000000149011612 16777216
+f32-special inf -inf nan
+f64 true true true 16777217
+f64-special inf -inf nan
+f64-bytes 0 0 0 0 0 0 240 63
+readbits-8 1 true
+readbits-16 513 true
+readbits-32 2214789633 true
+readbits-24 197121
+readbits-0 0 0
+readbits-count true true
+readbits-offset 2 true
+writebits-low 15 0 0 0
+writebits-mask 15 171 0 0
+writebits-32 1 2 3 4 true
+writebits-0 1 2 3 4
+writebits-roundtrip 100 1500
+writebits-count true true
+bits-bounds true true 4
+readstring [world] [] [hello world]
+writestring 0 97 98 99 0 0
+writestring-count [xybc]
+writestring-count-long true
+string-bounds true true true
+copy-defaults [abc]
+copy-range [ell]
+copy-offset [YZ] 97 98 99 89 90 108 108 0
+copy-overlap-up [ababcd]
+copy-overlap-down [cdefef]
+copy-bounds true true true
+fill-count 0 9 9 0 0 0
+fill-rest 0 9 9 0 7 7
+fill-all 255 255 255 255 255 255
+fill-bounds true true
+bounds-read true true true true true
+bounds-write true true true true true
+bounds-edge 0 0 0
+bounds-unchanged 0 0 0 0

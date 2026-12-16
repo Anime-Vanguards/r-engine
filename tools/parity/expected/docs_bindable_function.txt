@@ -1,0 +1,11 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BindableFunction
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+classname BindableFunction
+invoke-count 3
+invoke-values 7 12 done
+invoke-instance-arg true
+invoke-empty 0
+invoke-last-assigned last 0
+callback-direct-call-ok false
+invoke-unset suspended nil
+invoke-after-set dead 10

@@ -1,0 +1,34 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/Enum
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/EnumItem
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/Enums
+# source: docs https://create.roblox.com/docs/reference/engine/enums/NormalId
+# source: docs https://create.roblox.com/docs/reference/engine/enums/Axis
+# source: docs https://create.roblox.com/docs/reference/engine/enums/RotationOrder
+# source: docs https://create.roblox.com/docs/reference/engine/enums/FontStyle
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+items-normalid 6 0=Right 1=Top 2=Back 3=Left 4=Bottom 5=Front
+items-axis 3 0=X 1=Y 2=Z
+items-rotationorder 6 0=XYZ 1=XZY 2=YZX 3=YXZ 4=ZXY 5=ZYX
+items-fontstyle 2 0=Normal 1=Italic
+items-typeof EnumItem
+items-enumtype true
+item-top Top 1 true
+item-front Front 5 true
+item-axis-z Z 2 true
+item-zyx ZYX 5 true
+item-italic Italic 1 true
+item-name-typeof string number Enum
+item-enumtype-other false
+from-name true
+from-name-zyx true
+from-name-missing nil
+from-name-other-enum nil
+from-value true
+from-value-zero true
+from-value-three true
+from-value-missing nil
+from-value-negative nil
+get-enums-kinds Enum
+get-enums-has normalid=true axis=true rotationorder=true fontstyle=true
+get-enums-unique true
+typeof Enums Enum EnumItem
