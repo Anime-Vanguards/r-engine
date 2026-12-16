@@ -40,8 +40,9 @@ use super::{camera, cframe_arg, vector_arg};
 use crate::{
     Engine,
     reflection::EnumItemId,
-    lua::{Args, Flow, none, raise, values},
+    lua::{Args, Flow, convert, none, raise, values},
     services::MethodFn,
+    value::Value,
 };
 
 /// R_ENGINE_TERRAIN_VOXELS=0: Terrain holds no voxels, as before: its Fill*, ReadVoxels and WriteVoxels are not emulated, CountCells
@@ -102,6 +103,27 @@ pub struct Voxels {
     chunks: FxHashMap<IVec3, Chunk>,
     /// Non-empty cells in all chunks
     filled: u64,
+    /// Bumped by every change to a cell or a slot: the recorder takes the voxels again when it moves
+    version: u64,
+    /// The material slots SetMaterialSlot set and ResetMaterialSlot cleared, by slot index (None: cleared)
+    slots: Vec<(u8, Option<Slot>)>,
+}
+
+/// The material slots a voxel's material index names: "Slot 0 is Air and slot 1 is Water ... Slots 2 to 22 hold the default
+/// terrain materials ... Slots 23 to 63 are free" (custom-terrain-materials guide); a cell's material index here is its slot
+const SLOTS: i32 = 64;
+
+/// A material slot as SetMaterialSlot sets it
+#[derive(Clone, Debug, PartialEq)]
+pub struct Slot {
+    /// The base material, an index of [`MATERIALS`]
+    pub base: u8,
+    /// The base material's Enum.Material value
+    pub base_value: u16,
+    /// The MaterialVariant's name, empty for none
+    pub variant: String,
+    /// The tint
+    pub color: [f32; 3],
 }
 
 fn split(cell: IVec3) -> (IVec3, usize) {
@@ -126,6 +148,9 @@ impl Voxels {
         };
         let was = chunk.cells[at].occupancy != 0;
         let is = value.occupancy != 0;
+        if chunk.cells[at] != value {
+            self.version += 1;
+        }
         chunk.cells[at] = value;
         if was != is {
             if is {
@@ -144,6 +169,111 @@ impl Voxels {
     /// CountCells: the non-empty cells
     pub fn count(&self) -> u64 {
         self.filled
+    }
+
+    /// Bumped by every change to a cell or a slot
+    pub fn version(&self) -> u64 {
+        self.version
+    }
+
+    /// A slot's setting: None when it was never set or was cleared last
+    pub fn slot(&self, index: u8) -> Option<&Slot> {
+        self.slots.iter().find(|(at, _)| *at == index).and_then(|(_, slot)| slot.as_ref())
+    }
+
+    /// Whether a voxel may take the slot: Air's 0, a default material's 2 to 22 unless cleared, a free one once set
+    pub fn slot_written(&self, index: u8) -> bool {
+        let entry = self.slots.iter().find(|(at, _)| *at == index).map(|(_, slot)| slot.is_some());
+        match index {
+            0 => true,
+            2..=22 => entry != Some(false),
+            23..=63 => entry == Some(true),
+            _ => false,
+        }
+    }
+
+    /// Sets a slot (`Some`) or clears it (`None`)
+    pub fn set_slot(&mut self, index: u8, slot: Option<Slot>) {
+        self.version += 1;
+        match self.slots.iter_mut().find(|(at, _)| *at == index) {
+            Some((_, held)) => *held = slot,
+            None => {
+                self.slots.push((index, slot));
+                self.slots.sort_unstable_by_key(|(at, _)| *at);
+            }
+        }
+    }
+
+    /// Clear: "removing all material and occupancy data from every voxel"
+    pub fn clear(&mut self) {
+        if self.filled > 0 {
+            self.version += 1;
+        }
+        self.chunks.clear();
+        self.filled = 0;
+    }
+
+    /// ReplaceMaterial: every non-empty cell from `lo` to `hi` holding `from` takes `to`, its occupancy kept
+    pub fn replace(&mut self, lo: IVec3, hi: IVec3, from: u8, to: u8) {
+        let (first, last) = (split(lo).0, split(hi).0);
+        let mut held: Vec<IVec3> = self.chunks.keys().copied().filter(|key| key.cmpge(first).all() && key.cmple(last).all()).collect();
+        held.sort_unstable_by_key(|key| (key.x, key.y, key.z));
+        for key in held {
+            let from_cell = (key * CHUNK).max(lo);
+            let to_cell = (key * CHUNK + IVec3::splat(CHUNK - 1)).min(hi);
+            for x in from_cell.x..=to_cell.x {
+                for y in from_cell.y..=to_cell.y {
+                    for z in from_cell.z..=to_cell.z {
+                        let at = IVec3::new(x, y, z);
+                        let cell = self.get(at);
+                        if cell.occupancy != 0 && cell.material == from {
+                            self.set(at, Cell { material: to, ..cell });
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The cells in r-object's `RVoxels` format (r-object scene/terrain.rs `Voxels::encode`), which r-object draws: `RTV1`, a u8
+    /// count of slot entries (each the u8 slot, the u16 base Enum.Material value, the tint's three bytes, a u8 1 when cleared,
+    /// and the variant's name as a u8 length and its bytes), then each chunk of 16³ cells (sorted) as three i32 chunk
+    /// coordinates and runs of a u16 length, the u8 slot (a cell's material index here is its slot: Air 0, Water 1, then the
+    /// default materials), the u8 solid occupancy and the u8 liquid occupancy, all little-endian
+    pub fn encode(&self) -> Vec<u8> {
+        let mut out = b"RTV1".to_vec();
+        out.push(self.slots.len() as u8);
+        for (index, slot) in &self.slots {
+            out.push(*index);
+            let (base, color, variant) = match slot {
+                Some(slot) => (slot.base_value, slot.color.map(|channel| (channel.clamp(0.0, 1.0) * 255.0).round() as u8), slot.variant.as_bytes()),
+                None => (0, [0; 3], &b""[..]),
+            };
+            out.extend_from_slice(&base.to_le_bytes());
+            out.extend_from_slice(&color);
+            out.push(u8::from(slot.is_none()));
+            let name = &variant[..variant.len().min(255)];
+            out.push(name.len() as u8);
+            out.extend_from_slice(name);
+        }
+        let mut keys: Vec<IVec3> = self.chunks.keys().copied().collect();
+        keys.sort_unstable_by_key(|key| (key.x, key.y, key.z));
+        out.extend_from_slice(&(keys.len() as u32).to_le_bytes());
+        for key in keys {
+            for coordinate in [key.x, key.y, key.z] {
+                out.extend_from_slice(&coordinate.to_le_bytes());
+            }
+            let cells = &self.chunks[&key].cells;
+            let mut at = 0;
+            while at < CHUNK_CELLS {
+                let cell = cells[at];
+                let run = cells[at..].iter().take_while(|&&other| other == cell).count();
+                out.extend_from_slice(&(run as u16).to_le_bytes());
+                out.extend_from_slice(&[cell.material, cell.occupancy, 0]);
+                at += run;
+            }
+        }
+        out
     }
 
     /// Fills every cell from `lo` to `hi` (both included) with `fill` at the occupancy `occupancy` gives the cell's centre.
@@ -456,20 +586,20 @@ fn fill_guard(lo: IVec3, hi: IVec3) -> Result<(), Flow> {
 /// An array argument of WriteVoxels at one level: a table of `length` entries, else "Bad argument <name> to 'WriteVoxels'
 /// (<shape> expected)" (measured: a 2×2×2 materials table for a 3×2×2 region, "(3x2x2 array expected)"; an occupancy row one
 /// short, "Bad argument occupancy[2][2] to 'WriteVoxels' (2-element array expected)")
-fn array_of(value: &LuaValue, length: i32, name: &str, shape: &str) -> Result<LuaTable, Flow> {
+fn array_of(value: &LuaValue, length: i32, name: &str, shape: &str, method: &str) -> Result<LuaTable, Flow> {
     match value {
         LuaValue::Table(table) if table.raw_len() == length as usize => Ok(table.clone()),
-        _ => raise(format!("Bad argument {name} to 'WriteVoxels' ({shape} expected)")),
+        _ => raise(format!("Bad argument {name} to '{method}' ({shape} expected)")),
     }
 }
 
-/// Each `[x][y][z]` entry of a WriteVoxels array, its shape checked level by level
-fn entries(value: &LuaValue, name: &str, count: IVec3, mut each: impl FnMut(IVec3, LuaValue) -> Result<(), Flow>) -> Result<(), Flow> {
-    let top = array_of(value, count.x, name, &format!("{}x{}x{} array", count.x, count.y, count.z))?;
+/// Each `[x][y][z]` entry of a WriteVoxels (or WriteVoxelChannels: `method`) array, its shape checked level by level
+fn entries(value: &LuaValue, name: &str, method: &str, count: IVec3, mut each: impl FnMut(IVec3, LuaValue) -> Result<(), Flow>) -> Result<(), Flow> {
+    let top = array_of(value, count.x, name, &format!("{}x{}x{} array", count.x, count.y, count.z), method)?;
     for x in 1..=count.x {
-        let plane = array_of(&top.raw_get(x)?, count.y, &format!("{name}[{x}]"), &format!("{}x{} array", count.y, count.z))?;
+        let plane = array_of(&top.raw_get(x)?, count.y, &format!("{name}[{x}]"), &format!("{}x{} array", count.y, count.z), method)?;
         for y in 1..=count.y {
-            let line = array_of(&plane.raw_get(y)?, count.z, &format!("{name}[{x}][{y}]"), &format!("{}-element array", count.z))?;
+            let line = array_of(&plane.raw_get(y)?, count.z, &format!("{name}[{x}][{y}]"), &format!("{}-element array", count.z), method)?;
             for z in 1..=count.z {
                 each(IVec3::new(x - 1, y - 1, z - 1), line.raw_get(z)?)?;
             }
@@ -497,7 +627,8 @@ fn read_voxels(lua: &Lua, engine: &Engine, materials: &Materials, args: &Args) -
             let occupancy_line = lua.create_table()?;
             for z in 0..count.z {
                 let cell = voxels.get(lo + IVec3::new(x, y, z));
-                material_line.raw_set(z + 1, items[usize::from(cell.material)].clone())?;
+                // "The SolidMaterial channel and ReadVoxels report every custom material as Grass" (custom-terrain-materials guide)
+                material_line.raw_set(z + 1, items.get(usize::from(cell.material)).unwrap_or(&items[usize::from(GRASS)]).clone())?;
                 occupancy_line.raw_set(z + 1, cell.read())?;
             }
             material_plane.raw_set(y + 1, material_line)?;
@@ -517,7 +648,7 @@ fn write_voxels(engine: &Engine, materials: &Materials, args: &Args) -> Result<L
     let (lo, count) = voxel_region(args)?;
     let total = cell_total(count) as usize;
     let mut cells = vec![Cell::EMPTY; total];
-    entries(args.get(3), "materials", count, |at, value| {
+    entries(args.get(3), "materials", "WriteVoxels", count, |at, value| {
         let item = match &value {
             LuaValue::UserData(ud) => ud.borrow::<crate::lua::types::LEnumItem>().ok().map(|item| item.0),
             _ => None,
@@ -531,7 +662,7 @@ fn write_voxels(engine: &Engine, materials: &Materials, args: &Args) -> Result<L
             _ => raise("Bad argument materials to 'WriteVoxels' (Material expected)"),
         }
     })?;
-    entries(args.get(4), "occupancy", count, |at, value| {
+    entries(args.get(4), "occupancy", "WriteVoxels", count, |at, value| {
         let number = match value {
             LuaValue::Number(number) => number,
             LuaValue::Integer(number) => number as f64,
@@ -554,6 +685,246 @@ fn write_voxels(engine: &Engine, materials: &Materials, args: &Args) -> Result<L
     Ok(none())
 }
 
+/// ReadVoxelChannels' and WriteVoxelChannels' region: "The `region` must be aligned to the voxel grid, `resolution` must be
+/// `4`, and the region cannot exceed 4,194,304 voxels" (the messages are ReplaceMaterial's)
+fn aligned_region(lua: &Lua, engine: &Engine, args: &Args) -> Result<(IVec3, IVec3), Flow> {
+    let (min, max) = typed(engine, args, 1, "Region3", region_of)?;
+    let resolution = camera::float_argument(lua, engine, args, 2)?;
+    if resolution != 4.0 {
+        return raise("Resolution has to be 4");
+    }
+    if (min / CELL).fract().abs().max_element() > 1e-4 || (max / CELL).fract().abs().max_element() > 1e-4 {
+        return raise("Region has to be aligned to the grid");
+    }
+    let lo = (min / CELL).round().as_ivec3();
+    let count = ((max / CELL).round().as_ivec3() - lo).max(IVec3::ZERO);
+    if cell_total(count) > MOST_READ {
+        return raise("Region is too large");
+    }
+    Ok((lo, count))
+}
+
+/// The voxel channels: "`SolidMaterial` or `SolidMaterialIndex`, `SolidOccupancy`, and/or `LiquidOccupancy`"
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Channel {
+    SolidMaterial,
+    SolidMaterialIndex,
+    SolidOccupancy,
+    LiquidOccupancy,
+}
+
+const CHANNELS: [(&str, Channel); 4] = [
+    ("SolidMaterial", Channel::SolidMaterial),
+    ("SolidMaterialIndex", Channel::SolidMaterialIndex),
+    ("SolidOccupancy", Channel::SolidOccupancy),
+    ("LiquidOccupancy", Channel::LiquidOccupancy),
+];
+
+/// A cell as its channels: its slot, solid occupancy byte and liquid occupancy byte. A cell here holds one material, so water
+/// (the Water material) is liquid with no solid, and a cell with both keeps its solid (own: the liquid under solid terrain is
+/// not kept)
+fn split_cell(cell: Cell) -> (u8, u8, u8) {
+    match cell.material {
+        _ if cell.occupancy == 0 => (AIR, 0, 0),
+        WATER => (AIR, 0, cell.occupancy),
+        material => (material, cell.occupancy, 0),
+    }
+}
+
+fn join_cell(slot: u8, solid: u8, liquid: u8) -> Cell {
+    if slot != AIR && slot != WATER && solid > 0 {
+        Cell { material: slot, occupancy: solid }
+    } else if liquid > 0 {
+        Cell { material: WATER, occupancy: liquid }
+    } else {
+        Cell::EMPTY
+    }
+}
+
+/// An occupancy byte as ReadVoxels reads it
+fn occupancy(byte: u8) -> f64 {
+    Cell { material: GRASS, occupancy: byte }.read()
+}
+
+/// Terrain:ReadVoxelChannels(region, resolution, channelIds): "returns a dictionary keyed by channel ID", each a 3D array;
+/// SolidMaterial reads water as Air ("a voxel that contains water will have a value of LiquidOccupancy") and custom materials
+/// as Grass
+fn read_voxel_channels(lua: &Lua, engine: &Engine, materials: &Materials, args: &Args) -> Result<LuaMultiValue, Flow> {
+    let (lo, count) = aligned_region(lua, engine, args)?;
+    let LuaValue::Table(ids) = args.get(3) else { return raise("Argument 3 missing or nil") };
+    let mut wanted = Vec::new();
+    for at in 1..=ids.raw_len() {
+        let id: LuaValue = ids.raw_get(at)?;
+        let name = match &id {
+            LuaValue::String(text) => text.to_string_lossy().to_string(),
+            _ => String::new(),
+        };
+        match CHANNELS.iter().find(|(known, _)| *known == name) {
+            Some(&(known, channel)) => wanted.push((known, channel)),
+            None => return raise(format!("Unknown voxel channel {name}")),
+        }
+    }
+    let items = materials.items.iter().map(|&item| crate::lua::enum_item_value(lua, engine, item)).collect::<LuaResult<Vec<_>>>()?;
+    let result = lua.create_table()?;
+    let voxels = &engine.state.borrow().terrain;
+    for (name, channel) in wanted {
+        let top = lua.create_table()?;
+        for x in 0..count.x {
+            let plane = lua.create_table()?;
+            for y in 0..count.y {
+                let line = lua.create_table()?;
+                for z in 0..count.z {
+                    let (slot, solid, liquid) = split_cell(voxels.get(lo + IVec3::new(x, y, z)));
+                    let value = match channel {
+                        Channel::SolidMaterial => items.get(usize::from(slot)).unwrap_or(&items[usize::from(GRASS)]).clone(),
+                        Channel::SolidMaterialIndex => LuaValue::Number(f64::from(slot)),
+                        Channel::SolidOccupancy => LuaValue::Number(occupancy(solid)),
+                        Channel::LiquidOccupancy => LuaValue::Number(occupancy(liquid)),
+                    };
+                    line.raw_set(z + 1, value)?;
+                }
+                plane.raw_set(y + 1, line)?;
+            }
+            top.raw_set(x + 1, plane)?;
+        }
+        result.raw_set(name, top)?;
+    }
+    Ok(values([LuaValue::Table(result)]))
+}
+
+/// Terrain:WriteVoxelChannels(region, resolution, channels): the channels given are written, the others kept. "Specifying both
+/// `SolidMaterial` and `SolidMaterialIndex` in the same call throws an error"; a SolidMaterialIndex "must be an integer and
+/// reference a slot that is currently set. Writing an out-of-range or unset slot index throws an error" (Air's slot 0 and the
+/// default materials' 2 to 22 count as set unless cleared: own); SolidMaterial Water "is not supported anymore" and writes Air
+/// (own). The arrays are checked whole before any cell is written; the messages are ours.
+fn write_voxel_channels(lua: &Lua, engine: &Engine, materials: &Materials, args: &Args) -> Result<LuaMultiValue, Flow> {
+    const METHOD: &str = "WriteVoxelChannels";
+    let (lo, count) = aligned_region(lua, engine, args)?;
+    let LuaValue::Table(channels) = args.get(3).clone() else { return raise("Argument 3 missing or nil") };
+    let given: Vec<LuaValue> = CHANNELS.iter().map(|(name, _)| channels.raw_get::<LuaValue>(*name)).collect::<LuaResult<_>>()?;
+    let [material, slot_index, solid, liquid] = [0, 1, 2, 3].map(|at| given[at].clone());
+    if !material.is_nil() && !slot_index.is_nil() {
+        return raise("SolidMaterial and SolidMaterialIndex cannot be written together");
+    }
+    let mut cells = vec![(AIR, 0u8, 0u8); cell_total(count) as usize];
+    {
+        let voxels = &engine.state.borrow().terrain;
+        for x in 0..count.x {
+            for y in 0..count.y {
+                for z in 0..count.z {
+                    let at = IVec3::new(x, y, z);
+                    cells[index(at, count)] = split_cell(voxels.get(lo + at));
+                }
+            }
+        }
+    }
+    let number = |value: &LuaValue, name: &str| -> Result<f64, Flow> {
+        match value {
+            LuaValue::Number(number) => Ok(*number),
+            LuaValue::Integer(number) => Ok(*number as f64),
+            _ => raise(format!("Bad argument {name} to '{METHOD}' (number expected)")),
+        }
+    };
+    if !material.is_nil() {
+        entries(&material, "SolidMaterial", METHOD, count, |at, value| {
+            let item = match &value {
+                LuaValue::UserData(ud) => ud.borrow::<crate::lua::types::LEnumItem>().ok().map(|item| item.0),
+                _ => None,
+            };
+            match item.and_then(|item| materials.index.get(&item)) {
+                Some(&slot) => {
+                    cells[index(at, count)].0 = if slot == WATER { AIR } else { slot };
+                    Ok(())
+                }
+                None => raise(format!("Bad argument SolidMaterial to '{METHOD}' (terrain Material expected)")),
+            }
+        })?;
+    }
+    if !slot_index.is_nil() {
+        let voxels = engine.state.borrow();
+        entries(&slot_index, "SolidMaterialIndex", METHOD, count, |at, value| {
+            let wanted = number(&value, "SolidMaterialIndex")?;
+            if wanted.fract() != 0.0 || !(0.0..f64::from(SLOTS)).contains(&wanted) || !voxels.terrain.slot_written(wanted as u8) {
+                return raise(format!("Material slot {wanted} is not set"));
+            }
+            cells[index(at, count)].0 = wanted as u8;
+            Ok(())
+        })?;
+    }
+    if !solid.is_nil() {
+        entries(&solid, "SolidOccupancy", METHOD, count, |at, value| {
+            cells[index(at, count)].1 = written_byte(number(&value, "SolidOccupancy")? as f32);
+            Ok(())
+        })?;
+    }
+    if !liquid.is_nil() {
+        entries(&liquid, "LiquidOccupancy", METHOD, count, |at, value| {
+            cells[index(at, count)].2 = written_byte(number(&value, "LiquidOccupancy")? as f32);
+            Ok(())
+        })?;
+    }
+    let mut voxels = store(engine);
+    for x in 0..count.x {
+        for y in 0..count.y {
+            for z in 0..count.z {
+                let at = IVec3::new(x, y, z);
+                let (slot, solid, liquid) = cells[index(at, count)];
+                voxels.set(lo + at, join_cell(slot, solid, liquid));
+            }
+        }
+    }
+    Ok(none())
+}
+
+/// SetMaterialSlot's and ResetMaterialSlot's slot index: "throws an error if `slotIndex` is `0` or `1` ... or is outside the
+/// valid range of `2` to `63`" (the message is not documented: ours)
+fn writable_slot(lua: &Lua, engine: &Engine, args: &Args) -> Result<u8, Flow> {
+    let index = super::camera_moves::int_argument(lua, engine, args, 1)?;
+    if !(2..SLOTS).contains(&index) {
+        return raise("Slot index has to be between 2 and 63");
+    }
+    Ok(index as u8)
+}
+
+/// Terrain:SetMaterialSlot(slotIndex, baseMaterial, materialVariant, color): errors when the slot is 0, 1 or outside 2 to 63,
+/// when the base material "is not a terrain material, or is Air or Water", and when a named MaterialVariant does not exist
+/// "for baseMaterial in MaterialService" (the messages are not documented: ours)
+fn set_material_slot(lua: &Lua, engine: &Engine, materials: &Materials, terrain: crate::InstanceId, args: &Args) -> Result<LuaMultiValue, Flow> {
+    let index = writable_slot(lua, engine, args)?;
+    let item = crate::services::tween::enum_arg(lua, engine, args, 2, "Material")?;
+    let base = match materials.index.get(&item) {
+        Some(&base) if base != AIR && base != WATER => base,
+        _ => return raise("The base material has to be a terrain material other than Air and Water"),
+    };
+    let variant = match args.get(3) {
+        LuaValue::String(text) => text.to_string_lossy().to_string(),
+        _ => return raise("Argument 3 missing or nil"),
+    };
+    let Value::Color3(color) = convert::from_lua(args.get(4)) else { return raise("Argument 4 missing or nil") };
+    if !variant.is_empty() && !variant_exists(engine, terrain, item, &variant) {
+        return raise(format!("No MaterialVariant named {variant} for {} in MaterialService", MATERIALS[usize::from(base)]));
+    }
+    let base_value = engine.reflection.enum_item_info(item).value as u16;
+    store(engine).set_slot(index, Some(Slot { base, base_value, variant, color: [color.r, color.g, color.b] }));
+    Ok(none())
+}
+
+/// A MaterialVariant named `name` whose BaseMaterial is `base`, anywhere under MaterialService
+fn variant_exists(engine: &Engine, terrain: crate::InstanceId, base: EnumItemId, name: &str) -> bool {
+    let reflection = &engine.reflection;
+    let (Some(service), Some(variant_class), Some(base_material)) = (reflection.class_id("MaterialService"), reflection.class_id("MaterialVariant"), reflection.name_id("BaseMaterial")) else { return false };
+    let state = engine.state.borrow();
+    let dom = &state.dom;
+    let mut game = terrain;
+    while let Some(parent) = dom.at(game).parent {
+        game = parent;
+    }
+    let Some(service) = dom.at(game).children.iter().copied().find(|&child| dom.at(child).class == service) else { return false };
+    dom.descendants_where(service, |object| object.class == variant_class)
+        .into_iter()
+        .any(|id| dom.at(id).name.as_bytes() == name.as_bytes() && dom.raw_get(id, base_material).and_then(Value::as_enum) == Some(base))
+}
+
 pub fn install(engine: &Rc<Engine>) {
     if !voxels_on() {
         return;
@@ -570,6 +941,68 @@ pub fn install(engine: &Rc<Engine>) {
     let vector = |engine: &Engine, args: &Args, at| typed(engine, args, at, "Vector3", vector_arg);
     let members: Vec<(&str, MethodFn)> = vec![
         ("CountCells", Rc::new(|_, engine, _, _| Ok(values([LuaValue::Number(engine.state.borrow().terrain.count() as f64)])))),
+        ("Clear", Rc::new(|_, engine, _, _| {
+            store(engine).clear();
+            Ok(none())
+        })),
+        ("SetMaterialSlot", {
+            let materials = materials.clone();
+            Rc::new(move |lua, engine, id, args| set_material_slot(lua, engine, &materials, id, args))
+        }),
+        ("GetMaterialSlot", {
+            let materials = materials.clone();
+            Rc::new(move |lua, engine, _, args| {
+                let index = super::camera_moves::int_argument(lua, engine, args, 1)?;
+                if !(0..SLOTS).contains(&index) {
+                    return raise("Slot index has to be between 0 and 63");
+                }
+                let Some(slot) = engine.state.borrow().terrain.slot(index as u8).cloned() else { return Ok(values([LuaValue::Nil])) };
+                let [r, g, b] = slot.color;
+                Ok(values([
+                    crate::lua::enum_item_value(lua, engine, materials.items[usize::from(slot.base)])?,
+                    LuaValue::String(lua.create_string(&slot.variant)?),
+                    convert::to_lua(lua, engine, &Value::Color3(rbx_dom_weak::types::Color3::new(r, g, b)))?,
+                ]))
+            })
+        }),
+        ("ReadVoxelChannels", {
+            let materials = materials.clone();
+            Rc::new(move |lua, engine, _, args| read_voxel_channels(lua, engine, &materials, args))
+        }),
+        ("WriteVoxelChannels", {
+            let materials = materials.clone();
+            Rc::new(move |lua, engine, _, args| write_voxel_channels(lua, engine, &materials, args))
+        }),
+        ("ResetMaterialSlot", Rc::new(|lua, engine, _, args| {
+            let index = writable_slot(lua, engine, args)?;
+            store(engine).set_slot(index, None);
+            Ok(none())
+        })),
+        ("ReplaceMaterial", {
+            let material = material.clone();
+            Rc::new(move |lua, engine, _, args| {
+                let to = material(lua, engine, args, 4)?;
+                let from = material(lua, engine, args, 3)?;
+                let resolution = camera::float_argument(lua, engine, args, 2)?;
+                let (min, max) = typed(engine, args, 1, "Region3", region_of)?;
+                if resolution != 4.0 {
+                    return raise("Resolution has to be 4");
+                }
+                // "the components of the region's minimum and maximum points must be divisible by 4"
+                if (min / CELL).fract().abs().max_element() > 1e-4 || (max / CELL).fract().abs().max_element() > 1e-4 {
+                    return raise("Region has to be aligned to the grid");
+                }
+                let (lo, hi) = ((min / CELL).round().as_ivec3(), (max / CELL).round().as_ivec3() - IVec3::ONE);
+                if hi.cmplt(lo).any() {
+                    return Ok(none());
+                }
+                if cell_total(hi - lo + IVec3::ONE) > MOST_FILLED {
+                    return raise("Region is too large");
+                }
+                store(engine).replace(lo, hi, from, to);
+                Ok(none())
+            })
+        }),
         ("FillBlock", {
             let material = material.clone();
             Rc::new(move |lua, engine, _, args| {
@@ -861,5 +1294,150 @@ mod tests {
         assert_eq!(voxels.chunks.len(), 1);
         voxels.set(at(-1, -17, 5), Cell { material: ROCK, occupancy: 0 });
         assert_eq!((voxels.chunks.len(), voxels.count()), (0, 0));
+    }
+
+    /// Terrain:Clear "Clears the entire terrain, removing all material and occupancy data from every voxel"; ReplaceMaterial
+    /// "replaces terrain of a certain Enum.Material within a Region3 with another material ... the resolution parameter must be
+    /// exactly 4 ... the components of the region's minimum and maximum points must be divisible by 4".
+    #[test]
+    fn clear_empties_and_replace_material_swaps() {
+        let (lua, engine) = super::super::tests::start();
+        super::super::tests::run(
+            &lua,
+            &engine,
+            r#"
+            local Terrain = workspace.Terrain
+            Terrain:FillBlock(CFrame.new(8, 2, 2), Vector3.new(16, 4, 4), Enum.Material.Grass)
+            local Before = Terrain:CountCells()
+            assert(Before > 0)
+            Terrain:ReplaceMaterial(Region3.new(Vector3.new(0, 0, 0), Vector3.new(8, 4, 4)), 4, Enum.Material.Grass, Enum.Material.Rock)
+            local Materials = Terrain:ReadVoxels(Region3.new(Vector3.new(0, 0, 0), Vector3.new(16, 4, 4)), 4)
+            assert(Materials[1][1][1] == Enum.Material.Rock and Materials[2][1][1] == Enum.Material.Rock, tostring(Materials[1][1][1]))
+            assert(Materials[3][1][1] == Enum.Material.Grass and Materials[4][1][1] == Enum.Material.Grass, tostring(Materials[3][1][1]))
+            assert(Terrain:CountCells() == Before)
+            local Region = Region3.new(Vector3.new(0, 0, 0), Vector3.new(16, 4, 4))
+            assert(not pcall(Terrain.ReplaceMaterial, Terrain, Region, 2, Enum.Material.Rock, Enum.Material.Sand))
+            assert(not pcall(Terrain.ReplaceMaterial, Terrain, Region3.new(Vector3.new(1, 0, 0), Vector3.new(16, 4, 4)), 4, Enum.Material.Rock, Enum.Material.Sand))
+            Terrain:Clear()
+            assert(Terrain:CountCells() == 0)
+            local After = Terrain:ReadVoxels(Region, 4)
+            assert(After[1][1][1] == Enum.Material.Air)
+            "#,
+        );
+    }
+
+    /// Terrain:SetMaterialSlot "Configures material slot `slotIndex` to use `baseMaterial` ... and `color` as a tint", throwing
+    /// for slots 0, 1 and past 2 to 63, for a base that "is not a terrain material, or is Air or Water", and for a named
+    /// MaterialVariant that does not exist; GetMaterialSlot "Returns `nil` if the slot has never been set or was most recently
+    /// cleared", throwing outside 0 to 63; ResetMaterialSlot clears it. The slots reach r-object's voxels.
+    #[test]
+    fn material_slots_set_read_and_clear() {
+        let (lua, engine) = super::super::tests::start();
+        super::super::tests::run(
+            &lua,
+            &engine,
+            r#"
+            local Terrain = workspace.Terrain
+            assert(Terrain:GetMaterialSlot(23) == nil and Terrain:GetMaterialSlot(0) == nil and Terrain:GetMaterialSlot(63) == nil)
+            Terrain:SetMaterialSlot(23, Enum.Material.Rock, "", Color3.new(1, 0, 0))
+            local Base, Variant, Color = Terrain:GetMaterialSlot(23)
+            assert(Base == Enum.Material.Rock and Variant == "" and Color == Color3.new(1, 0, 0), tostring(Base))
+            for _, Index in { 0, 1, 64, -1 } do
+                assert(not pcall(Terrain.SetMaterialSlot, Terrain, Index, Enum.Material.Rock, "", Color3.new()), Index)
+                assert(not pcall(Terrain.ResetMaterialSlot, Terrain, Index), Index)
+            end
+            assert(not pcall(Terrain.GetMaterialSlot, Terrain, 64))
+            assert(not pcall(Terrain.GetMaterialSlot, Terrain, -1))
+            for _, Base in { Enum.Material.Air, Enum.Material.Water, Enum.Material.Plastic } do
+                assert(not pcall(Terrain.SetMaterialSlot, Terrain, 24, Base, "", Color3.new()), Base.Name)
+            end
+            assert(not pcall(Terrain.SetMaterialSlot, Terrain, 24, Enum.Material.Rock, "Mossy", Color3.new()))
+            local Mossy = Instance.new("MaterialVariant")
+            Mossy.Name = "Mossy"
+            Mossy.BaseMaterial = Enum.Material.Rock
+            Mossy.Parent = game:GetService("MaterialService")
+            assert(not pcall(Terrain.SetMaterialSlot, Terrain, 24, Enum.Material.Slate, "Mossy", Color3.new()))
+            Terrain:SetMaterialSlot(24, Enum.Material.Rock, "Mossy", Color3.new(0, 1, 0))
+            assert(select(2, Terrain:GetMaterialSlot(24)) == "Mossy")
+            Terrain:ResetMaterialSlot(23)
+            assert(Terrain:GetMaterialSlot(23) == nil)
+            "#,
+        );
+        let bytes = engine.state.borrow().terrain.encode();
+        // slot 23 cleared, then slot 24: Rock (Enum.Material 896), green, "Mossy"
+        assert_eq!(&bytes[..5], b"RTV1\x02");
+        assert_eq!(&bytes[5..13], &[23, 0, 0, 0, 0, 0, 1, 0][..]);
+        assert_eq!(&bytes[13..27], &[24, 0x80, 0x03, 0, 255, 0, 0, 5, b'M', b'o', b's', b's', b'y', 0][..]);
+    }
+
+    /// Terrain:WriteVoxelChannels "Sets a region of terrain using a dictionary of per-channel voxel data, the inverse of
+    /// ReadVoxelChannels"; SolidMaterialIndex values "reference a slot that is currently set. Writing an out-of-range or unset
+    /// slot index throws an error"; "Specifying both SolidMaterial and SolidMaterialIndex in the same call throws an error";
+    /// water is LiquidOccupancy, not a SolidMaterial; "The SolidMaterial channel and ReadVoxels report every custom material as
+    /// Grass" (custom-terrain-materials guide).
+    #[test]
+    fn voxel_channels_write_slots_and_water() {
+        let (lua, engine) = super::super::tests::start();
+        super::super::tests::run(
+            &lua,
+            &engine,
+            r#"
+            local Terrain = workspace.Terrain
+            local Region = Region3.new(Vector3.new(0, 0, 0), Vector3.new(8, 4, 4))
+            local function Grid(A, B) return { { { A } }, { { B } } } end
+            assert(not pcall(Terrain.WriteVoxelChannels, Terrain, Region, 4, { SolidMaterialIndex = Grid(30, 30), SolidOccupancy = Grid(1, 1) }))
+            Terrain:SetMaterialSlot(30, Enum.Material.Rock, "", Color3.new(1, 0, 0))
+            assert(not pcall(Terrain.WriteVoxelChannels, Terrain, Region, 4, { SolidMaterialIndex = Grid(64, 30) }))
+            assert(not pcall(Terrain.WriteVoxelChannels, Terrain, Region, 4, { SolidMaterialIndex = Grid(30.5, 30) }))
+            assert(not pcall(Terrain.WriteVoxelChannels, Terrain, Region, 4, { SolidMaterialIndex = Grid(30, 30), SolidMaterial = Grid(Enum.Material.Rock, Enum.Material.Rock) }))
+            assert(not pcall(Terrain.WriteVoxelChannels, Terrain, Region3.new(Vector3.new(1, 0, 0), Vector3.new(8, 4, 4)), 4, { SolidOccupancy = { { { 1 } } } }))
+            Terrain:WriteVoxelChannels(Region, 4, { SolidMaterialIndex = Grid(30, 0), SolidOccupancy = Grid(1, 0), LiquidOccupancy = Grid(0, 1) })
+            local Read = Terrain:ReadVoxelChannels(Region, 4, { "SolidMaterial", "SolidMaterialIndex", "SolidOccupancy", "LiquidOccupancy" })
+            assert(Read.SolidMaterialIndex[1][1][1] == 30 and Read.SolidMaterialIndex[2][1][1] == 0)
+            assert(Read.SolidMaterial[1][1][1] == Enum.Material.Grass and Read.SolidMaterial[2][1][1] == Enum.Material.Air)
+            assert(Read.SolidOccupancy[1][1][1] == 1 and Read.SolidOccupancy[2][1][1] == 0)
+            assert(Read.LiquidOccupancy[1][1][1] == 0 and Read.LiquidOccupancy[2][1][1] == 1)
+            local Materials = Terrain:ReadVoxels(Region, 4)
+            assert(Materials[1][1][1] == Enum.Material.Grass and Materials[2][1][1] == Enum.Material.Water)
+            -- a channel left out keeps its cells
+            Terrain:WriteVoxelChannels(Region, 4, { SolidMaterial = Grid(Enum.Material.Sand, Enum.Material.Air) })
+            Read = Terrain:ReadVoxelChannels(Region, 4, { "SolidMaterial", "LiquidOccupancy" })
+            assert(Read.SolidMaterial[1][1][1] == Enum.Material.Sand and Read.LiquidOccupancy[2][1][1] == 1)
+            assert(Read.SolidOccupancy == nil)
+            assert(not pcall(Terrain.ReadVoxelChannels, Terrain, Region, 4, { "Color" }))
+            "#,
+        );
+    }
+
+    /// The voxels as r-object reads them: `RTV1`, no slot entries, one chunk, and runs that cover its 4096 cells; every change to a
+    /// cell moves the version the recorder watches.
+    #[test]
+    fn voxels_encode_for_r_object() {
+        let mut voxels = Voxels::default();
+        assert_eq!(voxels.encode(), b"RTV1\0\0\0\0\0".to_vec());
+        let version = voxels.version();
+        voxels.set(at(1, 2, 3), Cell { material: ROCK, occupancy: 200 });
+        assert!(voxels.version() > version);
+        let unchanged = voxels.version();
+        voxels.set(at(1, 2, 3), Cell { material: ROCK, occupancy: 200 });
+        assert_eq!(voxels.version(), unchanged);
+        let bytes = voxels.encode();
+        assert_eq!(&bytes[..9], b"RTV1\0\x01\0\0\0");
+        assert_eq!(&bytes[9..21], &[0u8; 12][..]);
+        let mut at_cell = 0usize;
+        let mut cursor = 21;
+        let mut found = None;
+        while cursor < bytes.len() {
+            let run = u16::from_le_bytes([bytes[cursor], bytes[cursor + 1]]) as usize;
+            if bytes[cursor + 3] != 0 {
+                found = Some((at_cell, run, bytes[cursor + 2], bytes[cursor + 3]));
+            }
+            at_cell += run;
+            cursor += 5;
+        }
+        assert_eq!(at_cell, 4096);
+        assert_eq!(found, Some(((16 + 2) * 16 + 3, 1, ROCK, 200)));
+        voxels.clear();
+        assert_eq!((voxels.count(), voxels.encode().len()), (0, 9));
     }
 }

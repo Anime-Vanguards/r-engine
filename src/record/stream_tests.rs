@@ -1634,3 +1634,54 @@ end)
         assert!((1..=200).contains(&looked[frame]), "frame {frame} looked at {}: {looked:?}", looked[frame]);
     }
 }
+
+/// The root Terrain's properties in scene.rbxm (None: no root Terrain) and the playback actions on it
+fn recorded_terrain(script: &str) -> (Option<rbx_dom_weak::UstrMap<rbx_dom_weak::types::Variant>>, Vec<Json>) {
+    let (scene, playback, _) = run_script_serialized_bytes(script, 4, StreamOptions::default());
+    let dom = rbx_binary::from_reader(&scene[..]).expect("scene.rbxm");
+    let terrain = dom.root().children().iter().filter_map(|&child| dom.get_by_ref(child)).find(|instance| instance.class == "Terrain").map(|instance| instance.properties.clone());
+    let playback: Json = serde_json::from_slice(&playback).unwrap();
+    let sets = playback["actions"].as_array().unwrap().iter().filter(|action| action["target"].as_str() == Some("Terrain")).cloned().collect();
+    (terrain, sets)
+}
+
+/// Terrain: "It is based on a 4×4×4 grid of cells, where each cell has a number between 0 and 1 ... and the material of the cell",
+/// with WaterColor, WaterTransparency and the rest of its look: a run's terrain reaches its recording, the voxels in RVoxels for
+/// r-object, the look as properties of a root Terrain, and later changes as playback actions on it.
+#[test]
+fn the_terrain_is_recorded() {
+    const SCRIPT: &str = r#"
+workspace.Terrain:FillBlock(CFrame.new(8, 2, 8), Vector3.new(16, 4, 16), Enum.Material.Grass)
+workspace.Terrain.WaterTransparency = 0.5
+workspace.Terrain.WaterWaveSize = 0.5
+workspace.GlobalWind = Vector3.new(4, 0, 2)
+local frame = 0
+game:GetService("RunService").Heartbeat:Connect(function()
+    frame += 1
+    if frame == 2 then
+        workspace.Terrain.WaterColor = Color3.new(1, 0, 0)
+        workspace.Terrain:FillBlock(CFrame.new(8, 6, 8), Vector3.new(4, 4, 4), Enum.Material.Rock)
+    end
+end)
+"#;
+    let (terrain, sets) = recorded_terrain(SCRIPT);
+    let terrain = terrain.expect("a root Terrain");
+    let voxels = match terrain.get(&rbx_dom_weak::ustr("RVoxels")) {
+        Some(rbx_dom_weak::types::Variant::BinaryString(bytes)) => AsRef::<[u8]>::as_ref(bytes).to_vec(),
+        Some(rbx_dom_weak::types::Variant::String(text)) => text.as_bytes().to_vec(),
+        other => panic!("RVoxels: {other:?}"),
+    };
+    assert!(voxels.starts_with(b"RTV1") && voxels.len() > 9, "{} bytes", voxels.len());
+    assert_eq!(terrain.get(&rbx_dom_weak::ustr("WaterTransparency")), Some(&rbx_dom_weak::types::Variant::Float32(0.5)));
+    assert_eq!(terrain.get(&rbx_dom_weak::ustr("WaterWaveSize")), Some(&rbx_dom_weak::types::Variant::Float32(0.5)));
+    assert_eq!(terrain.get(&rbx_dom_weak::ustr("GlobalWind")), Some(&rbx_dom_weak::types::Variant::Vector3(rbx_dom_weak::types::Vector3::new(4.0, 0.0, 2.0))));
+    assert!(sets.iter().any(|action| action["set"]["WaterColor"] == serde_json::json!([1.0, 0.0, 0.0])), "{sets:?}");
+    assert!(sets.iter().any(|action| action["set"]["RVoxels"].as_str().is_some_and(|text| text.starts_with("UlRWMQ"))), "no later voxels: {sets:?}");
+}
+
+/// A run whose Terrain never holds a cell records no Terrain: recordings without terrain stay as they were.
+#[test]
+fn an_empty_terrain_is_not_recorded() {
+    let (terrain, sets) = recorded_terrain("workspace.Terrain.WaterTransparency = 0.5");
+    assert!(terrain.is_none() && sets.is_empty(), "{terrain:?} {sets:?}");
+}

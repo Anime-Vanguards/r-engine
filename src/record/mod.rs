@@ -1102,6 +1102,8 @@ struct Inner {
     /// The Terrain's Clouds' properties (target [`CLOUDS`]) and what finds those clouds
     clouds: Option<Record>,
     terrain_clouds: Option<TerrainClouds>,
+    /// The Terrain's voxels and look as the run changed them (a root Terrain in scene.rbxm, then its changes)
+    terrain: TerrainTrack,
     warnings: Vec<String>,
     unsupported: FxHashSet<String>,
     /// Sibling names already used in the scene, by parent record (None: the file's roots)
@@ -1268,6 +1270,7 @@ impl Recorder {
         state.names.entry(None).or_default().used.insert(PLAYERS.to_string());
         state.names.entry(None).or_default().used.insert(TEAMS.to_string());
         state.names.entry(None).or_default().used.insert(STARTER_GUI.to_string());
+        state.names.entry(None).or_default().used.insert(TERRAIN.to_string());
         state.client = engine.world().local_player.is_some();
         state.player_refs = PLAYER_REFS.map(|name| engine.reflection.name_id(name));
         for (name, property) in PLAYER_REFS.iter().zip(state.player_refs) {
@@ -1531,6 +1534,8 @@ impl Recorder {
             },
         );
         let (scene_bytes, scene_secs) = scene_res?;
+        let mut playback = playback;
+        terrain_actions(&inner, &mut playback);
         if profiling {
             crate::timing::add("write: scene", scene_secs);
         }
@@ -4326,6 +4331,7 @@ fn sample(inner: &mut Inner, engine: &Rc<Engine>) {
         inner.walked = Some((state.dom.structure_version, inner.drawn_camera));
     }
     crate::timing::time("frames: sample: changes", || sample_changes(inner, &state, engine, lighting, walk));
+    sample_terrain(inner, &state, engine);
     // (styled GUI: the pseudo-instances a client draws)
     if !inner.pseudo.is_empty() || !inner.pseudo_dirty.is_empty() {
         sample_pseudo(inner, &state, engine, walk);
@@ -6003,7 +6009,100 @@ fn file_roots(inner: &Inner) -> Vec<InstanceBuilder> {
     if let Some(properties) = &inner.starting_lighting {
         roots.push(InstanceBuilder::new("Lighting").with_name(LIGHTING).with_properties(properties.iter().cloned()));
     }
+    if inner.terrain.drawn
+        && let Some((_, first)) = inner.terrain.takes.first()
+    {
+        roots.push(InstanceBuilder::new("Terrain").with_name(TERRAIN).with_properties(first.iter().cloned()));
+    }
     roots
+}
+
+/// The root Terrain's name in scene.rbxm and its actions' target
+const TERRAIN: &str = "Terrain";
+
+/// The Terrain property holding its voxels for r-object (r-object scene/terrain.rs: a format of our own; a place file's own
+/// SmoothGrid format is not documented)
+const TERRAIN_VOXELS: &str = "RVoxels";
+
+/// The Terrain's properties that change its picture (Terrain's class page: Decoration, GrassLength, MaterialColors, Water*)
+const TERRAIN_LOOK: [&str; 8] = ["Decoration", "GrassLength", "MaterialColors", "WaterColor", "WaterReflectance", "WaterTransparency", "WaterWaveSize", "WaterWaveSpeed"];
+
+/// The Terrain as the run left it at each sample that changed it
+#[derive(Default)]
+struct TerrainTrack {
+    /// The voxels' version at the last take
+    version: Option<u64>,
+    /// The properties at the last take
+    last: Vec<(Ustr, Variant)>,
+    /// What changed, by frame: the first take is the scene's Terrain, the rest are playback actions
+    takes: Vec<(u32, Vec<(Ustr, Variant)>)>,
+    /// Some take held cells; a run whose Terrain never held any records no Terrain
+    drawn: bool,
+}
+
+/// Takes the Terrain again when its voxels or look changed since the last sample. Its GlobalWind rides along: a recording has
+/// no Workspace, and the wind sways the Terrain's grass.
+fn sample_terrain(inner: &mut Inner, state: &State, engine: &Engine) {
+    let world = engine.world();
+    let Some(terrain) = state.dom.children_of(world.workspace).iter().copied().find(|&child| is_drawn_terrain(state, engine, child)) else { return };
+    let version = state.terrain.version();
+    let mut now: Vec<(Ustr, Variant)> = Vec::new();
+    for (property, data_type) in encode::serialized_properties("Terrain") {
+        if !TERRAIN_LOOK.contains(&property) {
+            continue;
+        }
+        let Some(name) = engine.reflection.name_id(property) else { continue };
+        if let Some(variant) = state.dom.raw_get(terrain, name).and_then(|value| encode::to_variant(engine, value, data_type, &|_| None)) {
+            now.push((ustr(property), variant));
+        }
+    }
+    if let Some(Value::Vector3(wind)) = engine.reflection.name_id("GlobalWind").and_then(|name| state.dom.raw_get(world.workspace, name)) {
+        now.push((ustr("GlobalWind"), Variant::Vector3(*wind)));
+    }
+    let track = &mut inner.terrain;
+    let mut take: Vec<(Ustr, Variant)> = now.into_iter().filter(|(name, value)| !track.last.iter().any(|(kept, held)| kept == name && held == value)).collect();
+    if track.version != Some(version) {
+        track.version = Some(version);
+        track.drawn |= state.terrain.count() > 0;
+        take.push((ustr(TERRAIN_VOXELS), Variant::BinaryString(state.terrain.encode().into())));
+    }
+    if take.is_empty() {
+        return;
+    }
+    for (name, value) in &take {
+        match track.last.iter_mut().find(|(kept, _)| kept == name) {
+            Some((_, held)) => *held = value.clone(),
+            None => track.last.push((*name, value.clone())),
+        }
+    }
+    track.takes.push((inner.frame, take));
+}
+
+/// A Terrain property as a playback action sets it: binary data (the voxels, MaterialColors) as base64 text
+fn terrain_json(value: &Variant) -> Option<Json> {
+    Some(match value {
+        Variant::Bool(flag) => json!(flag),
+        Variant::Float32(number) => json!(round(f64::from(*number))),
+        Variant::Float64(number) => json!(round(*number)),
+        Variant::Color3(color) => json!([round(f64::from(color.r)), round(f64::from(color.g)), round(f64::from(color.b))]),
+        Variant::Vector3(vector) => json!([round(f64::from(vector.x)), round(f64::from(vector.y)), round(f64::from(vector.z))]),
+        Variant::MaterialColors(colors) => json!(base64::encode(colors.encode())),
+        Variant::BinaryString(bytes) => json!(base64::encode(AsRef::<[u8]>::as_ref(bytes))),
+        _ => return None,
+    })
+}
+
+/// The Terrain's later takes as playback actions on the root Terrain, in time order with the rest
+fn terrain_actions(inner: &Inner, playback: &mut Playback) {
+    if !inner.terrain.drawn || inner.terrain.takes.len() < 2 {
+        return;
+    }
+    for (frame, take) in &inner.terrain.takes[1..] {
+        let at = time_of(inner, *frame);
+        let set: Map<String, Json> = take.iter().filter_map(|(name, value)| Some((name.to_string(), terrain_json(value)?))).collect();
+        playback.actions.push((at, serialize_element(&json!({ "at": at, "set": set, "target": TERRAIN }))));
+    }
+    playback.actions.sort_by(|a, b| a.0.total_cmp(&b.0));
 }
 
 /// How far a motion track's line may stray from a dropped key's position, in studs. A fixed distance: a bound that
