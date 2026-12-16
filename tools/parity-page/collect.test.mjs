@@ -10,10 +10,14 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { NETWORKING, networkingCategory, physicsBoard, physicsCategory, probeGroup, recording, scriptsCategory, unrecordedProbes, UNMEASURED } from './collect.mjs';
+import { NETWORKING, networkingCategory, physicsBoard, physicsCategory, physicsRecorded, physicsScenarios, probeGroup, recording, scriptsCategory, unrecordedProbes, UNMEASURED } from './collect.mjs';
 import { renderSite, validate, validateResults } from './render.mjs';
 
 const PARITY = join(dirname(fileURLToPath(import.meta.url)), '..', 'parity');
+
+// (the physics scoring as it reads with every take an allowed recording and no scenario besides the board's: the tests
+// at the end hold the rules for those)
+const allowed = { scenarios: [], recorded: () => true };
 
 const row = (name, status, storage = 'repository') => ({ name, status, reference: { storage, coverage: 'full' } });
 const board = (solver, studio) => ({ solver, studio, rows: [row('drop/cube', 'exact'), row('drop/ball', 'diverged'), row('drop/big', 'exact', 'local archive')] });
@@ -30,11 +34,12 @@ function layout(files) {
 test('the physics category comes from the scoreboard', () => {
 	const dir = layout({ 'scoreboard.json': board('legacy', '0.747.0.7471481') });
 	try {
-		const physics = physicsBoard(dir);
+		const physics = physicsBoard(dir, allowed);
 		assert.equal(physics.id, 'physics');
 		assert.equal(physics.roblox, 'Roblox Studio 0.747, default solver');
-		// (the scenario whose takes are only in the local archive is not scored)
-		assert.deepEqual(physics.groups.map((g) => [g.name, g.match, g.total]), [['drop', 1, 2]]);
+		// (the scenario whose takes are only in the local archive cannot be scored on a CI runner: a case, unmeasured)
+		assert.deepEqual(physics.groups.map((g) => [g.name, g.match, g.total]), [['drop', 1, 3]]);
+		assert.deepEqual(physics.groups[0].failing.map((f) => [f.name, f.note]), [['ball', 'diverged'], ['big', UNMEASURED]]);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
@@ -48,7 +53,7 @@ test('a missing or mislabelled scoreboard fails', () => {
 	for (const [files, error] of cases) {
 		const dir = layout(files);
 		try {
-			assert.throws(() => physicsBoard(dir), error);
+			assert.throws(() => physicsBoard(dir, allowed), error);
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}
@@ -65,7 +70,7 @@ test('a missed scenario is a small bar of its frames before it diverges, or that
 		{ name: 'chaos/broken', reference, status: 'error', error: 'a long message with numbers 0.00037 241', frames: 240 },
 		{ name: 'chaos/bare', reference, status: 'diverged' },
 	];
-	const category = physicsCategory({ solver: 'legacy', studio: '0.747', rows });
+	const category = physicsCategory({ solver: 'legacy', studio: '0.747', rows }, allowed);
 	assert.equal(category.groups[0].match, 0);
 	assert.deepEqual(category.groups[0].failing.map(({ path, ...f }) => f), [
 		{ name: 'chain', match: 7, total: 142, unit: 'frames' },
@@ -89,26 +94,26 @@ test('a scenario the scorer could not score shows its class: missing, incomplete
 	const rows = [
 		{ name: 'drop/cube', reference, status: 'exact' },
 		{ name: 'drop/near', reference, status: 'within-spread' },
-		// (no Roblox takes yet: counted, though it has no reference at all)
+		// (no Roblox takes yet: counted, unmeasured, though it has no reference at all)
 		{ name: 'drop/new', status: 'error', error: 'missing truth' },
 		{ name: 'drop/short', reference, status: 'error', error: 'incomplete simulated-time coverage' },
 		{ name: 'drop/phase', reference, status: 'error', error: 'incomplete birth-phase coverage' },
 		{ name: 'drop/odd', reference, status: 'error', error: 'Full reference unavailable. Restore object 0123' },
-		// (takes only in a local archive: a CI runner cannot score it, so it is left out)
+		// (takes only in a local archive: a CI runner cannot score it, so it is unmeasured)
 		{ name: 'drop/far', reference: { storage: 'local archive', coverage: 'full' }, status: 'error', error: 'incomplete simulated-time coverage' },
 	];
-	const [group] = physicsCategory({ solver: 'legacy', studio: '0.747', rows }).groups;
-	assert.deepEqual([group.match, group.total], [2, 6]);
-	assert.deepEqual(group.failing.map((f) => [f.name, f.note]), [['new', 'missing'], ['short', 'incomplete'], ['phase', 'incomplete'], ['odd', 'error']]);
+	const [group] = physicsCategory({ solver: 'legacy', studio: '0.747', rows }, allowed).groups;
+	assert.deepEqual([group.match, group.total], [2, 7]);
+	assert.deepEqual(group.failing.map((f) => [f.name, f.note]), [['new', UNMEASURED], ['short', 'incomplete'], ['phase', 'incomplete'], ['odd', 'error'], ['far', UNMEASURED]]);
 });
 
 test('an outcome the page does not know fails', () => {
 	const rows = [{ name: 'drop/cube', status: 'matches-b', reference: { storage: 'repository', coverage: 'full' } }];
-	assert.throws(() => physicsCategory({ solver: 'legacy', studio: '0.747', rows }), /unknown outcome matches-b/);
+	assert.throws(() => physicsCategory({ solver: 'legacy', studio: '0.747', rows }, allowed), /unknown outcome matches-b/);
 });
 
 test('a matched scenario is listed by name among the matching ones', () => {
-	const category = physicsCategory(board('legacy', '0.747.0.1'));
+	const category = physicsCategory(board('legacy', '0.747.0.1'), allowed);
 	assert.deepEqual(category.groups[0].passing, [{ name: 'cube', path: 'tools/physics/scenarios/drop/cube.luau' }]);
 });
 
@@ -161,7 +166,10 @@ test('the command writes parity.json and, with --results, the results that go wi
 		assert.deepEqual(validate(data), []);
 		assert.deepEqual(validateResults(data, written), []);
 		assert.deepEqual(data.categories.map((c) => c.id), ['scripts', 'networking', 'physics']);
-		assert.deepEqual(written.categories.networking['Remote arguments']['loopback/remote_values'].differ, [[0, null]]);
+		// (a Networking probe has results only when its expected lines have an allowed source)
+		const values = written.categories.networking?.['Remote arguments']?.['loopback/remote_values'];
+		if (recording('tools/parity/expected/loopback/remote_values.txt')) assert.deepEqual(values.differ, [[0, null]]);
+		else assert.equal(values, undefined);
 		assert.deepEqual(Object.keys(written.categories.scripts), ['Client', 'Server']);
 		assert.deepEqual(written.categories.scripts.Client.tween_args, { lines: ['a', 'b', 'c'], differ: [[1, 'B']] });
 		assert.equal(written.categories.scripts.Client.animation_clips, undefined);
@@ -260,14 +268,14 @@ test('no remote, replication or several-client probe is left out of Networking',
 });
 
 test('Networking: one case a probe, in the listed groups, a side that differs failing its probe', () => {
-	const all = networkingCategory(networkingRows()).category;
+	const all = networkingCategory(networkingRows(), { recordingOf: () => 'studio' }).category;
 	assert.deepEqual(all.groups.map((g) => g.name), NETWORKING.map((g) => g.name));
 	for (const [index, g] of all.groups.entries()) {
 		assert.deepEqual([g.match, g.total, g.failing], [NETWORKING[index].probes.length, NETWORKING[index].probes.length, []]);
 		assert.deepEqual(g.passing.map((p) => p.name), NETWORKING[index].probes);
 	}
 	assert.match(all.roblox, /^Roblox Studio \d+\.\d+/);
-	const made = networkingCategory(networkingRows({ 'server:json': 2, 'loopback:remote_values': 3, 'client:remote_call_order': 1, 'server:remote_call_order': 4 }));
+	const made = networkingCategory(networkingRows({ 'server:json': 2, 'loopback:remote_values': 3, 'client:remote_call_order': 1, 'server:remote_call_order': 4 }), { recordingOf: () => 'studio' });
 	const some = made.category;
 	const failing = some.groups.flatMap((g) => g.failing.map((f) => [g.name, f.name, f.match, f.total]));
 	assert.deepEqual(failing, [
@@ -291,4 +299,42 @@ test('Networking fails on a listed probe with no record', () => {
 	const rows = networkingRows();
 	rows.loopback = rows.loopback.filter((row) => row.name !== 'remote_values');
 	assert.throws(() => networkingCategory(rows), /loopback\/remote_values has no record/);
+});
+
+test('a Networking probe whose expected lines have no allowed source on a side is unmeasured, with no results', () => {
+	const rows = networkingRows({ 'loopback:remote_values': 3 });
+	const made = networkingCategory(rows, { recordingOf: (rel) => (rel.endsWith('/server/json.txt') || rel.includes('remote_values') ? null : 'studio') });
+	const failing = made.category.groups.flatMap((g) => g.failing.map((f) => [g.name, f.name, f.note ?? `${f.match}/${f.total}`]));
+	// (json's client side has a recording and its server side none: the probe is unmeasured)
+	assert.deepEqual(failing, [['Remote arguments', 'loopback/remote_values', UNMEASURED], ['Encoding', 'json', UNMEASURED]]);
+	assert.equal(made.results['Remote arguments']?.['loopback/remote_values'], undefined);
+	assert.equal(made.results.Encoding?.json, undefined);
+	assert.equal(made.category.groups.reduce((n, g) => n + g.total, 0), NETWORKING.reduce((n, g) => n + g.probes.length, 0));
+	const data = { schema: 1, engine: 'r-engine', repo: 'owner/r-engine', commit: '0'.repeat(40), version: null, measured: '2026-12-16T00:00:00Z', categories: [made.category] };
+	assert.deepEqual(validate(data), []);
+	assert.equal(networkingCategory(rows, { recordingOf: () => null }).category.roblox, 'nothing recorded yet');
+	// (the repository's own: a headless session's capture is no allowed source)
+	assert.equal(recording('tools/parity/expected/loopback/remote_wrong_side.txt'), null);
+});
+
+test('a physics scenario matches only against takes in the repository that name an allowed recording', () => {
+	const rows = [row('drop/cube', 'exact'), row('drop/near', 'within-spread'), row('drop/ball', 'diverged')];
+	const recorded = new Set(['drop/near', 'drop/ball']);
+	const [group] = physicsCategory({ solver: 'legacy', studio: '0.747.0.1', rows }, { scenarios: [], recorded: (name) => recorded.has(name) }).groups;
+	// (cube's takes came from a simulator: unmeasured though r-engine matched them; ball diverged from a recording)
+	assert.deepEqual([group.match, group.total], [1, 3]);
+	assert.deepEqual(group.failing.map((f) => [f.name, f.note]), [['cube', UNMEASURED], ['ball', 'diverged']]);
+});
+
+test('every scenario in the repository is a physics case, scored by CI or not', () => {
+	const rows = [row('drop/cube', 'exact')];
+	const category = physicsCategory({ solver: 'legacy', studio: '0.747.0.1', rows }, { scenarios: ['drop/cube', 'drop/new', 'vehicles/car'], recorded: () => true });
+	assert.deepEqual(category.groups.map((g) => [g.name, g.match, g.total]), [['drop', 1, 2], ['vehicles', 0, 1]]);
+	assert.deepEqual(category.groups[1].failing, [{ name: 'car', path: 'tools/physics/scenarios/vehicles/car.luau', note: UNMEASURED }]);
+	assert.throws(() => physicsCategory({ solver: 'legacy', studio: '0.747', rows: [row('drop/cube', 'exact'), row('drop/cube', 'exact')] }, allowed), /lists drop\/cube twice/);
+	// (the repository's scenarios and takes: the Studio 0.747 ones came from a simulator and name no recording)
+	const names = physicsScenarios();
+	assert.ok(names.length > 700 && names.includes('seed/ball-drop') && names.every((n) => n.includes('/')), `${names.length} scenarios`);
+	assert.equal(physicsRecorded('seed/ball-drop'), false);
+	assert.equal(physicsRecorded('no/such-scene'), false);
 });

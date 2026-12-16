@@ -196,8 +196,10 @@ export const NETWORKING = [
 
 // The Networking category and its probes' results (by group, then probe, when the records carry lines) from the three
 // sets' records ({ client, server, loopback }: tests/parity.rs's rows). A listed probe with no record fails, as does one
-// listed twice or one CI cannot score (rendered), rather than shrink the count.
-export function networkingCategory(rows) {
+// listed twice or one CI cannot score (rendered), rather than shrink the count. A probe matches only when its expected
+// lines on every side it runs on have an allowed source (recording()); any other is unmeasured, a miss with no results.
+// `recordingOf` stands in for the files in tests.
+export function networkingCategory(rows, { recordingOf = recording } = {}) {
 	const bySet = Object.fromEntries(Object.entries(rows).map(([set, list]) => [set, new Map(list.map((row) => [row.name, row]))]));
 	const seen = new Set(), files = [], results = Object.create(null);
 	const groups = NETWORKING.map(({ name, probes }) => {
@@ -212,6 +214,11 @@ export function networkingCategory(rows) {
 			const runs = (paired ? ['loopback'] : ['client', 'server']).map((set) => [set, bySet[set]?.get(base)]).filter(([, row]) => row);
 			if (runs.length === 0) throw new Error(`collect: the Networking probe ${probe} has no record: renamed, removed or not captured?`);
 			group.total++;
+			// (the headless sessions' captures are no allowed source: such a probe is a miss whatever r-engine printed)
+			if (runs.some(([set]) => !recordingOf(`${expectedDir(set)}/${base}.txt`))) {
+				group.failing.push({ name: probe, path, note: UNMEASURED });
+				continue;
+			}
 			// (a probe that differs is drawn as the share of its results that match, a client's and a server's run together)
 			const total = runs.reduce((sum, [, row]) => sum + row.total, 0);
 			const missing = runs.reduce((sum, [, row]) => sum + row.missing, 0);
@@ -233,46 +240,96 @@ export function networkingCategory(rows) {
 		}
 		return group;
 	});
+	const found = versions(files);
 	const category = {
 		id: 'networking',
 		name: 'Networking',
-		match: 'A probe matches when all its printed results equal Roblox\'s, on each side it runs on.',
-		roblox: `Roblox Studio ${versions(files).join(' and ')}`,
+		match: 'A probe matches when all its printed results equal Roblox\'s on each side it runs on, as recorded in Studio or stated in Roblox\'s documentation.',
+		roblox: found.length ? `Roblox Studio ${found.join(' and ')}` : 'nothing recorded yet',
+		how: ['A probe whose expected lines on a side have neither source (the captures taken before 2026-12-16 in simulated headless sessions) is marked unmeasured and counts as a miss until Studio records it.'],
 		groups,
 	};
 	return { category, results };
 }
 
 // The physics category from run.mjs --ci --out <dir>'s scoreboard
-export function physicsBoard(dir) {
+export function physicsBoard(dir, options) {
 	const board = join(dir, 'scoreboard.json');
 	if (!existsSync(board)) throw new Error(`collect: no physics scoreboard in ${dir}: run tests/physics.rs with R_ENGINE_PARITY_RECORDS set`);
-	return physicsCategory(read(board));
+	return physicsCategory(read(board), options);
 }
 
-export function physicsCategory(report) {
+// Every scenario in the repository (tools/physics/scenarios/<group>/<name>.luau), by name: each is a case on the page,
+// scored by CI or not
+export function physicsScenarios(root = join(ROOT, PHYSICS, 'scenarios')) {
+	const names = [];
+	const walk = (dir, prefix) => {
+		for (const entry of readdirSync(dir, { withFileTypes: true })) {
+			if (entry.isDirectory()) walk(join(dir, entry.name), `${prefix}${entry.name}/`);
+			else if (prefix && entry.name.endsWith('.luau')) names.push(`${prefix}${entry.name.slice(0, -'.luau'.length)}`);
+		}
+	};
+	walk(root, '');
+	return names.sort();
+}
+
+// Whether a scenario's Roblox takes (tools/physics/expected/<name>.json) are a recording of an unmodified Studio through
+// its documented APIs: the file names that recording in a top-level `recording`. The Studio 0.747 takes the repository
+// holds came from a simulator (the physics tool's capture command, removed 2026-12-16) and name none: they still score
+// r-engine for regressions (run.mjs --ci, known.json), but here they count as unmeasured.
+export function physicsRecorded(name) {
+	const rel = `${PHYSICS}/expected/${name}.json`;
+	if (!existsSync(join(ROOT, rel))) return false;
+	try {
+		const truth = read(join(ROOT, rel));
+		return typeof truth.recording === 'string' && truth.recording.length > 0;
+	} catch {
+		return false;
+	}
+}
+
+// The physics category: every scenario in the repository is a case. One matches only when CI scored it, over its whole
+// run, against takes in the repository that an allowed source recorded (physicsRecorded); takes only in a local archive or
+// from a simulator, or none at all, leave it unmeasured. `scenarios` and `recorded` stand in for the files in tests.
+export function physicsCategory(report, { scenarios = physicsScenarios(), recorded = physicsRecorded } = {}) {
 	if (report.solver !== 'legacy') throw new Error(`collect: the physics scoreboard scores the ${report.solver} solver`);
 	const byGroup = new Map();
-	for (const row of report.rows) {
-		// (an outcome this page does not know might be a match or a miss: refuse it rather than guess)
-		if (!['exact', 'within-spread', 'diverged', 'error'].includes(row.status)) throw new Error(`collect: ${row.name} has the unknown outcome ${row.status}`);
-		// (a scenario with no Roblox takes counts as missing; one whose takes are elsewhere than the repository cannot
-		// be scored on a CI runner and is left out)
-		if (physicsClass(row) !== 'missing' && (row.reference?.storage !== 'repository' || row.reference?.coverage !== 'full')) continue;
-		const group = row.name.split('/')[0];
+	const add = (name) => {
+		const group = name.split('/')[0];
 		if (!byGroup.has(group)) byGroup.set(group, { name: group, total: 0, match: 0, failing: [], passing: [] });
 		const g = byGroup.get(group);
 		g.total++;
-		const scenario = { name: row.name.split('/').slice(1).join('/') || row.name, path: `${PHYSICS}/scenarios/${row.name}.luau` };
-		if (row.timeCoverage !== 'partial' && (row.status === 'exact' || row.status === 'within-spread')) { g.match++; g.passing.push(scenario); }
+		return [g, { name: name.split('/').slice(1).join('/') || name, path: `${PHYSICS}/scenarios/${name}.luau` }];
+	};
+	const scored = new Set();
+	for (const row of report.rows) {
+		// (an outcome this page does not know might be a match or a miss: refuse it rather than guess)
+		if (!['exact', 'within-spread', 'diverged', 'error'].includes(row.status)) throw new Error(`collect: ${row.name} has the unknown outcome ${row.status}`);
+		if (scored.has(row.name)) throw new Error(`collect: the physics scoreboard lists ${row.name} twice`);
+		scored.add(row.name);
+		const [g, scenario] = add(row.name);
+		const onRunner = row.reference?.storage === 'repository' && row.reference?.coverage === 'full';
+		if (physicsClass(row) === 'missing' || !onRunner || !recorded(row.name)) g.failing.push({ ...scenario, note: UNMEASURED });
+		else if (row.timeCoverage !== 'partial' && (row.status === 'exact' || row.status === 'within-spread')) { g.match++; g.passing.push(scenario); }
 		else g.failing.push({ ...scenario, ...physicsMiss(row) });
 	}
-	if (byGroup.size === 0) throw new Error('collect: the physics scoreboard has no scenario with its Roblox takes in the repository');
+	// (a scenario CI did not score, its takes not in the repository or none at all, is a case all the same)
+	for (const name of scenarios) {
+		if (scored.has(name)) continue;
+		const [g, scenario] = add(name);
+		g.failing.push({ ...scenario, note: UNMEASURED });
+	}
+	if (byGroup.size === 0) throw new Error('collect: no physics scenario: neither the scoreboard nor tools/physics/scenarios lists one');
+	const studio = report.studio.split('.').slice(0, 2).join('.');
 	return {
 		id: 'physics',
 		name: 'Physics',
-		match: 'A scenario matches when every frame stays within Roblox\'s own run-to-run spread.',
-		roblox: `Roblox Studio ${report.studio.split('.').slice(0, 2).join('.')}, default solver`,
+		match: 'A scenario matches when every frame stays within the run-to-run spread of Roblox Studio\'s own recordings.',
+		roblox: `Roblox Studio ${studio}, default solver`,
+		how: [
+			'Each scenario builds a scene in code and records its bodies\' poses, velocities and events every frame, in r-engine and in Roblox. Every scenario in the repository is a case.',
+			`A scenario is marked unmeasured, a miss, when its Roblox takes are not a recording of an unmodified Roblox Studio through its documented APIs (the Studio ${studio} takes came from a simulator) or are not in the repository for CI to score.`,
+		],
 		// (the groups with most matching first, then by name)
 		groups: [...byGroup.values()].sort((a, b) => b.match / b.total - a.match / a.total || a.name.localeCompare(b.name)),
 	};
