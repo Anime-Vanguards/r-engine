@@ -267,12 +267,7 @@ impl<'a> Parser<'a> {
                     match self.reflection.class_id(text) {
                         None => self.note(Cow::Owned(format!("No class named `{text}` exists"))),
                         Some(_) if segment.class.is_some() => self.note(Cow::Borrowed(TWO_CLASSES)),
-                        Some(class) => {
-                            if !styleable(self.reflection, class) {
-                                self.note(unsupported(text));
-                            }
-                            segment.class = Some(class);
-                        }
+                        Some(class) => segment.class = Some(class),
                     }
                     parts += 1;
                 }
@@ -493,12 +488,7 @@ impl<'a> Parser<'a> {
                     match self.reflection.class_id(text) {
                         None => self.note(Cow::Owned(format!("No class named `{text}` exists"))),
                         Some(_) if has_class => self.note(Cow::Borrowed(TWO_CLASSES)),
-                        Some(class) => {
-                            if !styleable(self.reflection, class) {
-                                self.note(unsupported(text));
-                            }
-                            has_class = true;
-                        }
+                        Some(_) => has_class = true,
                     }
                     parts += 1;
                 }
@@ -761,21 +751,6 @@ pub(crate) fn compose(reflection: &Reflection, parent: &Selector, child: &Select
         return Selector { groups: Vec::new(), error: Some(error.unwrap_or(message)), valid: false, nested_only: false };
     }
     Selector { groups, error, valid: true, nested_only: false }
-}
-
-/// Whether a class selector may name `class`: "Matches instances of a GuiObject or UIComponent class" (StyleRule.Selector), and
-/// SelectorError shows "unsupported class types" (StyleRule.SelectorError; docs
-/// https://create.roblox.com/docs/reference/engine/classes/StyleRule#SelectorError). A layer collector (a ScreenGui: a GuiBase2d
-/// a StyleQuery's parent may be) and a base class of GuiObject (GuiBase2d, Instance) stay allowed, as the docs don't name them;
-/// the part is kept, so a group naming a 3D class still matches nothing
-fn styleable(reflection: &Reflection, class: ClassId) -> bool {
-    let is = |name: &str| reflection.class_id(name).is_some_and(|of| reflection.class(class).is_a(of));
-    let base_of_gui = reflection.class_id("GuiObject").is_some_and(|gui| reflection.class(gui).is_a(class));
-    base_of_gui || is("GuiBase2d") || is("UIComponent")
-}
-
-fn unsupported(text: &str) -> Cow<'static, str> {
-    Cow::Owned(format!("Class `{text}` is not supported: a selector's class must be a GuiObject or UIComponent"))
 }
 
 /// What matching reads of an element beside the dom: its GuiState

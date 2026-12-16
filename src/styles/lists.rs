@@ -13,10 +13,8 @@
 //!   at all when they changed neither (style_api_edges.luau: a new rule's insert, a listed or stray child's insert with another
 //!   Priority, one with the same, SetStyleRules of new rules, of the rules listed already, of stray children given new
 //!   Priorities, of the same; ST1's five inserts of a listed rule with five Priorities fired five times).
-//! - InsertStyleRule(rule, n) sets the rule's Priority to n and parents it to the sheet or rule; anything but a StyleRule
-//!   raises `InsertStyleRule(): Expected StyleRule, got nil`. Without n the Priority is one more than the highest of the other
-//!   rules in the list (0 in an empty list): the docs' StyleBase:InsertStyleRule inserts "so that its Priority is greater than all
-//!   previous StyleRules" (https://create.roblox.com/docs/reference/engine/classes/StyleBase#InsertStyleRule).
+//! - InsertStyleRule(rule, n) sets the rule's Priority to n (nil: 0) and parents it to the sheet or rule; anything but a StyleRule
+//!   raises `InsertStyleRule(): Expected StyleRule, got nil`.
 //! - SetStyleRules(list) empties the list, warns `Unparenting existing styles in SetStyles().` when a rule of the list is not in the
 //!   new one and unparents those, then gives each new rule its index as Priority and parents it. A rule that was in the list and is
 //!   in the new one stays a child (it is not unparented) but is out of the list, as one that is a child already and not in the list
@@ -250,15 +248,7 @@ pub(super) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors, names: &Na
 
     add(base, "InsertStyleRule", method(move |lua, engine, id, args: &Args| {
         let Ok(rule) = of_class(engine, args.get(1), names.rule) else { return raise("InsertStyleRule(): Expected StyleRule, got nil") };
-        let priority = match args.get(2) {
-            LuaValue::Nil => {
-                // (greater than all previous rules of the list: one more than their highest)
-                let state = engine.state.borrow();
-                let highest = rules_of(&state, id).into_iter().filter(|&other| other != rule).map(|other| self::priority(&state, &names, other)).reduce(f64::max);
-                highest.map_or(0, |highest| (highest.floor() + 1.0).clamp(i32::MIN as f64, i32::MAX as f64) as i32)
-            }
-            given => int_arg(lua, given)?,
-        };
+        let priority = int_arg(lua, args.get(2))?;
         let changed = {
             let state = engine.state.borrow();
             state.dom.at(rule).parent != Some(id) || self::priority(&state, &names, rule) != priority as f64

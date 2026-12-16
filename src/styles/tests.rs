@@ -1508,47 +1508,6 @@ fn built_in_queries_match_without_a_style_query() {
     assert_eq!(styled(DeviceKind::Gamepad), ["print: 0 0.5 7 0 4"]);
 }
 
-/// StyleBase:InsertStyleRule "Inserts a new StyleRule into the array of rules so that its Priority is greater than all previous
-/// StyleRules. If priority is specified, sets the new rule's Priority to the specified value."
-/// Source: docs https://create.roblox.com/docs/reference/engine/classes/StyleBase#InsertStyleRule
-#[test]
-fn insert_style_rule_without_a_priority_ranks_above_the_list() {
-    let output = run(r##"
-        local Sheet = Instance.new("StyleSheet")
-        local A, B, C, D = Instance.new("StyleRule"), Instance.new("StyleRule"), Instance.new("StyleRule"), Instance.new("StyleRule")
-        Sheet:InsertStyleRule(A)
-        Sheet:InsertStyleRule(B, 5)
-        Sheet:InsertStyleRule(C)
-        Sheet:InsertStyleRule(D, -2)
-        Sheet:InsertStyleRule(A)
-        print(A.Priority, B.Priority, C.Priority, D.Priority, Sheet:GetStyleRules()[4] == A)
-        "##);
-    assert_eq!(output, ["print: 7 5 6 -2 true"]);
-}
-
-/// StyleRule.SelectorError "displays errors from the Selector property such as syntax errors, unsupported class types, etc.", and a
-/// class selector "Matches instances of a GuiObject or UIComponent class".
-/// Source: docs https://create.roblox.com/docs/reference/engine/classes/StyleRule#SelectorError
-#[test]
-fn selector_error_names_an_unsupported_class() {
-    let (lua, engine) = start_play();
-    let output = run_in(&lua, &engine, r##"
-        local Sheet = Instance.new("StyleSheet")
-        local Rules = {}
-        for _, Selector in { "Part", "Frame > Model", "Frame", "UICorner", "GuiObject", "ScreenGui" } do
-            local R = Instance.new("StyleRule")
-            R.Selector = Selector
-            R.Parent = Sheet
-            table.insert(Rules, R)
-        end
-        Sheet.Parent = workspace
-        task.wait()
-        task.wait()
-        print(Rules[1].SelectorError ~= "", Rules[2].SelectorError ~= "", Rules[3].SelectorError, Rules[4].SelectorError, Rules[5].SelectorError, Rules[6].SelectorError)
-        "##, 0.3);
-    assert_eq!(output, ["print: true true    "]);
-}
-
 /// StyleRule.Selector's `::` row: "Multiple instances can be created for StyleQuery and UIStroke by aliasing the instance with a
 /// name selector" (its example `"::UIStroke #Outer"`): two named strokes and an unnamed one live side by side, each with its own
 /// values, each read by its own `::UIStroke#Name`.

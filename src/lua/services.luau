@@ -610,37 +610,51 @@ local function Clip(Self, X0, Y0, W0, H0)
 	end
 	return X1, Y1, X2, Y2, Width
 end
+local function KindOf(CombineType) return if typeof(CombineType) == "EnumItem" then CombineType.Name else "BlendSourceOver" end
+
+-- Studio 0.747 lists seven more ImageCombineType items (Darken, Lighten, Screen, Overlay, SoftLight, HardLight, Difference) and gives each Draw method an alphaBlendType (ImageAlphaType) after its other arguments, and plays neither yet (measured there): such a combine type, as an item, its name or its value, raises "EditableImage:DrawImage:
+-- the requested Enum.ImageCombineType is not yet supported", and after it an alpha type other than Default raises "EditableImage:DrawImage: Enum.ImageAlphaType other than Default is not yet supported". The image is left as it was.
+local UnsupportedCombine = { Darken = true, Lighten = true, Screen = true, Overlay = true, SoftLight = true, HardLight = true, Difference = true }
+
 local function ItemName(EnumType, Value)
 	if typeof(Value) == "EnumItem" then return Value.Name elseif type(Value) == "string" then return Value end
 	if type(Value) == "number" then local Item = EnumType:FromValue(Value) return Item and Item.Name end
 	return nil
 end
 
--- The ImageCombineType a draw combines by, as a name: its argument, or with none the method's default ("combineType = Overwrite" for DrawRectangle, DrawCircle and DrawLine, AlphaBlend for DrawImage and
--- DrawImageTransformed, "transparency = 0": Roblox's EditableImage reference); with ":" and its ImageAlphaType after it when that locks the canvas's alpha or colour (images.rs Blend::named)
-local function KindOf(CombineType, Default, AlphaType)
-	local Kind = if CombineType == nil then Default elseif typeof(CombineType) == "EnumItem" then CombineType.Name else "BlendSourceOver"
+local function CheckBlend(Name, CombineType, AlphaType)
+	local Combine = ItemName(Enum.ImageCombineType, CombineType)
+	if Combine and UnsupportedCombine[Combine] then
+		error(`EditableImage:{Name}: the requested Enum.ImageCombineType is not yet supported`, 0)
+	end
 	local Alpha = ItemName(Enum.ImageAlphaType, AlphaType)
-	return if Alpha == "LockCanvasAlpha" or Alpha == "LockCanvasColor" then `{Kind}:{Alpha}` else Kind
+	if Alpha == "LockCanvasAlpha" or Alpha == "LockCanvasColor" then
+		error(`EditableImage:{Name}: Enum.ImageAlphaType other than Default is not yet supported`, 0)
+	end
 end
 
+-- (measured in a 0.747 client: DrawRectangle, DrawCircle and DrawLine require their combine type, DrawImage its combine type and its image)
 Method("EditableImage", "DrawRectangle", function(Self, Position, Size, Color, Transparency, CombineType, AlphaBlendType)
+	Required(CombineType, 5)
+	CheckBlend("DrawRectangle", CombineType, AlphaBlendType)
 	local R_, G, B, A = Channel(Color.R), Channel(Color.G), Channel(Color.B), Opacity(Transparency)
 	local X1, Y1, X2, Y2, Width = Clip(Self, math.floor(Position.X), math.floor(Position.Y), math.floor(Size.X), math.floor(Size.Y))
 	if X1 then
-		R.DrawColour(ImagePixels(Self), Width, KindOf(CombineType, "Overwrite", AlphaBlendType), X1, Y1, X2, Y2, R_, G, B, A)
+		R.DrawColour(ImagePixels(Self), Width, KindOf(CombineType), X1, Y1, X2, Y2, R_, G, B, A)
 		Written(Self)
 	end
 end)
 
 Method("EditableImage", "DrawImage", function(Self, Position, Image, CombineType, AlphaBlendType)
+	Required(CombineType, 3)
 	if typeof(Image) ~= "Instance" or not Image:IsA("EditableImage") then error("EditableImage:DrawImage expects non nil srcImage", 0) end
+	CheckBlend("DrawImage", CombineType, AlphaBlendType)
 	local Width, Height = ImageSize(Image)
 	local Source = ImagePixels(Image)
 	local X0, Y0 = math.floor(Position.X), math.floor(Position.Y)
 	local X1, Y1, X2, Y2, Stride = Clip(Self, X0, Y0, Width, Height)
 	if X1 then
-		R.DrawImage(ImagePixels(Self), Stride, KindOf(CombineType, "AlphaBlend", AlphaBlendType), X1, Y1, X2, Y2, Source, Width, Height, X0, Y0)
+		R.DrawImage(ImagePixels(Self), Stride, KindOf(CombineType), X1, Y1, X2, Y2, Source, Width, Height, X0, Y0)
 		Written(Self)
 	end
 end)
@@ -658,9 +672,11 @@ end
 -- DrawCircle (measured in a 0.747 client, 8 circles: the centre the pixel it lies in, the radius rounded, under 1 "EditableImage:DrawCircle expects radius must be > 0"; a pixel at distance d from the centre pixel covered smoothstep(radius - d) clamped to 0-1, all of it
 -- inside when not smoothed, d^2 at most radius^2)
 Method("EditableImage", "DrawCircle", function(Self, Center, Radius, Color, Transparency, CombineType, AntiAliasing, AlphaBlendType)
+	Required(CombineType, 5)
 	Radius = math.floor(Radius + 0.5)
 	if Radius <= 0 then error("EditableImage:DrawCircle expects radius must be > 0", 0) end
-	local Colour, Kind, Soft = { Channel(Color.R), Channel(Color.G), Channel(Color.B), Opacity(Transparency) }, KindOf(CombineType, "Overwrite", AlphaBlendType), Smooth(AntiAliasing)
+	CheckBlend("DrawCircle", CombineType, AlphaBlendType)
+	local Colour, Kind, Soft = { Channel(Color.R), Channel(Color.G), Channel(Color.B), Opacity(Transparency) }, KindOf(CombineType), Smooth(AntiAliasing)
 	local CX, CY = math.floor(Center.X), math.floor(Center.Y)
 	for Y = CY - Radius, CY + Radius do
 		for X = CX - Radius, CX + Radius do
@@ -674,8 +690,10 @@ end)
 
 -- DrawLine: from the pixel each end lies in (an end under 0 "EditableImage:DrawLine expects p1 to be greater than or equal to 0, 0"); smoothed, Xiaolin Wu's line (measured in a 0.747 client, 15 lines: each end's pixels at half, a pixel plotted twice combined twice); not smoothed, one pixel a step along its longer axis, the nearest
 Method("EditableImage", "DrawLine", function(Self, P1, P2, Color, Transparency, CombineType, AntiAliasing, AlphaBlendType)
+	Required(CombineType, 5)
+	CheckBlend("DrawLine", CombineType, AlphaBlendType)
 	for Index, Point in { P1, P2 } do if Point.X < 0 or Point.Y < 0 then error(`EditableImage:DrawLine expects p{Index} to be greater than or equal to 0, 0`, 0) end end
-	local Colour, Kind = { Channel(Color.R), Channel(Color.G), Channel(Color.B), Opacity(Transparency) }, KindOf(CombineType, "Overwrite", AlphaBlendType)
+	local Colour, Kind = { Channel(Color.R), Channel(Color.G), Channel(Color.B), Opacity(Transparency) }, KindOf(CombineType)
 	local X0, Y0, X1, Y1 = math.floor(P1.X), math.floor(P1.Y), math.floor(P2.X), math.floor(P2.Y)
 	local Steep = math.abs(Y1 - Y0) > math.abs(X1 - X0)
 	if Steep then X0, Y0, X1, Y1 = Y0, X0, Y1, X1 end
@@ -707,6 +725,7 @@ end)
 Method("EditableImage", "DrawImageTransformed", function(Self, Position, Scale, Rotation, Image, Options)
 	Options = Options or {}
 	if typeof(Image) ~= "Instance" or not Image:IsA("EditableImage") then error("EditableImage:DrawImageTransformed expects non-nil srcImage", 0) end
+	CheckBlend("DrawImageTransformed", Options.CombineType, Options.AlphaBlendType)
 	local Width, Height = ImageSize(Image)
 	local Source = ImagePixels(Image)
 	local Pivot = Options.PivotPoint or Vector2.new(Width / 2, Height / 2)
@@ -730,31 +749,12 @@ Method("EditableImage", "DrawImageTransformed", function(Self, Position, Scale, 
 	if X1 then
 		-- each destination pixel's centre back into the source image, sampled there (images.rs draw_transformed: the sample a byte, rounded,
 		-- before it is combined: measured)
-		R.DrawImageTransformed(ImagePixels(Self), Stride, KindOf(Combine, "AlphaBlend", Options.AlphaBlendType), X1, Y1, X2, Y2, Source, Width, Height, Nearest, Position.X, Position.Y, C, S, SX, SY, Pivot.X, Pivot.Y)
+		R.DrawImageTransformed(ImagePixels(Self), Stride, KindOf(Combine), X1, Y1, X2, Y2, Source, Width, Height, Nearest, Position.X, Position.Y, C, S, SX, SY, Pivot.X, Pivot.Y)
 		Written(Self)
 	end
 end)
 -- (These lines keep the count of the Luau pixel loops that stood above, now Rust's, so the lines below keep their numbers in
 -- recorded traces and parity lines.)
---
---
---
---
---
---
---
---
---
---
---
---
---
---
---
---
---
---
---
 --
 --
 --
