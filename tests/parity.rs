@@ -270,6 +270,12 @@ fn differences_pair_each_lost_line_with_rees_line_in_the_same_gap() {
 const HARNESS_PRINT: &str = "local __ParityLines, __ParityRealPrint = {}, print\nlocal function print(...)\n\tlocal Parts = table.pack(...)\n\tfor Index = 1, Parts.n do\n\t\tParts[Index] = tostring(Parts[Index])\n\tend\n\ttable.insert(__ParityLines, table.concat(Parts, \" \", 1, Parts.n))\nend";
 const HARNESS_FLUSH: &str = "for _, Line in __ParityLines do\n\t__ParityRealPrint(Line)\nend\n__ParityRealPrint(\"@done\")";
 
+/// Whether a client probe's expected file was recorded in a Studio play test's client (run.mjs `studioPlayClient`)
+fn studio_play_client(name: &str) -> bool {
+    std::fs::read_to_string(parity_dir().join("expected").join(format!("{name}.txt")))
+        .is_ok_and(|text| text.lines().any(|line| line.starts_with("# engine:") && line.contains("a Studio play test's client")))
+}
+
 fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: bool, stand_ins: bool) -> serde_json::Value {
     let harness = scratch.join(format!("{name}.luau"));
     std::fs::write(&harness, format!("return function(Context)\n{HARNESS_PRINT}\n{source}\n{HARNESS_FLUSH}\nend\n")).unwrap();
@@ -323,6 +329,9 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: boo
     } else if directive("rendered") && !directive("topbar") && !directive("topbar=gamepad") && !server {
         // ("rendered": a rendered 1920 x 1080 desktop client at device scale 1 under a 58 px top-bar inset: run.mjs RENDERED_PROFILE)
         args.extend(["--client-profile", r#"{"device":{"topbarInset":58,"viewport":[1920,1080]}}"#, "--scale", "1"].map(str::to_owned));
+    } else if !directive("topbar") && !directive("topbar=gamepad") && !source.lines().any(|line| line.starts_with("-- parity:") && line.contains("device=")) && !server && studio_play_client(name) {
+        // (recorded in a Studio play test's client, whose GUI sits below its top bar's 58 px inset: run.mjs STUDIO_PLAY_PROFILE)
+        args.extend(["--client-profile", r#"{"device":{"topbarInset":58}}"#].map(str::to_owned));
     }
     serde_json::json!({ "id": name, "args": args })
 }

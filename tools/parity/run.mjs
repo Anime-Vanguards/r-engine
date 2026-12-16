@@ -195,6 +195,15 @@ export const TOPBAR_PROFILE = JSON.stringify({ device: { topbarInset: 58, viewpo
 export const RENDERED_PROFILE = JSON.stringify({ device: { topbarInset: 58, viewport: [1920, 1080] } });
 // ("topbar=gamepad": the same on a client whose only input is a gamepad)
 export const TOPBAR_GAMEPAD_PROFILE = JSON.stringify({ device: { kind: "gamepad", topbarInset: 58, viewport: [1280, 720] } });
+// (a probe recorded in a Studio play test's client, its expected file's "# engine:" line says: that client runs Roblox's top bar,
+// a 58 px inset (GuiService:GetGuiInset), so r-engine's client has it too: recordings parity/gui_objects_at_position_plain and
+// parity/gui_detached, 2026-12-16)
+export const STUDIO_PLAY_PROFILE = JSON.stringify({ device: { topbarInset: 58 } });
+
+// Whether a client probe's expected file was recorded in a Studio play test's client
+export function studioPlayClient(name) {
+	return Boolean(readExpected(name)?.header.some(line => line.startsWith("# engine:") && line.includes("a Studio play test's client")));
+}
 
 function defaultREngine() {
 	const exe = path.join(REPO, "target", "release", process.platform === "win32" ? "r-engine.exe" : "r-engine");
@@ -244,6 +253,8 @@ export function rEngineRun(name, scratch, server = false, realAssets = false) {
 	// ("device=desktop rendered": captured on a rendered 1920 x 1080 desktop client at device scale 1, whose GUI sits below a
 	// 58 px top-bar inset)
 	else if (options.rendered && !options.topbar && !server) context.push("--client-profile", RENDERED_PROFILE, "--scale", "1");
+	// (recorded in a Studio play test's client, whose GUI sits below its top bar's 58 px inset: STUDIO_PLAY_PROFILE)
+	else if (!options.topbar && !options.device && !server && studioPlayClient(name)) context.push("--client-profile", STUDIO_PLAY_PROFILE);
 	// (300 s of the run's clock, the capture's cap on one job: a probe may wait on the engine, ten seconds a translator)
 	return { harness, text, seconds: 300, args: ["--roots", emptyRoot(scratch), "--seconds", "300", ...context] };
 }

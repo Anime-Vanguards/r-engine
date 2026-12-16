@@ -8,7 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { aloneTimeoutMs, batchWorkers, diffLines, probeNames, probeOptions, rEngineRun, rEngineRunLoopback, runBatch, longestFirst, runInREngine, workerCap } from "./run.mjs";
+import { aloneTimeoutMs, batchWorkers, diffLines, probeNames, probeOptions, rEngineRun, rEngineRunLoopback, runBatch, longestFirst, runInREngine, STUDIO_PLAY_PROFILE, workerCap } from "./run.mjs";
 
 // The diff as it was: the table over all the lines of both
 function tableDiff(expected, actual) {
@@ -90,6 +90,15 @@ test("a batch starts its runs with a script timeout first and keeps the others i
 	assert.deepEqual(jobs.map(j => j.id), ["a", "b", "c", "d", "e"], "the caller's list is left as it was");
 	const timed = rEngineRun("timeout_points", os.tmpdir(), false, false);
 	assert(timed.args.includes("--script-timeout"), "timeout_points runs with its script timeout");
+});
+
+test("a probe recorded in a Studio play test's client runs under its top bar's 58 px inset, a server's and a rendered one's as before", () => {
+	const profile = args => { const at = args.indexOf("--client-profile"); return at < 0 ? null : args[at + 1]; };
+	// (recording parity/gui_objects_at_position_plain: a ScreenGui's own GetGuiObjectsAtPosition takes the point inset included)
+	assert.equal(profile(rEngineRun("gui_objects_at_position_plain", os.tmpdir()).args), STUDIO_PLAY_PROFILE);
+	assert.equal(JSON.parse(STUDIO_PLAY_PROFILE).device.topbarInset, 58);
+	assert.equal(profile(rEngineRun("gui_objects_at_position_plain", os.tmpdir(), true).args), null, "a server has no top bar");
+	assert.notEqual(profile(rEngineRun("gui_objects_at_position", os.tmpdir()).args), STUDIO_PLAY_PROFILE, "device=desktop rendered keeps its profile");
 });
 
 test("the paired character tools and spawn probes stand on the captured floor", t => {

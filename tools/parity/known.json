@@ -1523,12 +1523,6 @@
 			"why": "a Studio 0.751 play test (Deferred signals, recording parity gui_objects_at_position): StarterGui:GetGuiObjectsAtPosition(110, 110) answers 14 objects in a play test where r-engine answers none; open as GUI-AT-POSITION-STARTERGUI (C8)"
 		}
 	],
-	"gui_objects_at_position_plain": [
-		{
-			"line": "later [PlainKid,PlainFrame] [PlainFrame] [] []",
-			"why": "a Studio 0.751 play test (Deferred signals, recording parity gui_objects_at_position_plain): GetGuiObjectsAtPosition called on the ScreenGui itself answers nothing two frames after it is parented, where r-engine answers its frame and label; open as GUI-AT-POSITION-SCREENGUI (C8)"
-		}
-	],
 	"gui_write_place": [
 		{
 			"line": "Frame BackgroundTransparency in the DataModel dearer than out of it by two quiet writes true",
