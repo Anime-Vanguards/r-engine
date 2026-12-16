@@ -1457,3 +1457,94 @@ fn style_pass_skips_unrelated_moves_and_tracks_sheet_link_crossings() {
     assert_eq!(output2, ["print: styled 0.5", "print: sheet_out 0", "print: sheet_back 0.5", "print: both_out 0"]);
     assert!(engine.state.borrow().styles.pass.calm());
 }
+
+/// StyleRule.Selector's `@` row: "There are also built-in selectors for "@ReducedMotionEnabledFalse", ..., "@PreferredInputTouch",
+/// ..., "@ViewportDisplaySizeSmall", ... that can match an instance without a StyleQuery instance." Each holds while the device's
+/// fact is the one it names (as a StyleQuery of that condition compares it), in any part of a selector and in a nested rule.
+/// Source: docs https://create.roblox.com/docs/reference/engine/classes/StyleRule#Selector
+#[test]
+fn built_in_queries_match_without_a_style_query() {
+    use crate::client_profile::DeviceKind;
+    let source = r##"
+        local Gui = Instance.new("ScreenGui")
+        local A = Instance.new("Frame")
+        A.Name = "A"
+        A.Parent = Gui
+        local Sheet = Instance.new("StyleSheet")
+        Sheet.Parent = Gui
+        local function rule(selector, name, value, parent)
+            local R = Instance.new("StyleRule")
+            R.Selector = selector
+            R:SetProperty(name, value)
+            R.Parent = parent or Sheet
+            return R
+        end
+        rule("#A@PreferredInputTouch", "Rotation", 5)
+        rule("@PreferredInputGamepad #A", "BackgroundTransparency", 0.5)
+        rule("@PreferredInputKeyboardAndMouse #A", "Rotation", 9)
+        local Outer = rule("#A", "Visible", true)
+        rule("@ViewportDisplaySizeSmall", "ZIndex", 7, Outer)
+        rule("@ViewportDisplaySizeLarge", "LayoutOrder", 1, Outer)
+        rule("@ReducedMotionEnabledFalse #A", "BorderSizePixel", 4)
+        rule("@PreferredTextSizeLargest #A", "BorderSizePixel", 8)
+        local Link = Instance.new("StyleLink")
+        Link.StyleSheet = Sheet
+        Link.Parent = Gui
+        Gui.Parent = workspace
+        task.wait()
+        task.wait()
+        print(A:GetStyled("Rotation"), A:GetStyled("BackgroundTransparency"), A:GetStyled("ZIndex"), A:GetStyled("LayoutOrder"), A:GetStyled("BorderSizePixel"))
+        "##;
+    let styled = |kind: DeviceKind| {
+        let mut options = Options { mode: "play".into(), ..Options::default() };
+        options.profile.device.kind = Some(kind);
+        let engine = Engine::new(options).expect("engine");
+        let lua = Lua::new();
+        engine_lua::start(&lua, &engine).expect("start");
+        run_in(&lua, &engine, source, 0.2)
+    };
+    assert_eq!(styled(DeviceKind::Touch), ["print: 5 0 7 0 4"]);
+    assert_eq!(styled(DeviceKind::Desktop), ["print: 9 0 7 0 4"]);
+    assert_eq!(styled(DeviceKind::Gamepad), ["print: 0 0.5 7 0 4"]);
+}
+
+/// StyleBase:InsertStyleRule "Inserts a new StyleRule into the array of rules so that its Priority is greater than all previous
+/// StyleRules. If priority is specified, sets the new rule's Priority to the specified value."
+/// Source: docs https://create.roblox.com/docs/reference/engine/classes/StyleBase#InsertStyleRule
+#[test]
+fn insert_style_rule_without_a_priority_ranks_above_the_list() {
+    let output = run(r##"
+        local Sheet = Instance.new("StyleSheet")
+        local A, B, C, D = Instance.new("StyleRule"), Instance.new("StyleRule"), Instance.new("StyleRule"), Instance.new("StyleRule")
+        Sheet:InsertStyleRule(A)
+        Sheet:InsertStyleRule(B, 5)
+        Sheet:InsertStyleRule(C)
+        Sheet:InsertStyleRule(D, -2)
+        Sheet:InsertStyleRule(A)
+        print(A.Priority, B.Priority, C.Priority, D.Priority, Sheet:GetStyleRules()[4] == A)
+        "##);
+    assert_eq!(output, ["print: 7 5 6 -2 true"]);
+}
+
+/// StyleRule.SelectorError "displays errors from the Selector property such as syntax errors, unsupported class types, etc.", and a
+/// class selector "Matches instances of a GuiObject or UIComponent class".
+/// Source: docs https://create.roblox.com/docs/reference/engine/classes/StyleRule#SelectorError
+#[test]
+fn selector_error_names_an_unsupported_class() {
+    let (lua, engine) = start_play();
+    let output = run_in(&lua, &engine, r##"
+        local Sheet = Instance.new("StyleSheet")
+        local Rules = {}
+        for _, Selector in { "Part", "Frame > Model", "Frame", "UICorner", "GuiObject", "ScreenGui" } do
+            local R = Instance.new("StyleRule")
+            R.Selector = Selector
+            R.Parent = Sheet
+            table.insert(Rules, R)
+        end
+        Sheet.Parent = workspace
+        task.wait()
+        task.wait()
+        print(Rules[1].SelectorError ~= "", Rules[2].SelectorError ~= "", Rules[3].SelectorError, Rules[4].SelectorError, Rules[5].SelectorError, Rules[6].SelectorError)
+        "##, 0.3);
+    assert_eq!(output, ["print: true true    "]);
+}

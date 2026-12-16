@@ -235,9 +235,28 @@ pub(crate) fn signature(engine: &Engine, class: ClassId, name: NameId) -> Option
     let method = reflection.name(name);
     let at = METHOD_ARGUMENTS.binary_search_by(|&(a, b, ..)| (a, b).cmp(&(owner, method))).ok()?;
     let (.., text, returns) = METHOD_ARGUMENTS[at];
-    let signature = Signature::parse(engine, text)?;
+    let mut signature = Signature::parse(engine, text)?;
+    for &(_, _, index) in DOCUMENTED_DEFAULTS.iter().filter(|&&(of, named, _)| of == owner && named == method) {
+        if let Some(parameter) = signature.parameters.get_mut(index - 1) {
+            parameter.optional = true;
+        }
+    }
     Some(Rc::new(Signature { returns, refused: sides::refused(engine, owner, method), ..signature }))
 }
+
+/// Parameters the API dump (data/reflection.json) requires that Roblox's API reference gives a default (class, method, the
+/// parameter's place from 1): a call may leave them out, and the method takes the default. EditableImage's draws: "transparency:
+/// float = 0" and "combineType: ImageCombineType = Overwrite" (DrawCircle, DrawLine, DrawRectangle), "combineType = AlphaBlend"
+/// (DrawImage); docs https://create.roblox.com/docs/reference/engine/classes/EditableImage
+const DOCUMENTED_DEFAULTS: &[(&str, &str, usize)] = &[
+    ("EditableImage", "DrawCircle", 4),
+    ("EditableImage", "DrawCircle", 5),
+    ("EditableImage", "DrawImage", 3),
+    ("EditableImage", "DrawLine", 4),
+    ("EditableImage", "DrawLine", 5),
+    ("EditableImage", "DrawRectangle", 4),
+    ("EditableImage", "DrawRectangle", 5),
+];
 
 impl Signature {
     /// `text`'s parameters (src/lua/method_arguments.rs), in order, after "yields" for a method that yields: none for a method without

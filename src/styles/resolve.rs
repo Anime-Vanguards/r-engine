@@ -2155,6 +2155,10 @@ fn run_pass_ready(engine: &Rc<Engine>, state_only: bool) {
             step(&mut cx, state, &mut pass, will_run);
         }
         if will_run {
+            // (the device's facts before any match: a built-in `@Name` reads them, query.rs BUILTINS)
+            if state.styles.queries.device.is_none() {
+                state.styles.queries.device = Some(super::query::Device::of(&engine.profile(), state, &engine.reflection));
+            }
             run(&mut cx, state, &mut pass);
         }
         // (the events: deferred, held on a server for after its Heartbeat handlers, scheduler.rs)

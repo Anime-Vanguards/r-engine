@@ -15315,46 +15315,120 @@ fn new_properties_of_0_747_ignore_and_clamp_as_studio_does() {
     );
 }
 
-/// EditableImage's Draw methods refuse the combine types and alpha types Studio 0.747 lists and does not play yet.
+/// EditableImage's draws take the defaults Roblox's API reference gives: DrawRectangle, DrawCircle and DrawLine "transparency: float
+/// = 0" ("Default is `0`") and "combineType ... Default is `Enum.ImageCombineType.Overwrite`", DrawImage "Default is
+/// `Enum.ImageCombineType.AlphaBlend`".
+/// Source: docs https://create.roblox.com/docs/reference/engine/classes/EditableImage
 #[test]
-fn editable_image_refuses_the_blends_studio_does_not_play_yet() {
+fn editable_image_draws_take_their_documented_defaults() {
     assert_script(
         r#"
         local AssetService = game:GetService("AssetService")
         local Image = AssetService:CreateEditableImage({ Size = Vector2.new(4, 4) })
-        local Other = AssetService:CreateEditableImage({ Size = Vector2.new(2, 2) })
-        local Red = Color3.new(1, 0, 0)
-        Image:DrawRectangle(Vector2.zero, Vector2.new(4, 4), Color3.new(0, 0, 1), 0, Enum.ImageCombineType.Overwrite)
-        local Before = buffer.tostring(Image:ReadPixelsBuffer(Vector2.zero, Vector2.new(4, 4)))
-        local function fails(message, f, ...)
-            local Ok, Problem = pcall(f, ...)
-            assert(not Ok and Problem == message, tostring(Problem))
+        local function pixel(At)
+            local Bytes = Image:ReadPixelsBuffer(At, Vector2.one)
+            return `{buffer.readu8(Bytes, 0)} {buffer.readu8(Bytes, 1)} {buffer.readu8(Bytes, 2)} {buffer.readu8(Bytes, 3)}`
         end
-        local Add, Lock, Smooth = Enum.ImageCombineType.Add, Enum.ImageAlphaType.LockCanvasAlpha, Enum.AntiAliasing.Enabled
-        for _, Name in { "Darken", "Lighten", "Screen", "Overlay", "SoftLight", "HardLight", "Difference" } do
-            local Combine = Enum.ImageCombineType[Name]
-            local Refused = ": the requested Enum.ImageCombineType is not yet supported"
-            fails("EditableImage:DrawImage" .. Refused, Image.DrawImage, Image, Vector2.zero, Other, Combine)
-            fails("EditableImage:DrawImage" .. Refused, Image.DrawImage, Image, Vector2.zero, Other, Name)
-            fails("EditableImage:DrawImage" .. Refused, Image.DrawImage, Image, Vector2.zero, Other, Combine.Value)
-            fails("EditableImage:DrawImage" .. Refused, Image.DrawImage, Image, Vector2.zero, Other, Combine, Lock)
-            fails("EditableImage:DrawRectangle" .. Refused, Image.DrawRectangle, Image, Vector2.zero, Vector2.one, Red, 0, Combine)
-            fails("EditableImage:DrawCircle" .. Refused, Image.DrawCircle, Image, Vector2.one, 1, Red, 0, Combine)
-            fails("EditableImage:DrawLine" .. Refused, Image.DrawLine, Image, Vector2.zero, Vector2.one, Red, 0, Combine)
-            fails("EditableImage:DrawImageTransformed" .. Refused, Image.DrawImageTransformed, Image, Vector2.one, Vector2.one, 0, Other, { CombineType = Combine })
+        local Under = Color3.fromRGB(10, 20, 30)
+        Image:DrawRectangle(Vector2.zero, Vector2.new(4, 4), Under, 0.5, Enum.ImageCombineType.Overwrite)
+        -- (Overwrite at transparency 0: the colour, opaque, whatever was under it)
+        Image:DrawRectangle(Vector2.zero, Vector2.one, Color3.fromRGB(200, 100, 50))
+        assert(pixel(Vector2.zero) == "200 100 50 255", pixel(Vector2.zero))
+        Image:DrawCircle(Vector2.new(2, 2), 1, Color3.fromRGB(0, 255, 0))
+        assert(pixel(Vector2.new(2, 2)) == "0 255 0 255", pixel(Vector2.new(2, 2)))
+        Image:DrawLine(Vector2.new(0, 3), Vector2.new(3, 3), Color3.fromRGB(0, 0, 255), nil, nil, Enum.AntiAliasing.Disabled)
+        assert(pixel(Vector2.new(1, 3)) == "0 0 255 255", pixel(Vector2.new(1, 3)))
+        -- (DrawImage's AlphaBlend: every channel, alpha too, s * sa + d * (1 - sa))
+        local Other = AssetService:CreateEditableImage({ Size = Vector2.one })
+        Other:DrawRectangle(Vector2.zero, Vector2.one, Color3.fromRGB(255, 255, 255), 0.5, Enum.ImageCombineType.Overwrite)
+        local Copy = AssetService:CreateEditableImage({ Size = Vector2.one })
+        Copy:DrawRectangle(Vector2.zero, Vector2.one, Under, 0.5, Enum.ImageCombineType.Overwrite)
+        Copy:DrawImage(Vector2.zero, Other, Enum.ImageCombineType.AlphaBlend)
+        local Expected = buffer.tostring(Copy:ReadPixelsBuffer(Vector2.zero, Vector2.one))
+        Copy:DrawRectangle(Vector2.zero, Vector2.one, Under, 0.5, Enum.ImageCombineType.Overwrite)
+        Copy:DrawImage(Vector2.zero, Other)
+        assert(buffer.tostring(Copy:ReadPixelsBuffer(Vector2.zero, Vector2.one)) == Expected, "DrawImage's default is AlphaBlend")
+        "#,
+    );
+}
+
+/// ImageCombineType's Darken, Lighten, Screen, Overlay, SoftLight, HardLight and Difference each blend every channel "including
+/// alpha", and "The source alpha controls how strongly the result replaces the destination color" (here a source at transparency
+/// 0.25 over an opaque (200, 50, 100); SoftLight by the W3C's Compositing and Blending formula, which the docs don't give).
+/// Source: docs https://create.roblox.com/docs/reference/engine/enums/ImageCombineType
+#[test]
+fn editable_image_blends_by_every_documented_combine_type() {
+    assert_script(
+        r#"
+        local AssetService = game:GetService("AssetService")
+        local Image = AssetService:CreateEditableImage({ Size = Vector2.one })
+        local Expected = {
+            Darken = "125 50 100 208", Lighten = "200 125 100 255", Screen = "216 141 146 255", Overlay = "191 57 84 255",
+            SoftLight = "193 58 90 255", HardLight = "168 77 84 255", Difference = "125 88 25 110",
+        }
+        for Name, Want in Expected do
+            Image:DrawRectangle(Vector2.zero, Vector2.one, Color3.fromRGB(200, 50, 100), 0, Enum.ImageCombineType.Overwrite)
+            Image:DrawRectangle(Vector2.zero, Vector2.one, Color3.fromRGB(100, 150, 100), 0.25, Enum.ImageCombineType[Name])
+            local Bytes = Image:ReadPixelsBuffer(Vector2.zero, Vector2.one)
+            local Got = `{buffer.readu8(Bytes, 0)} {buffer.readu8(Bytes, 1)} {buffer.readu8(Bytes, 2)} {buffer.readu8(Bytes, 3)}`
+            assert(Got == Want, `{Name}: {Got}`)
         end
-        assert(Enum.ImageCombineType.Darken.Value == 8 and Enum.ImageCombineType.Difference.Value == 14)
-        for _, Alpha in { Lock, Enum.ImageAlphaType.LockCanvasColor } do
-            local Refused = ": Enum.ImageAlphaType other than Default is not yet supported"
-            fails("EditableImage:DrawImage" .. Refused, Image.DrawImage, Image, Vector2.zero, Other, Add, Alpha)
-            fails("EditableImage:DrawRectangle" .. Refused, Image.DrawRectangle, Image, Vector2.zero, Vector2.one, Red, 0, Add, Alpha)
-            fails("EditableImage:DrawCircle" .. Refused, Image.DrawCircle, Image, Vector2.one, 1, Red, 0, Add, Smooth, Alpha)
-            fails("EditableImage:DrawLine" .. Refused, Image.DrawLine, Image, Vector2.zero, Vector2.one, Red, 0, Add, Smooth, Alpha)
-            fails("EditableImage:DrawImageTransformed" .. Refused, Image.DrawImageTransformed, Image, Vector2.one, Vector2.one, 0, Other, { CombineType = Add, AlphaBlendType = Alpha })
+        "#,
+    );
+}
+
+/// NormalMapBlend "Blends pixels from the source with the destination using alpha blending, then renormalizes the resulting RGB
+/// values as a tangent-space normal vector" (ImageCombineType); ImageAlphaType LockCanvasAlpha "The alpha values of the image will
+/// not be modified", LockCanvasColor "The color values of the image will not be modified", for every draw.
+/// Source: docs https://create.roblox.com/docs/reference/engine/enums/ImageCombineType
+#[test]
+fn editable_image_renormalizes_normal_maps_and_locks_the_canvas() {
+    assert_script(
+        r#"
+        local AssetService = game:GetService("AssetService")
+        local Image = AssetService:CreateEditableImage({ Size = Vector2.new(2, 2) })
+        local function pixel(At)
+            local Bytes = Image:ReadPixelsBuffer(At or Vector2.zero, Vector2.one)
+            return { buffer.readu8(Bytes, 0), buffer.readu8(Bytes, 1), buffer.readu8(Bytes, 2), buffer.readu8(Bytes, 3) }
         end
-        assert(buffer.tostring(Image:ReadPixelsBuffer(Vector2.zero, Vector2.new(4, 4))) == Before, "a refused draw leaves the image")
-        Image:DrawRectangle(Vector2.zero, Vector2.one, Red, 0, Enum.ImageCombineType.Overwrite, Enum.ImageAlphaType.Default)
-        assert(buffer.readu8(Image:ReadPixelsBuffer(Vector2.zero, Vector2.one), 0) == 255)
+        -- a flat normal (0, 0, 1) half covered by one leaning along x: the blend's vector is shorter than one, the result unit length
+        Image:DrawRectangle(Vector2.zero, Vector2.one, Color3.fromRGB(128, 128, 255), 0, Enum.ImageCombineType.Overwrite)
+        Image:DrawRectangle(Vector2.zero, Vector2.one, Color3.fromRGB(255, 128, 128), 0.5, Enum.ImageCombineType.NormalMapBlend)
+        local P = pixel()
+        local X, Y, Z = P[1] / 255 * 2 - 1, P[2] / 255 * 2 - 1, P[3] / 255 * 2 - 1
+        assert(math.abs(math.sqrt(X * X + Y * Y + Z * Z) - 1) < 0.01, `{P[1]} {P[2]} {P[3]}`)
+        assert(P[1] > 191 and P[3] > 191 and P[4] == 255, `{P[1]} {P[2]} {P[3]} {P[4]}`)
+        local Other = AssetService:CreateEditableImage({ Size = Vector2.one })
+        Other:DrawRectangle(Vector2.zero, Vector2.one, Color3.fromRGB(0, 255, 0), 0, Enum.ImageCombineType.Overwrite)
+        local function canvas()
+            Image:DrawRectangle(Vector2.zero, Vector2.new(2, 2), Color3.fromRGB(10, 20, 30), 0.5, Enum.ImageCombineType.Overwrite)
+        end
+        local function check(Want, What)
+            local Got = pixel()
+            assert(Got[1] == Want[1] and Got[2] == Want[2] and Got[3] == Want[3] and Got[4] == Want[4], `{What}: {Got[1]} {Got[2]} {Got[3]} {Got[4]}`)
+        end
+        canvas()
+        local Half = pixel()[4]
+        for _, Case in {
+            { Enum.ImageAlphaType.LockCanvasAlpha, { 200, 0, 0, Half }, { 0, 255, 0, Half } },
+            { Enum.ImageAlphaType.LockCanvasColor, { 10, 20, 30, 255 }, { 10, 20, 30, 255 } },
+        } do
+            canvas()
+            Image:DrawRectangle(Vector2.zero, Vector2.one, Color3.fromRGB(200, 0, 0), 0, Enum.ImageCombineType.Overwrite, Case[1])
+            check(Case[2], `DrawRectangle {Case[1].Name}`)
+            canvas()
+            Image:DrawCircle(Vector2.zero, 1, Color3.fromRGB(200, 0, 0), 0, Enum.ImageCombineType.Overwrite, Enum.AntiAliasing.Disabled, Case[1])
+            check(Case[2], `DrawCircle {Case[1].Name}`)
+            canvas()
+            Image:DrawLine(Vector2.zero, Vector2.new(1, 0), Color3.fromRGB(200, 0, 0), 0, Enum.ImageCombineType.Overwrite, Enum.AntiAliasing.Disabled, Case[1])
+            check(Case[2], `DrawLine {Case[1].Name}`)
+            canvas()
+            Image:DrawImage(Vector2.zero, Other, Enum.ImageCombineType.Overwrite, Case[1])
+            check(Case[3], `DrawImage {Case[1].Name}`)
+            canvas()
+            Image:DrawImageTransformed(Vector2.new(0.5, 0.5), Vector2.one, 0, Other, { CombineType = Enum.ImageCombineType.Overwrite, AlphaBlendType = Case[1] })
+            check(Case[3], `DrawImageTransformed {Case[1].Name}`)
+        end
         "#,
     );
 }

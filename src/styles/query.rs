@@ -38,7 +38,27 @@ pub(crate) struct Device {
     pub text_size: Option<EnumItemId>,
     pub reduced_motion: bool,
     pub display: Option<EnumItemId>,
+    /// The built-in `@Name` selectors that hold for it, as bits by [`BUILTINS`]' index
+    pub builtins: u16,
 }
+
+/// The built-in query selectors, which "can match an instance without a StyleQuery instance" (StyleRule.Selector,
+/// https://create.roblox.com/docs/reference/engine/classes/StyleRule#Selector): each holds while its condition, as a StyleQuery
+/// of that condition compares it, holds for the device
+pub(crate) const BUILTINS: [(&str, &str, &str); 12] = [
+    ("ReducedMotionEnabledFalse", "", "false"),
+    ("ReducedMotionEnabledTrue", "", "true"),
+    ("PreferredInputGamepad", "PreferredInput", "Gamepad"),
+    ("PreferredInputKeyboardAndMouse", "PreferredInput", "KeyboardAndMouse"),
+    ("PreferredInputTouch", "PreferredInput", "Touch"),
+    ("PreferredTextSizeMedium", "PreferredTextSize", "Medium"),
+    ("PreferredTextSizeLarge", "PreferredTextSize", "Large"),
+    ("PreferredTextSizeLarger", "PreferredTextSize", "Larger"),
+    ("PreferredTextSizeLargest", "PreferredTextSize", "Largest"),
+    ("ViewportDisplaySizeSmall", "DisplaySize", "Small"),
+    ("ViewportDisplaySizeMedium", "DisplaySize", "Medium"),
+    ("ViewportDisplaySizeLarge", "DisplaySize", "Large"),
+];
 
 impl Device {
     /// The run's (its client profile's, as services/mod.rs's getters answer)
@@ -54,12 +74,25 @@ impl Device {
         let reduced = default("GuiService", "ReducedMotionEnabled").and_then(|value| value.as_bool());
         let display = default("GuiService", "ViewportDisplaySize").and_then(|value| value.as_enum());
         let item = |enum_name: &str, set: Option<&str>| set.and_then(|item| reflection.enum_item(enum_name, item));
-        Device {
+        let mut device = Device {
             input: item("PreferredInput", profile.device.preferred_input()).or(input),
             text_size: item("PreferredTextSize", profile.settings.preferred_text_size.as_deref()).or(text_size),
             reduced_motion: profile.settings.reduced_motion.or(reduced).unwrap_or(false),
             display,
+            builtins: 0,
+        };
+        for (at, &(_, enum_name, item_name)) in BUILTINS.iter().enumerate() {
+            let holds = match enum_name {
+                "" => (item_name == "true") == device.reduced_motion,
+                "PreferredInput" => device.input.is_some() && reflection.enum_item(enum_name, item_name) == device.input,
+                "PreferredTextSize" => device.text_size.is_some() && reflection.enum_item(enum_name, item_name) == device.text_size,
+                _ => device.display.is_some() && reflection.enum_item(enum_name, item_name) == device.display,
+            };
+            if holds {
+                device.builtins |= 1 << at;
+            }
         }
+        device
     }
 }
 
@@ -98,10 +131,17 @@ impl Queries {
         !self.full && self.dirty.is_empty()
     }
 
-    /// Whether `id` has an active query named `name` (as the last pass left them)
+    /// Whether `id` has an active query named `name` (as the last pass left them), or `name` is a built-in query that holds for
+    /// the device ([`BUILTINS`])
     #[inline]
     pub fn matches(&self, id: InstanceId, name: &Str) -> bool {
-        !self.active.is_empty() && self.active.get(&id).is_some_and(|names| names.contains(name))
+        (!self.active.is_empty() && self.active.get(&id).is_some_and(|names| names.contains(name))) || self.builtin(name)
+    }
+
+    /// Whether `name` is a built-in query that holds for the device
+    fn builtin(&self, name: &Str) -> bool {
+        let Some(device) = &self.device else { return false };
+        device.builtins != 0 && BUILTINS.iter().position(|(held, _, _)| held.as_bytes() == name.as_bytes()).is_some_and(|at| device.builtins & (1 << at) != 0)
     }
 
     #[inline]
