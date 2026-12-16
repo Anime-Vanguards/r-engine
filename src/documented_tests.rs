@@ -5,18 +5,12 @@ use mlua::prelude::*;
 
 use super::{
     Engine, Options, RunContext,
-    client_profile::ClientProfile,
     lua::{self as engine_lua, globals::CallOutcome},
     scheduler,
 };
 
 fn client() -> Options {
     Options { mode: "play".into(), ..Options::default() }
-}
-
-/// A client whose profile has this device
-fn on_device(device: serde_json::Value) -> Options {
-    Options { profile: ClientProfile::from_json(&serde_json::json!({ "device": device })).unwrap(), ..client() }
 }
 
 fn server() -> Options {
@@ -85,68 +79,6 @@ fn get_message_is_blank() {
     // "This function will always return a blank string."
     assert_eq!(run(client(), r#"assert(game:GetMessage() == "")"#, 0.0), NOTHING);
     assert_eq!(run(server(), r#"assert(game:GetMessage() == "")"#, 0.0), NOTHING);
-}
-
-#[test]
-fn haptic_motors_keep_what_is_set() {
-    let missing = run(
-        client(),
-        r##"
-        local Haptics = game:GetService("HapticService")
-        local Pad, Large, Small = Enum.UserInputType.Gamepad1, Enum.VibrationMotor.Large, Enum.VibrationMotor.Small
-        -- "or nil if SetMotor() has not been called prior"
-        assert(Haptics:GetMotor(Pad, Large) == nil)
-        -- "The current vibration value set to the specified UserInputType and VibrationMotor"
-        Haptics:SetMotor(Pad, Large, 0.5)
-        assert(Haptics:GetMotor(Pad, Large) == 0.5 and Haptics:GetMotor(Pad, Small) == nil)
-        assert(Haptics:GetMotor(Enum.UserInputType.Gamepad2, Large) == nil)
-        -- "Only uses the first value in the tuple"
-        Haptics:SetMotor(Pad, Large, 0.25, 1)
-        assert(Haptics:GetMotor(Pad, Large) == 0.25)
-        -- "Returns true if the specified UserInputType supports haptic feedback": a desktop without a gamepad, a touch screen or a headset
-        assert(Haptics:IsVibrationSupported(Pad) == false and Haptics:IsMotorSupported(Pad, Large) == false)
-        "##,
-        0.0,
-    );
-    assert_eq!(missing, NOTHING);
-}
-
-#[test]
-fn haptics_the_reference_leaves_open_report_themselves() {
-    let asks = r##"
-        local Haptics = game:GetService("HapticService")
-        local Pad, Large = Enum.UserInputType.Gamepad1, Enum.VibrationMotor.Large
-        assert(Haptics:IsVibrationSupported(Pad) == false and Haptics:IsMotorSupported(Pad, Large) == false)
-        Haptics:SetMotor(Pad, Large, "x")
-        assert(Haptics:GetMotor(Pad, Large) == nil)
-    "##;
-    assert_eq!(
-        run(on_device(serde_json::json!({ "kind": "gamepad" })), asks, 0.0),
-        [
-            "HapticService.IsVibrationSupported (a device that may vibrate) is not emulated",
-            "HapticService.IsMotorSupported (a device that may vibrate) is not emulated",
-            "HapticService.SetMotor (a value that is no number) is not emulated",
-        ]
-    );
-    // "As this service is client-side only"
-    assert_eq!(
-        run(server(), asks, 0.0),
-        ["IsVibrationSupported", "IsMotorSupported", "SetMotor", "GetMotor"].map(|member| format!("HapticService.{member} is not emulated"))
-    );
-}
-
-#[test]
-fn no_vr_device_is_there_without_vr() {
-    // "This method returns true if the specified UserCFrame virtual reality device (VR) is available to be listened to."
-    let asks = r##"
-        for _, Device in Enum.UserCFrame:GetEnumItems() do
-            assert(game:GetService("VRService"):GetUserCFrameEnabled(Device) == false)
-        end
-    "##;
-    assert_eq!(run(client(), asks, 0.0), NOTHING);
-    for open in [on_device(serde_json::json!({ "inputs": { "vr": true } })), server()] {
-        assert_eq!(run(open, asks, 0.0), ["VRService.GetUserCFrameEnabled is not emulated"]);
-    }
 }
 
 #[test]

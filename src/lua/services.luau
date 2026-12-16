@@ -3519,15 +3519,6 @@ Method("DataModel", "GetMessage", function()
 	return ""
 end)
 
--- VRService: "This method returns true if the specified UserCFrame virtual reality device (VR) is available to be listened to", and
--- "will only work when used in a LocalScript". A client without VR has none; which ones a headset's player has is not in the client profile.
-Method("VRService", "GetUserCFrameEnabled", function(Self)
-	if R.Side ~= "client" or Self.VREnabled then
-		Missing("VRService", "GetUserCFrameEnabled")
-	end
-	return false
-end)
-
 -- ProximityPrompt:InputHoldBegin and InputHoldEnd, a custom prompt's button pressed and let go by the client's player (the ProximityPrompt
 -- and ProximityPromptService pages, and the guide create.roblox.com/docs/ui/proximity-prompts):
 -- - "If this property [HoldDuration] has a value of 0, the proximity prompt's action triggers immediately", else "after a specified amount

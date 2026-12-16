@@ -17,7 +17,6 @@ pub(crate) mod accessories;
 pub mod audio;
 pub mod clock;
 pub mod encoding;
-mod haptics;
 mod lighting_changed;
 pub mod input_actions;
 pub mod json;
@@ -1078,7 +1077,6 @@ pub fn install(engine: &Rc<Engine>) {
     script_editor::install(engine, &mut behaviors);
     // ContextActionService's bindings
     context_actions::install(engine, &mut behaviors);
-    haptics::install(engine, &mut behaviors);
     lighting_changed::install(engine);
 
     install_collection_service(&mut behaviors, &reflection);
