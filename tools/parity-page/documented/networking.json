@@ -1,0 +1,1160 @@
+{
+	"source": "docs https://github.com/Roblox/creator-docs/tree/998990ac2260ba40f9225b432e02d05d9015d739/content/en-us/reference/engine",
+	"entries": [
+		{
+			"name": "RemoteEvent:FireAllClients",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RemoteEvent#FireAllClients"
+		},
+		{
+			"name": "RemoteEvent:FireClient",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RemoteEvent#FireClient"
+		},
+		{
+			"name": "RemoteEvent:FireServer",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RemoteEvent#FireServer"
+		},
+		{
+			"name": "RemoteEvent.OnClientEvent",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RemoteEvent#OnClientEvent"
+		},
+		{
+			"name": "RemoteEvent.OnServerEvent",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RemoteEvent#OnServerEvent"
+		},
+		{
+			"name": "UnreliableRemoteEvent:FireAllClients",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/UnreliableRemoteEvent#FireAllClients"
+		},
+		{
+			"name": "UnreliableRemoteEvent:FireClient",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/UnreliableRemoteEvent#FireClient"
+		},
+		{
+			"name": "UnreliableRemoteEvent:FireServer",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/UnreliableRemoteEvent#FireServer"
+		},
+		{
+			"name": "UnreliableRemoteEvent.OnClientEvent",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/UnreliableRemoteEvent#OnClientEvent"
+		},
+		{
+			"name": "UnreliableRemoteEvent.OnServerEvent",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/UnreliableRemoteEvent#OnServerEvent"
+		},
+		{
+			"name": "RemoteFunction:InvokeClient",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RemoteFunction#InvokeClient"
+		},
+		{
+			"name": "RemoteFunction:InvokeServer",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RemoteFunction#InvokeServer"
+		},
+		{
+			"name": "RemoteFunction.OnClientInvoke",
+			"kind": "callback",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RemoteFunction#OnClientInvoke"
+		},
+		{
+			"name": "RemoteFunction.OnServerInvoke",
+			"kind": "callback",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RemoteFunction#OnServerInvoke"
+		},
+		{
+			"name": "Players.BanningEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#BanningEnabled"
+		},
+		{
+			"name": "Players.BubbleChat",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#BubbleChat"
+		},
+		{
+			"name": "Players.CharacterAutoLoads",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#CharacterAutoLoads"
+		},
+		{
+			"name": "Players.ClassicChat",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#ClassicChat"
+		},
+		{
+			"name": "Players.LocalPlayer",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#LocalPlayer"
+		},
+		{
+			"name": "Players.MaxPlayers",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#MaxPlayers"
+		},
+		{
+			"name": "Players.PreferredPlayers",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#PreferredPlayers"
+		},
+		{
+			"name": "Players.RespawnTime",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#RespawnTime"
+		},
+		{
+			"name": "Players.UseStrafingAnimations",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#UseStrafingAnimations"
+		},
+		{
+			"name": "Players:BanAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#BanAsync"
+		},
+		{
+			"name": "Players:CreateHumanoidModelFromDescriptionAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#CreateHumanoidModelFromDescriptionAsync"
+		},
+		{
+			"name": "Players:CreateHumanoidModelFromUserIdAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#CreateHumanoidModelFromUserIdAsync"
+		},
+		{
+			"name": "Players:GetBanHistoryAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#GetBanHistoryAsync"
+		},
+		{
+			"name": "Players:GetCharacterAppearanceInfoAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#GetCharacterAppearanceInfoAsync"
+		},
+		{
+			"name": "Players:GetFriendsAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#GetFriendsAsync"
+		},
+		{
+			"name": "Players:GetHumanoidDescriptionFromOutfitIdAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#GetHumanoidDescriptionFromOutfitIdAsync"
+		},
+		{
+			"name": "Players:GetHumanoidDescriptionFromUserIdAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#GetHumanoidDescriptionFromUserIdAsync"
+		},
+		{
+			"name": "Players:GetNameFromUserIdAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#GetNameFromUserIdAsync"
+		},
+		{
+			"name": "Players:GetPlayerByUserId",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#GetPlayerByUserId"
+		},
+		{
+			"name": "Players:GetPlayerFromCharacter",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#GetPlayerFromCharacter"
+		},
+		{
+			"name": "Players:GetPlayers",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#GetPlayers"
+		},
+		{
+			"name": "Players:GetProfileConfigurationFromUserIdAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#GetProfileConfigurationFromUserIdAsync"
+		},
+		{
+			"name": "Players:GetUserIdFromNameAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#GetUserIdFromNameAsync"
+		},
+		{
+			"name": "Players:GetUserThumbnailAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#GetUserThumbnailAsync"
+		},
+		{
+			"name": "Players:UnbanAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#UnbanAsync"
+		},
+		{
+			"name": "Players.PlayerAdded",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#PlayerAdded"
+		},
+		{
+			"name": "Players.PlayerMembershipChanged",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#PlayerMembershipChanged"
+		},
+		{
+			"name": "Players.PlayerRemoving",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#PlayerRemoving"
+		},
+		{
+			"name": "Players.UserSubscriptionStatusChanged",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Players#UserSubscriptionStatusChanged"
+		},
+		{
+			"name": "Player:Kick",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Player#Kick"
+		},
+		{
+			"name": "Player.UserId",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Player#UserId"
+		},
+		{
+			"name": "Player:GetNetworkPing",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Player#GetNetworkPing"
+		},
+		{
+			"name": "Player:RequestStreamAroundAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Player#RequestStreamAroundAsync"
+		},
+		{
+			"name": "Player.ReplicationFocus",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Player#ReplicationFocus"
+		},
+		{
+			"name": "Player:LoadCharacterAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Player#LoadCharacterAsync"
+		},
+		{
+			"name": "Player.Character",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Player#Character"
+		},
+		{
+			"name": "Player.CharacterAdded",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Player#CharacterAdded"
+		},
+		{
+			"name": "Player.CharacterRemoving",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Player#CharacterRemoving"
+		},
+		{
+			"name": "Player.CharacterAppearanceLoaded",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Player#CharacterAppearanceLoaded"
+		},
+		{
+			"name": "Player:HasAppearanceLoaded",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Player#HasAppearanceLoaded"
+		},
+		{
+			"name": "Player:GetJoinData",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Player#GetJoinData"
+		},
+		{
+			"name": "Player.FollowUserId",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Player#FollowUserId"
+		},
+		{
+			"name": "Player.AccountAge",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Player#AccountAge"
+		},
+		{
+			"name": "Player.DisplayName",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Player#DisplayName"
+		},
+		{
+			"name": "Player.Team",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Player#Team"
+		},
+		{
+			"name": "Player.Neutral",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Player#Neutral"
+		},
+		{
+			"name": "Player.TeamColor",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Player#TeamColor"
+		},
+		{
+			"name": "Player.RespawnLocation",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Player#RespawnLocation"
+		},
+		{
+			"name": "Player.AutoJumpEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Player#AutoJumpEnabled"
+		},
+		{
+			"name": "Player.Idled",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Player#Idled"
+		},
+		{
+			"name": "Player.OnTeleport",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Player#OnTeleport"
+		},
+		{
+			"name": "NetworkClient.ConnectionAccepted",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/NetworkClient#ConnectionAccepted"
+		},
+		{
+			"name": "NetworkClient.ConnectionFailed",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/NetworkClient#ConnectionFailed"
+		},
+		{
+			"name": "NetworkServer:EncryptStringForPlayerId",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/NetworkServer#EncryptStringForPlayerId"
+		},
+		{
+			"name": "NetworkReplicator:GetPlayer",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/NetworkReplicator#GetPlayer"
+		},
+		{
+			"name": "ReplicatedFirst:RemoveDefaultLoadingScreen",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ReplicatedFirst#RemoveDefaultLoadingScreen"
+		},
+		{
+			"name": "Workspace.StreamingEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Workspace#StreamingEnabled"
+		},
+		{
+			"name": "Workspace.StreamingMinRadius",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Workspace#StreamingMinRadius"
+		},
+		{
+			"name": "Workspace.StreamingTargetRadius",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Workspace#StreamingTargetRadius"
+		},
+		{
+			"name": "Workspace.StreamingIntegrityMode",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Workspace#StreamingIntegrityMode"
+		},
+		{
+			"name": "Workspace.StreamOutBehavior",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Workspace#StreamOutBehavior"
+		},
+		{
+			"name": "Workspace.PersistentLoaded",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Workspace#PersistentLoaded"
+		},
+		{
+			"name": "Workspace.DistributedGameTime",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Workspace#DistributedGameTime"
+		},
+		{
+			"name": "Model.ModelStreamingMode",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Model#ModelStreamingMode"
+		},
+		{
+			"name": "Model:AddPersistentPlayer",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Model#AddPersistentPlayer"
+		},
+		{
+			"name": "Model:RemovePersistentPlayer",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Model#RemovePersistentPlayer"
+		},
+		{
+			"name": "Model:GetPersistentPlayers",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Model#GetPersistentPlayers"
+		},
+		{
+			"name": "BasePart:SetNetworkOwner",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#SetNetworkOwner"
+		},
+		{
+			"name": "BasePart:GetNetworkOwner",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#GetNetworkOwner"
+		},
+		{
+			"name": "BasePart:SetNetworkOwnershipAuto",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#SetNetworkOwnershipAuto"
+		},
+		{
+			"name": "BasePart:GetNetworkOwnershipAuto",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#GetNetworkOwnershipAuto"
+		},
+		{
+			"name": "BasePart:CanSetNetworkOwnership",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#CanSetNetworkOwnership"
+		},
+		{
+			"name": "DataStoreService:GetDataStore",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreService#GetDataStore"
+		},
+		{
+			"name": "DataStoreService:GetGlobalDataStore",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreService#GetGlobalDataStore"
+		},
+		{
+			"name": "DataStoreService:GetOrderedDataStore",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreService#GetOrderedDataStore"
+		},
+		{
+			"name": "DataStoreService:GetRequestBudgetForRequestType",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreService#GetRequestBudgetForRequestType"
+		},
+		{
+			"name": "DataStoreService:ListDataStoresAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreService#ListDataStoresAsync"
+		},
+		{
+			"name": "DataStoreService:SetRateLimitForRequestType",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreService#SetRateLimitForRequestType"
+		},
+		{
+			"name": "GlobalDataStore:BatchGetAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/GlobalDataStore#BatchGetAsync"
+		},
+		{
+			"name": "GlobalDataStore:GetAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/GlobalDataStore#GetAsync"
+		},
+		{
+			"name": "GlobalDataStore:IncrementAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/GlobalDataStore#IncrementAsync"
+		},
+		{
+			"name": "GlobalDataStore:RemoveAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/GlobalDataStore#RemoveAsync"
+		},
+		{
+			"name": "GlobalDataStore:SetAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/GlobalDataStore#SetAsync"
+		},
+		{
+			"name": "GlobalDataStore:UpdateAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/GlobalDataStore#UpdateAsync"
+		},
+		{
+			"name": "DataStore:GetVersionAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStore#GetVersionAsync"
+		},
+		{
+			"name": "DataStore:GetVersionAtTimeAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStore#GetVersionAtTimeAsync"
+		},
+		{
+			"name": "DataStore:ListKeysAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStore#ListKeysAsync"
+		},
+		{
+			"name": "DataStore:ListVersionsAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStore#ListVersionsAsync"
+		},
+		{
+			"name": "OrderedDataStore:GetSortedAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/OrderedDataStore#GetSortedAsync"
+		},
+		{
+			"name": "DataStoreKeyPages.Cursor",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreKeyPages#Cursor"
+		},
+		{
+			"name": "DataStoreKey.KeyName",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreKey#KeyName"
+		},
+		{
+			"name": "DataStoreKeyInfo.CreatedTime",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreKeyInfo#CreatedTime"
+		},
+		{
+			"name": "DataStoreKeyInfo.UpdatedTime",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreKeyInfo#UpdatedTime"
+		},
+		{
+			"name": "DataStoreKeyInfo.Version",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreKeyInfo#Version"
+		},
+		{
+			"name": "DataStoreKeyInfo:GetMetadata",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreKeyInfo#GetMetadata"
+		},
+		{
+			"name": "DataStoreKeyInfo:GetUserIds",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreKeyInfo#GetUserIds"
+		},
+		{
+			"name": "DataStoreInfo.CreatedTime",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreInfo#CreatedTime"
+		},
+		{
+			"name": "DataStoreInfo.DataStoreName",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreInfo#DataStoreName"
+		},
+		{
+			"name": "DataStoreInfo.UpdatedTime",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreInfo#UpdatedTime"
+		},
+		{
+			"name": "DataStoreListingPages.Cursor",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreListingPages#Cursor"
+		},
+		{
+			"name": "DataStoreObjectVersionInfo.CreatedTime",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreObjectVersionInfo#CreatedTime"
+		},
+		{
+			"name": "DataStoreObjectVersionInfo.IsDeleted",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreObjectVersionInfo#IsDeleted"
+		},
+		{
+			"name": "DataStoreObjectVersionInfo.Version",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreObjectVersionInfo#Version"
+		},
+		{
+			"name": "DataStoreIncrementOptions:GetMetadata",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreIncrementOptions#GetMetadata"
+		},
+		{
+			"name": "DataStoreIncrementOptions:SetMetadata",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreIncrementOptions#SetMetadata"
+		},
+		{
+			"name": "DataStoreSetOptions:GetMetadata",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreSetOptions#GetMetadata"
+		},
+		{
+			"name": "DataStoreSetOptions:SetMetadata",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreSetOptions#SetMetadata"
+		},
+		{
+			"name": "DataStoreGetOptions.UseCache",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreGetOptions#UseCache"
+		},
+		{
+			"name": "DataStoreOptions.AllScopes",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreOptions#AllScopes"
+		},
+		{
+			"name": "DataStoreOptions:SetExperimentalFeatures",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/DataStoreOptions#SetExperimentalFeatures"
+		},
+		{
+			"name": "MemoryStoreService:GetHashMap",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/MemoryStoreService#GetHashMap"
+		},
+		{
+			"name": "MemoryStoreService:GetQueue",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/MemoryStoreService#GetQueue"
+		},
+		{
+			"name": "MemoryStoreService:GetSortedMap",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/MemoryStoreService#GetSortedMap"
+		},
+		{
+			"name": "MemoryStoreQueue:AddAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/MemoryStoreQueue#AddAsync"
+		},
+		{
+			"name": "MemoryStoreQueue:GetSizeAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/MemoryStoreQueue#GetSizeAsync"
+		},
+		{
+			"name": "MemoryStoreQueue:ReadAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/MemoryStoreQueue#ReadAsync"
+		},
+		{
+			"name": "MemoryStoreQueue:RemoveAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/MemoryStoreQueue#RemoveAsync"
+		},
+		{
+			"name": "MemoryStoreSortedMap:GetAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/MemoryStoreSortedMap#GetAsync"
+		},
+		{
+			"name": "MemoryStoreSortedMap:GetRangeAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/MemoryStoreSortedMap#GetRangeAsync"
+		},
+		{
+			"name": "MemoryStoreSortedMap:GetSizeAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/MemoryStoreSortedMap#GetSizeAsync"
+		},
+		{
+			"name": "MemoryStoreSortedMap:RemoveAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/MemoryStoreSortedMap#RemoveAsync"
+		},
+		{
+			"name": "MemoryStoreSortedMap:SetAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/MemoryStoreSortedMap#SetAsync"
+		},
+		{
+			"name": "MemoryStoreSortedMap:UpdateAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/MemoryStoreSortedMap#UpdateAsync"
+		},
+		{
+			"name": "MemoryStoreHashMap:GetAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/MemoryStoreHashMap#GetAsync"
+		},
+		{
+			"name": "MemoryStoreHashMap:ListItemsAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/MemoryStoreHashMap#ListItemsAsync"
+		},
+		{
+			"name": "MemoryStoreHashMap:RemoveAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/MemoryStoreHashMap#RemoveAsync"
+		},
+		{
+			"name": "MemoryStoreHashMap:SetAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/MemoryStoreHashMap#SetAsync"
+		},
+		{
+			"name": "MemoryStoreHashMap:UpdateAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/MemoryStoreHashMap#UpdateAsync"
+		},
+		{
+			"name": "MessagingService:PublishAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/MessagingService#PublishAsync"
+		},
+		{
+			"name": "MessagingService:SubscribeAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/MessagingService#SubscribeAsync"
+		},
+		{
+			"name": "HttpService:JSONEncode",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HttpService#JSONEncode"
+		},
+		{
+			"name": "HttpService:JSONDecode",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HttpService#JSONDecode"
+		},
+		{
+			"name": "HttpService:GenerateGUID",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HttpService#GenerateGUID"
+		},
+		{
+			"name": "HttpService:UrlEncode",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HttpService#UrlEncode"
+		},
+		{
+			"name": "EncodingService:Base64Decode",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/EncodingService#Base64Decode"
+		},
+		{
+			"name": "EncodingService:Base64Encode",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/EncodingService#Base64Encode"
+		},
+		{
+			"name": "EncodingService:CompressBuffer",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/EncodingService#CompressBuffer"
+		},
+		{
+			"name": "EncodingService:ComputeBufferHash",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/EncodingService#ComputeBufferHash"
+		},
+		{
+			"name": "EncodingService:ComputeStringHash",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/EncodingService#ComputeStringHash"
+		},
+		{
+			"name": "EncodingService:DecompressBuffer",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/EncodingService#DecompressBuffer"
+		},
+		{
+			"name": "EncodingService:GetDecompressedBufferSize",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/EncodingService#GetDecompressedBufferSize"
+		},
+		{
+			"name": "Enum.StreamingIntegrityMode.Default",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/StreamingIntegrityMode"
+		},
+		{
+			"name": "Enum.StreamingIntegrityMode.Disabled",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/StreamingIntegrityMode"
+		},
+		{
+			"name": "Enum.StreamingIntegrityMode.MinimumRadiusPause",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/StreamingIntegrityMode"
+		},
+		{
+			"name": "Enum.StreamingIntegrityMode.PauseOutsideLoadedArea",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/StreamingIntegrityMode"
+		},
+		{
+			"name": "Enum.StreamOutBehavior.Default",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/StreamOutBehavior"
+		},
+		{
+			"name": "Enum.StreamOutBehavior.LowMemory",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/StreamOutBehavior"
+		},
+		{
+			"name": "Enum.StreamOutBehavior.Opportunistic",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/StreamOutBehavior"
+		},
+		{
+			"name": "Enum.ModelStreamingMode.Default",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/ModelStreamingMode"
+		},
+		{
+			"name": "Enum.ModelStreamingMode.Atomic",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/ModelStreamingMode"
+		},
+		{
+			"name": "Enum.ModelStreamingMode.Persistent",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/ModelStreamingMode"
+		},
+		{
+			"name": "Enum.ModelStreamingMode.PersistentPerPlayer",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/ModelStreamingMode"
+		},
+		{
+			"name": "Enum.ModelStreamingMode.Nonatomic",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/ModelStreamingMode"
+		},
+		{
+			"name": "Enum.ModelStreamingBehavior.Default",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/ModelStreamingBehavior"
+		},
+		{
+			"name": "Enum.ModelStreamingBehavior.Legacy",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/ModelStreamingBehavior"
+		},
+		{
+			"name": "Enum.ModelStreamingBehavior.Improved",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/ModelStreamingBehavior"
+		},
+		{
+			"name": "Enum.DataStoreRequestType.GetAsync",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/DataStoreRequestType"
+		},
+		{
+			"name": "Enum.DataStoreRequestType.SetIncrementAsync",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/DataStoreRequestType"
+		},
+		{
+			"name": "Enum.DataStoreRequestType.UpdateAsync",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/DataStoreRequestType"
+		},
+		{
+			"name": "Enum.DataStoreRequestType.GetSortedAsync",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/DataStoreRequestType"
+		},
+		{
+			"name": "Enum.DataStoreRequestType.SetIncrementSortedAsync",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/DataStoreRequestType"
+		},
+		{
+			"name": "Enum.DataStoreRequestType.OnUpdate",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/DataStoreRequestType"
+		},
+		{
+			"name": "Enum.DataStoreRequestType.ListAsync",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/DataStoreRequestType"
+		},
+		{
+			"name": "Enum.DataStoreRequestType.GetVersionAsync",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/DataStoreRequestType"
+		},
+		{
+			"name": "Enum.DataStoreRequestType.RemoveVersionAsync",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/DataStoreRequestType"
+		},
+		{
+			"name": "Enum.DataStoreRequestType.StandardRead",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/DataStoreRequestType"
+		},
+		{
+			"name": "Enum.DataStoreRequestType.StandardWrite",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/DataStoreRequestType"
+		},
+		{
+			"name": "Enum.DataStoreRequestType.StandardList",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/DataStoreRequestType"
+		},
+		{
+			"name": "Enum.DataStoreRequestType.StandardRemove",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/DataStoreRequestType"
+		},
+		{
+			"name": "Enum.DataStoreRequestType.OrderedRead",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/DataStoreRequestType"
+		},
+		{
+			"name": "Enum.DataStoreRequestType.OrderedWrite",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/DataStoreRequestType"
+		},
+		{
+			"name": "Enum.DataStoreRequestType.OrderedList",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/DataStoreRequestType"
+		},
+		{
+			"name": "Enum.DataStoreRequestType.OrderedRemove",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/DataStoreRequestType"
+		},
+		{
+			"name": "Enum.SortDirection.Ascending",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/SortDirection"
+		},
+		{
+			"name": "Enum.SortDirection.Descending",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/SortDirection"
+		},
+		{
+			"name": "Enum.ReplicateInstanceDestroySetting.Default",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/ReplicateInstanceDestroySetting"
+		},
+		{
+			"name": "Enum.ReplicateInstanceDestroySetting.Disabled",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/ReplicateInstanceDestroySetting"
+		},
+		{
+			"name": "Enum.ReplicateInstanceDestroySetting.Enabled",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/ReplicateInstanceDestroySetting"
+		},
+		{
+			"name": "Enum.SignalBehavior.Default",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/SignalBehavior"
+		},
+		{
+			"name": "Enum.SignalBehavior.Immediate",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/SignalBehavior"
+		},
+		{
+			"name": "Enum.SignalBehavior.Deferred",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/SignalBehavior"
+		},
+		{
+			"name": "Enum.SignalBehavior.AncestryDeferred",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/SignalBehavior"
+		},
+		{
+			"name": "Enum.MembershipType.None",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/MembershipType"
+		},
+		{
+			"name": "Enum.MembershipType.BuildersClub",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/MembershipType"
+		},
+		{
+			"name": "Enum.MembershipType.TurboBuildersClub",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/MembershipType"
+		},
+		{
+			"name": "Enum.MembershipType.OutrageousBuildersClub",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/MembershipType"
+		},
+		{
+			"name": "Enum.MembershipType.Premium",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/MembershipType"
+		},
+		{
+			"name": "buffer.create",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#create"
+		},
+		{
+			"name": "buffer.fromstring",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#fromstring"
+		},
+		{
+			"name": "buffer.tostring",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#tostring"
+		},
+		{
+			"name": "buffer.len",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#len"
+		},
+		{
+			"name": "buffer.readbits",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readbits"
+		},
+		{
+			"name": "buffer.readi8",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readi8"
+		},
+		{
+			"name": "buffer.readu8",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readu8"
+		},
+		{
+			"name": "buffer.readi16",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readi16"
+		},
+		{
+			"name": "buffer.readu16",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readu16"
+		},
+		{
+			"name": "buffer.readi32",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readi32"
+		},
+		{
+			"name": "buffer.readu32",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readu32"
+		},
+		{
+			"name": "buffer.readf32",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readf32"
+		},
+		{
+			"name": "buffer.readvectorf32x2",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readvectorf32x2"
+		},
+		{
+			"name": "buffer.readvectorf32x3",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readvectorf32x3"
+		},
+		{
+			"name": "buffer.readf64",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readf64"
+		},
+		{
+			"name": "buffer.writebits",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writebits"
+		},
+		{
+			"name": "buffer.writei8",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writei8"
+		},
+		{
+			"name": "buffer.writeu8",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writeu8"
+		},
+		{
+			"name": "buffer.writei16",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writei16"
+		},
+		{
+			"name": "buffer.writeu16",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writeu16"
+		},
+		{
+			"name": "buffer.writei32",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writei32"
+		},
+		{
+			"name": "buffer.writeu32",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writeu32"
+		},
+		{
+			"name": "buffer.writef32",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writef32"
+		},
+		{
+			"name": "buffer.writevectorf32x2",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writevectorf32x2"
+		},
+		{
+			"name": "buffer.writevectorf32x3",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writevectorf32x3"
+		},
+		{
+			"name": "buffer.writef64",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writef64"
+		},
+		{
+			"name": "buffer.readstring",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#readstring"
+		},
+		{
+			"name": "buffer.writestring",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#writestring"
+		},
+		{
+			"name": "buffer.copy",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#copy"
+		},
+		{
+			"name": "buffer.fill",
+			"kind": "function",
+			"url": "https://create.roblox.com/docs/reference/engine/libraries/buffer#fill"
+		}
+	]
+}

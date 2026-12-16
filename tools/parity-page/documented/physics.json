@@ -1,0 +1,2685 @@
+{
+	"source": "docs https://github.com/Roblox/creator-docs/tree/998990ac2260ba40f9225b432e02d05d9015d739/content/en-us/reference/engine",
+	"entries": [
+		{
+			"name": "Constraint.Active",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Constraint#Active"
+		},
+		{
+			"name": "Constraint.Attachment0",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Constraint#Attachment0"
+		},
+		{
+			"name": "Constraint.Attachment1",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Constraint#Attachment1"
+		},
+		{
+			"name": "Constraint.Color",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Constraint#Color"
+		},
+		{
+			"name": "Constraint.Enabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Constraint#Enabled"
+		},
+		{
+			"name": "Constraint.Visible",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Constraint#Visible"
+		},
+		{
+			"name": "AlignOrientation.AlignType",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AlignOrientation#AlignType"
+		},
+		{
+			"name": "AlignOrientation.CFrame",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AlignOrientation#CFrame"
+		},
+		{
+			"name": "AlignOrientation.LookAtPosition",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AlignOrientation#LookAtPosition"
+		},
+		{
+			"name": "AlignOrientation.MaxAngularVelocity",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AlignOrientation#MaxAngularVelocity"
+		},
+		{
+			"name": "AlignOrientation.MaxTorque",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AlignOrientation#MaxTorque"
+		},
+		{
+			"name": "AlignOrientation.Mode",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AlignOrientation#Mode"
+		},
+		{
+			"name": "AlignOrientation.PrimaryAxis",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AlignOrientation#PrimaryAxis"
+		},
+		{
+			"name": "AlignOrientation.ReactionTorqueEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AlignOrientation#ReactionTorqueEnabled"
+		},
+		{
+			"name": "AlignOrientation.Responsiveness",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AlignOrientation#Responsiveness"
+		},
+		{
+			"name": "AlignOrientation.RigidityEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AlignOrientation#RigidityEnabled"
+		},
+		{
+			"name": "AlignOrientation.SecondaryAxis",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AlignOrientation#SecondaryAxis"
+		},
+		{
+			"name": "AlignPosition.ApplyAtCenterOfMass",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AlignPosition#ApplyAtCenterOfMass"
+		},
+		{
+			"name": "AlignPosition.ForceLimitMode",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AlignPosition#ForceLimitMode"
+		},
+		{
+			"name": "AlignPosition.ForceRelativeTo",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AlignPosition#ForceRelativeTo"
+		},
+		{
+			"name": "AlignPosition.MaxAxesForce",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AlignPosition#MaxAxesForce"
+		},
+		{
+			"name": "AlignPosition.MaxForce",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AlignPosition#MaxForce"
+		},
+		{
+			"name": "AlignPosition.MaxVelocity",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AlignPosition#MaxVelocity"
+		},
+		{
+			"name": "AlignPosition.Mode",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AlignPosition#Mode"
+		},
+		{
+			"name": "AlignPosition.Position",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AlignPosition#Position"
+		},
+		{
+			"name": "AlignPosition.ReactionForceEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AlignPosition#ReactionForceEnabled"
+		},
+		{
+			"name": "AlignPosition.Responsiveness",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AlignPosition#Responsiveness"
+		},
+		{
+			"name": "AlignPosition.RigidityEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AlignPosition#RigidityEnabled"
+		},
+		{
+			"name": "AngularVelocity.AngularVelocity",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AngularVelocity#AngularVelocity"
+		},
+		{
+			"name": "AngularVelocity.MaxTorque",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AngularVelocity#MaxTorque"
+		},
+		{
+			"name": "AngularVelocity.ReactionTorqueEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AngularVelocity#ReactionTorqueEnabled"
+		},
+		{
+			"name": "AngularVelocity.RelativeTo",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AngularVelocity#RelativeTo"
+		},
+		{
+			"name": "AnimationConstraint.AngularDamping",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AnimationConstraint#AngularDamping"
+		},
+		{
+			"name": "AnimationConstraint.AngularStrength",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AnimationConstraint#AngularStrength"
+		},
+		{
+			"name": "AnimationConstraint.IsKinematic",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AnimationConstraint#IsKinematic"
+		},
+		{
+			"name": "AnimationConstraint.LinearDamping",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AnimationConstraint#LinearDamping"
+		},
+		{
+			"name": "AnimationConstraint.LinearStrength",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AnimationConstraint#LinearStrength"
+		},
+		{
+			"name": "AnimationConstraint.MaxForce",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AnimationConstraint#MaxForce"
+		},
+		{
+			"name": "AnimationConstraint.MaxTorque",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AnimationConstraint#MaxTorque"
+		},
+		{
+			"name": "AnimationConstraint.Transform",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AnimationConstraint#Transform"
+		},
+		{
+			"name": "BallSocketConstraint.LimitsEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BallSocketConstraint#LimitsEnabled"
+		},
+		{
+			"name": "BallSocketConstraint.MaxFrictionTorque",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BallSocketConstraint#MaxFrictionTorque"
+		},
+		{
+			"name": "BallSocketConstraint.Radius",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BallSocketConstraint#Radius"
+		},
+		{
+			"name": "BallSocketConstraint.Restitution",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BallSocketConstraint#Restitution"
+		},
+		{
+			"name": "BallSocketConstraint.TwistLimitsEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BallSocketConstraint#TwistLimitsEnabled"
+		},
+		{
+			"name": "BallSocketConstraint.TwistLowerAngle",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BallSocketConstraint#TwistLowerAngle"
+		},
+		{
+			"name": "BallSocketConstraint.TwistUpperAngle",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BallSocketConstraint#TwistUpperAngle"
+		},
+		{
+			"name": "BallSocketConstraint.UpperAngle",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BallSocketConstraint#UpperAngle"
+		},
+		{
+			"name": "CylindricalConstraint.AngularActuatorType",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CylindricalConstraint#AngularActuatorType"
+		},
+		{
+			"name": "CylindricalConstraint.AngularLimitsEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CylindricalConstraint#AngularLimitsEnabled"
+		},
+		{
+			"name": "CylindricalConstraint.AngularResponsiveness",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CylindricalConstraint#AngularResponsiveness"
+		},
+		{
+			"name": "CylindricalConstraint.AngularRestitution",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CylindricalConstraint#AngularRestitution"
+		},
+		{
+			"name": "CylindricalConstraint.AngularSpeed",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CylindricalConstraint#AngularSpeed"
+		},
+		{
+			"name": "CylindricalConstraint.AngularVelocity",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CylindricalConstraint#AngularVelocity"
+		},
+		{
+			"name": "CylindricalConstraint.CurrentAngle",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CylindricalConstraint#CurrentAngle"
+		},
+		{
+			"name": "CylindricalConstraint.InclinationAngle",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CylindricalConstraint#InclinationAngle"
+		},
+		{
+			"name": "CylindricalConstraint.LowerAngle",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CylindricalConstraint#LowerAngle"
+		},
+		{
+			"name": "CylindricalConstraint.MotorMaxAngularAcceleration",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CylindricalConstraint#MotorMaxAngularAcceleration"
+		},
+		{
+			"name": "CylindricalConstraint.MotorMaxTorque",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CylindricalConstraint#MotorMaxTorque"
+		},
+		{
+			"name": "CylindricalConstraint.RotationAxisVisible",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CylindricalConstraint#RotationAxisVisible"
+		},
+		{
+			"name": "CylindricalConstraint.ServoMaxTorque",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CylindricalConstraint#ServoMaxTorque"
+		},
+		{
+			"name": "CylindricalConstraint.TargetAngle",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CylindricalConstraint#TargetAngle"
+		},
+		{
+			"name": "CylindricalConstraint.UpperAngle",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CylindricalConstraint#UpperAngle"
+		},
+		{
+			"name": "CylindricalConstraint.WorldRotationAxis",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/CylindricalConstraint#WorldRotationAxis"
+		},
+		{
+			"name": "HingeConstraint.ActuatorType",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HingeConstraint#ActuatorType"
+		},
+		{
+			"name": "HingeConstraint.AngularResponsiveness",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HingeConstraint#AngularResponsiveness"
+		},
+		{
+			"name": "HingeConstraint.AngularSpeed",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HingeConstraint#AngularSpeed"
+		},
+		{
+			"name": "HingeConstraint.AngularVelocity",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HingeConstraint#AngularVelocity"
+		},
+		{
+			"name": "HingeConstraint.CurrentAngle",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HingeConstraint#CurrentAngle"
+		},
+		{
+			"name": "HingeConstraint.LimitsEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HingeConstraint#LimitsEnabled"
+		},
+		{
+			"name": "HingeConstraint.LowerAngle",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HingeConstraint#LowerAngle"
+		},
+		{
+			"name": "HingeConstraint.MotorMaxAcceleration",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HingeConstraint#MotorMaxAcceleration"
+		},
+		{
+			"name": "HingeConstraint.MotorMaxTorque",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HingeConstraint#MotorMaxTorque"
+		},
+		{
+			"name": "HingeConstraint.Radius",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HingeConstraint#Radius"
+		},
+		{
+			"name": "HingeConstraint.Restitution",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HingeConstraint#Restitution"
+		},
+		{
+			"name": "HingeConstraint.ServoMaxTorque",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HingeConstraint#ServoMaxTorque"
+		},
+		{
+			"name": "HingeConstraint.TargetAngle",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HingeConstraint#TargetAngle"
+		},
+		{
+			"name": "HingeConstraint.UpperAngle",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/HingeConstraint#UpperAngle"
+		},
+		{
+			"name": "LinearVelocity.ForceLimitMode",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LinearVelocity#ForceLimitMode"
+		},
+		{
+			"name": "LinearVelocity.ForceLimitsEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LinearVelocity#ForceLimitsEnabled"
+		},
+		{
+			"name": "LinearVelocity.LineDirection",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LinearVelocity#LineDirection"
+		},
+		{
+			"name": "LinearVelocity.LineVelocity",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LinearVelocity#LineVelocity"
+		},
+		{
+			"name": "LinearVelocity.MaxAxesForce",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LinearVelocity#MaxAxesForce"
+		},
+		{
+			"name": "LinearVelocity.MaxForce",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LinearVelocity#MaxForce"
+		},
+		{
+			"name": "LinearVelocity.MaxPlanarAxesForce",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LinearVelocity#MaxPlanarAxesForce"
+		},
+		{
+			"name": "LinearVelocity.PlaneVelocity",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LinearVelocity#PlaneVelocity"
+		},
+		{
+			"name": "LinearVelocity.PrimaryTangentAxis",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LinearVelocity#PrimaryTangentAxis"
+		},
+		{
+			"name": "LinearVelocity.ReactionForceEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LinearVelocity#ReactionForceEnabled"
+		},
+		{
+			"name": "LinearVelocity.RelativeTo",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LinearVelocity#RelativeTo"
+		},
+		{
+			"name": "LinearVelocity.SecondaryTangentAxis",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LinearVelocity#SecondaryTangentAxis"
+		},
+		{
+			"name": "LinearVelocity.VectorVelocity",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LinearVelocity#VectorVelocity"
+		},
+		{
+			"name": "LinearVelocity.VelocityConstraintMode",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LinearVelocity#VelocityConstraintMode"
+		},
+		{
+			"name": "LineForce.ApplyAtCenterOfMass",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LineForce#ApplyAtCenterOfMass"
+		},
+		{
+			"name": "LineForce.InverseSquareLaw",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LineForce#InverseSquareLaw"
+		},
+		{
+			"name": "LineForce.Magnitude",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LineForce#Magnitude"
+		},
+		{
+			"name": "LineForce.MaxForce",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LineForce#MaxForce"
+		},
+		{
+			"name": "LineForce.ReactionForceEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/LineForce#ReactionForceEnabled"
+		},
+		{
+			"name": "NoCollisionConstraint.Enabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/NoCollisionConstraint#Enabled"
+		},
+		{
+			"name": "NoCollisionConstraint.Part0",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/NoCollisionConstraint#Part0"
+		},
+		{
+			"name": "NoCollisionConstraint.Part1",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/NoCollisionConstraint#Part1"
+		},
+		{
+			"name": "RodConstraint.CurrentDistance",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RodConstraint#CurrentDistance"
+		},
+		{
+			"name": "RodConstraint.Length",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RodConstraint#Length"
+		},
+		{
+			"name": "RodConstraint.LimitAngle0",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RodConstraint#LimitAngle0"
+		},
+		{
+			"name": "RodConstraint.LimitAngle1",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RodConstraint#LimitAngle1"
+		},
+		{
+			"name": "RodConstraint.LimitsEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RodConstraint#LimitsEnabled"
+		},
+		{
+			"name": "RodConstraint.Thickness",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RodConstraint#Thickness"
+		},
+		{
+			"name": "RopeConstraint.CurrentDistance",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RopeConstraint#CurrentDistance"
+		},
+		{
+			"name": "RopeConstraint.Length",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RopeConstraint#Length"
+		},
+		{
+			"name": "RopeConstraint.Restitution",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RopeConstraint#Restitution"
+		},
+		{
+			"name": "RopeConstraint.Thickness",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RopeConstraint#Thickness"
+		},
+		{
+			"name": "RopeConstraint.WinchEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RopeConstraint#WinchEnabled"
+		},
+		{
+			"name": "RopeConstraint.WinchForce",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RopeConstraint#WinchForce"
+		},
+		{
+			"name": "RopeConstraint.WinchResponsiveness",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RopeConstraint#WinchResponsiveness"
+		},
+		{
+			"name": "RopeConstraint.WinchSpeed",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RopeConstraint#WinchSpeed"
+		},
+		{
+			"name": "RopeConstraint.WinchTarget",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/RopeConstraint#WinchTarget"
+		},
+		{
+			"name": "SlidingBallConstraint.ActuatorType",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SlidingBallConstraint#ActuatorType"
+		},
+		{
+			"name": "SlidingBallConstraint.CurrentPosition",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SlidingBallConstraint#CurrentPosition"
+		},
+		{
+			"name": "SlidingBallConstraint.LimitsEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SlidingBallConstraint#LimitsEnabled"
+		},
+		{
+			"name": "SlidingBallConstraint.LinearResponsiveness",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SlidingBallConstraint#LinearResponsiveness"
+		},
+		{
+			"name": "SlidingBallConstraint.LowerLimit",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SlidingBallConstraint#LowerLimit"
+		},
+		{
+			"name": "SlidingBallConstraint.MotorMaxAcceleration",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SlidingBallConstraint#MotorMaxAcceleration"
+		},
+		{
+			"name": "SlidingBallConstraint.MotorMaxForce",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SlidingBallConstraint#MotorMaxForce"
+		},
+		{
+			"name": "SlidingBallConstraint.Restitution",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SlidingBallConstraint#Restitution"
+		},
+		{
+			"name": "SlidingBallConstraint.ServoMaxForce",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SlidingBallConstraint#ServoMaxForce"
+		},
+		{
+			"name": "SlidingBallConstraint.Size",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SlidingBallConstraint#Size"
+		},
+		{
+			"name": "SlidingBallConstraint.Speed",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SlidingBallConstraint#Speed"
+		},
+		{
+			"name": "SlidingBallConstraint.TargetPosition",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SlidingBallConstraint#TargetPosition"
+		},
+		{
+			"name": "SlidingBallConstraint.UpperLimit",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SlidingBallConstraint#UpperLimit"
+		},
+		{
+			"name": "SlidingBallConstraint.Velocity",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SlidingBallConstraint#Velocity"
+		},
+		{
+			"name": "SpringConstraint.Coils",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SpringConstraint#Coils"
+		},
+		{
+			"name": "SpringConstraint.CurrentLength",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SpringConstraint#CurrentLength"
+		},
+		{
+			"name": "SpringConstraint.Damping",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SpringConstraint#Damping"
+		},
+		{
+			"name": "SpringConstraint.FreeLength",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SpringConstraint#FreeLength"
+		},
+		{
+			"name": "SpringConstraint.LimitsEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SpringConstraint#LimitsEnabled"
+		},
+		{
+			"name": "SpringConstraint.MaxForce",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SpringConstraint#MaxForce"
+		},
+		{
+			"name": "SpringConstraint.MaxLength",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SpringConstraint#MaxLength"
+		},
+		{
+			"name": "SpringConstraint.MinLength",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SpringConstraint#MinLength"
+		},
+		{
+			"name": "SpringConstraint.Radius",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SpringConstraint#Radius"
+		},
+		{
+			"name": "SpringConstraint.Stiffness",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SpringConstraint#Stiffness"
+		},
+		{
+			"name": "SpringConstraint.Thickness",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SpringConstraint#Thickness"
+		},
+		{
+			"name": "Torque.RelativeTo",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Torque#RelativeTo"
+		},
+		{
+			"name": "Torque.Torque",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Torque#Torque"
+		},
+		{
+			"name": "TorsionSpringConstraint.Coils",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/TorsionSpringConstraint#Coils"
+		},
+		{
+			"name": "TorsionSpringConstraint.CurrentAngle",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/TorsionSpringConstraint#CurrentAngle"
+		},
+		{
+			"name": "TorsionSpringConstraint.Damping",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/TorsionSpringConstraint#Damping"
+		},
+		{
+			"name": "TorsionSpringConstraint.LimitsEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/TorsionSpringConstraint#LimitsEnabled"
+		},
+		{
+			"name": "TorsionSpringConstraint.MaxAngle",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/TorsionSpringConstraint#MaxAngle"
+		},
+		{
+			"name": "TorsionSpringConstraint.MaxTorque",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/TorsionSpringConstraint#MaxTorque"
+		},
+		{
+			"name": "TorsionSpringConstraint.Radius",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/TorsionSpringConstraint#Radius"
+		},
+		{
+			"name": "TorsionSpringConstraint.Restitution",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/TorsionSpringConstraint#Restitution"
+		},
+		{
+			"name": "TorsionSpringConstraint.Stiffness",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/TorsionSpringConstraint#Stiffness"
+		},
+		{
+			"name": "UniversalConstraint.LimitsEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/UniversalConstraint#LimitsEnabled"
+		},
+		{
+			"name": "UniversalConstraint.MaxAngle",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/UniversalConstraint#MaxAngle"
+		},
+		{
+			"name": "UniversalConstraint.Radius",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/UniversalConstraint#Radius"
+		},
+		{
+			"name": "UniversalConstraint.Restitution",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/UniversalConstraint#Restitution"
+		},
+		{
+			"name": "VectorForce.ApplyAtCenterOfMass",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/VectorForce#ApplyAtCenterOfMass"
+		},
+		{
+			"name": "VectorForce.Force",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/VectorForce#Force"
+		},
+		{
+			"name": "VectorForce.RelativeTo",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/VectorForce#RelativeTo"
+		},
+		{
+			"name": "WeldConstraint.Active",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/WeldConstraint#Active"
+		},
+		{
+			"name": "WeldConstraint.Enabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/WeldConstraint#Enabled"
+		},
+		{
+			"name": "WeldConstraint.Part0",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/WeldConstraint#Part0"
+		},
+		{
+			"name": "WeldConstraint.Part1",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/WeldConstraint#Part1"
+		},
+		{
+			"name": "JointInstance.Active",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/JointInstance#Active"
+		},
+		{
+			"name": "JointInstance.C0",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/JointInstance#C0"
+		},
+		{
+			"name": "JointInstance.C1",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/JointInstance#C1"
+		},
+		{
+			"name": "JointInstance.Enabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/JointInstance#Enabled"
+		},
+		{
+			"name": "JointInstance.Part0",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/JointInstance#Part0"
+		},
+		{
+			"name": "JointInstance.Part1",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/JointInstance#Part1"
+		},
+		{
+			"name": "Motor.CurrentAngle",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Motor#CurrentAngle"
+		},
+		{
+			"name": "Motor.DesiredAngle",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Motor#DesiredAngle"
+		},
+		{
+			"name": "Motor.MaxVelocity",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Motor#MaxVelocity"
+		},
+		{
+			"name": "Motor:SetDesiredAngle",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Motor#SetDesiredAngle"
+		},
+		{
+			"name": "VelocityMotor.CurrentAngle",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/VelocityMotor#CurrentAngle"
+		},
+		{
+			"name": "VelocityMotor.DesiredAngle",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/VelocityMotor#DesiredAngle"
+		},
+		{
+			"name": "VelocityMotor.Hole",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/VelocityMotor#Hole"
+		},
+		{
+			"name": "VelocityMotor.MaxVelocity",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/VelocityMotor#MaxVelocity"
+		},
+		{
+			"name": "Attachment.Axis",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Attachment#Axis"
+		},
+		{
+			"name": "Attachment.CFrame",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Attachment#CFrame"
+		},
+		{
+			"name": "Attachment.SecondaryAxis",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Attachment#SecondaryAxis"
+		},
+		{
+			"name": "Attachment.Visible",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Attachment#Visible"
+		},
+		{
+			"name": "Attachment.WorldAxis",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Attachment#WorldAxis"
+		},
+		{
+			"name": "Attachment.WorldCFrame",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Attachment#WorldCFrame"
+		},
+		{
+			"name": "Attachment.WorldSecondaryAxis",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Attachment#WorldSecondaryAxis"
+		},
+		{
+			"name": "Attachment:GetConstraints",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Attachment#GetConstraints"
+		},
+		{
+			"name": "WorldRoot:ArePartsTouchingOthers",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/WorldRoot#ArePartsTouchingOthers"
+		},
+		{
+			"name": "WorldRoot:Blockcast",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/WorldRoot#Blockcast"
+		},
+		{
+			"name": "WorldRoot:BulkMoveTo",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/WorldRoot#BulkMoveTo"
+		},
+		{
+			"name": "WorldRoot:CollisionGroupsAreCollidable",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/WorldRoot#CollisionGroupsAreCollidable"
+		},
+		{
+			"name": "WorldRoot:CollisionGroupSetCollidable",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/WorldRoot#CollisionGroupSetCollidable"
+		},
+		{
+			"name": "WorldRoot:GetMaxCollisionGroups",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/WorldRoot#GetMaxCollisionGroups"
+		},
+		{
+			"name": "WorldRoot:GetPartBoundsInBox",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/WorldRoot#GetPartBoundsInBox"
+		},
+		{
+			"name": "WorldRoot:GetPartBoundsInRadius",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/WorldRoot#GetPartBoundsInRadius"
+		},
+		{
+			"name": "WorldRoot:GetPartsInPart",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/WorldRoot#GetPartsInPart"
+		},
+		{
+			"name": "WorldRoot:GetRegisteredCollisionGroups",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/WorldRoot#GetRegisteredCollisionGroups"
+		},
+		{
+			"name": "WorldRoot:IsCollisionGroupRegistered",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/WorldRoot#IsCollisionGroupRegistered"
+		},
+		{
+			"name": "WorldRoot:Raycast",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/WorldRoot#Raycast"
+		},
+		{
+			"name": "WorldRoot:RegisterCollisionGroup",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/WorldRoot#RegisterCollisionGroup"
+		},
+		{
+			"name": "WorldRoot:RenameCollisionGroup",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/WorldRoot#RenameCollisionGroup"
+		},
+		{
+			"name": "WorldRoot:Shapecast",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/WorldRoot#Shapecast"
+		},
+		{
+			"name": "WorldRoot:Spherecast",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/WorldRoot#Spherecast"
+		},
+		{
+			"name": "WorldRoot:UnregisterCollisionGroup",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/WorldRoot#UnregisterCollisionGroup"
+		},
+		{
+			"name": "Workspace.Gravity",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Workspace#Gravity"
+		},
+		{
+			"name": "Workspace.AirDensity",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Workspace#AirDensity"
+		},
+		{
+			"name": "Workspace.GlobalWind",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Workspace#GlobalWind"
+		},
+		{
+			"name": "Workspace.FallenPartsDestroyHeight",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Workspace#FallenPartsDestroyHeight"
+		},
+		{
+			"name": "Workspace.AirTurbulenceIntensity",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Workspace#AirTurbulenceIntensity"
+		},
+		{
+			"name": "Workspace:GetPhysicsThrottling",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Workspace#GetPhysicsThrottling"
+		},
+		{
+			"name": "Workspace:GetRealPhysicsFPS",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Workspace#GetRealPhysicsFPS"
+		},
+		{
+			"name": "Workspace:GetNumAwakeParts",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Workspace#GetNumAwakeParts"
+		},
+		{
+			"name": "Workspace:JoinToOutsiders",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Workspace#JoinToOutsiders"
+		},
+		{
+			"name": "Workspace:UnjoinFromOutsiders",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Workspace#UnjoinFromOutsiders"
+		},
+		{
+			"name": "BasePart.Anchored",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#Anchored"
+		},
+		{
+			"name": "BasePart.AssemblyAngularVelocity",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#AssemblyAngularVelocity"
+		},
+		{
+			"name": "BasePart.AssemblyCenterOfMass",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#AssemblyCenterOfMass"
+		},
+		{
+			"name": "BasePart.AssemblyLinearVelocity",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#AssemblyLinearVelocity"
+		},
+		{
+			"name": "BasePart.AssemblyMass",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#AssemblyMass"
+		},
+		{
+			"name": "BasePart.AssemblyRootPart",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#AssemblyRootPart"
+		},
+		{
+			"name": "BasePart.CanCollide",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#CanCollide"
+		},
+		{
+			"name": "BasePart.CanTouch",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#CanTouch"
+		},
+		{
+			"name": "BasePart.CanQuery",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#CanQuery"
+		},
+		{
+			"name": "BasePart.CollisionGroup",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#CollisionGroup"
+		},
+		{
+			"name": "BasePart.CenterOfMass",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#CenterOfMass"
+		},
+		{
+			"name": "BasePart.CustomPhysicalProperties",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#CustomPhysicalProperties"
+		},
+		{
+			"name": "BasePart.CurrentPhysicalProperties",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#CurrentPhysicalProperties"
+		},
+		{
+			"name": "BasePart.Mass",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#Mass"
+		},
+		{
+			"name": "BasePart.Massless",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#Massless"
+		},
+		{
+			"name": "BasePart.RootPriority",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#RootPriority"
+		},
+		{
+			"name": "BasePart.EnableFluidForces",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#EnableFluidForces"
+		},
+		{
+			"name": "BasePart.Material",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#Material"
+		},
+		{
+			"name": "BasePart:ApplyAngularImpulse",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#ApplyAngularImpulse"
+		},
+		{
+			"name": "BasePart:ApplyImpulse",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#ApplyImpulse"
+		},
+		{
+			"name": "BasePart:ApplyImpulseAtPosition",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#ApplyImpulseAtPosition"
+		},
+		{
+			"name": "BasePart:CanCollideWith",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#CanCollideWith"
+		},
+		{
+			"name": "BasePart:GetConnectedParts",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#GetConnectedParts"
+		},
+		{
+			"name": "BasePart:GetJoints",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#GetJoints"
+		},
+		{
+			"name": "BasePart:GetMass",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#GetMass"
+		},
+		{
+			"name": "BasePart:GetNoCollisionConstraints",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#GetNoCollisionConstraints"
+		},
+		{
+			"name": "BasePart:GetTouchingParts",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#GetTouchingParts"
+		},
+		{
+			"name": "BasePart:GetVelocityAtPosition",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#GetVelocityAtPosition"
+		},
+		{
+			"name": "BasePart:IsGrounded",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#IsGrounded"
+		},
+		{
+			"name": "BasePart.Touched",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#Touched"
+		},
+		{
+			"name": "BasePart.TouchEnded",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#TouchEnded"
+		},
+		{
+			"name": "BasePart.ExtentsCFrame",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#ExtentsCFrame"
+		},
+		{
+			"name": "BasePart.ExtentsSize",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/BasePart#ExtentsSize"
+		},
+		{
+			"name": "Humanoid.AutoJumpEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#AutoJumpEnabled"
+		},
+		{
+			"name": "Humanoid.AutomaticScalingEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#AutomaticScalingEnabled"
+		},
+		{
+			"name": "Humanoid.AutoRotate",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#AutoRotate"
+		},
+		{
+			"name": "Humanoid.BreakJointsOnDeath",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#BreakJointsOnDeath"
+		},
+		{
+			"name": "Humanoid.CameraOffset",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#CameraOffset"
+		},
+		{
+			"name": "Humanoid.DisplayDistanceType",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#DisplayDistanceType"
+		},
+		{
+			"name": "Humanoid.DisplayName",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#DisplayName"
+		},
+		{
+			"name": "Humanoid.EvaluateStateMachine",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#EvaluateStateMachine"
+		},
+		{
+			"name": "Humanoid.FloorMaterial",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#FloorMaterial"
+		},
+		{
+			"name": "Humanoid.Health",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#Health"
+		},
+		{
+			"name": "Humanoid.HealthDisplayDistance",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#HealthDisplayDistance"
+		},
+		{
+			"name": "Humanoid.HealthDisplayType",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#HealthDisplayType"
+		},
+		{
+			"name": "Humanoid.HipHeight",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#HipHeight"
+		},
+		{
+			"name": "Humanoid.Jump",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#Jump"
+		},
+		{
+			"name": "Humanoid.JumpHeight",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#JumpHeight"
+		},
+		{
+			"name": "Humanoid.JumpPower",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#JumpPower"
+		},
+		{
+			"name": "Humanoid.MaxHealth",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#MaxHealth"
+		},
+		{
+			"name": "Humanoid.MaxSlopeAngle",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#MaxSlopeAngle"
+		},
+		{
+			"name": "Humanoid.MoveDirection",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#MoveDirection"
+		},
+		{
+			"name": "Humanoid.NameDisplayDistance",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#NameDisplayDistance"
+		},
+		{
+			"name": "Humanoid.NameOcclusion",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#NameOcclusion"
+		},
+		{
+			"name": "Humanoid.PlatformStand",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#PlatformStand"
+		},
+		{
+			"name": "Humanoid.RequiresNeck",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#RequiresNeck"
+		},
+		{
+			"name": "Humanoid.RigType",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#RigType"
+		},
+		{
+			"name": "Humanoid.RootPart",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#RootPart"
+		},
+		{
+			"name": "Humanoid.SeatPart",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#SeatPart"
+		},
+		{
+			"name": "Humanoid.Sit",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#Sit"
+		},
+		{
+			"name": "Humanoid.TargetPoint",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#TargetPoint"
+		},
+		{
+			"name": "Humanoid.UseJumpPower",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#UseJumpPower"
+		},
+		{
+			"name": "Humanoid.WalkSpeed",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#WalkSpeed"
+		},
+		{
+			"name": "Humanoid.WalkToPart",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#WalkToPart"
+		},
+		{
+			"name": "Humanoid.WalkToPoint",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#WalkToPoint"
+		},
+		{
+			"name": "Humanoid:AddAccessory",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#AddAccessory"
+		},
+		{
+			"name": "Humanoid:ApplyAvatarRulesAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#ApplyAvatarRulesAsync"
+		},
+		{
+			"name": "Humanoid:ApplyDescriptionAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#ApplyDescriptionAsync"
+		},
+		{
+			"name": "Humanoid:ApplyDescriptionResetAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#ApplyDescriptionResetAsync"
+		},
+		{
+			"name": "Humanoid:BuildRigFromAttachments",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#BuildRigFromAttachments"
+		},
+		{
+			"name": "Humanoid:ChangeState",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#ChangeState"
+		},
+		{
+			"name": "Humanoid:EquipTool",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#EquipTool"
+		},
+		{
+			"name": "Humanoid:GetAccessories",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#GetAccessories"
+		},
+		{
+			"name": "Humanoid:GetAppliedDescription",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#GetAppliedDescription"
+		},
+		{
+			"name": "Humanoid:GetBodyPartR15",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#GetBodyPartR15"
+		},
+		{
+			"name": "Humanoid:GetCanCollideOnDeath",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#GetCanCollideOnDeath"
+		},
+		{
+			"name": "Humanoid:GetLimb",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#GetLimb"
+		},
+		{
+			"name": "Humanoid:GetMoveVelocity",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#GetMoveVelocity"
+		},
+		{
+			"name": "Humanoid:GetRelativeVelocityAtFloor",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#GetRelativeVelocityAtFloor"
+		},
+		{
+			"name": "Humanoid:GetState",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#GetState"
+		},
+		{
+			"name": "Humanoid:GetStateEnabled",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#GetStateEnabled"
+		},
+		{
+			"name": "Humanoid:Move",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#Move"
+		},
+		{
+			"name": "Humanoid:MoveTo",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#MoveTo"
+		},
+		{
+			"name": "Humanoid:PlayEmoteAsync",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#PlayEmoteAsync"
+		},
+		{
+			"name": "Humanoid:RemoveAccessories",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#RemoveAccessories"
+		},
+		{
+			"name": "Humanoid:ReplaceBodyPartR15",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#ReplaceBodyPartR15"
+		},
+		{
+			"name": "Humanoid:SetStateEnabled",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#SetStateEnabled"
+		},
+		{
+			"name": "Humanoid:TakeDamage",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#TakeDamage"
+		},
+		{
+			"name": "Humanoid:UnequipTools",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#UnequipTools"
+		},
+		{
+			"name": "Humanoid.ApplyDescriptionFinished",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#ApplyDescriptionFinished"
+		},
+		{
+			"name": "Humanoid.Climbing",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#Climbing"
+		},
+		{
+			"name": "Humanoid.Died",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#Died"
+		},
+		{
+			"name": "Humanoid.FallingDown",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#FallingDown"
+		},
+		{
+			"name": "Humanoid.FreeFalling",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#FreeFalling"
+		},
+		{
+			"name": "Humanoid.GettingUp",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#GettingUp"
+		},
+		{
+			"name": "Humanoid.HealthChanged",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#HealthChanged"
+		},
+		{
+			"name": "Humanoid.Jumping",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#Jumping"
+		},
+		{
+			"name": "Humanoid.MoveToFinished",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#MoveToFinished"
+		},
+		{
+			"name": "Humanoid.PlatformStanding",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#PlatformStanding"
+		},
+		{
+			"name": "Humanoid.Ragdoll",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#Ragdoll"
+		},
+		{
+			"name": "Humanoid.Running",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#Running"
+		},
+		{
+			"name": "Humanoid.Seated",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#Seated"
+		},
+		{
+			"name": "Humanoid.StateChanged",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#StateChanged"
+		},
+		{
+			"name": "Humanoid.StateEnabledChanged",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#StateEnabledChanged"
+		},
+		{
+			"name": "Humanoid.Strafing",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#Strafing"
+		},
+		{
+			"name": "Humanoid.Swimming",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#Swimming"
+		},
+		{
+			"name": "Humanoid.Touched",
+			"kind": "event",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Humanoid#Touched"
+		},
+		{
+			"name": "ControllerManager.ActiveController",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ControllerManager#ActiveController"
+		},
+		{
+			"name": "ControllerManager.BaseMoveSpeed",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ControllerManager#BaseMoveSpeed"
+		},
+		{
+			"name": "ControllerManager.BaseTurnSpeed",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ControllerManager#BaseTurnSpeed"
+		},
+		{
+			"name": "ControllerManager.ClimbSensor",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ControllerManager#ClimbSensor"
+		},
+		{
+			"name": "ControllerManager.FacingDirection",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ControllerManager#FacingDirection"
+		},
+		{
+			"name": "ControllerManager.GroundSensor",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ControllerManager#GroundSensor"
+		},
+		{
+			"name": "ControllerManager.MovingDirection",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ControllerManager#MovingDirection"
+		},
+		{
+			"name": "ControllerManager.RootPart",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ControllerManager#RootPart"
+		},
+		{
+			"name": "ControllerManager.UpDirection",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ControllerManager#UpDirection"
+		},
+		{
+			"name": "ControllerBase.Active",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ControllerBase#Active"
+		},
+		{
+			"name": "ControllerBase.BalanceRigidityEnabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ControllerBase#BalanceRigidityEnabled"
+		},
+		{
+			"name": "ControllerBase.MoveSpeedFactor",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ControllerBase#MoveSpeedFactor"
+		},
+		{
+			"name": "ControllerPartSensor.HitFrame",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ControllerPartSensor#HitFrame"
+		},
+		{
+			"name": "ControllerPartSensor.HitNormal",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ControllerPartSensor#HitNormal"
+		},
+		{
+			"name": "ControllerPartSensor.LadderSearchHeight",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ControllerPartSensor#LadderSearchHeight"
+		},
+		{
+			"name": "ControllerPartSensor.LadderSearchOffset",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ControllerPartSensor#LadderSearchOffset"
+		},
+		{
+			"name": "ControllerPartSensor.SearchDistance",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ControllerPartSensor#SearchDistance"
+		},
+		{
+			"name": "ControllerPartSensor.SensedMaterial",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ControllerPartSensor#SensedMaterial"
+		},
+		{
+			"name": "ControllerPartSensor.SensedPart",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ControllerPartSensor#SensedPart"
+		},
+		{
+			"name": "ControllerPartSensor.SensorMode",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ControllerPartSensor#SensorMode"
+		},
+		{
+			"name": "GroundController.AccelerationTime",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/GroundController#AccelerationTime"
+		},
+		{
+			"name": "GroundController.BalanceMaxTorque",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/GroundController#BalanceMaxTorque"
+		},
+		{
+			"name": "GroundController.BalanceSpeed",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/GroundController#BalanceSpeed"
+		},
+		{
+			"name": "GroundController.DecelerationTime",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/GroundController#DecelerationTime"
+		},
+		{
+			"name": "GroundController.Friction",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/GroundController#Friction"
+		},
+		{
+			"name": "GroundController.FrictionWeight",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/GroundController#FrictionWeight"
+		},
+		{
+			"name": "GroundController.GroundOffset",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/GroundController#GroundOffset"
+		},
+		{
+			"name": "GroundController.TurnSpeedFactor",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/GroundController#TurnSpeedFactor"
+		},
+		{
+			"name": "AirController.BalanceMaxTorque",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AirController#BalanceMaxTorque"
+		},
+		{
+			"name": "AirController.BalanceSpeed",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AirController#BalanceSpeed"
+		},
+		{
+			"name": "AirController.MaintainAngularMomentum",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AirController#MaintainAngularMomentum"
+		},
+		{
+			"name": "AirController.MaintainLinearMomentum",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AirController#MaintainLinearMomentum"
+		},
+		{
+			"name": "AirController.MoveMaxForce",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AirController#MoveMaxForce"
+		},
+		{
+			"name": "AirController.TurnMaxTorque",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AirController#TurnMaxTorque"
+		},
+		{
+			"name": "AirController.TurnSpeedFactor",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/AirController#TurnSpeedFactor"
+		},
+		{
+			"name": "ClimbController.AccelerationTime",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ClimbController#AccelerationTime"
+		},
+		{
+			"name": "ClimbController.BalanceMaxTorque",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ClimbController#BalanceMaxTorque"
+		},
+		{
+			"name": "ClimbController.BalanceSpeed",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ClimbController#BalanceSpeed"
+		},
+		{
+			"name": "ClimbController.MoveMaxForce",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/ClimbController#MoveMaxForce"
+		},
+		{
+			"name": "SwimController.PitchMaxTorque",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SwimController#PitchMaxTorque"
+		},
+		{
+			"name": "SwimController.PitchSpeedFactor",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SwimController#PitchSpeedFactor"
+		},
+		{
+			"name": "SwimController.RollMaxTorque",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SwimController#RollMaxTorque"
+		},
+		{
+			"name": "SwimController.RollSpeedFactor",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/SwimController#RollSpeedFactor"
+		},
+		{
+			"name": "Seat.Disabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Seat#Disabled"
+		},
+		{
+			"name": "Seat.Occupant",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Seat#Occupant"
+		},
+		{
+			"name": "Seat:Sit",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Seat#Sit"
+		},
+		{
+			"name": "VehicleSeat.AreHingesDetected",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/VehicleSeat#AreHingesDetected"
+		},
+		{
+			"name": "VehicleSeat.Disabled",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/VehicleSeat#Disabled"
+		},
+		{
+			"name": "VehicleSeat.HeadsUpDisplay",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/VehicleSeat#HeadsUpDisplay"
+		},
+		{
+			"name": "VehicleSeat.MaxSpeed",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/VehicleSeat#MaxSpeed"
+		},
+		{
+			"name": "VehicleSeat.Occupant",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/VehicleSeat#Occupant"
+		},
+		{
+			"name": "VehicleSeat.SteerFloat",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/VehicleSeat#SteerFloat"
+		},
+		{
+			"name": "VehicleSeat.ThrottleFloat",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/VehicleSeat#ThrottleFloat"
+		},
+		{
+			"name": "VehicleSeat.Torque",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/VehicleSeat#Torque"
+		},
+		{
+			"name": "VehicleSeat.TurnSpeed",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/VehicleSeat#TurnSpeed"
+		},
+		{
+			"name": "VehicleSeat:Sit",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/VehicleSeat#Sit"
+		},
+		{
+			"name": "Terrain.WaterWaveSize",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Terrain#WaterWaveSize"
+		},
+		{
+			"name": "Terrain.WaterWaveSpeed",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Terrain#WaterWaveSpeed"
+		},
+		{
+			"name": "Terrain:FillBlock",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Terrain#FillBlock"
+		},
+		{
+			"name": "Terrain:FillBall",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/classes/Terrain#FillBall"
+		},
+		{
+			"name": "Enum.HumanoidStateType.FallingDown",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidStateType"
+		},
+		{
+			"name": "Enum.HumanoidStateType.Ragdoll",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidStateType"
+		},
+		{
+			"name": "Enum.HumanoidStateType.GettingUp",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidStateType"
+		},
+		{
+			"name": "Enum.HumanoidStateType.Jumping",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidStateType"
+		},
+		{
+			"name": "Enum.HumanoidStateType.Swimming",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidStateType"
+		},
+		{
+			"name": "Enum.HumanoidStateType.Freefall",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidStateType"
+		},
+		{
+			"name": "Enum.HumanoidStateType.Flying",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidStateType"
+		},
+		{
+			"name": "Enum.HumanoidStateType.Landed",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidStateType"
+		},
+		{
+			"name": "Enum.HumanoidStateType.Running",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidStateType"
+		},
+		{
+			"name": "Enum.HumanoidStateType.RunningNoPhysics",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidStateType"
+		},
+		{
+			"name": "Enum.HumanoidStateType.StrafingNoPhysics",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidStateType"
+		},
+		{
+			"name": "Enum.HumanoidStateType.Climbing",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidStateType"
+		},
+		{
+			"name": "Enum.HumanoidStateType.Seated",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidStateType"
+		},
+		{
+			"name": "Enum.HumanoidStateType.PlatformStanding",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidStateType"
+		},
+		{
+			"name": "Enum.HumanoidStateType.Dead",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidStateType"
+		},
+		{
+			"name": "Enum.HumanoidStateType.Physics",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidStateType"
+		},
+		{
+			"name": "Enum.HumanoidStateType.None",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidStateType"
+		},
+		{
+			"name": "Enum.ActuatorType.None",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/ActuatorType"
+		},
+		{
+			"name": "Enum.ActuatorType.Motor",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/ActuatorType"
+		},
+		{
+			"name": "Enum.ActuatorType.Servo",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/ActuatorType"
+		},
+		{
+			"name": "Enum.ActuatorRelativeTo.Attachment0",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/ActuatorRelativeTo"
+		},
+		{
+			"name": "Enum.ActuatorRelativeTo.Attachment1",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/ActuatorRelativeTo"
+		},
+		{
+			"name": "Enum.ActuatorRelativeTo.World",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/ActuatorRelativeTo"
+		},
+		{
+			"name": "Enum.AlignType.PrimaryAxisParallel",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/AlignType"
+		},
+		{
+			"name": "Enum.AlignType.PrimaryAxisPerpendicular",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/AlignType"
+		},
+		{
+			"name": "Enum.AlignType.PrimaryAxisLookAt",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/AlignType"
+		},
+		{
+			"name": "Enum.AlignType.AllAxes",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/AlignType"
+		},
+		{
+			"name": "Enum.OrientationAlignmentMode.OneAttachment",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/OrientationAlignmentMode"
+		},
+		{
+			"name": "Enum.OrientationAlignmentMode.TwoAttachment",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/OrientationAlignmentMode"
+		},
+		{
+			"name": "Enum.PositionAlignmentMode.OneAttachment",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/PositionAlignmentMode"
+		},
+		{
+			"name": "Enum.PositionAlignmentMode.TwoAttachment",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/PositionAlignmentMode"
+		},
+		{
+			"name": "Enum.VelocityConstraintMode.Line",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/VelocityConstraintMode"
+		},
+		{
+			"name": "Enum.VelocityConstraintMode.Plane",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/VelocityConstraintMode"
+		},
+		{
+			"name": "Enum.VelocityConstraintMode.Vector",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/VelocityConstraintMode"
+		},
+		{
+			"name": "Enum.ForceLimitMode.Magnitude",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/ForceLimitMode"
+		},
+		{
+			"name": "Enum.ForceLimitMode.PerAxis",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/ForceLimitMode"
+		},
+		{
+			"name": "Enum.PhysicsSteppingMethod.Default",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/PhysicsSteppingMethod"
+		},
+		{
+			"name": "Enum.PhysicsSteppingMethod.Fixed",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/PhysicsSteppingMethod"
+		},
+		{
+			"name": "Enum.PhysicsSteppingMethod.Adaptive",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/PhysicsSteppingMethod"
+		},
+		{
+			"name": "Enum.RaycastFilterType.Exclude",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/RaycastFilterType"
+		},
+		{
+			"name": "Enum.RaycastFilterType.Include",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/RaycastFilterType"
+		},
+		{
+			"name": "Enum.HumanoidRigType.R6",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidRigType"
+		},
+		{
+			"name": "Enum.HumanoidRigType.R15",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidRigType"
+		},
+		{
+			"name": "Enum.HumanoidDisplayDistanceType.Viewer",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidDisplayDistanceType"
+		},
+		{
+			"name": "Enum.HumanoidDisplayDistanceType.Subject",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidDisplayDistanceType"
+		},
+		{
+			"name": "Enum.HumanoidDisplayDistanceType.None",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidDisplayDistanceType"
+		},
+		{
+			"name": "Enum.HumanoidHealthDisplayType.DisplayWhenDamaged",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidHealthDisplayType"
+		},
+		{
+			"name": "Enum.HumanoidHealthDisplayType.AlwaysOn",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidHealthDisplayType"
+		},
+		{
+			"name": "Enum.HumanoidHealthDisplayType.AlwaysOff",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidHealthDisplayType"
+		},
+		{
+			"name": "Enum.HumanoidCollisionType.OuterBox",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidCollisionType"
+		},
+		{
+			"name": "Enum.HumanoidCollisionType.InnerBox",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/HumanoidCollisionType"
+		},
+		{
+			"name": "Enum.SensorMode.Floor",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/SensorMode"
+		},
+		{
+			"name": "Enum.SensorMode.Ladder",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/SensorMode"
+		},
+		{
+			"name": "Enum.SensorMode.ClassicFloor",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/SensorMode"
+		},
+		{
+			"name": "Enum.SensorMode.ClassicLadder",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/SensorMode"
+		},
+		{
+			"name": "Enum.SensorUpdateType.OnRead",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/SensorUpdateType"
+		},
+		{
+			"name": "Enum.SensorUpdateType.Manual",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/SensorUpdateType"
+		},
+		{
+			"name": "Enum.Material.Plastic",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.SmoothPlastic",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Neon",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Wood",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.WoodPlanks",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Marble",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Basalt",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Slate",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.CrackedLava",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Concrete",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Limestone",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Granite",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Pavement",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Brick",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Pebble",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Cobblestone",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Rock",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Sandstone",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.CorrodedMetal",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.DiamondPlate",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Foil",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Metal",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Grass",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.LeafyGrass",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Sand",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Fabric",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Snow",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Mud",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Ground",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Asphalt",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Salt",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Ice",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Glacier",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Glass",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.ForceField",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Air",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Water",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Cardboard",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Carpet",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.CeramicTiles",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.ClayRoofTiles",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.RoofShingles",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Leather",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Plaster",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.Material.Rubber",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/Material"
+		},
+		{
+			"name": "Enum.FluidForces.Default",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/FluidForces"
+		},
+		{
+			"name": "Enum.FluidForces.Experimental",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/FluidForces"
+		},
+		{
+			"name": "Enum.NormalId.Right",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/NormalId"
+		},
+		{
+			"name": "Enum.NormalId.Top",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/NormalId"
+		},
+		{
+			"name": "Enum.NormalId.Back",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/NormalId"
+		},
+		{
+			"name": "Enum.NormalId.Left",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/NormalId"
+		},
+		{
+			"name": "Enum.NormalId.Bottom",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/NormalId"
+		},
+		{
+			"name": "Enum.NormalId.Front",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/NormalId"
+		},
+		{
+			"name": "Enum.PartType.Ball",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/PartType"
+		},
+		{
+			"name": "Enum.PartType.Block",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/PartType"
+		},
+		{
+			"name": "Enum.PartType.Cylinder",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/PartType"
+		},
+		{
+			"name": "Enum.PartType.Wedge",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/PartType"
+		},
+		{
+			"name": "Enum.PartType.CornerWedge",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/PartType"
+		},
+		{
+			"name": "Enum.CollisionFidelity.Default",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/CollisionFidelity"
+		},
+		{
+			"name": "Enum.CollisionFidelity.Hull",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/CollisionFidelity"
+		},
+		{
+			"name": "Enum.CollisionFidelity.Box",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/CollisionFidelity"
+		},
+		{
+			"name": "Enum.CollisionFidelity.PreciseConvexDecomposition",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/CollisionFidelity"
+		},
+		{
+			"name": "Enum.CollisionFidelity.Tunable",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/CollisionFidelity"
+		},
+		{
+			"name": "Enum.RenderFidelity.Automatic",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/RenderFidelity"
+		},
+		{
+			"name": "Enum.RenderFidelity.Precise",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/RenderFidelity"
+		},
+		{
+			"name": "Enum.RenderFidelity.Performance",
+			"kind": "enum item",
+			"url": "https://create.roblox.com/docs/reference/engine/enums/RenderFidelity"
+		},
+		{
+			"name": "RaycastParams.new",
+			"kind": "constructor",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#new"
+		},
+		{
+			"name": "RaycastParams.ExcludeInstances",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#ExcludeInstances"
+		},
+		{
+			"name": "RaycastParams.IncludeInstances",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#IncludeInstances"
+		},
+		{
+			"name": "RaycastParams.IgnoreWater",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#IgnoreWater"
+		},
+		{
+			"name": "RaycastParams.CollisionGroup",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#CollisionGroup"
+		},
+		{
+			"name": "RaycastParams.RespectCanCollide",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#RespectCanCollide"
+		},
+		{
+			"name": "RaycastParams.BruteForceAllSlow",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#BruteForceAllSlow"
+		},
+		{
+			"name": "RaycastParams.Margin",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#Margin"
+		},
+		{
+			"name": "RaycastParams.SizeGradient",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#SizeGradient"
+		},
+		{
+			"name": "RaycastParams.FilterDescendantsInstances",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#FilterDescendantsInstances"
+		},
+		{
+			"name": "RaycastParams.FilterType",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#FilterType"
+		},
+		{
+			"name": "RaycastParams:AddToFilter",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#AddToFilter"
+		},
+		{
+			"name": "RaycastResult.Distance",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastResult#Distance"
+		},
+		{
+			"name": "RaycastResult.Instance",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastResult#Instance"
+		},
+		{
+			"name": "RaycastResult.Material",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastResult#Material"
+		},
+		{
+			"name": "RaycastResult.Position",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastResult#Position"
+		},
+		{
+			"name": "RaycastResult.Normal",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/RaycastResult#Normal"
+		},
+		{
+			"name": "OverlapParams.new",
+			"kind": "constructor",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams#new"
+		},
+		{
+			"name": "OverlapParams.ExcludeInstances",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams#ExcludeInstances"
+		},
+		{
+			"name": "OverlapParams.IncludeInstances",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams#IncludeInstances"
+		},
+		{
+			"name": "OverlapParams.MaxParts",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams#MaxParts"
+		},
+		{
+			"name": "OverlapParams.CollisionGroup",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams#CollisionGroup"
+		},
+		{
+			"name": "OverlapParams.Tolerance",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams#Tolerance"
+		},
+		{
+			"name": "OverlapParams.RespectCanCollide",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams#RespectCanCollide"
+		},
+		{
+			"name": "OverlapParams.BruteForceAllSlow",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams#BruteForceAllSlow"
+		},
+		{
+			"name": "OverlapParams.FilterDescendantsInstances",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams#FilterDescendantsInstances"
+		},
+		{
+			"name": "OverlapParams.FilterType",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams#FilterType"
+		},
+		{
+			"name": "OverlapParams:AddToFilter",
+			"kind": "method",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams#AddToFilter"
+		},
+		{
+			"name": "PhysicalProperties.new",
+			"kind": "constructor",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/PhysicalProperties#new"
+		},
+		{
+			"name": "PhysicalProperties.AcousticAbsorption",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/PhysicalProperties#AcousticAbsorption"
+		},
+		{
+			"name": "PhysicalProperties.Density",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/PhysicalProperties#Density"
+		},
+		{
+			"name": "PhysicalProperties.Friction",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/PhysicalProperties#Friction"
+		},
+		{
+			"name": "PhysicalProperties.Elasticity",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/PhysicalProperties#Elasticity"
+		},
+		{
+			"name": "PhysicalProperties.FrictionWeight",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/PhysicalProperties#FrictionWeight"
+		},
+		{
+			"name": "PhysicalProperties.ElasticityWeight",
+			"kind": "property",
+			"url": "https://create.roblox.com/docs/reference/engine/datatypes/PhysicalProperties#ElasticityWeight"
+		}
+	]
+}

@@ -194,12 +194,64 @@ export const NETWORKING = [
 	] },
 ];
 
+// The documented surface of a category (tools/parity-page/documented/<name>.json: each member, enum item, datatype member or
+// library function a game script can use, with its reference page, listed from Roblox's creator-docs) less what some
+// case on the page exercises (any probe, client, server or paired, and any physics scenario): what is left is Roblox
+// behaviour with no case at all, each a miss in the category's "Documented, no case" group. An entry counts as
+// exercised when one case's source names its class and its member as
+// words (a base class's or Player's member: the member alone, as a script reaches it through a subclass or an instance
+// it was handed), an enum item or datatype member as `Enum.Kind.Item` / `Kind.member`, `Kind.Item` or `Kind.member`.
+export const DOCUMENTED = 'tools/parity-page/documented';
+export const NO_CASE = 'no case';
+const REACHED_THROUGH = new Set(['BaseRemoteEvent', 'BasePart', 'Constraint', 'JointInstance', 'BodyMover', 'WorldRoot', 'GlobalDataStore',
+	'NetworkPeer', 'NetworkReplicator', 'ControllerBase', 'ControllerSensor', 'Player', 'Workspace', 'DataStoreKeyInfo', 'DataStoreObjectVersionInfo']);
+const word = (name) => new RegExp(`(^|[^A-Za-z0-9_])${name.replace(/[.]/g, '\\.')}($|[^A-Za-z0-9_])`);
+export function documentedGaps(entries, sources) {
+	return entries.filter(({ name }) => {
+		let needs;
+		const enumItem = /^Enum\.([A-Za-z0-9_]+)\.([A-Za-z0-9_]+)$/.exec(name);
+		if (enumItem) needs = [[word(`${enumItem[1]}.${enumItem[2]}`)]];
+		else {
+			const [, owner, member] = /^([A-Za-z0-9_]+)[.:]([A-Za-z0-9_]+)$/.exec(name) ?? [];
+			if (!owner) throw new Error(`collect: the documented entry ${name} is not Class.member, Class:Method or Enum.Kind.Item`);
+			// (a datatype's or library's member is written through its name; an instance's through any variable)
+			const through = /^[a-z]/.test(owner) || ['RaycastParams', 'RaycastResult', 'OverlapParams', 'PhysicalProperties'].includes(owner);
+			needs = through ? [[word(`${owner}.${member}`)], [word(owner), word(member)]] : REACHED_THROUGH.has(owner) ? [[word(member)]] : [[word(owner), word(member)]];
+		}
+		return !sources.some((source) => needs.some((all) => all.every((re) => re.test(source))));
+	});
+}
+
+export function readDocumented(name) {
+	const rel = `${DOCUMENTED}/${name}.json`;
+	const list = JSON.parse(text(rel));
+	if (!/^docs https:\/\/github\.com\/Roblox\/creator-docs\//.test(list.source ?? '') || !Array.isArray(list.entries)) throw new Error(`collect: ${rel} names no creator-docs source or lists no entries`);
+	return list.entries.map((entry) => ({ ...entry, path: rel }));
+}
+
+// The group of a category's documented entries no case exercises, or null when every one has a case
+function gapGroup(entries, sources) {
+	const gaps = documentedGaps(entries, sources);
+	if (!gaps.length) return null;
+	return { name: 'Documented, no case', total: gaps.length, match: 0, failing: gaps.map(({ name, path }) => ({ name, ...(path ? { path } : {}), note: NO_CASE })), passing: [] };
+}
+
+// The source of every case on the page: the probes (tools/parity/probes, paired ones in loopback/) and the physics
+// scenarios
+let sources = null;
+export function caseSources() {
+	if (sources) return sources;
+	const luau = (dir) => readdirSync(join(ROOT, dir)).filter((file) => file.endsWith('.luau')).map((file) => text(`${dir}/${file}`));
+	sources = [...luau(probesDir('client')), ...luau(probesDir('loopback')), ...physicsScenarios().map((name) => text(`${PHYSICS}/scenarios/${name}.luau`))];
+	return sources;
+}
+
 // The Networking category and its probes' results (by group, then probe, when the records carry lines) from the three
 // sets' records ({ client, server, loopback }: tests/parity.rs's rows). A listed probe with no record fails, as does one
 // listed twice or one CI cannot score (rendered), rather than shrink the count. A probe matches only when its expected
 // lines on every side it runs on have an allowed source (recording()); any other is unmeasured, a miss with no results.
 // `recordingOf` stands in for the files in tests.
-export function networkingCategory(rows, { recordingOf = recording } = {}) {
+export function networkingCategory(rows, { recordingOf = recording, documented = readDocumented('networking'), exercised = caseSources() } = {}) {
 	const bySet = Object.fromEntries(Object.entries(rows).map(([set, list]) => [set, new Map(list.map((row) => [row.name, row]))]));
 	const seen = new Set(), files = [], results = Object.create(null);
 	const groups = NETWORKING.map(({ name, probes }) => {
@@ -240,13 +292,18 @@ export function networkingCategory(rows, { recordingOf = recording } = {}) {
 		}
 		return group;
 	});
+	const gaps = gapGroup(documented, exercised);
+	if (gaps) groups.push(gaps);
 	const found = versions(files);
 	const category = {
 		id: 'networking',
 		name: 'Networking',
 		match: 'A probe matches when all its printed results equal Roblox\'s on each side it runs on, as recorded in Studio or stated in Roblox\'s documentation.',
 		roblox: found.length ? `Roblox Studio ${found.join(' and ')}` : 'nothing recorded yet',
-		how: ['A probe whose expected lines on a side have neither source (the captures taken before 2026-12-16 in simulated headless sessions) is marked unmeasured and counts as a miss until Studio records it.'],
+		how: [
+			'A probe whose expected lines on a side have neither source (the captures taken before 2026-12-16 in simulated headless sessions) is marked unmeasured and counts as a miss until Studio records it.',
+			'"Documented, no case" lists each member, enum item and function of the remotes, players, replication, streaming, data store, memory store, messaging and encoding APIs in Roblox\'s reference that no case on this page exercises, each a miss.',
+		],
 		groups,
 	};
 	return { category, results };
@@ -291,7 +348,7 @@ export function physicsRecorded(name) {
 // The physics category: every scenario in the repository is a case. One matches only when CI scored it, over its whole
 // run, against takes in the repository that an allowed source recorded (physicsRecorded); takes only in a local archive or
 // from a simulator, or none at all, leave it unmeasured. `scenarios` and `recorded` stand in for the files in tests.
-export function physicsCategory(report, { scenarios = physicsScenarios(), recorded = physicsRecorded } = {}) {
+export function physicsCategory(report, { scenarios = physicsScenarios(), recorded = physicsRecorded, documented = readDocumented('physics'), exercised = caseSources() } = {}) {
 	if (report.solver !== 'legacy') throw new Error(`collect: the physics scoreboard scores the ${report.solver} solver`);
 	const byGroup = new Map();
 	const add = (name) => {
@@ -320,6 +377,7 @@ export function physicsCategory(report, { scenarios = physicsScenarios(), record
 		g.failing.push({ ...scenario, note: UNMEASURED });
 	}
 	if (byGroup.size === 0) throw new Error('collect: no physics scenario: neither the scoreboard nor tools/physics/scenarios lists one');
+	const gaps = gapGroup(documented, exercised);
 	const studio = report.studio.split('.').slice(0, 2).join('.');
 	return {
 		id: 'physics',
@@ -329,9 +387,10 @@ export function physicsCategory(report, { scenarios = physicsScenarios(), record
 		how: [
 			'Each scenario builds a scene in code and records its bodies\' poses, velocities and events every frame, in r-engine and in Roblox. Every scenario in the repository is a case.',
 			`A scenario is marked unmeasured, a miss, when its Roblox takes are not a recording of an unmodified Roblox Studio through its documented APIs (the Studio ${studio} takes came from a simulator) or are not in the repository for CI to score.`,
+			'"Documented, no case" lists each member, enum item and datatype member of the constraints, joints, body movers, collisions, assemblies, spatial queries, Humanoid and controllers in Roblox\'s reference that no case on this page exercises, each a miss.',
 		],
-		// (the groups with most matching first, then by name)
-		groups: [...byGroup.values()].sort((a, b) => b.match / b.total - a.match / a.total || a.name.localeCompare(b.name)),
+		// (the groups with most matching first, then by name; the documented entries with no case last)
+		groups: [...[...byGroup.values()].sort((a, b) => b.match / b.total - a.match / a.total || a.name.localeCompare(b.name)), ...(gaps ? [gaps] : [])],
 	};
 }
 

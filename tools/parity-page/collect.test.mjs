@@ -10,14 +10,16 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { NETWORKING, networkingCategory, physicsBoard, physicsCategory, physicsRecorded, physicsScenarios, probeGroup, recording, scriptsCategory, unrecordedProbes, UNMEASURED } from './collect.mjs';
+import { caseSources, documentedGaps, NETWORKING, networkingCategory, NO_CASE, physicsBoard, physicsCategory, physicsRecorded, physicsScenarios, probeGroup, readDocumented, recording, scriptsCategory, unrecordedProbes, UNMEASURED } from './collect.mjs';
 import { renderSite, validate, validateResults } from './render.mjs';
 
 const PARITY = join(dirname(fileURLToPath(import.meta.url)), '..', 'parity');
 
 // (the physics scoring as it reads with every take an allowed recording and no scenario besides the board's: the tests
 // at the end hold the rules for those)
-const allowed = { scenarios: [], recorded: () => true };
+const allowed = { scenarios: [], recorded: () => true, documented: [] };
+// (Networking with its probes alone, no documented surface)
+const probesOnly = { documented: [] };
 
 const row = (name, status, storage = 'repository') => ({ name, status, reference: { storage, coverage: 'full' } });
 const board = (solver, studio) => ({ solver, studio, rows: [row('drop/cube', 'exact'), row('drop/ball', 'diverged'), row('drop/big', 'exact', 'local archive')] });
@@ -268,14 +270,14 @@ test('no remote, replication or several-client probe is left out of Networking',
 });
 
 test('Networking: one case a probe, in the listed groups, a side that differs failing its probe', () => {
-	const all = networkingCategory(networkingRows(), { recordingOf: () => 'studio' }).category;
+	const all = networkingCategory(networkingRows(), { ...probesOnly, recordingOf: () => 'studio' }).category;
 	assert.deepEqual(all.groups.map((g) => g.name), NETWORKING.map((g) => g.name));
 	for (const [index, g] of all.groups.entries()) {
 		assert.deepEqual([g.match, g.total, g.failing], [NETWORKING[index].probes.length, NETWORKING[index].probes.length, []]);
 		assert.deepEqual(g.passing.map((p) => p.name), NETWORKING[index].probes);
 	}
 	assert.match(all.roblox, /^Roblox Studio \d+\.\d+/);
-	const made = networkingCategory(networkingRows({ 'server:json': 2, 'loopback:remote_values': 3, 'client:remote_call_order': 1, 'server:remote_call_order': 4 }), { recordingOf: () => 'studio' });
+	const made = networkingCategory(networkingRows({ 'server:json': 2, 'loopback:remote_values': 3, 'client:remote_call_order': 1, 'server:remote_call_order': 4 }), { ...probesOnly, recordingOf: () => 'studio' });
 	const some = made.category;
 	const failing = some.groups.flatMap((g) => g.failing.map((f) => [g.name, f.name, f.match, f.total]));
 	assert.deepEqual(failing, [
@@ -298,12 +300,12 @@ test('Networking: one case a probe, in the listed groups, a side that differs fa
 test('Networking fails on a listed probe with no record', () => {
 	const rows = networkingRows();
 	rows.loopback = rows.loopback.filter((row) => row.name !== 'remote_values');
-	assert.throws(() => networkingCategory(rows), /loopback\/remote_values has no record/);
+	assert.throws(() => networkingCategory(rows, probesOnly), /loopback\/remote_values has no record/);
 });
 
 test('a Networking probe whose expected lines have no allowed source on a side is unmeasured, with no results', () => {
 	const rows = networkingRows({ 'loopback:remote_values': 3 });
-	const made = networkingCategory(rows, { recordingOf: (rel) => (rel.endsWith('/server/json.txt') || rel.includes('remote_values') ? null : 'studio') });
+	const made = networkingCategory(rows, { ...probesOnly, recordingOf: (rel) => (rel.endsWith('/server/json.txt') || rel.includes('remote_values') ? null : 'studio') });
 	const failing = made.category.groups.flatMap((g) => g.failing.map((f) => [g.name, f.name, f.note ?? `${f.match}/${f.total}`]));
 	// (json's client side has a recording and its server side none: the probe is unmeasured)
 	assert.deepEqual(failing, [['Remote arguments', 'loopback/remote_values', UNMEASURED], ['Encoding', 'json', UNMEASURED]]);
@@ -312,7 +314,7 @@ test('a Networking probe whose expected lines have no allowed source on a side i
 	assert.equal(made.category.groups.reduce((n, g) => n + g.total, 0), NETWORKING.reduce((n, g) => n + g.probes.length, 0));
 	const data = { schema: 1, engine: 'r-engine', repo: 'owner/r-engine', commit: '0'.repeat(40), version: null, measured: '2026-12-16T00:00:00Z', categories: [made.category] };
 	assert.deepEqual(validate(data), []);
-	assert.equal(networkingCategory(rows, { recordingOf: () => null }).category.roblox, 'nothing recorded yet');
+	assert.equal(networkingCategory(rows, { ...probesOnly, recordingOf: () => null }).category.roblox, 'nothing recorded yet');
 	// (the repository's own: a headless session's capture is no allowed source)
 	assert.equal(recording('tools/parity/expected/loopback/remote_wrong_side.txt'), null);
 });
@@ -320,7 +322,7 @@ test('a Networking probe whose expected lines have no allowed source on a side i
 test('a physics scenario matches only against takes in the repository that name an allowed recording', () => {
 	const rows = [row('drop/cube', 'exact'), row('drop/near', 'within-spread'), row('drop/ball', 'diverged')];
 	const recorded = new Set(['drop/near', 'drop/ball']);
-	const [group] = physicsCategory({ solver: 'legacy', studio: '0.747.0.1', rows }, { scenarios: [], recorded: (name) => recorded.has(name) }).groups;
+	const [group] = physicsCategory({ solver: 'legacy', studio: '0.747.0.1', rows }, { scenarios: [], recorded: (name) => recorded.has(name), documented: [] }).groups;
 	// (cube's takes came from a simulator: unmeasured though r-engine matched them; ball diverged from a recording)
 	assert.deepEqual([group.match, group.total], [1, 3]);
 	assert.deepEqual(group.failing.map((f) => [f.name, f.note]), [['cube', UNMEASURED], ['ball', 'diverged']]);
@@ -328,7 +330,7 @@ test('a physics scenario matches only against takes in the repository that name 
 
 test('every scenario in the repository is a physics case, scored by CI or not', () => {
 	const rows = [row('drop/cube', 'exact')];
-	const category = physicsCategory({ solver: 'legacy', studio: '0.747.0.1', rows }, { scenarios: ['drop/cube', 'drop/new', 'vehicles/car'], recorded: () => true });
+	const category = physicsCategory({ solver: 'legacy', studio: '0.747.0.1', rows }, { scenarios: ['drop/cube', 'drop/new', 'vehicles/car'], recorded: () => true, documented: [] });
 	assert.deepEqual(category.groups.map((g) => [g.name, g.match, g.total]), [['drop', 1, 2], ['vehicles', 0, 1]]);
 	assert.deepEqual(category.groups[1].failing, [{ name: 'car', path: 'tools/physics/scenarios/vehicles/car.luau', note: UNMEASURED }]);
 	assert.throws(() => physicsCategory({ solver: 'legacy', studio: '0.747', rows: [row('drop/cube', 'exact'), row('drop/cube', 'exact')] }, allowed), /lists drop\/cube twice/);
@@ -337,4 +339,48 @@ test('every scenario in the repository is a physics case, scored by CI or not', 
 	assert.ok(names.length > 700 && names.includes('seed/ball-drop') && names.every((n) => n.includes('/')), `${names.length} scenarios`);
 	assert.equal(physicsRecorded('seed/ball-drop'), false);
 	assert.equal(physicsRecorded('no/such-scene'), false);
+});
+
+test('a documented entry no case exercises is a miss in its category\'s last group', () => {
+	const entries = [
+		{ name: 'RemoteEvent:FireAllClients', path: 'tools/parity-page/documented/networking.json' },
+		{ name: 'RemoteFunction:InvokeClient' },
+		{ name: 'BasePart.AssemblyMass' },
+		{ name: 'Enum.HumanoidStateType.Climbing' },
+		{ name: 'Enum.HumanoidStateType.Seated' },
+		{ name: 'RaycastParams.FilterType' },
+		{ name: 'RaycastResult.Distance' },
+		{ name: 'buffer.writei16' },
+		{ name: 'Humanoid:TakeDamage' },
+	];
+	const sources = [
+		'local E = Instance.new("RemoteEvent")\nE:FireAllClients(1)\nlocal f = Instance.new("RemoteFunction")',
+		'print(part.AssemblyMass, Enum.HumanoidStateType.Climbing)',
+		'local p = RaycastParams.new(); p.FilterType = Enum.RaycastFilterType.Include',
+		// (a member named without its class, and a word inside another, exercise nothing)
+		'local x = TakeDamage; buffer.writei16le(b, 0, 1)',
+	];
+	assert.deepEqual(documentedGaps(entries, sources).map((e) => e.name), ['RemoteFunction:InvokeClient', 'Enum.HumanoidStateType.Seated', 'RaycastResult.Distance', 'buffer.writei16', 'Humanoid:TakeDamage']);
+	assert.throws(() => documentedGaps([{ name: 'loose' }], sources), /not Class.member/);
+	const made = networkingCategory(networkingRows(), { recordingOf: () => 'studio', documented: entries.slice(0, 2), exercised: sources });
+	const last = made.category.groups.at(-1);
+	assert.deepEqual([last.name, last.match, last.total], ['Documented, no case', 0, 1]);
+	assert.deepEqual(last.failing, [{ name: 'RemoteFunction:InvokeClient', note: NO_CASE }]);
+	const data = { schema: 1, engine: 'r-engine', repo: 'owner/r-engine', commit: '0'.repeat(40), version: null, measured: '2026-12-17T00:00:00Z', categories: [made.category] };
+	assert.deepEqual(validate(data), []);
+	// (every entry exercised: no such group)
+	assert.equal(networkingCategory(networkingRows(), { recordingOf: () => 'studio', documented: entries.slice(0, 1), exercised: sources }).category.groups.length, NETWORKING.length);
+	const physics = physicsCategory({ solver: 'legacy', studio: '0.747.0.1', rows: [row('drop/cube', 'exact')] }, { ...allowed, documented: entries.slice(2, 5), exercised: sources });
+	assert.deepEqual(physics.groups.map((g) => [g.name, g.match, g.total]), [['drop', 1, 1], ['Documented, no case', 0, 1]]);
+});
+
+test('the documented lists come from creator-docs, each entry once, and the page\'s cases exercise part of them', () => {
+	for (const name of ['networking', 'physics']) {
+		const entries = readDocumented(name);
+		assert.ok(entries.length > 200, `${name}: ${entries.length} entries`);
+		assert.equal(new Set(entries.map((e) => e.name)).size, entries.length, `${name} lists an entry twice`);
+		for (const e of entries) assert.match(e.url, /^https:\/\/create\.roblox\.com\/docs\/reference\/engine\//);
+		const gaps = documentedGaps(entries, caseSources());
+		assert.ok(gaps.length > 0 && gaps.length < entries.length, `${name}: ${gaps.length} of ${entries.length} with no case`);
+	}
 });
