@@ -1599,7 +1599,16 @@ for _, Name in { "ReserveServer", "ReserveServerAsync" } do
 end
 
 -- Players:BanAsync, UnbanAsync: their configuration's limits, as their page states them, checked before any request (which no run
--- sends: the call is recorded as missing and does nothing). The page gives no error texts: these are r-engine's own.
+-- sends: the call is recorded as missing and does nothing). The page gives no error texts: these are r-engine's own, but for the two
+-- a Studio 0.751 play test raises with no position (tools/parity/probes/loopback/studio_net_open_questions.luau,
+-- studio_net_banning_off.luau): either method in a place whose Players.BanningEnabled is off, and an UnbanAsync whose
+-- ApplyToUniverse is no boolean.
+
+local function BanningOn(Name)
+	if R.RawGet(game:GetService("Players"), "BanningEnabled") == false then
+		error(`{Name} is disabled due to Players:BanningEnabled being set to false`, 0)
+	end
+end
 
 local function BanUsers(Name, Config)
 	if type(Config) ~= "table" or type(Config.UserIds) ~= "table" then
@@ -1610,6 +1619,7 @@ local function BanUsers(Name, Config)
 end
 
 Method("Players", "BanAsync", function(_, Config)
+	BanningOn("BanAsync")
 	BanUsers("BanAsync", Config)
 	if type(Config.Duration) ~= "number" or Config.Duration ~= -1 and Config.Duration <= 0 then
 		Raise("BanAsync: Duration must be a positive number of seconds, or -1 for a permanent ban")
@@ -1626,7 +1636,11 @@ Method("Players", "BanAsync", function(_, Config)
 end)
 
 Method("Players", "UnbanAsync", function(_, Config)
+	BanningOn("UnbanAsync")
 	BanUsers("UnbanAsync", Config)
+	if type(Config.ApplyToUniverse) ~= "boolean" then
+		error("Config must contain field ApplyToUniverse with type boolean", 0)
+	end
 	Missing("Players", "UnbanAsync")
 end)
 

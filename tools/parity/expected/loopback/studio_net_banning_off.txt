@@ -1,0 +1,4 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 2880x840 at device scale 1); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, only the 2 of 2 lines all 3 sessions print alike; recording parity-loopback/studio_net_banning_off/2026-12-17-083041-8052d8
+# captured: 2026-12-17
+server: BanAsync: false | BanAsync is disabled due to Players:BanningEnabled being set to false
+server: UnbanAsync: false | UnbanAsync is disabled due to Players:BanningEnabled being set to false

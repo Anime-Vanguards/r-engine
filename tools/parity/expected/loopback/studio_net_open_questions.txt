@@ -1,0 +1,11 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 2880x840 at device scale 1); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, only the 9 of 9 lines all 3 sessions print alike; recording parity-loopback/studio_net_open_questions/2026-12-17-075251-4f0362
+# captured: 2026-12-17
+server: BanAsync: true
+server: UnbanAsync: false | Config must contain field ApplyToUniverse with type boolean
+server: on a team: DocsTeam false Bright red
+server: made neutral: nil true Bright red
+server: persistent players at once: 1
+server: a frame later: 1
+server: the server's GetNetworkPing is above 0: true
+client: the client's GetPersistentPlayers: 1
+client: the client's GetNetworkPing is above 0: true
