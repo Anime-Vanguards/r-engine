@@ -150,7 +150,8 @@ pub use value::{Str, Value};
 
 /// The engine's data, compiled in: Studio's ReflectionService dump (`data/reflection.json`,
 /// tools/dump-reflection.luau writes it), what a game script's ReflectionService adds to it for a Security filter
-/// (`data/reflection-security.json`, tools/reflection-security.mjs writes it) and the Enum.Font faces (`data/font-enums.json`).
+/// (`data/reflection-security.json`, tools/reflection-security.mjs writes it) and the Enum.Font faces (`data/font-enums.json`,
+/// tools/font-enums.mjs writes it from a Studio recording of Font.fromEnum).
 pub mod data {
     pub const REFLECTION: &[u8] = include_bytes!("../data/reflection.json");
     pub const REFLECTION_SECURITY: &[u8] = include_bytes!("../data/reflection-security.json");
