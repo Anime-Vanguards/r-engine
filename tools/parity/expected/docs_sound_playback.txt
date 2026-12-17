@@ -1,0 +1,13 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Sound
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+loaded before false 0; with its id true, is loaded true, two seconds true
+sound-id half a second true
+speed-1 playing true, paused false, half a second on true
+speed-2 playing true, paused false, half a second on true
+ended early 0; ended true; playing false false
+stopped-early events 0
+looped loop 1 true, loop 2 true; playing true; after a stop loop 1 true
+playback-region starts at 1 true; stopped by 1.5 true
+regions-not-enabled enabled false, plays from 0 true, goes on true
+loop-region before its end true 0; back at its start true loop 1 true
+audio-content loaded true, half a second true

@@ -78,6 +78,13 @@ pub(crate) fn set(engine: &Engine, state: &mut State, uri: &str, status: Status)
     {
         instance::fire(state, signal, vec![Value::EnumItem(item)]);
     }
+    // "Fires when an asset requested through the ContentProvider fails to be fetched, passing the content ID" (ContentProvider.yaml)
+    if status == Status::Failure
+        && let Some(name) = engine.reflection.name_id("AssetFetchFailed")
+        && let Some(service) = super::service_in(engine, state, "ContentProvider")
+    {
+        instance::fire_event(state, service, name, vec![Value::String(Str::from(uri))]);
+    }
 }
 
 pub(crate) fn finish(engine: &Engine, uri: &str, loaded: bool) {

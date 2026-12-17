@@ -1,0 +1,17 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AudioPlayer
+# source: docs https://create.roblox.com/docs/reference/engine/classes/SoundService
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+asset ready true, two seconds true, playing false
+audio-content ready true, half a second true
+auto-load-off before false, played true
+auto-play before false, entered true, its playhead moves true
+speed-1 half a second on from 0.5 true, stopped there true false
+speed-2 half a second on from 0.5 true, stopped there true false
+ended early 0; ended; playing false
+stopped-early events 0
+looped looped, looped; playing true
+looped-by-hand events 0
+playback-region starts at 1 true; stopped by 1.5 ended false
+loop-region back in it true looped
+mixer-time half a second on true
+stop-at going true, then false, half a second on true

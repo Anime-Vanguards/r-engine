@@ -108,6 +108,14 @@ pub(crate) fn enable_cold(engine: &Engine, loading: Loading) {
     slot.resolved_files.clear();
 }
 
+/// `<stem>.<extension>` in the first of the `--animations` folders that has one: a sound given ahead as a clip is (world/sound.rs
+/// length_of)
+pub(crate) fn given_file(engine: &Engine, stem: &str, extensions: &[&str]) -> Option<PathBuf> {
+    let slot = loader(engine).borrow();
+    let directories = &slot.loading.as_ref()?.directories;
+    directories.iter().find_map(|directory| extensions.iter().map(|extension| directory.join(format!("{stem}.{extension}"))).find(|file| file.is_file()))
+}
+
 /// [`warm`]: `R_ENGINE_CLIP_WARM=0` turns it off, and with it a decode's wait for the same file's decode on another thread
 /// ([`kept_made`]). It changes no result: only which thread decodes a clip, and when.
 fn warming() -> bool {

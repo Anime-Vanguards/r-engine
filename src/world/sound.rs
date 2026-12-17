@@ -1320,8 +1320,9 @@ fn property_changed(engine: &Engine, state: &mut State, names: &Names, id: Insta
     }
 }
 
-/// The length of SoundId `uri`, read once an engine: an asset id's from the download cache, `<state dir>/sounds/<id>` (fetched
-/// into it as keyframes are, crate::fetches::have: not `--offline` beyond the worker's own cache). None while a live engine
+/// The length of SoundId `uri`, read once an engine: an asset id's from `<id>.ogg` or `<id>.mp3` in an `--animations` folder, else
+/// from the download cache, `<state dir>/sounds/<id>` (fetched into it as keyframes are, crate::fetches::have: not `--offline`
+/// beyond the worker's own cache). None while a live engine
 /// downloads it: the Sound loads at a later step.
 pub(crate) fn length_of(engine: &Engine, uri: &Str) -> Option<Result<f64, String>> {
     let cache = {
@@ -1340,6 +1341,9 @@ pub(crate) fn length_of(engine: &Engine, uri: &Str) -> Option<Result<f64, String
             return super::character_sounds::length(trimmed).ok_or_else(|| "r-engine has none of Studio's own content files".to_string());
         }
         let asset = crate::content_id::asset(&text).ok_or_else(|| "not an asset id".to_string())?;
+        if let Some(given) = crate::animation::given_file(engine, &asset.file_stem(), &["ogg", "mp3"]) {
+            return crate::sound_length::of_file(&given).map(crate::sound_length::Length::seconds);
+        }
         let cached = cache.join(asset.file_stem());
         let stamp = match crate::files::stamp(&cached) {
             Some(stamp) if !stamp.directory && !crate::fetches::live(engine) => stamp,

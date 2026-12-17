@@ -916,7 +916,15 @@ fn refused_class(name: &str) -> Option<&'static str> {
 }
 
 pub fn find_service(engine: &Engine, game: InstanceId, service_name: &str) -> Option<InstanceId> {
-    let state = engine.state.borrow();
+    service_under(engine, &engine.state.borrow(), game, service_name)
+}
+
+/// The DataModel's service of the class, for a caller that holds the state
+pub(crate) fn service_in(engine: &Engine, state: &State, service_name: &str) -> Option<InstanceId> {
+    service_under(engine, state, state.collection.game?, service_name)
+}
+
+fn service_under(engine: &Engine, state: &State, game: InstanceId, service_name: &str) -> Option<InstanceId> {
     state
         .dom
         .at(game)

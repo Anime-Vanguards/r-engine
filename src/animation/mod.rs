@@ -63,6 +63,7 @@ use crate::{
 use clip::{Clip, Tree, priority_rank};
 pub use source::{Loading, enable};
 pub(crate) use source::enable_cold;
+pub(crate) use source::given_file;
 
 /// Roblox's default fade time (Play, Stop, AdjustWeight): 0.100000001.
 pub const DEFAULT_FADE: f64 = 0.1;

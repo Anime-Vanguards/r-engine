@@ -7,7 +7,8 @@
 -- its Output pin connects and disconnects, and GetConnectedWires listing that Wire
 -- members: AudioPlayer:GetInputPins, AudioPlayer:GetOutputPins, AudioPlayer.IsReady, AudioPlayer.IsPlaying
 -- members: AudioPlayer.TimeLength
--- members: AudioPlayer:Play, AudioPlayer:Stop, AudioPlayer:Cancel, AudioPlayer.WiringChanged, AudioPlayer:GetConnectedWires
+-- (AudioPlayer:Play, whose atTime differs: docs_audio_player_playback_conflict.luau)
+-- members: AudioPlayer:Stop, AudioPlayer:Cancel, AudioPlayer.WiringChanged, AudioPlayer:GetConnectedWires
 -- not counted (only type, existence, no-error or a read-back): AudioPlayer.Volume, AudioPlayer.PlaybackSpeed, AudioPlayer.Looping, AudioPlayer.AutoLoad, AudioPlayer.AutoPlay, AudioPlayer.LoopRegion, AudioPlayer.PlaybackRegion
 local function F(X)
 	return string.format("%.5f", X)

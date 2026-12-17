@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ContentProvider
+# source: docs https://create.roblox.com/docs/reference/engine/enums/AssetFetchStatus
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+loads before None; called back true Success; last change Success, reads Success; failed 0 false
+fails before None; called back true Failure; last change Failure, reads Failure; failed 1 true

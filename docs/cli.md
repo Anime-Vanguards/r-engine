@@ -531,6 +531,7 @@ A `Sound` loads its `SoundId` while it is in the DataModel and plays on r-engine
 - **Asset lookup:** `--animations <source>` (repeatable, in order) → `<state dir>/animations` cache →
   external asset worker (`asset` command).
   Missing IDs warn once and load with `Length = 0`.
+- **Sounds there too:** an `<id>.ogg` or `<id>.mp3` in an `--animations` folder is that sound asset's file, looked for before the sound cache, so a `Sound` or an `AudioPlayer` of your own sounds has its length with no fetch.
   - A directory holds `<id>.rbxm`, `<id>.rbxmx` or `<id>.rbx` files. It can also be a read-only shared asset cache. A sharded `.bin` is used only if its `.json` sidecar matches the canonical URI, model kind and byte count.
   - A model file can supply several clips. Assign an `AssetId` attribute to a KeyframeSequence or CurveAnimation, or place the clip directly under an Animation with the matching AnimationId. Duplicate matches within the file fail.
   - For clips with no id, pass a JSON file such as `{"42":{"file":"Moves.rbxm","path":["Moves","Jump"]}}`. Paths name the model root through the exact clip. Relative filenames start at the JSON file's directory. A missing or ambiguous path fails instead of playing the first clip.
@@ -601,7 +602,7 @@ Writes to `--profile-out` (default `<out>/profile` for `record`, `<state dir>/r-
 
 `<state dir>` keeps time-saving caches (all validated automatically; stale entries fall back cleanly):
 - `animations/<id>.rbxm`: cached animation clips (delete to re-fetch).
-- `sounds/<id>`: cached sound assets, as delivered (Ogg Vorbis), that a `Sound`'s `TimeLength` is read from (delete to re-fetch; with `--offline`, a sound not cached here or in the worker's own cache stays unloaded).
+- `sounds/<id>`: cached sound assets, as delivered (Ogg Vorbis), that a `Sound`'s `TimeLength` is read from when no `--animations` folder holds its file (delete to re-fetch; with `--offline`, a sound not cached here or in the worker's own cache stays unloaded).
 - `model-bundles/`: versioned bundle files (`asset-<AssetId>-v<Version>.rbxm`), manifest catalog, memory-mapped compiled `<file>.<key digest>.plan` files (one per `build.rs` conversion digest and file stamp; the four last used of a bundle are kept, and none unused for 14 days), and `recent-*.txt` preload hints.
 - `record/<harness-and-project>.txt`: module list from the previous run for parallel pre-compilation.
 - `services/`, `bin/`, `serve.log`: warm service state.

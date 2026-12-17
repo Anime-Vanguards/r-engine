@@ -43,6 +43,7 @@ A probe that plays an animation names a real asset, which the real engine fetche
 - **On the real asset:** `cargo test --test parity` also runs these probes without the stand-ins where the machine fetches the asset (the download worker writes it into the run's cache), and says on stderr which it could not compare; `node tools/parity/run.mjs --real-assets [--server]` does the same by hand.
 - **A new asset:** a probe on an asset that has no stand-in yet gets one in the same commit, with the Length, Looped and posed joints its lines depend on.
 - **Clips made for the tests:** `clips/<id>.rbxmx` (ids 7000000000000001 up, written by `clips/make.py`) are no asset's stand-ins: a probe whose line says `-- parity: clips` plays them by those ids, r-engine from that folder in every run (`--animations`), the capture from an asset pack that answers the ids offline (a running game refuses RegisterKeyframeSequence). `animation_clips.luau` measures packing, poses, easing, joints and the providers' copies on them.
+- **Tones made for the tests:** `clips/<id>.ogg` (ids 7000000000000101 up) are sounds of 2 s and 0.5 s of our own, which a `-- parity: clips` probe gives a `Sound` or an `AudioPlayer` (`docs_sound_playback.luau`, `docs_audio_player_playback.luau`).
 
 ## Authoring a probe
 
