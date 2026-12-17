@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-14
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/api_747/2026-12-17-204256-13312a
+# captured: 2026-12-17
 easingstyle Linear=0 Sine=1 Back=2 Quad=3 Quart=4 Quint=5 Bounce=6 Elastic=7 Exponential=8 Circular=9 Cubic=10 Bezier=11 Spring=12
 easingstyle-values Enum.EasingStyle.Bezier Enum.EasingStyle.Spring nil Enum.EasingStyle.Spring
 tweeninfo () ok Time:1 DelayTime:0 RepeatCount:0 Reverses:False EasingDirection:Out EasingStyle:Quad
@@ -56,7 +56,7 @@ camera ok Enum.ProjectionType.Perspective Enum.OrthographicMode.Vertical 35 1
 camera-writes ok ok -> Enum.ProjectionType.Perspective | ok -> Enum.ProjectionType.Perspective | error Unable to assign property ProjectionType. Invalid value 5 for enum ProjectionType -> Enum.ProjectionType.Perspective | ok -> Enum.OrthographicMode.Vertical | error Unable to assign property OrthographicMode. EnumItem of type OrthographicMode expected, got an EnumItem of type EasingStyle -> Enum.OrthographicMode.Vertical | ok -> 35 | ok -> 35 | ok -> 1
 camera-changes 0
 capsule ok Enum.PartType.Capsule 6, 2, 4 mass 33.5999985 rays 9 9 miss miss
-editableimage ok error EditableImage:DrawImage: the requested Enum.ImageCombineType is not yet supported | error EditableImage:DrawImage: the requested Enum.ImageCombineType is not yet supported | error EditableImage:DrawImage: the requested Enum.ImageCombineType is not yet supported | error EditableImage:DrawImage: Enum.ImageAlphaType other than Default is not yet supported | error EditableImage:DrawImage: the requested Enum.ImageCombineType is not yet supported | ok  | error EditableImage:DrawRectangle: the requested Enum.ImageCombineType is not yet supported | error EditableImage:DrawRectangle: Enum.ImageAlphaType other than Default is not yet supported | error EditableImage:DrawCircle: the requested Enum.ImageCombineType is not yet supported | error EditableImage:DrawCircle: Enum.ImageAlphaType other than Default is not yet supported | error EditableImage:DrawLine: the requested Enum.ImageCombineType is not yet supported | error EditableImage:DrawLine: Enum.ImageAlphaType other than Default is not yet supported | error EditableImage:DrawImageTransformed: the requested Enum.ImageCombineType is not yet supported | error EditableImage:DrawImageTransformed: Enum.ImageAlphaType other than Default is not yet supported
+editableimage ok ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok 
 ranges ok ok -> 0 | ok -> 0.25 | ok -> 1
 ranges-2d ok ok -> 1 | ok -> 0 | ok -> 0 | ok -> 10000 | ok -> 1 | ok -> 0 | ok -> 1 | ok -> 64 | ok -> -5
 ranges-blur ok Enum.UIBlurStrength.Heavy ok -> 1 | ok -> 0

@@ -21,8 +21,8 @@ local function Kids(Of)
 	return Names(Of:GetChildren())
 end
 local function Try(Label, F, ...)
-	-- (the place's own name, which a Parent lock's message names, is the capture's)
-	print(Label, (string.gsub(P.try(F, ...), "current parent: " .. game.Name .. ",", "current parent: <place>,")))
+	-- (the place's own name, which a Parent lock's message names, is the capture's: a file name in Studio, its punctuation escaped for the pattern)
+	print(Label, (string.gsub(P.try(F, ...), "current parent: " .. string.gsub(game.Name, "%p", "%%%0") .. ",", "current parent: <place>,")))
 end
 
 -- KeyframeSequence

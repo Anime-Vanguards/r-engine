@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.748.0.7481526, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/capability_0748/2026-12-17-204257-33ce45
+# captured: 2026-12-17
 BoxHandleAdornment ok false | ok true | ok true | ok true | ok true | ok false | nil ok false | clone ok true true | reset ok false false false
 BoxHandleAdornment events ok  Changed DoubleSided signal
 ConeHandleAdornment ok false | ok true | ok true | ok true | ok true | ok false | nil ok false | clone ok true true | reset ok false false false

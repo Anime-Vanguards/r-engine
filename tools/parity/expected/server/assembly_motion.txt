@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/assembly_motion/2026-12-17-204256-5652d8
+# captured: 2026-12-17
 join x X root=X linear=1 0 -0.222222224 angular=0 0.5 0 velocity=1 0 0 rotvelocity=0 0.5 0
 join x Y root=X linear=1 0 -0.222222224 angular=0 0.5 0 velocity=1 0 -2 rotvelocity=0 0.5 0
 join x-part1 X root=X linear=1 0 -0.222222224 angular=0 0.5 0 velocity=1 0 0 rotvelocity=0 0.5 0

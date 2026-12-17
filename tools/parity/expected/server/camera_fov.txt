@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.748.0.7481526, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-22
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/camera_fov/2026-12-17-204257-c294f1
+# captured: 2026-12-17
 default 70 88.876533508300781 70
 fov 1 0.017454177141189575 1
 fov 2 0.069827347993850708 2

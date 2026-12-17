@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-02
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/audio_pins/2026-12-17-204256-830ae3
+# captured: 2026-12-17
 AudioAnalyzer in ok(1) {1=string:Input} out ok(1) {} same false
 AudioAnalyzer wires ok(1) {} ok(1) {} ok(1) {}
 AudioChannelMixer in ok(1) {1=string:BackLeft,2=string:BackRight,3=string:Center,4=string:Input,5=string:Left,6=string:Right,7=string:Sub,8=string:SurroundLeft,9=string:SurroundRight,10=string:TopBackLeft,11=string:TopBackRight,12=string:TopLeft,13=string:TopRight} out ok(1) {1=string:Output} same false

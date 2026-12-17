@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-19
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/cframe_angle_between/2026-12-17-203552-06b8e0
+# captured: 2026-12-17
 exists ok function
 identity | 1 0 0 0 1 0 0 0 1 | 1 0 0 0 1 0 0 0 1 | 0
 x 1e-08 | 1 0 0 0 1 0 0 0 1 | 1 -0 0 0 1 -9.9999999392252903e-09 0 9.9999999392252903e-09 1 | 0

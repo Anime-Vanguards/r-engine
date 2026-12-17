@@ -2230,5 +2230,89 @@
 			"line": "Roboto rule \"Office\" ",
 			"why": "Roboto \"Office\" at size 48 measures 110 where Studio measures 108: r-engine reads the open Roboto file, whose ffi ligature or kerns measure 2 px wider than the face Studio 0.751 has; open as TEXT-METRICS-751 (font versions)"
 		}
+	],
+	"animation_writes": [
+		{
+			"line": "parent nil name Idle length at load 4.30000019",
+			"why": "Studio 0.751's play test has the animation's length (4.3 s) when LoadAnimation returns, on a client and a server, so the reads before it arrives see a loaded track; r-engine's arrives a frame or more later (recording 2026-12-17; an older capture arrived later too, so this may follow Studio's asset cache)"
+		},
+		{
+			"line": "set before arrival ok 4",
+			"why": "Studio 0.751's play test has the animation's length (4.3 s) when LoadAnimation returns, on a client and a server, so the reads before it arrives see a loaded track; r-engine's arrives a frame or more later (recording 2026-12-17; an older capture arrived later too, so this may follow Studio's asset cache)"
+		},
+		{
+			"line": "time of keyframe before error Could not find a keyframe by that name!",
+			"why": "Studio 0.751's play test has the animation's length (4.3 s) when LoadAnimation returns, on a client and a server, so the reads before it arrives see a loaded track; r-engine's arrives a frame or more later (recording 2026-12-17; an older capture arrived later too, so this may follow Studio's asset cache)"
+		},
+		{
+			"line": "arrived true within a second true after a frame or more false",
+			"why": "Studio 0.751's play test has the animation's length (4.3 s) when LoadAnimation returns, on a client and a server, so the reads before it arrives see a loaded track; r-engine's arrives a frame or more later (recording 2026-12-17; an older capture arrived later too, so this may follow Studio's asset cache)"
+		}
+	],
+	"api_747": [
+		{
+			"line": "editableimage ok ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok ",
+			"why": "Studio 0.751 draws with every Enum.ImageCombineType this line passes to DrawImage and DrawImageTransformed; r-engine refuses some as not yet supported (recording 2026-12-17)"
+		}
+	],
+	"audio_mixer": [
+		{
+			"line": "moved in 15..20 of 20 frames false by whole blocks true",
+			"why": "a count of frames in which the audio clock moved: a Studio play test's server steps several frames to one audio block, so fewer than 15 of 20 frames see it move; r-engine steps 1/60 s"
+		}
+	],
+	"audio_place_entry": [
+		{
+			"line": "0 back 50",
+			"why": "an AudioListener whose part moved while out of the DataModel is heard at its new place (50) the moment it comes back, in Studio 0.751; r-engine reads the place it left from (40) (recording 2026-12-17)"
+		},
+		{
+			"line": "2 back 50",
+			"why": "an AudioListener whose part moved while out of the DataModel is heard at its new place (50) the moment it comes back, in Studio 0.751; r-engine reads the place it left from (40) (recording 2026-12-17)"
+		}
+	],
+	"audio_place_reads": [
+		{
+			"line": "listener AudioInteractionGroup neither both next both",
+			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
+		},
+		{
+			"line": "listener Parent nil and back neither both next both",
+			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
+		},
+		{
+			"line": "emitter AudioInteractionGroup neither both next both",
+			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
+		},
+		{
+			"line": "emitter Parent nil and back neither both next both",
+			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
+		},
+		{
+			"line": "listener part nil and back neither both next both",
+			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
+		},
+		{
+			"line": "listener model nil and back neither both next both",
+			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
+		},
+		{
+			"line": "emitter part nil and back neither both next both",
+			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
+		},
+		{
+			"line": "folder nil and back neither both next both",
+			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
+		}
+	],
+	"camera_cutoff": [
+		{
+			"line": "cut random 3 true 25.851 2",
+			"why": "Studio 0.751 gives another largest cutoff distance for two of the random scenes (25.851 for 13.304, 14.109 for 7.711); which part its rays stop at there is not worked out (recording 2026-12-17)"
+		},
+		{
+			"line": "cut random 6 true 14.109 2",
+			"why": "Studio 0.751 gives another largest cutoff distance for two of the random scenes (25.851 for 13.304, 14.109 for 7.711); which part its rays stop at there is not worked out (recording 2026-12-17)"
+		}
 	]
 }

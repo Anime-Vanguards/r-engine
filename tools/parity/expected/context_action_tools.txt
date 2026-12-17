@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/context_action_tools/2026-12-17-203553-5fb00d
+# captured: 2026-12-17
 a tool in a model that is no character | A.DescendantAdded One, A.ChildAdded One, One.AncestryChanged A | icon []
 the model made the character |  | icon [rbxassetid://3]
 the tool out | A.DescendantRemoving One, unequipped 1 One icon [], A.ChildRemoved One, One.AncestryChanged nil | icon []

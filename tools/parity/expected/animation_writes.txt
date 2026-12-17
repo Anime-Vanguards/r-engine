@@ -1,9 +1,9 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-27
-parent nil name Idle length at load 0
-set before arrival ok -0.30000001192092896
-time of keyframe before error Invalid operation for this animation format.
-arrived true within a second true after a frame or more true
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/animation_writes/2026-12-17-203550-1e22bf
+# captured: 2026-12-17
+parent nil name Idle length at load 4.30000019
+set before arrival ok 4
+time of keyframe before error Could not find a keyframe by that name!
+arrived true within a second true after a frame or more false
 time of keyframe after error Could not find a keyframe by that name!
 looped true
 playing changed 0  transform signal 0 posed true

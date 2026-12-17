@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-24
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/assembly_mass/2026-12-17-204256-9f19f3
+# captured: 2026-12-17
 lone-anchored Lone root=Lone mass=inf text=inf get=5.5999999046325684 own=5.5999999046325684 centre=320 60 40 centretext=320, 60, 40 linear=0 0 0 angular=0 0 0 velocity=0 0 0 rotvelocity=0 0 0
 lone-anchored flipped Lone root=Lone mass=5.5999999046325684 text=5.599999904632568 get=5.5999999046325684 own=5.5999999046325684 centre=320 60 40 centretext=320, 60, 40 linear=0 0 0 angular=0 0 0 velocity=0 0 0 rotvelocity=0 0 0
 lone-anchored flipped-frame Lone root=Lone mass=5.5999999046325684 text=5.599999904632568 get=5.5999999046325684 own=5.5999999046325684 centre=320 60 40 centretext=320, 60, 40 linear=0 0 0 angular=0 0 0 velocity=0 0 0 rotvelocity=0 0 0

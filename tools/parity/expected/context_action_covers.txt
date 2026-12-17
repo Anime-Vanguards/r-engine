@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/context_action_covers/2026-12-17-203552-abdd93
+# captured: 2026-12-17
 same key | A1: []  B2: [A1 Cancel]
 other key | A1: []  B2: []
 lower priority | A1: []  B2: [A1 Cancel]
@@ -137,7 +137,7 @@ key and type in one, both over | A1 A1
 jump, Space, Space over | A2
 Space, jump, Space over | A2
 empty inputs | 
-Enum.UserInputType.Keyboard 259 | 
+Enum.UserInputType.Keyboard 268 | 
 Enum.UserInputType.Gamepad1 24 | ButtonX ButtonY ButtonA ButtonB ButtonR1 ButtonL1 ButtonR2 ButtonL2 ButtonR3 ButtonL3 ButtonStart ButtonSelect DPadLeft DPadRight DPadUp DPadDown Thumbstick1 Thumbstick2 ButtonCenter ButtonBack ButtonUp ButtonDown ButtonLeft ButtonRight
 Enum.UserInputType.MouseButton1 0 | 
 Enum.UserInputType.Touch 0 | 

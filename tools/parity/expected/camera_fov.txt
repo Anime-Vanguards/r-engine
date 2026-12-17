@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.748.0.7481526, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-22
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/camera_fov/2026-12-17-203551-3b9f12
+# captured: 2026-12-17
 default 70 88.876533508300781 70
 fov 1 0.017454177141189575 1
 fov 2 0.069827347993850708 2

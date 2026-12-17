@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-27
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/animation_value_curves/2026-12-17-203550-ca2b0f
+# captured: 2026-12-17
 new Length 0 ValueType nil
 ValuesAndTimes error ValuesAndTimes is not a valid member of ValueCurve "Instance"
 get empty ok 1 nil nil

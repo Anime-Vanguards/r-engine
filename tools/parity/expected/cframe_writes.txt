@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/cframe_writes/2026-12-17-203552-b31a0a
+# captured: 2026-12-17
 write column 0 anchored:same | free=anchored | loose=anchored | attachment=anchored | weld-c0=anchored | value=anchored | pivot-to=anchored | world-pivot=anchored | camera=anchored
 write column 9.9999999999999995e-08 anchored:same | free=anchored | loose=anchored | attachment:300 40 300 0.921060979 -0.389418334 0 0.389418334 0.921060979 -0 0 0 1 | weld-c0=anchored | value=anchored | pivot-to=anchored | world-pivot=anchored | camera=anchored
 write column 9.9999999999999995e-07 anchored:same | free=anchored | loose=anchored | attachment:300 40 300 0.921060979 -0.389418334 0 0.389418334 0.921060979 -0 0 0 1 | weld-c0:300 40 300 0.921060979 -0.389418334 1.13686838e-13 0.389418334 0.921060979 2.84217094e-14 0 0 1 | value=anchored | pivot-to=anchored | world-pivot=anchored | camera=anchored

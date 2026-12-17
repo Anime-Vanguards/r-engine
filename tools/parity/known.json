@@ -2516,5 +2516,121 @@
 			"line": "player ok \"\" \"!Key A1 ",
 			"why": "expected file is the Studio 0.747 capture; the probe's Studio 0.751 recording parity/localization_lookup/2026-12-17-022213-f4e79d (two takes equal) has this line with en-us, as r-engine prints it; the entry that brings the 0.751 expected file removes this"
 		}
+	],
+	"animation_writes": [
+		{
+			"line": "parent nil name Idle length at load 4.30000019",
+			"why": "Studio 0.751's play test has the animation's length (4.3 s) when LoadAnimation returns, on a client and a server, so the reads before it arrives see a loaded track; r-engine's arrives a frame or more later (recording 2026-12-17; an older capture arrived later too, so this may follow Studio's asset cache)"
+		},
+		{
+			"line": "set before arrival ok 4",
+			"why": "Studio 0.751's play test has the animation's length (4.3 s) when LoadAnimation returns, on a client and a server, so the reads before it arrives see a loaded track; r-engine's arrives a frame or more later (recording 2026-12-17; an older capture arrived later too, so this may follow Studio's asset cache)"
+		},
+		{
+			"line": "time of keyframe before error Could not find a keyframe by that name!",
+			"why": "Studio 0.751's play test has the animation's length (4.3 s) when LoadAnimation returns, on a client and a server, so the reads before it arrives see a loaded track; r-engine's arrives a frame or more later (recording 2026-12-17; an older capture arrived later too, so this may follow Studio's asset cache)"
+		},
+		{
+			"line": "arrived true within a second true after a frame or more false",
+			"why": "Studio 0.751's play test has the animation's length (4.3 s) when LoadAnimation returns, on a client and a server, so the reads before it arrives see a loaded track; r-engine's arrives a frame or more later (recording 2026-12-17; an older capture arrived later too, so this may follow Studio's asset cache)"
+		}
+	],
+	"api_747": [
+		{
+			"line": "editableimage ok ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok ",
+			"why": "Studio 0.751 draws with every Enum.ImageCombineType this line passes to DrawImage and DrawImageTransformed; r-engine refuses some as not yet supported (recording 2026-12-17)"
+		}
+	],
+	"audio_place_entry": [
+		{
+			"line": "0 back 50",
+			"why": "an AudioListener whose part moved while out of the DataModel is heard at its new place (50) the moment it comes back, in Studio 0.751; r-engine reads the place it left from (40) (recording 2026-12-17)"
+		},
+		{
+			"line": "2 back 50",
+			"why": "an AudioListener whose part moved while out of the DataModel is heard at its new place (50) the moment it comes back, in Studio 0.751; r-engine reads the place it left from (40) (recording 2026-12-17)"
+		}
+	],
+	"audio_place_reads": [
+		{
+			"line": "listener AudioInteractionGroup neither both next both",
+			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
+		},
+		{
+			"line": "listener Parent nil and back neither both next both",
+			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
+		},
+		{
+			"line": "emitter AudioInteractionGroup neither both next both",
+			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
+		},
+		{
+			"line": "emitter Parent nil and back neither both next both",
+			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
+		},
+		{
+			"line": "listener part nil and back neither both next both",
+			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
+		},
+		{
+			"line": "listener model nil and back neither both next both",
+			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
+		},
+		{
+			"line": "emitter part nil and back neither both next both",
+			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
+		},
+		{
+			"line": "folder nil and back neither both next both",
+			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
+		}
+	],
+	"camera_current": [
+		{
+			"line": "nil beside cameras in a Folder only script: wrote ok: current nil start Start<nil> | heartbeat: current nil | heartbeat: Workspace Changed CurrentCamera nil | heartbeat: Workspace CurrentCamera signal nil | heartbeat: Workspace ChildRemoved A | heartbeat: A Parent ReplicatedStorage | postSimulation: made Camera Camera 0 20 20 1 0 -0 -0 0.780868828 0.624695063 0 -0.624695063 0.780868828 focus 0 0 -5 1 0 0 0 1 0 0 0 1 fov 70 | postSimulation: Workspace ChildAdded Made3 | postSimulation: Workspace Changed CurrentCamera Made3 | postSimulation: Workspace CurrentCamera signal Made3 | heartbeat: current Made3<Workspace>",
+			"why": "the camera Studio 0.751 makes when the Workspace has no current camera looks from 0, 20, 20 with a turn of 0.780868828 / 0.624695063; r-engine's has 0.707106829 / 0.707106829 (recording 2026-12-17)"
+		},
+		{
+			"line": "the current camera destroyed script: wrote ok: current Made3<nil> start Start<nil> | heartbeat: current Made3<nil> | heartbeat: Made3 Destroying | heartbeat: Workspace ChildRemoved Made3 | heartbeat: Made3 Parent nil | postSimulation: made Camera Camera 0 20 20 1 0 -0 -0 0.780868828 0.624695063 0 -0.624695063 0.780868828 focus 0 0 -5 1 0 0 0 1 0 0 0 1 fov 70 | postSimulation: Workspace ChildAdded Made4 | postSimulation: Workspace Changed CurrentCamera Made4 | postSimulation: Workspace CurrentCamera signal Made4 | heartbeat: current Made4<Workspace>",
+			"why": "the camera Studio 0.751 makes when the Workspace has no current camera looks from 0, 20, 20 with a turn of 0.780868828 / 0.624695063; r-engine's has 0.707106829 / 0.707106829 (recording 2026-12-17)"
+		},
+		{
+			"line": "the current camera into ReplicatedStorage script: wrote ok: current Made4<ReplicatedStorage> start Start<nil> | heartbeat: current Made4<ReplicatedStorage> | heartbeat: Workspace ChildRemoved Made4 | heartbeat: Made4 Parent ReplicatedStorage | postSimulation: made Camera Camera 0 20 20 1 0 -0 -0 0.780868828 0.624695063 0 -0.624695063 0.780868828 focus 0 0 -5 1 0 0 0 1 0 0 0 1 fov 70 | postSimulation: Workspace ChildAdded Made5 | postSimulation: Workspace Changed CurrentCamera Made5 | postSimulation: Workspace CurrentCamera signal Made5 | heartbeat: current Made5<Workspace>",
+			"why": "the camera Studio 0.751 makes when the Workspace has no current camera looks from 0, 20, 20 with a turn of 0.780868828 / 0.624695063; r-engine's has 0.707106829 / 0.707106829 (recording 2026-12-17)"
+		},
+		{
+			"line": "the current camera to nil script: wrote ok: current Made5<nil> start Start<nil> | heartbeat: current Made5<nil> | heartbeat: Workspace ChildRemoved Made5 | heartbeat: Made5 Parent nil | postSimulation: made Camera Camera 0 20 20 1 0 -0 -0 0.780868828 0.624695063 0 -0.624695063 0.780868828 focus 0 0 -5 1 0 0 0 1 0 0 0 1 fov 70 | postSimulation: Workspace ChildAdded Made6 | postSimulation: Workspace Changed CurrentCamera Made6 | postSimulation: Workspace CurrentCamera signal Made6 | heartbeat: current Made6<Workspace>",
+			"why": "the camera Studio 0.751 makes when the Workspace has no current camera looks from 0, 20, 20 with a turn of 0.780868828 / 0.624695063; r-engine's has 0.707106829 / 0.707106829 (recording 2026-12-17)"
+		},
+		{
+			"line": "a destroyed camera script: wrote ok: current Gone<nil> start Start<nil> | heartbeat: current Gone<nil> | heartbeat: Workspace Changed CurrentCamera Gone | heartbeat: Workspace CurrentCamera signal Gone | heartbeat: Workspace ChildRemoved Made6 | heartbeat: Made6 Parent nil | postSimulation: made Camera Camera 0 20 20 1 0 -0 -0 0.780868828 0.624695063 0 -0.624695063 0.780868828 focus 0 0 -5 1 0 0 0 1 0 0 0 1 fov 70 | postSimulation: Workspace ChildAdded Made7 | postSimulation: Workspace Changed CurrentCamera Made7 | postSimulation: Workspace CurrentCamera signal Made7 | heartbeat: current Made7<Workspace>",
+			"why": "the camera Studio 0.751 makes when the Workspace has no current camera looks from 0, 20, 20 with a turn of 0.780868828 / 0.624695063; r-engine's has 0.707106829 / 0.707106829 (recording 2026-12-17)"
+		}
+	],
+	"camera_cutoff": [
+		{
+			"line": "cut random 3 true 25.851 2",
+			"why": "Studio 0.751 gives another largest cutoff distance for two of the random scenes (25.851 for 13.304, 14.109 for 7.711); which part its rays stop at there is not worked out (recording 2026-12-17)"
+		},
+		{
+			"line": "cut random 6 true 14.109 2",
+			"why": "Studio 0.751 gives another largest cutoff distance for two of the random scenes (25.851 for 13.304, 14.109 for 7.711); which part its rays stop at there is not worked out (recording 2026-12-17)"
+		}
+	],
+	"cframe_new_quat": [
+		{
+			"line": "scale 9.9999999999999995e-21 1 | 0 0 0 -2.9826097248873473e-21 1.9714670521593673e-21 -2.3846938513307553e-21 -9.029429249620691e-21 | 0 0 0 0.80853003263473511 -0.54825371503829956 -0.21377336978912354 0.31304779648780823 0.70834392309188843 -0.6326555609703064 0.49827933311462402 0.44460076093673706 0.74434578418731689",
+			"why": "Studio 0.751 normalizes a quaternion of length 1e-20 to a rotation; r-engine's squared length underflows to 0 and the rotation reads inf and nan (recording 2026-12-17)"
+		},
+		{
+			"line": "scale 9.9999999999999995e-21 2 | 0 0 0 -6.7591496635250781e-21 2.6049850135403761e-21 -6.6837695990319156e-21 -1.6897266294153568e-21 | 0 0 0 -0.029151201248168945 -0.57801145315170288 0.81547927856445312 -0.12627191841602325 -0.80713677406311035 -0.57663166522979736 0.99154376983642578 -0.11979737877845764 -0.049417257308959961",
+			"why": "Studio 0.751 normalizes a quaternion of length 1e-20 to a rotation; r-engine's squared length underflows to 0 and the rotation reads inf and nan (recording 2026-12-17)"
+		}
+	],
+	"context_action_covers": [
+		{
+			"line": "Enum.UserInputType.Keyboard 268 | ",
+			"why": "how many of the listed inputs a Keyboard binding covers: 268 in Studio 0.751, 259 in r-engine; which nine differ is not worked out (recording 2026-12-17)"
+		}
 	]
 }

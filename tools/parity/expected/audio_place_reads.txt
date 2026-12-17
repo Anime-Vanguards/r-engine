@@ -1,32 +1,32 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-12
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/audio_place_reads/2026-12-17-203551-bfe386
+# captured: 2026-12-17
 nothing neither neither next both
 listener Name neither listener next both
 listener Name same neither neither next both
 listener Archivable neither listener next both
-listener AudioInteractionGroup neither listener next both
+listener AudioInteractionGroup neither both next both
 listener attribute neither listener next both
 listener tag neither listener next both
 listener SetDistanceAttenuation neither neither next both
 listener SetAngleAttenuation neither neither next both
 listener child neither neither next both
 listener Parent away and back neither listener next both
-listener Parent nil and back neither listener next both
+listener Parent nil and back neither both next both
 emitter Name neither emitter next both
 emitter Archivable neither emitter next both
-emitter AudioInteractionGroup neither emitter next both
+emitter AudioInteractionGroup neither both next both
 emitter attribute neither emitter next both
 emitter DistanceAttenuationMode neither emitter next both
 emitter DistanceAttenuationBounds neither emitter next both
 emitter SetDistanceAttenuation neither neither next both
 emitter Parent away and back neither emitter next both
-emitter Parent nil and back neither emitter next both
-listener part nil and back neither neither next both
-listener model nil and back neither neither next both
+emitter Parent nil and back neither both next both
+listener part nil and back neither both next both
+listener model nil and back neither both next both
 listener model away and back neither neither next both
-emitter part nil and back neither neither next both
+emitter part nil and back neither both next both
 emitter model away and back neither neither next both
-folder nil and back neither neither next both
+folder nil and back neither both next both
 part CFrame alone neither neither next both
 part Anchored neither neither next both
 wire Name neither neither next both

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-17
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/axis_angle_small/2026-12-17-203551-5a0da3
+# captured: 2026-12-17
 identity 1 0 0 0 | 0 0 0 1 0 0 0 1 0 0 0 1
 moved 1 0 0 0 | 1 2 3 1 0 0 0 1 0 0 0 1
 step-diagonal 1 0 0 0 | 0 0 0 0.99999994 0 0 0 1 0 0 0 1
