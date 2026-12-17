@@ -404,6 +404,28 @@ fn ownership_refused(engine: &Engine, part: InstanceId) -> Option<&'static str> 
     None
 }
 
+/// The root parts of the assemblies of `part`'s mechanism: those its joints and constraints connect, its own first
+pub(super) fn mechanism_roots(state: &mut State, reflection: &Reflection, part: InstanceId) -> Vec<InstanceId> {
+    let mut parts = vec![part];
+    let mut seen: FxHashSet<InstanceId> = FxHashSet::from_iter([part]);
+    let mut roots = Vec::new();
+    let mut at = 0;
+    while at < parts.len() {
+        let part = parts[at];
+        at += 1;
+        let root = joints::root_part(state, reflection, part).unwrap_or(part);
+        if !roots.contains(&root) {
+            roots.push(root);
+        }
+        for entry in joints::part_joints(state, reflection, part) {
+            if state.dom.get(entry.other).is_some() && seen.insert(entry.other) {
+                parts.push(entry.other);
+            }
+        }
+    }
+    roots
+}
+
 fn owner_root(engine: &Engine, part: InstanceId) -> InstanceId {
     joints::root_part(&mut engine.state.borrow_mut(), &engine.reflection, part).unwrap_or(part)
 }
@@ -666,7 +688,15 @@ pub fn install(engine: &Rc<Engine>) {
         let root = owner_root(engine, id);
         // (an instance that is no Player sets no player: a server takes a Folder without an error)
         let owner = owner.filter(|&owner| player.is_some_and(|player| engine.reflection.class(engine.state.borrow().dom.at(owner).class).is_a(player)));
-        engine.state.borrow_mut().ownership.set(root, Some(owner), engine.options.physics);
+        // (one of a mechanism's assemblies with no anchored part sets it for all of them: Roblox's documentation, physics/network-ownership)
+        let roots = {
+            let mut state = engine.state.borrow_mut();
+            let roots = mechanism_roots(&mut state, &engine.reflection, id);
+            if roots.iter().any(|&root| joints::is_anchored(&state, root)) { vec![root] } else { roots }
+        };
+        for root in roots {
+            engine.state.borrow_mut().ownership.set(root, Some(owner), engine.options.physics);
+        }
         if engine.options.physics { super::ownership::update(engine); }
         Ok(none())
     }));
@@ -684,16 +714,33 @@ pub fn install(engine: &Rc<Engine>) {
         None => Ok(values([LuaValue::Boolean(true)])),
     }));
 
-    // Model's persistent players: a server streams to them, a client refuses (measured: GetPersistentPlayers lists none either way)
-    add(model, "GetPersistentPlayers", method(|lua, engine, _, _| list(lua, engine, &[])));
+    // Model's persistent players: a server lists those it added and streams the model to them, a client refuses to add one and
+    // lists its own player when the server added it (Roblox's documentation, Model:GetPersistentPlayers; loopback/regions.rs)
+    add(model, "GetPersistentPlayers", method(|lua, engine, id, _| {
+        if engine.options.server() {
+            let players = engine.state.borrow().persistent_players.get(&id).cloned().unwrap_or_default();
+            return list(lua, engine, &players);
+        }
+        let own = engine.world().local_player.filter(|_| crate::loopback::is_persistent(engine, id));
+        list(lua, engine, own.as_slice())
+    }));
     for text in ["AddPersistentPlayer", "RemovePersistentPlayer"] {
-        add(model, text, method(|_, engine, _, args| {
-            if object_argument(args, 1)?.is_none() {
+        add(model, text, method(move |_, engine, id, args| {
+            let Some(player) = object_argument(args, 1)? else {
                 return raise("PersistentPerPlayer player not specified.");
-            }
+            };
             if !engine.options.server() {
                 return raise("PersistentPerPlayer API can only be called from the Server.");
             }
+            {
+                let mut state = engine.state.borrow_mut();
+                let players = state.persistent_players.entry(id).or_default();
+                players.retain(|&held| held != player);
+                if text == "AddPersistentPlayer" {
+                    players.push(player);
+                }
+            }
+            crate::loopback::remotes::persistent_changed(engine, id, player, text);
             Ok(none())
         }));
     }

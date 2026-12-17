@@ -1,0 +1,10 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Player
+# source: docs https://create.roblox.com/docs/reference/engine/enums/StreamOutBehavior
+server: ReplicationFocus to start with: nil
+client: by the character: true
+client: 2,000 studs away: false
+client: the focus there, the part there: true
+client: a part made there since: true
+client: one made by the character since: false
+client: what was by the character: true
+client: the focus nil again, the part by the character: true

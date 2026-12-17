@@ -668,7 +668,10 @@ const BEHAVIOR_ONLY_NAMES: &[&str] = &[
 /// lists them for the class. The engine finds their behaviours; the metadata lists them as [`MemberOrigin::Engine`] members,
 /// with no parameters or types (none are recorded). members.rs's tests check this list and [`BEHAVIOR_PROPERTIES`] against a
 /// started engine's behaviours in the client, server and edit run contexts.
-const BEHAVIOR_METHODS: &[(&str, &[&str])] = &[("Player", BEHAVIOR_ONLY_NAMES)];
+const BEHAVIOR_METHODS: &[(&str, &[&str])] = &[
+    ("Player", BEHAVIOR_ONLY_NAMES),
+    ("NetworkServer", &["EncryptStringForPlayerId"]),
+];
 
 /// The properties a script reads (and writes) only through the engine's behaviours: (class, name, script type, engine type,
 /// read-only, serialized). Scripts' Source, which the dump lists for no class (its engine type unrecorded), and TextBox's
@@ -1229,7 +1232,7 @@ impl Reflection {
                 }
                 // (services port) Behaviour members the dump does not list: the Luau runtime finds
                 // behaviours by string, so they need a name id to be registered and found here
-                for name in BEHAVIOR_ONLY_NAMES {
+                for name in BEHAVIOR_METHODS.iter().flat_map(|(_, names)| names.iter()) {
                     reflection.intern(name);
                 }
                 reflection.version = dump.version.unwrap_or_default();

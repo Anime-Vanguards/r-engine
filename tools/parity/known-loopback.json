@@ -178,19 +178,5 @@
 			"line": "client: direct events: Direct Destroying, KeptDirect Destroying, KeptDirect.Root Destroying, StaysDirect Destroying, StaysDirect.Inner Destroying",
 			"why": "the order only: Studio's client destroys a tree the server destroyed in the containers in the server's order, the instance the client had moved out of it (into a folder of its own) in its server place, between its server siblings; r-engine's client destroys its copy of the tree with what is still in it there, then the copy it moved out (each instance destroyed, its Destroying fired, as in Studio)"
 		}
-	],
-	"docs_net_ownership_assemblies": [
-		{
-			"line": "server: hinged assembly's owner after SetNetworkOwner on the other: player true",
-			"why": "the network ownership guide says ownership applies to a whole mechanism and an assembly anchored and unanchored again returns to automatic ownership or its set owner; r-engine sets the owner of one assembly of a hinged mechanism alone and loses a set or automatic owner across anchoring"
-		},
-		{
-			"line": "server: lone assembly anchored and unanchored: GetNetworkOwnershipAuto true",
-			"why": "the network ownership guide says ownership applies to a whole mechanism and an assembly anchored and unanchored again returns to automatic ownership or its set owner; r-engine sets the owner of one assembly of a hinged mechanism alone and loses a set or automatic owner across anchoring"
-		},
-		{
-			"line": "server: anchored assembly unanchored: owner player true",
-			"why": "the network ownership guide says ownership applies to a whole mechanism and an assembly anchored and unanchored again returns to automatic ownership or its set owner; r-engine sets the owner of one assembly of a hinged mechanism alone and loses a set or automatic owner across anchoring"
-		}
 	]
 }

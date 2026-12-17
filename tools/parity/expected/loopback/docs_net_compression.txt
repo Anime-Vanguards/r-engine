@@ -1,0 +1,9 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/EncodingService
+server: 3000 repetitive bytes compressed take fewer: true
+server: GetDecompressedBufferSize: 3000
+server: DecompressBuffer gives it back: true
+server: level -8: error
+server: level -7: comes back
+server: level 22: comes back
+server: level 23: error
+server: a buffer that is not compressed: size nil, DecompressBuffer error

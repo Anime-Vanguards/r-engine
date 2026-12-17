@@ -90,6 +90,10 @@ struct Names {
     character_added: NameId,
     character_removing: NameId,
     player_removing: NameId,
+    /// PlayerRemoving's second argument: why the player left (none where the dump lacks the enum)
+    creator_kick: Option<EnumItemId>,
+    unknown_exit: Option<EnumItemId>,
+    idled: Option<NameId>,
     destroy_behavior: Option<NameId>,
     disabled: Option<EnumItemId>,
     /// What a load reads ([`load_character`], [`network_step`])
@@ -120,6 +124,8 @@ struct Kick {
     own: bool,
     /// The connection closed (in an earlier frame): the player leaves at this frame's network step
     closed: bool,
+    /// A Player:Kick closed it, not the client leaving: PlayerRemoving's reason
+    kicked: bool,
 }
 
 /// The engine's part of players leaving (State.collection, services' state)
@@ -136,6 +142,11 @@ pub(crate) struct Departures {
     pending: Vec<(f64, InstanceId)>,
     /// Players kicked and not yet gone
     kicks: Vec<Kick>,
+    /// The player a Kick is taking out now ([`player_removing`]'s reason)
+    kicked: Option<InstanceId>,
+    /// When the own player last made an input ([`input_made`]), and how often it has been told it is idle since ([`tell_idle`])
+    last_input: f64,
+    idle_told: u32,
     /// Players a server's Character write spawned: a later spawn copies StarterGui's guis that reset on spawn only
     spawned: Vec<InstanceId>,
     /// Characters the engine loads itself (Players.CharacterAutoLoads): a joining player's, a dead character's player's
@@ -185,6 +196,9 @@ pub(crate) fn install(state: &mut State, reflection: &Reflection, server: bool) 
         character_added,
         character_removing,
         player_removing,
+        creator_kick: reflection.enum_item("PlayerExitReason", "CreatorKick"),
+        unknown_exit: reflection.enum_item("PlayerExitReason", "Unknown"),
+        idled: reflection.name_id("Idled"),
         destroy_behavior: reflection.name_id("PlayerCharacterDestroyBehavior"),
         disabled: reflection.enum_item("PlayerCharacterDestroyBehavior", "Disabled"),
         appearance_loaded: reflection.name_id("CharacterAppearanceLoaded"),
@@ -198,6 +212,7 @@ pub(crate) fn install(state: &mut State, reflection: &Reflection, server: bool) 
 pub(crate) fn set_world(state: &mut State, workspace: InstanceId, local: Option<InstanceId>) {
     state.collection.departures.workspace = Some(workspace);
     state.collection.departures.local = local;
+    state.collection.departures.last_input = state.sched.now;
 }
 
 impl Departures {
@@ -665,7 +680,11 @@ fn reset_player_gui(state: &mut State, reflection: &Reflection, hooks: &Hooks, p
 /// PlayerRemoving; on a server its Parent locks, and the Player is to be destroyed five seconds on.
 pub(crate) fn player_removing(state: &mut State, player: InstanceId, players: InstanceId) {
     let Some(names) = state.collection.departures.names else { return };
-    core::fire_event(state, players, names.player_removing, vec![Value::Instance(player)]);
+    // (PlayerExitReason's page: CreatorKick where a Player:Kick did it, Unknown for "all other disconnect reasons")
+    let reason = if state.collection.departures.kicked == Some(player) { names.creator_kick } else { names.unknown_exit };
+    let mut arguments = vec![Value::Instance(player)];
+    arguments.extend(reason.map(Value::EnumItem));
+    core::fire_event(state, players, names.player_removing, arguments);
     if !state.collection.departures.server {
         return;
     }
@@ -696,7 +715,7 @@ pub(crate) fn kick(state: &mut State, player: InstanceId) {
         return;
     }
     let due = state.sched.now + KICK_DELAY;
-    state.collection.departures.kicks.push(Kick { player, due, frames: 0, own: false, closed: false });
+    state.collection.departures.kicks.push(Kick { player, due, frames: 0, own: false, closed: false, kicked: true });
 }
 
 /// A loopback client's Kick of its own player, on the server (loopback/mod.rs kicked_itself): the player leaves at the network step
@@ -711,7 +730,7 @@ pub(crate) fn kicked_itself(state: &mut State, player: InstanceId, latency: u32)
     match kicks.iter_mut().find(|kick| kick.player == player) {
         Some(kick) if kick.closed => {}
         Some(kick) => (kick.frames, kick.own) = (frames, true),
-        None => kicks.push(Kick { player, due: f64::INFINITY, frames, own: true, closed: false }),
+        None => kicks.push(Kick { player, due: f64::INFINITY, frames, own: true, closed: false, kicked: true }),
     }
 }
 
@@ -786,7 +805,7 @@ pub(crate) fn leave_soon(state: &mut State, player: InstanceId) -> bool {
     let kicks = &mut state.collection.departures.kicks;
     match kicks.iter_mut().find(|kick| kick.player == player) {
         Some(kick) => kick.closed = true,
-        None => kicks.push(Kick { player, due: now, frames: 0, own: false, closed: true }),
+        None => kicks.push(Kick { player, due: now, frames: 0, own: false, closed: true, kicked: false }),
     }
     true
 }
@@ -798,6 +817,9 @@ pub(crate) fn leave_soon(state: &mut State, player: InstanceId) -> bool {
 /// loopback::connection_closed). A kicked player that left meanwhile is forgotten. Nothing kicked: one compare.
 pub(crate) fn network_step(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     close_connections(lua, engine)?;
+    if !engine.options.edit_mode() {
+        tell_idle(&mut engine.state.borrow_mut());
+    }
     // (the characters the engine loads itself: a joined player's, a dead one's after RespawnTime)
     due_loads(lua, engine)?;
     // (the connections of the players that left: their ServerReplicators go after the leave's own events)
@@ -810,6 +832,30 @@ pub(crate) fn network_step(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     crate::world::character_sounds::network_step(lua, engine)?;
     // (and its own character's mood track: world/character_mood.rs)
     crate::world::character_mood::network_step(lua, engine)
+}
+
+/// Seconds without an input before a client's Player.Idled fires, and between its calls from then on, as its page states them
+/// ("approximately two minutes", "every 30 seconds for as long as the player remains idle")
+const IDLE_AFTER: f64 = 120.0;
+const IDLE_EVERY: f64 = 30.0;
+
+/// An input of the own player's (context_actions.rs deliver): its idle time starts over.
+pub(crate) fn input_made(state: &mut State) {
+    let now = state.sched.now;
+    let departures = &mut state.collection.departures;
+    (departures.last_input, departures.idle_told) = (now, 0);
+}
+
+/// Player.Idled of a client's own player, with the seconds since its last input. A server's never fires.
+fn tell_idle(state: &mut State) {
+    let departures = &state.collection.departures;
+    let idle = state.sched.now - departures.last_input;
+    if departures.server || idle < IDLE_AFTER + IDLE_EVERY * f64::from(departures.idle_told) {
+        return;
+    }
+    let (Some(player), Some(idled)) = (departures.local, departures.names.and_then(|names| names.idled)) else { return };
+    state.collection.departures.idle_told += 1;
+    core::fire_event(state, player, idled, vec![Value::Number(idle)]);
 }
 
 fn close_connections(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
@@ -829,7 +875,7 @@ fn close_connections(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 continue;
             }
             if kick.closed {
-                leaving.push(kick.player);
+                leaving.push((kick.player, kick.kicked));
                 if kick.own {
                     own.push(kick.player);
                 }
@@ -851,9 +897,11 @@ fn close_connections(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     }
     if !leaving.is_empty() {
         let muted = Muted::raise(&engine.state.borrow().sched.muted);
-        for player in leaving {
+        for (player, kicked) in leaving {
+            engine.state.borrow_mut().collection.departures.kicked = kicked.then_some(player);
             let _ = crate::lua::instance::set_parent(engine, player, None);
         }
+        engine.state.borrow_mut().collection.departures.kicked = None;
         drop(muted);
     }
     // (the players whose own clients closed their connections: the calls waiting on them raise now)

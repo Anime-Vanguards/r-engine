@@ -1,0 +1,9 @@
+{
+	"name": "signals-ancestry-deferred",
+	"tree": {
+		"$className": "DataModel",
+		"Workspace": {
+			"$properties": { "SignalBehavior": "AncestryDeferred" }
+		}
+	}
+}

@@ -2,6 +2,7 @@
 -- RemoteFunction:InvokeServer as the documentation states it (scripting/events/remote#client-server-client and
 -- #remotefunctions, RemoteFunction): the client's call yields until the callback returns, the callback gets the invoking
 -- player first, only the last callback assigned runs, and an invocation made before any callback is assigned waits for one.
+-- members: RemoteFunction:InvokeServer, RemoteFunction.OnServerInvoke
 local Storage = game:GetService("ReplicatedStorage")
 --- server
 local Player = P.player()

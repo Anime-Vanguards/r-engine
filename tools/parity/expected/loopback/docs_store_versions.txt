@@ -1,0 +1,19 @@
+# source: docs https://create.roblox.com/docs/cloud-services/data-stores/versioning-listing-and-caching
+# source: docs https://create.roblox.com/docs/reference/engine/classes/DataStore
+# source: docs https://create.roblox.com/docs/reference/engine/classes/DataStoreObjectVersionInfo
+# source: docs https://create.roblox.com/docs/reference/engine/classes/GlobalDataStore
+# source: docs https://create.roblox.com/docs/reference/engine/enums/SortDirection
+server: three writes in an hour: 1 version, c
+server: written, then removed: 2 versions, IsDeleted false true
+server: the first one's Version is what SetAsync returned: true
+server: GetVersionAsync of it: first, its key info's Version the same: true
+server: GetAsync of the removed key: nil
+server: descending: IsDeleted true false, the last one the first version: true
+server: the tombstone's CreatedTime later by a second or more: true
+server: versions after a time between the two: 1
+server: versions up to a time between the two: 1
+server: GetVersionAtTimeAsync between the two: first
+server: GetVersionAtTimeAsync an hour before the first: nil
+server: GetVersionAtTimeAsync at 0: error
+server: GetVersionAtTimeAsync 20 minutes ahead: error
+server: a page of one: 1, finished false

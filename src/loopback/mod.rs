@@ -24,6 +24,7 @@ pub mod copier;
 pub mod lazy;
 pub mod remotes;
 pub mod replicate;
+mod regions;
 pub(crate) mod sendable;
 pub mod thread;
 pub mod wire;
@@ -31,10 +32,12 @@ pub mod wire;
 use std::{cell::RefCell, rc::Rc};
 
 use mlua::prelude::*;
+use rustc_hash::FxHashSet;
 
 use crate::{Emulator, Engine, InstanceId, Options, RunContext, instance as core};
 
 pub use bridge::Bridge;
+pub(crate) use regions::is_persistent;
 
 /// A side of the pair.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,6 +82,10 @@ pub struct Endpoint {
     hidden: RefCell<replicate::HiddenTable>,
     /// Persistent parent-to-mask view cache across server frames (replicate.rs [`Views`]), allocated on first routed flush
     views: RefCell<Option<Box<replicate::Views>>>,
+    /// A streaming place's client: PersistentLoaded to come, and whether its character is in a region it has (regions.rs)
+    regions: RefCell<Option<regions::Regions>>,
+    /// A client's: the server's models persistent for its player (regions.rs told; the server's ids)
+    persistent: RefCell<FxHashSet<InstanceId>>,
 }
 
 impl Endpoint {
@@ -91,6 +98,8 @@ impl Endpoint {
             links: RefCell::new(vec![bridge.clone()]),
             hidden: Default::default(),
             views: RefCell::new(None),
+            regions: RefCell::new(None),
+            persistent: Default::default(),
         }
     }
 }
@@ -525,6 +534,7 @@ pub fn join(client_lua: &Lua, client: &Rc<Engine>) -> Result<(), String> {
         // (a client has an empty ServerScriptService: measured, tools/parity/probes/loopback/replicated_services.luau)
         let _ = crate::services::get_service(engine, engine.world().game, "ServerScriptService");
         crate::lua::globals::join_local_player(engine);
+        regions::begin(engine);
         for half in halves(server_bridge, bridge) {
             half.joined.set(true);
             half.joined_at.set(frames);
@@ -564,6 +574,7 @@ pub fn recorded(engine: &Rc<Engine>) -> Rc<Engine> {
 /// "Loaded"); then the player's StarterGear and Backpack arrive. The server starts its scripts in the tree's order, one a session
 /// gives (a session's order differs between sessions of one file: E12 in docs/engine.md). Each starts once.
 pub fn boot(lua: &Lua, engine: &Rc<Engine>, side: Side) -> Result<(), String> {
+    crate::scheduler::read_signal_mode(engine);
     if side == Side::Server {
         let (scripts, _) = eligible(engine, side);
         for script in scripts {
@@ -574,6 +585,8 @@ pub fn boot(lua: &Lua, engine: &Rc<Engine>, side: Side) -> Result<(), String> {
         return Ok(());
     }
     let staged = replicate::stage(engine);
+    // (the server's, which came with the stage)
+    crate::scheduler::read_signal_mode(engine);
     if staged.is_none() {
         copy_player_scripts(engine);
     }
@@ -584,6 +597,7 @@ pub fn boot(lua: &Lua, engine: &Rc<Engine>, side: Side) -> Result<(), String> {
     let rest = match &staged {
         Some(load) => {
             replicate::load(engine, load);
+            crate::scheduler::read_signal_mode(engine);
             copy_player_scripts(engine);
             let (scripts, first) = eligible(engine, side);
             load_order(engine, &scripts[first..])
@@ -1424,6 +1438,7 @@ fn join_threaded(client: &Rc<Engine>, link: &Link) -> Result<(), String> {
     bridge.server_default_sounds.set(default_sounds);
     let _ = crate::services::get_service(client, client.world().game, "ServerScriptService");
     crate::lua::globals::join_local_player(client);
+    regions::begin(client);
     bridge.joined.set(true);
     bridge.joined_at.set(frames);
     Ok(())
@@ -1510,6 +1525,13 @@ pub(crate) fn kicked_itself(client: &Engine) {
 /// legacy step's flush (after the resumed threads, as measured); a RemoteFunction's callback and an answered call resume now.
 /// Nothing due: one compare.
 pub(crate) fn receive(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
+    receive_due(lua, engine)?;
+    regions::step(engine);
+    Ok(())
+}
+
+/// [`receive`]'s messages
+fn receive_due(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let work = {
         let guard = engine.loopback.borrow();
         let Some(endpoint) = guard.as_ref() else { return Ok(()) };

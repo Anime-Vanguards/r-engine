@@ -1,0 +1,11 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Players
+server: BanAsync of 51 users: error
+server: Duration 0: error
+server: Duration -2: error
+server: DisplayReason of 401 characters: error
+server: PrivateReason of 1001 characters: error
+server: UnbanAsync of 51 users: error
+server: GetBanHistoryAsync in Studio: error
+client: BanAsync: error
+client: UnbanAsync: error
+client: GetBanHistoryAsync: error

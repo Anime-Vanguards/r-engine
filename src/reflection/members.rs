@@ -2654,7 +2654,7 @@ mod tests {
             .chain(BEHAVIOR_PROPERTIES.iter().map(|&(class, name, _, _, read_only, _)| (class.to_string(), "property", name.to_string(), read_only)))
             .collect();
         crate::sort::ord(&mut listed);
-        assert_eq!(listed.iter().filter(|entry| entry.1 == "method").count(), BEHAVIOR_ONLY_NAMES.len());
+        assert_eq!(listed.iter().filter(|entry| entry.1 == "method").count(), BEHAVIOR_METHODS.iter().map(|(_, names)| names.len()).sum::<usize>());
         for (mode, context) in [("play", crate::RunContext::Client), ("play", crate::RunContext::Server), ("edit", crate::RunContext::Edit)] {
             let engine = crate::Engine::new(crate::Options { mode: mode.into(), run_context: context, ..crate::Options::default() }).unwrap();
             let lua = mlua::Lua::new();

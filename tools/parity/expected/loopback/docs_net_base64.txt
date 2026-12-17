@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/EncodingService
+server: encoded: Zg== Zm8= Zm9v Zm9vYg== Zm9vYmE= Zm9vYmFy
+server: decoded: f fo foo foob fooba foobar
+server: every byte there and back: true
+server: decoding "****": error

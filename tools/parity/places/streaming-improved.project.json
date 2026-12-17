@@ -1,0 +1,18 @@
+{
+	"name": "streaming-improved",
+	"tree": {
+		"$className": "DataModel",
+		"Workspace": {
+			"$properties": {
+				"StreamingEnabled": true,
+				"StreamingMinRadius": 64,
+				"StreamingTargetRadius": 256,
+				"ModelStreamingBehavior": "Improved"
+			},
+			"Baseplate": {
+				"$className": "Part",
+				"$properties": { "Anchored": true, "Size": [128, 4, 128], "Position": [0, -2, 0] }
+			}
+		}
+	}
+}

@@ -3,6 +3,8 @@
 -- SetNetworkOwnershipAuto, GetNetworkOwnershipAuto, CanSetNetworkOwnership; physics/network-ownership): an anchored part's
 -- ownership cannot be set, a new part is the server's, nil (or no argument) means the server, and a manual owner turns
 -- automatic handling off until SetNetworkOwnershipAuto. Only whether a call errors is printed, never its message.
+-- members: BasePart:SetNetworkOwner, BasePart:GetNetworkOwner, BasePart:SetNetworkOwnershipAuto, BasePart:GetNetworkOwnershipAuto
+-- members: BasePart:CanSetNetworkOwnership
 --- server
 local Player = P.player()
 P.meet("ready")

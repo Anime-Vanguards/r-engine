@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Player
+server: returns: 0 values
+client: 2,000 studs away: false
+client: after the request: true
+client: where nothing was requested: false

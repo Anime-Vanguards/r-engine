@@ -1,0 +1,7 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Player
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Players
+server: a joined player's character with CharacterAutoLoads: true
+server: respawned no sooner than a RespawnTime of 1 and of 4: true true
+server: 3 seconds more of it take 3 seconds longer
+server: respawned with CharacterAutoLoads off: false
+server: after LoadCharacterAsync: true

@@ -1,0 +1,10 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Player
+server: Character before the first spawn: nil
+server: events of the first LoadCharacterAsync: CharacterAdded Changed CharacterAppearanceLoaded
+server: CharacterAdded passed the character: true, CharacterAppearanceLoaded too: true
+server: the character's parent: Workspace, with a Humanoid: true
+server: HasAppearanceLoaded: true
+server: CharacterRemoving fired first: true, with the old character: true
+server: a new character: true, the old one's parent: nil
+server: the tool still in the Backpack: false, the ScreenGui in the PlayerGui: false
+server: the Humanoid's DisplayName is the player's: true, not empty true

@@ -1,0 +1,22 @@
+# source: docs https://create.roblox.com/docs/cloud-services/data-stores
+# source: docs https://create.roblox.com/docs/reference/engine/classes/DataStoreService
+# source: docs https://create.roblox.com/docs/reference/engine/classes/GlobalDataStore
+# source: docs https://create.roblox.com/docs/reference/engine/classes/OrderedDataStore
+server: GetOrderedDataStore again, the same object: true
+server: Neptune : 62
+server: Venus : 25
+server: Janus : 20
+server: ----------
+server: Mars : 19
+server: Diana : 18
+server: ascending: Diana Mars Janus Venus Neptune
+server: from 19: Mars Janus Venus Neptune
+server: from 19 to 25: Mars Janus Venus
+server: a page size of 100: ok
+server: a page size of 101: error
+server: SetAsync("old"): error
+server: after RemoveAsync(Janus): Diana Mars Venus Neptune
+server: BatchGetAsync: Mars 19, Venus 25, Pluto nil
+server: BatchGetAsync of 100 keys: ok
+server: BatchGetAsync of 101 keys: error
+server: BatchGetAsync on a standard store: error

@@ -503,6 +503,7 @@ fn fire_costing_from(
         state.sched.charge_kind((handlers.len() - 1) as f64 * crate::cost::EXTRA_HANDLER_QUEUED, crate::cost::kind::STUDIO);
     }
     let last = handlers.len().saturating_sub(1);
+    state.sched.fires_at_once(state.signals.get(signal).name.as_bytes());
     for (index, handler) in handlers.into_iter().enumerate() {
         let (target, thread_price) = match handler {
             // a thread parked in the signal's Wait resumes at a client's measured price, whatever the signal (cost.rs RESUMED_SIGNAL_WAIT)
@@ -530,6 +531,7 @@ fn fire_costing_from(
         let queued_args = if index == last { std::mem::take(&mut args) } else { args.clone() };
         state.sched.defer_handler_from(target, queued_args, thread_price, signal, sender_vm);
     }
+    state.sched.fired();
 }
 
 /// FireSignal: fires an instance event if it was ever created.

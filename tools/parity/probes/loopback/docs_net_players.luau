@@ -3,6 +3,8 @@
 -- on the client; GetPlayers returns the connected players only (not another child of Players); GetPlayerByUserId finds a
 -- player by UserId and returns nil for an id no player has; GetPlayerFromCharacter matches Player.Character; PlayerAdded fires
 -- on the server for a player who joins after the connection; CharacterAutoLoads and RespawnTime read their stated defaults.
+-- members: Players.LocalPlayer, Players.PlayerAdded, Players:GetPlayers
+-- members: Players:GetPlayerByUserId, Players:GetPlayerFromCharacter
 local Players = game:GetService("Players")
 --- server
 -- (connected before the player joins: the server's half runs from the server's start)

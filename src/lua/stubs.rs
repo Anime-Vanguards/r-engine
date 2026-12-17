@@ -451,6 +451,17 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     )?;
     let e = engine.clone();
     r.set("InLoopback", super::lua_fn(lua, move |_, ()| Ok(e.loopback.borrow().is_some()))?)?;
+    // (Player:RequestStreamAroundAsync's place, on a server: world/gravity.rs request_focus)
+    let e = engine.clone();
+    r.set(
+        "StreamAround",
+        super::lua_fn(lua, move |_, (player, at): (LuaValue, LuaValue)| {
+            if let crate::Value::Vector3(at) = convert::from_lua(&at) {
+                crate::world::gravity::request_focus(&e, instance_of(&player)?, glam::Vec3::new(at.x, at.y, at.z));
+            }
+            Ok(())
+        })?,
+    )?;
     // (an event of a player that its client fires too: a loopback pair's server sends it there; loopback/remotes.rs fire_on_client)
     let e = engine.clone();
     r.set(

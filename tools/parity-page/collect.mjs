@@ -145,6 +145,11 @@ export function probeFiles() {
 	return ['client', 'loopback'].flatMap((set) => readdirSync(join(ROOT, probesDir(set))).filter((f) => f.endsWith('.luau')).map((f) => `${probesDir(set)}/${f}`));
 }
 
+// Each probe file's declared members, by its path
+function declaredByProbe() {
+	return new Map(probeFiles().map((path) => [path, declaredMembers(text(path))]));
+}
+
 // members.json's members less those the Networking or Physics row counts (documented/networking.json, physics.json), so
 // no documented member is a case in two rows. A probe may still declare one of those: it then counts in their row.
 export function scriptMembers() {
@@ -160,8 +165,15 @@ const kindOf = (member) => (member.kind === 'class' && member.area === 'world' ?
 // its declared members. A member is a case: matching when a probe that declares it matches, else a miss with the note
 // differs, unmeasured or untested (the category's how says why). A declared name members.json lacks fails, rather than
 // count nothing. `list` and `declared` stand in for the files in tests.
-export function coverageGroups(statuses, { list = scriptMembers(), declared = new Map(probeFiles().map((path) => [path, declaredMembers(text(path))])) } = {}) {
+export function coverageGroups(statuses, { list = scriptMembers(), declared = declaredByProbe() } = {}) {
+	const by = declaringProbes(statuses, declared);
+	return KINDS.map(([kind, name]) => memberGroup(name, list.filter((m) => kindOf(m) === kind), by)).filter((g) => g.total > 0);
+}
+
+// The probes that declare each member, with their outcomes. A name neither members.json nor a documented list has fails.
+function declaringProbes(statuses, declared) {
 	const known = new Set(read(join(ROOT, 'tools/parity-page/members.json')).members.map((m) => m.name));
+	for (const name of ['networking', 'physics']) for (const entry of readDocumented(name)) known.add(entry.name);
 	const by = new Map();
 	for (const [path, names] of declared) {
 		for (const name of names) {
@@ -170,19 +182,23 @@ export function coverageGroups(statuses, { list = scriptMembers(), declared = ne
 			by.get(name).push({ path, status: statuses.get(path) ?? 'unmeasured' });
 		}
 	}
-	return KINDS.map(([kind, name]) => {
-		const group = { name, total: 0, match: 0, failing: [], passing: [] };
-		for (const member of list.filter((m) => kindOf(m) === kind)) {
-			group.total++;
-			const probes = by.get(member.name) ?? [];
-			const best = probes.find((p) => p.status === 'match') ?? probes.find((p) => p.status === 'differs') ?? probes[0];
-			if (best?.status === 'match') {
-				group.match++;
-				group.passing.push({ name: member.name, path: best.path });
-			} else group.failing.push({ name: member.name, ...(best ? { path: best.path } : {}), note: best ? best.status : 'untested' });
-		}
-		return group;
-	}).filter((g) => g.total > 0);
+	return by;
+}
+
+// A group with each member a case: matching when a probe that declares it matches, else a miss with the note differs,
+// unmeasured or untested
+function memberGroup(name, members, by) {
+	const group = { name, total: 0, match: 0, failing: [], passing: [] };
+	for (const member of members) {
+		group.total++;
+		const probes = by.get(member.name) ?? [];
+		const best = probes.find((p) => p.status === 'match') ?? probes.find((p) => p.status === 'differs') ?? probes[0];
+		if (best?.status === 'match') {
+			group.match++;
+			group.passing.push({ name: member.name, path: best.path });
+		} else group.failing.push({ name: member.name, ...(best ? { path: best.path } : {}), note: best ? best.status : 'untested' });
+	}
+	return group;
 }
 
 export function collect(records, { repo, commit, measured = new Date().toISOString() }) {
@@ -269,6 +285,30 @@ export const NETWORKING = [
 		'loopback/docs_net_invoke_client', 'loopback/docs_net_invoke_server', 'loopback/docs_net_players', 'loopback/docs_net_kick',
 		'loopback/docs_net_containers', 'loopback/docs_net_ownership', 'loopback/docs_net_ownership_assemblies', 'docs_net_json',
 		'docs_datastore_limits',
+		'loopback/docs_net_join_data', 'loopback/docs_net_encrypt_string', 'loopback/docs_net_unreliable_delivery',
+		'loopback/docs_net_base64', 'loopback/docs_net_hashes', 'loopback/docs_net_compression',
+		'loopback/docs_net_load_character', 'loopback/docs_net_respawn_location', 'loopback/docs_net_teams',
+		'loopback/docs_net_auto_jump', 'loopback/docs_net_read_only', 'loopback/docs_net_player_removing',
+		'loopback/docs_net_bans', 'loopback/docs_net_humanoid_model', 'loopback/docs_net_replicator',
+		'loopback/docs_net_game_time', 'loopback/docs_net_idled', 'loopback/docs_net_signals_default',
+		'loopback/docs_net_signals_immediate', 'loopback/docs_net_signals_deferred', 'loopback/docs_net_signals_ancestry',
+		'loopback/docs_net_respawn',
+	] },
+	{ name: 'Documented: stores and messaging', probes: [
+		'loopback/docs_store_values', 'loopback/docs_store_metadata', 'loopback/docs_store_versions',
+		'loopback/docs_store_listing', 'loopback/docs_store_all_scopes', 'loopback/docs_store_cache',
+		'loopback/docs_store_serialization', 'loopback/docs_store_ordered', 'loopback/docs_store_rate_limits',
+		'loopback/docs_store_ordered_list_budget', 'loopback/docs_memory_sorted_map', 'loopback/docs_memory_sorted_range',
+		'loopback/docs_memory_hash_map', 'loopback/docs_memory_queue', 'loopback/docs_memory_limits',
+		'loopback/docs_messaging', 'loopback/docs_store_default',
+	] },
+	{ name: 'Documented: instance streaming', probes: [
+		'loopback/docs_stream_radius', 'loopback/docs_stream_model_modes',
+		'loopback/docs_stream_behavior_default', 'loopback/docs_stream_persistent_loaded',
+		'loopback/docs_stream_persistent_player', 'loopback/docs_stream_improved',
+		'loopback/docs_stream_focus', 'loopback/docs_stream_out',
+		'loopback/docs_stream_request_around', 'loopback/docs_stream_integrity_disabled',
+		'loopback/docs_stream_integrity_radius', 'loopback/docs_stream_integrity_area',
 	] },
 ];
 
@@ -395,22 +435,37 @@ export function caseSources() {
 	return sources;
 }
 
+// Each probe file's outcome on every side it runs on, by its path: 'unmeasured' when a side's expected lines have no allowed
+// source, 'differs' when a line of any side does, else 'match' (as listedGroups scores a listed probe)
+export function sideStatuses(rows, recordingOf) {
+	const rank = { match: 0, differs: 1, unmeasured: 2 };
+	const statuses = new Map();
+	for (const [set, list] of Object.entries(rows)) {
+		for (const row of list) {
+			const path = `${probesDir(set)}/${row.name}.luau`;
+			const status = !recordingOf(`${expectedDir(set)}/${row.name}.txt`) ? 'unmeasured' : row.missing > 0 ? 'differs' : 'match';
+			if (!statuses.has(path) || rank[status] > rank[statuses.get(path)]) statuses.set(path, status);
+		}
+	}
+	return statuses;
+}
+
 // The Networking category and its probes' results (by group, then probe, when the records carry lines) from the three
-// sets' records (listedGroups), and its documented entries with no case. `recordingOf`, `documented` and `exercised` stand
-// in for the files in tests.
-export function networkingCategory(rows, { recordingOf = recording, documented = readDocumented('networking'), exercised = caseSources() } = {}) {
+// sets' records (listedGroups), and its documented members (documented/networking.json), each a case that matches when a
+// probe that declares it (`-- members:`) matches on every side. Every entry stays in the count: a case that only names a
+// member takes nothing out of it. `recordingOf`, `documented` and `declared` stand in for the files in tests.
+export function networkingCategory(rows, { recordingOf = recording, documented = readDocumented('networking'), declared = declaredByProbe() } = {}) {
 	const { groups, results, files } = listedGroups(NETWORKING, rows, recordingOf, 'Networking');
-	const gaps = gapGroup(documented, exercised);
-	if (gaps) groups.push(gaps);
+	if (documented.length) groups.push(memberGroup('Documented members', documented, declaringProbes(sideStatuses(rows, recordingOf), declared)));
 	const found = versions(files);
 	const category = {
 		id: 'networking',
 		name: 'Networking',
-		match: 'A probe matches when all its printed results equal Roblox\'s on each side it runs on, as recorded in Studio or stated in Roblox\'s documentation.',
+		match: 'A probe matches when all its printed results equal Roblox\'s on each side it runs on, as recorded in Studio or stated in Roblox\'s documentation; a documented member matches when a matching probe tests it.',
 		roblox: found.length ? `Roblox Studio ${found.join(' and ')}` : 'nothing recorded yet',
 		how: [
 			'A probe whose expected lines on a side have neither source (the captures taken before 2026-12-16 in simulated headless sessions) is marked unmeasured and counts as a miss until Studio records it.',
-			'"Documented, no case" lists each member, enum item and function of the remotes, players, replication, streaming, data store, memory store, messaging and encoding APIs in Roblox\'s reference that no case on this page exercises, each a miss.',
+			'"Documented members" lists every member, enum item and function of the remotes, players, replication, streaming, data store, memory store, messaging and encoding APIs in Roblox\'s reference. Each probe names the members it tests; a member matches when a probe that names it matches on each side it runs on. Otherwise it differs, is unmeasured, or is untested (no probe names it).',
 		],
 		groups,
 	};

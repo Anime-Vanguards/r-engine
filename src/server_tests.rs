@@ -215,12 +215,12 @@ fn data_stores_keep_copies_versions_and_metadata() {
         assert(Updated.Coins == 15 and UpdatedInfo.Version ~= Version and UpdatedInfo:GetUserIds()[1] == 2)
         assert(UpdatedInfo.CreatedTime == Info.CreatedTime and UpdatedInfo:GetMetadata().Tag == "y")
         assert(Store:UpdateAsync("1", function() return nil end) == nil and Store:GetAsync("1").Coins == 15, "a nil transform cancels")
-        assert(Store:GetVersionAsync("1", Version).Coins == 5)
+        assert(Store:GetVersionAsync("1", Version) == nil and Store:GetVersionAsync("1", UpdatedInfo.Version).Coins == 15, "a write replaces its hour's version")
         print("increment", Store:IncrementAsync("n", 3), Store:IncrementAsync("n"))
         local Removed = Store:RemoveAsync("1")
         assert(Removed.Coins == 15 and Store:GetAsync("1") == nil)
         local Versions = Store:ListVersionsAsync("1"):GetCurrentPage()
-        print("versions", #Versions, Versions[1].IsDeleted, Versions[3].IsDeleted)
+        print("versions", #Versions, Versions[1].IsDeleted, Versions[2].IsDeleted)
         local Keys = Store:ListKeysAsync("", 0, "", true):GetCurrentPage()
         print("keys", #Keys, Keys[1].KeyName)
         for _, Bad in {
@@ -236,7 +236,7 @@ fn data_stores_keep_copies_versions_and_metadata() {
         "#,
         1.0,
     );
-    for wanted in ["print: increment 3 4", "print: versions 3 false true", "print: keys 1 n"] {
+    for wanted in ["print: increment 3 4", "print: versions 2 false true", "print: keys 1 n"] {
         assert!(has(&lines, wanted), "{wanted}: {lines:?}");
     }
     for wanted in [

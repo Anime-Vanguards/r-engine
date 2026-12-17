@@ -627,6 +627,7 @@ fn info(lua: &Lua, engine: &Rc<Engine>, at: usize) -> LuaResult<LuaTable> {
 /// recorded. A MouseButton1 press or release none sank then activates or deactivates the local player's tool (the module's
 /// "Activation"), the mouse's own and those a bound key makes ([`activations`]) alike.
 pub fn deliver(lua: &Lua, engine: &Rc<Engine>, input: InstanceId) -> LuaResult<bool> {
+    super::players::input_made(&mut engine.state.borrow_mut());
     let (names, handlers, state_item, click) = {
         let state = engine.state.borrow();
         let actions = &state.context_actions;

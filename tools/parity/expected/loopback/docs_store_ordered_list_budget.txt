@@ -1,0 +1,4 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/DataStoreService
+# source: docs https://create.roblox.com/docs/reference/engine/enums/DataStoreRequestType
+server: GetRequestBudgetForRequestType(OrderedList): 0
+server: OrderedList [0, 10000] [0, 200]: ok error error error

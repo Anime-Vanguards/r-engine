@@ -138,7 +138,8 @@ fn a_harness_fills_the_stores_as_it_runs() {
         [
             "print start 1 2 nil",
             "print written 5 2 new 3",
-            "print versions 2",
+            // (one version a UTC hour: Roblox's documentation, data stores, "Versioning")
+            "print versions 1",
             "print removed nil nil",
             "print later 7 8 9",
             "print ordered 12 nil",

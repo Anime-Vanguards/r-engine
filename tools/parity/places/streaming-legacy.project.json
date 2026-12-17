@@ -1,0 +1,20 @@
+{
+	"name": "streaming-legacy",
+	"tree": {
+		"$className": "DataModel",
+		"Workspace": {
+			"$properties": {
+				"StreamingEnabled": true,
+				"StreamingMinRadius": 64,
+				"StreamingTargetRadius": 256,
+				"ModelStreamingBehavior": "Legacy",
+				"StreamOutBehavior": "LowMemory",
+				"StreamingIntegrityMode": "Disabled"
+			},
+			"Baseplate": {
+				"$className": "Part",
+				"$properties": { "Anchored": true, "Size": [128, 4, 128], "Position": [0, -2, 0] }
+			}
+		}
+	}
+}

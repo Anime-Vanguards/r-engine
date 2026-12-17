@@ -2499,7 +2499,7 @@ fn route(server: &Engine, endpoint: &Endpoint, state: &State, links: &[Rc<Bridge
                         let bit = 1u64 << slot;
                         bits &= bits - 1;
                         messages.clear();
-                        reveal(server, state, reflection, filter, &mut hidden, bit, id, parent, &mut messages);
+                        reveal(server, state, reflection, filter, &mut hidden, &outside, bit, id, parent, &mut messages);
                         for revealed in messages.drain(..) {
                             push(&mut shared, &mut views.per, bit, revealed);
                         }
@@ -2562,9 +2562,10 @@ fn without_subtree(parent: InstanceId, nodes: &[Node], groups: &[(u32, crate::se
 /// What one client gets of the server's `id`, coming into its view under `parent` (out of another player's PlayerGui), as it
 /// is now: a new tree for one it lacks (what below it the client holds a copy of comes back after it), or for a copy it holds,
 /// what a copy coming back into the containers takes ([`re_enter`]'s whole state), then each of its children in turn.
-/// `hidden`: the session's table; `bit`: the client's bit (what comes into view clears it).
+/// `hidden`: the session's table; `bit`: the client's bit (what comes into view clears it); `outside`: the clients an instance
+/// below it is not streamed to ([`Streaming::mask`]), which it stays hidden from.
 #[allow(clippy::too_many_arguments)]
-fn reveal(server: &Engine, state: &State, reflection: &Reflection, filter: &Filter, hidden: &mut HiddenTable, bit: u64, id: InstanceId, parent: InstanceId, out: &mut Vec<Msg>) {
+fn reveal(server: &Engine, state: &State, reflection: &Reflection, filter: &Filter, hidden: &mut HiddenTable, outside: &dyn Fn(InstanceId) -> u64, bit: u64, id: InstanceId, parent: InstanceId, out: &mut Vec<Msg>) {
     let Some(why) = hidden.take_for(id, bit) else {
         out.push(Msg::Parent { id, parent: Some(parent) });
         return;
@@ -2576,7 +2577,7 @@ fn reveal(server: &Engine, state: &State, reflection: &Reflection, filter: &Filt
             let mut stack: Vec<(InstanceId, Option<u32>)> = vec![(id, None)];
             while let Some((node, at)) = stack.pop() {
                 let Some(instance) = state.dom.get(node) else { continue };
-                if node != id && instance.flags & flags::REPLICATED == 0 {
+                if node != id && (instance.flags & flags::REPLICATED == 0 || outside(node) & bit != 0) {
                     continue;
                 }
                 if node != id && hidden.get_for(node, bit) == Some(Hidden::Stale) {
@@ -2593,7 +2594,7 @@ fn reveal(server: &Engine, state: &State, reflection: &Reflection, filter: &Filt
             let groups = crate::services::physics::sent_models(server, nodes.iter().map(|node| node.id)).into_boxed_slice();
             out.push(Msg::Tree { parent, nodes, groups });
             for (node, node_parent) in known {
-                reveal(server, state, reflection, filter, hidden, bit, node, node_parent, out);
+                reveal(server, state, reflection, filter, hidden, outside, bit, node, node_parent, out);
             }
         }
         Hidden::Stale => {
@@ -2602,8 +2603,8 @@ fn reveal(server: &Engine, state: &State, reflection: &Reflection, filter: &Filt
             out.push(Msg::Parent { id, parent: Some(parent) });
             let children: Vec<InstanceId> = state.dom.at(id).children.iter().copied().filter(|&child| state.dom.at(child).flags & flags::REPLICATED != 0).collect();
             for child in children {
-                if hidden.is_hidden_for(child, bit) {
-                    reveal(server, state, reflection, filter, hidden, bit, child, id, out);
+                if hidden.is_hidden_for(child, bit) && outside(child) & bit == 0 {
+                    reveal(server, state, reflection, filter, hidden, outside, bit, child, id, out);
                 }
             }
         }
@@ -3365,6 +3366,9 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
             crate::services::physics::apply_model_snapshot(client, copy, *snapshot);
         }
         Msg::Fire { id, name, values } => {
+            if super::regions::told(client, endpoint, name, &values) {
+                return Ok(());
+            }
             let Some(copy) = live(id) else { return Ok(()) };
             let mut state = client.state.borrow_mut();
             // (a Sound's Played, Paused or Stopped says what its copy's next start or stop is, for a recording's sound log)
@@ -3716,6 +3720,9 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
             crate::services::physics::apply_model_snapshot(client, copy, (**snapshot).clone());
         }
         Msg::Fire { id, name, values } => {
+            if super::regions::told(client, endpoint, *name, values) {
+                return Ok(());
+            }
             let Some(copy) = live(*id) else { return Ok(()) };
             let mut state = client.state.borrow_mut();
             crate::world::sound::replicated_event(client, &mut state, copy, *name);

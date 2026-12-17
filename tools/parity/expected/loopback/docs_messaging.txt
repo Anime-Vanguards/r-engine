@@ -1,0 +1,7 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/MessagingService
+server: callbacks that ran: first second
+server: Data: hello 3
+server: Sent in seconds, within ten minutes of now: true
+server: after the first disconnects: second
+server: a topic of 0, 1, 80, 81 characters: error ok ok error
+server: a message of 900 characters: ok, 1,100: error

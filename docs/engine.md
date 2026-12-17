@@ -931,11 +931,16 @@ Everything about the emulated client and its player comes from one `ClientProfil
 
 With `Workspace.StreamingEnabled`, each player receives nearby Workspace parts and their descendants.
 The server uses `StreamingTargetRadius` around the player's `ReplicationFocus` or character root, plus any
-parts added with `AddReplicationFocus`. Without a focus the client receives the whole Workspace. Persistent
-models stay visible, and atomic models enter together when any part comes into range. With opportunistic
+parts added with `AddReplicationFocus`, and for 10 seconds around a position given to `RequestStreamAroundAsync`.
+A player without a focus (no character yet) receives no parts. Persistent models stay visible, also those
+`AddPersistentPlayer` names the player for, and atomic models enter together when any part comes into range. With
+`ModelStreamingBehavior` `Improved` a model enters with the first of its parts. `Workspace.PersistentLoaded` fires on the
+client 10 frames after the join. With opportunistic
 stream-out a part that leaves the area loses its client parent and takes its current state on return.
 Other stream-out policies retain previously loaded parts. This is a deterministic distance approximation.
-It does not model network scheduling, memory pressure or per-player persistence registrations.
+With `StreamingIntegrityMode` `MinimumRadiusPause` or `PauseOutsideLoadedArea`, `Player.GameplayPaused` is true on the client
+for 3 frames when its character reaches a region it had not received; the simulation itself goes on.
+It does not model network scheduling or memory pressure.
 
 Runs a paired server and client (`RunContext::Server` + `RunContext::Client`) on one thread with two `DataModel`s and two Luau VMs. Every frame steps the server first, then the client with identical `dt`. Calibrated against two-process Studio 0.747 loopback captures (`node tools/parity/run.mjs --loopback`, `tools/parity/probes/loopback/`, 3 captures per probe).
 

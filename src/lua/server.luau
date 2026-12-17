@@ -257,7 +257,10 @@ local function Data(Value, State, Height)
 	else
 		local First = true
 		for Key, Item in next, Value do
-			if type(Key) ~= "string" then
+			if type(Key) == "number" and Length == 0 then
+				-- (Roblox's documentation: "Numeric keys are translated into strings if the length of the table is 0")
+				Key = tostring(Key)
+			elseif type(Key) ~= "string" then
 				return nil, if type(Key) == "number" then "Array" else "Dictionary"
 			elseif utf8.len(Key) == nil then
 				return nil, "string"
@@ -315,6 +318,7 @@ end
 
 local MAX_VALUE = 4194304
 local MAX_METADATA = 300
+local MAX_METADATA_VALUE = 250
 local MAX_NAME = 50
 
 local Handles = setmetatable({}, { __mode = "k" })
@@ -378,6 +382,14 @@ local function CheckMetadata(Metadata, At, Height)
 	elseif Size > MAX_METADATA then
 		Fail("511: Metadata attribute size exceeds 300 limit.", At)
 	end
+	-- (and each pair's own: Roblox's documentation; the texts are r-engine's)
+	for Key, Item in next, Metadata do
+		if #Key > MAX_NAME then
+			Fail(`511: Metadata key name exceeds the {MAX_NAME} character limit.`, At)
+		elseif type(Item) == "string" and #Item > MAX_METADATA_VALUE then
+			Fail(`511: Metadata value exceeds the {MAX_METADATA_VALUE} character limit.`, At)
+		end
+	end
 	return Copy
 end
 
@@ -392,14 +404,68 @@ end
 -- The data of a store services.luau made (its constructors are a client's and a server's alike): its keys, and the time its first
 -- and its last write came (ListDataStoresAsync)
 local StoreList = {}
-R.StoreMade = function(Instance_, Kind, Name, Scope)
-	local Store = { Kind = Kind, Name = Name, Scope = Scope, Keys = {}, Instance = Instance_ }
-	Handles[Instance_] = Store
-	table.insert(StoreList, Store)
-	-- (the client profile's data: SeedStore, at the end)
-	if R.SeedStore then
-		R.SeedStore(Store)
+local StoresById = {}
+local function StoreOf(Kind, Name, Scope)
+	local Id = `{Kind}\0{Name}\0{Scope}`
+	local Store = StoresById[Id]
+	if not Store then
+		Store = { Kind = Kind, Name = Name, Scope = Scope, Keys = {}, Cache = {} }
+		StoresById[Id] = Store
+		table.insert(StoreList, Store)
+		-- (the client profile's data: SeedStore, at the end)
+		if R.SeedStore then
+			R.SeedStore(Store)
+		end
 	end
+	return Store
+end
+
+-- A store made with DataStoreOptions.AllScopes (its Scope is "", which no other store's is) holds no keys of its own: each of
+-- its keys is "scope/key", a key of the store of that scope (KeyOf)
+local AllScopes = {}
+R.StoreMade = function(Instance_, Kind, Name, Scope)
+	if Scope == "" then
+		local Store = { Kind = Kind, Name = Name, Scope = Scope, Keys = {}, Cache = {}, AllScopes = true }
+		Handles[Instance_] = Store
+		table.insert(AllScopes, Store)
+		if R.SeedScopes then
+			R.SeedScopes(Store)
+		end
+	else
+		Handles[Instance_] = StoreOf(Kind, Name, Scope)
+	end
+end
+
+-- The store that holds a key a script gave one (its own, or an all-scopes store's scope's) and the key in it, checked
+local function KeyOf(View, Key, At)
+	if View.AllScopes and (type(Key) == "string" or type(Key) == "number") then
+		local Scope, Name = string.match(tostring(Key), "^([^/]+)/(.*)$")
+		if not Scope then
+			Fail("AllScopes: the key name must have the format scope/key.", At)
+		elseif #Scope > MAX_NAME then
+			Fail("AllScopes: the scope exceeds the 50 character limit.", At)
+		end
+		return StoreOf(View.Kind, View.Name, Scope), CheckKey(Name, At)
+	end
+	return View, CheckKey(Key, At)
+end
+
+-- The read cache (Roblox's documentation): a data store instance keeps what it read or wrote of a key for four seconds, and a
+-- GetAsync within them answers from it at once, with no request, unless its DataStoreGetOptions.UseCache is off. Each
+-- instance has its own, so a key written through another instance (an all-scopes store's) shows once it runs out.
+-- Version: the key's latest, nil for none
+local CACHE_SECONDS = 4
+local function Remember(View, Store, Key, Record, Version)
+	View.Cache[`{Store.Scope}/{Key}`] = { Record = Record, Version = Version, Until = Now() + CACHE_SECONDS }
+end
+local function Remembered(View, Store, Key)
+	local Id = `{Store.Scope}/{Key}`
+	local Found = View.Cache[Id]
+	if Found and Found.Until <= Now() then
+		View.Cache[Id] = nil
+		return nil
+	end
+	return Found
 end
 
 -- (an options object's metadata casts as a client's does, services.luau: "Unable to cast double to Dictionary", "Argument 1 missing
@@ -450,6 +516,7 @@ end)
 -- OnUpdate's events, by store and key
 local UpdateEvents = setmetatable({}, { __mode = "k" })
 
+local HOUR_MILLIS = 3600000
 local function Write(Store, Key, Value, UserIds, Metadata, Deleted)
 	local Millis = NowMillis()
 	Store.Created = Store.Created or Millis
@@ -475,8 +542,12 @@ local function Write(Store, Key, Value, UserIds, Metadata, Deleted)
 		Metadata = Metadata or {},
 		Deleted = Deleted == true,
 	}
+	local Last = Record.Versions[#Record.Versions]
 	if Store.Kind == "Ordered" then
 		Record.Versions = { Version }
+	elseif Last and not Last.Deleted and not Deleted and Last.Created // HOUR_MILLIS == Millis // HOUR_MILLIS then
+		-- (Roblox's documentation: a write overwrites the key's last one of the same UTC hour; a removal keeps it)
+		Record.Versions[#Record.Versions] = Version
 	else
 		table.insert(Record.Versions, Version)
 	end
@@ -505,12 +576,18 @@ local function Transform(Function, Member, ...)
 	return Pack(Unpack(Results, 2, Results.n))
 end
 
-Method("GlobalDataStore", "GetAsync", function(Self, Key, _Options)
-	local Store = Handle(Self, "GetAsync", At)
-	Key = CheckKey(Key, At)
-	StoreAsked(Store, "GetAsync", Key)
-	local Record = Store.Keys[Key]
-	local Version = Current(Record)
+Method("GlobalDataStore", "GetAsync", function(Self, Key, Options)
+	local View = Handle(Self, "GetAsync", At)
+	local Store
+	Store, Key = KeyOf(View, Key, At)
+	local UseCache = typeof(Options) ~= "Instance" or not Options:IsA("DataStoreGetOptions") or Options.UseCache
+	local Found = if UseCache then Remembered(View, Store, Key) else nil
+	if not Found then
+		StoreAsked(Store, "GetAsync", Key)
+		Found = { Record = Store.Keys[Key], Version = Current(Store.Keys[Key]) }
+		Remember(View, Store, Key, Found.Record, Found.Version)
+	end
+	local Record, Version = Found.Record, Found.Version
 	if not Version then
 		return nil
 	elseif Store.Kind == "Ordered" then
@@ -520,8 +597,9 @@ Method("GlobalDataStore", "GetAsync", function(Self, Key, _Options)
 end)
 
 Method("GlobalDataStore", "SetAsync", function(Self, Key, Value, UserIds, Options)
-	local Store = Handle(Self, "SetAsync", At)
-	Key = CheckKey(Key, At)
+	local View = Handle(Self, "SetAsync", At)
+	local Store
+	Store, Key = KeyOf(View, Key, At)
 	if Value == nil then
 		Fail("Argument 2 missing or nil", At)
 	end
@@ -532,7 +610,8 @@ Method("GlobalDataStore", "SetAsync", function(Self, Key, Value, UserIds, Option
 	UserIds = CheckUserIds(UserIds, At)
 	local Metadata = MetadataOf(Options)
 	StoreAsked(Store, "SetAsync", Key)
-	local _, Version = Write(Store, Key, Copy, UserIds, Metadata)
+	local Record, Version = Write(Store, Key, Copy, UserIds, Metadata)
+	Remember(View, Store, Key, Record, Version)
 	if Store.Kind ~= "Ordered" then
 		return Version.Version
 	end
@@ -540,8 +619,9 @@ Method("GlobalDataStore", "SetAsync", function(Self, Key, Value, UserIds, Option
 end)
 
 Method("GlobalDataStore", "UpdateAsync", function(Self, Key, Function)
-	local Store = Handle(Self, "UpdateAsync", At)
-	Key = CheckKey(Key, At)
+	local View = Handle(Self, "UpdateAsync", At)
+	local Store
+	Store, Key = KeyOf(View, Key, At)
 	if type(Function) ~= "function" then
 		Fail(if Function == nil then "Argument 2 missing or nil" else "Unable to cast value to function", At)
 	end
@@ -561,6 +641,7 @@ Method("GlobalDataStore", "UpdateAsync", function(Self, Key, Function)
 	local UserIds = CheckUserIds(Results[2], nil)
 	local Metadata = CheckMetadata(Results[3], nil, 6)
 	local Written, New = Write(Store, Key, Copy, UserIds, Metadata)
+	Remember(View, Store, Key, Written, New)
 	if Ordered then
 		return Clone(Copy)
 	end
@@ -568,8 +649,9 @@ Method("GlobalDataStore", "UpdateAsync", function(Self, Key, Function)
 end)
 
 Method("GlobalDataStore", "IncrementAsync", function(Self, Key, Delta, UserIds, Options)
-	local Store = Handle(Self, "IncrementAsync", At)
-	Key = CheckKey(Key, At)
+	local View = Handle(Self, "IncrementAsync", At)
+	local Store
+	Store, Key = KeyOf(View, Key, At)
 	if Delta == nil then
 		Delta = 1
 	elseif type(Delta) ~= "number" then
@@ -584,16 +666,19 @@ Method("GlobalDataStore", "IncrementAsync", function(Self, Key, Delta, UserIds, 
 	if type(Old) ~= "number" or Old % 1 ~= 0 then
 		error("IncrementAsync: the stored value is not an integer", 0)
 	end
-	Write(Store, Key, Old + Delta, UserIds, Metadata)
+	local Record, New = Write(Store, Key, Old + Delta, UserIds, Metadata)
+	Remember(View, Store, Key, Record, New)
 	return Old + Delta
 end)
 
 Method("GlobalDataStore", "RemoveAsync", function(Self, Key)
-	local Store = Handle(Self, "RemoveAsync", At)
-	Key = CheckKey(Key, At)
+	local View = Handle(Self, "RemoveAsync", At)
+	local Store
+	Store, Key = KeyOf(View, Key, At)
 	StoreAsked(Store, "RemoveAsync", Key)
 	local Record = Store.Keys[Key]
 	local Version = Current(Record)
+	Remember(View, Store, Key, nil, nil)
 	if not Version then
 		return nil
 	elseif Store.Kind == "Ordered" then
@@ -608,8 +693,8 @@ end)
 -- IncrementAsync of this server writes it (there is no other server to poll), as a deferred handler; the RBXScriptConnection it
 -- returns disconnects it. The key is checked as GetAsync checks one; a callback that is no function raises as UpdateAsync's does.
 Method("GlobalDataStore", "OnUpdate", function(Self, Key, Callback)
-	local Store = Handle(Self, "OnUpdate", At)
-	Key = CheckKey(Key, At)
+	local Store
+	Store, Key = KeyOf(Handle(Self, "OnUpdate", At), Key, At)
 	if type(Callback) ~= "function" then
 		Fail(if Callback == nil then "Argument 2 missing or nil" else "Unable to cast value to function", At)
 	end
@@ -662,8 +747,8 @@ local function CheckVersion(Version, At)
 end
 
 Method("DataStore", "GetVersionAsync", function(Self, Key, Version)
-	local Store = Handle(Self, "GetVersionAsync", At)
-	Key = CheckKey(Key, At)
+	local Store
+	Store, Key = KeyOf(Handle(Self, "GetVersionAsync", At), Key, At)
 	CheckVersion(Version, At)
 	StoreAsked(Store, "GetVersionAsync", Key)
 	local Record = Store.Keys[Key]
@@ -676,9 +761,9 @@ Method("DataStore", "GetVersionAsync", function(Self, Key, Version)
 end)
 
 Method("DataStore", "GetVersionAtTimeAsync", function(Self, Key, Timestamp)
-	local Store = Handle(Self, "GetVersionAtTimeAsync", At)
-	Key = CheckKey(Key, At)
-	if type(Timestamp) ~= "number" or Timestamp < 0 or Timestamp > NowMillis() + 600000 then
+	local Store
+	Store, Key = KeyOf(Handle(Self, "GetVersionAtTimeAsync", At), Key, At)
+	if type(Timestamp) ~= "number" or Timestamp <= 0 or Timestamp > NowMillis() + 600000 then
 		Fail("Timestamp must be positive and not more than ten minutes in the future.", At)
 	end
 	StoreAsked(Store, "GetVersionAtTimeAsync", Key)
@@ -696,8 +781,8 @@ Method("DataStore", "GetVersionAtTimeAsync", function(Self, Key, Timestamp)
 end)
 
 Method("DataStore", "RemoveVersionAsync", function(Self, Key, Version)
-	local Store = Handle(Self, "RemoveVersionAsync", At)
-	Key = CheckKey(Key, At)
+	local Store
+	Store, Key = KeyOf(Handle(Self, "RemoveVersionAsync", At), Key, At)
 	CheckVersion(Version, At)
 	StoreAsked(Store, "RemoveVersionAsync", Key)
 	local Record = Store.Keys[Key]
@@ -764,8 +849,8 @@ local function PageSize(Size, Default, Maximum)
 end
 
 Method("DataStore", "ListVersionsAsync", function(Self, Key, Direction, MinDate, MaxDate, Size)
-	local Store = Handle(Self, "ListVersionsAsync", At)
-	Key = CheckKey(Key, At)
+	local Store
+	Store, Key = KeyOf(Handle(Self, "ListVersionsAsync", At), Key, At)
 	if Direction ~= nil and not IsEnum(Direction, "SortDirection") then
 		Fail("Unable to cast value to Enum.SortDirection", At)
 	end
@@ -801,10 +886,17 @@ Method("DataStore", "ListKeysAsync", function(Self, Prefix, Size, Cursor, Exclud
 	Cursor = if type(Cursor) == "string" then Cursor else ""
 	StoreAsked(Store, "ListKeysAsync")
 	local Names = {}
-	for Name, Record in Store.Keys do
-		local Deleted = Current(Record) == nil
-		if string.sub(Name, 1, #Prefix) == Prefix and Name >= Cursor and not (Deleted and ExcludeDeleted) then
-			table.insert(Names, Name)
+	-- (an all-scopes store lists every scope's keys, each with its scope before it)
+	for _, Held in if Store.AllScopes then StoreList else { Store } do
+		if Held.Kind ~= Store.Kind or Held.Name ~= Store.Name then
+			continue
+		end
+		for Name, Record in Held.Keys do
+			Name = if Store.AllScopes then `{Held.Scope}/{Name}` else Name
+			local Deleted = Current(Record) == nil
+			if string.sub(Name, 1, #Prefix) == Prefix and Name >= Cursor and not (Deleted and ExcludeDeleted) then
+				table.insert(Names, Name)
+			end
 		end
 	end
 	table.sort(Names)
@@ -937,13 +1029,16 @@ end
 local function SortKey(Key, At)
 	if Key ~= nil and type(Key) ~= "number" and type(Key) ~= "string" then
 		MemoryFail("InvalidRequest", "Unable to convert sortKey to a valid number or string.", At)
+	elseif type(Key) == "string" and #Key > 128 then
+		-- (Roblox's documentation)
+		MemoryFail("InvalidRequest", "The sortKey must be a string of at most 128 characters.", At)
 	end
 	return Key
 end
 
-local function Count(Value, At)
-	if type(Value) ~= "number" or Value < 1 or Value > 200 or Value % 1 ~= 0 then
-		MemoryFail("InvalidRequest", "The count must be an integer from 1 to 200.", At)
+local function Count(Value, Maximum, At)
+	if type(Value) ~= "number" or Value < 1 or Value > Maximum or Value % 1 ~= 0 then
+		MemoryFail("InvalidRequest", `The count must be an integer from 1 to {Maximum}.`, At)
 	end
 	return Value
 end
@@ -1087,7 +1182,7 @@ Method("MemoryStoreSortedMap", "GetRangeAsync", function(Self, Direction, Limit,
 	if not IsEnum(Direction, "SortDirection") then
 		Fail(if Direction == nil then "Argument 1 missing or nil" else "Unable to cast value to Enum.SortDirection", At)
 	end
-	Limit = Count(Limit, At)
+	Limit = Count(Limit, 200, At)
 	Lower = Bound(Lower, false, At)
 	Upper = Bound(Upper, true, At)
 	MemoryAsked(Map, "GetRangeAsync")
@@ -1128,8 +1223,9 @@ Method("MemoryStoreHashMap", "SetAsync", function(Self, Key, Value, Seconds)
 	local Copy = MemoryValue(Value, At, 1)
 	local Expires = Expiration(Seconds, At)
 	Expires += MemoryAsked(Map, "SetAsync", Key)
+	local Existed = Live(Map.Items, Key) ~= nil
 	Map.Items[Key] = { Value = Copy, Expires = Expires }
-	return true
+	return Existed
 end)
 Method("MemoryStoreHashMap", "GetAsync", function(Self, Key)
 	local Map = MemoryHandle(Self, "GetAsync", At)
@@ -1163,7 +1259,7 @@ Method("MemoryStoreHashMap", "UpdateAsync", function(Self, Key, Function, Second
 end)
 Method("MemoryStoreHashMap", "ListItemsAsync", function(Self, Limit)
 	local Map = MemoryHandle(Self, "ListItemsAsync", At)
-	Limit = Count(Limit, At)
+	Limit = Count(Limit, 200, At)
 	MemoryAsked(Map, "ListItemsAsync")
 	local Keys = {}
 	for Key in Map.Items do
@@ -1217,7 +1313,7 @@ Method("MemoryStoreQueue", "AddAsync", function(Self, Value, Seconds, Priority)
 end)
 Method("MemoryStoreQueue", "ReadAsync", function(Self, Limit, AllOrNothing, WaitTimeout)
 	local Queue, Invisibility = MemoryHandle(Self, "ReadAsync", At)
-	Limit = Count(Limit, At)
+	Limit = Count(Limit, 100, At)
 	WaitTimeout = if type(WaitTimeout) == "number" then WaitTimeout else -1
 	local Started = Now()
 	MemoryAsked(Queue, "ReadAsync")
@@ -1233,7 +1329,7 @@ Method("MemoryStoreQueue", "ReadAsync", function(Self, Limit, AllOrNothing, Wait
 			end
 			Queue.Serial += 1
 			local Id = string.format("%016X", Queue.Serial)
-			Queue.Reads[Id] = Taken
+			Queue.Reads[Id] = { Items = Taken, Until = Now() + Invisibility }
 			return Values, Id
 		elseif WaitTimeout >= 0 and Now() - Started >= WaitTimeout then
 			return {}, nil
@@ -1247,9 +1343,10 @@ Method("MemoryStoreQueue", "RemoveAsync", function(Self, Id)
 		Fail("Argument 1 missing or nil", At)
 	end
 	MemoryAsked(Queue, "RemoveAsync")
-	local Taken = Queue.Reads[Id]
+	local Read = Queue.Reads[Id]
 	Queue.Reads[Id] = nil
-	for _, Item in Taken or {} do
+	-- (once the read's invisibility timeout has run out the call does nothing: Roblox's documentation)
+	for _, Item in if Read and Read.Until > Now() then Read.Items else {} do
 		local Index = table.find(Queue.Items, Item)
 		if Index then
 			table.remove(Queue.Items, Index)
@@ -1500,6 +1597,47 @@ for _, Name in { "ReserveServer", "ReserveServerAsync" } do
 		return NewReservedServer()
 	end)
 end
+
+-- Players:BanAsync, UnbanAsync: their configuration's limits, as their page states them, checked before any request (which no run
+-- sends: the call is recorded as missing and does nothing). The page gives no error texts: these are r-engine's own.
+
+local function BanUsers(Name, Config)
+	if type(Config) ~= "table" or type(Config.UserIds) ~= "table" then
+		Raise(`{Name}: UserIds must be an array of user ids`)
+	elseif #Config.UserIds > 50 then
+		Raise(`{Name}: UserIds holds at most 50 user ids`)
+	end
+end
+
+Method("Players", "BanAsync", function(_, Config)
+	BanUsers("BanAsync", Config)
+	if type(Config.Duration) ~= "number" or Config.Duration ~= -1 and Config.Duration <= 0 then
+		Raise("BanAsync: Duration must be a positive number of seconds, or -1 for a permanent ban")
+	end
+	for Key, Most in { DisplayReason = 400, PrivateReason = 1000 } do
+		local Reason = Config[Key]
+		if type(Reason) ~= "string" then
+			Raise(`BanAsync: {Key} must be a string`)
+		elseif (utf8.len(Reason) or #Reason) > Most then
+			Raise(`BanAsync: {Key} is at most {Most} characters`)
+		end
+	end
+	Missing("Players", "BanAsync")
+end)
+
+Method("Players", "UnbanAsync", function(_, Config)
+	BanUsers("UnbanAsync", Config)
+	Missing("Players", "UnbanAsync")
+end)
+
+-- GetBanHistoryAsync "will only succeed on production servers and not on client devices or in Studio" (its page)
+Method("Players", "GetBanHistoryAsync", function()
+	if game:GetService("RunService"):IsStudio() then
+		Raise("GetBanHistoryAsync: ban history is read on production servers only, not in Studio")
+	end
+	Missing("Players", "GetBanHistoryAsync")
+	return Create("BanHistoryPages")
+end)
 
 -- Player:Kick: the player stays about a second, until the server's timer closes its connection, then leaves (PlayerRemoving, its character's removal) as the engine's own step that no script pays for (services/players.rs kick: 62 frames at 60 Hz, as a 0.747 server whose client ran in a process of its own)
 
@@ -1818,6 +1956,13 @@ local function SeedStores()
 			Write(Store, Key, Clone(Seeded[Key]))
 		end
 	end
+	-- (an all-scopes store reaches every scope the profile gives its name)
+	R.SeedScopes = function(Store)
+		local Named = ProfileData().dataStores
+		for _, Scope in SortedKeys(Named and Named[Store.Name] or {}) do
+			StoreOf(Store.Kind, Store.Name, Scope)
+		end
+	end
 	R.SeedMemory = function(Kind, Name, Structure)
 		local Seeded = MemoryData(ProfileData(), Kind, Name) or {}
 		for _, Key in if Kind == "Queue" then Seeded else SortedKeys(Seeded) do
@@ -1832,6 +1977,11 @@ end
 R.DataChanged = function(Patch)
 	SeedStores()
 	local Data = ProfileData()
+	for _, Stores in { StoreList, AllScopes } do
+		for _, Store in Stores do
+			table.clear(Store.Cache)
+		end
+	end
 	for _, Store in StoreList do
 		local Held = StoreData(Data, Store) or {}
 		for _, Key in SortedKeys(StoreData(Patch, Store) or {}) do
@@ -2144,6 +2294,7 @@ end
 				Kept:Destroy()
 			end
 			Humanoid.DisplayName = Player.DisplayName
+			Humanoid.AutoJumpEnabled = Player.AutoJumpEnabled
 			if (Template ~= nil or UsedStarterHumanoid) and Humanoid:FindFirstChildOfClass("Animator") == nil then
 				Make("Animator", "Animator", Humanoid)
 			end

@@ -1,0 +1,11 @@
+# source: docs https://create.roblox.com/docs/cloud-services/memory-stores/sorted-map
+# source: docs https://create.roblox.com/docs/reference/engine/classes/MemoryStoreSortedMap
+# source: docs https://create.roblox.com/docs/reference/engine/enums/SortDirection
+server: ascending: player1 player2 player4 player5 player3 player6 player0 player7
+server: descending: player7 player0 player6 player3 player5 player4 player2 player1
+server: an item: player1 someValue1 -1
+server: a count of 3: player1 player2 player4
+server: above player4 at 1: player5 player3 player6 player0 player7
+server: between player2 at 0 and player3 at 3.14: player4 player5
+server: a count of 200: ok
+server: a count of 201: error

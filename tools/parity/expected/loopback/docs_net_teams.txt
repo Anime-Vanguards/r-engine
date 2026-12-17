@@ -1,0 +1,8 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Player
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Team
+server: joined with no auto-assignable team: Neutral true, Team nil
+server: Team set: DocsRed added
+server: then: Neutral false, TeamColor Bright red, GetPlayers 1
+server: TeamColor set to DocsBlue's: DocsBlue; DocsBlue added, DocsRed removed
+server: TeamColor set to no team's: nil; DocsBlue removed
+server: Neutral set: DocsRed removed, GetPlayers 0

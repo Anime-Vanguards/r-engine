@@ -1,0 +1,12 @@
+# source: docs https://create.roblox.com/docs/cloud-services/data-stores
+# source: docs https://create.roblox.com/docs/cloud-services/data-stores/versioning-listing-and-caching
+# source: docs https://create.roblox.com/docs/reference/engine/classes/GlobalDataStore
+server: boolean: false
+server: number: 0.5
+server: string: héllo
+server: table: x 3 3
+server: buffer: buffer bytes
+server: { [5] = "five" }: [5] nil, ["5"] five
+server: SetAsync of one byte 200: error
+server: UpdateAsync to one byte 200: error
+server: after an UpdateAsync whose callback yields: 1

@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/workspace/streaming
+client: the near part: true
+client: a model whose part is out of range: true, its part nil
+client: the focus moved, the part there: true
+client: the part left behind: true

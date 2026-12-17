@@ -1,0 +1,15 @@
+# source: docs https://create.roblox.com/docs/cloud-services/memory-stores/hash-map
+# source: docs https://create.roblox.com/docs/cloud-services/memory-stores/sorted-map
+# source: docs https://create.roblox.com/docs/reference/engine/classes/MemoryStoreHashMap
+# source: docs https://create.roblox.com/docs/reference/engine/classes/MemoryStoreQueue
+# source: docs https://create.roblox.com/docs/reference/engine/classes/MemoryStoreSortedMap
+server: after its expiration, in a sorted map: nil
+server: in a hash map: nil
+server: in a queue: 1 item left, long
+server: a sorted map's expiration of 3888000: ok, 3888001: error
+server: a hash map's expiration of 3888000: ok, 3888001: error
+server: a sorted map's key of 128: ok, 129: error
+server: a sort key of 128: ok, 129: error
+server: a sorted map's value of 31,000 characters: ok, 33,000: error
+server: a hash map's key of 128: ok, 129: error
+server: a hash map's value of 31,000 characters: ok, 33,000: error

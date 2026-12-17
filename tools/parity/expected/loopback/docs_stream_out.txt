@@ -1,0 +1,11 @@
+# source: docs https://create.roblox.com/docs/reference/engine/enums/StreamOutBehavior
+# source: docs https://create.roblox.com/docs/workspace/streaming
+# source: docs https://create.roblox.com/docs/workspace/streaming/techniques
+client: the part left behind: nil
+client: its Parent and ChildRemoved: nil true
+client: the atomic model: nil
+client: the atomic model with a part by the focus: 2
+client: the persistent model: true
+client: the part within the minimum radius: true
+client: Transparency after the server set it to 0.5: 0
+client: the focus back, the same instance: true, Transparency 0.5

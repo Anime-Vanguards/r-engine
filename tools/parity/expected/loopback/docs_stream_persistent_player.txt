@@ -1,0 +1,12 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Model
+# source: docs https://create.roblox.com/docs/reference/engine/enums/ModelStreamingMode
+server: none added: 0
+server: the first added: first
+server: both added: first second
+server: the first removed: second
+client1: the first player added, the model is here: true
+client1: its persistent players here: 1 true
+client1: the second added: true
+client2: the first player added, the model is here: false
+client2: its persistent players here: no model
+client2: the second added: true

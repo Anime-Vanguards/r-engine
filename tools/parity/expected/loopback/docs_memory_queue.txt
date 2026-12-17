@@ -1,0 +1,13 @@
+# source: docs https://create.roblox.com/docs/cloud-services/memory-stores/queue
+# source: docs https://create.roblox.com/docs/reference/engine/classes/MemoryStoreQueue
+server: GetSizeAsync: 4
+server: ReadAsync(3): c a b, id a string
+server: GetSizeAsync: 4, without the invisible: 1
+server: ReadAsync(10) meanwhile: d
+server: RemoveAsync after the timeout: 4 items
+server: ReadAsync(10) after the timeout: c a b d
+server: RemoveAsync before the timeout: 0 items
+server: ReadAsync(3, allOrNothing) of 2: 0 items
+server: ReadAsync(2, allOrNothing) of 2: 2 items
+server: ReadAsync(100): ok
+server: ReadAsync(101): error

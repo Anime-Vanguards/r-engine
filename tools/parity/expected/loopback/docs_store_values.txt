@@ -1,0 +1,12 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/DataStoreService
+# source: docs https://create.roblox.com/docs/reference/engine/classes/GlobalDataStore
+server: GetDataStore again, the same object: true
+server: GetAsync of a key nothing wrote: nil nil
+server: GetAsync after SetAsync(50): 50, its Version is what SetAsync returned: true
+server: IncrementAsync(7): 57, then GetAsync: 57
+server: IncrementAsync(-10): 47, then GetAsync: 47
+server: UpdateAsync: the callback got 47, the call returned 94 and a DataStoreKeyInfo
+server: GetAsync after a callback that returned nil: 94
+server: RemoveAsync: 94 and a DataStoreKeyInfo
+server: GetAsync after RemoveAsync: nil nil
+server: RemoveAsync again: nil nil

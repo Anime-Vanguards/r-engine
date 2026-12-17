@@ -4,6 +4,7 @@
 -- client throws, PlayerRemoving fires for it before Players' ChildRemoved (whether it is still under Players when a handler
 -- runs is not printed: handlers run deferred), and then the server no longer has it. Only whether a call errors is printed,
 -- never its message. Client 2 prints nothing.
+-- members: Player:Kick
 local Players = game:GetService("Players")
 local Storage = game:GetService("ReplicatedStorage")
 --- server

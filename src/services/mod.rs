@@ -1437,6 +1437,10 @@ fn install_players(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflection: &
                     }
                     // (its team before PlayerAdded: the team's PlayerAdded fires first, teams.rs)
                     teams::assign_joining(state, &reflection_for_enter, hooks, engine.world().game, id);
+                    let starter = reflection_for_enter.class_id("StarterPlayer").and_then(|class| state.dom.find_child_of_class(engine.world().game, class));
+                    if let Some(starter) = starter {
+                        crate::lua::globals::take_starter_settings(state, &reflection_for_enter, hooks, starter, id);
+                    }
                     // (its character, with CharacterAutoLoads, once its client would have loaded the place: players.rs)
                     players::joined(state, id);
                 }

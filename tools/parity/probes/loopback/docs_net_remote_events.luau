@@ -3,6 +3,7 @@
 -- doesn't yield (FireClient, FireAllClients, FireServer); messages arrive in the order fired across different RemoteEvents
 -- (A, B, A), each way; messages that arrive while nothing is connected are queued and delivered in order once a handler
 -- connects, each way; and OnServerEvent's first parameter is the firing client's player.
+-- members: RemoteEvent:FireClient, RemoteEvent:FireAllClients, RemoteEvent:FireServer, RemoteEvent.OnClientEvent, RemoteEvent.OnServerEvent
 local Storage = game:GetService("ReplicatedStorage")
 local function Remote(Name)
 	local Event = Instance.new("RemoteEvent")

@@ -1018,8 +1018,8 @@ end
 Method("Player", "HasAppearanceLoaded", function()
 	return true
 end)
--- RequestStreamAroundAsync returns immediately in a run with the whole place already loaded.
-Method("Player", "RequestStreamAroundAsync", function() end)
+-- RequestStreamAroundAsync returns immediately in a run with the whole place already loaded; a streaming server's waits while what is around the place goes to the player's client (world/gravity.rs request_focus).
+Method("Player", "RequestStreamAroundAsync", function(Self, Position) if R.Side == "server" and typeof(Position) == "Vector3" and workspace.StreamingEnabled then R.StreamAround(Self, Position) task.wait() task.wait() task.wait() end end)
 -- Player:Kick on a client: its own player's connection closes at once and the client goes on alone (loopback/mod.rs kicked_itself); another player is refused, and a message that is no string warns (measured: tools/parity/probes/loopback/own_kick.luau). A server's is server.luau's; an edit run's reports itself.
 Method("Player", "Kick", function(Self, Message) if R.Side ~= "client" then Missing("Player", "Kick") return end if not R.IsLocalPlayer(Self) then error("Cannot kick a non-local Player from a LocalScript", 0) end if Message ~= nil then StringParam.Read(Message, 1) end R.CloseConnection() end)
 Method("Player", "DistanceFromCharacter", function()
@@ -2846,6 +2846,26 @@ local function StoreText(Value, Argument)
 end
 R.StoreText = StoreText
 R.CastAll = CastAll
+
+-- NetworkServer:EncryptStringForPlayerId (Roblox's documentation): the string encrypted with the session key of the player in the game
+-- with that UserId, or "" when there is none. No text leaves a run, so the key is a stream of r-engine's own made for each
+-- player and call, and the ciphertext the call's number and the bytes in hexadecimal: no secret is kept by it.
+do
+	local Encrypted = 0
+	Method("NetworkServer", "EncryptStringForPlayerId", function(_, ...)
+		local Text, UserId = R.CastAll({ { "string" }, { "int64" } }, ...)
+		if not game:GetService("Players"):GetPlayerByUserId(UserId) then
+			return ""
+		end
+		Encrypted += 1
+		local Key = Random.new(UserId + Encrypted)
+		local Bytes = { string.format("%08x", Encrypted) }
+		for Index = 1, #Text do
+			table.insert(Bytes, string.format("%02x", bit32.bxor(string.byte(Text, Index), Key:NextInteger(1, 255))))
+		end
+		return table.concat(Bytes)
+	end)
+end
 local function StoreName(Value, Label, Default, Argument)
 	if Value == nil then
 		if Default then
@@ -2886,15 +2906,22 @@ Method("DataStoreService", "GetDataStore", function(_, Name, Scope, Options)
 	if Options ~= nil and typeof(Options) ~= "Instance" then
 		error("Unable to cast value to Object", 0)
 	end
-	Scope = StoreName(Scope, "scope", "global", 2)
+	-- (an all-scopes store takes no scope: Roblox's documentation, which asks for ""; the error's text is r-engine's. server.luau's
+	-- R.StoreMade takes the scope "" for one)
+	local AllScopes = Options ~= nil and Options:IsA("DataStoreOptions") and Options.AllScopes
+	if AllScopes then
+		if Scope ~= nil and StoreText(Scope, 2) ~= "" then
+			error("AllScopes: the scope must be an empty string", 0)
+		end
+		Scope = ""
+	else
+		Scope = StoreName(Scope, "scope", "global", 2)
+	end
 	Name = StoreName(Name, "name", nil, 1)
 	if Options ~= nil and not Options:IsA("DataStoreOptions") then
 		error("510: Options instance not of type DataStoreOptions", 0)
 	end
 	StoreSide()
-	if Options ~= nil and Options.AllScopes then
-		R.Missing("DataStoreOptions", "AllScopes")
-	end
 	return StoreInstance("Standard", "DataStore", Name, Scope)
 end)
 Method("DataStoreService", "GetGlobalDataStore", function()
@@ -2949,6 +2976,10 @@ local RateRanges = {
 local RateLimits = {}
 Method("DataStoreService", "GetRequestBudgetForRequestType", function(_, ...)
 	local Type = CastAll({ { "DataStoreRequestType" } }, ...)
+	if Type == Enum.DataStoreRequestType.OrderedList then
+		-- (Roblox's documentation of the enum item: its budget reads 0)
+		return 0
+	end
 	local Budget = RateLimits[Type.Name] or Budgets[Type.Name] or { 60, 10 }
 	return Budget[1] + Budget[2] * #game:GetService("Players"):GetPlayers()
 end)

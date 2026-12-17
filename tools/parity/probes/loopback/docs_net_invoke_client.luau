@@ -2,6 +2,7 @@
 -- RemoteFunction:InvokeClient as the documentation states it (RemoteFunction, scripting/events/remote#server-client-server):
 -- the server's call yields until the client's OnClientInvoke returns, gets back the values it returns, and throws when the
 -- client's callback throws. Only whether a call errors is printed, never its message.
+-- members: RemoteFunction:InvokeClient, RemoteFunction.OnClientInvoke
 local Storage = game:GetService("ReplicatedStorage")
 --- server
 local Player = P.player()

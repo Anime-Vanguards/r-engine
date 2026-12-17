@@ -3,6 +3,7 @@
 -- firing doesn't yield; an event whose payload is far over the 1000-byte limit (a 10,000-byte string, so encoding overhead
 -- cannot matter) is dropped, each way; and one that arrives while nothing is connected is discarded, not queued, each way.
 -- Nothing prints whether a small event arrives: the page guarantees no delivery.
+-- members: UnreliableRemoteEvent:FireClient, UnreliableRemoteEvent:FireAllClients, UnreliableRemoteEvent:FireServer
 local Storage = game:GetService("ReplicatedStorage")
 local Big = string.rep("x", 10000)
 local function Remote(Name)

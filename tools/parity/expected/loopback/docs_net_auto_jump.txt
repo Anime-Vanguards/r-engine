@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Player
+server: a player who joined with StarterPlayer's false: false
+server: with its CameraMaxZoomDistance of 77 and NameDisplayDistance of 33: 77 33
+server: the Humanoid of the character it spawns: false
+server: and after the player's is set to true: true

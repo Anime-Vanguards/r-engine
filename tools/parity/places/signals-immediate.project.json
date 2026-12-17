@@ -1,0 +1,9 @@
+{
+	"name": "signals-immediate",
+	"tree": {
+		"$className": "DataModel",
+		"Workspace": {
+			"$properties": { "SignalBehavior": "Immediate" }
+		}
+	}
+}

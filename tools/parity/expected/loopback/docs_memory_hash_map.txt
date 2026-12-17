@@ -1,0 +1,13 @@
+# source: docs https://create.roblox.com/docs/cloud-services/memory-stores/hash-map
+# source: docs https://create.roblox.com/docs/reference/engine/classes/MemoryStoreHashMap
+server: GetAsync of no key: nil
+server: SetAsync of a new key: false
+server: SetAsync of it again: true
+server: GetHashMap of the same name: 2000
+server: UpdateAsync of a new key: the callback got nil, the call returned 5
+server: UpdateAsync of it again: 6
+server: GetAsync after a callback that returned nil: 6
+server: after RemoveAsync: nil
+server: ListItemsAsync(2): User_1234 2000, a 1, b 2
+server: a page larger than 2: false
+server: ListItemsAsync of 0, 1, 200, 201: error ok ok error

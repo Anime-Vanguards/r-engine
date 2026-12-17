@@ -1,0 +1,18 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/DataStore
+# source: docs https://create.roblox.com/docs/reference/engine/classes/DataStoreInfo
+# source: docs https://create.roblox.com/docs/reference/engine/classes/DataStoreKeyPages
+# source: docs https://create.roblox.com/docs/reference/engine/classes/DataStoreListingPages
+# source: docs https://create.roblox.com/docs/reference/engine/classes/DataStoreService
+server: every key: [cat1 dog1 dog2 dog3]
+server: prefix do: [dog1 dog2 dog3]
+server: prefix cow: []
+server: pages of 3: 3 keys, finished false
+server: a new listing from its Cursor: 1 key, one the first page had: false
+server: the first page's Cursor empty: false
+server: the last page: 1 key, finished true, Cursor empty: true
+server: with deleted keys excluded: [cat1 dog1 dog3]
+server: data stores with prefix docs_shop: [docs_shop_a docs_shop_b docs_shop_c]
+server: pages of 2: 2 stores, finished false, Cursor empty: false
+server: the last page: 1 store, finished true, Cursor empty: true
+server: CreatedTime and UpdatedTime in milliseconds since the epoch: true true
+server: after another write: CreatedTime the same true, UpdatedTime later true

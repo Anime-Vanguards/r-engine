@@ -533,6 +533,18 @@ fn assign(engine: &Engine, frame_end: bool) {
         }
     }
     state.ownership.joined.retain(|player, _| players.contains_key(player));
+    // (an assembly anchored on its own loses its set owner and is automatic once it is loose again; one of a mechanism keeps it for
+    // then: Roblox's documentation, physics/network-ownership "Assembly ownership")
+    let set: Vec<InstanceId> = state.ownership.manual.keys().copied().collect();
+    for root in set {
+        if state.dom.get(root).is_none() {
+            continue;
+        }
+        let now = joints::root_part(&mut state, &engine.reflection, root).unwrap_or(root);
+        if joints::is_anchored(&state, now) && super::parts::mechanism_roots(&mut state, &engine.reflection, root).len() <= 1 {
+            state.ownership.manual.remove(&root);
+        }
+    }
     let mut wanted = std::mem::take(&mut state.ownership.desired);
     wanted.clear();
     by_distance(engine, &mut state, &players, &mut wanted);

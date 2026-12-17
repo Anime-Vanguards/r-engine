@@ -1009,6 +1009,8 @@ pub struct State {
     /// A loopback run's server: what changed this frame in the replicated containers, with its remote messages in their
     /// places (loopback/replicate.rs; None in every other engine)
     pub loopback_log: Option<Vec<loopback::replicate::Change>>,
+    /// The models with the players Model:AddPersistentPlayer named, in order (a server's: world/parts.rs)
+    pub persistent_players: FxHashMap<InstanceId, Vec<InstanceId>>,
     /// A physics move is being stored (instance::raw_set_unsignalled): its property hooks see it as one
     pub quiet_write: bool,
     /// The style pass is telling the property hooks of a styled value it changed (styles/resolve.rs): no script wrote the property,
@@ -1484,6 +1486,7 @@ impl Engine {
                 spatial: Default::default(),
                 localization: Default::default(),
                 loopback_log: None,
+                persistent_players: FxHashMap::default(),
                 quiet_write: false,
                 styled_write: false,
                 focused_text_box: None,

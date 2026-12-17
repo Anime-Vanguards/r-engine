@@ -1,0 +1,10 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Player
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Players
+server: UserId written: error, an integer true
+server: the client's UserId is the server's: true
+server: AccountAge written: error
+server: MaxPlayers written: error, players in the server over it: false
+server: PreferredPlayers written: error, more than MaxPlayers: false
+server: BanningEnabled written: error
+server: UseStrafingAnimations written: error
+server: BubbleChat written: error, ClassicChat written: error

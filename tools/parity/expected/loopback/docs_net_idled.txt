@@ -1,0 +1,4 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Player
+server: Idled on the server: 0
+client: first fired after about two minutes: true, passed about 120: true
+client: then 30 seconds later: true, passed 30 more: true

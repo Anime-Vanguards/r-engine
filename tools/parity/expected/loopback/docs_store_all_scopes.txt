@@ -1,0 +1,10 @@
+# source: docs https://create.roblox.com/docs/cloud-services/data-stores/versioning-listing-and-caching
+# source: docs https://create.roblox.com/docs/reference/engine/classes/DataStoreOptions
+server: AllScopes by default: false
+server: ListKeysAsync: global/player_data_1234 houses/house3
+server: GetAsync(houses/house3): blue
+server: RemoveAsync(houses/house3): blue
+server: SetAsync(gold/player_34545): ok
+server: the scope gold then holds player_34545: 1
+server: SetAsync(player_34545): error
+server: GetDataStore with a scope and AllScopes: error

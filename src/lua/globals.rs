@@ -1258,6 +1258,18 @@ pub fn join_local_player(engine: &Rc<Engine>) {
     let game = engine.world().game;
     let Ok(starter) = services::get_service(engine, game, "StarterPlayer") else { return };
     let reflection = &engine.reflection;
+    take_starter_settings(&mut engine.state.borrow_mut(), reflection, &engine.hooks.borrow(), starter, player);
+    // and its team as a client finds it at its first line (services/teams.rs): in a client-only run the one its server gives
+    // the first player, in a loopback client the one the server's TeamColor and Neutral give (Studio's edit DataModel has
+    // no server to give one)
+    if !engine.options.edit_mode() {
+        services::teams::settle_local_player(engine, player, engine.loopback().is_some());
+    }
+}
+
+/// What a joining player takes from StarterPlayer, as each property's page states ("set by", "copied from" it), on a client
+/// ([`join_local_player`]) and on a server as the player enters Players (services/mod.rs)
+pub(crate) fn take_starter_settings(state: &mut crate::State, reflection: &crate::Reflection, hooks: &crate::Hooks, starter: InstanceId, player: InstanceId) {
     let pairs = [
         ("CameraMaxZoomDistance", "CameraMaxZoomDistance"),
         ("CameraMinZoomDistance", "CameraMinZoomDistance"),
@@ -1272,22 +1284,12 @@ pub fn join_local_player(engine: &Rc<Engine>) {
         ("NameDisplayDistance", "NameDisplayDistance"),
         ("AutoJumpEnabled", "AutoJumpEnabled"),
     ];
-    let hooks = engine.hooks.borrow();
-    let mut state = engine.state.borrow_mut();
     for (player_name, starter_name) in pairs {
         let (Some(player_prop), Some(starter_prop)) = (reflection.name_id(player_name), reflection.name_id(starter_name)) else {
             continue;
         };
         let value = state.dom.raw_get(starter, starter_prop).cloned().unwrap_or(Value::Nil);
-        core::raw_set(&mut state, reflection, &hooks, player, player_prop, value);
-    }
-    drop(state);
-    drop(hooks);
-    // and its team as a client finds it at its first line (services/teams.rs): in a client-only run the one its server gives
-    // the first player, in a loopback client the one the server's TeamColor and Neutral give (Studio's edit DataModel has
-    // no server to give one)
-    if !engine.options.edit_mode() {
-        services::teams::settle_local_player(engine, player, engine.loopback().is_some());
+        core::raw_set(state, reflection, hooks, player, player_prop, value);
     }
 }
 
@@ -1753,6 +1755,7 @@ pub fn call_then(lua: &Lua, engine: &Rc<Engine>, function: LuaFunction, args: Lu
     let body: LuaFunction = engine.prelude().exports.get("CallBody")?;
     let outcome = lua.create_table()?;
     let thread = lua.create_thread(body)?;
+    crate::scheduler::read_signal_mode(engine);
     // (the run starts: scripts that come to run from now on start, scripts.rs)
     crate::scripts::open(&mut engine.state.borrow_mut());
     let mut arguments = LuaMultiValue::from_iter([LuaValue::Table(outcome.clone()), LuaValue::Function(function)]);

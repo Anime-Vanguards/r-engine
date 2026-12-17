@@ -1,7 +1,8 @@
 //! Server-side selection for Workspace replication. Roblox documents the scope, target radius,
 //! persistent and atomic models, and stream-out policies at https://create.roblox.com/docs/workspace/streaming.
 //! The deterministic approximation here tests the parts' oriented boxes against the focus spheres.
-//! A server without a focus keeps its previous unrestricted view, as client simulation does.
+//! A player with no focus is sent nothing spatial (https://create.roblox.com/docs/workspace/streaming/techniques: "the client's
+//! character hasn't spawned yet, so there's no replication focus, and the spatial map instance never streams in").
 
 use glam::Vec3;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -13,7 +14,9 @@ pub(super) struct Streaming {
     workspace: InstanceId,
     part: ClassId,
     model: ClassId,
+    terrain: Option<ClassId>,
     cframe: NameId,
+    anchored: NameId,
     size: NameId,
     character: NameId,
     primary: NameId,
@@ -21,14 +24,21 @@ pub(super) struct Streaming {
     mode: NameId,
     radius: f32,
     opportunistic: bool,
+    /// ModelStreamingBehavior Improved: a model with parts comes with the first of them and goes with the last
+    improved: bool,
     /// Roots withheld from a client, a bit per client. Descendants follow their root.
     outside: FxHashMap<InstanceId, u64>,
-    /// The low-memory policy keeps regions already seen in the absence of memory pressure.
+    /// Roots a client has, a bit per client: the low-memory policy keeps them in the absence of memory pressure, any policy while
+    /// the player has no focus.
     seen: FxHashMap<InstanceId, u64>,
     foci: Vec<Vec3>,
     stack: Vec<InstanceId>,
     units: Vec<InstanceId>,
     parts: Vec<InstanceId>,
+    /// The Improved models that hold parts, outermost first
+    holders: Vec<InstanceId>,
+    /// The persistent models
+    persistent: Vec<InstanceId>,
     active: FxHashSet<InstanceId>,
     withheld: FxHashSet<InstanceId>,
 }
@@ -44,7 +54,11 @@ impl Streaming {
         }
         let radius = state.dom.number(workspace, name("StreamingTargetRadius")?).unwrap_or(1024.0) as f32;
         let policy = state.dom.raw_get(workspace, name("StreamOutBehavior")?).and_then(Value::as_enum);
+        let behavior = name("ModelStreamingBehavior").and_then(|key| state.dom.raw_get(workspace, key)).and_then(Value::as_enum);
         Some(Self {
+            terrain: reflection.class_id("Terrain"), anchored: name("Anchored")?,
+            improved: behavior.is_some_and(|item| &*reflection.enum_item_info(item).name == "Improved"),
+            holders: Vec::new(), persistent: Vec::new(),
             workspace, part: reflection.class_id("BasePart")?, model: reflection.class_id("Model")?,
             cframe: name("CFrame")?, size: name("Size")?, character: name("Character")?,
             primary: name("PrimaryPart")?, focus: name("ReplicationFocus")?, mode: name("ModelStreamingMode")?,
@@ -89,16 +103,16 @@ impl Streaming {
                 self.foci.push(frame::affine_of(state.dom.raw_get(id, self.cframe)).translation.into());
             }
         }
+        self.foci.extend(gravity::requested_foci(state, player));
         self.units.clear();
         self.parts.clear();
+        self.holders.clear();
+        self.persistent.clear();
         self.active.clear();
-        if self.foci.is_empty() {
-            return;
-        }
         self.stack.extend(state.dom.at(self.workspace).children.iter().copied());
         while let Some(node) = self.stack.pop() {
             let instance = state.dom.at(node);
-            if character == Some(node) {
+            if character == Some(node) || Some(instance.class) == self.terrain {
                 continue;
             }
             let class = reflection.class(instance.class);
@@ -111,10 +125,20 @@ impl Streaming {
                 continue;
             }
             if class.is_a(self.model) {
-                let mode = state.dom.raw_get(node, self.mode).and_then(Value::as_enum).map(|item| &*reflection.enum_item_info(item).name);
+                let mode_of = |node| state.dom.raw_get(node, self.mode).and_then(Value::as_enum).map(|item| &*reflection.enum_item_info(item).name);
+                let mode = mode_of(node);
+                let named = mode == Some("PersistentPerPlayer") && state.persistent_players.get(&node).is_some_and(|players| players.contains(&player));
                 match mode {
-                    Some("Persistent") => continue,
+                    Some("Persistent") => {
+                        self.persistent.push(node);
+                        continue;
+                    }
                     Some("Atomic" | "PersistentPerPlayer") => {
+                        // (a persistent model in an atomic one makes that as persistent)
+                        if named || state.dom.descendants(node).into_iter().any(|inner| reflection.class(state.dom.at(inner).class).is_a(self.model) && mode_of(inner) == Some("Persistent")) {
+                            self.persistent.push(node);
+                            continue;
+                        }
                         let mut parts = state.dom.descendants(node).into_iter().filter(|&part| reflection.class(state.dom.at(part).class).is_a(self.part)).peekable();
                         if parts.peek().is_some() {
                             self.units.push(node);
@@ -124,6 +148,7 @@ impl Streaming {
                         }
                         continue;
                     }
+                    _ if self.improved && state.dom.descendants(node).into_iter().any(|part| reflection.class(state.dom.at(part).class).is_a(self.part)) => self.holders.push(node),
                     _ => {}
                 }
             }
@@ -141,18 +166,42 @@ impl Streaming {
             if self.active.contains(&part) {
                 continue;
             }
+            // (an anchored one's parts stream each on its own)
             let assembly = joints::assembly_parts(state, reflection, part);
-            if assembly.iter().any(|member| self.active.contains(member)) {
+            if assembly.iter().any(|member| self.active.contains(member)) && !assembly.iter().any(|&member| state.dom.boolean(member, self.anchored) == Some(true)) {
                 self.active.extend(assembly.iter().copied());
             }
+        }
+        // (an Improved model is in while something in it is)
+        if !self.holders.is_empty() {
+            let here = self.units.iter().copied().filter(|id| self.active.contains(id) || (!self.opportunistic || self.foci.is_empty()) && self.seen.get(id).copied().unwrap_or_default() & bit != 0);
+            let inner: Vec<InstanceId> = here.chain(self.persistent.iter().copied()).collect();
+            for id in inner {
+                let mut at = state.dom.parent_of(id);
+                while let Some(above) = at.filter(|&above| above != self.workspace) {
+                    if self.holders.contains(&above) && !self.active.insert(above) {
+                        break;
+                    }
+                    at = state.dom.parent_of(above);
+                }
+            }
+            let mut units = std::mem::take(&mut self.holders);
+            units.append(&mut self.units);
+            self.units = units;
+        }
+        // (a model persistent for the player no more is one it has)
+        for &id in &self.persistent {
+            *self.seen.entry(id).or_default() |= bit;
         }
         self.withheld.clear();
         for &id in &self.units {
             if self.active.contains(&id) {
-                if !self.opportunistic {
-                    *self.seen.entry(id).or_default() |= bit;
+                *self.seen.entry(id).or_default() |= bit;
+            } else if self.seen.get(&id).copied().unwrap_or_default() & bit == 0 || self.opportunistic && !self.foci.is_empty() {
+                // (with no focus, a character between two spawns, the player keeps what it has)
+                if let Some(seen) = self.seen.get_mut(&id) {
+                    *seen &= !bit;
                 }
-            } else if self.seen.get(&id).copied().unwrap_or_default() & bit == 0 {
                 self.withheld.insert(id);
                 if self.mask(id) & bit == 0 {
                     changes.push(id);

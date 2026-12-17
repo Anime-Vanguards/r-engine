@@ -1,0 +1,4 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Player
+server: RespawnLocation DocsFar: DocsFar
+server: RespawnLocation DocsNear: DocsNear
+server: at DocsNear, neither Neutral nor of the player's TeamColor: false

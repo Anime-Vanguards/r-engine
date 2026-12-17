@@ -1,0 +1,17 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/DataStoreService
+server: GetAsync [0, 60] [0, 40]: ok error error error
+server: SetIncrementAsync [0, 60] [0, 40]: ok error error error
+server: GetSortedAsync [0, 5] [0, 2]: ok error error error
+server: SetIncrementSortedAsync [0, 30] [0, 5]: ok error error error
+server: ListAsync [0, 5] [0, 2]: ok error error error
+server: GetVersionAsync [0, 5] [0, 2]: ok error error error
+server: RemoveVersionAsync [0, 5] [0, 2]: ok error error error
+server: StandardRead [0, 10000] [0, 200]: ok error error error
+server: StandardWrite [0, 10000] [0, 200]: ok error error error
+server: StandardList [0, 10000] [0, 200]: ok error error error
+server: StandardRemove [0, 10000] [0, 200]: ok error error error
+server: OrderedRead [0, 10000] [0, 200]: ok error error error
+server: OrderedWrite [0, 10000] [0, 200]: ok error error error
+server: OrderedRemove [0, 10000] [0, 200]: ok error error error
+server: UpdateAsync: error
+server: OnUpdate: error

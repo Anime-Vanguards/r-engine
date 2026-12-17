@@ -20,7 +20,10 @@ return function(Context)
 		task.wait(0.5)
 	end)
 	local Started = time()
-	local Late = Counted(Store.GetAsync, Store, "k")
+	-- (past the read cache, which answers a GetAsync with no request)
+	local Fresh = Instance.new("DataStoreGetOptions")
+	Fresh.UseCache = false
+	local Late = Counted(Store.GetAsync, Store, "k", Fresh)
 	local Took = time() - Started
 	print("late", Late[1], Late[2], if Took > 0.5 and Took < 0.56 then "after 0.5 s and a frame" else Took)
 
@@ -76,12 +79,12 @@ return function(Context)
 	Context.OnRequest(function()
 		error("the harness's own")
 	end)
-	local Raised, Value = pcall(Store.GetAsync, Store, "k")
+	local Raised, Value = pcall(Store.GetAsync, Store, "k", Fresh)
 	print("handler raised", Raised, Value)
 	Context.OnRequest(function()
 		return 5
 	end)
-	Raised, Value = pcall(Store.GetAsync, Store, "k")
+	Raised, Value = pcall(Store.GetAsync, Store, "k", Fresh)
 	print("handler answered a number", Raised, Value)
 
 	-- a cancelled caller's request never arrives

@@ -254,6 +254,16 @@ pub fn fire_on_client(engine: &Engine, player: InstanceId, name: NameId, values:
     }
 }
 
+/// Model:AddPersistentPlayer or RemovePersistentPlayer (`text`) on a server: what streams to the player changes (replicate/streaming.rs),
+/// then its client notes the model (`Msg::Fire` of the method's name: regions.rs told)
+pub(crate) fn persistent_changed(engine: &Engine, model: InstanceId, player: InstanceId, text: &str) {
+    let Some(name) = engine.reflection.name_id(text) else { return };
+    if let Some(log) = engine.state.borrow_mut().loopback_log.as_mut() {
+        log.push(super::replicate::Change::Focus);
+    }
+    fire_on_client(engine, player, name, vec![Value::Instance(model)]);
+}
+
 /// An event a server's method fires on one of its instances that the client's copy fires too, in its place among the frame's
 /// changes (a Sound's Played, Paused, Resumed and Stopped: world/sound.rs); `state` is the server's, held by the caller. A client
 /// that has no copy of the instance hears nothing (in a session of several clients, those whose view the instance is in).

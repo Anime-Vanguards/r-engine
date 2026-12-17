@@ -1,0 +1,12 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/EncodingService
+# source: docs https://create.roblox.com/docs/reference/engine/enums/HashAlgorithm
+server: Md5: 900150983cd24fb0d6963f7d28e17f72
+server: Md5 of a buffer, the same: true
+server: Sha1: a9993e364706816aba3e25717850c26c9cd0d89d
+server: Sha1 of a buffer, the same: true
+server: Sha256: ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+server: Sha256 of a buffer, the same: true
+server: Blake2b: bddd813c634239723171ef3fee98579b94964e3bb1cb3e427262c8c068d52319
+server: Blake2b of a buffer, the same: true
+server: Blake3: 6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85
+server: Blake3 of a buffer, the same: true

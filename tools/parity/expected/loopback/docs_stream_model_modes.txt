@@ -1,0 +1,9 @@
+# source: docs https://create.roblox.com/docs/reference/engine/enums/ModelStreamingMode
+# source: docs https://create.roblox.com/docs/workspace/streaming
+client: Nonatomic, its part out of range: Value
+client: Nonatomic, one part in range: Part1 Value
+client: no mode set: Value
+client: Default: Value
+client: Atomic, its part out of range: not there
+client: Atomic, one part in range: Part1 Part2 Value
+client: Persistent, its parts out of range: Part1 Part2 Value

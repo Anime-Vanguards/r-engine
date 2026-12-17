@@ -1543,6 +1543,7 @@ unsafe extern "C-unwind" fn instance_new(state: *mut ffi::lua_State) -> c_int {
                     push_instance(state, api, Some(&dom_state), id);
                 }
                 sync_if_moved(state, api);
+                events_at_once(api);
                 Out::Ret(1)
             }
             Err(error) => Out::Raise(error.message, error.level),
@@ -1900,6 +1901,7 @@ unsafe extern "C-unwind" fn meta_newindex(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         if let Some((api, _)) = this(state) {
             sync_if_moved(state, api);
+            events_at_once(api);
         }
     }
     crate::boundary::access_end(state, true);
@@ -2120,7 +2122,12 @@ unsafe extern "C-unwind" fn meta_namecall(state: *mut ffi::lua_State) -> c_int {
 unsafe fn namecall_out(state: *mut ffi::lua_State, out: Out) -> c_int {
     unsafe {
         match out {
-            Out::Ret(count) => count,
+            Out::Ret(count) => {
+                if let Some((api, _)) = this(state) {
+                    events_at_once(api);
+                }
+                count
+            }
             Out::Raise(message, level) => raise(state, message, level),
             Out::General => namecall_general(state),
             Out::NotMethod | Out::Slow => namecall_listed(state),
@@ -2236,6 +2243,7 @@ unsafe fn namecall_finish(state: *mut ffi::lua_State, api: Option<&Api>) -> c_in
         }
         if let Some(api) = api {
             sync_if_moved(state, api);
+            events_at_once(api);
         }
         count
     }
@@ -2884,6 +2892,19 @@ unsafe extern "C-unwind" fn meta_tostring(state: *mut ffi::lua_State) -> c_int {
 }
 
 // Anchoring and collection
+
+/// Runs the handlers the call just made queued to run at once (a place of SignalBehavior Immediate: scheduler.rs
+/// `run_at_once`), before it returns to its script. They run on threads of their own: the calling thread's stack is untouched.
+fn events_at_once(api: &Api) {
+    if !api.engine().state.try_borrow().is_ok_and(|state| state.sched.has_at_once()) {
+        return;
+    }
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        let Some(lua) = api.lua.try_upgrade() else { return };
+        let Some(engine) = lua.app_data_ref::<Rc<Engine>>().map(|engine| Rc::clone(&engine)) else { return };
+        let _ = crate::scheduler::run_at_once(&lua, &engine);
+    }));
+}
 
 unsafe fn sync_if_moved(state: *mut ffi::lua_State, api: &Api) {
     if api.moved.borrow().is_empty() {

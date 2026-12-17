@@ -218,6 +218,8 @@ pub struct Gravity {
     stepping: bool,
     /// Player:AddReplicationFocus, in order, scoped to the player that requested each part.
     added: Vec<(InstanceId, InstanceId)>,
+    /// Server: the places Player:RequestStreamAroundAsync named, by player, with the frame each stops being a focus
+    requested: Vec<(InstanceId, Vec3, u64)>,
     /// Falling parts whose assembly started about a focus (held to its reach)
     bounded: PartMap<()>,
     /// Impulses applied since the last step, by part: linear (ApplyImpulse) and angular
@@ -535,6 +537,24 @@ pub(super) fn reach(state: &State, reflection: &Reflection, setup: &Setup, engin
     }
     foci.extend(state.gravity.added.iter().filter(|&&(player, _)| Some(player) == world.local_player).filter_map(|&(_, id)| position(id)).map(|at| Focus { at, reach: whole - 32.0, added: true }));
     (!foci.is_empty()).then_some(radius)
+}
+
+/// The places Player:RequestStreamAroundAsync has the server stream around for `player` now ([`request_focus`])
+pub(crate) fn requested_foci(state: &State, player: InstanceId) -> impl Iterator<Item = Vec3> + '_ {
+    let now = state.sched.heartbeat_count;
+    state.gravity.requested.iter().filter(move |&&(owner, _, until)| owner == player && until > now).map(|&(_, at, _)| at)
+}
+
+/// Player:RequestStreamAroundAsync on a server: `at` is a focus of the player's for a while ("The effect of this call will be
+/// temporary", Roblox's documentation, which names no length: 10 seconds here)
+pub(crate) fn request_focus(engine: &Engine, player: InstanceId, at: Vec3) {
+    let mut state = engine.state.borrow_mut();
+    let now = state.sched.heartbeat_count;
+    state.gravity.requested.retain(|&(_, _, until)| until > now);
+    state.gravity.requested.push((player, at, now + 600));
+    if let Some(log) = state.loopback_log.as_mut() {
+        log.push(crate::loopback::replicate::Change::Focus);
+    }
 }
 
 /// Server replication uses the same additional focus parts as client simulation.

@@ -1,0 +1,11 @@
+# source: docs https://create.roblox.com/docs/cloud-services/data-stores/versioning-listing-and-caching
+# source: docs https://create.roblox.com/docs/reference/engine/classes/DataStoreGetOptions
+# source: docs https://create.roblox.com/docs/reference/engine/classes/GlobalDataStore
+server: UseCache by default: true
+server: the first read: blue
+server: after another instance's write: blue
+server: in the instance that wrote it: red
+server: with UseCache false: red
+server: more than 4 seconds on: green
+server: after its own SetAsync: white
+server: after its own UpdateAsync: whiter

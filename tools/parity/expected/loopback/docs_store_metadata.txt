@@ -1,0 +1,15 @@
+# source: docs https://create.roblox.com/docs/cloud-services/data-stores
+# source: docs https://create.roblox.com/docs/reference/engine/classes/DataStoreKeyInfo
+# source: docs https://create.roblox.com/docs/reference/engine/classes/GlobalDataStore
+# source: docs https://create.roblox.com/docs/reference/engine/classes/OrderedDataStore
+server: DataStoreSetOptions:GetMetadata: Fire
+server: SetAsync with ids and metadata: user ids [1234 5678], GameElement Fire
+server: CreatedTime and UpdatedTime in milliseconds since the epoch: true true
+server: UpdateAsync that returns them: user ids [1234 5678], GameElement Fire
+server: after the update, UpdatedTime later: true
+server: after the update, CreatedTime the same: true
+server: UpdateAsync that returns the value alone: user ids [], GameElement nil
+server: DataStoreIncrementOptions:GetMetadata: Water
+server: IncrementAsync with ids and metadata: user ids [42], GameElement Water
+server: SetAsync with no metadata: GameElement nil
+server: an ordered store's GetAsync: 5 nil

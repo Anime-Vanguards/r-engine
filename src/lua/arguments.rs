@@ -59,6 +59,7 @@ pub(crate) const CHECKED_STAND_INS: &[(&str, &str)] = &[
     ("MarketplaceService", "PlayerOwnsBundle"), ("MarketplaceService", "PromptBundlePurchase"), ("MarketplaceService", "PromptGamePassPurchase"),
     ("MarketplaceService", "PromptPremiumPurchase"), ("MarketplaceService", "PromptProductPurchase"), ("MarketplaceService", "PromptPurchase"),
     ("MarketplaceService", "UserOwnsGamePassAsync"),
+    ("Players", "BanAsync"), ("Players", "GetBanHistoryAsync"), ("Players", "UnbanAsync"),
     ("Players", "CreateHumanoidModelFromDescription"), ("Players", "CreateHumanoidModelFromDescriptionAsync"),
     ("Players", "CreateHumanoidModelFromUserId"), ("Players", "CreateHumanoidModelFromUserIdAsync"), ("Players", "GetFriendsAsync"),
     ("Players", "GetHumanoidDescriptionFromOutfitId"), ("Players", "GetHumanoidDescriptionFromOutfitIdAsync"),

@@ -1,0 +1,10 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Workspace
+# source: docs https://create.roblox.com/docs/workspace/streaming
+# source: docs https://create.roblox.com/docs/workspace/streaming/techniques
+client: a part 60 studs away streams in: true
+client: a part 2,000 studs away: nil
+client: a value in the same folder: true
+client: a part in ReplicatedStorage: true
+client: indexing the far part: false
+client: the folder's children: Near Value
+client: sent both in an event: Near nil

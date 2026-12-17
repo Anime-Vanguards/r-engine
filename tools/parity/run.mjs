@@ -130,6 +130,26 @@ export function loopbackTerrainColors(name) {
 	return /--\s*parity:[^\r\n]*\bterrain=colors\b/.test(probe);
 }
 
+// The Workspace.SignalBehavior a paired probe's place saves, or null: "-- parity: loopback signals=<default|immediate|deferred|
+// ancestry-deferred>" (the project places/signals-<name>.project.json)
+export function loopbackSignals(name) {
+	const probe = fs.readFileSync(path.join(PROBES_LOOPBACK, `${name}.luau`), "utf8");
+	return probe.match(/--\s*parity:[^\r\n]*\bsignals=([a-z-]+)/)?.[1] ?? null;
+}
+
+// The streaming place a paired probe runs in, or null: "-- parity: loopback streaming=<name>" (the project
+// places/streaming-<name>.project.json, StreamingEnabled with the properties its name says)
+export function loopbackStreaming(name) {
+	const probe = fs.readFileSync(path.join(PROBES_LOOPBACK, `${name}.luau`), "utf8");
+	return probe.match(/--\s*parity:[^\r\n]*\bstreaming=([a-z-]+)/)?.[1] ?? null;
+}
+
+// How many seconds of game time a paired probe may take: 120, or its parity line's "seconds=<n>"
+export function loopbackSeconds(name) {
+	const probe = fs.readFileSync(path.join(PROBES_LOOPBACK, `${name}.luau`), "utf8");
+	return Number(probe.match(/--\s*parity:[^\r\n]*\bseconds=(\d+)/)?.[1] ?? 120);
+}
+
 // Whether a paired probe runs with r-engine's physics (a real session always has it): "-- parity: loopback physics=on"
 export function loopbackPhysics(name) {
 	const probe = fs.readFileSync(path.join(PROBES_LOOPBACK, `${name}.luau`), "utf8");
@@ -273,9 +293,11 @@ export function rEngineRunLoopback(name, scratch) {
 	let place;
 	if (loopbackJointsOff(name)) place = ["--rojo", JOINTS_OFF];
 	else if (loopbackTerrainColors(name)) place = ["--rojo", TERRAIN_COLORS];
+	else if (loopbackSignals(name)) place = ["--rojo", path.join(HERE, "places", `signals-${loopbackSignals(name)}.project.json`)];
+	else if (loopbackStreaming(name)) place = ["--rojo", path.join(HERE, "places", `streaming-${loopbackStreaming(name)}.project.json`)];
 	else if (name === "character_tools" || name === "character_spawn") place = ["--rojo", BASEPLATE];
 	else place = ["--roots", emptyRoot(scratch)];
-	return { harness, text, seconds: 120, args: [...place, "--seconds", "120", "--run-context", "loopback", ...roster, ...physics, "--animations", `${ANIMATIONS};${CLIPS}`] };
+	return { harness, text, seconds: loopbackSeconds(name), args: [...place, "--seconds", String(loopbackSeconds(name)), "--run-context", "loopback", ...roster, ...physics, "--animations", `${ANIMATIONS};${CLIPS}`] };
 }
 
 // The probes' project: a folder with nothing in it

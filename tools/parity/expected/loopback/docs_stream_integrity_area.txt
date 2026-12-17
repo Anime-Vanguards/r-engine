@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/enums/StreamingIntegrityMode
+# source: docs https://create.roblox.com/docs/workspace/streaming
+client: GameplayPaused by the spawn: false
+client: the part there streams in: true
+client: GameplayPaused went: true false

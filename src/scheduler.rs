@@ -166,6 +166,20 @@ struct QueuedJob {
     sender_vm: Option<super::lua::vms::Vm>,
 }
 
+/// When a fired event's handlers run (Workspace.SignalBehavior, as its enum's page states each item): deferred to the next
+/// resumption point, at once, or at once but for a change in ancestry's. A place that saves none runs Deferred, as Studio's
+/// templates save it; Default is "currently equivalent to Immediate".
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub(crate) enum SignalMode {
+    #[default]
+    Deferred,
+    Immediate,
+    AncestryDeferred,
+}
+
+/// The events a change in ancestry fires, which AncestryDeferred still defers
+const ANCESTRY_EVENTS: [&str; 5] = ["ChildAdded", "ChildRemoved", "DescendantAdded", "DescendantRemoving", "AncestryChanged"];
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TimerKind {
     Wait,
@@ -564,6 +578,12 @@ pub struct Scheduler {
     elapsed_time_offset: f64,
 
     deferred: VecDeque<QueuedJob>,
+    /// The place's SignalBehavior ([`read_signal_mode`])
+    signal_mode: SignalMode,
+    /// Whether the event firing now runs its handlers at once ([`Self::fires_at_once`]): they go to `at_once`
+    firing_at_once: bool,
+    /// Handlers to run before the call that fired them returns to its script ([`run_at_once`])
+    at_once: Vec<QueuedJob>,
     holding: bool,
     held: Vec<QueuedJob>,
     event_depth: u32,
@@ -799,6 +819,9 @@ impl Scheduler {
             server_offset: 0.0,
             elapsed_time_offset: 0.0,
             deferred: VecDeque::new(),
+            signal_mode: SignalMode::default(),
+            firing_at_once: false,
+            at_once: Vec::new(),
             holding: false,
             held: Vec::new(),
             event_depth: 0,
@@ -1400,7 +1423,9 @@ impl Scheduler {
             job: Job { target, args, event_depth: self.event_depth, signal, resume_cost },
             sender_vm,
         };
-        if self.holding {
+        if self.firing_at_once {
+            self.at_once.push(queued);
+        } else if self.holding {
             self.held.push(queued);
         } else {
             self.deferred.push_back(queued);
@@ -1449,7 +1474,27 @@ impl Scheduler {
     }
 
     pub fn has_deferred(&self) -> bool {
-        !self.deferred.is_empty()
+        !self.deferred.is_empty() || !self.at_once.is_empty()
+    }
+
+    /// Takes the handlers of the event `name` firing from now as ones to run at once, when the place's SignalBehavior says so;
+    /// until [`Self::fired`].
+    pub(crate) fn fires_at_once(&mut self, name: &[u8]) {
+        self.firing_at_once = match self.signal_mode {
+            SignalMode::Deferred => false,
+            SignalMode::Immediate => true,
+            SignalMode::AncestryDeferred => !ANCESTRY_EVENTS.iter().any(|event| event.as_bytes() == name),
+        };
+    }
+
+    pub(crate) fn fired(&mut self) {
+        self.firing_at_once = false;
+    }
+
+    /// Whether a handler waits to run before the running call returns ([`run_at_once`])
+    #[inline]
+    pub(crate) fn has_at_once(&self) -> bool {
+        !self.at_once.is_empty()
     }
 
     /// Queued jobs (diagnostics: census.rs)
@@ -2847,6 +2892,36 @@ fn refuse(lua: &Lua, engine: &Rc<Engine>, job: Job) -> LuaResult<()> {
     Ok(())
 }
 
+/// Reads the place's Workspace.SignalBehavior, which no script can write, before its first script runs.
+pub(crate) fn read_signal_mode(engine: &Engine) {
+    let Some(name) = engine.reflection.name_id("SignalBehavior") else { return };
+    let workspace = engine.world().workspace;
+    let mut state = engine.state.borrow_mut();
+    let item = match state.dom.get(workspace).and_then(|workspace| workspace.stored(name)) {
+        Some(Value::EnumItem(item)) => &*engine.reflection.enum_item_info(*item).name,
+        _ => return,
+    };
+    let mode = match item {
+        "Default" | "Immediate" => SignalMode::Immediate,
+        "AncestryDeferred" => SignalMode::AncestryDeferred,
+        _ => SignalMode::Deferred,
+    };
+    state.sched.signal_mode = mode;
+}
+
+/// Runs the handlers the events fired since the script's last call queued to run at once (SignalBehavior Immediate), in order,
+/// before the call that fired them returns: what one of them fires runs inside it, before the next.
+pub(crate) fn run_at_once(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
+    let jobs = std::mem::take(&mut engine.state.borrow_mut().sched.at_once);
+    for queued in jobs {
+        let previous = std::mem::replace(&mut engine.state.borrow_mut().sched.event_depth, queued.job.event_depth);
+        let result = run_job(lua, engine, queued);
+        engine.state.borrow_mut().sched.event_depth = previous;
+        result?;
+    }
+    Ok(())
+}
+
 /// Scheduler.FlushDeferred: runs queued jobs (including ones queued meanwhile) in order, each
 /// with the causal event depth it was queued at.
 pub fn flush_deferred(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
@@ -2888,6 +2963,9 @@ fn flush_deferred_jobs(lua: &Lua, engine: &Rc<Engine>, processed: &mut usize) ->
 }
 
 fn flush_deferred_upto(lua: &Lua, engine: &Rc<Engine>, processed: &mut usize, upto: Option<usize>) -> LuaResult<()> {
+    if engine.state.borrow().sched.has_at_once() {
+        run_at_once(lua, engine)?;
+    }
     if upto == Some(0) || engine.state.borrow().sched.deferred.is_empty() {
         return Ok(());
     }
@@ -2940,6 +3018,9 @@ fn flush_rounds(lua: &Lua, engine: &Rc<Engine>, processed: &mut usize, upto: Opt
         let result = run_job(lua, engine, queued);
         engine.state.borrow_mut().sched.event_depth = previous;
         result?;
+        if engine.state.borrow().sched.has_at_once() {
+            run_at_once(lua, engine)?;
+        }
     }
     Ok(())
 }
@@ -4269,7 +4350,7 @@ pub(crate) fn frame_idle(engine: &Rc<Engine>) -> Option<u32> {
         if sched.edit_mode || sched.recorded.is_some() || sched.display_beat_clock.is_some() || sched.display_interval_index.is_some() || sched.track_build || sched.build_clock || sched.captured || sched.handlers_pending || !matches!(sched.clock_tape, ClockTape::Off) || sched.opaque_hooks > 0 {
             return None;
         }
-        let waiting = !sched.deferred.is_empty() || !sched.held.is_empty() || !sched.log_queue.is_empty() || !sched.log_early.is_empty() || !sched.child_answers.is_empty() || !sched.pathfinding.is_empty() || !sched.stand_ins.is_empty() || !sched.invoke_answers.is_empty();
+        let waiting = sched.has_deferred() || !sched.held.is_empty() || !sched.log_queue.is_empty() || !sched.log_early.is_empty() || !sched.child_answers.is_empty() || !sched.pathfinding.is_empty() || !sched.stand_ins.is_empty() || !sched.invoke_answers.is_empty();
         if waiting || !sched.steady() {
             return None;
         }

@@ -1,0 +1,4 @@
+# source: docs https://create.roblox.com/docs/workspace/streaming
+client: a model with no parts: Value
+client: a model with its parts out of range: not there
+client: one of its parts in range: Part1 Value

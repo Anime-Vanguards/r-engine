@@ -368,6 +368,36 @@ fn loopback_terrain_colors(probe: &str) -> bool {
         .is_some_and(|options| options.split_whitespace().any(|word| word == "terrain=colors"))
 }
 
+/// The Workspace.SignalBehavior a paired probe's place saves (tools/parity/run.mjs `loopbackSignals`): its parity line's
+/// `signals=<name>` (the place places/signals-<name>.project.json makes)
+fn loopback_signals(probe: &str) -> Option<&str> {
+    probe
+        .lines()
+        .find_map(|line| line.trim_start().strip_prefix("--").map(str::trim_start).and_then(|rest| rest.strip_prefix("parity:")))?
+        .split_whitespace()
+        .find_map(|word| word.strip_prefix("signals="))
+}
+
+/// The streaming place a paired probe runs in (tools/parity/run.mjs `loopbackStreaming`): its parity line's `streaming=<name>` (the
+/// place places/streaming-<name>.project.json makes)
+fn loopback_streaming(probe: &str) -> Option<&str> {
+    probe
+        .lines()
+        .find_map(|line| line.trim_start().strip_prefix("--").map(str::trim_start).and_then(|rest| rest.strip_prefix("parity:")))?
+        .split_whitespace()
+        .find_map(|word| word.strip_prefix("streaming="))
+}
+
+/// How many seconds of game time a paired probe may take (tools/parity/run.mjs `loopbackSeconds`): 120, or its parity line's
+/// `seconds=<n>`
+fn loopback_seconds(probe: &str) -> &str {
+    probe
+        .lines()
+        .find_map(|line| line.trim_start().strip_prefix("--").map(str::trim_start).and_then(|rest| rest.strip_prefix("parity:")))
+        .and_then(|options| options.split_whitespace().find_map(|word| word.strip_prefix("seconds=")))
+        .unwrap_or("120")
+}
+
 /// A roster of `clients` real clients as the real session has them (tools/parity/run.mjs `loopbackRoster`): users 1 to n, each
 /// named Player
 fn loopback_roster(clients: usize) -> String {
@@ -419,7 +449,7 @@ fn loopback_probe_job(scratch: &Path, empty: &Path, name: &str, probe: &str, ser
     std::fs::write(&harness, format!("return {{\n\tServer = function(Context)\n{server}\nend,\n\tClient = function(Context)\n{client}\n{done}\nend,\n}}\n")).unwrap();
     let mut args = vec![
         "--harness".to_string(), harness.to_string_lossy().into_owned(),
-        "--seconds".into(), "120".into(),
+        "--seconds".into(), loopback_seconds(probe).into(),
         "--max-wall-seconds".into(), "60".into(),
         "--run-context".into(), "loopback".into(),
         "--animations".into(), animations_arg(false),
@@ -435,6 +465,10 @@ fn loopback_probe_job(scratch: &Path, empty: &Path, name: &str, probe: &str, ser
         args.extend(["--rojo".to_string(), parity_dir().join("places").join("joints-off.project.json").to_string_lossy().into_owned()]);
     } else if loopback_terrain_colors(probe) {
         args.extend(["--rojo".to_string(), parity_dir().join("places").join("terrain-colors.project.json").to_string_lossy().into_owned()]);
+    } else if let Some(signals) = loopback_signals(probe) {
+        args.extend(["--rojo".to_string(), parity_dir().join("places").join(format!("signals-{signals}.project.json")).to_string_lossy().into_owned()]);
+    } else if let Some(streaming) = loopback_streaming(probe) {
+        args.extend(["--rojo".to_string(), parity_dir().join("places").join(format!("streaming-{streaming}.project.json")).to_string_lossy().into_owned()]);
     } else if matches!(name, "character_tools" | "character_spawn") {
         args.extend(["--rojo".to_string(), parity_dir().join("places").join("baseplate.project.json").to_string_lossy().into_owned()]);
     } else {

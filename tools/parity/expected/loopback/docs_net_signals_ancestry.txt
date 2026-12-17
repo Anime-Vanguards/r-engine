@@ -1,0 +1,7 @@
+# source: docs https://create.roblox.com/docs/reference/engine/enums/SignalBehavior
+# source: docs https://create.roblox.com/docs/scripting/events/deferred
+server: a BindableEvent's handler when Fire returns: true
+server: a property's handler when the write returns: true
+server: ChildAdded's handler when the parent is set: false
+server: after a task.wait(): true true true
+server: an event fired in a handler: first starts, second, first ends

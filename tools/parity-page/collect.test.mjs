@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { caseSources, coverageGroups, declaredMembers, documentedGaps, NETWORKING, networkingCategory, NO_CASE, PHYSICS_PROBES, physicsBoard, physicsCategory, physicsRecorded, physicsScenarios, probeGroup, readDocumented, recording, scriptsCategory, UNMEASURED, unrecordedProbes } from './collect.mjs';
+import { caseSources, coverageGroups, declaredMembers, documentedGaps, NETWORKING, networkingCategory, PHYSICS_PROBES, physicsBoard, physicsCategory, physicsRecorded, physicsScenarios, probeGroup, readDocumented, recording, scriptsCategory, UNMEASURED, unrecordedProbes } from './collect.mjs';
 import { readReference, scriptable } from './members.mjs';
 import { renderSite, validate, validateResults } from './render.mjs';
 
@@ -378,16 +378,29 @@ test('a documented entry no case exercises is a miss in its category\'s last gro
 	];
 	assert.deepEqual(documentedGaps(entries, sources).map((e) => e.name), ['RemoteFunction:InvokeClient', 'Enum.HumanoidStateType.Seated', 'RaycastResult.Distance', 'buffer.writei16', 'Humanoid:TakeDamage']);
 	assert.throws(() => documentedGaps([{ name: 'loose' }], sources), /not Class.member/);
-	const made = networkingCategory(networkingRows(), { recordingOf: () => 'studio', documented: entries.slice(0, 2), exercised: sources });
-	const last = made.category.groups.at(-1);
-	assert.deepEqual([last.name, last.match, last.total], ['Documented, no case', 0, 1]);
-	assert.deepEqual(last.failing, [{ name: 'RemoteFunction:InvokeClient', note: NO_CASE }]);
-	const data = { schema: 1, engine: 'r-engine', repo: 'owner/r-engine', commit: '0'.repeat(40), version: null, measured: '2026-12-17T00:00:00Z', categories: [made.category] };
-	assert.deepEqual(validate(data), []);
-	// (every entry exercised: no such group)
-	assert.equal(networkingCategory(networkingRows(), { recordingOf: () => 'studio', documented: entries.slice(0, 1), exercised: sources }).category.groups.length, NETWORKING.length);
 	const physics = physicsCategory({ solver: 'legacy', studio: '0.747.0.1', rows: [row('drop/cube', 'exact')] }, { ...allowed, documented: entries.slice(2, 5), exercised: sources });
 	assert.deepEqual(physics.groups.map((g) => [g.name, g.match, g.total]), [['drop', 1, 1], ['Documented, no case', 0, 1]]);
+});
+
+test('Networking counts every documented member, and only a probe that declares one and matches on each side matches it', () => {
+	const documented = ['RemoteEvent:FireClient', 'RemoteEvent:FireServer', 'RemoteFunction:InvokeClient', 'Player:Kick', 'Enum.SignalBehavior.Deferred'].map((name) => ({ name }));
+	const declared = new Map([
+		['tools/parity/probes/loopback/remote_values.luau', ['RemoteEvent:FireClient', 'RemoteEvent:FireServer']],
+		['tools/parity/probes/json.luau', ['RemoteEvent:FireServer', 'RemoteFunction:InvokeClient']],
+		['tools/parity/probes/loopback/docs_net_kick.luau', ['Player:Kick']],
+	]);
+	// (json matches on the client and differs on the server: it matches nothing; docs_net_kick has no allowed source)
+	const made = networkingCategory(networkingRows({ 'server:json': 1 }), { documented, declared, recordingOf: (rel) => (rel.includes('docs_net_kick') ? null : 'studio') });
+	const last = made.category.groups.at(-1);
+	assert.deepEqual([last.name, last.match, last.total], ['Documented members', 2, 5]);
+	assert.deepEqual(last.passing.map((p) => [p.name, p.path]), [['RemoteEvent:FireClient', 'tools/parity/probes/loopback/remote_values.luau'], ['RemoteEvent:FireServer', 'tools/parity/probes/loopback/remote_values.luau']]);
+	assert.deepEqual(last.failing.map((f) => [f.name, f.note]), [['RemoteFunction:InvokeClient', 'differs'], ['Player:Kick', UNMEASURED], ['Enum.SignalBehavior.Deferred', 'untested']]);
+	const data = { schema: 1, engine: 'r-engine', repo: 'owner/r-engine', commit: '0'.repeat(40), version: null, measured: '2026-12-17T00:00:00Z', categories: [made.category] };
+	assert.deepEqual(validate(data), []);
+	assert.throws(() => networkingCategory(networkingRows(), { documented, declared: new Map([['p/a.luau', ['Player:Kicks']]]), recordingOf: () => 'studio' }), /declares Player:Kicks/);
+	// (the repository's own: every entry of the list is a case)
+	const own = networkingCategory(networkingRows(), { recordingOf: () => 'studio' }).category.groups.at(-1);
+	assert.equal(own.total, readDocumented('networking').length);
 });
 
 test('the documented lists come from creator-docs, each entry once, and the page\'s cases exercise part of them', () => {
