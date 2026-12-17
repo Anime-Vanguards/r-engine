@@ -705,6 +705,7 @@ const BEHAVIOR_METHODS: &[(&str, &[&str])] = &[
     ]),
     // (in Roblox's reference, newer than the dump)
     ("Humanoid", &["GetCanCollideOnDeath"]),
+    ("StarterPlayer", &["GetLoadCharacterLayeredClothing", "SetLoadCharacterLayeredClothing"]),
 ];
 
 /// The properties a script reads (and writes) only through the engine's behaviours: (class, name, script type, engine type,
@@ -803,7 +804,7 @@ const DOCUMENTED_DEFAULTS: &[(&str, &str, DocumentedDefault)] = &[
     ("TextBox", "InputSink", DocumentedDefault::Item("InputSink", "None")),
 ];
 
-fn default_supplement() -> [(&'static str, &'static str, Variant); 35] {
+fn default_supplement() -> [(&'static str, &'static str, Variant); 37] {
     use rbx_dom_weak::types::{Content, NumberRange, NumberSequence, NumberSequenceKeypoint};
     let first = || Variant::Enum(rbx_dom_weak::types::Enum::from_u32(0));
     let constant = |value| Variant::NumberSequence(NumberSequence { keypoints: vec![NumberSequenceKeypoint::new(0.0, value, 0.0), NumberSequenceKeypoint::new(1.0, value, 0.0)] });
@@ -847,6 +848,9 @@ fn default_supplement() -> [(&'static str, &'static str, Variant); 35] {
         // (Roblox's API reference: "The default value is Enum.VirtualCursorMode.Default", "It defaults to false")
         ("StarterGui", "VirtualCursorMode", first()),
         ("TeleportOptions", "ForcePublicServer", Variant::Bool(false)),
+        // (a Studio 0.751.630 play test's server reads both true on the baseplate: the recording docs_input_play_4)
+        ("StarterPlayer", "ClassicDeath", Variant::Bool(true)),
+        ("StarterPlayer", "CharacterBreakJointsOnDeath", Variant::Bool(true)),
     ]
 }
 

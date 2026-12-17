@@ -1425,6 +1425,7 @@ end)
 -- code for an access code or a new reserved server), else nothing; the players stay until the harness lets them go (Context.Leave).
 
 local TELEPORT_REQUESTS = 5
+local NO_EXPERIENCE = "Unable to look up the experience of the teleport destination."
 local TELEPORT_REQUESTS_RESET = 5
 local TeleportCounts = setmetatable({}, { __mode = "k" })
 local ReservedServers, ReservedCount = {}, 0
@@ -1517,7 +1518,9 @@ local function Teleported(Self, PlaceId, List, Options, Set)
 	if not Failure then
 		return TeleportResult(Set)
 	end
-	if Set.ReservedServerAccessCode or Set.ReservedServerId then
+	-- (a destination whose experience cannot be looked up fails with no event, a reserved server's too: a Studio 0.751.630 play
+	-- test's server, the recording docs_input_play_4)
+	if Failure ~= NO_EXPERIENCE and (Set.ReservedServerAccessCode or Set.ReservedServerId) then
 		for _, Player in List do
 			if Player.Parent == Players then
 				R.FireEvent(Player, "OnTeleport", Enum.TeleportState.Failed, PlaceId, "")
@@ -1607,7 +1610,8 @@ end
 -- sends: the call is recorded as missing and does nothing). The page gives no error texts: these are r-engine's own, but for the two
 -- a Studio 0.751 play test raises with no position (tools/parity/probes/loopback/studio_net_open_questions.luau,
 -- studio_net_banning_off.luau): either method in a place whose Players.BanningEnabled is off, and an UnbanAsync whose
--- ApplyToUniverse is no boolean.
+-- ApplyToUniverse is no boolean. The two reasons' length errors are a Studio 0.751.630 server's too (the recording
+-- docs_input_play_4).
 
 local function BanningOn(Name)
 	if R.RawGet(game:GetService("Players"), "BanningEnabled") == false then
@@ -1634,7 +1638,7 @@ Method("Players", "BanAsync", function(_, Config)
 		if type(Reason) ~= "string" then
 			Raise(`BanAsync: {Key} must be a string`)
 		elseif (utf8.len(Reason) or #Reason) > Most then
-			Raise(`BanAsync: {Key} is at most {Most} characters`)
+			error(`{Key} exceeded the maximum length of {Most}`, 0)
 		end
 	end
 	Missing("Players", "BanAsync")
@@ -1649,10 +1653,11 @@ Method("Players", "UnbanAsync", function(_, Config)
 	Missing("Players", "UnbanAsync")
 end)
 
--- GetBanHistoryAsync "will only succeed on production servers and not on client devices or in Studio" (its page)
+-- GetBanHistoryAsync "will only succeed on production servers and not on client devices or in Studio" (its page): a Studio play
+-- test's server raises this (the same recording)
 Method("Players", "GetBanHistoryAsync", function()
 	if game:GetService("RunService"):IsStudio() then
-		Raise("GetBanHistoryAsync: ban history is read on production servers only, not in Studio")
+		error("HTTP 403 (Forbidden)", 0)
 	end
 	Missing("Players", "GetBanHistoryAsync")
 	return Create("BanHistoryPages")
