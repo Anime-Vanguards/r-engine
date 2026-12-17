@@ -1,0 +1,16 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/MarketplaceService
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+server: cancelled true 990000009 false receipts 0
+server: bought true 990000001 true receipts 1
+server: receipt string true 990000001 true 25 Enum.CurrencyType.Robux
+server: after a while 1
+server: with the next purchase 990000001 990000003 the same purchase true
+server: once granted 990000003
+server: connection RBXScriptConnection
+server: filtered filtered 990000001 DeveloperProduct ProcessReceipt none
+server: not in the filter none ProcessReceipt 990000003
+server: catch-all any 990000003 DeveloperProduct ProcessReceipt none
+server: claimed filtered 990000001 DeveloperProduct ProcessReceipt none
+server: the same product again false
+server: a second catch-all false
+server: disconnected any 990000001 DeveloperProduct ProcessReceipt none

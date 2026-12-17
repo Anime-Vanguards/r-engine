@@ -163,7 +163,13 @@ Wrap("PolicyService", "GetPolicyInfoForPlayerAsync", function(Stub, Self, Player
 end)
 
 -- Ownership: the profile's lists (ids, or "all") for its player
+-- (what a purchase prompt gave or a cancelled subscription took in this run goes first: prompts.luau R.Bought)
 local function Owned(Kind, Profile, Id)
+	local Bought = Profile and R.Bought and R.Bought[Profile.UserId] and R.Bought[Profile.UserId][Kind]
+	local Has = Bought and Bought[if type(Id) == "number" then string.format("%.0f", Id) else tostring(Id)]
+	if Has ~= nil then
+		return Has
+	end
 	local List = Field(Profile, "ownership", Kind)
 	if List == nil then
 		return nil
@@ -307,6 +313,9 @@ R.ProfileMethods = function()
 	if R.WebMethods then
 		R.WebMethods(Added)
 	end
+	if R.PromptMethods then
+		R.PromptMethods()
+	end
 end
 R.ProfileMethods()
 
@@ -332,6 +341,20 @@ local function PublicRoles(Found)
 		end
 	end
 	return Roles
+end
+-- (the player joins group Id in this run, PromptJoinAsync: with its lowest role of the web's info)
+local function Join(Player, Id)
+	local Profile = ProfileOf(Player)
+	local Info = ((R.Profile.web or {}).groups or {})[string.format("%.0f", Id)] or {}
+	local Lowest = { Name = "Member", Rank = 1 }
+	for Index, Role in Info.Roles or {} do
+		if Index == 1 or Role.Rank < Lowest.Rank then
+			Lowest = Role
+		end
+	end
+	Profile.social = Profile.social or {}
+	Profile.social.groups = Profile.social.groups or {}
+	table.insert(Profile.social.groups, { id = Id, rank = Lowest.Rank, role = Lowest.Name, name = Info.Name })
 end
 local function Group(Player, Id)
 	local Found = GroupOf(ProfileOf(Player), Id)
@@ -761,4 +784,16 @@ Wrap("TeleportService", "GetLocalPlayerTeleportData", function(Stub, Self, ...)
 	return Stub(Self, ...)
 end)
 
-return true
+return {
+	ProfileOf = ProfileOf,
+	Web = Web,
+	WEB_SECONDS = WEB_SECONDS,
+	Copied = Copied,
+	ListPages = ListPages,
+	Holds = Holds,
+	Owned = Owned,
+	GroupOf = GroupOf,
+	Join = Join,
+	EventOf = EventOf,
+	EventStarts = EventStarts,
+}

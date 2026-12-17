@@ -1,0 +1,26 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AvatarEditorService
+# source: docs https://create.roblox.com/docs/reference/engine/enums/OutfitSource
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+client: before false false false false
+client: access Enum.AvatarPromptResult.Success
+client: hats 2: Made Up Crown, Made Up Cap
+client: hats and shirts 3: Made Up Crown, Plain Shirt, Made Up Cap
+client: outfits 3: Own look, Own shoes, Bought look
+client: created 2: Own look, Own shoes
+client: purchased 1: Bought look
+client: shoes 1: Own shoes
+client: favorite true false false
+client: head shapes Cheeks, Default
+client: set favorite 997000002 true Enum.AvatarPromptResult.Success true
+client: set favorite 997000001 false Enum.AvatarPromptResult.Success false
+client: set favorite 997000003 true Enum.AvatarPromptResult.PermissionDenied false
+client: create Enum.AvatarPromptResult.Success nil
+client: outfits 4: Own look, Own shoes, Bought look, Typed name
+client: rename 995000001 Enum.AvatarPromptResult.Success
+client: rename 995000003 Enum.AvatarPromptResult.PermissionDenied
+client: outfits 4: Typed name, Own shoes, Bought look, Typed name
+client: update Enum.AvatarPromptResult.Success 1.02
+client: delete 995000002 Enum.AvatarPromptResult.Success
+client: delete 995000003 Enum.AvatarPromptResult.PermissionDenied
+client: outfits 3: Typed name, Bought look, Typed name
+client: save Enum.AvatarPromptResult.Success HumanoidDescription 1.02

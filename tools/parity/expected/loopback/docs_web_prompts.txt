@@ -1,0 +1,23 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/GroupService
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ExperienceNotificationService
+# source: docs https://create.roblox.com/docs/reference/engine/classes/SocialService
+# source: docs https://create.roblox.com/docs/reference/engine/classes/TeleportService
+# source: docs https://create.roblox.com/docs/reference/engine/enums/GroupMembershipStatus
+# source: docs https://create.roblox.com/docs/reference/engine/enums/PromptExperienceDetailsResult
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+client: not in it false Guest
+client: joins Enum.GroupMembershipStatus.Joined
+client: in it true Member
+client: a member Enum.GroupMembershipStatus.AlreadyMember
+client: closes it Enum.GroupMembershipStatus.None false
+client: no such group Enum.GroupMembershipStatus.None
+client: can be asked true
+client: open 0
+client: closed 1 can be asked false
+client: can invite true true false
+client: invite closed true table 0
+client: rsvp before Enum.RsvpStatus.None
+client: rsvp Enum.RsvpStatus.Going Enum.RsvpStatus.Going
+client: rsvp unchanged Enum.RsvpStatus.Going
+client: rsvp started false
+client: details Enum.PromptExperienceDetailsResult.TeleportAttempted Enum.PromptExperienceDetailsResult.PromptClosed

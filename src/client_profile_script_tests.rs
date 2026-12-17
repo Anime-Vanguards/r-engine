@@ -441,7 +441,7 @@ fn a_harness_reads_and_changes_the_profile_through_its_context() {
             "before false true",
             "after true false true JP",
             r#"json false {"assets":"all"}"#,
-            "refused false Context.SetClientProfile: identity is set when the run starts (pass it with --client-profile); a harness changes policy, ownership, social, localization.countryRegion and a server's data",
+            "refused false Context.SetClientProfile: identity is set when the run starts (pass it with --client-profile); a harness changes policy, ownership, social, prompts, localization.countryRegion and a server's data",
             "bad false Context.SetClientProfile: ownership.gamePasses: expected a list of ids or \"all\", got \"some\"",
             "@done",
         ]
@@ -576,7 +576,7 @@ fn a_harness_patch_removes_and_empties_as_json_does() {
     assert_eq!(
         lines,
         [
-            "print null false Context.SetClientProfile: localization.localeId is set when the run starts (pass it with --client-profile); a harness changes policy, ownership, social, localization.countryRegion and a server's data",
+            "print null false Context.SetClientProfile: localization.localeId is set when the run starts (pass it with --client-profile); a harness changes policy, ownership, social, prompts, localization.countryRegion and a server's data",
             "print owned true true",
             "missing MarketplaceService.PlayerOwnsAssetAsync is not emulated",
             "print removed false false",
@@ -660,5 +660,61 @@ end
             "config values Object 5 true nil None false",
         ],
         "{answered}"
+    );
+}
+
+/// A side alone shows a prompt and takes its player's answer itself (lua/prompts.luau): a server's purchase prompt closes half a second
+/// on with the profile's yes or no, what was bought is owned and a product's receipt comes; a client's avatar editor reads only after
+/// the player allowed it. Without `prompts` the prompts stay what they were
+#[test]
+fn a_profiles_player_answers_prompts() {
+    let harness = r#"return function(Context)
+	local Market = game:GetService("MarketplaceService")
+	local Player = Context.Join()
+	local Receipts = {}
+	local Start = time()
+	Market.ProcessReceipt = function(Info)
+		table.insert(Receipts, Info.ProductId)
+		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+	Market.PromptGamePassPurchaseFinished:Connect(function(Who, Id, Bought)
+		print("pass", Who == Player, Id, Bought, math.round((time() - Start) * 10) / 10, Market:UserOwnsGamePassAsync(Player.UserId, Id))
+	end)
+	Market.PromptProductPurchaseFinished:Connect(function(UserId, Id, Bought)
+		print("product", UserId == Player.UserId, Id, Bought)
+	end)
+	Start = time()
+	print("prompted", pcall(Market.PromptGamePassPurchase, Market, Player, 11))
+	Market:PromptGamePassPurchase(Player, 12)
+	Market:PromptProductPurchase(Player, 21)
+	task.wait(1)
+	print("receipts", table.concat(Receipts, " "))
+end
+"#;
+    let profile = r#"{"prompts":{"accepts":["PromptGamePassPurchase:11","PromptProductPurchase"]}}"#;
+    let summary = run_harness("prompts_server", harness, &["--run-context", "server", "--client-profile", profile]);
+    assert_eq!(summary["status"], "ok", "{summary}");
+    assert_eq!(printed(&summary), ["prompted true", "pass true 11 true 0.5 true", "pass true 12 false 0.5 false", "product true 21 true", "receipts 21"], "{summary}");
+    let without = run_harness("prompts_none", harness, &["--run-context", "server"]);
+    assert!(!printed(&without).iter().any(|line| line.starts_with("pass") || line.starts_with("product")), "{without}");
+
+    let client = r#"return function(Context)
+	local Editor = game:GetService("AvatarEditorService")
+	print("before", pcall(Editor.GetFavoriteAsync, Editor, 3, Enum.AvatarItemType.Asset))
+	Editor.PromptAllowInventoryReadAccessCompleted:Connect(function(Result)
+		print("allowed", Result.Name)
+	end)
+	Editor:PromptAllowInventoryReadAccess()
+	task.wait(0.6)
+	print("after", Editor:GetFavoriteAsync(3, Enum.AvatarItemType.Asset), Editor:GetFavoriteAsync(4, Enum.AvatarItemType.Asset))
+end
+"#;
+    let profile = r#"{"prompts":{"accepts":"all"},"web":{"avatarEditor":{"favorites":{"Asset":[3]}}}}"#;
+    let summary = run_harness("prompts_client", client, &["--client-profile", profile]);
+    assert_eq!(summary["status"], "ok", "{summary}");
+    assert_eq!(
+        printed(&summary),
+        ["before false AvatarEditorService:GetFavoriteAsync() needs the player to have accepted PromptAllowInventoryReadAccess", "allowed Success", "after true false"],
+        "{summary}"
     );
 }

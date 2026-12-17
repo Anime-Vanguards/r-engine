@@ -37,6 +37,8 @@ pub(crate) fn image_cloned(engine: &Engine, pairs: &[(InstanceId, InstanceId)]) 
 pub(crate) static SERVICES: &str = include_str!("services.luau");
 pub(crate) static SERVER: &str = include_str!("server.luau");
 pub(crate) static PROFILE: &str = include_str!("profile.luau");
+/// How the profile's player answers prompts, and its avatar editor (after profile.luau)
+pub(crate) static PROMPTS: &str = include_str!("prompts.luau");
 /// The avatar rigs (both sides; R.Rigs loads them at a run's first rig)
 pub(crate) static RIGS_SOURCE: &str = include_str!("rigs.luau");
 const RIGS: &str = "r-engine.rigs";
@@ -135,11 +137,12 @@ fn profile_fields(lua: &Lua, profile: &crate::client_profile::ClientProfile) -> 
     Ok(value)
 }
 
-/// The client profile's answers in the stubs (profile.luau), loaded once into `r` (R): each member it replaces is wrapped,
-/// found through `Original(Class, Name)`
+/// The client profile's answers in the stubs (profile.luau, then prompts.luau over what it returns), loaded once into `r` (R): each
+/// member they replace is wrapped, found through `Original(Class, Name)`
 fn load_profile(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<()> {
     let shared = engine.lua.borrow().shared.clone().ok_or_else(|| LuaError::runtime("shared globals"))?;
-    let chunk = modules::load_engine_luau_in(lua, engine, PROFILE, "=r-interface.profile", Some(shared))?;
+    let chunk = modules::load_engine_luau_in(lua, engine, PROFILE, "=r-interface.profile", Some(shared.clone()))?;
+    let prompts = modules::load_engine_luau_in(lua, engine, PROMPTS, "=r-interface.prompts", Some(shared))?;
     let e = engine.clone();
     let original = super::lua_fn(lua, move |_, (class_name, name): (String, String)| {
         let (Some(class), Some(name)) = (e.reflection.class_id(&class_name), e.reflection.name_id(&name)) else { return Ok(LuaValue::Nil) };
@@ -149,7 +152,8 @@ fn load_profile(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<()> {
             _ => LuaValue::Nil,
         })
     })?;
-    crate::cost::engine_luau(lua, chunk)?.call::<()>((r.clone(), original))?;
+    let profiles: LuaTable = crate::cost::engine_luau(lua, chunk)?.call((r.clone(), original.clone()))?;
+    crate::cost::engine_luau(lua, prompts)?.call::<()>((r.clone(), original, profiles))?;
     engine.clear_member_cache();
     Ok(())
 }

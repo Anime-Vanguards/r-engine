@@ -1,0 +1,23 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AvatarEditorService
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/CatalogSearchParams
+# source: docs https://create.roblox.com/docs/reference/engine/enums/CatalogSortType
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+client: search keyword 1 Made Up Crown
+client: search off sale too 2 Made Up Crown, Old Crown
+client: search price 2 Made Up Cap, Made Up Crown
+client: search hats 2 Made Up Cap, Made Up Crown
+client: search bodies 3 First body, Other body, Second body
+client: search creator 3 Made Up Crown, Other body, Plain Shirt
+client: search creator as a group 0 none
+client: search creator id 1 Made Up Cap
+client: creator id of any type false
+client: search dear first 3 Made Up Crown, Made Up Cap, Plain Shirt
+client: search cheap first 3 Plain Shirt, Made Up Cap, Made Up Crown
+client: search timed 0 none
+client: details true false Made Up Crown
+client: batch 2 false
+client: bundles First body, Second body
+client: one colour true 996000001 996000002
+client: two colours nil
+client: dressed nil
+client: conformed true hats 2 clothes 996000001 996000002

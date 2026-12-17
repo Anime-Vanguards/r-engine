@@ -118,6 +118,19 @@
 				}
 			}
 		},
+		"prompts": {
+			"description": "What the player does with the prompts Roblox shows: purchases, joining a group, notifications, invites, events, another experience's details and the avatar editor's. Set, a prompt closes half a second after it opens, with the player's yes or no; unset, the prompts are not emulated",
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"accepts": {
+					"description": "The prompts the player says yes to, by the method that opens them, for every id (PromptPurchase) or one (PromptPurchase:5), or \"all\"; the player closes any other",
+					"oneOf": [{ "type": "array", "items": { "type": "string", "pattern": "^Prompt" } }, { "const": "all" }]
+				},
+				"invites": { "description": "SocialService:CanSendGameInviteAsync(player, recipientId): the users the player may invite. Unset, every user", "$ref": "#/$defs/ids" },
+				"outfitName": { "description": "The name the player gives an outfit (AvatarEditorService:PromptCreateOutfit, PromptRenameOutfit). Unset: Outfit", "type": "string" }
+			}
+		},
 		"social": {
 			"description": "The player's groups, friends and blocked users",
 			"type": "object",
@@ -285,7 +298,25 @@
 						}
 					}
 				},
-				"audio": { "description": "AssetService:GetAudioMetadataAsync: audio asset id -> its metadata (Title, Artist, Duration, ...)", "type": "object", "propertyNames": { "pattern": "^[0-9]+$" }, "additionalProperties": { "type": "object" } }
+				"audio": { "description": "AssetService:GetAudioMetadataAsync: audio asset id -> its metadata (Title, Artist, Duration, ...)", "type": "object", "propertyNames": { "pattern": "^[0-9]+$" }, "additionalProperties": { "type": "object" } },
+				"avatarEditor": {
+					"description": "What AvatarEditorService's reads answer. A part left unset is empty",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"rules": { "description": "GetAvatarRulesAsync's table, which CheckApplyDefaultClothingAsync and ConformToAvatarRulesAsync follow (Scales, WearableAssetTypes, MinimumDeltaEBodyColorDifference, DefaultClothingAssetLists, ...)", "type": "object" },
+						"inventory": { "description": "GetInventoryAsync: the player's assets (AssetId, AssetType by its AvatarAssetType's name, Name, Created)", "type": "array", "items": { "type": "object" } },
+						"outfits": { "description": "GetOutfitsAsync: the player's outfits (Id, Name, IsEditable, OutfitType by its name); a Details table is what GetOutfitDetailsAsync answers", "type": "array", "items": { "type": "object" } },
+						"favorites": {
+							"description": "GetFavoriteAsync: the assets and bundles the player has favorited",
+							"type": "object",
+							"additionalProperties": false,
+							"properties": { "Asset": { "$ref": "#/$defs/ids" }, "Bundle": { "$ref": "#/$defs/ids" } }
+						},
+						"headShapes": { "description": "GetHeadShapesAsync", "type": "array" },
+						"items": { "description": "The catalog: SearchCatalogAsync, GetItemDetailsAsync, GetBatchItemDetailsAsync and GetBundlesByAssetIdAsync (Id, ItemType Asset or Bundle, AssetType or BundleType, Name, Description, Price (unset: off sale), CreatorType, CreatorTargetId, CreatorName, Created, BundledItems, ...)", "type": "array", "items": { "type": "object" } }
+					}
+				}
 			}
 		},
 		"joinData": {

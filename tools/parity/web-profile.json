@@ -32,6 +32,35 @@
 			{ "userId": 900000005, "name": "FakeFriendOffline", "online": false, "played": true }
 		]
 	},
+	"prompts": {
+		"accepts": [
+			"PromptGamePassPurchase:930000002",
+			"PromptGamePassPurchase:930000004",
+			"PromptPurchase:990000001",
+			"PromptBundlePurchase:950000002",
+			"PromptProductPurchase:990000001",
+			"PromptProductPurchase:990000003",
+			"PromptSubscriptionPurchase:EXP-900000002",
+			"PromptCancelSubscription:EXP-900000001",
+			"PromptRobloxSubscriptionPurchase",
+			"PromptBulkPurchase",
+			"PromptJoinAsync:970000003",
+			"PromptJoinAsync:970000099",
+			"PromptOptIn",
+			"PromptRsvpToEventAsync:9100000000000000001",
+			"PromptExperienceDetailsAsync:920000002",
+			"PromptAllowInventoryReadAccess",
+			"PromptSetFavorite:997000001",
+			"PromptSetFavorite:997000002",
+			"PromptCreateOutfit",
+			"PromptRenameOutfit:995000001",
+			"PromptUpdateOutfit:995000001",
+			"PromptDeleteOutfit:995000002",
+			"PromptSaveAvatar"
+		],
+		"invites": [900000002],
+		"outfitName": "Typed name"
+	},
 	"web": {
 		"groups": {
 			"970000001": { "Name": "Made Up Builders", "Owner": { "Name": "FakeOwner", "Id": 900000009 }, "Description": "Not a real group", "Roles": [{ "Name": "Tester", "Rank": 100 }, { "Name": "Builder", "Rank": 200 }] },
@@ -45,8 +74,14 @@
 			"960000004": { "Name": "Switched Off Badge", "Description": "", "IconImageId": 0, "IsEnabled": false }
 		},
 		"products": {
-			"Asset": { "990000001": { "Name": "Made Up Hat", "PriceInRobux": 5 } },
-			"Product": { "990000001": { "Name": "Made Up Potion", "PriceInRobux": 25 } },
+			"Asset": {
+				"990000001": { "Name": "Made Up Hat", "PriceInRobux": 5 },
+				"990000005": { "Name": "Made Up Scarf", "PriceInRobux": 12 }
+			},
+			"Product": {
+				"990000001": { "Name": "Made Up Potion", "PriceInRobux": 25 },
+				"990000003": { "Name": "Made Up Key", "PriceInRobux": 40 }
+			},
 			"GamePass": { "990000002": { "Name": "Made Up Pass", "PriceInRobux": 100 } }
 		},
 		"events": [
@@ -61,6 +96,37 @@
 		"audio": {
 			"990000011": { "Title": "Made Up Song", "Artist": "Nobody", "Duration": 12.5 },
 			"990000012": { "Title": "Made Up Sound", "Artist": "Nobody Else", "Duration": 1 }
+		},
+		"avatarEditor": {
+			"rules": {
+				"PlayerAvatarTypes": ["R6", "R15"],
+				"Scales": { "Height": { "Min": 0.9, "Max": 1.05 }, "Head": { "Min": 0.95, "Max": 1 } },
+				"WearableAssetTypes": [{ "MaxNumber": 2, "Id": 8, "Name": "Hat" }],
+				"MinimumDeltaEBodyColorDifference": 11.4,
+				"DefaultClothingAssetLists": { "DefaultShirtAssetIds": [996000001], "DefaultPantAssetIds": [996000002] }
+			},
+			"inventory": [
+				{ "AssetId": 997000001, "AssetType": "Hat", "Name": "Made Up Crown", "Created": "2021-02-03T04:05:06Z" },
+				{ "AssetId": 997000003, "AssetType": "Shirt", "Name": "Plain Shirt", "Created": "2021-02-04T04:05:06Z" },
+				{ "AssetId": 997000002, "AssetType": "Hat", "Name": "Made Up Cap", "Created": "2021-02-05T04:05:06Z" },
+				{ "AssetId": 997000005, "AssetType": "Pants", "Name": "Plain Pants", "Created": "2021-02-06T04:05:06Z" }
+			],
+			"outfits": [
+				{ "Id": 995000001, "Name": "Own look", "IsEditable": true, "OutfitType": "Avatar" },
+				{ "Id": 995000002, "Name": "Own shoes", "IsEditable": true, "OutfitType": "Shoes" },
+				{ "Id": 995000003, "Name": "Bought look", "IsEditable": false, "OutfitType": "Avatar" }
+			],
+			"favorites": { "Asset": [997000001], "Bundle": [950000001] },
+			"headShapes": ["Cheeks", "Default"],
+			"items": [
+				{ "Id": 997000001, "ItemType": "Asset", "AssetType": "Hat", "Name": "Made Up Crown", "Price": 50, "CreatorType": "User", "CreatorTargetId": 900000009, "CreatorName": "FakeMaker" },
+				{ "Id": 997000002, "ItemType": "Asset", "AssetType": "Hat", "Name": "Made Up Cap", "Price": 20, "CreatorType": "Group", "CreatorTargetId": 970000001, "CreatorName": "Made Up Builders" },
+				{ "Id": 997000003, "ItemType": "Asset", "AssetType": "Shirt", "Name": "Plain Shirt", "Price": 5, "CreatorType": "User", "CreatorTargetId": 900000009, "CreatorName": "FakeMaker" },
+				{ "Id": 997000004, "ItemType": "Asset", "AssetType": "Hat", "Name": "Old Crown", "CreatorType": "User", "CreatorTargetId": 900000009, "CreatorName": "FakeMaker" },
+				{ "Id": 950000001, "ItemType": "Bundle", "BundleType": "BodyParts", "Name": "Second body", "Price": 80, "Created": "2022-01-01T00:00:00Z", "CreatorType": "Group", "CreatorTargetId": 970000003, "CreatorName": "Made Up Allies", "BundledItems": [{ "Id": 997000009, "Type": "Asset" }] },
+				{ "Id": 950000002, "ItemType": "Bundle", "BundleType": "BodyParts", "Name": "First body", "Price": 90, "Created": "2021-01-01T00:00:00Z", "CreatorType": "Group", "CreatorTargetId": 970000003, "CreatorName": "Made Up Allies", "BundledItems": [{ "Id": 997000009, "Type": "Asset" }] },
+				{ "Id": 950000003, "ItemType": "Bundle", "BundleType": "BodyParts", "Name": "Other body", "Price": 70, "Created": "2020-01-01T00:00:00Z", "CreatorType": "User", "CreatorTargetId": 900000009, "CreatorName": "FakeMaker", "BundledItems": [{ "Id": 997000008, "Type": "Asset" }] }
+			]
 		}
 	}
 }

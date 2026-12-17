@@ -82,8 +82,10 @@ pub struct Remotes {
     /// Cached NameId for OnServerEvent / OnClientEvent and OnServerInvoke / OnClientInvoke
     event_id: Cell<Option<NameId>>,
     callback_id: Cell<Option<NameId>>,
-    /// The TextChannel class: a message to one is a chat message ([`chat_arrived`])
+    /// The TextChannel class: a message to one is a chat message ([`service_arrived`])
     text_channel: Cell<Option<crate::ClassId>>,
+    /// The MarketplaceService class: a message to it is a prompt's, or a player's answer to one (lua/prompts.luau R.PromptArrived)
+    prompts: Cell<Option<crate::ClassId>>,
 }
 
 impl Remotes {
@@ -147,6 +149,7 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, side: Side) -> LuaResult<()> {
         endpoint.remotes.event_id.set(name(event_name(side)));
         endpoint.remotes.callback_id.set(name(callback_name(side)));
         endpoint.remotes.text_channel.set(reflection.class_id("TextChannel"));
+        endpoint.remotes.prompts.set(reflection.class_id("MarketplaceService"));
     }
     let classes: Vec<_> = ["RemoteEvent", "UnreliableRemoteEvent"].iter().filter_map(|class| reflection.class_id(class).map(|id| (*class == "UnreliableRemoteEvent", id))).collect();
     let mut behaviors = engine.behaviors.borrow_mut();
@@ -233,7 +236,8 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, side: Side) -> LuaResult<()> {
 }
 
 /// services.luau's R.SendChat(channel, player, ...): a TextChannel's message over the link, a client's to its server (`player` nil) or
-/// a server's to `player`'s client, as a remote event's arguments go. [`chat_arrived`] takes it on the other side.
+/// a server's to `player`'s client, as a remote event's arguments go. [`service_arrived`] takes it on the other side. A prompt's message
+/// goes the same way, over MarketplaceService (lua/prompts.luau).
 fn install_chat(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let e = engine.clone();
     let send = crate::lua::lua_fn(lua, move |lua, args: LuaMultiValue| {
@@ -246,9 +250,11 @@ fn install_chat(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     lua.named_registry_value::<LuaTable>(crate::lua::stubs::STUBS)?.raw_set("SendChat", send)
 }
 
-/// A TextChannel's message at the receive point (services.luau R.ChatArrived): on the server after the player who sent it
-fn chat_arrived(lua: &Lua, engine: &Rc<Engine>, channel: InstanceId, values: &[Value]) -> LuaResult<()> {
-    let arrived: LuaFunction = lua.named_registry_value::<LuaTable>(crate::lua::stubs::STUBS)?.raw_get("ChatArrived")?;
+/// A TextChannel's message (services.luau R.ChatArrived) or a prompt's (prompts.luau R.PromptArrived) at the receive point: on the server
+/// after the player who sent it. A side whose profile has no prompts takes none
+fn service_arrived(lua: &Lua, engine: &Rc<Engine>, function: &str, channel: InstanceId, values: &[Value]) -> LuaResult<()> {
+    let stubs = lua.named_registry_value::<LuaTable>(crate::lua::stubs::STUBS)?;
+    let Some(arrived) = stubs.raw_get::<Option<LuaFunction>>(function)? else { return Ok(()) };
     let mut arguments = LuaMultiValue::with_capacity(values.len() + 1);
     arguments.push_back(instance_value(lua, engine, channel)?);
     for value in values {
@@ -460,7 +466,10 @@ pub fn deliver_event(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, br
         values.push(wire::delivered(lua, engine, arg, &map)?);
     }
     if endpoint.remotes.text_channel.get() == Some(class) {
-        return chat_arrived(lua, engine, remote, &values);
+        return service_arrived(lua, engine, "ChatArrived", remote, &values);
+    }
+    if endpoint.remotes.prompts.get() == Some(class) {
+        return service_arrived(lua, engine, "PromptArrived", remote, &values);
     }
     dispatch_event(engine, endpoint, remote, values)
 }
@@ -479,7 +488,10 @@ pub(super) fn deliver_event_ref(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<En
         values.push(wire::delivered_ref(lua, engine, arg, &map)?);
     }
     if endpoint.remotes.text_channel.get() == Some(class) {
-        return chat_arrived(lua, engine, remote, &values);
+        return service_arrived(lua, engine, "ChatArrived", remote, &values);
+    }
+    if endpoint.remotes.prompts.get() == Some(class) {
+        return service_arrived(lua, engine, "PromptArrived", remote, &values);
     }
     dispatch_event(engine, endpoint, remote, values)
 }

@@ -1,0 +1,28 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/MarketplaceService
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Players
+# source: docs https://create.roblox.com/docs/reference/engine/enums/MarketplaceItemPurchaseStatus
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+server: pass true 930000002 true owns true
+server: pass true 930000003 false owns false
+server: asset true 990000001 true owns true
+server: asset true 990000005 false owns false
+server: bundle true 950000002 true owns true
+server: bundle true 950000003 false owns false
+server: subscription true EXP-900000002 true changed true EXP-900000002 subscribed true
+server: subscription true EXP-900000003 false changed none subscribed false
+server: cancelled true EXP-900000001 subscribed false
+server: Roblox Plus true true
+server: premium open false
+server: premium closed true
+server: asset prompts closed 2
+server: bulk of 21 false
+server: bulk two options false
+server: bulk timed false
+server: bulk true Enum.MarketplaceBulkPurchasePromptStatus.Completed 12
+server: bulk item Enum.MarketplaceProductType.AvatarAsset string 940000001 Enum.MarketplaceItemPurchaseStatus.AlreadyOwned
+server: bulk item Enum.MarketplaceProductType.AvatarAsset string 990000005 Enum.MarketplaceItemPurchaseStatus.Success
+server: bulk owns true
+server: from the client true 930000004 true owns true
+client: seen here true 930000002 true
+client: owns here too true
+client: own prompt true 930000004 true owns true

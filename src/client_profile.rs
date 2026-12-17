@@ -328,6 +328,9 @@ pub struct ClientProfile {
     pub ownership: Option<Arc<Map<String, Json>>>,
     /// The player's groups, friends and blocked users, as the profile gives them
     pub social: Option<Arc<Map<String, Json>>>,
+    /// What the player does with the prompts Roblox shows (lua/prompts.luau): the ones they say yes to (`accepts`: method names, or
+    /// a method and an id as `PromptPurchase:5`, or "all"), the users they may invite (`invites`) and the name they give an outfit
+    pub prompts: Option<Arc<Map<String, Json>>>,
     /// The data stores' and memory stores' starting contents (a server's), as the profile gives them
     pub data: Option<Arc<Map<String, Json>>>,
     /// What Roblox's web answers the client and its server: group infos by id (`groups`), avatars by user id (`avatars`, a
@@ -542,7 +545,9 @@ fn stored(value: &Json, name: &str, most: usize) -> Result<(), String> {
     Ok(())
 }
 
-pub const SECTIONS: [&str; 12] = ["identity", "device", "settings", "localization", "policy", "ownership", "social", "game", "data", "web", "joinData", "playerScripts"];
+pub const SECTIONS: [&str; 13] = [
+    "identity", "device", "settings", "localization", "policy", "ownership", "social", "prompts", "game", "data", "web", "joinData", "playerScripts",
+];
 const IDENTITY: [&str; 8] = ["name", "displayName", "userId", "accountAge", "membershipType", "hasVerifiedBadge", "verified", "followUserId"];
 const DEVICE: [&str; 10] = ["kind", "inputs", "preferredInput", "lastInputType", "tenFootInterface", "viewport", "camera", "topbarInset", "safeInsets", "networkPing"];
 const INPUTS: [&str; 7] = ["keyboard", "mouse", "touch", "gamepad", "accelerometer", "gyroscope", "vr"];
@@ -556,7 +561,9 @@ const FRIEND: [&str; 7] = ["userId", "name", "displayName", "online", "presence"
 const GAME: [&str; 9] = ["placeId", "gameId", "creatorId", "creatorType", "jobId", "placeVersion", "privateServerId", "privateServerOwnerId", "streamingTargetRadius"];
 const DATA: [&str; 4] = ["dataStores", "orderedDataStores", "globalDataStore", "memoryStores"];
 const MEMORY: [&str; 3] = ["hashMaps", "sortedMaps", "queues"];
-const WEB: [&str; 9] = ["groups", "avatars", "config", "allies", "enemies", "products", "badges", "events", "audio"];
+const PROMPTS: [&str; 3] = ["accepts", "invites", "outfitName"];
+const WEB: [&str; 10] = ["groups", "avatars", "config", "allies", "enemies", "products", "badges", "events", "audio", "avatarEditor"];
+const AVATAR_EDITOR: [&str; 6] = ["rules", "inventory", "outfits", "favorites", "headShapes", "items"];
 const EVENT: [&str; 12] = [
     "Id", "Title", "Subtitle", "Description", "DisplayTitle", "DisplaySubtitle", "DisplayDescription", "ThumbnailIds", "StartTime", "EndTime", "Status", "UserRsvpStatus",
 ];
@@ -573,6 +580,7 @@ pub fn fields() -> Vec<String> {
         ("localization", &LOCALIZATION[..]),
         ("ownership", &OWNERSHIP[..]),
         ("social", &SOCIAL[..]),
+        ("prompts", &PROMPTS[..]),
         ("game", &GAME[..]),
         ("data", &DATA[..]),
         ("web", &WEB[..]),
@@ -582,6 +590,7 @@ pub fn fields() -> Vec<String> {
     }
     list.extend(INPUTS.iter().map(|name| format!("device.inputs.{name}")));
     list.extend(GROUP.iter().map(|name| format!("social.groups.{name}")));
+    list.extend(AVATAR_EDITOR.iter().map(|name| format!("web.avatarEditor.{name}")));
     list.extend(EVENT.iter().map(|name| format!("web.events.{name}")));
     list.extend(FRIEND.iter().map(|name| format!("social.friends.{name}")));
     list.extend(MEMORY.iter().map(|name| format!("data.memoryStores.{name}")));
@@ -720,6 +729,23 @@ impl ClientProfile {
                 }
             }
             profile.ownership = Some(Arc::new(map.clone()));
+        }
+        if let Some(value) = root.get("prompts") {
+            let map = object(value, "prompts")?;
+            known(map, "prompts", &PROMPTS)?;
+            string(map, "prompts", "outfitName")?;
+            match map.get("accepts") {
+                None => {}
+                Some(Json::String(text)) if text == "all" => {}
+                Some(Json::Array(items)) if items.iter().all(|item| item.as_str().is_some_and(|item| item.starts_with("Prompt"))) => {}
+                Some(other) => {
+                    return Err(format!("prompts.accepts: expected a list of prompt methods (\"PromptPurchase\" or \"PromptPurchase:5\") or \"all\", got {}", kind_of(other)));
+                }
+            }
+            if let Some(invites) = map.get("invites") {
+                ids_or_all(invites, "prompts.invites")?;
+            }
+            profile.prompts = Some(Arc::new(map.clone()));
         }
         if let Some(value) = root.get("social") {
             let map = object(value, "social")?;
@@ -888,6 +914,18 @@ impl ClientProfile {
             if let Some(config) = map.get("config") {
                 object(config, "web.config")?;
             }
+            if let Some(editor) = map.get("avatarEditor") {
+                let path = "web.avatarEditor";
+                let editor = object(editor, path)?;
+                known(editor, path, &AVATAR_EDITOR)?;
+                for (key, value) in editor {
+                    if matches!(key.as_str(), "rules" | "favorites") {
+                        object(value, &format!("{path}.{key}"))?;
+                    } else if !value.is_array() {
+                        return Err(format!("{path}.{key}: expected a list, got {}", kind_of(value)));
+                    }
+                }
+            }
             for section in ["allies", "enemies"] {
                 if let Some(entries) = map.get(section) {
                     for (key, list) in object(entries, &format!("web.{section}"))? {
@@ -1027,7 +1065,7 @@ impl ClientProfile {
         put(&mut map, "systemLocaleId", &l.system_locale_id);
         put(&mut map, "countryRegion", &l.country_region);
         section("localization", map);
-        for (name, value) in [("policy", &self.policy), ("ownership", &self.ownership), ("social", &self.social)] {
+        for (name, value) in [("policy", &self.policy), ("ownership", &self.ownership), ("social", &self.social), ("prompts", &self.prompts)] {
             if let Some(value) = value {
                 section(name, (**value).clone());
             }
@@ -1094,6 +1132,7 @@ impl ClientProfile {
             || self.policy.is_some()
             || self.ownership.is_some()
             || self.social.is_some()
+            || self.prompts.is_some()
             || self.data.is_some()
             || self.web.is_some()
             || self.join_data.is_some()
@@ -1165,7 +1204,7 @@ fn data_outline(data: &Map<String, Json>) -> Json {
 
 /// The sections a running harness may change (Context.SetClientProfile): what the engine reads at call time. The rest (the
 /// player's properties, the device, the settings, the game and the stores' contents) was set up when the run started.
-pub const LIVE_SECTIONS: [&str; 3] = ["policy", "ownership", "social"];
+pub const LIVE_SECTIONS: [&str; 4] = ["policy", "ownership", "social", "prompts"];
 
 /// `patch` when it changes only what a running harness may change ([`LIVE_SECTIONS`] and localization.countryRegion) of the
 /// profile whose set fields are `current`; else an error naming the first field it may not. A null that would remove a
@@ -1174,7 +1213,7 @@ pub const LIVE_SECTIONS: [&str; 3] = ["policy", "ownership", "social"];
 /// removes it.
 pub fn live_patch(patch: &Json, current: &Json, server: bool) -> Result<Json, String> {
     let refuse = |field: &str| -> Result<Json, String> {
-        Err(format!("{field} is set when the run starts (pass it with --client-profile); a harness changes policy, ownership, social, localization.countryRegion and a server's data"))
+        Err(format!("{field} is set when the run starts (pass it with --client-profile); a harness changes policy, ownership, social, prompts, localization.countryRegion and a server's data"))
     };
     let map = object(patch, "the patch")?;
     for (key, value) in map {
@@ -1226,15 +1265,15 @@ fn data_null(data: &Json) -> Option<String> {
 }
 
 /// A joining player's profile (Context.Join): who the player is and the answers that are its own (identity, localization.localeId
-/// and countryRegion, policy, ownership, social, joinData), checked; else an error naming the first field that is the run's (the device and
+/// and countryRegion, policy, ownership, social, prompts, joinData), checked; else an error naming the first field that is the run's (the device and
 /// settings of its client, LocalizationService's locales, the game and the stores' contents).
 pub fn player_profile(value: &Json) -> Result<ClientProfile, String> {
     let refuse = |field: &str| -> Result<ClientProfile, String> {
-        Err(format!("{field} is the run's, not a player's (pass it with --client-profile); a player's profile sets identity, localization.localeId and countryRegion, policy, ownership, social and joinData"))
+        Err(format!("{field} is the run's, not a player's (pass it with --client-profile); a player's profile sets identity, localization.localeId and countryRegion, policy, ownership, social, prompts and joinData"))
     };
     for (key, value) in object(value, "the profile")? {
         match key.as_str() {
-            "$schema" | "identity" | "policy" | "ownership" | "social" | "joinData" => {}
+            "$schema" | "identity" | "policy" | "ownership" | "social" | "prompts" | "joinData" => {}
             "localization" => {
                 if let Some(field) = value.as_object().and_then(|fields| fields.keys().find(|field| !matches!(field.as_str(), "localeId" | "countryRegion"))) {
                     return refuse(&format!("localization.{field}"));
@@ -1255,7 +1294,7 @@ pub fn empty_lists(mut patch: Json) -> Json {
             *value = Json::Array(Vec::new());
         }
     };
-    for (section, fields) in [("ownership", &OWNERSHIP[..]), ("social", &SOCIAL[..])] {
+    for (section, fields) in [("ownership", &OWNERSHIP[..]), ("social", &SOCIAL[..]), ("prompts", &["accepts", "invites"][..])] {
         if let Some(map) = patch.get_mut(section).and_then(Json::as_object_mut) {
             for field in fields {
                 if let Some(value) = map.get_mut(*field) {

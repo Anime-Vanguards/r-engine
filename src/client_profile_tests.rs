@@ -178,7 +178,7 @@ fn a_harness_changes_only_what_is_read_at_call_time() {
     assert!(live_patch(&json!({ "policy": { "AreAdsAllowed": false }, "ownership": { "gamePasses": [1] }, "social": { "blocked": [] }, "localization": { "countryRegion": "DE" } }), &json!({}), false).is_ok());
     assert_eq!(
         live_patch(&json!({ "identity": { "name": "X" } }), &json!({}), false).unwrap_err(),
-        "identity is set when the run starts (pass it with --client-profile); a harness changes policy, ownership, social, localization.countryRegion and a server's data"
+        "identity is set when the run starts (pass it with --client-profile); a harness changes policy, ownership, social, prompts, localization.countryRegion and a server's data"
     );
     assert!(live_patch(&json!({ "localization": { "localeId": "de-de" } }), &json!({}), false).unwrap_err().starts_with("localization.localeId is set when the run starts"));
     let base = profile(json!({ "identity": { "userId": 5 }, "ownership": { "gamePasses": [1] } }));
