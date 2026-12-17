@@ -2,7 +2,7 @@
 
 Differential tests comparing `r-engine` directly against a real Roblox client or server. Each script in `probes/` runs unmodified on both engines and prints canonical output lines; `expected/` stores the real engine's output, and the runner diffs them.
 
-New expected output comes only from a source [CONTRIBUTING.md](../../CONTRIBUTING.md#sources) allows: an unmodified Roblox Studio, run normally, through its documented scripting and plugin APIs, captured by hand as `capture=hand` below describes. A capture command that runs Studio or a client with injected code or engine flags is not one.
+New expected output comes only from a source [CONTRIBUTING.md](../../CONTRIBUTING.md#sources) allows: an unmodified Roblox Studio, run normally, through its documented scripting and plugin APIs, captured by hand as `capture=hand` below describes, or a recording maintainers make with our own automation tool, within the limits listed there. Any other capture command that runs Studio or a client with injected code, and any that uses engine flags, is not one.
 
 ## Commands
 
@@ -106,7 +106,7 @@ gate (`cargo test --test parity`) still runs them as regression checks.
 - `Workspace.SignalBehavior` is not scriptable, and a place file keeps it under the name `SignalBehavior2`; an entry named `SignalBehavior` is ignored and the session runs the default behaviour. Check in every play session, client and server, that a BindableEvent's handler has not run when `Fire` returns and has a frame later, and capture nothing otherwise.
 - The play client's player prints as `Player` with user ID 0, as r-engine's does: no account name or ID goes into an expected file.
 
-A capture may only come from an unmodified Studio, run and signed in normally, through its documented scripting and plugin APIs ([CONTRIBUTING.md](../../CONTRIBUTING.md#measuring-against-studio)). The runner refuses a command that names a simulator.
+A capture may only come from an unmodified Studio, run and signed in normally, through its documented scripting and plugin APIs ([CONTRIBUTING.md](../../CONTRIBUTING.md#measuring-against-studio)). The one exception is the recordings maintainers make with our own automation tool ([Sources](../../CONTRIBUTING.md#sources)). Those are made outside this runner, which still refuses a command that names a simulator.
 
 ## Probes out of the gate
 
