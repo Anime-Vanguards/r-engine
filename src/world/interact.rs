@@ -144,6 +144,8 @@ struct DragAct {
 /// State.interact
 #[derive(Default)]
 pub struct Interact {
+    /// The PlayerMouse Player:GetMouse() made, once a script asked for it (a host shows its Icon)
+    pub player_mouse: Option<InstanceId>,
     names: Option<Rc<Names>>,
     /// Where the mouse is in the viewport, none off the world (over a GUI that takes it, or out of the window)
     mouse: Option<(f32, f32)>,
@@ -391,6 +393,20 @@ pub fn pointer(engine: &Engine, at: Option<(f32, f32)>) {
     if detectors {
         hover(engine, &names);
     }
+}
+
+/// The detector whose cursor a host shows, and whether the mouse is down on it: the DragDetector it drags, else the detector under the
+/// mouse where [`pointer`] last put it. "CursorIcon: Sets the cursor icon to display when the mouse is hovered over the parent of this
+/// ClickDetector or DragDetector", "ActivatedCursorIcon: ... when the mouse is activated over the parent of this DragDetector"
+/// (<https://create.roblox.com/docs/reference/engine/classes/DragDetector>).
+pub fn detector_shown(state: &State) -> Option<(InstanceId, bool)> {
+    let interact = &state.interact;
+    let shown = match (interact.dragging, interact.hovered) {
+        (Some(dragged), _) => (dragged, true),
+        (None, Some(hovered)) => (hovered, interact.pressed[0] == Some(hovered)),
+        (None, None) => return None,
+    };
+    state.dom.get(shown.0).is_some().then_some(shown)
 }
 
 /// The host's MouseButton1 (`right`: MouseButton2) went down or up where [`pointer`] last put the mouse. `taken`: a GUI object or a

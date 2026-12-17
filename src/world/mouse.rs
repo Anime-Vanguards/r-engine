@@ -96,6 +96,7 @@ pub fn create(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaValue> {
         let instance = state.dom.at_mut(mouse);
         instance.set_flag(flags::PARENT_LOCKED, true);
         instance.cold_mut().signals.get_or_insert_with(Box::default).events.extend(events);
+        state.interact.player_mouse = Some(mouse);
         mouse
     };
     instance_value(lua, engine, mouse)
