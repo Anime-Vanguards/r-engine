@@ -47,6 +47,12 @@ impl LuaExportsTable for Vector2 {
     }
 }
 
+/// Each axis's sign: -1, 0 or 1 (the reference's Vector2:Sign; f32::signum gives 1 for 0)
+fn vec2_sign(v: Vec2) -> Vec2 {
+    let sign = |axis: f32| if axis == 0.0 { 0.0 } else { axis.signum() };
+    Vec2::new(sign(v.x), sign(v.y))
+}
+
 impl LuaUserData for Vector2 {
     fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
         // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
@@ -72,7 +78,7 @@ impl LuaUserData for Vector2 {
         // Abs, Ceil, Floor, Sign, Angle, FuzzyEq, Max and Min are checked as the client's Luau checks them, from the calling
         // line (self named as a `.` call names it, a later argument as a `:` call does); Cross, Dot and Lerp go through its
         // reflection ("Argument 2 missing or nil", "Unable to cast double to Vector2"), each in the order it checks.
-        for (name, op) in [("Abs", Vec2::abs as fn(Vec2) -> Vec2), ("Ceil", Vec2::ceil), ("Floor", Vec2::floor), ("Sign", Vec2::signum)] {
+        for (name, op) in [("Abs", Vec2::abs as fn(Vec2) -> Vec2), ("Ceil", Vec2::ceil), ("Floor", Vec2::floor), ("Sign", vec2_sign)] {
             methods.add_function(name, move |_, args: LuaMultiValue| {
                 let this = luau_self::<Vector2>(&args, name, "Vector2")?;
                 Ok(Vector2(op(this.0)))

@@ -11,7 +11,7 @@ use lune_utils::TableBuilder;
 use crate::exports::LuaExportsTable;
 
 use super::super::*;
-use crate::datatypes::script_error::{luau_number, luau_self, reflected_arg, reflected_float_arg, script_error};
+use crate::datatypes::script_error::{luau_arg_named, luau_number, luau_self, reflected_arg, reflected_float_arg, script_error};
 
 /**
     An implementation of the [Color3](https://create.roblox.com/docs/reference/engine/datatypes/Color3) Roblox datatype.
@@ -194,6 +194,31 @@ impl LuaUserData for Color3 {
             let byte = |value: f32| (value * 255.0).round().clamp(u8::MIN as f32, u8::MAX as f32) as u8;
             Ok(format!("{:02x}{:02x}{:02x}", byte(this.r), byte(this.g), byte(this.b)))
         });
+        // WCAG 2.1's relative luminance and contrast ratio, as the reference defines the three (a candidate that ties keeps
+        // the earlier one; no candidates are black, then white)
+        methods.add_function("GetLuminance", |_, args: LuaMultiValue| {
+            Ok(luau_self::<Color3>(&args, "GetLuminance", "Color3")?.luminance())
+        });
+        methods.add_function("GetContrastRatio", |_, args: LuaMultiValue| {
+            let this = luau_self::<Color3>(&args, "GetContrastRatio", "Color3")?;
+            let other = luau_arg_named::<Color3>(&args, 2, "GetContrastRatio", "Color3")?;
+            Ok(this.contrast(&other))
+        });
+        methods.add_function("GetContrastingColor", |_, args: LuaMultiValue| {
+            let this = luau_self::<Color3>(&args, "GetContrastingColor", "Color3")?;
+            if args.len() < 2 {
+                let (black, white) = (Color3 { r: 0.0, g: 0.0, b: 0.0 }, Color3 { r: 1.0, g: 1.0, b: 1.0 });
+                return Ok(if this.contrast(&white) > this.contrast(&black) { white } else { black });
+            }
+            let mut best = *luau_arg_named::<Color3>(&args, 2, "GetContrastingColor", "Color3")?;
+            for index in 3..=args.len() {
+                let candidate = *luau_arg_named::<Color3>(&args, index, "GetContrastingColor", "Color3")?;
+                if this.contrast(&candidate) > this.contrast(&best) {
+                    best = candidate;
+                }
+            }
+            Ok(best)
+        });
         // Metamethods (Color3 has no arithmetic in Roblox: `a + b`, `a * 2` and `-a` raise "attempt to perform
         // arithmetic (add) on Color3", measured in Studio 0.744)
         methods.add_meta_method(LuaMetaMethod::Eq, |lua, this, value: LuaValue| {
@@ -201,6 +226,24 @@ impl LuaUserData for Color3 {
             userdata_impl_eq(lua, this, value)
         });
         methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
+    }
+}
+
+impl Color3 {
+    /// The relative luminance WCAG 2.1 defines, of the channels clamped to 0..1
+    /// (<https://www.w3.org/TR/WCAG21/#dfn-relative-luminance>)
+    fn luminance(&self) -> f64 {
+        let linear = |channel: f32| {
+            let c = f64::from(channel).clamp(0.0, 1.0);
+            if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * linear(self.r) + 0.7152 * linear(self.g) + 0.0722 * linear(self.b)
+    }
+
+    /// The contrast ratio WCAG 2.1 defines, 1 to 21 (<https://www.w3.org/TR/WCAG21/#dfn-contrast-ratio>)
+    fn contrast(&self, other: &Color3) -> f64 {
+        let (a, b) = (self.luminance(), other.luminance());
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
     }
 }
 

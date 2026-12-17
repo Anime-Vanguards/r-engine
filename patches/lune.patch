@@ -935,7 +935,7 @@ index 0000000..beec861
 +    }
 +}
 diff --git a/crates/lune-roblox/src/datatypes/types/brick_color.rs b/crates/lune-roblox/src/datatypes/types/brick_color.rs
-index 8cec57a..566674b 100644
+index 8cec57a..6644767 100644
 --- a/crates/lune-roblox/src/datatypes/types/brick_color.rs
 +++ b/crates/lune-roblox/src/datatypes/types/brick_color.rs
 @@ -9,6 +9,9 @@ use lune_utils::TableBuilder;
@@ -1177,6 +1177,15 @@ index 8cec57a..566674b 100644
  }
  
  const BRICK_COLOR_DEFAULT: u16 = 194;
+@@ -380,7 +423,7 @@ const BRICK_COLOR_VALUES: &[(u16, &str, (u8, u8, u8))] = &[
+     (358, "Cloudy grey", (171, 168, 158)),
+     (359, "Linen", (175, 148, 131)),
+     (360, "Copper", (150, 103, 102)),
+-    (361, "Dirt brown", (86, 66, 54)),
++    (361, "Medium brown", (86, 66, 54)),
+     (362, "Bronze", (126, 104, 63)),
+     (363, "Flint", (105, 102, 92)),
+     (364, "Dark taupe", (90, 76, 66)),
 diff --git a/crates/lune-roblox/src/datatypes/types/cframe.rs b/crates/lune-roblox/src/datatypes/types/cframe.rs
 index 5c5511e..f530d57 100644
 --- a/crates/lune-roblox/src/datatypes/types/cframe.rs
@@ -2439,7 +2448,7 @@ index 5c5511e..f530d57 100644
  
  #[cfg(test)]
 diff --git a/crates/lune-roblox/src/datatypes/types/color3.rs b/crates/lune-roblox/src/datatypes/types/color3.rs
-index 51b6a43..e579b1c 100644
+index 51b6a43..b433026 100644
 --- a/crates/lune-roblox/src/datatypes/types/color3.rs
 +++ b/crates/lune-roblox/src/datatypes/types/color3.rs
 @@ -3,7 +3,6 @@
@@ -2454,7 +2463,7 @@ index 51b6a43..e579b1c 100644
  use crate::exports::LuaExportsTable;
  
  use super::super::*;
-+use crate::datatypes::script_error::{luau_number, luau_self, reflected_arg, reflected_float_arg, script_error};
++use crate::datatypes::script_error::{luau_arg_named, luau_number, luau_self, reflected_arg, reflected_float_arg, script_error};
  
  /**
      An implementation of the [Color3](https://create.roblox.com/docs/reference/engine/datatypes/Color3) Roblox datatype.
@@ -2547,7 +2556,7 @@ index 51b6a43..e579b1c 100644
              Ok(Color3 {
                  r: r.unwrap_or_default(),
                  g: g.unwrap_or_default(),
-@@ -127,66 +146,61 @@ impl FromLua for Color3 {
+@@ -127,66 +146,104 @@ impl FromLua for Color3 {
  
  impl LuaUserData for Color3 {
      fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
@@ -2642,6 +2651,31 @@ index 51b6a43..e579b1c 100644
 -                (this.g * 255.0).clamp(u8::MIN as f32, u8::MAX as f32) as u8,
 -                (this.b * 255.0).clamp(u8::MIN as f32, u8::MAX as f32) as u8,
 -            ))
++        // WCAG 2.1's relative luminance and contrast ratio, as the reference defines the three (a candidate that ties keeps
++        // the earlier one; no candidates are black, then white)
++        methods.add_function("GetLuminance", |_, args: LuaMultiValue| {
++            Ok(luau_self::<Color3>(&args, "GetLuminance", "Color3")?.luminance())
++        });
++        methods.add_function("GetContrastRatio", |_, args: LuaMultiValue| {
++            let this = luau_self::<Color3>(&args, "GetContrastRatio", "Color3")?;
++            let other = luau_arg_named::<Color3>(&args, 2, "GetContrastRatio", "Color3")?;
++            Ok(this.contrast(&other))
++        });
++        methods.add_function("GetContrastingColor", |_, args: LuaMultiValue| {
++            let this = luau_self::<Color3>(&args, "GetContrastingColor", "Color3")?;
++            if args.len() < 2 {
++                let (black, white) = (Color3 { r: 0.0, g: 0.0, b: 0.0 }, Color3 { r: 1.0, g: 1.0, b: 1.0 });
++                return Ok(if this.contrast(&white) > this.contrast(&black) { white } else { black });
++            }
++            let mut best = *luau_arg_named::<Color3>(&args, 2, "GetContrastingColor", "Color3")?;
++            for index in 3..=args.len() {
++                let candidate = *luau_arg_named::<Color3>(&args, index, "GetContrastingColor", "Color3")?;
++                if this.contrast(&candidate) > this.contrast(&best) {
++                    best = candidate;
++                }
++            }
++            Ok(best)
++        });
 +        // Metamethods (Color3 has no arithmetic in Roblox: `a + b`, `a * 2` and `-a` raise "attempt to perform
 +        // arithmetic (add) on Color3", measured in Studio 0.744)
 +        methods.add_meta_method(LuaMetaMethod::Eq, |lua, this, value: LuaValue| {
@@ -2656,10 +2690,28 @@ index 51b6a43..e579b1c 100644
 -        methods.add_meta_method(LuaMetaMethod::Sub, userdata_impl_sub);
 -        methods.add_meta_method(LuaMetaMethod::Mul, userdata_impl_mul_f32);
 -        methods.add_meta_method(LuaMetaMethod::Div, userdata_impl_div_f32);
++    }
++}
++
++impl Color3 {
++    /// The relative luminance WCAG 2.1 defines, of the channels clamped to 0..1
++    /// (<https://www.w3.org/TR/WCAG21/#dfn-relative-luminance>)
++    fn luminance(&self) -> f64 {
++        let linear = |channel: f32| {
++            let c = f64::from(channel).clamp(0.0, 1.0);
++            if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
++        };
++        0.2126 * linear(self.r) + 0.7152 * linear(self.g) + 0.0722 * linear(self.b)
++    }
++
++    /// The contrast ratio WCAG 2.1 defines, 1 to 21 (<https://www.w3.org/TR/WCAG21/#dfn-contrast-ratio>)
++    fn contrast(&self, other: &Color3) -> f64 {
++        let (a, b) = (self.luminance(), other.luminance());
++        (a.max(b) + 0.05) / (a.min(b) + 0.05)
      }
  }
  
-@@ -202,7 +216,9 @@ impl Default for Color3 {
+@@ -202,7 +259,9 @@ impl Default for Color3 {
  
  impl fmt::Display for Color3 {
      fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -4679,7 +4731,7 @@ index f285fce..47b051f 100644
  }
  
 diff --git a/crates/lune-roblox/src/datatypes/types/vector2.rs b/crates/lune-roblox/src/datatypes/types/vector2.rs
-index 3cae60e..485b514 100644
+index 3cae60e..3ed3388 100644
 --- a/crates/lune-roblox/src/datatypes/types/vector2.rs
 +++ b/crates/lune-roblox/src/datatypes/types/vector2.rs
 @@ -9,7 +9,11 @@ use lune_utils::TableBuilder;
@@ -4705,8 +4757,16 @@ index 3cae60e..485b514 100644
              Ok(Vector2(Vec2 {
                  x: x.unwrap_or_default(),
                  y: y.unwrap_or_default(),
-@@ -44,64 +49,176 @@ impl LuaExportsTable for Vector2 {
+@@ -42,66 +47,184 @@ impl LuaExportsTable for Vector2 {
+     }
+ }
  
++/// Each axis's sign: -1, 0 or 1 (the reference's Vector2:Sign; f32::signum gives 1 for 0)
++fn vec2_sign(v: Vec2) -> Vec2 {
++    let sign = |axis: f32| if axis == 0.0 { 0.0 } else { axis.signum() };
++    Vec2::new(sign(v.x), sign(v.y))
++}
++
  impl LuaUserData for Vector2 {
      fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
 -        fields.add_field_method_get("Magnitude", |_, this| Ok(this.0.length()));
@@ -4737,7 +4797,7 @@ index 3cae60e..485b514 100644
 +        // Abs, Ceil, Floor, Sign, Angle, FuzzyEq, Max and Min are checked as the client's Luau checks them, from the calling
 +        // line (self named as a `.` call names it, a later argument as a `:` call does); Cross, Dot and Lerp go through its
 +        // reflection ("Argument 2 missing or nil", "Unable to cast double to Vector2"), each in the order it checks.
-+        for (name, op) in [("Abs", Vec2::abs as fn(Vec2) -> Vec2), ("Ceil", Vec2::ceil), ("Floor", Vec2::floor), ("Sign", Vec2::signum)] {
++        for (name, op) in [("Abs", Vec2::abs as fn(Vec2) -> Vec2), ("Ceil", Vec2::ceil), ("Floor", Vec2::floor), ("Sign", vec2_sign)] {
 +            methods.add_function(name, move |_, args: LuaMultiValue| {
 +                let this = luau_self::<Vector2>(&args, name, "Vector2")?;
 +                Ok(Vector2(op(this.0)))
@@ -4791,6 +4851,9 @@ index 3cae60e..485b514 100644
 -        );
 -        methods.add_method("Max", |_, this, rhs: LuaUserDataRef<Vector2>| {
 -            Ok(Vector2(this.0.max(rhs.0)))
+-        });
+-        methods.add_method("Min", |_, this, rhs: LuaUserDataRef<Vector2>| {
+-            Ok(Vector2(this.0.min(rhs.0)))
 +        // (an eps over 0.1 in size is the client's message, without a position; no eps is 1e-5)
 +        methods.add_function("FuzzyEq", |lua, args: LuaMultiValue| {
 +            if args.len() < 2 {
@@ -4809,9 +4872,6 @@ index 3cae60e..485b514 100644
 +            let eq_y = (rhs.0.y - this.0.y).abs() <= epsilon;
 +            Ok(eq_x && eq_y)
          });
--        methods.add_method("Min", |_, this, rhs: LuaUserDataRef<Vector2>| {
--            Ok(Vector2(this.0.min(rhs.0)))
--        });
 -        methods.add_method("Abs", |_, this, ()| Ok(Vector2(this.0.abs())));
 -        methods.add_method("Ceil", |_, this, ()| Ok(Vector2(this.0.ceil())));
 -        methods.add_method("Floor", |_, this, ()| Ok(Vector2(this.0.floor())));
