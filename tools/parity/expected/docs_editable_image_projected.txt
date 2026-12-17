@@ -1,0 +1,13 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/EditableImage
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is what the page states for the scene the probe builds)
+whole 255,0,0,255 0,0,255,255
+behind-sampled 0,255,0,255 0,255,0,255
+small-outside 0,0,0,255 0,0,0,255 0,0,0,255
+small-inside 255,0,0,255 0,0,255,255
+moved 0,0,0,255 255,0,0,255 0,0,255,255
+turned 0,0,255,255 255,0,0,255
+intensity-0 0,0,0,255
+intensity-1 255,0,0,255
+sampled 255,0,0,255 0,0,255,255
+sampled-too-far 0,255,0,255 0,255,0,255
+sampled-closest 0,0,255,255 0,0,255,255

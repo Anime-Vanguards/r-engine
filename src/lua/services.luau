@@ -584,14 +584,7 @@ local function Rectangle(Image, Position, Size)
 	return X, Y, W, H, Width
 end
 
--- (DrawImageProjected and SampleImageProjected check their projection's Direction: measured in a 0.747 client. They project nothing here;
--- DrawTriangle is not a game script's to call: lua/capabilities.rs)
-for _, Name in { "DrawImageProjected", "SampleImageProjected" } do
-	Method("EditableImage", Name, function(Self, _, Projection)
-		if type(Projection) ~= "table" or Projection.Direction == nil then error("EditableImage::DrawImageProjected Param ProjectionParams, is missing Direction", 0) end
-		Missing("EditableImage", Name)
-	end)
-end
+-- (DrawTriangle is not a game script's to call: lua/capabilities.rs)
 
 -- A colour channel and an opacity (1 - transparency) as the draw methods take them, in 0-1 (measured in a 0.747 client: `x * 256` cut toward zero and kept under 256, a negative one wrapping as a byte: a transparency of 1.5 draws at half); an argument a client requires
 local function Channel(Value) local Scaled = Value * 256 Scaled = if Scaled < 0 then math.ceil(Scaled) else math.floor(Scaled) return (math.min(Scaled, 255) % 256) / 255 end
@@ -668,6 +661,146 @@ local function Plot(Self, X, Y, Kind, Colour, Cover)
 		R.Combine(ImagePixels(Self), (Y * Width + X) * 4, Kind, Colour[1], Colour[2], Colour[3], Colour[4], true, Cover)
 	end
 end
+
+-- DrawImageProjected(mesh, projection, brush) and SampleImageProjected(mesh, texture, projection, brush), as Roblox's EditableImage
+-- reference describes them (docs_editable_image_projected.luau; the missing Direction's error is a 0.747 client's). The projector's box
+-- is Size.X by Size.Y across and Size.Z deep about its Position (own: the page says "projector position" and "projection depth" and not
+-- which end of the depth it is), facing Direction with Up up. Draw gives each texel of the mesh's UV map whose point is in the box on
+-- a face toward the projector the Decal's pixel there; Sample gives each pixel of the image the texture's texel of the closest such
+-- point. FadeAngle fades a face turned from the projector: whole up to that angle, none at 90 degrees; without one none does.
+local function Projector(Config)
+	if type(Config) ~= "table" or Config.Direction == nil then
+		error("EditableImage::DrawImageProjected Param ProjectionParams, is missing Direction", 0)
+	end
+	local Size = Config.Size or Vector3.one
+	local Forward = vector.normalize(Config.Direction)
+	local Right = vector.cross(Forward, Config.Up or Vector3.yAxis)
+	if vector.magnitude(Right) < 1e-5 then
+		Right = vector.cross(Forward, Vector3.xAxis)
+	end
+	Right = vector.normalize(Right)
+	local Upward = vector.cross(Right, Forward)
+	local Origin = Config.Position or Vector3.zero
+	return Forward, function(Point)
+		local Away = Point - Origin
+		return vector.dot(Away, Right) / Size.X + 0.5, 0.5 - vector.dot(Away, Upward) / Size.Y, vector.dot(Away, Forward) / Size.Z
+	end
+end
+-- Calls Face(points, uvs, share) for each triangle of the mesh turned toward the projector
+local function FacesToward(Mesh, Forward, FadeAngle, Face)
+	for _, Id in Mesh:GetFaces() do
+		local Vertices, Uvs = Mesh:GetFaceVertices(Id), Mesh:GetFaceUVs(Id)
+		for Third = 3, #Vertices do
+			local Points, Places = {}, {}
+			for At, Corner in { 1, Third - 1, Third } do
+				Points[At] = Mesh:GetPosition(Vertices[Corner])
+				Places[At] = if Uvs[Corner] then Mesh:GetUV(Uvs[Corner]) or Vector2.zero else Vector2.zero
+			end
+			local Normal = vector.cross(Points[2] - Points[1], Points[3] - Points[1])
+			local Facing = if vector.magnitude(Normal) > 0 then -vector.dot(vector.normalize(Normal), Forward) else 0
+			if Facing > 1e-6 then
+				local Angle = math.deg(math.acos(math.min(Facing, 1)))
+				Face(Points, Places, if FadeAngle >= 90 then 1 else math.clamp((90 - Angle) / (90 - FadeAngle), 0, 1))
+			end
+		end
+	end
+end
+-- Calls Pixel(x, y, w1, w2, w3) for each pixel of a Width by Height image whose centre is in the triangle, with its weights
+local function Rasterize(Width, Height, X1, Y1, X2, Y2, X3, Y3, Pixel)
+	local Area = (X2 - X1) * (Y3 - Y1) - (X3 - X1) * (Y2 - Y1)
+	if Area == 0 or Area ~= Area then
+		return
+	end
+	for Y = math.max(math.floor(math.min(Y1, Y2, Y3)), 0), math.min(math.ceil(math.max(Y1, Y2, Y3)), Height) - 1 do
+		for X = math.max(math.floor(math.min(X1, X2, X3)), 0), math.min(math.ceil(math.max(X1, X2, X3)), Width) - 1 do
+			local PX, PY = X + 0.5, Y + 0.5
+			local W2 = ((PX - X1) * (Y3 - Y1) - (X3 - X1) * (PY - Y1)) / Area
+			local W3 = ((X2 - X1) * (PY - Y1) - (PX - X1) * (Y2 - Y1)) / Area
+			local W1 = 1 - W2 - W3
+			if W1 >= -1e-9 and W2 >= -1e-9 and W3 >= -1e-9 then
+				Pixel(X, Y, W1, W2, W3)
+			end
+		end
+	end
+end
+local function PixelAt(Pixels, Width, Height, U, V)
+	local At = (math.clamp(math.floor(V * Height), 0, Height - 1) * Width + math.clamp(math.floor(U * Width), 0, Width - 1)) * 4
+	return buffer.readu8(Pixels, At) / 255, buffer.readu8(Pixels, At + 1) / 255, buffer.readu8(Pixels, At + 2) / 255, buffer.readu8(Pixels, At + 3) / 255
+end
+local function ProjectedMesh(Name, Mesh)
+	if typeof(Mesh) == "Instance" and Mesh:IsA("EditableMesh") then
+		return Mesh
+	end
+	Missing("EditableImage", `{Name} (with a WrapTextureTransfer)`)
+	return nil
+end
+Method("EditableImage", "DrawImageProjected", function(Self, Source, Projection, Brush)
+	local Forward, Into = Projector(Projection)
+	local Decal = if type(Brush) == "table" then Brush.Decal else nil
+	if typeof(Decal) ~= "Instance" or not Decal:IsA("EditableImage") then
+		error("EditableImage:DrawImageProjected expects a Decal in its brush", 0)
+	end
+	CheckBlend("DrawImageProjected", Brush.ColorBlendType, Brush.AlphaBlendType)
+	local Mesh = ProjectedMesh("DrawImageProjected", Source)
+	if not Mesh then
+		return
+	end
+	local Width, Height = ImageSize(Self)
+	local DecalWidth, DecalHeight = ImageSize(Decal)
+	local Pixels, From = ImagePixels(Self), ImagePixels(Decal)
+	local Kind, Intensity = KindOf(Brush.ColorBlendType), math.clamp(Brush.BlendIntensity or 1, 0, 1)
+	-- (a texel two faces share is drawn once)
+	local Done = buffer.create(Width * Height)
+	FacesToward(Mesh, Forward, Brush.FadeAngle or 90, function(Points, Places, Share)
+		Rasterize(Width, Height, Places[1].X * Width, Places[1].Y * Height, Places[2].X * Width, Places[2].Y * Height, Places[3].X * Width, Places[3].Y * Height, function(X, Y, W1, W2, W3)
+			local U, V, Deep = Into(Points[1] * W1 + Points[2] * W2 + Points[3] * W3)
+			local At = Y * Width + X
+			if U < 0 or U >= 1 or V < 0 or V >= 1 or math.abs(Deep) > 0.5 or buffer.readu8(Done, At) ~= 0 then
+				return
+			end
+			buffer.writeu8(Done, At, 1)
+			local Red, Green, Blue, Alpha = PixelAt(From, DecalWidth, DecalHeight, U, V)
+			R.Combine(Pixels, At * 4, Kind, Red, Green, Blue, Alpha, true, Share * Intensity)
+		end)
+	end)
+	Written(Self)
+end)
+Method("EditableImage", "SampleImageProjected", function(Self, Source, Texture, Projection, Brush)
+	local Forward, Into = Projector(Projection)
+	if typeof(Texture) ~= "Instance" or not Texture:IsA("EditableImage") then
+		error("EditableImage:SampleImageProjected expects a sourceTexture", 0)
+	end
+	Brush = if type(Brush) == "table" then Brush else {}
+	CheckBlend("SampleImageProjected", Brush.ColorBlendType, Brush.AlphaBlendType)
+	local Mesh = ProjectedMesh("SampleImageProjected", Source)
+	if not Mesh then
+		return
+	end
+	local Width, Height = ImageSize(Self)
+	local TextureWidth, TextureHeight = ImageSize(Texture)
+	local Pixels, From = ImagePixels(Self), buffer.create(buffer.len(ImagePixels(Texture)))
+	buffer.copy(From, 0, ImagePixels(Texture))
+	local Kind = KindOf(Brush.ColorBlendType)
+	local Closest = {}
+	FacesToward(Mesh, Forward, Brush.FadeAngle or 180, function(Points, Places, Share)
+		local U1, V1, D1 = Into(Points[1])
+		local U2, V2, D2 = Into(Points[2])
+		local U3, V3, D3 = Into(Points[3])
+		Rasterize(Width, Height, U1 * Width, V1 * Height, U2 * Width, V2 * Height, U3 * Width, V3 * Height, function(X, Y, W1, W2, W3)
+			local Deep, At = D1 * W1 + D2 * W2 + D3 * W3, Y * Width + X
+			local Known = Closest[At]
+			if math.abs(Deep) <= 0.5 and (not Known or Deep < Known[1]) then
+				local Place = Places[1] * W1 + Places[2] * W2 + Places[3] * W3
+				Closest[At] = { Deep, Place.X, Place.Y, Share }
+			end
+		end)
+	end)
+	for At, Found in Closest do
+		local Red, Green, Blue, Alpha = PixelAt(From, TextureWidth, TextureHeight, Found[2], Found[3])
+		R.Combine(Pixels, At * 4, Kind, Red, Green, Blue, Alpha, true, Found[4])
+	end
+	Written(Self)
+end)
 
 -- DrawCircle (measured in a 0.747 client, 8 circles: the centre the pixel it lies in, the radius rounded, under 1 "EditableImage:DrawCircle expects radius must be > 0"; a pixel at distance d from the centre pixel covered smoothstep(radius - d) clamped to 0-1, all of it
 -- inside when not smoothed, d^2 at most radius^2)
@@ -4045,6 +4178,72 @@ do
 			RawSet(Decal, Property, (if Data.Source then Content.fromUri(Data.Source) else Snapshot(Image)) or Map, true)
 		end
 		return Decal
+	end)
+	-- AssetService:ComposeDecalAsync and GetComposedDecalLayers: at most 8 layers, bottom first, each with a ColorMap; composing clears
+	-- the decal's own maps, and setting one clears the composition; a second call while one is pending raises. The layers are kept to be
+	-- read, the composed texture is not drawn
+	local COMPOSED = { "NormalMapContent", "MetalnessMapContent", "RoughnessMapContent", "EmissiveMaskContent" }
+	local LAYER_KEYS = {
+		ColorMap = "Content", NormalMap = "Content", MetalnessMap = "Content", RoughnessMap = "Content", EmissiveMap = "Content",
+		UVScale = "Vector2", UVOffset = "Vector2",
+	}
+	local Composing = setmetatable({}, { __mode = "k" })
+	Method("AssetService", "ComposeDecalAsync", function(_, Decal, Layers)
+		if typeof(Decal) ~= "Instance" or not Decal:IsA("Decal") then
+			error("ComposeDecalAsync: decal must be a Decal", 0)
+		end
+		if #Layers > 8 then
+			error("ComposeDecalAsync: at most 8 layers can be composed", 0)
+		end
+		local Kept = {}
+		for Index, Layer in Layers do
+			local Copy = {}
+			for Key, Kind in LAYER_KEYS do
+				local Value = if type(Layer) == "table" then Layer[Key] else nil
+				if Value ~= nil and typeof(Value) ~= Kind then
+					error(`ComposeDecalAsync: {Key} of layer {Index} must be a {Kind}`, 0)
+				end
+				Copy[Key] = Value
+			end
+			if Copy.ColorMap == nil then
+				error(`ComposeDecalAsync: layer {Index} has no ColorMap`, 0)
+			end
+			Kept[Index] = Copy
+		end
+		if not coroutine.isyieldable() then
+			error("thread is not yieldable", 0)
+		end
+		if Composing[Decal] then
+			error("ComposeDecalAsync: this decal is being composed already", 0)
+		end
+		Composing[Decal] = true
+		Missing("AssetService", "ComposeDecalAsync (the composed texture is not drawn)")
+		task.wait()
+		Composing[Decal] = nil
+		Decal.TextureContent = Content.none
+		for _, Property in COMPOSED do
+			RawSet(Decal, Property, Content.none, true)
+		end
+		Extra(Decal).Composed = Kept
+	end)
+	local function Uncompose(Self, Value)
+		if typeof(Value) == "Content" and Value.SourceType ~= Enum.ContentSourceType.None then
+			Extra(Self).Composed = nil
+		end
+	end
+	Method("AssetService", "GetComposedDecalLayers", function(_, Decal)
+		if typeof(Decal) ~= "Instance" or not Decal:IsA("Decal") then
+			error("GetComposedDecalLayers: decal must be a Decal", 0)
+		end
+		Uncompose(Decal, Decal.TextureContent)
+		for _, Property in COMPOSED do
+			Uncompose(Decal, R.RawGet(Decal, Property))
+		end
+		local Layers = {}
+		for Index, Layer in Extra(Decal).Composed or {} do
+			Layers[Index] = table.clone(Layer)
+		end
+		return Layers
 	end)
 	for Property in DECAL_MAPS do
 		R.ContentGetter("Decal", Property, function(Self, Value)

@@ -1,0 +1,7 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/EditableMesh
+# source: docs https://create.roblox.com/docs/reference/engine/classes/EditableImage
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is what the pages state for the scene the probe builds)
+corrective-pose jaw 0, -2, 0 / lip 0, 0, 3
+corrective-poses 1
+mesh-destroyed true false
+image-destroyed true false

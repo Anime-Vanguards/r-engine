@@ -1,0 +1,11 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AssetService
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+not-composed 0
+nil-throws true
+composed ColorMap 1, NormalMap 2; ColorMap 3, MetalnessMap 4, RoughnessMap 5
+map-cleared None
+passed-back 2
+map-set-clears 0
+eight-layers 8
+no-color-map-throws true
+pending-throws true

@@ -86,6 +86,7 @@ pub(crate) const CHECKED_EMULATED: &[(&str, &str)] = &[
     ("AnimationTrack", "AdjustSpeed"), ("AnimationTrack", "AdjustWeight"), ("AnimationTrack", "GetTargetInstance"), ("AnimationTrack", "Play"),
     ("AnimationTrack", "SetTargetInstance"), ("AnimationTrack", "Stop"),
     ("Animator", "LoadAnimation"),
+    ("AssetService", "ComposeDecalAsync"),
     ("AssetService", "CreateDataModelContentAsync"),
     ("AssetService", "CreateDecalAsync"),
     ("AssetService", "CreateEditableImage"), ("AssetService", "CreateEditableImageAsync"),
