@@ -1735,10 +1735,10 @@ Method("ContentProvider", "GetAssetFetchStatusChangedSignal", function(_, Conten
 	ContentIdArg(ContentId)
 	return R.ContentSignal(ContentId)
 end)
--- InsertService:CreateMeshPartAsync loads a mesh asset (not emulated) once its id is read
-Method("InsertService", "CreateMeshPartAsync", function(_, MeshId)
+-- InsertService:CreateMeshPartAsync "Creates a new MeshPart with specified CollisionFidelity and RenderFidelity" (AssetService's, meshes.rs)
+Method("InsertService", "CreateMeshPartAsync", function(_, MeshId, CollisionFidelity, RenderFidelity)
 	ContentIdArg(MeshId)
-	Missing("InsertService", "CreateMeshPartAsync")
+	return game:GetService("AssetService"):CreateMeshPartAsync(Content.fromUri(MeshId), { CollisionFidelity = CollisionFidelity, RenderFidelity = RenderFidelity })
 end)
 
 
