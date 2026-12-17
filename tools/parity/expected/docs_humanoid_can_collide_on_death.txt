@@ -1,0 +1,7 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Humanoid
+Head true false
+Torso true false
+Left Leg true false
+HumanoidRootPart true false
+outside true false
+nil true

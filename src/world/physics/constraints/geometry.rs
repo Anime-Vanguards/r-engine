@@ -119,6 +119,45 @@ impl Pair {
         row
     }
 
+    /// The second attachment's speed less the first's along `axis`, each at its own point.
+    pub fn point_row(&self, axis: Vec3) -> Row {
+        Row::point(self.bodies, [self.frames[0].pos - self.centres[0], self.frames[1].pos - self.centres[1]], axis, 0.0, FREE)
+    }
+
+    /// How much speed along the row one unit of its impulse makes: its inverse effective mass.
+    pub fn response(&self, step: &Step<'_>, row: &Row) -> f32 {
+        row.bodies.into_iter().zip(&row.jacobian)
+            .map(|(body, j)| step.inverse_mass(body) * j.linear.length_squared() + j.angular.dot(step.inverse_inertia(body) * j.angular)).sum()
+    }
+
+    /// `row` as a spring and damper: a force of `-stiffness * error - damping * speed`, at most `limit`. The force reads the speed at
+    /// the end of the step, and the error that far on as the spring is stiff for the step: `share` is (natural frequency * dt)². A soft
+    /// spring keeps its energy from swing to swing (the error at the start alone does that, which a stiff one blows up on), a stiff
+    /// one comes to rest. None for a row that nothing pushes.
+    pub fn spring(&self, step: &Step<'_>, mut row: Row, error: f32, stiffness: f32, damping: f32, limit: f32) -> Option<Row> {
+        let response = self.response(step, &row);
+        let budget = limit * self.dt;
+        if response <= 0.0 || budget.is_nan() || budget <= 0.0 || stiffness <= 0.0 && damping <= 0.0 { return None; }
+        let share = self.dt * self.dt * stiffness * response;
+        let damper = if share.is_finite() { damping + share / (1.0 + share) * self.dt * stiffness } else { damping + self.dt * stiffness };
+        let compliance = (self.dt * damper * response).recip();
+        if compliance < 1.0e9 {
+            row.compliance = compliance;
+            row.target = -error * (stiffness / damper);
+            row.min_impulse = -budget;
+            row.max_impulse = budget;
+        } else {
+            let impulse = (-error * stiffness * self.dt).clamp(-budget, budget);
+            if impulse == 0.0 { return None; }
+            row.min_impulse = impulse;
+            row.max_impulse = impulse;
+        }
+        Some(row)
+    }
+
+    /// `row` held still, `error` past where it belongs.
+    pub fn lock_row(&self, row: Row, error: f32, rows: &mut Rows<'_>) { rows.lock(row, self.correction(error, false)); }
+
     pub fn rail_row(&self, axis: Vec3) -> Row {
         // d((p1-p0)·axis0)/dt includes the rotation of the reference rail.
         // Evaluating both point velocities at p1 supplies that angular Jacobian.
@@ -213,12 +252,11 @@ impl Pair {
         }
     }
 
-    pub fn cone(&self, maximum: f32, restitution: f32, rows: &mut Rows<'_>) {
+    /// Keeps the X axes of the two ends' frames (turned as the constraint turns them) within `maximum` of each other.
+    pub fn cone(&self, [a, b]: [Mat3; 2], maximum: f32, restitution: f32, rows: &mut Rows<'_>) {
         // Studio 0.747, joint-axes: for both the socket and the universal joint
         // a 30-degree cone settled at 31 degrees; restitution .75 returned .750.
         if maximum >= std::f32::consts::PI { return; }
-        let a = self.frames[0].rot;
-        let b = self.frames[1].rot;
         let (axis, angle) = cross_axis(a.x_axis, b.x_axis, 1e-6, || {
             a.y_axis
         });

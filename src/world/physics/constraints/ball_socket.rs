@@ -20,7 +20,7 @@ impl BallSocket {
     pub fn emit(&self, pair: &Pair, rows: &mut Rows<'_>) {
         pair.pin(rows);
         if let Some((angle, bounce)) = self.cone {
-            pair.cone(angle, bounce, rows);
+            pair.cone(pair.frames.map(|frame| frame.rot), angle, bounce, rows);
         }
         if let Some(stops) = self.twist {
             let axis = Coordinate::twist(pair);

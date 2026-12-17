@@ -1,0 +1,4 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams
+SizeGradient 0: false
+SizeGradient 2: true
+a sphere of 2 at constant size: true shrinking away: false

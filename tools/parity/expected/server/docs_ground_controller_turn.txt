@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/GroundController
+turns at -1
+faces it: true
+BalanceSpeed 0.5 turns at 0.5
+BalanceMaxTorque 100000 upright: true 0 upright: false

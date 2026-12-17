@@ -15,10 +15,10 @@ pub(super) struct DriveNames {
 
 #[derive(Clone, Copy)]
 pub(super) struct StopNames {
-    enabled: NameId,
+    pub enabled: NameId,
     lower: NameId,
     pub upper: NameId,
-    bounce: NameId,
+    pub bounce: NameId,
 }
 
 pub(super) struct Keys {
@@ -40,6 +40,26 @@ pub(super) struct Keys {
     pub inclination: NameId,
     pub friction: NameId,
     pub max_angle: NameId,
+    /// A rod's and a rope's Length
+    pub length: NameId,
+    /// A rod's LimitAngle0 and LimitAngle1
+    pub rod_angles: [NameId; 2],
+    pub winch_enabled: NameId,
+    pub winch_target: NameId,
+    pub winch_speed: NameId,
+    pub winch_force: NameId,
+    pub winch_response: NameId,
+    pub free_length: NameId,
+    pub min_length: NameId,
+    pub max_length: NameId,
+    pub stiffness: NameId,
+    pub damping: NameId,
+    pub max_force: NameId,
+    pub max_torque: NameId,
+    /// An AnimationConstraint's LinearStrength and AngularStrength
+    pub strengths: [NameId; 2],
+    /// An AnimationConstraint's LinearDamping and AngularDamping
+    pub ratios: [NameId; 2],
     /// A Rotate's Part0, Part1, C0 and C1 (articulated.rs `Kind::Rotate`)
     pub rotate: [NameId; 4],
     motor: EnumItemId,
@@ -63,6 +83,12 @@ impl Keys {
             cylinder_stops: StopNames { enabled: n("AngularLimitsEnabled"), bounce: n("AngularRestitution"), ..hinge_stops },
             twist_stops: StopNames { enabled: n("TwistLimitsEnabled"), lower: n("TwistLowerAngle"), upper: n("TwistUpperAngle"), ..hinge_stops },
             inclination: n("InclinationAngle"), friction: n("MaxFrictionTorque"), max_angle: n("MaxAngle"),
+            length: n("Length"), rod_angles: [n("LimitAngle0"), n("LimitAngle1")],
+            winch_enabled: n("WinchEnabled"), winch_target: n("WinchTarget"), winch_speed: n("WinchSpeed"), winch_force: n("WinchForce"),
+            winch_response: n("WinchResponsiveness"),
+            free_length: n("FreeLength"), min_length: n("MinLength"), max_length: n("MaxLength"),
+            stiffness: n("Stiffness"), damping: n("Damping"), max_force: n("MaxForce"), max_torque: n("MaxTorque"),
+            strengths: [n("LinearStrength"), n("AngularStrength")], ratios: [n("LinearDamping"), n("AngularDamping")],
             kinematic: n("IsKinematic"),
             rotate: [n("Part0"), n("Part1"), n("C0"), n("C1")],
             motor: r.enum_item("ActuatorType", "Motor").expect("ActuatorType.Motor"),
@@ -71,6 +97,11 @@ impl Keys {
 
     pub fn properties(&self) -> Vec<NameId> {
         let mut names = vec![self.enabled, self.anchored, self.cframe, self.transform, self.kinematic, self.inclination, self.friction, self.max_angle];
+        names.extend([self.length, self.winch_enabled, self.winch_target, self.winch_speed, self.winch_force, self.winch_response,
+            self.free_length, self.min_length, self.max_length, self.stiffness, self.damping, self.max_force, self.max_torque]);
+        names.extend(self.rod_angles);
+        names.extend(self.strengths);
+        names.extend(self.ratios);
         names.extend(self.ends);
         names.extend(self.part_motion);
         for d in [self.hinge, self.slide, self.cylinder] {
@@ -98,6 +129,8 @@ impl Inputs<'_> {
     pub fn number(&self, key: NameId) -> f32 {
         self.state.dom.number(self.id, key).filter(|n| !n.is_nan()).unwrap_or(0.0) as f32
     }
+
+    pub fn enabled(&self, key: NameId) -> bool { self.state.dom.boolean(self.id, key) == Some(true) }
 
     pub fn drive(&self, keys: DriveNames, angular: bool) -> Drive {
         let kind = self.state.dom.raw_get(self.id, keys.kind).and_then(crate::value::Value::as_enum);

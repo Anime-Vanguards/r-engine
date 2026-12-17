@@ -1,0 +1,2 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/SpringConstraint
+25 pulls: true 500 pulls harder: true

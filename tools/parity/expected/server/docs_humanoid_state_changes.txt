@@ -1,0 +1,7 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Humanoid
+# source: docs https://create.roblox.com/docs/reference/engine/enums/HumanoidStateType
+stands Running
+PlatformStand on: true
+PlatformStand off, in PlatformStanding: false
+Swimming out of the water becomes GettingUp: true still in Swimming: false
+FallingDown true then GettingUp: true

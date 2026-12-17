@@ -1,0 +1,4 @@
+# source: docs https://create.roblox.com/docs/environment/global-wind
+# source: docs https://create.roblox.com/docs/reference/engine/enums/FluidForces
+GlobalWind 80, 0, 0
+falls at gravity: true sideways 0

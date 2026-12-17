@@ -1,0 +1,7 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ControllerManager
+FacingDirection 0.00 0.00 1.00
+UpDirection 0.00 1.00 0.00
+unitized 0.60 0.80 0.00
+ignored 0.60 0.80 0.00
+ignored 0.60 0.80 0.00
+ignored 0.60 0.80 0.00

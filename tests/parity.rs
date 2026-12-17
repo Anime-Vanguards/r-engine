@@ -310,6 +310,10 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: boo
     if directive("studio=false") {
         args.extend(["--studio", "false"].map(str::to_owned));
     }
+    // ("physics=on": a probe of simulated motion: run.mjs rEngineRun)
+    if directive("physics=on") {
+        args.extend(["--physics", "on"].map(str::to_owned));
+    }
     // ("timeout=<seconds>": the script timeout the capture set with ScriptContext:SetTimeout: run.mjs runInREngine)
     let timeout = source.lines().filter(|line| line.starts_with("-- parity:")).flat_map(str::split_whitespace).find_map(|part| part.strip_prefix("timeout="));
     if let Some(seconds) = timeout {

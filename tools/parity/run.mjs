@@ -272,6 +272,8 @@ export function rEngineRun(name, scratch, server = false, realAssets = false) {
 	// ("studio=false": a probe of what a running game refuses that Studio allows, as the capture's client and server are one:
 	// `--studio false`, r-engine's live game)
 	if (options.studio === "false") context.push("--studio", "false");
+	// ("physics=on": a probe of simulated motion. A real session always simulates; r-engine does when asked)
+	if (options.physics === "on") context.push("--physics", "on");
 	context.push("--animations", realAssets ? CLIPS : `${ANIMATIONS};${CLIPS}`);
 	// ("timeout=<seconds>": the script timeout the capture set with ScriptContext:SetTimeout, which a game script may not call;
 	// the run goes on past timeouts, as a client does)

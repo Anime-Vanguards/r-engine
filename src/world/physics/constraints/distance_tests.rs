@@ -1,53 +1,113 @@
-use crate::{Engine, Options, RunContext, lua, scheduler, world::tests::run};
+//! The constraints distance.rs, torsion.rs and animation.rs simulate, as their reference pages describe them
+//! (https://create.roblox.com/docs/reference/engine/classes/RodConstraint and beside it).
+use super::tests::check;
 
-fn scene() -> (mlua::Lua, std::rc::Rc<Engine>) {
-    let opts = Options { physics: true, mode: "play".into(),
-        run_context: RunContext::Server, ..Options::default() };
-    let engine = Engine::new(opts).unwrap();
-    let vm = mlua::Lua::new();
-    lua::start(&vm, &engine).unwrap();
-    super::super::set_test_clock(&engine, Some(1), None);
-    (vm, engine)
-}
-
-fn frame(vm: &mlua::Lua, engine: &std::rc::Rc<Engine>) {
-    scheduler::step(vm, engine, Some(1.0 / 60.0)).unwrap();
-}
-
-/// r-engine public issue 102: the physics does not simulate a spring, rod, rope, torsion spring or plane constraint. The run's
-/// unemulated report lists each one that would act, once however often it is edited; one that is disabled, out of the
-/// Workspace or in a WorldModel is not listed
+/// r-engine public issue 102: a rod, a rope, a spring, a torsion spring and a plane hold what they join; a disabled one holds nothing
 #[test]
-fn a_run_lists_the_constraints_it_does_not_simulate() {
-    let listed = || {
-        let (vm, engine) = scene();
-        run(&vm, &engine, r#"
-            local function made(kind, x, enabled, parent)
-                local p, a = Instance.new("Part"), Instance.new("Part")
-                p.Size, p.Position, p.CanCollide = Vector3.one, Vector3.new(x, 100, 2), false
-                a.Size, a.Position, a.Anchored, a.CanCollide = Vector3.one, Vector3.new(x, 100, 0), true, false
-                local j = Instance.new(kind)
-                j.Attachment0, j.Attachment1 = Instance.new("Attachment", a), Instance.new("Attachment", p)
-                j.Enabled = enabled
-                j.Parent = p
-                a.Parent, p.Parent = parent or workspace, parent or workspace
-                return j
-            end
-            for i, kind in { "SpringConstraint", "SpringConstraint", "RodConstraint", "RopeConstraint", "TorsionSpringConstraint", "PlaneConstraint" } do
-                made(kind, 3 * i, true)
-            end
-            made("SpringConstraint", 30, false)
-            made("SpringConstraint", 33, true, game:GetService("ReplicatedStorage"))
-            made("SpringConstraint", 36, true, Instance.new("WorldModel", workspace))
-            shared.spring = workspace:FindFirstChildWhichIsA("SpringConstraint", true)
-        "#);
-        frame(&vm, &engine);
-        run(&vm, &engine, "shared.spring.Stiffness = 50");
-        frame(&vm, &engine);
-        let used = engine.state.borrow().output.unemulated();
-        used.into_iter().map(|used| (used.member, used.count)).collect::<Vec<_>>()
-    };
-    let note = |class: &str, count| (format!("Constraint.Active (a {class}, which the physics does not simulate)"), count);
-    assert_eq!(listed(), [note("SpringConstraint", 2), note("RodConstraint", 1), note("RopeConstraint", 1),
-        note("TorsionSpringConstraint", 1), note("PlaneConstraint", 1)]);
+fn each_constraint_holds_what_it_joins_and_a_disabled_one_nothing() {
+    check(r#"
+        workspace.Gravity = 196.2
+        local function hung(kind, x, enabled, set)
+            local a, b, joint, u = pair(kind, true, nil)
+            a.Position, b.Position = Vector3.new(x, 400, 0), Vector3.new(x, 396, 0)
+            joint.Enabled = enabled
+            set(joint, u)
+            return b, joint
+        end
+        local kinds = {
+            RodConstraint = function(j) j.Length = 4 end,
+            RopeConstraint = function(j) j.Length = 4 end,
+            SpringConstraint = function(j) j.FreeLength, j.Stiffness, j.Damping = 4, 4000, 400 end,
+            PlaneConstraint = function(_, u) u.CFrame = CFrame.new(0, -4, 0) * CFrame.Angles(0, 0, math.pi / 2) end,
+        }
+        local held, loose, x = {}, {}, 0
+        for kind, set in kinds do
+            x += 20
+            held[kind], loose[kind] = hung(kind, x, true, set), hung(kind, x + 200, false, set)
+        end
+        step(60)
+        for kind, b in held do
+            assert(math.abs(b.Position.Y - 396) < 0.5, kind .. " let go: " .. tostring(b.Position))
+            assert(loose[kind].Position.Y < 330, kind .. " holds while disabled: " .. tostring(loose[kind].Position))
+        end
+    "#);
+}
+
+/// "The attachments can move closer together than this length", and a winch reels them in at WinchSpeed
+#[test]
+fn a_rope_goes_slack_and_its_winch_reels_in() {
+    check(r#"
+        local _, b, rope = pair("RopeConstraint", true)
+        b.Position = Vector3.new(6, 40, 0)
+        rope.Length = 10
+        b.AssemblyLinearVelocity = Vector3.new(-2, 0, 0)
+        step(30)
+        near(b.Position.X, 5, 0.1)
+        b.AssemblyLinearVelocity = Vector3.new(30, 0, 0)
+        step(60)
+        near(rope.CurrentDistance, 10, 0.1)
+        -- (hung up: a rope only pulls, so without a load the block would coast on past the winch's target)
+        workspace.Gravity = 100
+        b.CFrame, b.AssemblyLinearVelocity = CFrame.new(0, 30, 0), Vector3.zero
+        rope.WinchEnabled, rope.WinchTarget, rope.WinchSpeed, rope.WinchForce = true, 3, 4, 1e6
+        step(30)
+        near(rope.CurrentDistance, 8, 0.2)
+        step(120)
+        near(rope.CurrentDistance, 3, 0.1)
+    "#);
+}
+
+/// A spring with no Damping keeps swinging with the energy it started with; MaxForce caps its pull
+#[test]
+fn a_spring_keeps_its_energy_and_its_maximum_force() {
+    check(r#"
+        local _, b, spring = pair("SpringConstraint", true)
+        b.Position = Vector3.new(8, 40, 0)
+        spring.FreeLength, spring.Stiffness, spring.Damping = 6, 800, 0
+        local low, high = math.huge, 0
+        step(60)
+        for _ = 1, 60 do
+            step(1)
+            low, high = math.min(low, spring.CurrentLength), math.max(high, spring.CurrentLength)
+        end
+        near(low, 4, 0.15)
+        near(high, 8, 0.15)
+        spring.Enabled = false
+        b.AssemblyLinearVelocity, b.Position = Vector3.zero, Vector3.new(30, 40, 0)
+        spring.MaxForce, spring.Enabled = 80, true
+        step(30)
+        near(b.AssemblyLinearVelocity.X, -5, 0.2)
+    "#);
+}
+
+/// A torsion spring turns the secondary axes together; its cone holds them within MaxAngle
+#[test]
+fn a_torsion_spring_brings_its_secondary_axes_together() {
+    check(r#"
+        local _, b, spring = pair("TorsionSpringConstraint", true, CFrame.identity)
+        b.CFrame = CFrame.new(0, 40, 0) * CFrame.Angles(0.8, 0, 0)
+        spring.Stiffness, spring.Damping, spring.MaxTorque = 2000, 200, 1e6
+        step(1)
+        assert(spring.CurrentAngle > 30, tostring(spring.CurrentAngle))
+        step(120)
+        near(spring.CurrentAngle, 0, 1)
+        spring.Stiffness, spring.Damping, spring.LimitsEnabled, spring.MaxAngle = 0, 0, true, 20
+        b.AssemblyAngularVelocity = Vector3.new(3, 0, 0)
+        step(60)
+        assert(spring.CurrentAngle < 22, tostring(spring.CurrentAngle))
+    "#);
+}
+
+/// A rod's LimitAngle0 keeps it from leaning further from Attachment0's X axis
+#[test]
+fn a_rod_stops_at_its_limit_angle() {
+    check(r#"
+        local _, b, rod = pair("RodConstraint", true)
+        b.Position = Vector3.new(6, 40, 0)
+        rod.Length, rod.LimitsEnabled, rod.LimitAngle0, rod.LimitAngle1 = 6, true, 30, 180
+        b.AssemblyLinearVelocity = Vector3.new(0, 6, 0)
+        step(90)
+        near((b.Position - Vector3.new(0, 40, 0)).Magnitude, 6, 0.05)
+        near(math.deg(math.atan2(b.Position.Y - 40, b.Position.X)), 30, 1.5)
+    "#);
 }

@@ -1252,6 +1252,11 @@ function Rigs.ApplyDescription(Humanoid, Description, Method)
 	local Copy = Description:Clone()
 	Copy.Name = "HumanoidDescription"
 	Copy.Parent = Humanoid
+	-- "Fires when the Humanoid finishes applying a HumanoidDescription to the character, at the end of
+	-- Humanoid:ApplyDescriptionAsync() or Humanoid:ApplyDescriptionResetAsync()" (Roblox's reference)
+	if Method == "ApplyDescriptionAsync" or Method == "ApplyDescriptionResetAsync" then
+		R.FireEvent(Humanoid, "ApplyDescriptionFinished", Description)
+	end
 end
 
 -- Humanoid:GetAppliedDescription (measured as above): a new copy of the Humanoid's HumanoidDescription each call, out of the

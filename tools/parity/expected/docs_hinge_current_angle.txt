@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/HingeConstraint
+turned 0 reads 0
+turned 30 reads 30
+turned 90 reads 90
+turned 150 reads 150

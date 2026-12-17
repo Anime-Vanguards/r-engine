@@ -139,6 +139,8 @@ pub(super) struct Registry {
     suspended: FxHashMap<InstanceId, Suspended>,
     /// Registry index, first row in this source’s solved slice, and row count.
     pub feedback_rows: Vec<(usize, usize, usize)>,
+    /// The bodies rigid alignments still carry to their goals.
+    pub carried: Vec<BodyId>,
     recheck: Vec<(InstanceId, Kind)>,
     pub reached: Vec<InstanceId>,
     pending_signals: Vec<InstanceId>,
@@ -243,6 +245,9 @@ impl Registry {
             self.entries.push(Entry { id, binding, membership: Membership::default(), drive, flight, startup });
             index
         };
+        if matches!(&self.entries[index].drive, Drive::Alignment(a) if a.rigid) && self.carried.capacity() < 2 * self.entries.len() {
+            self.carried.reserve(2 * self.entries.len() - self.carried.len());
+        }
         if (kind.sampled_drive() || matches!(&self.entries[index].drive, Drive::Alignment(a) if a.twist_impulse.is_some()))
             && self.feedback_rows.capacity() < self.entries.len() {
             self.feedback_rows.reserve(self.entries.len() - self.feedback_rows.len());
@@ -293,7 +298,7 @@ pub(super) fn install(engine: &Rc<Engine>) -> Option<Movers> {
     let layout = Layout { r: r.clone(), keys: Keys::new(r), classes, by_class, part: r.class_id("BasePart")?,
         attachment: r.class_id("Attachment")?, world: r.class_id("WorldRoot")?, bone: r.class_id("Bone") };
     let mut registry = Registry { layout, entries: Vec::new(), activity: Activity::default(), by_id: FxHashMap::default(),
-        launches: FxHashMap::default(), check_reached: Vec::new(), suspended: FxHashMap::default(), feedback_rows: Vec::new(), recheck: Vec::new(), reached: Vec::new(), pending_signals: Vec::new() };
+        launches: FxHashMap::default(), check_reached: Vec::new(), suspended: FxHashMap::default(), feedback_rows: Vec::new(), carried: Vec::new(), recheck: Vec::new(), reached: Vec::new(), pending_signals: Vec::new() };
     registry.sync_all(&mut state);
     drop(state);
     let movers = Rc::new(RefCell::new(registry));

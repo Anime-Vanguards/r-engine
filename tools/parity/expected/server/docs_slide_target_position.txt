@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/SlidingBallConstraint
+PrismaticConstraint at 6 moving 0
+PrismaticConstraint at -4 moving 0
+CylindricalConstraint at 6 moving 0
+CylindricalConstraint at -4 moving 0

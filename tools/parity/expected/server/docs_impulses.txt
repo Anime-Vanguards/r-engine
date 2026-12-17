@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BasePart
+ApplyImpulse 10 spins: false
+at the centre 10 spins: false
+above it 10 spins: true
+ApplyAngularImpulse 3 moves: false

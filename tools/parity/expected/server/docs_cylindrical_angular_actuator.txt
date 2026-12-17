@@ -1,0 +1,4 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/CylindricalConstraint
+None still turns: true
+Motor spins at 5
+Servo holds 60 spinning 0

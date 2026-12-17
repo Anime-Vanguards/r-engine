@@ -1,0 +1,7 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AirController
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ControllerManager
+turns at 1
+faces it: true still: true
+TurnMaxTorque 0 turns: false
+MaintainAngularMomentum true spins on: true stopped: false
+MaintainAngularMomentum false spins on: false stopped: true

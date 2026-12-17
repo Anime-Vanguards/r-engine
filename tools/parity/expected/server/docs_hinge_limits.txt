@@ -1,0 +1,6 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/HingeConstraint
+stopped 0
+stopped 0
+lowest -20
+highest 70
+without limits still turns: true

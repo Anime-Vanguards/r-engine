@@ -13,8 +13,9 @@
 //! Blockcast against a ball or cylinder uses its bounding box; a Spherecast against a box meets the box grown by the radius
 //! with rounded edges and corners ([`sweep_sphere_box`]); a cast touching a part only at its start or its end misses it; a
 //! Blockcast's box with a negative side is flat at that side ([`cast_shape`]), and its hit Position on a box is where a client puts
-//! it (the witness of its GJK cast: box_cast.rs). Overlap queries
-//! test each part's oriented box (a ball's sphere) against the query box or sphere.
+//! it (the witness of its GJK cast: box_cast.rs). GetPartBoundsInBox
+//! and GetPartBoundsInRadius test each part's oriented bounding box against the query box or sphere. A cast's shape is grown by
+//! RaycastParams.Margin, and BruteForceAllSlow looks past the parts' collision properties (Roblox's reference).
 //!
 //! Filters ([`Filter`]): RaycastParams / OverlapParams carry FilterType with
 //! FilterDescendantsInstances, and since April 2026 ExcludeInstances and IncludeInstances (Roblox's
@@ -140,12 +141,17 @@ pub struct Filter {
     pub include_instances: Listed,
     pub respect_can_collide: bool,
     pub max_parts: usize,
-    /// Parts with CanQuery and CanCollide both off are seen too (the PlayerMouse's view of the Workspace: world/mouse.rs; params with
-    /// BruteForceAllSlow)
+    /// Parts with CanQuery and CanCollide both off are seen too: the PlayerMouse's view of the Workspace (world/mouse.rs), and a query
+    /// whose params set BruteForceAllSlow
     pub unqueryable: bool,
     /// The groups the params' CollisionGroup collides with, as bits by id, and the parts' CollisionGroupId (physics.rs
     /// query_mask); None: every group
     pub group_mask: Option<(u32, NameId)>,
+    /// RaycastParams.Margin, which "expands the cast shape uniformly in every direction" (Roblox's reference): studs on every side
+    pub margin: f32,
+    /// RaycastParams.SizeGradient: "the shape starts at its original size and is scaled by 1 + SizeGradient by the end of the cast,
+    /// interpolating in between"
+    pub gradient: f32,
 }
 
 /// An instance list that may be nil (`{Instance}?`): `given` false for nil; the instances sorted,
@@ -271,7 +277,6 @@ impl Filter {
             Some(data) => data.raw_get::<LuaValue>(key).unwrap_or(LuaValue::Nil),
             None => LuaValue::Nil,
         };
-        self.unqueryable = false;
         // FilterType Exclude by default, Include also for the legacy Whitelist
         self.include = match get("FilterType") {
             LuaValue::UserData(ud) => ud
@@ -295,10 +300,16 @@ impl Filter {
             _ => super::super::services::physics::query_mask(engine, world, b"Default"),
         };
         self.group_mask = group_mask;
-        // (BruteForceAllSlow: "the query will ignore all part collision properties", RaycastParams.yaml and OverlapParams.yaml: the
-        // parts' CanQuery, CanCollide and groups)
-        if matches!(get("BruteForceAllSlow"), LuaValue::Boolean(true)) {
-            self.unqueryable = true;
+        let number = |key: &str| match get(key) {
+            LuaValue::Number(n) => n as f32,
+            LuaValue::Integer(n) => n as f32,
+            _ => 0.0,
+        };
+        self.margin = number("Margin");
+        self.gradient = number("SizeGradient");
+        // ("the query will ignore all part collision properties and perform a brute-force check on every part": Roblox's reference)
+        self.unqueryable = matches!(get("BruteForceAllSlow"), LuaValue::Boolean(true));
+        if self.unqueryable {
             self.respect_can_collide = false;
             self.group_mask = None;
         }
@@ -329,15 +340,34 @@ impl Filter {
                 read = pairs.len();
             }
         }
-        self.scanned = pairs.len();
-        // (each instance once, at its first place)
-        pairs.sort_unstable();
-        pairs.dedup_by_key(|(id, _)| *id);
-        self.instances.clear();
-        self.instances.extend(pairs.iter().map(|(id, _)| *id));
-        self.positions.clear();
-        self.positions.extend(pairs.iter().map(|(_, place)| *place));
+        self.file_pairs();
         read
+    }
+
+    /// Leaves `parts`, and what is in them, out.
+    pub(crate) fn leave_out(&mut self, parts: &[InstanceId]) {
+        self.include = false;
+        self.pairs.clear();
+        self.pairs.extend(parts.iter().enumerate().map(|(at, &part)| (part, at as u32)));
+        self.file_pairs();
+    }
+
+    /// Sees what a part of the collision group `group` in `world` collides with, CanQuery on or off.
+    pub(crate) fn collide_as(&mut self, engine: &Engine, world: InstanceId, group: &[u8]) {
+        self.respect_can_collide = true;
+        self.unqueryable = true;
+        self.group_mask = super::super::services::physics::query_mask(engine, world, group).0;
+    }
+
+    /// `pairs` into `instances` and `positions`: each instance once, at its first place.
+    fn file_pairs(&mut self) {
+        self.scanned = self.pairs.len();
+        self.pairs.sort_unstable();
+        self.pairs.dedup_by_key(|(id, _)| *id);
+        self.instances.clear();
+        self.instances.extend(self.pairs.iter().map(|(id, _)| *id));
+        self.positions.clear();
+        self.positions.extend(self.pairs.iter().map(|(_, place)| *place));
     }
 
     /// A legacy FindPartOnRay filter: `list` (an ignore list, or with `include` a whitelist) alone.
@@ -350,6 +380,9 @@ impl Filter {
         self.include_instances.read(&LuaValue::Nil);
         self.respect_can_collide = false;
         self.max_parts = 0;
+        self.unqueryable = false;
+        self.margin = 0.0;
+        self.gradient = 0.0;
     }
 }
 
@@ -655,6 +688,20 @@ fn shapecast_size(size: Vec3) -> Result<(), Flow> {
         Some(side) => raise(format!("Attempt to shapecast with side length {:.6}. The maximum side length is 512.000000.", f64::from(side))),
         None => Ok(()),
     }
+}
+
+/// A sphere cast's radius as a client checks it, RaycastParams.Margin in it: "the expanded shape is what the maximum-size limit is
+/// checked against".
+fn spherecast_radius(radius: f32) -> Result<(), Flow> {
+    if radius > SPHERECAST_RADIUS {
+        return raise(format!("Attempt to spherecast with radius {:.6}. The maximum radius is 256.000000.", f64::from(radius)));
+    }
+    Ok(())
+}
+
+/// A cast box's size with RaycastParams.Margin on every side.
+fn grown(size: Vec3, margin: f32) -> Vec3 {
+    if margin > 0.0 { size + Vec3::splat(2.0 * margin) } else { size }
 }
 
 /// A shape cast's frame as a client checks it, after its size and direction: every number finite.
@@ -1179,6 +1226,93 @@ pub(crate) fn cast_polytope(near: &[(InstanceId, Entry)], sees: impl Fn(Instance
     best
 }
 
+/// A cast shape that RaycastParams.SizeGradient scales on the way: "SizeGradient scales the shape's own size, not Margin", but for
+/// a sphere, "radius and margin are one and the same", "so both scale together".
+enum Growing {
+    Sphere(Vec3, f32),
+    /// The shape with its margin, and without
+    Shape(Box<[convex::Polytope; 2]>),
+}
+
+/// How far `point` is from `solid`, at most 0 inside.
+fn solid_gap(solid: &Solid, point: Vec3) -> f32 {
+    let local = solid.frame.inverse().transform_point3(point);
+    let box_gap = |p: Vec3, half: Vec3| { let past = p.abs() - half; past.max(Vec3::ZERO).length() + past.max_element().min(0.0) };
+    match solid.shape {
+        Shape::Ball(radius) => local.length() - radius,
+        Shape::Cylinder(half_length, radius) => box_gap(Vec3::new(local.x, Vec3::new(0.0, local.y, local.z).length(), 0.0), Vec3::new(half_length, radius, 1.0)),
+        Shape::Box(half) | Shape::Truss(half) => box_gap(local, half),
+        Shape::Wedge(_) | Shape::CornerWedge(_) => solid.hull().map_or(f32::INFINITY, |hull| hull.signed_distance(local)),
+    }
+}
+
+/// When a sphere whose radius goes from `radius` to `radius * (1 + gradient)` first meets `solid`, and the normal there. Its gap to
+/// a convex solid is a convex function of the way travelled, so steps along a slope measured backwards never pass the first
+/// contact.
+fn sweep_growing_sphere(solid: &Solid, center: Vec3, radius: f32, gradient: f32, direction: Vec3) -> Option<(f32, Vec3)> {
+    const BACK: f32 = 1e-3;
+    let gap = |t: f32| solid_gap(solid, center + direction * t) - radius * (1.0 + gradient * t);
+    let mut t = 0.0;
+    if gap(t) <= 0.0 { return None; }
+    for _ in 0..64 {
+        let left = gap(t);
+        if left <= 1e-4 {
+            let at = center + direction * t;
+            let slope = |axis: Vec3| solid_gap(solid, at + axis * 0.01) - solid_gap(solid, at - axis * 0.01);
+            let normal = Vec3::new(slope(Vec3::X), slope(Vec3::Y), slope(Vec3::Z)).try_normalize()?;
+            return (t > 0.0 && t < 1.0).then_some((t, normal));
+        }
+        let slope = (left - gap(t - BACK)) / BACK;
+        if slope >= 0.0 { return None; }
+        t -= left / slope;
+        if t >= 1.0 { return None; }
+    }
+    None
+}
+
+/// The closest hit of a shape that grows or shrinks on the way; a MeshPart or union is its bounding box. What meets the cast's
+/// swept box costs the work clock as one part met.
+fn cast_growing(engine: &Engine, world: InstanceId, filter: &Filter, moving: &Growing, direction: Vec3, except: Option<InstanceId>) -> Option<Hit> {
+    let index = take_in_of(engine, world)?;
+    let gradient = filter.gradient;
+    let largest = (1.0 + gradient).max(1.0);
+    let (center, extent) = match moving {
+        Growing::Sphere(center, radius) => (*center, Vec3::splat(radius * largest)),
+        Growing::Shape(shapes) => {
+            let [shape, own] = &**shapes;
+            let end = shape.grown(own, f64::from(largest - 1.0), glam::DVec3::ZERO);
+            let reach = |axis: glam::DVec3| { let (lo, hi) = end.interval(axis); (hi - end.center.dot(axis)).max(end.center.dot(axis) - lo) as f32 };
+            (end.center.as_vec3(), Vec3::new(reach(glam::DVec3::X), reach(glam::DVec3::Y), reach(glam::DVec3::Z)))
+        }
+    };
+    let hit = walk_box(engine, index, center.min(center + direction) - extent, center.max(center + direction) + extent, grid::ANCHORED, |near, _| {
+        let state = engine.state.borrow();
+        let mut best: Option<Hit> = None;
+        for (part, entry) in near {
+            if except == Some(*part) { continue; }
+            let found = match moving {
+                Growing::Sphere(center, radius) => sweep_growing_sphere(&entry.solid, *center, *radius, gradient, direction)
+                    .map(|(t, normal)| (t, normal, *center + direction * t - normal * (radius * (1.0 + gradient * t)))),
+                Growing::Shape(shapes) => {
+                    let [shape, own] = &**shapes;
+                    let other = entry.solid.polytope();
+                    convex::sweep_growing(shape, own, f64::from(gradient), direction, &other).map(|(t, normal)| {
+                        let at = shape.grown(own, f64::from(gradient) * t, direction.as_dvec3() * t);
+                        (t as f32, normal.as_vec3(), convex::contact(&at, normal, &other))
+                    })
+                }
+            };
+            let Some((t, normal, position)) = found else { continue };
+            let distance = direction.length() * t;
+            if best.is_some_and(|hit| hit.distance <= distance) || !filter.sees(&state, *part, entry) { continue; }
+            best = Some(Hit { part: *part, position, normal, distance });
+        }
+        best
+    });
+    charge_cast(engine, (usize::from(hit.is_some()), usize::from(hit.is_some())), crate::cost::BLOCK_MET, crate::cost::BLOCK_CROSSED, 0);
+    hit
+}
+
 fn unit_frame(frame: &Affine3A) -> Affine3A {
     let m: Mat3 = frame.matrix3.into();
     Affine3A::from_mat3_translation(Mat3::from_cols(m.x_axis.normalize_or(Vec3::X), m.y_axis.normalize_or(Vec3::Y), m.z_axis.normalize_or(Vec3::Z)), frame::translation(frame))
@@ -1213,14 +1347,13 @@ pub fn overlaps_box(solid: &Solid, frame: &Affine3A, size: Vec3) -> bool {
     }
 }
 
-/// Whether `solid` overlaps the sphere (`center`, `radius`).
-pub fn overlaps_sphere(solid: &Solid, center: Vec3, radius: f32) -> bool {
-    match solid.shape {
-        Shape::Ball(own) => (frame::translation(&solid.frame) - center).length() <= own + radius,
-        _ => bounds_overlap_sphere(solid, center, radius),
-    }
+/// A solid as GetPartBoundsInBox and GetPartBoundsInRadius see it: "parts whose bounding boxes overlap", a ball's too ("this may be
+/// important when considering cylinders, spheres, unions, and MeshParts which have non-block shapes": Roblox's reference)
+fn bounding_box(solid: &Solid) -> Solid {
+    Solid { shape: Shape::Box(solid.half_extents()), ..*solid }
 }
 
+/// Whether `solid`'s bounding box overlaps the sphere (`center`, `radius`).
 pub(crate) fn bounds_overlap_sphere(solid: &Solid, center: Vec3, radius: f32) -> bool {
     let local = solid.frame.inverse().transform_point3(center);
     let half = solid.half_extents();
@@ -1627,6 +1760,27 @@ fn cast_counts<'a>(state: &State, near: impl IntoIterator<Item = (InstanceId, &'
     (met, admitted, walks)
 }
 
+/// The first part a ray meets in `world`, for the engine's own sensing (world/part_sensor.rs): a [`raycast`] that costs the work
+/// clock nothing.
+pub(crate) fn probe_ray(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, direction: Vec3) -> Option<Hit> {
+    if !finite_path(origin, direction) {
+        return None;
+    }
+    let index = take_in_of(engine, world)?;
+    let reach = cut(direction);
+    walk_ray(engine, index, origin, reach, |near, _| {
+        let state = engine.state.borrow();
+        let meshes = crate::meshes_collision::has_indexed_meshes(&state);
+        cast_ray_by(near.iter().map(|(part, entry, _)| (*part, entry)), |part, entry| filter.sees(&state, part, entry), origin, reach, 0.0, None, |solid| {
+            if meshes {
+                crate::meshes_collision::ray::intersect(&state, solid, origin, reach)
+            } else {
+                ray_solid(solid, origin, reach, 0.0).map(RaySurface::from)
+            }
+        })
+    })
+}
+
 /// A shape cast's hit and what it is charged for (Spherecast, Blockcast, Shapecast): the parts of its world's box walk over its
 /// swept box `lo`..`hi` (every part of its world for none), a cell's anchored parts first (a client's shape casts take the first of
 /// exact ties so: measured, grid_order "ties", where a Spherecast takes a level-1 part before a level-0 one with the same top, as
@@ -1648,6 +1802,21 @@ fn cast_and_count(engine: &Engine, world: InstanceId, filter: &Filter, direction
         Some((lo, hi)) => walk_box(engine, index, lo, hi, grid::ANCHORED, |near, _| then(near)),
         None => every_part(engine, index, then),
     }
+}
+
+/// A Spherecast's hit, charged as a client's cast is ([`cast_and_count`], [`charge_cast`]); a Raycast with a Margin casts one too.
+fn spherecast(engine: &Engine, world: InstanceId, filter: &Filter, center: Vec3, radius: f32, direction: Vec3) -> Option<Hit> {
+    if !finite_path(center, direction) {
+        return None;
+    }
+    if filter.gradient != 0.0 {
+        return cast_growing(engine, world, filter, &Growing::Sphere(center, radius), direction, None);
+    }
+    let swept = (center.min(center + direction) - Vec3::splat(radius), center.max(center + direction) + Vec3::splat(radius));
+    let enter = |entry: &Entry, extra: f32| ray_solid(&entry.solid, center, direction, radius + extra).map(|(t, _)| t);
+    let (hit, counts) = cast_and_count(engine, world, filter, direction, enter, Some(swept), Sweep::Sphere(center, radius), |state, near| cast_ray(near.iter().map(|(part, entry)| (*part, entry)), |part, entry| filter.sees(state, part, entry), center, direction, radius, None));
+    charge_cast(engine, counts, crate::cost::SPHERE_MET, crate::cost::SPHERE_CROSSED, 0);
+    hit
 }
 
 /// A Raycast's hit and what it is charged for: its world's ray walk along its path cut at [`RAY_CUT`] ([`walk_ray`]), the first of
@@ -1874,7 +2043,14 @@ pub fn install(engine: &Rc<Engine>) {
         if !finite_path(origin, direction) {
             return missed(lua, engine, world, filter);
         }
-        let hit = raycast(engine, world, &filter, origin, direction);
+        // ("Setting a non-zero Margin on a Raycast makes the operation behave as a sphere cast of that radius")
+        let hit = if filter.margin > 0.0 {
+            spherecast_radius(filter.margin)?;
+            shapecast_direction(direction)?;
+            spherecast(engine, world, &filter, origin, filter.margin, direction)
+        } else {
+            raycast(engine, world, &filter, origin, direction)
+        };
         keep_filter(engine, filter);
         hit_values(lua, engine, hit)
     })));
@@ -1888,22 +2064,19 @@ pub fn install(engine: &Rc<Engine>) {
             return raise("Invalid Radius. Must contain finite values.");
         } else if radius < 0.0 {
             return raise(format!("Invalid Radius. Must be greater than or equal to 0, got {:.6}.", f64::from(radius)));
-        } else if radius > SPHERECAST_RADIUS {
-            return raise(format!("Attempt to spherecast with radius {:.6}. The maximum radius is 256.000000.", f64::from(radius)));
         }
+        let filter = take_filter(engine, world, Params::Raycast, &params);
+        // ("radius and margin are one and the same for a sphere")
+        let radius = radius + filter.margin;
+        spherecast_radius(radius)?;
         shapecast_direction(direction)?;
         if !center.is_finite() {
             return raise("Invalid position. Must contain finite values.");
         }
-        let filter = take_filter(engine, world, Params::Raycast, &params);
         if !finite_path(center, direction) {
             return missed(lua, engine, world, filter);
         }
-        let grow = radius;
-        let swept = (center.min(center + direction) - Vec3::splat(grow), center.max(center + direction) + Vec3::splat(grow));
-        let enter = |entry: &Entry, extra: f32| ray_solid(&entry.solid, center, direction, grow + extra).map(|(t, _)| t);
-        let (hit, counts) = cast_and_count(engine, world, &filter, direction, enter, Some(swept), Sweep::Sphere(center, grow), |state, near| cast_ray(near.iter().map(|(part, entry)| (*part, entry)), |part, entry| filter.sees(state, part, entry), center, direction, grow, None));
-        charge_cast(engine, counts, crate::cost::SPHERE_MET, crate::cost::SPHERE_CROSSED, 0);
+        let hit = spherecast(engine, world, &filter, center, radius, direction);
         keep_filter(engine, filter);
         hit_values(lua, engine, hit)
     })));
@@ -1913,14 +2086,22 @@ pub fn install(engine: &Rc<Engine>) {
         let size = vector3(engine, args, 2)?;
         let frame = frame_argument(engine, args, 1)?;
         // (the size, then the direction, then the frame: measured)
+        let filter = take_filter(engine, world, Params::Raycast, &params);
+        let own = size;
+        let size = grown(size, filter.margin);
         shapecast_size(size)?;
         shapecast_direction(direction)?;
         shapecast_frame(&frame)?;
-        let filter = take_filter(engine, world, Params::Raycast, &params);
         // (a negative side past the largest finds nothing, where a positive one raises: measured, size (-600, 1, 1) found nothing and
         // sides of -1 to -20 hit; the bound is taken to be the positive one's, inferred)
         if !finite_path(frame::translation(&frame), direction) || size.min_element() < -SHAPECAST_SIDE {
             return missed(lua, engine, world, filter);
+        }
+        if filter.gradient != 0.0 {
+            let shape = |size: Vec3| convex::Polytope::of_box(&unit_frame(&frame), size.max(Vec3::ZERO) * 0.5);
+            let hit = cast_growing(engine, world, &filter, &Growing::Shape(Box::new([shape(size), shape(own)])), direction, None);
+            keep_filter(engine, filter);
+            return hit_values(lua, engine, hit);
         }
         // (what a box's path meets counted by its own sweep, as cast_box finds its hit; the walk over its swept box, every part when
         // that is not finite)
@@ -1960,10 +2141,12 @@ pub fn install(engine: &Rc<Engine>) {
             };
             (frame, size)
         };
+        let filter = take_filter(engine, world, Params::Raycast, &params);
+        let own = size;
+        let size = grown(size, filter.margin);
         shapecast_size(size)?;
         shapecast_direction(direction)?;
         shapecast_frame(&frame)?;
-        let filter = take_filter(engine, world, Params::Raycast, &params);
         if !finite_path(frame::translation(&frame), direction) {
             return missed(lua, engine, world, filter);
         }
@@ -1973,13 +2156,26 @@ pub fn install(engine: &Rc<Engine>) {
             if let Some(frame) = frame_override {
                 cast.frame = unit_frame(&frame);
             }
-            if let Some(size) = size_override {
+            if size_override.is_some() || filter.margin > 0.0 {
                 cast.shape = shape_of(&state, engine, part, size);
             }
             (cast, mesh_reach(&state, &cast))
         };
         // the part being cast is never hit (documented); what it holds can be
         let center = frame::translation(&cast.frame);
+        if filter.gradient != 0.0 {
+            let moving = match cast.shape {
+                Shape::Ball(radius) => Growing::Sphere(center, radius),
+                _ => {
+                    let own = Solid { shape: shape_of(&engine.state.borrow(), engine, part, own), ..cast };
+                    Growing::Shape(Box::new([cast.polytope(), own.polytope()]))
+                }
+            };
+            charge_query(engine, crate::cost::SHAPECAST_CALL);
+            let hit = cast_growing(engine, world, &filter, &moving, direction, Some(part));
+            keep_filter(engine, filter);
+            return hit_values(lua, engine, hit);
+        }
         // (it stops at its hit as the other casts do: measured; the parts tied with the hit at a Blockcast's price, borrowed; what its
         // path meets counted by its own sweep, a ball's or a box's, as its hit is found; the walk over its swept box)
         let (middle, reach) = mesh_bounds.unwrap_or_else(|| world_reach(&cast));
@@ -2019,7 +2215,7 @@ pub fn install(engine: &Rc<Engine>) {
         let extent = box_extent(&frame, size);
         // (a box reaching the clamp on an axis reaches everywhere: each part it lists costs a client more, cost.rs QUERY_WIDE_PART)
         let wide = extent.is_none_or(|extent| extent.cmpge(Vec3::splat(CLAMP)).any());
-        let parts = overlapping(engine, world, filter, frame::translation(&frame), extent, true, |state, s| overlaps_box(&mesh_bounds(state, s).unwrap_or(*s), &frame, size));
+        let parts = overlapping(engine, world, filter, frame::translation(&frame), extent, true, |state, s| overlaps_box(&mesh_bounds(state, s).unwrap_or_else(|| bounding_box(s)), &frame, size));
         charge_query(engine, parts.len() as f64 * (crate::cost::QUERY_BOX_PART + if wide { crate::cost::QUERY_WIDE_PART } else { 0.0 }));
         parts_table(lua, engine, parts)
     })));
@@ -2034,7 +2230,7 @@ pub fn install(engine: &Rc<Engine>) {
             charge_query(engine, if center.is_finite() { crate::cost::QUERY_SIDE_NOT_FINITE } else { crate::cost::QUERY_NOT_FINITE });
             return found_nothing(lua, engine, world, filter);
         }
-        let parts = overlapping(engine, world, filter, center, sphere_extent(radius as f32), true, |state, s| overlaps_sphere(&mesh_bounds(state, s).unwrap_or(*s), center, radius as f32));
+        let parts = overlapping(engine, world, filter, center, sphere_extent(radius as f32), true, |state, s| bounds_overlap_sphere(&mesh_bounds(state, s).unwrap_or(*s), center, radius as f32));
         // (a radius reaching the clamp reaches everywhere, an infinite one too: cost.rs QUERY_WIDE_PART)
         let wide = !((radius as f32) < CLAMP);
         charge_query(engine, parts.len() as f64 * (crate::cost::QUERY_RADIUS_PART + if wide { crate::cost::QUERY_WIDE_PART } else { 0.0 }));

@@ -1,0 +1,3 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AnimationConstraint
+off by 0 turned off by 0
+Strength 0 stays at 0 turned 0

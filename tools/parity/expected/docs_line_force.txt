@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/LineForce
+towards the other 3 4 0
+ReactionForceEnabled false the other moves: false the opposite way: false
+towards the other 3 4 0
+ReactionForceEnabled true the other moves: true the opposite way: true

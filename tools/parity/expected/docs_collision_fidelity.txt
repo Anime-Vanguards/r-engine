@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/enums/CollisionFidelity
+Box: over the notch stays on top - over the slope stays on top
+Hull: over the notch stays on top - slides off the slope: true
+PreciseConvexDecomposition: over the notch lies in the notch - slides off the slope: true
+Default: holds the ball between the notch's floor and its top: true

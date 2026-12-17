@@ -1,14 +1,10 @@
 use std::{cell::RefCell, rc::Rc};
 use glam::{Affine3A, Mat3};
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
 use crate::{Engine, InstanceId, State, reflection::{ClassId, NameId}, value::Value, world::{self, frame, joints}};
 use super::super::{collide::Pose, rows::{self, BodyChange, BodyChangeKind, BodyId, Connection, Row, Source, Step}};
-use super::{Inputs, Keys, Pair, Rows, Warm, ball_socket::BallSocket, cylindrical::Cylindrical, hinge::Hinge,
-    prismatic::Prismatic, universal::Universal};
-
-/// The classes r-engine reads but does not simulate ([`Registry::report_unsimulated`]).
-#[derive(Clone, Copy, PartialEq)]
-pub(super) enum DistanceKind { Spring, Rod, Rope, Torsion, Plane }
+use super::{Inputs, Keys, Pair, Rows, Warm, animation::Animation, ball_socket::BallSocket, cylindrical::Cylindrical,
+    distance::{Plane, Rod, Rope, Spring}, hinge::Hinge, prismatic::Prismatic, torsion::Torsion, universal::Universal};
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Kind {
@@ -17,9 +13,13 @@ pub(super) enum Kind {
     Slider,
     Cylinder,
     Universal,
-    Distance(DistanceKind),
-    /// An AnimationConstraint, registered apart from `CLASSES`: a kinematic one is a rigid joint of world/joints.rs, any other is
-    /// not simulated ([`Registry::report_unsimulated`]). It keeps world/joints.rs's Active.
+    Rod,
+    Rope,
+    Spring,
+    Torsion,
+    Plane,
+    /// An AnimationConstraint, registered apart from `CLASSES`: a kinematic one is a rigid joint of world/joints.rs, any other
+    /// follows its Transform with forces (animation.rs). It keeps world/joints.rs's Active.
     Animation,
     /// A Rotate (a legacy JointInstance; `R_ENGINE_ROTATE_HINGE`), registered apart from `CLASSES`: a free hinge
     /// between Part0 * C0 and Part1 * C1 about their Z axis, its Active this registry's as a HingeConstraint's (Studio 0.747 and
@@ -35,9 +35,8 @@ pub(super) enum Kind {
 
 pub(super) const CLASSES: &[(&str, Kind)] = &[("HingeConstraint", Kind::Hinge), ("BallSocketConstraint", Kind::Socket),
     ("PrismaticConstraint", Kind::Slider), ("CylindricalConstraint", Kind::Cylinder), ("UniversalConstraint", Kind::Universal),
-    ("RodConstraint", Kind::Distance(DistanceKind::Rod)), ("RopeConstraint", Kind::Distance(DistanceKind::Rope)),
-    ("SpringConstraint", Kind::Distance(DistanceKind::Spring)), ("TorsionSpringConstraint", Kind::Distance(DistanceKind::Torsion)),
-    ("PlaneConstraint", Kind::Distance(DistanceKind::Plane))];
+    ("RodConstraint", Kind::Rod), ("RopeConstraint", Kind::Rope), ("SpringConstraint", Kind::Spring),
+    ("TorsionSpringConstraint", Kind::Torsion), ("PlaneConstraint", Kind::Plane)];
 
 #[derive(Clone, Copy, PartialEq)]
 enum Settings {
@@ -46,10 +45,16 @@ enum Settings {
     Slider(Prismatic),
     Cylinder(Cylindrical),
     Universal(Universal),
+    Rod(Rod),
+    Rope(Rope),
+    Spring(Spring),
+    Torsion(Torsion),
+    Plane(Plane),
+    Animation(Animation),
 }
 
 impl Kind {
-    /// None for a class r-engine does not simulate.
+    /// None for a kinematic AnimationConstraint, a rigid joint.
     fn read(self, input: &Inputs<'_>) -> Option<Settings> {
         Some(match self {
             Self::Hinge => Settings::Hinge(Hinge::read(input)),
@@ -57,7 +62,13 @@ impl Kind {
             Self::Slider => Settings::Slider(Prismatic::read(input)),
             Self::Cylinder => Settings::Cylinder(Cylindrical::read(input)),
             Self::Universal => Settings::Universal(Universal::read(input)),
-            Self::Distance(_) | Self::Animation => return None,
+            Self::Rod => Settings::Rod(Rod::read(input)),
+            Self::Rope => Settings::Rope(Rope::read(input)),
+            Self::Spring => Settings::Spring(Spring::read(input)),
+            Self::Torsion => Settings::Torsion(Torsion::read(input)),
+            Self::Plane => Settings::Plane(Plane),
+            Self::Animation if input.enabled(input.keys.kinematic) => return None,
+            Self::Animation => Settings::Animation(Animation::read(input)),
             Self::Rotate => Settings::Hinge(Hinge::free()),
             Self::DrivenRotate => Settings::Hinge(Hinge::held()),
         })
@@ -173,7 +184,7 @@ impl Joint {
         for end in self.ends { rows::wake(state, end.part); }
     }
 
-    fn emit(&mut self, step: &Step<'_>, output: &mut Vec<Row>, base: usize) {
+    fn emit(&mut self, step: &Step<'_>, keys: &Keys, output: &mut Vec<Row>, base: usize) {
         self.warm.begin(output.len() - base);
         let [Some(a), Some(b)] = self.bodies else { return };
         let Some(pair) = Pair::new(step, [a, b], self.ends.map(|end| end.part), self.ends.map(|end| end.local)) else { return };
@@ -185,6 +196,12 @@ impl Joint {
             Settings::Slider(j) => j.emit(&pair, &mut rows),
             Settings::Cylinder(j) => j.emit(&pair, &mut rows),
             Settings::Universal(j) => j.emit(&pair, &mut rows),
+            Settings::Rod(j) => j.emit(&pair, &mut rows),
+            Settings::Rope(j) => j.emit(&pair, &mut rows),
+            Settings::Spring(j) => j.emit(step, &pair, &mut rows),
+            Settings::Torsion(j) => j.emit(step, &pair, &mut rows),
+            Settings::Plane(j) => j.emit(&pair, &mut rows),
+            Settings::Animation(j) => j.emit(step, keys, self.id, &pair, &mut rows),
         }
         let emitted = &mut rows.output[base + rows.warm.start..];
         pair.apply_fixed_motion(emitted);
@@ -208,8 +225,6 @@ struct Registry {
     changed_users: Vec<InstanceId>,
     running: Vec<usize>,
     emitted: Vec<usize>,
-    /// The constraints this run has listed as unemulated (`Registry::report_unsimulated`), each listed once.
-    unsimulated: FxHashSet<InstanceId>,
     /// The script Destroy call whose root's detach made the last pass over every constraint ([`Registry::update_all`]), with the
     /// DOM's write and direct-write versions then: while that call goes on and nothing was written since, another pass finds
     /// what that one left (`Registry::destroyed_inside`)
@@ -328,25 +343,6 @@ impl Registry {
         self.bind(step);
     }
 
-    /// r-engine does not simulate a spring, rod, rope, torsion spring, plane or non-kinematic AnimationConstraint. One that would
-    /// act (Enabled, both attachments on two parts of the Workspace's world, not a WorldModel's) holds nothing, so the run's
-    /// `unemulated` report lists it, once for each constraint (r-engine public issue 102: a lone SpringConstraint let its part
-    /// fall with no word of it). Kill switch `R_ENGINE_LEGACY_UNSIMULATED_REPORT=0`.
-    fn report_unsimulated(&mut self, state: &mut State, engine: &Engine, id: InstanceId, kind: Kind) {
-        if state.physics.is_none() || self.unsimulated.contains(&id) || !legacy_unsimulated_report() { return; }
-        // (the constraints a loopback client is sent are the server's to report: counted there once)
-        if engine.options.run_context == crate::RunContext::Client && engine.loopback.try_borrow().is_ok_and(|link| link.is_some()) { return; }
-        // (a WorldModel's parts have no bodies)
-        if joints::world_root(state, &engine.reflection, id) != Some(engine.world().workspace) { return; }
-        if self.keys.endpoints(state, engine, id).is_none()
-            || kind == Kind::Animation && state.dom.boolean(id, self.keys.kinematic) == Some(true) { return; }
-        self.unsimulated.insert(id);
-        let class = &engine.reflection.class(state.dom.at(id).class).name;
-        let article = if class.starts_with(['A', 'E', 'I', 'O', 'U']) { "an" } else { "a" };
-        let member = format!("Active ({article} {class}, which the physics does not simulate)");
-        engine.missing_unprompted_in(state, class, &member);
-    }
-
     /// Whether `id`, which a script's Destroy just took from `old_parent` (itself destroyed and taken out by the same call), moved
     /// where no pass over every constraint can find anything new: the call's root was taken out by a pass of its own and nothing
     /// was written since. Every instance of the subtree was out of the DataModel since then and stays out, so no constraint of it
@@ -383,11 +379,6 @@ impl Registry {
     }
 
     fn update(&mut self, state: &mut State, engine: &Engine, id: InstanceId, kind: Kind) {
-        if matches!(kind, Kind::Distance(_) | Kind::Animation) {
-            self.remove(state, id);
-            self.report_unsimulated(state, engine, id, kind);
-            return;
-        }
         let ends = if matches!(kind, Kind::Rotate | Kind::DrivenRotate) { self.keys.rotate_ends(state, engine, id) } else { self.keys.endpoints(state, engine, id) };
         let Some(ends) = ends else {
             self.remove(state, id);
@@ -542,11 +533,11 @@ impl Source for Articulations {
         let base = rows.len();
         let mut registry = self.0.borrow_mut();
         registry.bind(step);
-        let Registry { running, joints, emitted, .. } = &mut *registry;
+        let Registry { keys, running, joints, emitted, .. } = &mut *registry;
         emitted.clear();
         for &slot in running.iter() {
             let joint = &mut joints[slot];
-            joint.emit(step, rows, base);
+            joint.emit(step, keys, rows, base);
             if joint.warm.count > 0 { emitted.push(slot); }
         }
     }
@@ -567,7 +558,7 @@ pub(super) fn install(engine: &Rc<Engine>, keys: Rc<Keys>) {
     let mut classes: Vec<_> = CLASSES.iter().filter_map(|&(name, kind)| Some((reflection.class_id(name)?, kind))).collect();
     if let Some(base) = reflection.class_id("PlaneConstraint") {
         for class in &reflection.classes {
-            if class.id != base && class.is_a(base) { classes.push((class.id, Kind::Distance(DistanceKind::Plane))); }
+            if class.id != base && class.is_a(base) { classes.push((class.id, Kind::Plane)); }
         }
     }
     if let Some(class) = reflection.class_id("AnimationConstraint") { classes.push((class, Kind::Animation)); }
@@ -585,7 +576,7 @@ pub(super) fn install(engine: &Rc<Engine>, keys: Rc<Keys>) {
     let registry = Rc::new(RefCell::new(Registry { keys, kinds, classes, joints: Vec::new(), index: FxHashMap::default(),
         pending: Vec::new(), part_users: FxHashMap::default(), body_users: Vec::new(), awake: Vec::new(), binding: Vec::new(),
         changed_users: Vec::new(), running: Vec::new(), emitted: Vec::new(),
-        unsimulated: FxHashSet::default(), fresh: None }));
+        fresh: None }));
     registry.borrow_mut().update_all(&mut state, engine);
     drop(state);
     if let Some(active) = reflection.name_id("Active") {
@@ -596,9 +587,6 @@ pub(super) fn install(engine: &Rc<Engine>, keys: Rc<Keys>) {
             let registry = registry.clone();
             behaviors.add_getter(class, active, crate::services::getter(move |_, engine, id| {
                 let mut state = engine.state.borrow_mut();
-                if matches!(kind, Kind::Distance(_)) {
-                    return Ok(mlua::Value::Boolean(state.dom.boolean(id, active).unwrap_or_default()));
-                }
                 let mut registry = registry.borrow_mut();
                 let active = registry.index.get(&id).copied().is_some_and(|i| registry.joints[i].check_active(&mut state, engine));
                 Ok(mlua::Value::Boolean(active))
@@ -639,9 +627,7 @@ pub(super) fn install(engine: &Rc<Engine>, keys: Rc<Keys>) {
         registry.note_pass(state, id, new_parent);
     }));
     hooks.instance_freed.push(Box::new(move |state, id| {
-        let mut registry = registry.borrow_mut();
-        registry.remove(state, id);
-        registry.unsimulated.remove(&id);
+        registry.borrow_mut().remove(state, id);
     }));
 }
 
@@ -656,13 +642,6 @@ thread_local! {
 fn destroy_reuses_pass() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_DESTROY_CONSTRAINT_PASS, &ON, |value| value != Some("0"))
-}
-
-/// Whether a run lists the constraints it leaves unsimulated as unemulated (`Registry::report_unsimulated`;
-/// `R_ENGINE_LEGACY_UNSIMULATED_REPORT`, on unless `0`).
-fn legacy_unsimulated_report() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_LEGACY_UNSIMULATED_REPORT, &ON, |value| value != Some("0"))
 }
 
 /// Whether a Rotate holds its parts as a free hinge (`Kind::Rotate`; `R_ENGINE_ROTATE_HINGE`, on unless `0`). Off, a Rotate holds

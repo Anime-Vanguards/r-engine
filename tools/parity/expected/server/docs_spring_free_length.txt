@@ -1,0 +1,6 @@
+# source: docs https://create.roblox.com/docs/physics/constraints/spring
+# source: docs https://create.roblox.com/docs/reference/engine/classes/SpringConstraint
+from 14 together
+rests at 9
+from 4 apart
+rests at 9

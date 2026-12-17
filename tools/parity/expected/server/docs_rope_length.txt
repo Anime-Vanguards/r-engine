@@ -1,0 +1,3 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/RopeConstraint
+nearer at -2
+apart 10 CurrentDistance reads it: true

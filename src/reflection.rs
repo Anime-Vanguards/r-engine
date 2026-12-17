@@ -703,6 +703,8 @@ const BEHAVIOR_METHODS: &[(&str, &[&str])] = &[
         "AddAnimatedImageClipAsync", "GetAnimatedImageClipFramesAsync", "GetAnimatedImageClipsAsync",
         "GetAnimatedImageClipsChangedSignal", "GetAnimatedImageFrameIndexAtTimeAsync",
     ]),
+    // (in Roblox's reference, newer than the dump)
+    ("Humanoid", &["GetCanCollideOnDeath"]),
 ];
 
 /// The properties a script reads (and writes) only through the engine's behaviours: (class, name, script type, engine type,

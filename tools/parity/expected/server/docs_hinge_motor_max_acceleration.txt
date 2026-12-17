@@ -1,0 +1,2 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/HingeConstraint
+spins up: true no faster than 4: true

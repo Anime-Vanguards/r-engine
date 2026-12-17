@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/SlidingBallConstraint
+PrismaticConstraint with force 400 falls
+PrismaticConstraint with force 1600 rises
+CylindricalConstraint with force 400 falls
+CylindricalConstraint with force 1600 rises

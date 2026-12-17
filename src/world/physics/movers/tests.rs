@@ -426,6 +426,19 @@ fn movers_rigid_alignment_caps_pose_correction_and_preserves_zero_speed() {
 }
 
 #[test]
+fn a_rigid_alignment_does_not_fall_asleep_before_its_goal() {
+    play(r#"
+        local p, a = body()
+        local c = Instance.new("AlignPosition")
+        c.Mode, c.Attachment0, c.RigidityEnabled = Enum.PositionAlignmentMode.OneAttachment, a, true
+        c.Position = p.Position + 60*X
+        c.Parent = p
+        for _ = 1, 120 do step:Wait() end
+        near(p.Position, c.Position, 0.01)
+    "#);
+}
+
+#[test]
 fn movers_rigid_position_uses_the_midpoint_and_the_body_inertia() {
     // Both Studio 0.747 rigid-position-size takes recorded four fine starts here.
     play_with_stepping(r#"

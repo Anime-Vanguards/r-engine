@@ -1,0 +1,4 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AngularVelocity
+World 0 4 0
+Attachment1 0 4 0
+MaxTorque 0 0 0 0

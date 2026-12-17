@@ -1,0 +1,6 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ControllerPartSensor
+defaults 6 5
+a truss from 3 studs up, searched to 1: nil
+searched to 11: true
+lowered to 1 again: nil
+after -4 0 0

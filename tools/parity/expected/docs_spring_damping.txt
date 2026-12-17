@@ -1,0 +1,3 @@
+# source: docs https://create.roblox.com/docs/physics/constraints/spring
+Damping 0 after ten seconds still swings
+Damping 30 after ten seconds rests

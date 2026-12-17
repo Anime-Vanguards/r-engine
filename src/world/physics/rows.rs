@@ -590,6 +590,8 @@ pub trait Source {
     /// A sensor can request another visit even when its first visit emitted no rows.
     fn continuous(&self) -> bool { false }
     fn emit(&mut self, step: &Step<'_>, rows: &mut Vec<Row>);
+    /// Names each body that its last rows moved toward a goal by position alone, and that isn't there yet.
+    fn carried(&mut self, _keep: &mut dyn FnMut(BodyId)) {}
     /// Solved impulses in emission order, for warm starting and force readings.
     fn solved(&mut self, _rows: &[Row]) {}
     /// After the frame's last step, with its final poses, before `end_frame`.
@@ -698,6 +700,14 @@ impl Sources {
         for source in &mut self.list {
             if source.active() { source.emit(&step, &mut self.rows); }
             self.ends.push(self.rows.len());
+        }
+    }
+
+    /// Keeps the bodies a source still carries to a goal awake: such a body has no velocity for the sleep test to see.
+    pub fn keep_carried_awake(&mut self, bodies: &mut Bodies) {
+        for source in &mut self.list {
+            if !source.active() { continue; }
+            source.carried(&mut |id| if bodies.live(id) { bodies.meta[id].quiet = 0.0; });
         }
     }
 

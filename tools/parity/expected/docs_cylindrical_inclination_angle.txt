@@ -1,0 +1,10 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/CylindricalConstraint
+# source: docs https://create.roblox.com/docs/physics/constraints/cylindrical
+0 unit: true leans 0 Z 0
+slides along X at 3
+30 unit: true leans 30 Z 0
+slides along X at 3
+90 unit: true leans 90 Z 0
+slides along X at 3
+-60 unit: true leans -60 Z 0
+slides along X at 3

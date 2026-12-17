@@ -1,0 +1,4 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/SpringConstraint
+LimitsEnabled true moving at 10 14
+LimitsEnabled true moving at -10 6
+LimitsEnabled false moving at 10 goes past

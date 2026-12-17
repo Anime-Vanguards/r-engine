@@ -1,12 +1,15 @@
+mod animation;
 mod articulated;
 mod ball_socket;
 mod cylindrical;
+mod distance;
 mod drive;
 mod geometry;
 mod hinge;
 mod inputs;
 mod pivot_pairs;
 mod prismatic;
+mod torsion;
 mod universal;
 #[cfg(test)]
 mod distance_tests;
@@ -15,8 +18,8 @@ mod tests;
 
 use std::rc::Rc;
 use mlua::Value as LuaValue;
-use crate::{Engine, services::{getter, method}, world};
-use articulated::{CLASSES, DistanceKind, Kind, pose};
+use crate::{Engine, lua::convert, services::{getter, method}, value::Value, world};
+use articulated::{CLASSES, Kind, pose};
 use drive::{Coordinate, Drive, Limits};
 use geometry::{Pair, Rows, Warm, angle, cross_axis, position};
 use inputs::{Inputs, Keys};
@@ -27,6 +30,23 @@ pub(super) fn install(engine: &Rc<Engine>) {
     articulated::install(engine, keys.clone());
     let r = &engine.reflection;
     let mut behaviors = engine.behaviors.borrow_mut();
+    // "The unit vector direction of the rotation axis in world coordinates", InclinationAngle degrees from Attachment0's X axis in
+    // its XY plane (Roblox's reference).
+    if let (Some(class), Some(name)) = (r.class_id("CylindricalConstraint"), r.name_id("WorldRotationAxis")) {
+        let keys = keys.clone();
+        behaviors.add_getter(class, name, getter(move |lua, engine, id| {
+            let state = engine.state.borrow();
+            let Some([base, _]) = keys.attachments(&state, id) else {
+                let stored = state.dom.raw_get(id, name).cloned().unwrap_or(Value::Nil);
+                drop(state);
+                return Ok(convert::to_lua(lua, engine, &stored)?);
+            };
+            let tilt = Inputs { keys: &keys, state: &state, id }.number(keys.inclination);
+            let axis = (pose(world::world_cframe(&state, engine, base)).rot * cylindrical::inclination(tilt)).x_axis.normalize_or_zero();
+            drop(state);
+            Ok(convert::to_lua(lua, engine, &Value::Vector3(rbx_dom_weak::types::Vector3::new(axis.x, axis.y, axis.z)))?)
+        }));
+    }
     for &(name, kind) in CLASSES {
         let Some(class) = r.class_id(name) else { continue };
         let coordinates: &[&str] = match kind {
@@ -34,10 +54,10 @@ pub(super) fn install(engine: &Rc<Engine>) {
             Kind::Slider => &["CurrentPosition"],
             Kind::Cylinder => &["CurrentAngle", "CurrentPosition"],
             Kind::Socket | Kind::Universal => &[],
-            Kind::Distance(DistanceKind::Rod | DistanceKind::Rope) => &["CurrentDistance"],
-            Kind::Distance(DistanceKind::Spring) => &["CurrentLength"],
-            Kind::Distance(DistanceKind::Torsion) => &["CurrentAngle"],
-            Kind::Distance(DistanceKind::Plane) => &[],
+            Kind::Rod | Kind::Rope => &["CurrentDistance"],
+            Kind::Spring => &["CurrentLength"],
+            Kind::Torsion => &["CurrentAngle"],
+            Kind::Plane => &[],
             Kind::Animation => &[],
             Kind::Rotate => &[],
             Kind::DrivenRotate => &[],
@@ -48,7 +68,6 @@ pub(super) fn install(engine: &Rc<Engine>) {
             let linear = coordinate == "CurrentPosition";
             behaviors.add_getter(class, name, getter(move |_, engine, id| {
                 let state = engine.state.borrow();
-                if let Kind::Distance(_) = kind { return Ok(LuaValue::Number(state.dom.number(id, name).unwrap_or_default())); }
                 // Studio 0.747 joint-coordinate-reads: unparenting preserves both
                 // Attachment properties, but resets all four readbacks to zero.
                 if crate::world::joints::world_root(&state, &engine.reflection, id).is_none() {
@@ -56,7 +75,9 @@ pub(super) fn install(engine: &Rc<Engine>) {
                 }
                 let Some(ends) = keys.attachments(&state, id) else { return Ok(LuaValue::Number(0.0)) };
                 let frames = ends.map(|a| pose(world::world_cframe(&state, engine, a)));
-                let value = if linear { position(frames) } else {
+                let value = if linear { position(frames) } else if matches!(kind, Kind::Rod | Kind::Rope | Kind::Spring) {
+                    frames[0].pos.distance(frames[1].pos)
+                } else if kind == Kind::Torsion { torsion::parting(frames).to_degrees() } else {
                     let mut reference = frames[0].rot;
                     if kind == Kind::Cylinder {
                         let input = Inputs { keys: &keys, state: &state, id };
@@ -69,7 +90,7 @@ pub(super) fn install(engine: &Rc<Engine>) {
         }
         // Studio 0.747, joint-membership and driven-joints: both body IDs return
         // this error for both calls, including a running, torque-limited motor.
-        if matches!(kind, Kind::Distance(_)) { continue; }
+        if matches!(kind, Kind::Rod | Kind::Rope | Kind::Spring | Kind::Torsion | Kind::Plane) { continue; }
         for text in ["GetDebugAppliedForce", "GetDebugAppliedTorque"] {
             if let Some(name) = r.name_id(text) {
                 behaviors.add_method(class, name, method(|lua, engine, _, args| {

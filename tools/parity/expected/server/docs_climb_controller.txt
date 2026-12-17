@@ -1,0 +1,4 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ClimbController
+climbs at 8 AccelerationTime 10: 8
+MoveMaxForce 0 falls: true without a ClimbSensor falls: true
+stationary: true

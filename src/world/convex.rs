@@ -370,6 +370,16 @@ impl Polytope {
         })
     }
 
+    /// The same shape moved by `by` and grown by `gradient` times `own`, its shape before a margin, about its centre
+    pub fn grown(&self, own: &Polytope, gradient: f64, by: DVec3) -> Polytope {
+        let mut grown = self.moved(by);
+        for (vertex, own_vertex) in grown.vertices[..self.vertex_count as usize].iter_mut().zip(own.vertices()) {
+            *vertex += (*own_vertex - own.center) * gradient;
+        }
+        grown.half += own.half * gradient;
+        grown
+    }
+
     /// The same shape moved by `by`
     pub fn moved(&self, by: DVec3) -> Polytope {
         let mut moved = *self;
@@ -450,6 +460,41 @@ pub fn sweep(a: &Polytope, direction: Vec3, b: &Polytope) -> Option<(f64, DVec3)
             normal = if speed > 0.0 { -*axis } else { *axis } + DVec3::ZERO;
         }
         exit = exit.min(far);
+        if enter > exit {
+            return None;
+        }
+    }
+    (enter > 0.0 && enter < 1.0).then_some((enter, normal))
+}
+
+/// [`sweep`] for a shape that grows by `gradient` times `own` (its shape before a margin, which keeps its width) on the way
+/// (RaycastParams.SizeGradient): along each separating axis both of its ends still move at a steady speed, so the shapes overlap
+/// from the last time an end reaches the other's to the first time one leaves it.
+pub fn sweep_growing(a: &Polytope, own: &Polytope, gradient: f64, direction: Vec3, b: &Polytope) -> Option<(f64, DVec3)> {
+    let direction = direction.as_dvec3();
+    let mut axes = [DVec3::ZERO; 48];
+    let count = axes_of(a, b, &mut axes);
+    let (mut enter, mut exit) = (f64::NEG_INFINITY, f64::INFINITY);
+    let mut normal = DVec3::ZERO;
+    for axis in &axes[..count] {
+        let ((a0, a1), (own0, own1), (b0, b1)) = (a.interval(*axis), own.interval(*axis), b.interval(*axis));
+        let (speed, center) = (direction.dot(*axis), own.center.dot(*axis));
+        // (how far each of the shape's ends is past the one of `b` it must reach, how fast that grows, and the normal there)
+        for (past, rate, facing) in [(a1 - b0, speed + gradient * (own1 - center), -*axis), (b1 - a0, -speed - gradient * (own0 - center), *axis)] {
+            if rate.abs() < 1e-12 {
+                if past < 0.0 {
+                    return None;
+                }
+                continue;
+            }
+            let at = -past / rate;
+            if rate < 0.0 {
+                exit = exit.min(at);
+            } else if at > enter + 1e-9 * at.abs().max(1.0) || !enter.is_finite() {
+                enter = at;
+                normal = facing + DVec3::ZERO;
+            }
+        }
         if enter > exit {
             return None;
         }

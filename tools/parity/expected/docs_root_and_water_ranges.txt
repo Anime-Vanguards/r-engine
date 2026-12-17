@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Terrain
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Workspace
+WaterWaveSize keeps 0.25 true stays in range: true
+WaterWaveSpeed keeps 30 true stays in range: true
+AirTurbulenceIntensity keeps 0.5 true stays in range: true

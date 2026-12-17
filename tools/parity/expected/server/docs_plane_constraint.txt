@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/PlaneConstraint
+off the plane by 0
+moves at 4 3 turns: true
+off the plane by 0
+moves at 4 3 turns: true

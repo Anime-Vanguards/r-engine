@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/enums/SensorMode
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ControllerPartSensor
+none below: nil
+ClassicFloor: true top: true
+Floor, upside down: true

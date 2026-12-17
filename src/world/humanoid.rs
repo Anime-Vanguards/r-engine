@@ -1505,6 +1505,15 @@ pub(super) fn install(engine: &Rc<Engine>) {
         let on = engine.state.borrow().humanoids.kept.get(&id).is_none_or(|kept| kept.enabled(of));
         Ok(values([LuaValue::Boolean(on)]))
     }));
+    // Roblox's reference: an Avatar Settings rule can decide an R15 character's death collision; "every other part always returns
+    // fallback", as a body part does while "the rules leave the normal Dead state in control", and r-engine has no such rules.
+    // "Errors if part is nil."
+    add("GetCanCollideOnDeath", method(move |_, engine, _, args| {
+        if args.get(1).is_nil() {
+            return raise("Argument 1 missing or nil");
+        }
+        Ok(values([LuaValue::Boolean(switch_argument(engine, args, 2)?)]))
+    }));
     let n = names.clone();
     add("MoveTo", method(move |lua, engine, id, args| {
         if engine.options.edit_mode() {

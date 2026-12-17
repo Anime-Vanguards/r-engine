@@ -31,7 +31,7 @@ impl Universal {
         let miss = separation - std::f32::consts::FRAC_PI_2;
         pair.lock_universal_angle(axis, miss, rows);
         if let Some((angle, bounce)) = self.cone {
-            pair.cone(angle, bounce, rows);
+            pair.cone([a, b], angle, bounce, rows);
         }
     }
 }

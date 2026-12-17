@@ -1,0 +1,4 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BasePart
+CanCollide true CanTouch true rests on it Touched: true
+CanCollide false CanTouch true falls through Touched: true
+CanCollide false CanTouch false falls through Touched: false

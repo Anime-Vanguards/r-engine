@@ -1,0 +1,4 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BallSocketConstraint
+TwistLimitsEnabled true twisting at 1 reaches 35: true passes 40: false
+TwistLimitsEnabled true twisting at -1 reaches 35: true passes 40: false
+TwistLimitsEnabled false twisting at 1 reaches 35: true passes 40: true

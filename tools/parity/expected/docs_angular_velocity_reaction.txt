@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AngularVelocity
+ReactionTorqueEnabled true relative 6
+the other block -3
+ReactionTorqueEnabled false relative 6
+the other block 0

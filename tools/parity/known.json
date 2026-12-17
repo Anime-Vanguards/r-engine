@@ -1841,62 +1841,10 @@
 			"why": "expected file is Studio 0.747; awaiting 0.751 recording (parked: needs a view)"
 		}
 	],
-	"docs_assembly_constraint_ranges": [
-		{
-			"line": "BallSocketConstraint Restitution in range after 5: true after -5: true",
-			"why": "the reference gives these constraint properties a range (Restitution 0 to 1, Coils 0 to 8, Responsiveness 5 to 200, WinchSpeed at least 0) and r-engine stores a value outside it as given instead of keeping it in range"
-		},
-		{
-			"line": "HingeConstraint Restitution in range after 5: true after -5: true",
-			"why": "the reference gives these constraint properties a range (Restitution 0 to 1, Coils 0 to 8, Responsiveness 5 to 200, WinchSpeed at least 0) and r-engine stores a value outside it as given instead of keeping it in range"
-		},
-		{
-			"line": "RopeConstraint Restitution in range after 5: true after -5: true",
-			"why": "the reference gives these constraint properties a range (Restitution 0 to 1, Coils 0 to 8, Responsiveness 5 to 200, WinchSpeed at least 0) and r-engine stores a value outside it as given instead of keeping it in range"
-		},
-		{
-			"line": "CylindricalConstraint AngularRestitution in range after 5: true after -5: true",
-			"why": "the reference gives these constraint properties a range (Restitution 0 to 1, Coils 0 to 8, Responsiveness 5 to 200, WinchSpeed at least 0) and r-engine stores a value outside it as given instead of keeping it in range"
-		},
-		{
-			"line": "TorsionSpringConstraint Restitution default: 0 in range after 5: true after -5: true",
-			"why": "the reference gives these constraint properties a range (Restitution 0 to 1, Coils 0 to 8, Responsiveness 5 to 200, WinchSpeed at least 0) and r-engine stores a value outside it as given instead of keeping it in range"
-		},
-		{
-			"line": "UniversalConstraint Restitution default: 0 in range after 5: true after -5: true",
-			"why": "the reference gives these constraint properties a range (Restitution 0 to 1, Coils 0 to 8, Responsiveness 5 to 200, WinchSpeed at least 0) and r-engine stores a value outside it as given instead of keeping it in range"
-		},
-		{
-			"line": "SpringConstraint Coils in range after 20: true after -3: true",
-			"why": "the reference gives these constraint properties a range (Restitution 0 to 1, Coils 0 to 8, Responsiveness 5 to 200, WinchSpeed at least 0) and r-engine stores a value outside it as given instead of keeping it in range"
-		},
-		{
-			"line": "AlignPosition Responsiveness in range after 1000: true after 1: true",
-			"why": "the reference gives these constraint properties a range (Restitution 0 to 1, Coils 0 to 8, Responsiveness 5 to 200, WinchSpeed at least 0) and r-engine stores a value outside it as given instead of keeping it in range"
-		},
-		{
-			"line": "AlignOrientation Responsiveness in range after 1000: true after 1: true",
-			"why": "the reference gives these constraint properties a range (Restitution 0 to 1, Coils 0 to 8, Responsiveness 5 to 200, WinchSpeed at least 0) and r-engine stores a value outside it as given instead of keeping it in range"
-		},
-		{
-			"line": "RopeConstraint WinchSpeed after -5: 0",
-			"why": "the reference gives these constraint properties a range (Restitution 0 to 1, Coils 0 to 8, Responsiveness 5 to 200, WinchSpeed at least 0) and r-engine stores a value outside it as given instead of keeping it in range"
-		}
-	],
 	"docs_assembly_mass": [
 		{
 			"line": "Massless part keeps its Mass: 16",
 			"why": "the reference defines BasePart.Mass as volume times density and Massless as only leaving the part out of its assembly's mass; r-engine reports a Massless part's own Mass as 0"
-		}
-	],
-	"docs_assembly_root_rules": [
-		{
-			"line": "RootPriority after 500 in range: true",
-			"why": "the reference says RootPriority is an integer between -127 and 127; r-engine keeps a value set outside that range"
-		},
-		{
-			"line": "RootPriority after -500 in range: true",
-			"why": "the reference says RootPriority is an integer between -127 and 127; r-engine keeps a value set outside that range"
 		}
 	],
 	"docs_collision_can_touch": [
@@ -1917,25 +1865,7 @@
 			"why": "the reference says touch events cannot be set up on a CanTouch false part (connecting throws), connecting Touched creates a TouchTransmitter named TouchInterest, and setting CanTouch false disconnects the events; r-engine connects without an error, makes no TouchInterest and keeps the connection"
 		}
 	],
-	"docs_query_cast_limits": [
-		{
-			"line": "blockcast size 500 margin 20 error",
-			"why": "the reference checks Blockcast's and Spherecast's size limits against the shape after RaycastParams.Margin grows it; r-engine checks the size without the margin"
-		},
-		{
-			"line": "spherecast radius 250 margin 20 error",
-			"why": "the reference checks Blockcast's and Spherecast's size limits against the shape after RaycastParams.Margin grows it; r-engine checks the size without the margin"
-		}
-	],
 	"docs_query_overlap": [
-		{
-			"line": "radius in ball corner true",
-			"why": "the reference says GetPartBoundsInBox and GetPartBoundsInRadius test parts' bounding boxes, and OverlapParams.Tolerance is clamped to 0 to 0.05; r-engine tests a ball's own shape and raises on a Tolerance of 1"
-		},
-		{
-			"line": "box in ball corner true",
-			"why": "the reference says GetPartBoundsInBox and GetPartBoundsInRadius test parts' bounding boxes, and OverlapParams.Tolerance is clamped to 0 to 0.05; r-engine tests a ball's own shape and raises on a Tolerance of 1"
-		},
 		{
 			"line": "box 1 stud from D, Tolerance 1 []",
 			"why": "the reference says GetPartBoundsInBox and GetPartBoundsInRadius test parts' bounding boxes, and OverlapParams.Tolerance is clamped to 0 to 0.05; r-engine tests a ball's own shape and raises on a Tolerance of 1"
@@ -2625,6 +2555,12 @@
 		{
 			"line": "listener by a part 1",
 			"why": "docs: with PositionType Instance the PositionInstance places it; a 0.747 client changed nothing for PositionType Instance (audio_attenuation.luau), so r-engine keeps its parent's place. Wanted: a Studio recording"
+		}
+	],
+	"docs_torsion_spring_defaults": [
+		{
+			"line": "MaxTorque 1000",
+			"why": "the reference gives TorsionSpringConstraint.MaxTorque a default of 1000, and r-engine gives the infinite default its API data records; open until a Studio probe reads a new constraint's"
 		}
 	]
 }

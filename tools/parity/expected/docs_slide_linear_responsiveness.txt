@@ -1,0 +1,3 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/SlidingBallConstraint
+PrismaticConstraint 100 is nearer than 5: true
+CylindricalConstraint 100 is nearer than 5: true

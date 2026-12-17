@@ -3196,6 +3196,8 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
     // Number ranges, measured in Studio 0.747: a write outside is stored as the nearest bound, and changes nothing when
     // that is the value already (ParticleEmitter2D.TimeScale 0.5, 5, 9, 1 from 1: Changed twice). InputBinding.Deadzone
     // holds each end within 0 and 1 (2..3 reads 1 1).
+    // The constraints', the Align pair's, RootPriority's, the Terrain's and AirTurbulenceIntensity's come from Roblox's reference, each
+    // property's own page ("Constrained between 0 and 1", "Setting a negative speed will revert to 0").
     const RANGES: &[(&str, &str, f64, f64)] = &[
         ("ParticleEmitter", "TimeScale", 0.0, 1.0),
         ("ParticleEmitter2D", "TimeScale", 0.0, 1.0),
@@ -3204,6 +3206,25 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
         ("ParticleEmitter2D", "FlipbookSizeX", 1.0, 64.0),
         ("ParticleEmitter2D", "FlipbookSizeY", 1.0, 64.0),
         ("UIBlur", "Transparency", 0.0, 1.0),
+        ("BallSocketConstraint", "Restitution", 0.0, 1.0),
+        ("HingeConstraint", "Restitution", 0.0, 1.0),
+        ("RopeConstraint", "Restitution", 0.0, 1.0),
+        ("SlidingBallConstraint", "Restitution", 0.0, 1.0),
+        ("TorsionSpringConstraint", "Restitution", 0.0, 1.0),
+        ("UniversalConstraint", "Restitution", 0.0, 1.0),
+        ("CylindricalConstraint", "AngularRestitution", 0.0, 1.0),
+        ("SpringConstraint", "Coils", 0.0, 8.0),
+        ("RopeConstraint", "WinchSpeed", 0.0, f64::INFINITY),
+        ("AlignPosition", "Responsiveness", 5.0, 200.0),
+        ("AlignOrientation", "Responsiveness", 5.0, 200.0),
+        ("BasePart", "RootPriority", -127.0, 127.0),
+        ("ControllerPartSensor", "LadderSearchHeight", 0.0, f64::INFINITY),
+        ("ControllerPartSensor", "LadderSearchOffset", 0.0, f64::INFINITY),
+        ("VehicleSeat", "SteerFloat", -1.0, 1.0),
+        ("VehicleSeat", "ThrottleFloat", -1.0, 1.0),
+        ("Terrain", "WaterWaveSize", 0.0, 1.0),
+        ("Terrain", "WaterWaveSpeed", 0.0, 100.0),
+        ("Workspace", "AirTurbulenceIntensity", 0.0, 1.0),
     ];
     for &(class_name, member, low, high) in RANGES {
         let (Some(owner), Some(name)) = (class(&reflection, class_name), n(member)) else { continue };

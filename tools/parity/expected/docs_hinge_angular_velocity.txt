@@ -1,0 +1,4 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/HingeConstraint
+4 spins at 4
+-4 spins at 4
+opposite ways: true

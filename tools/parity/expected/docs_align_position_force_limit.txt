@@ -1,0 +1,4 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AlignPosition
+Magnitude 16: true at most 2: true
+World X: true at most 2: true Y 0 Z 0
+Attachment0 X 0 Y: true at most 2: true Z 0

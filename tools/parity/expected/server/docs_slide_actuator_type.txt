@@ -1,0 +1,7 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/SlidingBallConstraint
+PrismaticConstraint None keeps sliding at 6
+PrismaticConstraint Motor slides at 4
+PrismaticConstraint Servo holds 5
+CylindricalConstraint None keeps sliding at 6
+CylindricalConstraint Motor slides at 4
+CylindricalConstraint Servo holds 5

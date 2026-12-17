@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/GroundController
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ControllerManager
+above it, falls: true
+from below 5 from above 5
+without a GroundSensor, falls: true

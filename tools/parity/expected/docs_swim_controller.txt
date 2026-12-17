@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/SwimController
+swims up and on 6 -8
+a tenth of BaseTurnSpeed 5: pitch 0.5 roll 0.5
+pitches to FacingDirection: true PitchMaxTorque 0: false
+rolls upright: true RollMaxTorque 0: false

@@ -1,0 +1,2 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/HingeConstraint
+turns at 0.5 still short of it: true

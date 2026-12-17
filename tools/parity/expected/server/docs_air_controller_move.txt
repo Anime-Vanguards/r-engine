@@ -1,0 +1,8 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ControllerBase
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ControllerManager
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AirController
+speed 10
+half of it 0 5
+MoveMaxForce 80 on a mass of 8 10
+MaintainLinearMomentum true moves on: true stopped: false
+MaintainLinearMomentum false moves on: false stopped: true

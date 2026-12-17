@@ -5,7 +5,7 @@ mod broad;
 pub mod collide;
 mod constraints;
 mod contact;
-mod controllers;
+pub(super) mod controllers;
 mod endpoint;
 pub(crate) mod events;
 pub(super) mod humanoid;
@@ -203,6 +203,7 @@ pub(crate) struct Physics {
     legacy_welded_mass: bool,
     /// Whether the place asks for a solver r-engine doesn't have ([`warn_place_solver`])
     other_solver: bool,
+    controllers: Option<controllers::Shared>,
     timings: Option<Vec<StepTiming>>,
 }
 
@@ -233,7 +234,7 @@ pub(crate) fn warn_linked_place_solver(server: &Engine) {
 
 pub(crate) const PLACE_SOLVER_WARNING: &str = "Workspace.NextGenerationPhysicsSolver is Enabled in this place. r-engine does not have that solver, so the place runs on the standard one and can move differently than in Roblox.";
 
-pub(super) fn install(engine: &Rc<Engine>) {
+pub(super) fn install(engine: &Rc<Engine>, sensor: Option<Rc<super::part_sensor::Names>>) {
     let r = &engine.reflection;
     let (Some(shape), Some(world_root), Some(part), Some(terrain)) = (query::ShapeNames::resolve(r), r.class_id("WorldRoot"), r.class_id("BasePart"), r.class_id("Terrain")) else { return };
     let (Some(anchored), Some(collidable), Some(group), Some(gravity)) = (r.name_id("Anchored"), r.name_id("CanCollide"), r.name_id("CollisionGroupId"), r.name_id("Gravity")) else { return };
@@ -259,7 +260,7 @@ pub(super) fn install(engine: &Rc<Engine>) {
         sources: rows::Sources::default(), foci: Vec::new(), spheres: Vec::new(),
         fallen: fallen::FallenParts::new(r),
         mass_parts: Vec::new(), timings: crate::env_track::var_os(crate::env_track::Key::R_ENGINE_PHYSICS_TIMING).filter(|v| v == "1").map(|_| Vec::with_capacity(1024)),
-        legacy_welded_mass: crate::env_track::var_os(crate::env_track::Key::R_ENGINE_LEGACY_WELDED_MASS).is_none_or(|v| v != "0"), other_solver: false,
+        legacy_welded_mass: crate::env_track::var_os(crate::env_track::Key::R_ENGINE_LEGACY_WELDED_MASS).is_none_or(|v| v != "0"), other_solver: false, controllers: None,
     }));
 
     engine.state.borrow_mut().joints.physics_links = Some(Vec::new());
@@ -383,7 +384,7 @@ pub(super) fn install(engine: &Rc<Engine>) {
     drop(hooks);
     events::install(engine);
     movers::install(engine);
-    controllers::install(engine);
+    if let Some(sensor) = sensor { controllers::install(engine, sensor); }
     if let (Some(workspace), Some(count)) = (r.class_id("Workspace"), r.name_id("GetNumAwakeParts")) {
         engine.behaviors.borrow_mut().add_method(workspace, count, crate::services::method(|_, engine, _, _| {
             // Studio 0.747 sleep-writes: a write wakes a part at the simulation step, never inside the write itself.
@@ -1738,6 +1739,7 @@ impl Physics {
             b.meta[id].quiet = 0.0;
         }
         if emitted { self.sources.record_support(b); }
+        self.sources.keep_carried_awake(b);
         self.sleep_changed |= self.sleep.finish(b, &mut self.islands, dt, g);
         self.events.finish(state, b, &self.sleep);
         let height = self.fallen.height(state, workspace);
@@ -1982,6 +1984,7 @@ pub(crate) fn step(engine: &Engine, delta: f64) -> bool {
     let start = engine.state.borrow().physics.as_ref().filter(|scene| scene.timings.is_some()).map(|scene| (Instant::now(), scene.clock.next));
     super::ownership::restore_velocities(&mut engine.state.borrow_mut(), &engine.reflection);
     events::reports::watch_copies(engine);
+    controllers::before_step(engine);
     let (skipped, mut signals_pending) = simulate(engine, delta);
     humanoid::publish(engine);
     super::ownership::finish_step(engine);

@@ -83,7 +83,7 @@ impl Source for Movers {
 
     fn emit(&mut self, step: &Step<'_>, rows: &mut Vec<Row>) {
         let mut registry = self.borrow_mut();
-        let Registry { entries, activity, check_reached, feedback_rows, reached, .. } = &mut *registry;
+        let Registry { entries, activity, check_reached, feedback_rows, reached, carried, .. } = &mut *registry;
         let source_start = rows.len();
         for &index in &activity.awake {
             let entry = &mut entries[index];
@@ -99,6 +99,12 @@ impl Source for Movers {
                 reached.push(entry.id);
             }
             let emitted = &mut rows[first..];
+            // "If true, the physics solver reacts as quickly as possible to complete the alignment." (Roblox's reference,
+            // RigidityEnabled): a part must not fall asleep on the way there.
+            if matches!(&entry.drive, Drive::Alignment(align) if align.rigid)
+                && emitted.iter().any(|row| row.position_target.is_some_and(|speed| speed.abs() > super::sleep::LINEAR)) {
+                carried.extend(entry.membership.bodies.into_iter().flatten());
+            }
             let feedback = if let Some(startup) = &mut entry.startup {
                 startup.apply(step, pair, cadence.dt, emitted, matches!(entry.drive, Drive::Velocity(_)))
             } else if let Drive::Alignment(align) = &mut entry.drive && !align.rigid
@@ -109,6 +115,10 @@ impl Source for Movers {
             if feedback { feedback_rows.push((index, first - source_start, emitted.len())); }
             for row in &mut rows[first..] { row.mechanism = Some(entry.id); }
         }
+    }
+
+    fn carried(&mut self, keep: &mut dyn FnMut(rows::BodyId)) {
+        for id in self.borrow_mut().carried.drain(..) { keep(id); }
     }
 
     fn solved(&mut self, rows: &[Row]) {

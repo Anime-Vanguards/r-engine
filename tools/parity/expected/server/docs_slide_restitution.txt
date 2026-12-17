@@ -1,0 +1,7 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/SlidingBallConstraint
+PrismaticConstraint Restitution 0 leaves the limit at 0
+PrismaticConstraint Restitution 1 leaves the limit at -10
+PrismaticConstraint after 5 in range: true after -5 in range: true
+CylindricalConstraint Restitution 0 leaves the limit at 0
+CylindricalConstraint Restitution 1 leaves the limit at -10
+CylindricalConstraint after 5 in range: true after -5 in range: true

@@ -38,6 +38,7 @@ pub(crate) mod model_bounds;
 pub mod mouse;
 pub(crate) mod navigation;
 pub(crate) mod ownership;
+pub(crate) mod part_sensor;
 mod parts;
 pub mod physics;
 pub mod query;
@@ -833,9 +834,11 @@ pub fn install(engine: &Rc<Engine>) {
     keep_homes(engine);
     joints::install(engine);
     gravity::install(engine);
+    let sensor = part_sensor::install(engine);
+    physics::controllers::install_directions(engine);
     if engine.options.physics && !engine.options.edit_mode() {
         let before = engine.hooks.borrow().named_property_hook_count();
-        physics::install(engine);
+        physics::install(engine, sensor);
         engine.hooks.borrow_mut().mark_physics_present_hooks_from(before);
     } else if !engine.options.physics {
         physics::install_count_without_physics(engine);

@@ -1,0 +1,4 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/RodConstraint
+LimitsEnabled true at attachment 0 reaches 25: true passes 30: false
+LimitsEnabled true at attachment 1 reaches 25: true passes 30: false
+LimitsEnabled false at attachment 0 reaches 25: true passes 30: true

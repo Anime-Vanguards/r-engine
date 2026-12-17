@@ -1,0 +1,4 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AlignOrientation
+TwoAttachment off by 0
+OneAttachment, CFrame off by 0
+OneAttachment, axes off by 0

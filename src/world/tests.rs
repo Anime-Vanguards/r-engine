@@ -15067,3 +15067,43 @@ fn only_mass_contributors_can_supply_a_partial_mesh_record() {
     }
 }
 
+/// RaycastParams.Margin, SizeGradient and BruteForceAllSlow, and the bounding boxes GetPartBoundsIn* meet, by Roblox's reference
+/// (https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams); a legacy ray after such a query sees none of it
+#[test]
+fn a_query_follows_its_params_margin_gradient_and_brute_force() {
+    check(r#"
+        local function Block(Position, Size)
+            local P = Instance.new("Part")
+            P.Size, P.Position, P.Anchored, P.Parent = Size, Position, true, workspace
+            return P
+        end
+        local function Near(Actual, Wanted)
+            assert(math.abs(Actual - Wanted) < 0.002, tostring(Actual) .. " versus " .. tostring(Wanted))
+        end
+        local Wall = Block(Vector3.new(0, 50, 0), Vector3.new(2, 2, 2))
+        local From, Along, Params = Vector3.new(-11, 50, 0), Vector3.new(20, 0, 0), RaycastParams.new()
+        Params.Margin = 1
+        Near(workspace:Raycast(From, Along, Params).Distance, 9)
+        Near(workspace:Blockcast(CFrame.new(From), Vector3.one, Along, Params).Distance, 8.5)
+        assert(workspace:FindPartOnRay(Ray.new(From + Vector3.new(0, 1.5, 0), Along)) == nil, "a legacy ray has no margin")
+        Params.Margin, Params.SizeGradient = 0, 1
+        -- a half size of h growing to 2h over 20 studs meets the face 10 studs on where t + h(1 + t / 20) = 10
+        Near(workspace:Blockcast(CFrame.new(From), Vector3.new(4, 4, 4), Along, Params).Distance, 8 / 1.1)
+        Near(workspace:Spherecast(From, 2, Along, Params).Distance, 8 / 1.1)
+        Near(workspace:Spherecast(From + Vector3.new(0, 2.5, 0), 1, Along, Params).Position.Y, 51)
+        assert(workspace:Spherecast(From + Vector3.new(0, 3.2, 0), 1, Vector3.new(11, 0, 0), Params) == nil, "a graze it has not grown to")
+        Params.SizeGradient = -1
+        assert(workspace:Spherecast(From + Vector3.new(0, 2, 0), 1.5, Along, Params) == nil, "it has shrunk by then")
+        Params.SizeGradient = 0
+        Wall.CanQuery, Wall.CanCollide = false, false
+        assert(workspace:Raycast(From, Along, Params) == nil)
+        Params.BruteForceAllSlow = true
+        assert(workspace:Raycast(From, Along, Params).Instance == Wall)
+        assert(workspace:FindPartOnRay(Ray.new(From, Along)) == nil, "a legacy ray is not brute force")
+        local Ball = Block(Vector3.new(0, 90, 0), Vector3.new(4, 4, 4))
+        Ball.Shape = Enum.PartType.Ball
+        assert(#workspace:GetPartBoundsInRadius(Vector3.new(1.9, 91.9, 1.9), 0.2) == 1)
+        assert(#workspace:GetPartBoundsInBox(CFrame.new(1.9, 91.9, 1.9), Vector3.one * 0.2) == 1)
+        assert(#workspace:GetPartBoundsInRadius(Vector3.new(2.5, 90, 0), 0.2) == 0)
+    "#);
+}

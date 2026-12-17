@@ -1,6 +1,6 @@
 use crate::{Options, world::tests::check_with};
 
-fn check(source: &str) {
+pub(super) fn check(source: &str) {
     let setup = r#"
         workspace.Gravity = 0
         local post = game:GetService("RunService").PostSimulation

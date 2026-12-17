@@ -1,0 +1,4 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AlignPosition
+converges at 4
+rigid, faster than MaxVelocity: true
+at the goal 40

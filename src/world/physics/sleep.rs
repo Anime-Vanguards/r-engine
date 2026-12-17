@@ -4,7 +4,7 @@ use super::{body::{Bodies, BodyId}, events::Events, island::Islands};
 
 // Creator Hub, Physics / Sleep system. Angular thresholds measure rim speed in studs/s.
 // Studio 0.747 sleep-speeds, a two-stud block on a frictionless plane: 0.32 stops, 0.329 keeps moving.
-const LINEAR: f32 = 0.325;
+pub(super) const LINEAR: f32 = 0.325;
 const RIM: f32 = 0.42;
 // Both 0.747 sleep-speeds takes stop a radius-0.5 ball at 0.5 rad/s. A radius-one ball at 0.3 stays awake.
 const BALL_RIM: f32 = 0.25;

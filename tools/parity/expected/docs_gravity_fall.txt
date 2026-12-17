@@ -1,0 +1,4 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Workspace
+Gravity 196.2
+falls at true a heavy one too true
+Gravity 50 50

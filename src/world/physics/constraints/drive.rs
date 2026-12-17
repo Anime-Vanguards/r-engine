@@ -72,7 +72,33 @@ pub(super) struct Coordinate {
     pub angular: bool,
 }
 
+/// The speed a servo asks for `error` short of its goal, at most `maximum`: critically damped, as sharp as `response`.
+pub(super) fn servo_command(pair: &Pair, speed: f32, mut error: f32, maximum: f32, response: f32) -> f32 {
+    let mut command = speed;
+    // Studio 0.747, driven-joints: four 1/240-s controller updates
+    // predicted both R=45 servos within 0.00080% RMS acceleration.
+    // The physical step advances at the final command.
+    // Studio 0.749, s23 jc_hServo: this also reproduces all 14
+    // physical starts within 2.4e-7 rad/s, including the two
+    // unsaturated coarse commands of 1.929827 and 1.690088 rad/s.
+    let h = pair.dt / pair.ticks as f32;
+    for _ in 0..pair.ticks {
+        let acceleration = 0.25 * response * response * error - response * command;
+        error += h * command;
+        command += h * acceleration;
+    }
+    command.clamp(-maximum, maximum)
+}
+
 impl Coordinate {
+    /// The line between the two attachments: its length, and the row along it, positive apart.
+    pub fn between(pair: &Pair) -> Self {
+        let gap = pair.gap();
+        let value = gap.length();
+        let axis = if value > 1e-6 { gap / value } else { pair.frames[0].rot.x_axis };
+        Self { row: pair.point_row(axis), value, angular: false }
+    }
+
     pub fn slide(pair: &Pair) -> Self {
         Self { row: pair.rail_row(pair.frames[0].rot.x_axis), value: position(pair.frames), angular: false }
     }
@@ -102,25 +128,12 @@ impl Coordinate {
                 (speed + (velocity - speed).clamp(-delta, delta), effort)
             }
             Drive::Servo { goal, effort, speed: maximum, response } => {
-                let mut error = match limits {
+                let error = match limits {
                     Some(bounds) => goal.clamp(bounds.lower, bounds.upper) - bounds.value(self),
                     None if self.angular => wrapped(goal - self.value),
                     None => goal - self.value,
                 };
-                let mut command = speed;
-                // Studio 0.747, driven-joints: four 1/240-s controller updates
-                // predicted both R=45 servos within 0.00080% RMS acceleration.
-                // The physical step advances at the final command.
-                // Studio 0.749, s23 jc_hServo: this also reproduces all 14
-                // physical starts within 2.4e-7 rad/s, including the two
-                // unsaturated coarse commands of 1.929827 and 1.690088 rad/s.
-                let h = pair.dt / pair.ticks as f32;
-                for _ in 0..pair.ticks {
-                    let acceleration = 0.25 * response * response * error - response * command;
-                    error += h * command;
-                    command += h * acceleration;
-                }
-                (command.clamp(-maximum, maximum), effort)
+                (servo_command(pair, speed, error, maximum, response), effort)
             }
         };
         if effort > 0.0 {

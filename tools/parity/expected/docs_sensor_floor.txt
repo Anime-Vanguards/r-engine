@@ -1,0 +1,7 @@
+# source: docs https://create.roblox.com/docs/reference/engine/enums/SensorMode
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ControllerPartSensor
+SensorMode true
+SensedPart is the slab: true
+HitFrame on its top: true HitNormal up: true
+SensedMaterial Enum.Material.Slate
+SearchDistance 2: nil Enum.Material.Air

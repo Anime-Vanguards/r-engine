@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/WeldConstraint
+Enabled true B moves with A: true
+Active true
+Enabled false B moves with A: false
+Active false

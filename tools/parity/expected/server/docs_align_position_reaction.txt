@@ -1,0 +1,3 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AlignPosition
+ReactionForceEnabled true meet at 10 10
+ReactionForceEnabled false meet at 20 20

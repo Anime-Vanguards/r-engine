@@ -1,0 +1,4 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/UniversalConstraint
+# source: docs https://create.roblox.com/docs/physics/constraints/universal
+perpendicular within a degree: true
+apart 0

@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/LinearVelocity
+# source: docs https://create.roblox.com/docs/reference/engine/enums/ForceLimitMode
+Magnitude 16: true at most 2: true
+PerAxis X: true at most 2: true Y: true at most 4: true Z 0
+Planar X: true at most 1: true Y: true at most 3: true
