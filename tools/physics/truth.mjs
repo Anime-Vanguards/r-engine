@@ -194,18 +194,24 @@ export function fixture(s, captures, horizontalClock = true, build = studio, rec
 // parity probe's header names its recording) and carries the SHA-256 of that folder's SHA256SUMS in `recordingSha256`,
 // and is kept in the repository whatever the selection's target, so CI scores it and the parity page counts it. Its
 // `studio` is the play test's build, which need not be the pin the simulator-era takes share (`studio`).
-const recordingPattern = /^physics\/[A-Za-z0-9_.\/-]+\/\d{4}-\d{2}-\d{2}-\d{6}-[0-9a-f]{4,}$/;
+// Takes maintainers recorded with our own automation tool (CONTRIBUTING.md "Sources") are told apart: the fixture also has
+// `recordedWith: "studio-automation"`, and its `recording` starts with automation/. Neither goes without the other.
+export const AUTOMATION = "studio-automation";
+const recordingPattern = /^(?:automation\/)?physics\/[A-Za-z0-9_.\/-]+\/\d{4}-\d{2}-\d{2}-\d{6}-[0-9a-f]{4,}$/;
+const recorderNamed = (recording, recordedWith) => recording.startsWith("automation/") ? recordedWith === AUTOMATION : recordedWith === undefined;
 export function isRecorded(truth) {
-	return typeof truth?.recording === "string" && recordingPattern.test(truth.recording) && /^[0-9a-f]{64}$/.test(truth.recordingSha256 ?? "")
+	return typeof truth?.recording === "string" && recordingPattern.test(truth.recording) && recorderNamed(truth.recording, truth.recordedWith) && /^[0-9a-f]{64}$/.test(truth.recordingSha256 ?? "")
 		&& /^\d+\.\d+\.\d+\.\d+$/.test(truth.studio ?? "");
 }
 
-export function recordedFixture(s, captures, { recording, sha256, studio: build }) {
+export function recordedFixture(s, captures, { recording, sha256, studio: build, recordedWith }) {
 	if (!/^\d+\.\d+\.\d+\.\d+$/.test(build ?? "")) throw new Error(`${s.name}: name the play test's Studio build, e.g. 0.751.630.7511057`);
-	if (typeof recording !== "string" || !recordingPattern.test(recording) || !recording.startsWith(`physics/${s.name}/`))
-		throw new Error(`${s.name}: the recording must be physics/${s.name}/<YYYY-MM-DD-HHMMSS>-<id>, its folder under the Studio captures`);
+	if (typeof recording !== "string" || !recordingPattern.test(recording) || !recording.replace(/^automation\//, "").startsWith(`physics/${s.name}/`))
+		throw new Error(`${s.name}: the recording must be physics/${s.name}/<YYYY-MM-DD-HHMMSS>-<id>, its folder under the Studio captures (automation/physics/... for our own automation tool's)`);
+	if (!recorderNamed(recording, recordedWith))
+		throw new Error(`${s.name}: a recording under automation/ is our own automation tool's and needs recordedWith "${AUTOMATION}" (--recorded-with ${AUTOMATION}); any other recording takes none`);
 	if (!/^[0-9a-f]{64}$/.test(sha256 ?? "")) throw new Error(`${s.name}: give the SHA-256 (64 lowercase hex digits) of the recording's SHA256SUMS`);
-	// (the frame clock was a simulator's: an unmodified Studio runs its normal clock)
+	// (the frame clock was a simulator's: every recording runs Studio's normal clock)
 	if (captures.some(raw => raw.clock === "frame")) throw new Error(`${s.name}: a Studio play test has no forced frame clock; leave clock unset or normal`);
 	// (a PH frame is 1/60 s of simulated time, however many PostSimulation steps a play test's server took for it: about
 	// four of 1/240 s in Studio, one in r-engine; prelude.luau). Each take carries per side and PH frame the frame's
@@ -235,7 +241,7 @@ export function recordedFixture(s, captures, { recording, sha256, studio: build 
 			if (total < (f + 1) / 60 - 1 / 480) throw new Error(`${s.name}: take ${i + 1}'s ${side} PH${f + 1} ended at ${total} s of simulated time, before ${f + 1}/60 s`);
 		}
 	}
-	const truth = { ...fixture(s, captures, true, build, true), recording, recordingSha256: sha256 };
+	const truth = { ...fixture(s, captures, true, build, true), recording, ...(recordedWith ? { recordedWith } : {}), recordingSha256: sha256 };
 	if (!isRecorded(truth)) throw new Error(`${s.name}: the recorded fixture is incomplete`);
 	return truth;
 }

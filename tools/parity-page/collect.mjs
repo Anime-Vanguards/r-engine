@@ -38,13 +38,20 @@ const probesDir = (set) => set === 'loopback' ? `${PARITY}/probes/loopback` : `$
 const expectedDir = (set) => set === 'client' ? `${PARITY}/expected` : `${PARITY}/expected/${set}`;
 
 // Where an expected file's lines came from, by its header: 'studio' for a recording in an unmodified Studio play test
-// through documented APIs (its `# engine:` line names "a Studio play test's" client or server and the recording), 'docs'
+// through documented APIs (its `# engine:` line names "a Studio play test's" client or server and the recording), 'automation'
+// for a recording maintainers made with our own automation tool (CONTRIBUTING.md "Sources": a `# recorded-with:
+// studio-automation` line, and an `# engine:` line that names the tool and a recording under automation/), 'docs'
 // for lines written from Roblox's public documentation (a `# source: docs <url>` line), null for anything else. Null is
 // every capture taken before 2026-12-16 in a simulated headless client or server, or by hand with no recording kept: the
 // sources rules of 2026-12-15 no longer accept those as a source of what Roblox does, so they cannot make a case match.
 export function recording(rel) {
 	if (!existsSync(join(ROOT, rel))) return null;
 	const header = text(rel).split(/\r?\n/).filter((line) => line.startsWith('# '));
+	// (a file with the tool's marker is never an unmodified Studio's, whatever else it says)
+	if (header.some((line) => /^# recorded-with:/.test(line))) {
+		const marked = header.some((line) => /^# recorded-with: studio-automation\s*$/.test(line));
+		return marked && header.some((line) => /^# engine: Roblox Studio \d/.test(line) && line.includes('our own automation tool') && /\brecording automation\/\S+/.test(line)) ? 'automation' : null;
+	}
 	if (header.some((line) => /^# engine: Roblox Studio \d/.test(line) && line.includes("a Studio play test's") && /\brecording \S+/.test(line))) return 'studio';
 	if (header.some((line) => /^# source: docs https:\/\/create\.roblox\.com\/docs\//.test(line))) return 'docs';
 	return null;
@@ -67,7 +74,7 @@ export function unrecordedProbes(set) {
 export const UNMEASURED = 'unmeasured';
 
 // One group of Script API from a set's records. A probe matches only when every expected line printed alike and its expected
-// file is a Studio recording or written from the docs (recording()); any other probe, and each probe with no expected
+// file is an allowed recording or written from the docs (recording()); any other probe, and each probe with no expected
 // file yet (unrecordedProbes()), is a miss marked unmeasured, with no results page (its lines are not Roblox's by an
 // allowed source). `recordingOf` and `unrecorded` stand in for the files in tests.
 export function probeGroup(set, name, rows, { recordingOf = (probe) => recording(`${expectedDir(set)}/${probe}.txt`), unrecorded = unrecordedProbes(set) } = {}) {
@@ -97,12 +104,16 @@ export function probeGroup(set, name, rows, { recordingOf = (probe) => recording
 		results,
 		files: measured.map((row) => `${expected}/${row.name}.txt`),
 		sources: new Set(measured.map((row) => recordingOf(row.name))),
+		automation: measured.filter((row) => recordingOf(row.name) === 'automation').length,
 	};
 }
 
+// How the page describes our own automation tool's recordings, never as an unmodified Studio's
+const AUTOMATION_TOOL = 'our own automation tool, which injects code to start and drive Studio and measures only through documented scripting APIs, ordinary input and screen captures';
+
 // The Script API category from its groups, the Studio versions its recordings come from, and whether any expected file is
-// written from the docs
-export function scriptsCategory(groups, studio, docs) {
+// written from the docs, and how many probe runs rest on our own automation tool's recordings
+export function scriptsCategory(groups, studio, docs, automation = 0) {
 	const from = [studio.length ? `Roblox Studio ${studio.join(' and ')}` : null, docs ? 'Roblox\'s documentation' : null].filter(Boolean);
 	return {
 		id: 'scripts',
@@ -111,8 +122,9 @@ export function scriptsCategory(groups, studio, docs) {
 		roblox: from.length ? from.join(' and ') : 'nothing recorded yet',
 		how: [
 			'Each probe is a script that runs unchanged in Roblox and in r-engine and prints its results, one line each. A probe matches when r-engine prints every line Roblox does.',
-			'Roblox\'s lines come from one of two sources: a recording in an unmodified Roblox Studio play test, made through Studio\'s documented scripting APIs, or the exact values Roblox\'s documentation states, with its page named in the expected file.',
-			'A probe whose expected lines have neither source is marked unmeasured and counts as a miss until Studio records it. That covers the lines captured before 2026-12-16 in simulated clients and servers, and probes with nothing recorded yet.',
+			`Roblox's lines come from one of three sources: a recording in an unmodified Roblox Studio play test, made through Studio's documented scripting APIs; a recording maintainers made with ${AUTOMATION_TOOL}; or the exact values Roblox's documentation states. The expected file names which.`,
+			...(automation ? [`${automation} of the measured probe runs rest on recordings made with our own automation tool.`] : []),
+			'A probe whose expected lines have none of these sources is marked unmeasured and counts as a miss until Studio records it. That covers the lines captured before 2026-12-16 in simulated clients and servers, and probes with nothing recorded yet.',
 			'The documented members groups list every member of the datatypes, libraries and globals in Roblox\'s engine reference, and of the classes r-engine emulates (the instance, service and script classes, and the world classes: scene, content, avatar, sound, lighting, animation and player classes) that a game script can use, less those the Networking and Physics rows count (not deprecated, hidden or above a game script\'s security). Each probe names the members it tests; a member matches when a probe that names it matches. Otherwise it differs (only probes that differ name it), is unmeasured (only unmeasured probes name it) or is untested (no probe names it). A probe that only calls a member to do its job, such as print, does not test it.',
 		],
 		groups,
@@ -207,6 +219,7 @@ export function collect(records, { repo, commit, measured = new Date().toISOStri
 
 	const sets = [['client', 'Client'], ['server', 'Server'], ['loopback', 'Client and server']];
 	const groups = [], files = [], scripts = {}, rows = {}, sources = new Set();
+	let automation = 0;
 	for (const [set, name] of sets) {
 		const file = join(records, `probes-${set}.json`);
 		if (!existsSync(file)) throw new Error(`collect: no ${file}: run tests/parity.rs with R_ENGINE_PARITY_RECORDS set`);
@@ -215,10 +228,11 @@ export function collect(records, { repo, commit, measured = new Date().toISOStri
 		groups.push(made.group);
 		files.push(...made.files);
 		for (const source of made.sources) sources.add(source);
+		automation += made.automation;
 		if (Object.keys(made.results).length) scripts[name] = made.results;
 	}
 	groups.push(...coverageGroups(probeStatuses(groups)));
-	categories.push(scriptsCategory(groups, versions(files), sources.has('docs')));
+	categories.push(scriptsCategory(groups, versions(files), sources.has('docs'), automation));
 	const networking = networkingCategory(rows);
 	categories.push(networking.category);
 
@@ -469,7 +483,7 @@ export function networkingCategory(rows, { recordingOf = recording, documented =
 		match: 'A probe matches when all its printed results equal Roblox\'s on each side it runs on, as recorded in Studio or stated in Roblox\'s documentation; a documented member matches when a matching probe tests it.',
 		roblox: found.length ? `Roblox Studio ${found.join(' and ')}` : 'nothing recorded yet',
 		how: [
-			'A probe whose expected lines on a side have neither source (the captures taken before 2026-12-16 in simulated headless sessions) is marked unmeasured and counts as a miss until Studio records it.',
+			'A probe whose expected lines on a side have none of the sources Script API names (the captures taken before 2026-12-16 in simulated headless sessions) is marked unmeasured and counts as a miss until Studio records it.',
 			'"Documented members" lists every member, enum item and function of the remotes, players, replication, streaming, data store, memory store, messaging and encoding APIs in Roblox\'s reference. Each probe names the members it tests; a member matches when a probe that names it matches on each side it runs on. Otherwise it differs, is unmeasured, or is untested (no probe names it).',
 		],
 		groups,
@@ -498,8 +512,9 @@ export function physicsScenarios(root = join(ROOT, PHYSICS, 'scenarios')) {
 	return names.sort();
 }
 
-// Whether a scenario's Roblox takes (tools/physics/expected/<name>.json) are a recording of an unmodified Studio through
-// its documented APIs: the file names that recording in a top-level `recording` and its checksum in `recordingSha256`
+// What recorded a scenario's Roblox takes (tools/physics/expected/<name>.json), or false: 'studio' for an unmodified Studio
+// through its documented APIs, 'automation' for maintainers with our own automation tool (a top-level `recordedWith:
+// "studio-automation"`, its recording under automation/). The file names the recording in `recording` and its checksum in `recordingSha256`
 // (tools/physics/import.mjs writes both; truth.mjs isRecorded is the scorer's side). The Studio 0.747 takes the repository
 // holds came from a simulator (the physics tool's capture command, removed 2026-12-16) and name none: they still score
 // r-engine for regressions (run.mjs --ci, known.json), but here they count as unmeasured.
@@ -508,7 +523,9 @@ export function physicsRecorded(name) {
 	if (!existsSync(join(ROOT, rel))) return false;
 	try {
 		const truth = read(join(ROOT, rel));
-		return typeof truth.recording === 'string' && truth.recording.startsWith(`physics/${name}/`) && /^[0-9a-f]{64}$/.test(truth.recordingSha256 ?? '');
+		if (typeof truth.recording !== 'string' || !/^[0-9a-f]{64}$/.test(truth.recordingSha256 ?? '')) return false;
+		if (truth.recordedWith === undefined) return truth.recording.startsWith(`physics/${name}/`) && 'studio';
+		return truth.recordedWith === 'studio-automation' && truth.recording.startsWith(`automation/physics/${name}/`) && 'automation';
 	} catch {
 		return false;
 	}
@@ -529,16 +546,18 @@ export function physicsCategory(report, { scenarios = physicsScenarios(), record
 	};
 	const scored = new Set();
 	// (the scenarios scored against takes an allowed source recorded: only they may name the scoreboard's Studio)
-	let measured = 0;
+	let measured = 0, automation = 0;
 	for (const row of report.rows) {
 		// (an outcome this page does not know might be a match or a miss: refuse it rather than guess)
 		if (!['exact', 'within-spread', 'diverged', 'error'].includes(row.status)) throw new Error(`collect: ${row.name} has the unknown outcome ${row.status}`);
 		if (scored.has(row.name)) throw new Error(`collect: the physics scoreboard lists ${row.name} twice`);
 		scored.add(row.name);
 		const [g, scenario] = add(row.name);
+		const source = recorded(row.name);
 		const onRunner = row.reference?.storage === 'repository' && row.reference?.coverage === 'full';
-		if (physicsClass(row) === 'missing' || !onRunner || !recorded(row.name)) g.failing.push({ ...scenario, note: UNMEASURED });
-		else if (row.timeCoverage !== 'partial' && (row.status === 'exact' || row.status === 'within-spread')) { g.match++; g.passing.push(scenario); measured++; }
+		if (physicsClass(row) === 'missing' || !onRunner || !source) { g.failing.push({ ...scenario, note: UNMEASURED }); continue; }
+		if (source === 'automation') automation++;
+		if (row.timeCoverage !== 'partial' && (row.status === 'exact' || row.status === 'within-spread')) { g.match++; g.passing.push(scenario); measured++; }
 		else { g.failing.push({ ...scenario, ...physicsMiss(row) }); measured++; }
 	}
 	// (a scenario CI did not score, its takes not in the repository or none at all, is a case all the same)
@@ -560,7 +579,8 @@ export function physicsCategory(report, { scenarios = physicsScenarios(), record
 		roblox: measured ? `Roblox Studio ${studio}, default solver` : 'Roblox\'s documentation; no scenario recorded in Studio yet',
 		how: [
 			'Each scenario builds a scene in code and records its bodies\' poses, velocities and events every frame, in r-engine and in Roblox. Every scenario in the repository is a case.',
-			`A scenario is marked unmeasured, a miss, when its Roblox takes are not a recording of an unmodified Roblox Studio through its documented APIs (the Studio ${studio} takes came from a simulator) or are not in the repository for CI to score.`,
+			`A scenario is marked unmeasured, a miss, when its Roblox takes are neither a recording of an unmodified Roblox Studio through its documented APIs nor one maintainers made with ${AUTOMATION_TOOL} (the Studio ${studio} takes came from a simulator) or are not in the repository for CI to score.`,
+			...(automation ? [`${automation} of the measured scenarios were recorded with our own automation tool.`] : []),
 			'The "Documented" groups are script probes whose every printed line Roblox\'s documentation states, each matching when r-engine prints them all.',
 			'"Documented, no case" lists each member, enum item and datatype member of the constraints, joints, body movers, collisions, assemblies, spatial queries, Humanoid and controllers in Roblox\'s reference that no case on this page exercises, each a miss.',
 		],

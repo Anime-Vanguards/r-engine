@@ -1696,6 +1696,16 @@ test("takes a Studio play test recorded make a fixture that names its recording 
 	for (const missing of [{ birth: undefined }, { mode: undefined }, { clockId: undefined }, { nativeSession: undefined }, { birth: { server: { ...witness, version: 1 } } }])
 		assert.throws(() => recordedFixture(s, [take(1), { ...take(2), ...missing }], recording), /take 2 has no birth witness/);
 	assert.equal(isRecorded({ ...truth, recordingSha256: undefined }), false);
+	// (our own automation tool's takes say so in the fixture: the marker and the automation/ folder go together)
+	const tool = { ...recording, recording: "automation/" + recording.recording, recordedWith: "studio-automation" };
+	const automated = recordedFixture(s, [take(1), take(2)], tool);
+	assert.deepEqual([automated.recordedWith, automated.recording, isRecorded(automated)], ["studio-automation", tool.recording, true]);
+	assert.deepStrictEqual(expandFixture(JSON.parse(serializeFixture(automated))), automated);
+	assert.equal(isRecorded({ ...automated, recordedWith: undefined }), false);
+	assert.equal(isRecorded({ ...truth, recordedWith: "studio-automation" }), false);
+	for (const given of [{ ...tool, recordedWith: undefined }, { ...recording, recordedWith: "studio-automation" }, { ...tool, recordedWith: "other" }])
+		assert.throws(() => recordedFixture(s, [take(1), take(2)], given), /our own automation tool's and needs/);
+	assert.equal(importArgs(["seed/ball-drop", "--recording", tool.recording, "--recorded-with", "studio-automation", "--sha256", tool.sha256, "--studio", build, "a.json", "b.json"]).recordedWith, "studio-automation");
 	assert.deepEqual(importArgs(["seed/ball-drop", "--recording", recording.recording, "--sha256", recording.sha256, "--studio", build, "a.json", "b.json"]),
 		{ scene: "seed/ball-drop", recording: recording.recording, sha256: recording.sha256, studio: build, takes: ["a.json", "b.json"] });
 	assert.throws(() => importArgs(["seed/ball-drop", "--recording", recording.recording, "--sha256", recording.sha256, "--studio", build, "a.json"]), /usage/);

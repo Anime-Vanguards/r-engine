@@ -214,6 +214,20 @@ test('only a Studio play test recording or the docs are a source: earlier captur
 		assert.equal(recording(rel('docs.txt')), 'docs');
 		assert.equal(recording(rel('elsewhere.txt')), null);
 		assert.equal(recording(rel('claimed.txt')), null);
+		// (our own automation tool's recordings are a source of their own: the marker and the header's recording both name it)
+		const engine = '# engine: Roblox Studio 0.751.0.1, a client our own automation tool ran (script identity 2), two sessions agree; recording automation/client/x/2026-12-17-180000-a1b2c3';
+		const play = "# engine: Roblox Studio 0.751.0.1, a Studio play test's client; recording parity/x/2026-12-17-180000-a1b2c3";
+		for (const [lines, source] of [
+			[['# recorded-with: studio-automation', engine], 'automation'],
+			[[engine], null],
+			[['# recorded-with: studio-automation', play], null],
+			[['# recorded-with: something-else', engine], null],
+			[['# recorded-with: something-else', play], null],
+			[[play], 'studio'],
+		]) {
+			writeFileSync(join(dir, 'tool.txt'), `${lines.join('\n')}\na\n`);
+			assert.equal(recording(rel('tool.txt')), source, lines.join(' | '));
+		}
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
@@ -232,6 +246,11 @@ test('a probe with no allowed source, or with nothing recorded, is a miss marked
 	assert.equal(category.roblox, 'Roblox Studio 0.751 and Roblox\'s documentation');
 	const data = { schema: 1, engine: 'r-engine', repo: 'o/r', commit: 'c', measured: 'm', categories: [category] };
 	assert.deepEqual(validate(data), []);
+	// (the page counts the runs our own automation tool recorded)
+	const tool = probeGroup('client', 'Client', rows, { recordingOf: () => 'automation', unrecorded: [] });
+	assert.equal(tool.automation, 3);
+	assert.ok(scriptsCategory([tool.group], ['0.751'], false, 3).how.some((p) => p.startsWith('3 of the measured probe runs rest on recordings made with our own automation tool')));
+	assert.ok(!category.how.some((p) => /^\d+ of the measured/.test(p)));
 	// (the client folder's probes with no expected file wait for a recording; the server set has none such)
 	assert.ok(unrecordedProbes('client').includes('style_timing'));
 	assert.deepEqual(unrecordedProbes('server'), []);
@@ -342,6 +361,10 @@ test('a physics scenario matches only against takes in the repository that name 
 	// (cube's takes came from a simulator: unmeasured though r-engine matched them; ball diverged from a recording)
 	assert.deepEqual([group.match, group.total], [1, 3]);
 	assert.deepEqual(group.failing.map((f) => [f.name, f.note]), [['cube', UNMEASURED], ['ball', 'diverged']]);
+	// (takes our own automation tool recorded count, and the page says how many)
+	const tool = physicsCategory({ solver: 'legacy', studio: '0.747.0.1', rows }, { scenarios: [], recorded: (name) => recorded.has(name) && 'automation', documented: [] });
+	assert.deepEqual([tool.groups[0].match, tool.groups[0].total], [1, 3]);
+	assert.ok(tool.how.includes('2 of the measured scenarios were recorded with our own automation tool.'));
 });
 
 test('every scenario in the repository is a physics case, scored by CI or not', () => {
