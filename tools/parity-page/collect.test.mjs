@@ -48,6 +48,14 @@ test('the physics category comes from the scoreboard', () => {
 	}
 });
 
+test('the physics category names the scoreboard\'s Studio only when a scenario was scored against an allowed recording', () => {
+	const unrecorded = physicsCategory(board('legacy', '0.747.0.7471481'), { ...allowed, recorded: () => false });
+	assert.equal(unrecorded.roblox, 'Roblox\'s documentation; no scenario recorded in Studio yet');
+	assert.doesNotMatch(unrecorded.roblox, /0\.747/);
+	const local = physicsCategory({ solver: 'legacy', studio: '0.747.0.1', rows: [row('drop/big', 'exact', 'local archive')] }, allowed);
+	assert.equal(local.roblox, 'Roblox\'s documentation; no scenario recorded in Studio yet');
+});
+
 test('a missing or mislabelled scoreboard fails', () => {
 	const cases = [
 		[{}, /no physics scoreboard/],

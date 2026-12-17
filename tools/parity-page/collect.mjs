@@ -468,6 +468,8 @@ export function physicsCategory(report, { scenarios = physicsScenarios(), record
 		return [g, { name: name.split('/').slice(1).join('/') || name, path: `${PHYSICS}/scenarios/${name}.luau` }];
 	};
 	const scored = new Set();
+	// (the scenarios scored against takes an allowed source recorded: only they may name the scoreboard's Studio)
+	let measured = 0;
 	for (const row of report.rows) {
 		// (an outcome this page does not know might be a match or a miss: refuse it rather than guess)
 		if (!['exact', 'within-spread', 'diverged', 'error'].includes(row.status)) throw new Error(`collect: ${row.name} has the unknown outcome ${row.status}`);
@@ -476,8 +478,8 @@ export function physicsCategory(report, { scenarios = physicsScenarios(), record
 		const [g, scenario] = add(row.name);
 		const onRunner = row.reference?.storage === 'repository' && row.reference?.coverage === 'full';
 		if (physicsClass(row) === 'missing' || !onRunner || !recorded(row.name)) g.failing.push({ ...scenario, note: UNMEASURED });
-		else if (row.timeCoverage !== 'partial' && (row.status === 'exact' || row.status === 'within-spread')) { g.match++; g.passing.push(scenario); }
-		else g.failing.push({ ...scenario, ...physicsMiss(row) });
+		else if (row.timeCoverage !== 'partial' && (row.status === 'exact' || row.status === 'within-spread')) { g.match++; g.passing.push(scenario); measured++; }
+		else { g.failing.push({ ...scenario, ...physicsMiss(row) }); measured++; }
 	}
 	// (a scenario CI did not score, its takes not in the repository or none at all, is a case all the same)
 	for (const name of scenarios) {
@@ -494,7 +496,8 @@ export function physicsCategory(report, { scenarios = physicsScenarios(), record
 		id: 'physics',
 		name: 'Physics',
 		match: 'A scenario matches when every frame stays within the run-to-run spread of Roblox Studio\'s own recordings.',
-		roblox: `Roblox Studio ${studio}, default solver`,
+		// (the scoreboard's takes are the simulator's until Studio records a scenario: then the page names no Studio)
+		roblox: measured ? `Roblox Studio ${studio}, default solver` : 'Roblox\'s documentation; no scenario recorded in Studio yet',
 		how: [
 			'Each scenario builds a scene in code and records its bodies\' poses, velocities and events every frame, in r-engine and in Roblox. Every scenario in the repository is a case.',
 			`A scenario is marked unmeasured, a miss, when its Roblox takes are not a recording of an unmodified Roblox Studio through its documented APIs (the Studio ${studio} takes came from a simulator) or are not in the repository for CI to score.`,
