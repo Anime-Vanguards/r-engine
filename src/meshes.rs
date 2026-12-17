@@ -76,6 +76,10 @@ const BONE: u64 = 6;
 /// The widest box, on each axis, of an EditableMesh a MeshPart is made from (the module's doc: 2048
 /// studs passes, 2048.01 raises this)
 const MAX_EXTENT: f32 = 2048.0;
+/// "EditableMesh currently has a limit of 60,000 vertices and 20,000 triangles. Faces can be triangles or quads, and each quad
+/// counts as 2 triangles toward this limit" (EditableMesh.yaml; the errors' words are ours)
+const MAX_VERTICES: usize = 60_000;
+const MAX_TRIANGLES: usize = 20_000;
 const EXTENTS_TOO_LARGE: &str = "Mesh extents size too large. Maximum is (2048, 2048, 2048).";
 
 /// The id of slot `slot` of `kind` in its `generation`: the high 32 bits are the generation over the kind's 3 bits, the
@@ -279,6 +283,8 @@ pub struct Mesh {
     skin: FxHashMap<u32, (Vec<u32>, Vec<f32>)>,
     /// The next corner stamp
     next_stamp: u32,
+    /// How many triangles can be added before the faces are counted again (see [`Mesh::room_for_triangles`])
+    spare_triangles: usize,
     /// Per vertex index, what the corner at the front of its corners uses: (its stamp, [normal, uv, colour]); kept up to
     /// date as faces are added or their corners set; None after a change that can take a vertex's front corner away (made
     /// again from the faces when next needed)
@@ -290,6 +296,29 @@ pub struct Mesh {
 }
 
 impl Mesh {
+    /// Refuses `count` more vertices on a mesh that has no room for them ("An error is thrown if the mesh already contains
+    /// 60,000 vertices": EditableMesh.yaml, AddVertex; a batch throws when "adding the elements would exceed mesh limits").
+    fn room_for_vertices(&self, count: usize) -> Result<(), Flow> {
+        if self.positions.count() + count > MAX_VERTICES {
+            return Err(err(format!("EditableMesh Error: a mesh can have at most {MAX_VERTICES} vertices")));
+        }
+        Ok(())
+    }
+
+    /// Refuses `count` more triangles on a mesh that has no room for them, a quad being two. Faces are only counted when the
+    /// room found by the last count is used up, so adding them one by one stays cheap.
+    fn room_for_triangles(&mut self, count: usize) -> Result<(), Flow> {
+        if self.spare_triangles < count {
+            let used: usize = self.faces.live().map(|(_, face)| face.len() - 2).sum();
+            self.spare_triangles = MAX_TRIANGLES.saturating_sub(used);
+        }
+        if self.spare_triangles < count {
+            return Err(err(format!("EditableMesh Error: a mesh can have at most {MAX_TRIANGLES} triangles")));
+        }
+        self.spare_triangles -= count;
+        Ok(())
+    }
+
     /// Face positions for the physical shape frozen when CreateMeshPartAsync runs.
     pub(crate) fn collision_triangles(&self) -> impl Iterator<Item = [Vec3; 3]> + '_ {
         self.faces.by_slot().flat_map(move |(_, face)| {
@@ -1095,6 +1124,8 @@ struct Names {
     fixed_size: NameId,
     render_fidelity: NameId,
     collision_fidelity: NameId,
+    fluid_fidelity: Option<NameId>,
+    texture: Option<NameId>,
     has_skinned_mesh: NameId,
     editable_mesh: crate::ClassId,
     mesh_part: crate::ClassId,
@@ -1186,6 +1217,15 @@ fn numbers_of(value: &LuaValue) -> Vec<f64> {
 /// A table's array part as ids, unreadable values dropped.
 fn ids_of(value: &LuaValue) -> Vec<i64> {
     numbers_of(value).into_iter().map(id_of_number).collect()
+}
+
+/// Refuses ids of more than one kind ("All must be the same attribute type — vertex, normal, color, or UV": EditableMesh.yaml,
+/// BatchGetValues and BatchSetValues; the words are ours).
+fn one_kind(ids: &[i64], method: &str) -> Result<(), Flow> {
+    match ids.first() {
+        Some(&first) if ids.iter().any(|&id| parts(id).0 != parts(first).0) => Err(err(format!("{method}: ids must all be of one type"))),
+        _ => Ok(()),
+    }
 }
 
 /// The slots of the live ids of `kind` among `ids`.
@@ -1574,6 +1614,29 @@ fn check_triangle_hull(engine: &Engine, mesh: &Mesh, options: &LuaValue) -> Resu
     Ok(())
 }
 
+/// CreateMeshPartAsync's options on the part it makes: each "Defaults to" CollisionFidelity.Default, RenderFidelity.Automatic and
+/// FluidFidelity.Automatic "if the option is absent or the `options` table is `nil`" (AssetService.yaml)
+fn set_fidelities(state: &mut State, reflection: &crate::Reflection, hooks: &crate::Hooks, names: &Names, part: InstanceId, options: &LuaValue) {
+    for (key, name, default) in [
+        ("RenderFidelity", Some(names.render_fidelity), "Automatic"),
+        ("CollisionFidelity", Some(names.collision_fidelity), "Default"),
+        ("FluidFidelity", names.fluid_fidelity, "Automatic"),
+    ] {
+        let Some(name) = name else { continue };
+        let given = match options {
+            LuaValue::Table(table) => table.get::<LuaValue>(key).map_or(Value::Nil, |value| convert::from_lua(&value)),
+            _ => Value::Nil,
+        };
+        let value = match given {
+            Value::EnumItem(item) => Some(item),
+            _ => reflection.enum_item(key, default),
+        };
+        if let Some(item) = value {
+            core::raw_set(state, reflection, hooks, part, name, Value::EnumItem(item));
+        }
+    }
+}
+
 /// A new MeshPart showing `mesh` (CreateMeshPartAsync of an EditableMesh's Content).
 fn mesh_part(lua: &Lua, engine: &Rc<Engine>, mesh_id: InstanceId, options: &LuaValue) -> Ret {
     let names = names(engine).ok_or_else(|| err("MeshPart is not available"))?;
@@ -1598,15 +1661,7 @@ fn mesh_part(lua: &Lua, engine: &Rc<Engine>, mesh_id: InstanceId, options: &LuaV
             core::raw_set(&mut state, reflection, &hooks, part, name, size_value(size));
         }
         core::raw_set(&mut state, reflection, &hooks, part, names.has_skinned_mesh, Value::Bool(skinned));
-        if let LuaValue::Table(table) = options {
-            for (key, name) in [("RenderFidelity", names.render_fidelity), ("CollisionFidelity", names.collision_fidelity)] {
-                if let Ok(value) = table.get::<LuaValue>(key) {
-                    if let Value::EnumItem(item) = convert::from_lua(&value) {
-                        core::raw_set(&mut state, reflection, &hooks, part, name, Value::EnumItem(item));
-                    }
-                }
-            }
-        }
+        set_fidelities(&mut state, reflection, &hooks, &names, part, options);
         if state.mesh_collision.is_some() && let Some(mesh) = extension(engine).meshes.borrow().get(&mesh_id) {
             let key = format!("file {}", path.display());
             crate::meshes_collision::created(engine, &state, part, &key, mesh, names.collision_fidelity);
@@ -1934,7 +1989,9 @@ fn facs_item(engine: &Engine, value: u32) -> Option<Value> {
 }
 
 /// The actions of a corrective pose, sorted (measured: 2 or 3, "Correctives must have 2 or 3 FACS controls", no action twice,
-/// "Unable to use actions together in a corrective"; a pose is found whatever order its actions are given in).
+/// "Unable to use actions together in a corrective"; a pose is found whatever order its actions are given in). "Corrective poses
+/// that operate on both left and right action units are not currently expressible" (EditableMesh.yaml: LeftCheekPuff with
+/// RightEyeClosed), refused with the same words (the words for this pair are not recorded).
 fn corrective_actions(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Result<Vec<u32>, Flow> {
     let items = array_arg(engine, args, at)?;
     let mut actions = Vec::with_capacity(items.len());
@@ -1945,7 +2002,13 @@ fn corrective_actions(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Res
         return Err(err("Correctives must have 2 or 3 FACS controls"));
     }
     actions.sort_unstable();
-    if actions.windows(2).any(|pair| pair[0] == pair[1]) {
+    let on_side = |side: &str| {
+        actions.iter().any(|&action| match facs_item(engine, action) {
+            Some(Value::EnumItem(item)) => engine.reflection.enum_item_info(item).name.starts_with(side),
+            _ => false,
+        })
+    };
+    if actions.windows(2).any(|pair| pair[0] == pair[1]) || (on_side("Left") && on_side("Right")) {
         return Err(err("Unable to use actions together in a corrective"));
     }
     Ok(actions)
@@ -2056,6 +2119,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         fixed_size,
         render_fidelity,
         collision_fidelity,
+        fluid_fidelity: n("FluidFidelity"),
+        texture: n("TextureID"),
         has_skinned_mesh,
         editable_mesh,
         mesh_part: mesh_part_class,
@@ -2181,11 +2246,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                 core::raw_set(&mut state, &engine.reflection, &hooks, part, name, size_value(size));
             }
             core::raw_set(&mut state, &engine.reflection, &hooks, part, names.has_skinned_mesh, Value::Bool(mesh.skinned()));
+            set_fidelities(&mut state, &engine.reflection, &hooks, &names, part, args.get(2));
             if state.mesh_collision.is_some() {
-                if let LuaValue::Table(options) = args.get(2) && let Ok(value) = options.get::<LuaValue>("CollisionFidelity")
-                    && let Value::EnumItem(item) = convert::from_lua(&value) {
-                    core::raw_set(&mut state, &engine.reflection, &hooks, part, names.collision_fidelity, Value::EnumItem(item));
-                }
                 let key = asset_key(engine, &uri);
                 crate::meshes_collision::created(engine, &state, part, &key, &mesh, names.collision_fidelity);
             }
@@ -2221,6 +2283,12 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             core::raw_set(&mut state, &engine.reflection, &hooks, id, names.mesh_size, mesh_size.clone());
             core::raw_set(&mut state, &engine.reflection, &hooks, id, names.initial_size, mesh_size);
             core::raw_set(&mut state, &engine.reflection, &hooks, id, names.has_skinned_mesh, Value::Bool(skinned));
+            // ("Copies the following properties: MeshContent, TextureContent (implicitly updates TextureID), RenderFidelity,
+            // CollisionFidelity, FluidFidelity, MeshSize": MeshPart.yaml)
+            for name in [names.texture, Some(names.render_fidelity), Some(names.collision_fidelity), names.fluid_fidelity].into_iter().flatten() {
+                let value = state.dom.raw_get(source, name).cloned().unwrap_or(Value::Nil);
+                core::raw_set(&mut state, &engine.reflection, &hooks, id, name, value);
+            }
         }
         bind(engine, id, mesh);
         Ok(none())
@@ -2237,6 +2305,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         let p = vec3_of(args.get(1)).ok_or_else(|| err("AddVertex: Vector3 expected"))?;
         refuse_fixed(engine, id)?;
         with_mesh(engine, id, true, |m| {
+            m.room_for_vertices(1)?;
             let slot = m.positions.add(p);
             Ok(values([LuaValue::Number(m.positions.id(VERTEX, slot))]))
         })
@@ -2275,6 +2344,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             for (slot, &vertex) in v.iter_mut().zip(&ids) {
                 *slot = triangle_vertex(m, vertex)?;
             }
+            m.room_for_triangles(1)?;
             let face = m.new_face(&v);
             let slot = m.faces.add(face);
             Ok(values([LuaValue::Number(m.faces.id(FACE, slot))]))
@@ -2302,6 +2372,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             for &vertex in &ids {
                 v.push(triangle_vertex(m, vertex)?);
             }
+            m.room_for_triangles(count - 2)?;
             let face = m.new_face(&v);
             let slot = m.faces.add(face);
             Ok(values([LuaValue::Number(m.faces.id(FACE, slot))]))
@@ -2316,7 +2387,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     }));
     // AddBone(properties) (measured in a 0.747 client: nil "Argument 1 missing or nil", no table "Unable to cast <type> to
     // Dictionary"; Name, CFrame and Virtual are each required, in that order ("Missing bone CFrame value"; one of another type
-    // "Variant cast failed"); another key "Unexpected entry in table: <key>"; the name as bone_name takes it)
+    // "Variant cast failed"); another key "Unexpected entry in table: <key>"; the name as bone_name takes it). ParentId is an
+    // "Optional bone ID of the new bone's parent", an invalid one an error (EditableMesh.yaml), 0 none as in SetBoneParent.
     add("AddBone", method(|lua, engine, id, args| {
         let params = match args.get(1) {
             LuaValue::Nil => return Err(err("Argument 1 missing or nil")),
@@ -2346,13 +2418,26 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                 LuaValue::String(text) => text.to_string_lossy(),
                 other => String::from_utf8_lossy(&convert::cast_text(lua, engine, other)?).into_owned(),
             };
-            if !matches!(text.as_str(), "Name" | "CFrame" | "Virtual") {
+            if !matches!(text.as_str(), "Name" | "CFrame" | "Virtual" | "ParentId") {
                 return Err(err(format!("Unexpected entry in table: {text}")));
             }
         }
+        let parent = match field("ParentId") {
+            LuaValue::Nil => 0,
+            LuaValue::Number(n) => id_of_number(n),
+            LuaValue::Integer(n) => n,
+            _ => return Err(err("Variant cast failed")),
+        };
         with_mesh(engine, id, true, |m| {
             let name = bone_name(m, &name, None)?;
-            let slot = m.bones.add(Bone { name, cframe, parent: None, virtual_bone });
+            let parent = match parent {
+                0 => None,
+                parent => {
+                    check_kind(parent, BONE)?;
+                    Some(m.bones.at(BONE, parent)?)
+                }
+            };
+            let slot = m.bones.add(Bone { name, cframe, parent, virtual_bone });
             Ok(values([LuaValue::Number(m.bones.id(BONE, slot))]))
         })
     }));
@@ -2485,6 +2570,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                 slots.push(m.positions.at(VERTEX, v)?);
             }
             m.set_face_vertices(f, &slots);
+            // (a triangle can have become a quad)
+            m.spare_triangles = 0;
             Ok(none())
         })
     }));
@@ -2670,34 +2757,55 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     }));
 
     // BatchSetValues / BatchGetValues: positions, normals, uvs, colours by their ids
-    // (the count, then the ids, in their own words: measured, own_count)
+    // (the count, then the ids, in their own words: measured, own_count). As EditableMesh.yaml has them: the ids are all of one
+    // kind, "Mixing types, or passing face or bone IDs, throws an error"; the arrays "must be the same length, unless values
+    // is nil to reset normals"; a colour's are all Color3s or all numbers, "Mixing types in one call is an error"; "If a mesh ID
+    // is invalid, batching still applies updates to all elements before the invalid ID, then stops" (raising, as the other
+    // batches do: the words of these errors are ours); a colour's alphas come second from BatchGetValues.
     add("BatchSetValues", method(|_, engine, id, args| {
         own_count(args, 2, "BatchSetValues: expects 2 arguments (ids, values)")?;
-        let LuaValue::Table(ids) = args.get(1) else { return Err(err("BatchSetValues: ids must be an array")) };
-        let LuaValue::Table(items) = args.get(2) else { return Err(err("BatchSetValues: table of values expected")) };
-        let ids: Vec<i64> = ids.sequence_values::<f64>().filter_map(Result::ok).map(id_of_number).collect();
-        let items: Vec<LuaValue> = items.sequence_values::<LuaValue>().filter_map(Result::ok).collect();
+        if !matches!(args.get(1), LuaValue::Table(_)) {
+            return Err(err("BatchSetValues: ids must be an array"));
+        }
+        let ids = ids_of(args.get(1));
+        let items: Vec<LuaValue> = match args.get(2) {
+            LuaValue::Table(items) => items.sequence_values::<LuaValue>().filter_map(Result::ok).collect(),
+            LuaValue::Nil if ids.first().is_some_and(|&id| parts(id).0 == NORMAL) => vec![LuaValue::Nil; ids.len()],
+            _ => return Err(err("BatchSetValues: table of values expected")),
+        };
+        one_kind(&ids, "BatchSetValues")?;
+        if ids.len() != items.len() {
+            return Err(err("BatchSetValues: ids and values arrays must be the same length"));
+        }
+        if ids.first().is_some_and(|&id| parts(id).0 == COLOR) {
+            let colors = items.iter().filter(|item| color_of(item).is_some()).count();
+            if colors != 0 && colors != items.len() {
+                return Err(err("BatchSetValues: values must be all Color3 or all numbers"));
+            }
+        }
         with_mesh(engine, id, true, |m| {
             for (&id, item) in ids.iter().zip(&items) {
                 match parts(id).0 {
                     VERTEX => {
-                        if let (Some(slot), Some(p)) = (m.positions.find(VERTEX, id), vec3_of(item)) {
+                        let slot = m.positions.find(VERTEX, id).ok_or_else(|| err("BatchSetValues: invalid id"))?;
+                        if let Some(p) = vec3_of(item) {
                             *m.positions.get_mut(slot).expect("live") = p;
                         }
                     }
                     NORMAL => {
-                        if let Some(slot) = m.normals.find(NORMAL, id) {
-                            *m.normals.get_mut(slot).expect("live") = vec3_of(item);
-                        }
+                        let slot = m.normals.find(NORMAL, id).ok_or_else(|| err("BatchSetValues: invalid id"))?;
+                        *m.normals.get_mut(slot).expect("live") = vec3_of(item);
                     }
                     UV => {
-                        if let (Some(slot), Some(uv)) = (m.uvs.find(UV, id), vec2_of(item)) {
+                        let slot = m.uvs.find(UV, id).ok_or_else(|| err("BatchSetValues: invalid id"))?;
+                        if let Some(uv) = vec2_of(item) {
                             *m.uvs.get_mut(slot).expect("live") = uv;
                         }
                     }
                     // (measured: a number sets a colour's alpha, a Color3 its colour)
                     COLOR => {
-                        if let Some(slot) = m.colors.find(COLOR, id).and_then(|slot| m.colors.get_mut(slot)) {
+                        let found = m.colors.find(COLOR, id).ok_or_else(|| err("BatchSetValues: invalid id"))?;
+                        if let Some(slot) = m.colors.get_mut(found) {
                             match (color_of(item), item) {
                                 (Some(c), _) => slot.0 = c,
                                 (None, LuaValue::Number(n)) => slot.1 = alpha(*n),
@@ -2718,9 +2826,18 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             return Err(err("BatchGetValues: ids must be an array"));
         }
         let ids = ids_of(args.get(1));
+        one_kind(&ids, "BatchGetValues")?;
         let out = lua.create_table()?;
+        let alphas = match ids.first() {
+            Some(&id) if parts(id).0 == COLOR => Some(lua.create_table()?),
+            _ => None,
+        };
         with_mesh(engine, id, false, |m| {
             for (index, &id) in ids.iter().enumerate() {
+                let opacity = m.colors.find(COLOR, id).and_then(|i| m.colors.get(i)).map(|&(_, a)| f64::from(a));
+                if let (Some(alphas), Some(opacity)) = (&alphas, opacity) {
+                    alphas.raw_set(index + 1, opacity)?;
+                }
                 let value = match parts(id).0 {
                     VERTEX => m.positions.find(VERTEX, id).and_then(|i| m.positions.get(i)).map(|p| Value::Vector3(dom::Vector3::new(p.x, p.y, p.z))),
                     NORMAL => m.normals.find(NORMAL, id).and_then(|i| m.normal_value(i)).map(|p| Value::Vector3(dom::Vector3::new(p.x, p.y, p.z))),
@@ -2733,7 +2850,10 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             }
             Ok(())
         })?;
-        Ok(values([LuaValue::Table(out)]))
+        Ok(match alphas {
+            Some(alphas) => values([LuaValue::Table(out), LuaValue::Table(alphas)]),
+            None => values([LuaValue::Table(out)]),
+        })
     }));
 
     // BatchAdd(attribute, values[, alphas]): vertices, normals, uvs, colours (with their alphas) or faces at once, their
@@ -2778,6 +2898,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             0 => {
                 let items = array(2, "positions")?;
                 with_mesh(engine, id, true, |m| {
+                    m.room_for_vertices(items.len())?;
                     let slots: Vec<u32> = items.iter().map(|_| m.positions.add(Vec3::ZERO)).collect();
                     fill(&slots, &items, &mut |slot, item| {
                         *m.positions.get_mut(slot).expect("made above") = vec3_of(item).ok_or_else(|| wrong("Vector3", -1, item))?;
@@ -2849,6 +2970,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                         }
                         faces.push(ids.iter().map(|value| face_vertex(m, value)).collect::<Result<_, _>>()?);
                     }
+                    m.room_for_triangles(faces.iter().map(|vertices| vertices.len() - 2).sum())?;
                     // (the slots as the client hands a batch of faces them: made free after those already free, then
                     // taken last first)
                     m.faces.reserve(faces.len());
@@ -3391,7 +3513,9 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             Ok(none())
         })
     }));
+    // ("This method cannot be called on a fixed-size mesh": EditableMesh.yaml)
     add("Clear", method(|_, engine, id, _| {
+        refuse_fixed(engine, id)?;
         with_mesh(engine, id, true, |m| {
             *m = Mesh::default();
             Ok(none())
