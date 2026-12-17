@@ -1,12 +1,12 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), 3 sessions agree; recording parity-server/text_wrap_bounds/2026-12-17-050007-d67f3f
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), 3 sessions agree; recording parity-server/text_wrap_bounds/2026-12-17-143436-6cf9fc
 # captured: 2026-12-17
-clips false height 24: TextBounds 112 27 TextFits false AbsoluteSize 120 24
-clips false height 27: TextBounds 112 27 TextFits false AbsoluteSize 120 27
-clips false height 54: TextBounds 112 54 TextFits false AbsoluteSize 120 54
-clips false height 60: TextBounds 112 54 TextFits false AbsoluteSize 120 60
-clips false height 200: TextBounds 112 108 TextFits true AbsoluteSize 120 200
-clips true height 24: TextBounds 112 27 TextFits false AbsoluteSize 120 24
-clips true height 27: TextBounds 112 27 TextFits false AbsoluteSize 120 27
-clips true height 54: TextBounds 112 54 TextFits false AbsoluteSize 120 54
-clips true height 60: TextBounds 112 54 TextFits false AbsoluteSize 120 60
-clips true height 200: TextBounds 112 108 TextFits true AbsoluteSize 120 200
+clips false height 24: TextBounds 119 27 TextFits false AbsoluteSize 120 24
+clips false height 27: TextBounds 119 27 TextFits false AbsoluteSize 120 27
+clips false height 54: TextBounds 119 54 TextFits false AbsoluteSize 120 54
+clips false height 60: TextBounds 119 54 TextFits false AbsoluteSize 120 60
+clips false height 200: TextBounds 119 135 TextFits true AbsoluteSize 120 200
+clips true height 24: TextBounds 119 27 TextFits false AbsoluteSize 120 24
+clips true height 27: TextBounds 119 27 TextFits false AbsoluteSize 120 27
+clips true height 54: TextBounds 119 54 TextFits false AbsoluteSize 120 54
+clips true height 60: TextBounds 119 54 TextFits false AbsoluteSize 120 60
+clips true height 200: TextBounds 119 135 TextFits true AbsoluteSize 120 200

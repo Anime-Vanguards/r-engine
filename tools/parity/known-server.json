@@ -1739,48 +1739,6 @@
 			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
 		}
 	],
-	"text_wrap_bounds": [
-		{
-			"line": "clips false height 24: TextBounds 112 27 TextFits false AbsoluteSize 120 24",
-			"why": "Studio wraps the Legacy 18 pangram at width 120 into 4 lines 112 wide, on a client and a server alike (recordings parity/text_wrap_bounds/2026-12-17-045708-9c5e85, parity-server/text_wrap_bounds/2026-12-17-050007-d67f3f, Studio 0.751); r-engine gives 116 (client) or 119 (server) wide and 5 lines at height 200: Legacy does not follow the font-file rule there, cause open (TEXT-METRICS-751)"
-		},
-		{
-			"line": "clips false height 27: TextBounds 112 27 TextFits false AbsoluteSize 120 27",
-			"why": "Studio wraps the Legacy 18 pangram at width 120 into 4 lines 112 wide, on a client and a server alike (recordings parity/text_wrap_bounds/2026-12-17-045708-9c5e85, parity-server/text_wrap_bounds/2026-12-17-050007-d67f3f, Studio 0.751); r-engine gives 116 (client) or 119 (server) wide and 5 lines at height 200: Legacy does not follow the font-file rule there, cause open (TEXT-METRICS-751)"
-		},
-		{
-			"line": "clips false height 54: TextBounds 112 54 TextFits false AbsoluteSize 120 54",
-			"why": "Studio wraps the Legacy 18 pangram at width 120 into 4 lines 112 wide, on a client and a server alike (recordings parity/text_wrap_bounds/2026-12-17-045708-9c5e85, parity-server/text_wrap_bounds/2026-12-17-050007-d67f3f, Studio 0.751); r-engine gives 116 (client) or 119 (server) wide and 5 lines at height 200: Legacy does not follow the font-file rule there, cause open (TEXT-METRICS-751)"
-		},
-		{
-			"line": "clips false height 60: TextBounds 112 54 TextFits false AbsoluteSize 120 60",
-			"why": "Studio wraps the Legacy 18 pangram at width 120 into 4 lines 112 wide, on a client and a server alike (recordings parity/text_wrap_bounds/2026-12-17-045708-9c5e85, parity-server/text_wrap_bounds/2026-12-17-050007-d67f3f, Studio 0.751); r-engine gives 116 (client) or 119 (server) wide and 5 lines at height 200: Legacy does not follow the font-file rule there, cause open (TEXT-METRICS-751)"
-		},
-		{
-			"line": "clips false height 200: TextBounds 112 108 TextFits true AbsoluteSize 120 200",
-			"why": "Studio wraps the Legacy 18 pangram at width 120 into 4 lines 112 wide, on a client and a server alike (recordings parity/text_wrap_bounds/2026-12-17-045708-9c5e85, parity-server/text_wrap_bounds/2026-12-17-050007-d67f3f, Studio 0.751); r-engine gives 116 (client) or 119 (server) wide and 5 lines at height 200: Legacy does not follow the font-file rule there, cause open (TEXT-METRICS-751)"
-		},
-		{
-			"line": "clips true height 24: TextBounds 112 27 TextFits false AbsoluteSize 120 24",
-			"why": "Studio wraps the Legacy 18 pangram at width 120 into 4 lines 112 wide, on a client and a server alike (recordings parity/text_wrap_bounds/2026-12-17-045708-9c5e85, parity-server/text_wrap_bounds/2026-12-17-050007-d67f3f, Studio 0.751); r-engine gives 116 (client) or 119 (server) wide and 5 lines at height 200: Legacy does not follow the font-file rule there, cause open (TEXT-METRICS-751)"
-		},
-		{
-			"line": "clips true height 27: TextBounds 112 27 TextFits false AbsoluteSize 120 27",
-			"why": "Studio wraps the Legacy 18 pangram at width 120 into 4 lines 112 wide, on a client and a server alike (recordings parity/text_wrap_bounds/2026-12-17-045708-9c5e85, parity-server/text_wrap_bounds/2026-12-17-050007-d67f3f, Studio 0.751); r-engine gives 116 (client) or 119 (server) wide and 5 lines at height 200: Legacy does not follow the font-file rule there, cause open (TEXT-METRICS-751)"
-		},
-		{
-			"line": "clips true height 54: TextBounds 112 54 TextFits false AbsoluteSize 120 54",
-			"why": "Studio wraps the Legacy 18 pangram at width 120 into 4 lines 112 wide, on a client and a server alike (recordings parity/text_wrap_bounds/2026-12-17-045708-9c5e85, parity-server/text_wrap_bounds/2026-12-17-050007-d67f3f, Studio 0.751); r-engine gives 116 (client) or 119 (server) wide and 5 lines at height 200: Legacy does not follow the font-file rule there, cause open (TEXT-METRICS-751)"
-		},
-		{
-			"line": "clips true height 60: TextBounds 112 54 TextFits false AbsoluteSize 120 60",
-			"why": "Studio wraps the Legacy 18 pangram at width 120 into 4 lines 112 wide, on a client and a server alike (recordings parity/text_wrap_bounds/2026-12-17-045708-9c5e85, parity-server/text_wrap_bounds/2026-12-17-050007-d67f3f, Studio 0.751); r-engine gives 116 (client) or 119 (server) wide and 5 lines at height 200: Legacy does not follow the font-file rule there, cause open (TEXT-METRICS-751)"
-		},
-		{
-			"line": "clips true height 200: TextBounds 112 108 TextFits true AbsoluteSize 120 200",
-			"why": "Studio wraps the Legacy 18 pangram at width 120 into 4 lines 112 wide, on a client and a server alike (recordings parity/text_wrap_bounds/2026-12-17-045708-9c5e85, parity-server/text_wrap_bounds/2026-12-17-050007-d67f3f, Studio 0.751); r-engine gives 116 (client) or 119 (server) wide and 5 lines at height 200: Legacy does not follow the font-file rule there, cause open (TEXT-METRICS-751)"
-		}
-	],
 	"content_text": [
 		{
 			"line": "focused true ",
