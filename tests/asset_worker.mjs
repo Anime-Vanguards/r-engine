@@ -289,8 +289,9 @@ async function fetchAnimation(rEngine, project, id, viaService = false, args = [
 	assertAnimation(output);
 }
 
-// With no service running, the first `--service` call runs the job in the client (and starts the service), so it can't
-// be held to servedRun the way the calls after it are.
+// With no service running, a `--service` call runs the job in the client, so it can't be held to servedRun the way the
+// calls after it are. It starts no service: only the next call within 10 s does (serve/client.rs BURST), so a check that
+// runs anything else before its served job starts the service with warmService, which needs no burst.
 async function fetchAnimationFallback(rEngine, project, id, args = []) {
 	assertAnimation(await rEngine(project, animationJob(project, id, true, args)));
 }
@@ -717,16 +718,19 @@ check("relative workers belong to their client, including the service environmen
 	const first = project("first");
 	const second = project("second");
 	env.R_ENGINE_ASSET_WORKER = `.${path.sep}helpers${path.sep}${WORKER_FILE}`;
-	// each client may fall back on its first call, then its own service must answer; run second's lone fallback before
-	// first's served job so first's automatic service only waits across one served run under parallel test load
+	// serve --warm reads in its project's roots
+	for (const directory of [first, second]) fs.mkdirSync(path.join(directory, "root"));
+	// each client falls back on its first call, then its own service must answer. A warm-up starts that service: the
+	// second call would start it only within 10 s of the first, and a loaded host spaced them further apart than that.
 	await fetchAnimation(rEngine, first, 2001);
 	await fetchAnimationFallback(rEngine, first, 2002);
 	await fetchAnimationFallback(rEngine, second, 2004);
-	await fetchAnimation(rEngine, first, 2003, true);
-	const firstPid = [...(await serviceJobCounts(rEngine, first)).keys()][0];
-	// the second client names a different worker with the same text, so it must get its own service, not the first's
-	const secondJob = animationJob(second, 2005, true);
-	assertAnimation(await servedRun(inDirectory(rEngine, second), secondJob, undefined, { newService: true }));
+	const firstPid = await warmService(rEngine, first);
+	await fetchAnimation(rEngine, first, 2003, true, [], firstPid);
+	// the second client names a different worker with the same text, so its warm-up must start its own service, not
+	// reach the first's, and that service must answer its job
+	const secondPid = await warmService(rEngine, second);
+	await fetchAnimation(rEngine, second, 2005, true, [], secondPid);
 	const pids = [...(await serviceJobCounts(rEngine, second)).keys()];
 	assert.equal(pids.length, 2, "each relative worker gets its own service");
 	assert(pids.includes(firstPid));
