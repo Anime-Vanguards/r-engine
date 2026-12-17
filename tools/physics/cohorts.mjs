@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { brotliCompressSync, brotliDecompressSync, constants } from "node:zlib";
 import { isDeepStrictEqual } from "node:util";
-import { preludeHash, studio } from "./scenario.mjs";
+import { frameClockPreludeHash, preludeHash, studio } from "./scenario.mjs";
 import { parseTrace } from "./trace.mjs";
 import { expected, writeBudgeted } from "./truth.mjs";
 
@@ -45,7 +45,7 @@ export function cohortEvidence(s) {
 	const file = filename(s);
 	if (!fs.existsSync(file)) return null;
 	const data = expandEvidence(read(file));
-	if (data.format !== 1 || data.studio !== studio || data.scenarioHash !== s.hash || data.scoringPreludeHash !== preludeHash)
+	if (data.format !== 1 || data.studio !== studio || data.scenarioHash !== s.hash || ![preludeHash, frameClockPreludeHash].includes(data.scoringPreludeHash))
 		throw new Error("stale cohort timing evidence for " + s.name);
 	if (!/^[0-9a-f]{64}$/.test(data.sourceHash) || !/^[0-9a-f]{64}$/.test(data.measurementPreludeHash) ||
 		!data.cohorts?.length || !data.roles?.[s.context]?.length) throw new Error("incomplete cohort timing evidence for " + s.name);

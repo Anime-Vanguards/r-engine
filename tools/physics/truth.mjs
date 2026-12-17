@@ -6,7 +6,7 @@ import { packColumns, unpackColumns } from "./columns.mjs";
 import { packRecords, unpackRecords } from "./records.mjs";
 import { archiveFormat, ArchiveUnavailable, atomic, descriptor, objectPath, parseArchivedData, readArchived, repositoryTarget, storeArchived } from "./archive.mjs";
 import { isDeepStrictEqual } from "node:util";
-import { here, studio, preludeHash, digest } from "./scenario.mjs";
+import { here, studio, preludeHash, frameClockPreludeHash, digest } from "./scenario.mjs";
 import { checkCadence, createFastItem, parseTrace } from "./trace.mjs";
 import { measuredPhysicalClock } from "./body-history.mjs";
 import { birthMeasurement, creationInventory, isFrameDelta, stepMeasurement, timeResidue } from "./birth.mjs";
@@ -205,16 +205,24 @@ export function recordedFixture(s, captures, { recording, sha256, studio: build 
 	if (!/^[0-9a-f]{64}$/.test(sha256 ?? "")) throw new Error(`${s.name}: give the SHA-256 (64 lowercase hex digits) of the recording's SHA256SUMS`);
 	// (the frame clock was a simulator's: an unmodified Studio runs its normal clock)
 	if (captures.some(raw => raw.clock === "frame")) throw new Error(`${s.name}: a Studio play test has no forced frame clock; leave clock unset or normal`);
-	// (a scene's PH frames are 60 Hz physics steps: r-engine runs one per frame and PH.at's frame numbers are written for
-	// them. A take whose PostSimulation steps are not 1/60 s ran another experiment, such as a viewless Studio's server at
-	// about 240 frames a second, or a frame that caught up after a stall, so its frames name other times; and without the
-	// steps the scorer can compare only PH0.)
+	// (a PH frame is 1/60 s of simulated time, however many PostSimulation steps a play test's server took for it: about
+	// four of 1/240 s in Studio, one in r-engine; prelude.luau). Each take carries per side and PH frame the frame's
+	// simulated time (`dt`), the os.clock interval (`wall`) and its largest single step (`step`), as prelude.luau's onFrame
+	// reports them. A take is refused when a step is over 1/30 s, a stall's catch-up that crosses frame ends, or when its
+	// frames do not reach each 1/60 s mark, which would leave the scorer a shorter span than the scene's; without the steps
+	// it can compare only PH0.)
 	const sides = s.context === "loopback" ? ["server", "client"] : [s.context];
 	for (const [i, raw] of captures.entries()) for (const side of sides) {
-		const dt = raw.cadence?.[side]?.dt;
-		if (!Array.isArray(dt) || dt.length !== s.frames) throw new Error(`${s.name}: take ${i + 1} has no ${side} cadence of ${s.frames} PostSimulation steps`);
-		const off = dt.findIndex(step => !isFrameDelta(step));
-		if (off >= 0) throw new Error(`${s.name}: take ${i + 1}'s ${side} PH${off + 1} stepped ${dt[off]} s, not 1/60 s: record at Studio's 60 Hz`);
+		const { dt, step } = raw.cadence?.[side] ?? {};
+		if (![dt, step].every(list => Array.isArray(list) && list.length === s.frames))
+			throw new Error(`${s.name}: take ${i + 1} has no ${side} cadence (dt, wall and step) for its ${s.frames} PH frames`);
+		let total = 0;
+		for (let f = 0; f < s.frames; f++) {
+			if (!(step[f] > 0 && step[f] <= 1 / 30 + 1e-6)) throw new Error(`${s.name}: take ${i + 1}'s ${side} PH${f + 1} took a ${step[f]} s step, over 1/30 s: take it again`);
+			if (!(dt[f] >= step[f] - 1e-9)) throw new Error(`${s.name}: take ${i + 1}'s ${side} PH${f + 1} lasted ${dt[f]} s, less than its ${step[f]} s step`);
+			total += dt[f];
+			if (total < (f + 1) / 60 - 1 / 480) throw new Error(`${s.name}: take ${i + 1}'s ${side} PH${f + 1} ended at ${total} s of simulated time, before ${f + 1}/60 s`);
+		}
 	}
 	const truth = { ...fixture(s, captures, true, build), recording, recordingSha256: sha256 };
 	if (!isRecorded(truth)) throw new Error(`${s.name}: the recorded fixture is incomplete`);
@@ -227,10 +235,12 @@ export function writeRecordedFixture(s, captures, recording) {
 	return truth;
 }
 
-// Why a fixture cannot score the checkout's scene, or null: another scene text or prelude, or a Studio build other than
-// the pin unless the fixture is a recording (isRecorded)
+// Why a fixture cannot score the checkout's scene, or null: another scene text or prelude (a fixture captured before 2026-12-16
+// may carry the frame-clock prelude's hash, scenario.mjs), or a Studio build other than the pin unless the fixture is a
+// recording (isRecorded)
 export function staleTruth(s, truth) {
-	if ((truth.studio === studio || isRecorded(truth)) && truth.scenarioHash === s.hash && truth.preludeHash === preludeHash) return null;
+	const prelude = truth.preludeHash === preludeHash || (!isRecorded(truth) && truth.preludeHash === frameClockPreludeHash);
+	if ((truth.studio === studio || isRecorded(truth)) && truth.scenarioHash === s.hash && prelude) return null;
 	return `stale truth (captured Studio ${truth.studio}, scenario ${truth.scenarioHash?.slice(0, 12)}, prelude ${truth.preludeHash?.slice(0, 12)})`;
 }
 

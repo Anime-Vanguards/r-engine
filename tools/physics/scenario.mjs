@@ -17,6 +17,10 @@ const source = file => normalize(fs.readFileSync(file, "utf8"));
 const prelude = source(path.join(here, "prelude.luau"));
 const stepWitness = source(path.join(here, "birth-witness.luau"));
 export const preludeHash = digest(prelude);
+// The prelude before a PH frame was 1/60 s of simulated time, when it was one PostSimulation firing. Under one 1/60 s step a
+// frame (r-engine's, and the forced frame clock of the takes captured before 2026-12-16) it ran every frame as this one does,
+// so a fixture or cohort file captured under it still scores; a Studio recording (truth.mjs isRecorded) must use this prelude.
+export const frameClockPreludeHash = "330c40ad4dccfa55badc377f968c08febbd0907d433b1976f07dc4a288e9cf24";
 
 export function cohortRanges(value, firstFrame, frames) {
 	if (value === undefined) return [];
@@ -168,8 +172,8 @@ export const secondClient = "PhysicsSecondClient";
 // callback so a loopback server can leave its scene intact until its client has sampled it.
 export const factory = `${heartbeatWait}
 local makePhysics = (function()\n${prelude}\nend)()
-local function runCase(frames, perf, write, firstTimedFrame, setPhase, scenario, onSetup)
-	local PH = makePhysics(frames, perf, write, if onSetup and not perf then 1 else firstTimedFrame, setPhase)
+local function runCase(frames, perf, write, firstTimedFrame, setPhase, scenario, onSetup, onFrame)
+	local PH = makePhysics(frames, perf, write, if onSetup and not perf then 1 else firstTimedFrame, setPhase, onFrame)
 	local previous = _G.PH
 	_G.PH = PH
 	waitHeartbeat()
@@ -183,7 +187,7 @@ local function runCase(frames, perf, write, firstTimedFrame, setPhase, scenario,
 	PH.flush()
 end`;
 export function caseFunction(s, side) {
-	return `function(write, perf, setPhase, onSetup)\nrunCase(${s.frames}, perf, write, ${s.perfFrom ?? 1}, setPhase, function(PH, Instance)\n${setupYieldReplay(section(s.text, side), s.setupYields)}\nend, onSetup)\nend`;
+	return `function(write, perf, setPhase, onSetup, onFrame)\nrunCase(${s.frames}, perf, write, ${s.perfFrom ?? 1}, setPhase, function(PH, Instance)\n${setupYieldReplay(section(s.text, side), s.setupYields)}\nend, onSetup, onFrame)\nend`;
 }
 
 // A birth replay spends the frames the take spent in each part-making Async call (birth.mjs setupYields): every

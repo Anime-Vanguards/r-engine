@@ -1,6 +1,8 @@
 --!nocheck
--- The runner supplies the header's frame count and a writer for complete lines.
-return function(defaultFrames, measureTime, write, firstTimedFrame, setPhase)
+-- The runner supplies the header's frame count and a writer for complete lines. onFrame, when given, is called at the end
+-- of every PH frame with the frame, its simulated time (the sum of its PostSimulation steps), the os.clock interval since
+-- the previous frame ended (0 for PH1) and its largest single PostSimulation step: a recording's cadence.
+return function(defaultFrames, measureTime, write, firstTimedFrame, setPhase, onFrame)
 	local RunService = game:GetService("RunService")
 
 	local PH = {}
@@ -180,7 +182,6 @@ return function(defaultFrames, measureTime, write, firstTimedFrame, setPhase)
 		end
 	end
 
-	-- Runs the scenario for `frames` frames (PostSimulation firings), sampling after each; then prints every line.
 	function PH.close()
 		for _, connection in connections do
 			connection:Disconnect()
@@ -188,6 +189,12 @@ return function(defaultFrames, measureTime, write, firstTimedFrame, setPhase)
 		table.clear(connections)
 	end
 
+	-- Runs the scenario for `frames` frames, sampling after each; then prints every line. A PH frame is 1/60 s of simulated
+	-- time: it starts at a PreSimulation (where PH.at's actions for it run) and ends at the first PostSimulation by which the
+	-- steps since PH.run add up to frame / 60 s. A 60 Hz server, and r-engine, take one 1/60 s step a frame; a Studio play
+	-- test's server can fire PostSimulation after every 1/240 s physics step, four to a PH frame. Both sample the solver at
+	-- the same simulated times, so a scene's frames, actions and samples mean the same in each. A step that crosses a frame's
+	-- end (one 1/30 s catch-up step) ends that frame late and the next early; the frame's simulated time says so.
 	function PH.run(frames)
 		frames = frames or defaultFrames
 		assert(not finished and frames == defaultFrames, "PH.run must run the frame count in the header once")
@@ -195,7 +202,12 @@ return function(defaultFrames, measureTime, write, firstTimedFrame, setPhase)
 		sample()
 		local start, elapsed, simulated, timed = nil, 0, 0, 0
 		local stats = if measureTime then game:GetService("Stats") else nil
+		-- (half a 1/240 s step absorbs a step's rounding: four steps of 1/240 s end a frame)
+		local slack = 1 / 480
+		local total, frameTime, largest, ended, atEnd, previousEnd = 0, 0, 0, 0, true, nil
 		table.insert(connections, RunService.PreSimulation:Connect(function()
+			if not atEnd then return end
+			atEnd = false
 			frame += 1
 			if actions[frame] then
 				local ok, problem = pcall(runActions, frame)
@@ -204,10 +216,17 @@ return function(defaultFrames, measureTime, write, firstTimedFrame, setPhase)
 			if frame >= firstTimedFrame and setPhase then setPhase(true, frame) end
 			if measureTime and frame >= firstTimedFrame then start = os.clock() end
 		end))
-		while frame < frames do
-			local dt = RunService.PostSimulation:Wait()
+		while ended < frames do
+			local step = RunService.PostSimulation:Wait()
 			if failure then error(failure, 0) end
-			if frame == 0 then continue end
+			if frame == 0 or atEnd then continue end
+			total += step
+			frameTime += step
+			largest = math.max(largest, step)
+			if total < frame / 60 - slack then continue end
+			local dt, now, wall, step = frameTime, os.clock(), 0, largest
+			if previousEnd then wall = now - previousEnd end
+			previousEnd, frameTime, largest, ended, atEnd = now, 0, 0, frame, true
 			if measureTime and start then
 				local interval = os.clock() - start
 				elapsed += interval
@@ -220,6 +239,7 @@ return function(defaultFrames, measureTime, write, firstTimedFrame, setPhase)
 				emit(string.format("PH-PERF %d %.9g %.9g %s", frame, interval, dt, counters))
 				start = nil
 			end
+			if onFrame then onFrame(frame, dt, wall, step) end
 			if frame >= firstTimedFrame and setPhase then setPhase(false, frame) end
 			sample()
 		end
