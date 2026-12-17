@@ -2142,5 +2142,47 @@
 			"line": "presence error ",
 			"why": "the Studio 0.751.630 client recording parity/studio_players_client_writes/2026-12-18-032109-b574e6: a client's write of Player.Presence raises the RobloxEngine capability error and reads Connected; r-engine raises the read-only error and reads Loading"
 		}
+	],
+	"humanoid_move_to": [
+		{
+			"line": "clock plain false after 8",
+			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
+		},
+		{
+			"line": "clock nan false after 8",
+			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
+		},
+		{
+			"line": "clock WalkToPoint false after 8",
+			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
+		},
+		{
+			"line": "clock dies at 2 s false after 8",
+			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
+		},
+		{
+			"line": "clock anchored, WalkSpeed 0 false after 8",
+			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
+		},
+		{
+			"line": "clock Move at 2 s false after 8",
+			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
+		},
+		{
+			"line": "clock again at 2 s false after 10",
+			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
+		},
+		{
+			"line": "clock WalkToPoint at 2 s false after 10",
+			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
+		},
+		{
+			"line": "clock out for 2 s false after 10",
+			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
+		},
+		{
+			"line": "clock a root at 2 s false after 10",
+			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
+		}
 	]
 }

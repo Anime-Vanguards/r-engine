@@ -2342,5 +2342,47 @@
 			"line": "ctx game ok \"workspace\" \"yo zzz\" \"ka plain\"",
 			"why": "the context a server's translation gets for the DataModel: Studio 0.751 picks the entry with context \"workspace\", r-engine another; not worked out (recording 2026-12-17)"
 		}
+	],
+	"humanoid_move_to": [
+		{
+			"line": "clock plain false after 8",
+			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
+		},
+		{
+			"line": "clock nan false after 8",
+			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
+		},
+		{
+			"line": "clock WalkToPoint false after 8",
+			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
+		},
+		{
+			"line": "clock dies at 2 s false after 8",
+			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
+		},
+		{
+			"line": "clock anchored, WalkSpeed 0 false after 8",
+			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
+		},
+		{
+			"line": "clock Move at 2 s false after 8",
+			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
+		},
+		{
+			"line": "clock again at 2 s false after 10",
+			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
+		},
+		{
+			"line": "clock WalkToPoint at 2 s false after 10",
+			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
+		},
+		{
+			"line": "clock out for 2 s false after 10",
+			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
+		},
+		{
+			"line": "clock a root at 2 s false after 10",
+			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
+		}
 	]
 }
