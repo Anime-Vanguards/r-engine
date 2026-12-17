@@ -1649,10 +1649,26 @@ pub fn clone_instance_mapped(state: &mut State, reflection: &Reflection, root: I
     let mut map: Vec<(InstanceId, InstanceId)> = Vec::new();
     let mut flags_seen = CopySeen::default();
     let result = copy_tree(state, reflection, root, &mut map, &mut flags_seen)?;
+    copied(state, &map, &flags_seen);
+    Some((result, map))
+}
+
+/// Instance.fromExisting's copy of `original`: without what is below it, and "even if the existing object had Instance.Archivable set to
+/// false" (Roblox's Instance reference, not measured). As [`clone_instance_mapped`] gives it.
+pub fn clone_alone(state: &mut State, reflection: &Reflection, original: InstanceId) -> Option<(InstanceId, Vec<(InstanceId, InstanceId)>)> {
+    let mut map: Vec<(InstanceId, InstanceId)> = Vec::new();
+    let mut flags_seen = CopySeen::default();
+    let result = copy_one(state, reflection, original, &mut map, &mut flags_seen)?;
+    copied(state, &map, &flags_seen);
+    Some((result, map))
+}
+
+/// What copies need once all are made: references to copied instances lead to their copies, tags are counted
+fn copied(state: &mut State, map: &[(InstanceId, InstanceId)], flags_seen: &CopySeen) {
     if flags_seen.refs || flags_seen.own_attrs {
         let copies: rustc_hash::FxHashMap<InstanceId, InstanceId> = map.iter().copied().collect();
         if flags_seen.refs {
-            for &(_, copy) in &map {
+            for &(_, copy) in map {
                 if !state.dom.at(copy).has(flags::HOLDS_REFS) {
                     continue;
                 }
@@ -1677,7 +1693,7 @@ pub fn clone_instance_mapped(state: &mut State, reflection: &Reflection, root: I
         // a client and a server: tools/parity/probes/datatype_edges.luau `clone-attribute`); a lazily imported plan node's attributes
         // come from a file and hold no instance
         if flags_seen.own_attrs {
-            for &(_, copy) in &map {
+            for &(_, copy) in map {
                 if !state.dom.at(copy).has_cold() {
                     continue;
                 }
@@ -1695,7 +1711,7 @@ pub fn clone_instance_mapped(state: &mut State, reflection: &Reflection, root: I
         }
     }
     if flags_seen.tags {
-        for &(_, copy) in &map {
+        for &(_, copy) in map {
             if !state.dom.at(copy).has_cold() || state.dom.at(copy).cold().tags.is_empty() {
                 continue;
             }
@@ -1705,8 +1721,7 @@ pub fn clone_instance_mapped(state: &mut State, reflection: &Reflection, root: I
             }
         }
     }
-    crate::meshes_collision::cloned(state, &map);
-    Some((result, map))
+    crate::meshes_collision::cloned(state, map);
 }
 
 #[derive(Default)]
@@ -1739,6 +1754,9 @@ fn copy_tree(
             match step {
                 CopyStep::Attach(copy, parent) => state.dom.attach(copy, parent),
                 CopyStep::Copy(original, parent) => {
+                    if !archivable(state, original) {
+                        continue;
+                    }
                     let Some(copy) = copy_one(state, reflection, original, map, seen) else { continue };
                     match parent {
                         Some(parent) => steps.push(CopyStep::Attach(copy, parent)),
@@ -1755,7 +1773,7 @@ fn copy_tree(
     root
 }
 
-/// [`copy_tree`]'s copy of one instance, unparented; None when it is not Archivable or its class is [`UNCOPIED`].
+/// [`copy_tree`]'s copy of one instance, unparented; None when its class is [`UNCOPIED`].
 fn copy_one(
     state: &mut State,
     reflection: &Reflection,
@@ -1765,7 +1783,7 @@ fn copy_one(
 ) -> Option<InstanceId> {
     let source = state.dom.at(original);
     let class = source.class;
-    if !archivable(state, original) || reflection.class(class).uncopied {
+    if reflection.class(class).uncopied {
         return None;
     }
     let mut props = source.props().copied_without(K::Parent as NameId);

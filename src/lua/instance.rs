@@ -684,6 +684,9 @@ fn assign_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue,
             };
             // (a write starts the callback's runs afresh: no thread an earlier run kept goes on, lua/bindable.rs run_own)
             super::bindable::callback_written(lua, engine, id, &old)?;
+            if matches!(value, LuaValue::Function(_)) {
+                engine.state.borrow_mut().sched.invoke_found(id);
+            }
             if engine.loopback.borrow().is_some() && matches!(value, LuaValue::Function(_)) {
                 crate::loopback::remotes::callback_set(lua, engine, id)?;
             }
@@ -1714,9 +1717,18 @@ pub fn pivot_cold(engine: &Engine, id: InstanceId) -> f64 {
 
 /// InstanceModule.Clone (materializing the subtree first).
 pub fn clone(engine: &Engine, id: InstanceId) -> Option<InstanceId> {
+    copy(engine, id, false)
+}
+
+/// Instance.fromExisting's copy ([`core::clone_alone`]): `id` without what is below it, Archivable or not
+pub(crate) fn clone_alone(engine: &Engine, id: InstanceId) -> Option<InstanceId> {
+    copy(engine, id, true)
+}
+
+fn copy(engine: &Engine, id: InstanceId, alone: bool) -> Option<InstanceId> {
     let root_cold = {
         let state = engine.state.borrow();
-        if matches!(state.dom.raw_get(id, K::Archivable as NameId), Some(Value::Bool(false))) {
+        if !alone && matches!(state.dom.raw_get(id, K::Archivable as NameId), Some(Value::Bool(false))) {
             return None;
         }
         // (a playing client and a server copy no Player, its Archivable true or not: Clone answers nil, at identity 2 and 4 alike;
@@ -1729,7 +1741,8 @@ pub fn clone(engine: &Engine, id: InstanceId) -> Option<InstanceId> {
     };
     project::materialize_deep(engine, id);
     let mut state = engine.state.borrow_mut();
-    let (copy, pairs) = core::clone_instance_mapped(&mut state, &engine.reflection, id).unzip();
+    let copied = if alone { core::clone_alone(&mut state, &engine.reflection, id) } else { core::clone_instance_mapped(&mut state, &engine.reflection, id) };
+    let (copy, pairs) = copied.unzip();
     if let (Some(_), Some(pairs)) = (copy, pairs.as_ref()) {
         // `pairs` is already in exact preorder (root first, depth-first), matching `once(copy).chain(dom.descendants(copy))`
         let mut work: f64 = 0.0;
@@ -1746,7 +1759,7 @@ pub fn clone(engine: &Engine, id: InstanceId) -> Option<InstanceId> {
             // frame is read cold: cost.rs Path::Clone, first_cloned, clone_cold. The copy is made now, so it is hot.)
             work += touched.first_path(crate::cost::Path::Clone);
             work += touched.cloned_source(id.index, state.dom.at(id).class, Some(root_cold));
-            if !state.dom.at(id).children.is_empty() {
+            if !alone && !state.dom.at(id).children.is_empty() {
                 for node in state.dom.descendants(id) {
                     work += touched.cloned_source(node.index, state.dom.at(node).class, None);
                 }

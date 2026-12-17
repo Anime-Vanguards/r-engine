@@ -106,7 +106,7 @@ pub fn data_changed(lua: &Lua, patch: &serde_json::Value) -> LuaResult<()> {
 }
 
 /// The named registry value holding the stubs' primitives (R): [`set_profile`] gives them a new client profile
-const STUBS: &str = "r-engine.stubs";
+pub(crate) const STUBS: &str = "r-engine.stubs";
 
 /// R.Profile: the client profile's set fields as Luau tables, with its player's `UserId`, when it sets a field the service
 /// stubs read ([`crate::client_profile::ClientProfile::read_by_luau`]); else nil, and the stubs answer as without a profile.
@@ -743,9 +743,31 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             let item = e.reflection.enum_item("MessageType", name).unwrap();
             entry.raw_set("messageType", enum_item_value(lua, &e, item)?)?;
             entry.raw_set("timestamp", line.timestamp)?;
+            // (a copy: what a caller writes to it stays out of the history)
+            if let Some(crate::value::Value::Lua(context)) = &line.context
+                && let LuaValue::Table(context) = &**context
+            {
+                let copy = lua.create_table()?;
+                context.for_each(|key: LuaValue, value: LuaValue| copy.raw_set(key, value))?;
+                entry.raw_set("context", copy)?;
+            }
             history.raw_set(index + 1, entry)?;
         }
         Ok(history)
+    })?)?;
+    // LogService:ClearOutput: "GetLogHistory() will not return any entries from before the ClearOutput() call" (its reference)
+    let e = engine.clone();
+    r.set("LogClear", super::lua_fn(lua, move |_, ()| {
+        let cleared = std::mem::take(&mut e.state.borrow_mut().log_history);
+        drop(cleared);
+        Ok(())
+    })?)?;
+    // BindableFunction:Invoke of a function with no OnInvoke: the thread, which yields next, goes on once it is set
+    let e = engine.clone();
+    r.set("InvokeWaits", super::lua_fn(lua, move |_, (function, thread): (LuaValue, LuaThread)| {
+        let function = instance_of(&function)?;
+        e.state.borrow_mut().sched.invoke_waits(function, thread);
+        Ok(())
     })?)?;
     // LogService's logging methods (services.luau): a line of a kind with the converted context MessageOut passes on
     let e = engine.clone();
@@ -1301,6 +1323,20 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             let serial = SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             let content = crate::value::ContentValue::Opaque(serial, crate::value::Str::new(&uri.as_bytes()));
             lua.create_any_userdata(types::LContent::new(lua, content))
+        })?,
+    )?;
+    // What an Opaque Content copies (its snapshot's id), else nil: CreateEditableImageAsync reads the image back ("To edit the
+    // image again, pass the opaque content to CreateEditableImageAsync()": AssetService.yaml, CreateDataModelContentAsync)
+    r.set(
+        "OpaqueUri",
+        super::lua_fn(lua, |_, content: LuaValue| {
+            Ok(match convert::from_lua(&content) {
+                crate::value::Value::Content(content) => match &*content {
+                    crate::value::ContentValue::Opaque(_, uri) => Some(uri.to_string()),
+                    _ => None,
+                },
+                _ => None,
+            })
         })?,
     )?;
     // A method's int64 argument (convert::int64_argument) as its decimal text, which keeps every int64 apart (a number holds

@@ -1520,11 +1520,7 @@ fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
             if !core::makes(&e.reflection, class) {
                 return raise_plain(format!("Unable to create an Instance of type \"{class_name}\""));
             }
-            let Some(copy) = instance::clone(&e, existing) else { return Ok(values([LuaValue::Nil])) };
-            let children = e.state.borrow().dom.at(copy).children.to_vec();
-            for child in children {
-                instance::destroy(lua, &e, child)?;
-            }
+            let Some(copy) = instance::clone_alone(&e, existing) else { return Ok(values([LuaValue::Nil])) };
             Ok(values([instance_value(lua, &e, copy)?]))
         })?,
     )?;

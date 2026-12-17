@@ -340,7 +340,10 @@ pub fn register(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
 /// - `InstanceHandle.new(instance)` makes one of any Instance (a parentless or destroyed one, a service, the DataModel), `new()`
 ///   and `new(nil)` one of none, extra arguments ignored; any other argument, a handle too, raises `InstanceHandle.new expects
 ///   an Instance argument`, without a position. The library is a frozen table holding `new` alone.
-/// - Its one member is `Get`, which answers the instance (rawequal to it, a destroyed one too) or nil. Each read of `handle.Get`
+/// - `Wait(timeout?)` (documented, not measured: the handles measured had none) returns the instance, or nil for a handle of none,
+///   at once, and raises for a timeout that is no number above zero. Every handle here is made of an instance the side has, or of
+///   none, so it has nothing to wait for.
+/// - Its other member is `Get`, which answers the instance (rawequal to it, a destroyed one too) or nil. Each read of `handle.Get`
 ///   gives a new function (`h.Get == h.Get` is false), a C function named Get whose wrong self raises Luau's own errors at the
 ///   calling line (`invalid argument #1 to 'Get' (InstanceHandle expected, got number)`, `missing argument #1 to 'Get'
 ///   (InstanceHandle expected)`); `:Get()` runs it through a `__namecall`. Any other string key, read, written or called as a
@@ -414,13 +417,42 @@ fn register_instance_handle(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         })
     }))?;
     let e = engine.clone();
-    let dotted = get.clone();
+    let wait = super::create_boxed_fn(lua, Box::new(move |lua, args: LuaMultiValue| {
+        let args = Args::new(args);
+        super::encode(lua, match instance_handle_of(args.get(0)) {
+            None if args.is_empty() => raise_at_caller("missing argument #1 to 'Wait' (InstanceHandle expected)"),
+            None => raise_at_caller(format!("invalid argument #1 to 'Wait' (InstanceHandle expected, got {})", typeof_value(&e, args.get(0)))),
+            Some(target) => {
+                let timeout = match args.get(1) {
+                    LuaValue::Nil => None,
+                    LuaValue::Number(number) => Some(*number),
+                    LuaValue::Integer(number) => Some(*number as f64),
+                    _ => Some(f64::NAN),
+                };
+                if timeout.is_some_and(|timeout| timeout.is_nan() || timeout <= 0.0) {
+                    raise_plain("timeout must be a number greater than zero")
+                } else {
+                    match target.filter(|id| e.state.borrow().dom.get(*id).is_some()) {
+                        Some(id) => super::instance_value(lua, &e, id).map(|value| values([value])).map_err(Flow::from),
+                        None => Ok(values([LuaValue::Nil])),
+                    }
+                }
+            }
+        })
+    }))?;
+    let e = engine.clone();
+    let (dotted, dotted_wait) = (get.clone(), wait.clone());
     let index = wrapped(lua, engine, "__index", move |lua, args| {
         let args = Args::new(args);
-        if let LuaValue::String(key) = args.get(1)
-            && &*key.as_bytes() == b"Get"
-        {
-            return Ok(values([LuaValue::Function(super::cfunction::over_rust(lua, "Get", super::cfunction::Kind::Served, dotted.clone())?)]));
+        if let LuaValue::String(key) = args.get(1) {
+            let member = match &*key.as_bytes() {
+                b"Get" => Some(("Get", &dotted)),
+                b"Wait" => Some(("Wait", &dotted_wait)),
+                _ => None,
+            };
+            if let Some((name, function)) = member {
+                return Ok(values([LuaValue::Function(super::cfunction::over_rust(lua, name, super::cfunction::Kind::Served, function.clone())?)]));
+            }
         }
         unknown_member(&e, args.get(1), "InstanceHandle", false)
     })?;
@@ -450,6 +482,7 @@ fn register_instance_handle(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     lock_metatable(lua, &sample)?;
     let calls = lua.create_table()?;
     calls.raw_set("Get", get)?;
+    calls.raw_set("Wait", wait)?;
     super::raw::set_table_namecall(lua, &sample, calls, "InstanceHandle", lua.create_table()?)?;
 
     let e = engine.clone();
@@ -1320,7 +1353,9 @@ fn register_content(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         "fromUri",
         named(lua, "fromUri", Library, super::create_boxed_val(lua, Box::new(|lua, uri| {
             let text = string_of(lua, &uri)?;
-            lua.create_any_userdata(LContent::new(lua, ContentValue::Uri(Str::from(text)))).map(LuaValue::UserData)
+            // ("If uri is empty, Content.none will be returned instead": documented)
+            let value = if text.is_empty() { ContentValue::None } else { ContentValue::Uri(Str::from(text)) };
+            lua.create_any_userdata(LContent::new(lua, value)).map(LuaValue::UserData)
         }))?)?,
     )?;
     let none_value = lua.create_any_userdata(LContent::new(lua, ContentValue::None))?;
@@ -1956,6 +1991,17 @@ fn local_parts(millis: f64) -> Parts {
     }
 }
 
+/// fromLocalTime's instant for the one its units name read as universal time: the instant whose local time those units are, with
+/// the zone's offset at that date (daylight saving too), so ToLocalTime gives them back (documented). Units the zone skips or
+/// repeats take its standard offset.
+fn local_instant(millis: f64) -> f64 {
+    use chrono::{DateTime, Local, TimeZone};
+    let offset = DateTime::from_timestamp((millis / 1000.0).floor() as i64, 0)
+        .and_then(|time| Local.offset_from_local_datetime(&time.naive_utc()).single())
+        .map_or_else(scheduler::standard_offset_min_seconds, |offset| offset.local_minus_utc() as f64);
+    millis - offset * 1000.0
+}
+
 struct DateLocale {
     months: [&'static str; 12],
     months_short: [&'static str; 12],
@@ -2100,6 +2146,43 @@ const LOCALE_JA_JP: DateLocale = DateLocale {
     ],
 };
 
+/// The forms the reference's String Format tables give for zh-cn (the rest of the months and weekdays as they name the first)
+const LOCALE_ZH_CN: DateLocale = DateLocale {
+    months: ["一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"],
+    months_short: ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"],
+    days: ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"],
+    days_short: ["周日", "周一", "周二", "周三", "周四", "周五", "周六"],
+    days_min: ["日", "一", "二", "三", "四", "五", "六"],
+    // (its A and a name six parts of the day: zh_cn_meridiem)
+    am: ("上午", "上午"),
+    pm: ("下午", "下午"),
+    formats: [
+        ("LLLL", "YYYY年M月D日ddddAh点mm分"),
+        ("llll", "YYYY年M月D日dddd HH:mm"),
+        ("LTS", "HH:mm:ss"),
+        ("LLL", "YYYY年M月D日Ah点mm分"),
+        ("lll", "YYYY年M月D日 HH:mm"),
+        ("LL", "YYYY年M月D日"),
+        ("ll", "YYYY年M月D日"),
+        ("LT", "HH:mm"),
+        ("L", "YYYY/MM/DD"),
+        ("l", "YYYY/M/D"),
+    ],
+};
+
+/// zh-cn's A and a: the reference names the six words (凌晨|早上|上午|中午|下午|晚上) but not their hours, only that 20:30 is 晚上.
+/// The hours are ours: before 6:00, 9:00, 11:30, 12:30 and 18:00, then the evening.
+fn zh_cn_meridiem(hour: f64, minute: f64) -> &'static str {
+    match (hour * 100.0 + minute) as i64 {
+        ..600 => "凌晨",
+        600..900 => "早上",
+        900..1130 => "上午",
+        1130..1230 => "中午",
+        1230..1800 => "下午",
+        _ => "晚上",
+    }
+}
+
 fn date_locale(locale: &str) -> &'static DateLocale {
     if locale.eq_ignore_ascii_case("en-gb") {
         &LOCALE_EN_GB
@@ -2109,6 +2192,8 @@ fn date_locale(locale: &str) -> &'static DateLocale {
         &LOCALE_DE_DE
     } else if locale.eq_ignore_ascii_case("ja-jp") {
         &LOCALE_JA_JP
+    } else if locale.eq_ignore_ascii_case("zh-cn") {
+        &LOCALE_ZH_CN
     } else {
         &LOCALE_EN_US
     }
@@ -2119,8 +2204,8 @@ fn date_locale(locale: &str) -> &'static DateLocale {
 /// without its brackets, any other character as it is. There are no ordinal tokens (`Do` is the day and a literal o,
 /// `14o`), and `Y`, `Q`, `w`, `W`, `e`, `E`, `g`, `G`, `k`, `Z`, `X`, `x` are literals too. `DDD` / `DDDD` are the day
 /// of the year, `d` the weekday (0 Sunday), `dd` its short 2-letter form, `S` / `SS` / `SSS` tenths, hundredths and
-/// milliseconds (`SSSS` is `SSS` then `S`). Measured locales: en-us, en-gb, fr-fr, de-de, ja-jp (other or unknown
-/// locales fall back to en-us).
+/// milliseconds (`SSSS` is `SSS` then `S`). Measured locales: en-us, en-gb, fr-fr, de-de, ja-jp; zh-cn as the reference's
+/// tables give it (other or unknown locales fall back to en-us).
 fn format_parts(t: &Parts, format: &str, locale: &str) -> String {
     const TOKENS: [&str; 27] = [
         "YYYY", "MMMM", "DDDD", "dddd", "MMM", "DDD", "ddd", "SSS", "YY", "MM", "DD", "dd", "HH", "hh", "mm", "ss", "SS", "M",
@@ -2159,6 +2244,7 @@ fn format_parts(t: &Parts, format: &str, locale: &str) -> String {
             "SSS" => format!("{:03}", t.millisecond as i64),
             "SS" => format!("{:02}", (t.millisecond as i64) / 10),
             "S" => format!("{}", (t.millisecond as i64) / 100),
+            "A" | "a" if std::ptr::eq(loc, &LOCALE_ZH_CN) => zh_cn_meridiem(t.hour, t.minute).to_string(),
             "A" => if t.hour < 12.0 { loc.am.0 } else { loc.pm.0 }.to_string(),
             "a" => if t.hour < 12.0 { loc.am.1 } else { loc.pm.1 }.to_string(),
             _ => String::new(),
@@ -2648,7 +2734,6 @@ fn register_date_time(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         super::raw::set_table_namecall(lua, &sample, calls, "DateTime", lua.create_table()?)?;
     }
 
-    let standard_offset_millis = scheduler::standard_offset_min_seconds() * 1000.0;
     let library = lua.create_table()?;
     let e = engine.clone();
     library.set(
@@ -2678,7 +2763,7 @@ fn register_date_time(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     library.set("fromUnixTimestampMillis", wrapped(lua, engine, "fromUnixTimestampMillis", timestamp("fromUnixTimestampMillis", 1.0, TIMESTAMP_MILLIS_OUT_OF_RANGE, engine.clone()))?)?;
     // (the units are checked from the last one passed to the first, as a client does: fromUniversalTime(Vector3.one, "x")
     // raises for argument #2; Studio 0.747, datatype_errors.luau)
-    let from_units = |name: &'static str, offset_millis: f64, engine: Rc<Engine>| {
+    let from_units = |name: &'static str, instant: fn(f64) -> f64, engine: Rc<Engine>| {
         move |lua: &Lua, args: LuaMultiValue| -> Ret {
             let args = Args::new(args);
             let mut fields = [None; 7];
@@ -2686,13 +2771,13 @@ fn register_date_time(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 *field = date_time_number(lua, &engine, &args, index, name)?;
             }
             match date_time_millis(fields) {
-                Ok(millis) => Ok(values([make_date_time(lua, millis - offset_millis)?])),
+                Ok(millis) => Ok(values([make_date_time(lua, instant(millis))?])),
                 Err(message) => raise_plain(message),
             }
         }
     };
-    library.set("fromUniversalTime", wrapped(lua, engine, "fromUniversalTime", from_units("fromUniversalTime", 0.0, engine.clone()))?)?;
-    library.set("fromLocalTime", wrapped(lua, engine, "fromLocalTime", from_units("fromLocalTime", standard_offset_millis, engine.clone()))?)?;
+    library.set("fromUniversalTime", wrapped(lua, engine, "fromUniversalTime", from_units("fromUniversalTime", |millis| millis, engine.clone()))?)?;
+    library.set("fromLocalTime", wrapped(lua, engine, "fromLocalTime", from_units("fromLocalTime", local_instant, engine.clone()))?)?;
     // (no argument at all answers nil, as text that is no date does; nil passed raises: Studio 0.747, datatype_errors.luau)
     let e = engine.clone();
     library.set(

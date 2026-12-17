@@ -320,6 +320,22 @@ impl Limits {
             ("ProximityPromptService", "MaxIndicatorsVisible") => Limits::Range(0.0, 64.0),
             ("UserInputService", "MouseDeltaSensitivity") => Limits::Range(0.0, 10.0),
             ("StarterPlayer", "CharacterJumpPower") => Limits::Range(0.0, 1000.0),
+            // (documented, not measured, each on its class's reference page: "limited to the range of -25 to 25", "clamped between 0
+            // and 1", "clamped to the range [0, 60]"; a light's on Lighting.ExtendLightRangeTo120's, "always 120 studs", which names
+            // no lower end)
+            ("PointLight" | "SpotLight" | "SurfaceLight", "Range") => Limits::Range(f64::NEG_INFINITY, 120.0),
+            ("Beam" | "Trail", "LightInfluence") => Limits::Range(0.0, 1.0),
+            ("Fire", "Heat") => Limits::Range(-25.0, 25.0),
+            // ("It must be in the range of 2 to 30", "[0, 1]", "[-25, 25]", "[0.1, 100]", "Value between 0 and 1")
+            ("Fire", "Size") => Limits::Range(2.0, 30.0),
+            ("Smoke", "Opacity") => Limits::Range(0.0, 1.0),
+            ("Smoke", "RiseVelocity") => Limits::Range(-25.0, 25.0),
+            ("Smoke", "Size") => Limits::Range(0.1_f32 as f64, 100.0),
+            ("Fire" | "Smoke" | "Sparkles" | "Explosion", "TimeScale") => Limits::Range(0.0, 1.0),
+            ("Atmosphere", "StartDistance") => Limits::Range(0.0, f64::INFINITY),
+            ("Lighting", "AmbientOcclusionIntensity") => Limits::Range(0.0, 1.0),
+            ("Sky", "SunAngularSize") => Limits::Range(0.0, 60.0),
+            ("Dialog", "TriggerDistance") => Limits::Range(0.0, 400.0),
             _ => Limits::None,
         }
     }
@@ -664,6 +680,7 @@ impl std::fmt::Debug for DumpSource {
 /// Members services.luau / query.luau give behaviours that the Studio dump does not list (Player
 /// methods are not in it), interned at load so behaviours can register them ([`BEHAVIOR_METHODS`] files them).
 const BEHAVIOR_ONLY_NAMES: &[&str] = &[
+    "ClearCharacterAppearance",
     "DistanceFromCharacter", "GetFriendsOnline", "GetJoinData", "GetMouse", "GetNetworkPing", "GetRankInGroup",
     "GetRankInGroupAsync", "GetRoleInGroup", "GetRoleInGroupAsync", "HasAppearanceLoaded", "IsFriendsWith", "IsInGroup",
     "IsInGroupAsync", "IsVerified", "LoadCharacter", "LoadCharacterAsync", "LoadCharacterBlocking", "LoadCharacterWithHumanoidDescription",
@@ -777,12 +794,16 @@ const DOCUMENTED_DEFAULTS: &[(&str, &str, DocumentedDefault)] = &[
     ("TextBox", "InputSink", DocumentedDefault::Item("InputSink", "None")),
 ];
 
-fn default_supplement() -> [(&'static str, &'static str, Variant); 32] {
+fn default_supplement() -> [(&'static str, &'static str, Variant); 35] {
     use rbx_dom_weak::types::{Content, NumberRange, NumberSequence, NumberSequenceKeypoint};
     let first = || Variant::Enum(rbx_dom_weak::types::Enum::from_u32(0));
     let constant = |value| Variant::NumberSequence(NumberSequence { keypoints: vec![NumberSequenceKeypoint::new(0.0, value, 0.0), NumberSequenceKeypoint::new(1.0, value, 0.0)] });
     let still = || Variant::NumberRange(NumberRange::new(0.0, 0.0));
     [
+        ("Atmosphere", "StartDistance", Variant::Float32(0.0)),
+        ("Lighting", "AmbientOcclusionIntensity", Variant::Float32(1.0)),
+        // (Connected: r-engine's players have no device still loading; "some devices ... are PlayerPresence.Connected without waiting")
+        ("Player", "Presence", Variant::Enum(rbx_dom_weak::types::Enum::from_u32(1))),
         ("Player", "Neutral", Variant::Bool(true)),
         ("Player", "TeamColor", Variant::BrickColor(rbx_dom_weak::types::BrickColor::White)),
         ("Player", "AgeChecked", first()),
@@ -885,6 +906,10 @@ const PROPERTY_SUPPLEMENT: &[(&str, &str, &str, &str, bool, bool)] = &[
     ("StyleQuery", "ConditionsSerialize", "any", "BinaryString", false, true),
     // (the Terrain's material colours, which scripts reach only through GetMaterialColor and SetMaterialColor: world/terrain_colors.rs)
     ("Terrain", "MaterialColors", "any", "BinaryString", false, true),
+    // (members newer than the dump, as the reference has them: Atmosphere.yaml, Lighting.yaml, Player.yaml)
+    ("Atmosphere", "StartDistance", "number", "float", true, true),
+    ("Lighting", "AmbientOcclusionIntensity", "number", "float", true, true),
+    ("Player", "Presence", "EnumItem", "PlayerPresence", true, false),
     ("Workspace", "StreamingMinRadius", "number", "int", true, true),
     ("Workspace", "StreamingTargetRadius", "number", "int", true, true),
     ("Workspace", "StreamOutBehavior", "EnumItem", "StreamOutBehavior", true, true),
@@ -941,7 +966,16 @@ const PROPERTY_SUPPLEMENT: &[(&str, &str, &str, &str, bool, bool)] = &[
 
 /// Of [`PROPERTY_SUPPLEMENT`], the read-only ones (no Write permit: "Unable to assign property DeviceTrustLevel. Property is read
 /// only", after the value's cast)
-const READ_ONLY_SUPPLEMENT: &[(&str, &str)] = &[("Player", "DeviceTrustLevel"), ("VoiceChatInternal", "VoiceChatState")];
+const READ_ONLY_SUPPLEMENT: &[(&str, &str)] = &[
+    ("Player", "DeviceTrustLevel"),
+    ("Player", "Presence"),
+    ("VoiceChatInternal", "VoiceChatState"),
+];
+
+/// Enums newer than the dump, as the reference lists them: (enum, its items from 0 up)
+const ENUM_SUPPLEMENT: &[(&str, &[&str])] = &[
+    ("PlayerPresence", &["Loading", "Connected"]),
+];
 
 /// The classes the Instance properties of a class only rbx-dom describes take ([`PropertyInfo::instance_type`]: rbx-dom names
 /// none), as data/reflection-security.json lists them, those a game script may write: (class, property, the class)
@@ -1419,6 +1453,12 @@ impl Reflection {
     fn apply_supplements(&mut self, superclass_names: &[Option<String>]) {
         // (the rows a dump or rbx-dom lists already: their defaults are that source's, not [`default_supplement`]'s)
         let mut listed: Vec<(&str, &str)> = Vec::new();
+        for (name, items) in ENUM_SUPPLEMENT {
+            if !self.enum_ids.contains_key(*name) {
+                let items: Vec<DumpEnumItem> = items.iter().enumerate().map(|(value, item)| DumpEnumItem { name: (*item).into(), value: value as f64 }).collect();
+                self.define_enum(name, &items);
+            }
+        }
         for (class, name, script_type, engine_type, scriptable, serialized) in PROPERTY_SUPPLEMENT {
             if let Some(&id) = self.class_ids.get(*class) {
                 let known = self.classes[id as usize].own_properties.iter().any(|&index| self.names[self.properties[index as usize].name as usize].as_ref() == *name);

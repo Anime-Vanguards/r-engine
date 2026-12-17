@@ -24,6 +24,8 @@ pub mod localization;
 pub mod context_actions;
 pub(crate) mod content_provider;
 pub(crate) mod core_settings;
+pub(crate) mod documented;
+mod spawn_teams;
 #[cfg(test)]
 mod core_settings_tests;
 #[cfg(test)]
@@ -1082,6 +1084,7 @@ pub fn install(engine: &Rc<Engine>) {
     install_workspace_and_camera(&mut behaviors, &reflection, &options);
     install_players(engine, &mut behaviors, &reflection, &options);
     install_constrained_values(&mut behaviors, &reflection);
+    documented::install(&mut behaviors, &reflection);
     install_run_service(engine, &mut behaviors, &reflection, &options);
     install_topbar(engine);
     // Actor messages (lua/actors.rs)
@@ -1090,6 +1093,7 @@ pub fn install(engine: &Rc<Engine>) {
 
     // TweenService, Instance:QueryDescendants, AnimationTracks
     tween::install(engine, &mut behaviors);
+    spawn_teams::install(engine);
     // VideoFrames: their video's load and playback
     video_frame::install(engine, &mut behaviors);
     reflection_service::install(engine, &mut behaviors);
@@ -2536,7 +2540,10 @@ fn install_starter_debris(behaviors: &mut Behaviors, reflection: &Reflection, op
             if let Some(item) = item {
                 super::lua::refs::admit(engine, super::lua::refs::Hold::Work, "AddItem")?;
                 // (the scheduler keeps the item alive, lua/raw.rs collection, until Debris destroys it)
-                engine.state.borrow_mut().sched.add_debris(item, lifetime);
+                let oldest = engine.state.borrow_mut().sched.add_debris(item, lifetime);
+                if let Some(oldest) = oldest {
+                    crate::lua::instance::destroy(lua, engine, oldest)?;
+                }
             }
             Ok(none())
         }));

@@ -831,8 +831,8 @@ Method("AssetService", "CreateEditableImageAsync", function(Self, Source, Settin
 		then Source.Uri
 		elseif type(Source) == "number" then `rbxassetid://{Source}`
 		elseif type(Source) == "string" then Source
-		else nil
-	local Width, Height, Pixels, Problem = nil, nil, nil, nil
+		elseif typeof(Source) == "Content" and Source.SourceType == Enum.ContentSourceType.Opaque then R.OpaqueUri(Source) else nil
+	local Width, Height, Pixels, Problem = R.CopiedImage(Source) -- ("... or as an object within the place")
 	if Uri then
 		if R.LiveFetches then R.AwaitAsset("image", Uri) end Width, Height, Pixels, Problem = R.LoadImage(Uri)
 		if not Pixels then
@@ -1031,7 +1031,7 @@ end)
 -- (GetFriendsOnline and GetFriendsOnlineAsync are with the friends methods at this file's end: the local player's online
 -- friends, after the count's cast, the warning past 200 friends, the local player check and the wait for the web's answer;
 -- the lines here keep their place)
-Method("Player", "IsVerified", function()
+Method("Player", "IsVerified", function() if not game:GetService("RunService"):IsServer() then error("IsVerified can only be called from the server", 0) end
 	return false
 end)
 Method("Player", "GetNetworkPing", function()
@@ -1245,7 +1245,7 @@ for _, Name in { "PromptPurchase", "PromptProductPurchase", "PromptGamePassPurch
 	Method("MarketplaceService", Name, function() Missing("MarketplaceService", Name) end)
 end
 
-Method("PolicyService", "GetPolicyInfoForPlayerAsync", function() -- (a playing 0.747 client's whole table offline, measured 2026-11-26; an offline server raised "Http request failed to get policy info.")
+Method("PolicyService", "GetPolicyInfoForPlayerAsync", function(_, Player) if typeof(Player) == "Instance" and not Player:IsA("Player") then error("Instance was not a player", 0) end -- (a playing 0.747 client's whole table offline, measured 2026-11-26; an offline server raised "Http request failed to get policy info.")
 	return {
 		AllowedExternalLinkReferences = {},
 		AreAdsAllowed = true, ArePaidRandomItemsRestricted = false,
@@ -1322,7 +1322,7 @@ end)
 Method("BindableFunction", "Invoke", function(Self, ...)
 	local Callback = R.GetCallback(Self, "OnInvoke")
 	if not Callback or not coroutine.isyieldable() then -- (where the thread cannot yield: R.InvokeApart, at the end)
-		if Callback then return R.InvokeApart(Self, Callback, ...) elseif coroutine.isyieldable() then return coroutine.yield() end error("thread is not yieldable", 0)
+		if Callback then return R.InvokeApart(Self, Callback, ...) elseif not coroutine.isyieldable() then error("thread is not yieldable", 0) end repeat R.InvokeWaits(Self, coroutine.running()) coroutine.yield() Callback = R.GetCallback(Self, "OnInvoke") until Callback
 	end
 	if Self:GetActor() then
 		Charge(Cost.ActorInvoke) -- (a call into an Actor's VM: 1.0 us in Studio)
@@ -2083,9 +2083,9 @@ end
 
 -- Chat:Chat(partOrCharacter, message, color) (measured likewise): its casts (a color is a ChatColor, Blue when left off), then
 -- "partOrCharacter must be non-nil", "partOrCharacter must be in the Workspace", "message must be non-empty". The bubble it
--- shows is a client's GUI, not emulated.
-Method("Chat", "Chat", function(_, ...)
-	local Part, Message = CastAll({ { "Object" }, { "string" }, { "ChatColor", Enum.ChatColor.Blue } }, ...)
+-- shows is a client's GUI, not drawn here; Chat.Chatted fires with the three ("Fires when Chat:Chat() is called": its reference).
+Method("Chat", "Chat", function(Self, ...)
+	local Part, Message, Color = CastAll({ { "Object" }, { "string" }, { "ChatColor", Enum.ChatColor.Blue } }, ...)
 	if Part == nil then
 		error("partOrCharacter must be non-nil", 0)
 	elseif not Part:IsDescendantOf(workspace) then
@@ -2093,7 +2093,7 @@ Method("Chat", "Chat", function(_, ...)
 	elseif Message == "" then
 		error("message must be non-empty", 0)
 	end
-	Missing("Chat", "Chat")
+	R.FireEvent(Self, "Chatted", Part, Message, Color) Missing("Chat", "Chat (the bubble is not drawn)")
 end)
 
 -- MarketplaceService:PromptSubscriptionPurchase(user, subscriptionId) (measured likewise): its casts, then "First argument to
@@ -2203,8 +2203,8 @@ Method("ContentProvider", "Preload", function(_, Id)
 end)
 for _, Name in { "RegisterEncryptedAsset", "RegisterSessionEncryptedAsset" } do
 	Method("ContentProvider", Name, function(_, Id, Key)
-		Cast.string(Key, 2)
-		ContentIdArg(Id)
+		Cast.string(Key, 2) -- ("The method throws an error if assetId isn't a valid asset ID": the words are ours)
+		if not string.find(ContentIdArg(Id), "%d") then error(`{Name}: {Id} is not a valid asset id`, 0) end
 	end)
 end
 -- GetAssetFetchStatusChangedSignal: one signal for each id, named "<id>AssetFetchStatusChanged" with rbxassetid:// left off
@@ -2237,9 +2237,9 @@ Method("CollectionService", "GetCollections", function(_, ...)
 	return R.CollectionHandles((...))
 end)
 
--- LogService: ClearOutput clears a developer console r-engine has none of; GetLogHistoryAsync asks the web for a user's log (after its
+-- LogService: ClearOutput empties the history (R.LogClear); GetLogHistoryAsync asks the web for a user's log (after its
 -- casts it reports itself); GetLogger: below.
-Method("LogService", "ClearOutput", function() end)
+Method("LogService", "ClearOutput", function() R.LogClear() end)
 Method("LogService", "GetLogHistoryAsync", function(_, User)
 	UserArg(User)
 	Missing("LogService", "GetLogHistoryAsync")
@@ -2280,6 +2280,8 @@ local function LoggerName(Name)
 		error("Logger name cannot be empty", 0)
 	elseif string.find(Name, ".", 1, true) then
 		error("Logger name cannot contain '.'", 0)
+	elseif string.find(Name, "%c") then -- (documented: "raises an error if the name ... contains control characters"; its words are ours)
+		error("Logger name cannot contain control characters", 0)
 	end
 	return Name
 end
@@ -3217,6 +3219,20 @@ local function CollectionSelf(Name, ...)
 	error(`invalid argument #1 to '{Name}' (CollectionHandle expected, got {typeof((...))})`, 3)
 end
 local CollectionMethods = {
+	-- (the members as the call finds them, the callback under a C call, so it cannot yield: documented, not measured)
+	ForEach = function(...)
+		local Members = Answer(R.CollectionMembers(CollectionSelf("ForEach", ...)))
+		local Callback = select(2, ...)
+		if type(Callback) ~= "function" then
+			error(`Expected function, got {typeof(Callback)}`, 0)
+		end
+		local Index = 0
+		string.gsub(string.rep(" ", #Members), " ", function()
+			Index += 1
+			Callback(Members[Index])
+			return nil
+		end)
+	end,
 	GetCount = function(...)
 		return Answer(R.CollectionCount(CollectionSelf("GetCount", ...)))
 	end,
@@ -3236,6 +3252,8 @@ local function NewCollection(Id)
 			return Answer(R.CollectionQuery(Id))
 		elseif Key == "Root" then
 			return Answer(R.CollectionRoot(Id))
+		elseif Key == "Enabled" then
+			return Answer(R.CollectionEnabled(Id))
 		end
 		local Found = CollectionMethods[Key]
 		if Found == nil then
@@ -3246,6 +3264,12 @@ local function NewCollection(Id)
 	Meta.__newindex = function(_, Key, Value)
 		if Key == "Query" or Key == "Root" then
 			error(`Collection.{Key} is read-only and cannot be written to`, 0)
+		elseif Key == "Enabled" then
+			if type(Value) ~= "boolean" then
+				error(`Expected boolean, got {typeof(Value)}`, 0)
+			end
+			Answer(R.CollectionEnabled(Id, Value))
+			return
 		elseif type(Value) ~= "function" then
 			error(`Expected function, got {typeof(Value)}`, 0)
 		elseif type(Key) ~= "string" or string.sub(Key, 1, 2) ~= "On" then
@@ -3730,6 +3754,280 @@ do
 			task.spawn(OnDismiss)
 		end
 		return true
+	end)
+end
+
+-- The legacy Chat's callbacks and event, and TextChatService's messages on a client, as Roblox's reference states them (Chat,
+-- TextChatService, TextChannel and TextChatMessage; nothing of this is measured yet, the errors' words are ours):
+-- - InvokeChatCallback "will return the result of the registered function, or raise an error if no function has been registered";
+-- - DisplaySystemMessage(message, metadata) makes a TextChatMessage of the channel, unfiltered and unlocalized, with an id of its own;
+--   TextChatService's OnIncomingMessage runs first, then the channel's, each one's TextChatMessageProperties merged in; then both
+--   MessageReceived events get the result;
+-- - DisplayBubble fires BubbleDisplayed with the part or character and the bubble's TextChatMessage.
+do
+	local Registered = {}
+	Method("Chat", "RegisterChatCallback", function(_, Type, Callback)
+		Registered[CastEnum("ChatCallbackType", Type, 1)] = Callback
+	end)
+	Method("Chat", "InvokeChatCallback", function(_, Type, ...)
+		local Item = CastEnum("ChatCallbackType", Type, 1)
+		local Callback = Registered[Item]
+		if Callback == nil then
+			error(`No function is registered for {Item.Name}`, 0)
+		end
+		return Callback(...)
+	end)
+
+	local function NewMessage(Text, Metadata, Channel)
+		local Message = Create("TextChatMessage")
+		for Name, Value in {
+			MessageId = game:GetService("HttpService"):GenerateGUID(false),
+			Metadata = Metadata,
+			PrefixText = "",
+			Status = Enum.TextChatMessageStatus.Success,
+			Text = Text,
+			Timestamp = DateTime.now(),
+			Translation = "",
+		} do
+			RawSet(Message, Name, Value)
+		end
+		if Channel then
+			RawSet(Message, "TextChannel", Channel)
+		end
+		return Message
+	end
+	-- (a callback that yields or fails leaves the message as it is)
+	local function Decorate(Receiver, Message)
+		local Callback = R.GetCallback(Receiver, "OnIncomingMessage")
+		if not Callback then
+			return
+		end
+		local Returned
+		task.spawn(function()
+			Returned = Callback(Message)
+		end)
+		if typeof(Returned) ~= "Instance" or not Returned:IsA("TextChatMessageProperties") then
+			return
+		end
+		for _, Name in { "PrefixText", "Text", "Translation" } do
+			if Returned[Name] ~= "" then
+				RawSet(Message, Name, Returned[Name])
+			end
+		end
+		for _, Class in { "BubbleChatMessageProperties", "ChatWindowMessageProperties" } do
+			if Returned:IsA(Class) then
+				RawSet(Message, Class, Returned)
+			end
+		end
+	end
+	local function ClientOnly(Member)
+		if game:GetService("RunService"):IsServer() then
+			error(`{Member} can only be called from the client`, 0)
+		end
+	end
+	Method("TextChannel", "DisplaySystemMessage", function(Self, ...)
+		local Text, Metadata = CastAll({ { "string" }, { "string", "" } }, ...)
+		ClientOnly("DisplaySystemMessage")
+		local TextChatService = game:GetService("TextChatService")
+		local Message = NewMessage(Text, Metadata, Self)
+		Decorate(TextChatService, Message)
+		Decorate(Self, Message)
+		R.FireEvent(Self, "MessageReceived", Message)
+		R.FireEvent(TextChatService, "MessageReceived", Message)
+		return Message
+	end)
+	Method("TextChatService", "DisplayBubble", function(Self, ...)
+		local Target, Text = CastAll({ { "Object" }, { "string" } }, ...)
+		ClientOnly("DisplayBubble")
+		R.FireEvent(Self, "BubbleDisplayed", Target, NewMessage(Text, ""))
+		Missing("TextChatService", "DisplayBubble (the bubble is not drawn)")
+	end)
+end
+
+-- Members as Roblox's reference states them, no recording covering them yet (creator-docs 998990ac)
+do
+	-- AvatarEditorService:GetAccessoryType: "Enum.AvatarAssetType.HairAccessory maps to Enum.AccessoryType.Hair, and layered-clothing
+	-- types such as ShirtAccessory map to Enum.AccessoryType.Shirt"; one that "does not correspond to an accessory ... returns
+	-- Enum.AccessoryType.Unknown". Hat, whose name has no "Accessory", is AccessoryType's Hat (own)
+	Method("AvatarEditorService", "GetAccessoryType", function(_, ...)
+		local Asset = CastAll({ { "AvatarAssetType" } }, ...)
+		local Named = if Asset.Name == "Hat" then "Hat" else string.match(Asset.Name, "^(.+)Accessory$")
+		for _, Item in Enum.AccessoryType:GetEnumItems() do
+			if Item.Name == Named then
+				return Item
+			end
+		end
+		return Enum.AccessoryType.Unknown
+	end)
+	-- "If itemIds contains more than 100 IDs, this method raises an error"
+	for _, Name in { "GetBatchItemDetails", "GetBatchItemDetailsAsync" } do
+		Method("AvatarEditorService", Name, function(_, ItemIds)
+			if type(ItemIds) == "table" and #ItemIds > 100 then
+				error(`{Name} takes at most 100 item ids`, 0)
+			end
+			if not coroutine.isyieldable() then
+				error("thread is not yieldable", 0)
+			end
+			Missing("AvatarEditorService", Name)
+			return {}
+		end)
+	end
+
+	-- BasePart:BindToCollisionSummaries "Throws an error if callback is nil, or if the part is not a descendant of Workspace", and
+	-- "Destroying the part disconnects its subscriptions". The summaries themselves are not made: each call reports it
+	Method("BasePart", "BindToCollisionSummaries", function(Self)
+		if not Self:IsDescendantOf(workspace) then
+			error("BindToCollisionSummaries needs a part in the Workspace", 0)
+		end
+		Missing("BasePart", "BindToCollisionSummaries")
+		return Self:GetPropertyChangedSignal("Archivable"):Connect(function() end)
+	end)
+
+	-- AssetService:CreateDecalAsync: "at least one must be provided"; "Asset IDs, URI-based content, and Content.none are not
+	-- accepted"; "Unrecognized keys are ignored with a warning"; "the returned decal has no parent"
+	local DECAL_MAPS = { NormalMapContent = true, MetalnessMapContent = true, RoughnessMapContent = true }
+	Method("AssetService", "CreateDecalAsync", function(_, Maps)
+		local Given = {}
+		for Key, Map in Maps do
+			if Key ~= "TextureContent" and not DECAL_MAPS[Key] then
+				warn(`CreateDecalAsync: {tostring(Key)} is not a supported map`)
+				continue
+			end
+			if typeof(Map) ~= "Content" or typeof(Map.Object) ~= "Instance" or not Map.Object:IsA("EditableImage") then
+				error(`CreateDecalAsync: {Key} must be an EditableImage's Content`, 0)
+			end
+			Given[Key] = Map
+		end
+		if next(Given) == nil then
+			error("CreateDecalAsync: at least one map must be provided", 0)
+		end
+		local Decal = Create("Decal")
+		for Property, Map in Given do
+			if Property == "TextureContent" then
+				Decal.TextureContent = Map
+				continue
+			end
+			local Image = Map.Object
+			local Data = Extra(Image)
+			Data.Users = Data.Users or setmetatable({}, { __mode = "k" })
+			Data.Users[Decal] = Data.Users[Decal] or {}
+			Data.Users[Decal][Property] = true
+			Extra(Decal).Shown = Extra(Decal).Shown or {}
+			Extra(Decal).Shown[Property] = Image
+			R.ShowsImage(Decal)
+			RawSet(Decal, Property, (if Data.Source then Content.fromUri(Data.Source) else Snapshot(Image)) or Map, true)
+		end
+		return Decal
+	end)
+	for Property in DECAL_MAPS do
+		R.ContentGetter("Decal", Property, function(Self, Value)
+			local Image = ShownImage(Self, Property)
+			return if Image then Content.fromObject(Image) else Value
+		end)
+	end
+
+end
+
+-- Player:DistanceFromCharacter: "the distance between the character's head and the given Vector3 point, or 0 if the player has no
+-- Character"; Player:ClearCharacterAppearance "removes all Accessory, Shirt, Pants, CharacterMesh, and BodyColors ... it also removes
+-- the T-Shirt Decal on the player's torso" (Player.yaml)
+R.DistanceFromCharacter = function(Self, ...)
+	local Point = CastAll({ { "Vector3" } }, ...)
+	local Character = Self.Character
+	local Head = if Character then Character:FindFirstChild("Head") else nil
+	return if Head and Head:IsA("BasePart") then (Head.Position - Point).Magnitude else 0
+end
+Method("Player", "ClearCharacterAppearance", function(Self)
+	local Character = Self.Character
+	if not Character then
+		return
+	end
+	for _, Item in Character:GetChildren() do
+		if Item:IsA("Accessory") or Item:IsA("Shirt") or Item:IsA("Pants") or Item:IsA("CharacterMesh") or Item:IsA("BodyColors") then
+			Item:Destroy()
+		end
+	end
+	local Torso = Character:FindFirstChild("Torso") or Character:FindFirstChild("UpperTorso")
+	for _, Item in if Torso then Torso:GetChildren() else {} do
+		if Item.ClassName == "Decal" then
+			Item:Destroy()
+		end
+	end
+end)
+
+-- CreateEditableImageAsync's content is "stored externally or as an object within the place" (AssetService.yaml): an
+-- EditableImage's Content gives a copy of its pixels as they are (its width, height and pixels, else nothing)
+R.CopiedImage = function(Source)
+	local Object = if typeof(Source) == "Content" then Source.Object else nil
+	if not Object or Object.ClassName ~= "EditableImage" then
+		return nil
+	end
+	local Width, Height = ImageSize(Object)
+	local Pixels = buffer.create(Width * Height * 4)
+	buffer.copy(Pixels, 0, ImagePixels(Object))
+	return Width, Height, Pixels
+end
+
+-- A touched SpawnLocation's team (services/spawn_teams.rs), as Roblox's reference states it (SpawnLocation.yaml): with
+-- AllowTeamChangeOnTouch "the player's TeamColor will be set to SpawnLocation.TeamColor. Player.Neutral will also be set to
+-- SpawnLocation.Neutral", not while the spawn's Enabled is false
+R.WatchSpawn = function(Spawn)
+	local Players = game:GetService("Players")
+	Spawn.Touched:Connect(function(Hit)
+		if not Spawn.AllowTeamChangeOnTouch or not Spawn.Enabled then
+			return
+		end
+		local Model = Hit:FindFirstAncestorOfClass("Model")
+		local Player = Model and Players:GetPlayerFromCharacter(Model)
+		if Player then
+			Player.TeamColor = Spawn.TeamColor
+			Player.Neutral = Spawn.Neutral
+		end
+	end)
+end
+
+-- A TextChannel's users, which a server's scripts give it (TextChannel.yaml): AddUserAsync returns "TextSource and true if a new
+-- TextSource is created for the user, TextSource and false if there is an existing TextSource, or nil and false if the user ... is
+-- not in this server"; SetDirectChatRequester sets DirectChatRequester, and adds the requester to a channel in TextChatService that
+-- has no TextSource yet. The errors' words are ours.
+do
+	local function ServerOnly(Member)
+		if not game:GetService("RunService"):IsServer() then
+			error(`{Member} can only be called from the server`, 0)
+		end
+	end
+	local function AddUser(Channel, UserId)
+		local Player
+		for _, Present in game:GetService("Players"):GetPlayers() do
+			if Present.UserId == UserId then
+				Player = Present
+			end
+		end
+		if not Player then
+			return nil, false
+		end
+		for _, Child in Channel:GetChildren() do
+			if Child.ClassName == "TextSource" and Child.UserId == UserId then
+				return Child, false
+			end
+		end
+		local Source = Create("TextSource")
+		Source.Name = Player.Name
+		RawSet(Source, "UserId", UserId)
+		R.SetParent(Source, Channel)
+		return Source, true
+	end
+	Method("TextChannel", "AddUserAsync", function(Self, User)
+		local UserId = R.UserArgument(User, 1)
+		ServerOnly("AddUserAsync")
+		return AddUser(Self, UserId)
+	end)
+	Method("TextChannel", "SetDirectChatRequester", function(Self, Requester)
+		ServerOnly("SetDirectChatRequester")
+		RawSet(Self, "DirectChatRequester", Requester)
+		if Requester and Self.Parent == game:GetService("TextChatService") and not Self:FindFirstChildOfClass("TextSource") then
+			AddUser(Self, Requester.UserId)
+		end
 	end)
 end
 

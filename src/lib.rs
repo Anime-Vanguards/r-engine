@@ -380,7 +380,7 @@ pub(crate) fn log_line(state: &mut State, kind: &'static str, text: Rc<str>, con
         if state.log_history.len() == LOG_HISTORY_CAP {
             state.log_history.pop_front();
         }
-        state.log_history.push_back(LogEntry { kind, text: text.clone(), timestamp });
+        state.log_history.push_back(LogEntry { kind, text: text.clone(), timestamp, context: context.clone() });
     }
     if !delivering {
         state.sched.log_queue.push(LogLine { kind, text, context });
@@ -443,12 +443,15 @@ pub struct LogLine {
 }
 
 /// A bounded session history, independent of deferred MessageOut delivery and output spooling.
-pub const LOG_HISTORY_CAP: usize = 10_000;
+/// "The history is capped at a maximum of 512 entries by default" (Roblox's LogService reference).
+pub const LOG_HISTORY_CAP: usize = 512;
 
 pub struct LogEntry {
     pub kind: &'static str,
     pub text: Rc<str>,
     pub timestamp: f64,
+    /// A LogService method's converted context, its entry's `context`
+    pub context: Option<Value>,
 }
 
 /// What a script's use of a member the engine does not emulate does ([`Options::unemulated`]). Either way the use is recorded

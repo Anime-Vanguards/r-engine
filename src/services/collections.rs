@@ -49,7 +49,9 @@ pub(crate) struct Collection {
     members: Vec<InstanceId>,
     held: FxHashSet<InstanceId>,
     destroyed: bool,
-    /// Destroy's members, for its OnRemoved
+    /// Collection.Enabled false: no members, no callbacks
+    disabled: bool,
+    /// Destroy's members (and those Enabled false let go), for their OnRemoved
     gone: Vec<InstanceId>,
     added: Option<LuaFunction>,
     removed: Option<LuaFunction>,
@@ -92,7 +94,7 @@ pub(crate) fn property_changed(state: &mut State, reflection: &crate::reflection
     }
     for index in 0..state.collection.handles.list.len() {
         let collection = &state.collection.handles.list[index];
-        if collection.destroyed {
+        if collection.destroyed || collection.disabled {
             continue;
         }
         let root = collection.root;
@@ -124,7 +126,7 @@ pub(crate) fn tag_changed(state: &mut State, id: InstanceId) {
     }
     for index in 0..state.collection.handles.list.len() {
         let collection = &state.collection.handles.list[index];
-        if !collection.destroyed && below(state, id, collection.root) {
+        if !collection.destroyed && !collection.disabled && below(state, id, collection.root) {
             defer(state, CHECK, index + 1, id, None);
         }
     }
@@ -137,7 +139,7 @@ pub(crate) fn attribute_changed(state: &mut State, id: InstanceId, name: &[u8]) 
     }
     for index in 0..state.collection.handles.list.len() {
         let collection = &state.collection.handles.list[index];
-        if !collection.destroyed && collection.attributes.iter().any(|attribute| attribute == name) && below(state, id, collection.root) {
+        if !collection.destroyed && !collection.disabled && collection.attributes.iter().any(|attribute| attribute == name) && below(state, id, collection.root) {
             defer(state, CHECK, index + 1, id, None);
         }
     }
@@ -188,10 +190,10 @@ fn one(lua: &Lua, engine: &Engine, id: InstanceId) -> LuaResult<LuaMultiValue> {
 pub(crate) fn run_job(lua: &Lua, engine: &Rc<Engine>, instance: InstanceId, args: &[Value]) -> LuaResult<()> {
     let (Some(Value::Number(kind)), Some(Value::Number(id))) = (args.first(), args.get(1)) else { return Ok(()) };
     let (kind, index) = (*kind, *id as usize - 1);
-    let (selectors, root, destroyed) = {
+    let (selectors, root, destroyed, disabled) = {
         let state = engine.state.borrow();
         let Some(collection) = state.collection.handles.list.get(index) else { return Ok(()) };
-        (collection.selectors.clone(), collection.root, collection.destroyed)
+        (collection.selectors.clone(), collection.root, collection.destroyed, collection.disabled)
     };
     if kind == DESTROYED {
         let (gone, removed) = {
@@ -206,7 +208,7 @@ pub(crate) fn run_job(lua: &Lua, engine: &Rc<Engine>, instance: InstanceId, args
         }
         return Ok(());
     }
-    if destroyed {
+    if destroyed || (disabled && kind != ROOT_DESTROYED) {
         return Ok(());
     }
     match kind {
@@ -348,6 +350,7 @@ fn create(lua: &Lua, engine: &Rc<Engine>, query_text: &[u8], root: InstanceId) -
         held: members.iter().copied().collect(),
         members,
         destroyed: false,
+        disabled: false,
         gone: Vec::new(),
         added: None,
         removed: None,
@@ -361,19 +364,51 @@ fn create(lua: &Lua, engine: &Rc<Engine>, query_text: &[u8], root: InstanceId) -
     Ok(id)
 }
 
-fn count(lua: &Lua, engine: &Rc<Engine>, id: usize) -> Result<usize, Flow> {
+/// Collection.Enabled (documented, not measured): false lets every member go with its OnRemoved and stops the callbacks, true
+/// looks the query up again and runs OnAdded for each match, both at the next deferred point as Destroy's and the first members'
+/// do; the value it has changes nothing
+fn set_enabled(lua: &Lua, engine: &Rc<Engine>, id: usize, enabled: bool) -> Result<(), Flow> {
+    let (selectors, root) = {
+        let mut state = engine.state.borrow_mut();
+        if live(&state, id)?.disabled != enabled {
+            return Ok(());
+        }
+        let collection = &mut state.collection.handles.list[id - 1];
+        if !enabled {
+            collection.disabled = true;
+            let members = std::mem::take(&mut collection.members);
+            collection.gone.extend(members);
+            collection.held.clear();
+            let root = collection.root;
+            defer(&mut state, DESTROYED, id, root, None);
+            return Ok(());
+        }
+        (collection.selectors.clone(), collection.root)
+    };
+    let members = query::collect_once(lua, engine, root, &selectors)?;
+    let mut state = engine.state.borrow_mut();
+    let collection = &mut state.collection.handles.list[id - 1];
+    collection.disabled = false;
+    collection.held = members.iter().copied().collect();
+    collection.members = members;
+    defer(&mut state, FIRST_ADDED, id, root, None);
+    Ok(())
+}
+
+/// The members that match now, in the order they joined (GetCount's, and ForEach's snapshot)
+fn matching(lua: &Lua, engine: &Rc<Engine>, id: usize) -> Result<Vec<InstanceId>, Flow> {
     let (members, selectors, root) = {
         let state = engine.state.borrow();
         let collection = live(&state, id)?;
         (collection.members.clone(), collection.selectors.clone(), collection.root)
     };
-    let mut count = 0;
+    let mut found = Vec::with_capacity(members.len());
     for member in members {
         if matches_now(lua, engine, member, &selectors, root)? {
-            count += 1;
+            found.push(member);
         }
     }
-    Ok(count)
+    Ok(found)
 }
 
 fn destroy(engine: &Engine, id: usize) -> Result<(), Flow> {
@@ -382,7 +417,8 @@ fn destroy(engine: &Engine, id: usize) -> Result<(), Flow> {
     let handles = &mut state.collection.handles;
     let collection = &mut handles.list[id - 1];
     collection.destroyed = true;
-    collection.gone = std::mem::take(&mut collection.members);
+    let members = std::mem::take(&mut collection.members);
+    collection.gone.extend(members);
     collection.held.clear();
     handles.live -= 1;
     let root = collection.root;
@@ -425,7 +461,8 @@ fn answer<T: IntoLua>(lua: &Lua, result: Result<T, Flow>) -> LuaResult<(LuaValue
 }
 
 /// The stubs' collection functions (lua/stubs.rs load), each answering (value, nil) or (nil, error) for services.luau to raise:
-/// R.CollectionCreate(query, root) -> id, R.CollectionCount(id), R.CollectionQuery(id), R.CollectionRoot(id), R.CollectionDestroy(id),
+/// R.CollectionCreate(query, root) -> id, R.CollectionCount(id), R.CollectionMembers(id) -> { Instance },
+/// R.CollectionEnabled(id, value or nil) -> bool, R.CollectionQuery(id), R.CollectionRoot(id), R.CollectionDestroy(id),
 /// R.CollectionCallback(id, name, function), and R.CollectionsOf(instance) -> { id }. A destroyed collection's error is "Collection
 /// does not exist".
 pub(crate) fn install(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<()> {
@@ -438,7 +475,29 @@ pub(crate) fn install(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult
         })?,
     )?;
     let e = engine.clone();
-    r.set("CollectionCount", crate::lua::lua_fn(lua, move |lua, id: usize| answer(lua, count(lua, &e, id)))?)?;
+    r.set("CollectionCount", crate::lua::lua_fn(lua, move |lua, id: usize| answer(lua, matching(lua, &e, id).map(|members| members.len())))?)?;
+    let e = engine.clone();
+    r.set(
+        "CollectionMembers",
+        crate::lua::lua_fn(lua, move |lua, id: usize| {
+            let members = matching(lua, &e, id).and_then(|members| {
+                let values = members.into_iter().map(|member| instance_value(lua, &e, member)).collect::<LuaResult<Vec<_>>>();
+                values.and_then(|values| lua.create_sequence_from(values)).map_err(Flow::Fail)
+            });
+            answer(lua, members)
+        })?,
+    )?;
+    let e = engine.clone();
+    r.set(
+        "CollectionEnabled",
+        crate::lua::lua_fn(lua, move |lua, (id, enabled): (usize, Option<bool>)| {
+            let done = match enabled {
+                Some(enabled) => set_enabled(lua, &e, id, enabled),
+                None => Ok(()),
+            };
+            answer(lua, done.and_then(|()| live(&e.state.borrow(), id).map(|collection| !collection.disabled)))
+        })?,
+    )?;
     let e = engine.clone();
     r.set(
         "CollectionQuery",

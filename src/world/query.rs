@@ -140,8 +140,8 @@ pub struct Filter {
     pub include_instances: Listed,
     pub respect_can_collide: bool,
     pub max_parts: usize,
-    /// Parts with CanQuery and CanCollide both off are seen too (the PlayerMouse's view of the Workspace: world/mouse.rs); never set
-    /// from a query's params
+    /// Parts with CanQuery and CanCollide both off are seen too (the PlayerMouse's view of the Workspace: world/mouse.rs; params with
+    /// BruteForceAllSlow)
     pub unqueryable: bool,
     /// The groups the params' CollisionGroup collides with, as bits by id, and the parts' CollisionGroupId (physics.rs
     /// query_mask); None: every group
@@ -295,6 +295,13 @@ impl Filter {
             _ => super::super::services::physics::query_mask(engine, world, b"Default"),
         };
         self.group_mask = group_mask;
+        // (BruteForceAllSlow: "the query will ignore all part collision properties", RaycastParams.yaml and OverlapParams.yaml: the
+        // parts' CanQuery, CanCollide and groups)
+        if matches!(get("BruteForceAllSlow"), LuaValue::Boolean(true)) {
+            self.unqueryable = true;
+            self.respect_can_collide = false;
+            self.group_mask = None;
+        }
         charge_query(engine, list_reads([descendants, excluded, included]) + if named { crate::cost::QUERY_PARAMS_GROUP } else { 0.0 });
     }
 

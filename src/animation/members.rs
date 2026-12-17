@@ -13,7 +13,7 @@
 //!   parameter), RemoveInputPin takes out the first of the name, SetOrderedInputPinNames replaces the list with an array of
 //!   strings and does nothing when an item is no string; each call that gets that far fires InputPinsChanged, a removal of a
 //!   name not in the list and a list set to itself too.
-//! - AnimationTrack's parameters: SetParameter(key, value) keeps a number (NaN as 0), string, boolean, Vector3, Vector2, CFrame,
+//! - AnimationTrack's parameters: SetParameter(key, value) keeps a number (NaN and the infinities as 0), string, boolean, Vector3, Vector2, CFrame,
 //!   Color3, UDim2, NumberRange, BrickColor or EnumItem under the key's text (a value of another kind changes nothing),
 //!   GetParameter reads it back (nil when none), GetParameterDefaults is an empty table;
 //!   GetTargetNames / GetTargetInstance / SetTargetInstance raise "AnimationTrack:<name> is not available yet!".
@@ -197,9 +197,9 @@ fn install_track_members(behaviors: &mut Behaviors, engine: &Rc<Engine>, kept: &
             if !kept_kind(engine, value) {
                 return Ok(none());
             }
-            // (measured: NaN is kept as 0)
+            // (measured: NaN is kept as 0; "Non-finite numeric values (NaN, Inf) are sanitized to 0": its reference)
             let value = match value {
-                LuaValue::Number(number) if number.is_nan() => LuaValue::Number(0.0),
+                LuaValue::Number(number) if !number.is_finite() => LuaValue::Number(0.0),
                 other => other.clone(),
             };
             let mut kept = kept.borrow_mut();

@@ -346,6 +346,15 @@ impl Voxels {
         self.fill(lo, hi, Fill::of(material), |c| wedge_occupancy(local(c, position, &axes), size));
     }
 
+    /// FillCylinder: `height` along the frame's Y axis (the reference names no axis: own), its round side falling off as a ball's
+    /// surface does and its flat ends as a block's faces do (own)
+    pub fn fill_cylinder(&mut self, frame: &Affine3A, height: f32, radius: f32, material: u8) {
+        let (lo, hi) = oriented_cells(frame, Vec3::new(radius, height * 0.5, radius));
+        let axes = axes(frame);
+        let position = Vec3::from(frame.translation);
+        self.fill(lo, hi, Fill::of(material), |c| cylinder_occupancy(local(c, position, &axes), height, radius));
+    }
+
     /// An explosion's crater: FillBall(Air) that leaves Water
     pub fn crater(&mut self, centre: Vec3, radius: f32) {
         self.ball(centre, radius, Fill::Crater);
@@ -452,6 +461,11 @@ fn ball_occupancy(cell: Vec3, centre: Vec3, radius: f32) -> f32 {
     let d = cell - centre;
     let distance = (d.x * d.x + d.y * d.y + d.z * d.z).sqrt();
     (radius - distance) / CELL + 0.5
+}
+
+fn cylinder_occupancy(p: [f32; 3], height: f32, radius: f32) -> f32 {
+    let side = (radius - p[0].hypot(p[2])) / CELL + 0.5;
+    side.min(overlap(p[1], height * 0.5))
 }
 
 fn wedge_occupancy(p: [f32; 3], size: Vec3) -> f32 {
@@ -799,6 +813,9 @@ fn read_voxel_channels(lua: &Lua, engine: &Engine, materials: &Materials, args: 
         }
         result.raw_set(name, top)?;
     }
+    // ("The dictionary also contains a `Size` key with a value representing the 3D array size of each channel data")
+    let size = Value::Vector3(rbx_dom_weak::types::Vector3::new(count.x as f32, count.y as f32, count.z as f32));
+    result.raw_set("Size", crate::lua::convert::to_lua(lua, engine, &size)?)?;
     Ok(values([LuaValue::Table(result)]))
 }
 
@@ -1107,6 +1124,21 @@ pub fn install(engine: &Rc<Engine>) {
                 let (lo, hi) = cells_between(centre - Vec3::splat(radius), centre + Vec3::splat(radius));
                 fill_guard(lo, hi)?;
                 store(engine).fill_ball(centre, radius, material);
+                Ok(none())
+            })
+        }),
+        ("FillCylinder", {
+            let material = material.clone();
+            Rc::new(move |lua, engine, _, args| {
+                let material = material(lua, engine, args, 4)?;
+                let radius = camera::float_argument(lua, engine, args, 3)?;
+                let height = camera::float_argument(lua, engine, args, 2)?;
+                let frame = cframe(engine, args, 1)?;
+                let half = Vec3::new(radius, height * 0.5, radius);
+                extents(half)?;
+                let (lo, hi) = oriented_cells(&frame, half);
+                fill_guard(lo, hi)?;
+                store(engine).fill_cylinder(&frame, height, radius, material);
                 Ok(none())
             })
         }),

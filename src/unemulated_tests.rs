@@ -102,16 +102,16 @@ fn an_unemulated_method_answers_a_value_of_its_type() {
 	Is("string ", game:GetService("ModerationService"):CreateReviewableContentKey("x"))
 	Is("table 0", Analyzer:GetSpectrum())
 	Is("table 0", Instance.new("Part"):GetTouchingParts())
-	Is("EnumItem Enum.AccessoryType.Unknown", game:GetService("AvatarEditorService"):GetAccessoryType(Enum.AvatarAssetType.Hat))
+	Is("EnumItem Enum.VRTouchpadMode.Touch", game:GetService("VRService"):GetTouchpadMode(Enum.VRTouchpad.Left))
 	Is("Vector3 0, 0, 0", Humanoid:GetMoveVelocity())
 	Is("Vector2 0, 0", Instance.new("ScrollingFrame"):GetScrollVelocity())
 	Is("UDim2 {0, 0}, {0, 0}", Instance.new("UIDragDetector"):GetReferencePosition())
 	Is("CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1", game:GetService("VRService"):GetUserCFrame(Enum.UserCFrame.Head))
 	assert(Instance.new("AudioRecorder"):GetTemporaryContent().SourceType == Enum.ContentSourceType.None)
 	-- a class a script can make: new, named as it, without a parent; each call's own
-	local Assets = game:GetService("AssetService")
-	local First, Second = Assets:CreateDecalAsync({}), Assets:CreateDecalAsync({})
-	assert(First.ClassName == "Decal" and First.Name == "Decal" and First.Parent == nil and First ~= Second)
+	local Avatars = game:GetService("AvatarCreationService")
+	local First, Second = Avatars:LoadGeneratedAvatarAsync("x"), Avatars:LoadGeneratedAvatarAsync("x")
+	assert(First.ClassName == "HumanoidDescription" and First.Name == "HumanoidDescription" and First.Parent == nil and First ~= Second)
 	First.Parent = workspace
 	assert(Analyzer:GetSpectrum() ~= Analyzer:GetSpectrum())
 	-- a connection nothing fires
@@ -123,7 +123,6 @@ fn an_unemulated_method_answers_a_value_of_its_type() {
 	assert(not One.Connected and Two.Connected)
 	-- nothing the type fixes: one nil; a Tuple and nothing: no value
 	Is("nil nil", game:GetService("UserInputService"):GetDeviceGravity())
-	Is("nil nil", Instance.new("TextChannel"):DisplaySystemMessage("x"))
 	Is("", Terrain:GetWaterCell(1, 1, 1))
 	Is("", Instance.new("VideoPlayer"):Unload())
 	-- switched off in Roblox: no script has its value
@@ -139,9 +138,9 @@ end
     let counts: std::collections::HashMap<&str, u64> =
         summary["unemulated"].as_array().unwrap().iter().map(|entry| (entry["member"].as_str().unwrap(), entry["count"].as_u64().unwrap())).collect();
     // (GetScrollVelocity answers: lua/services.luau)
-    assert_eq!(counts.len(), 17, "{summary}");
+    assert_eq!(counts.len(), 16, "{summary}");
     assert!(!counts.contains_key("ScrollingFrame.GetScrollVelocity"), "{summary}");
-    assert_eq!((counts["AudioAnalyzer.GetSpectrum"], counts["DragDetector.AddConstraintFunction"], counts["AssetService.CreateDecalAsync"]), (3, 2, 2));
+    assert_eq!((counts["AudioAnalyzer.GetSpectrum"], counts["DragDetector.AddConstraintFunction"], counts["AvatarCreationService.LoadGeneratedAvatarAsync"]), (3, 2, 2));
     assert_eq!(counts["AssetService.CreateTextureAsync"], 1);
 }
 

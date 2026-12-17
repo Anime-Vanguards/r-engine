@@ -232,6 +232,9 @@ enum EngineJob {
     ChildWarning { key: u64 },
 }
 
+/// How many items Debris holds ([`Scheduler::add_debris`])
+const DEBRIS_LIMIT: usize = 1000;
+
 /// One of the engine's own timers: Debris lifetimes and WaitForChild's timeouts and warnings ([`engine_timers`]).
 struct EngineTimer {
     due: f64,
@@ -594,6 +597,10 @@ pub struct Scheduler {
     legacy_timers: BinaryHeap<Timer>,
     /// The engine's own timers, stepped after the task.wait / task.delay resumptions ([`engine_timers`])
     engine_timers: BinaryHeap<EngineTimer>,
+    /// Debris's items by their timers' sequence, the oldest first ([`Self::add_debris`])
+    debris: std::collections::VecDeque<(u64, InstanceId)>,
+    /// Threads in BindableFunction:Invoke that wait for the function's OnInvoke to be set ([`Self::invoke_waits`])
+    invoke_waiting: rustc_hash::FxHashMap<InstanceId, Vec<LuaThread>>,
     /// Threads in WaitForChild indexed by key and `(parent, name)` ([`wait_for_child`])
     child_waiters: ChildWaiters,
     /// Waits for a child that ended (the child came, or the timeout passed), with the child or nil: they resume at the next wait /
@@ -830,6 +837,8 @@ impl Scheduler {
             timers: BinaryHeap::new(),
             legacy_timers: BinaryHeap::new(),
             engine_timers: BinaryHeap::new(),
+            debris: Default::default(),
+            invoke_waiting: Default::default(),
             child_waiters: ChildWaiters::default(),
             child_answers: Vec::new(),
             pathfinding: Vec::new(),
@@ -1590,8 +1599,30 @@ impl Scheduler {
     /// Debris:AddItem: the engine's timer step destroys `item` once `lifetime` has passed ([`Self::schedule_engine`]); a lifetime of
     /// 0 or less at the next step, never in the call (measured in Roblox 0.747, a client and a server:
     /// tools/parity/probes/waiter_expiry.luau)
-    pub fn add_debris(&mut self, item: InstanceId, lifetime: f64) {
+    ///
+    /// It holds 1,000 items: one more has "the oldest debris ... destroyed instantly to make room" (Roblox's Debris reference, not
+    /// measured), the item returned here for the caller to destroy. An item counts until its time is up, destroyed before or not.
+    pub fn add_debris(&mut self, item: InstanceId, lifetime: f64) -> Option<InstanceId> {
         self.schedule_engine(lifetime, EngineJob::Debris(item));
+        self.debris.push_back((self.timer_sequence, item));
+        if self.debris.len() <= DEBRIS_LIMIT { None } else { self.debris.pop_front().map(|(_, oldest)| oldest) }
+    }
+
+    /// `thread`, in an Invoke of `function`, which has no OnInvoke yet, waits for one ("Invocations will yield until this callback is
+    /// found": Roblox's BindableFunction reference)
+    pub(crate) fn invoke_waits(&mut self, function: InstanceId, thread: LuaThread) {
+        self.invoke_waiting.entry(function).or_default().push(thread);
+    }
+
+    /// `function`'s OnInvoke was set: the threads that waited for it go on, in the order they called, at the next deferred point
+    /// (which point is not measured)
+    pub(crate) fn invoke_found(&mut self, function: InstanceId) {
+        if self.invoke_waiting.is_empty() {
+            return;
+        }
+        for thread in self.invoke_waiting.remove(&function).unwrap_or_default() {
+            self.defer(JobTarget::Thread(thread), Vec::new());
+        }
     }
 
     #[inline]
@@ -3215,7 +3246,15 @@ fn engine_timers(lua: &Lua, engine: &Rc<Engine>, limit: Option<f64>) -> LuaResul
             let mut state = engine.state.borrow_mut();
             loop {
                 let job = match state.sched.engine_timers.peek() {
-                    Some(top) if top.due <= until && top.sequence <= cutoff => state.sched.engine_timers.pop().unwrap().job,
+                    Some(top) if top.due <= until && top.sequence <= cutoff => {
+                        let timer = state.sched.engine_timers.pop().unwrap();
+                        if matches!(timer.job, EngineJob::Debris(_))
+                            && let Ok(at) = state.sched.debris.binary_search_by_key(&timer.sequence, |&(sequence, _)| sequence)
+                        {
+                            state.sched.debris.remove(at);
+                        }
+                        timer.job
+                    }
                     _ => break Next::Done,
                 };
                 profile::count("timerEntries", 1);

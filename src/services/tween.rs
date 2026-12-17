@@ -1301,6 +1301,26 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                     };
                     Ok(values([convert::to_lua(lua, engine, &make(&moved))?, convert::to_lua(lua, engine, &make(&speeds))?]))
                 }
+                // ("Supports number, Vector2, Vector3, and CFrame"; a CFrame's velocity is a CFrame. Its position is damped as a Vector3;
+                // its turn, as the rotation vector that takes it to the target, with no speed limit, the velocity's rotation being a
+                // turn each second: own)
+                Value::Dom(_) if crate::world::cframe_of(&current).is_some() => {
+                    let frame = |value: &Value| crate::world::cframe_of(value).unwrap_or(glam::Affine3A::IDENTITY);
+                    let (from, to, rate) = (frame(&current), frame(&target), frame(&velocity));
+                    let turn = |frame: &glam::Affine3A| glam::Quat::from_mat3a(&frame.matrix3).normalize();
+                    let list = |v: glam::Vec3| [v.x as f64, v.y as f64, v.z as f64];
+                    let vector = |p: &[f64]| glam::Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32);
+                    let (moved, speeds) = smooth_damp_vector(&list(from.translation.into()), &list(to.translation.into()), &list(rate.translation.into()), smooth_time, speed, delta);
+                    let mut left = turn(&to) * turn(&from).inverse();
+                    if left.w < 0.0 {
+                        left = -left;
+                    }
+                    let (turned, spin) = smooth_damp_vector(&[0.0; 3], &list(left.to_scaled_axis()), &list(turn(&rate).to_scaled_axis()), smooth_time, f64::INFINITY, delta);
+                    let make = |turn: glam::Quat, p: &[f64]| crate::world::frame::cframe_value(&glam::Affine3A::from_rotation_translation(turn, vector(p)));
+                    let moved = make(glam::Quat::from_scaled_axis(vector(&turned)) * turn(&from), &moved);
+                    let speeds = make(glam::Quat::from_scaled_axis(vector(&spin)), &speeds);
+                    Ok(values([convert::to_lua(lua, engine, &moved)?, convert::to_lua(lua, engine, &speeds)?]))
+                }
                 _ => raise_plain(format!("SmoothDamp does not support {}", typeof_value(engine, args.get(1)))),
             }
         }));

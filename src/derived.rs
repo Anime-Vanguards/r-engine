@@ -472,8 +472,19 @@ pub fn install(engine: &Rc<Engine>) {
     // avatar's Body Colors, its Color3s set from the description, reads Bright yellow, Bright blue and Br. yellowish green,
     // tools/parity/probes/loopback/character_appearance_offline.luau; r-engine kept the two apart, so a brick colour stayed the class
     // default, Cool yellow for the head)
+    // (a write "will also set" the Color3: the BrickColor's Color as BrickColor.Color reads it, n * (1 / 255))
     for limb in ["Head", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg"] {
-        color_view(&mut derive_wrapper(&mut views, &mut derive), "BodyColors", &format!("{limb}Color"), &format!("{limb}Color3"), &reflection, nearest_brick_color);
+        let source = name_of(&format!("{limb}Color3"));
+        let read: ReadFn = Rc::new(nearest_brick_color);
+        let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
+            if let (Value::Dom(variant), Some(source)) = (&value, source)
+                && let Variant::BrickColor(brick) = &**variant
+            {
+                let color = lune_roblox::datatypes::types::Color3::from(lune_roblox::datatypes::types::BrickColor::from(*brick));
+                raw_set(state, reflection, hooks, id, source, Value::Color3(dom::Color3::from(color)));
+            }
+        });
+        derive(&mut views, "BodyColors", &format!("{limb}Color"), &format!("{limb}Color3"), ViewEvents::Before, read, write);
     }
 
     // A Sound's Pitch is its PlaybackSpeed's deprecated name, which Roblox's RbxCharacterSounds writes (measured, a 0.747 client:

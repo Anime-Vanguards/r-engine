@@ -479,6 +479,217 @@ fn humanoid_limbs_follow_the_rig() {
 }
 
 #[test]
+fn an_editable_mesh_stops_at_its_limits_and_a_fixed_one_is_not_cleared() {
+    let missing = run(
+        client(),
+        r##"
+        local AssetService = game:GetService("AssetService")
+        local Attr = Enum.MeshAttribute
+        -- "a limit of 60,000 vertices and 20,000 triangles"; "each quad counts as 2 triangles toward this limit"
+        local Mesh = AssetService:CreateEditableMesh()
+        Mesh:BatchAdd(Attr.Vertex, table.create(59999, Vector3.zero))
+        assert(not pcall(Mesh.BatchAdd, Mesh, Attr.Vertex, { Vector3.zero, Vector3.zero }))
+        Mesh:AddVertex(Vector3.one)
+        assert(not pcall(Mesh.AddVertex, Mesh, Vector3.one))
+        assert(#Mesh:GetVertices() == 60000)
+        Mesh:Destroy()
+
+        local Full = AssetService:CreateEditableMesh()
+        local A, B, C, D = table.unpack(Full:BatchAdd(Attr.Vertex, { Vector3.zero, Vector3.xAxis, Vector3.one, Vector3.yAxis }))
+        local Quads = Full:BatchAdd(Attr.Face, table.create(9999, { A, B, C, D }))
+        Full:AddTriangle(A, B, C)
+        assert(not pcall(Full.AddFace, Full, A, B, C, D), "a quad at 19,999")
+        Full:AddTriangle(A, B, C)
+        assert(not pcall(Full.AddTriangle, Full, A, B, C), "a triangle at 20,000")
+        Full:RemoveFace(Quads[1])
+        Full:AddFace(A, B, C, D)
+        assert(not pcall(Full.AddTriangle, Full, A, B, C), "full again")
+        Full:Destroy()
+
+        local Source = AssetService:CreateEditableMesh()
+        Source:AddTriangle(Source:AddVertex(Vector3.zero), Source:AddVertex(Vector3.xAxis), Source:AddVertex(Vector3.yAxis))
+        local Fixed = AssetService:CreateEditableMeshAsync(Content.fromObject(Source))
+        assert(not pcall(Fixed.Clear, Fixed) and #Fixed:GetFaces() == 1, "cannot be called on a fixed-size mesh")
+        Source:Clear()
+        assert(#Source:GetFaces() == 0)
+        "##,
+        1.0,
+    );
+    assert_eq!(missing, NOTHING);
+}
+
+#[test]
+fn editable_mesh_batches_keep_to_one_kind_and_one_length() {
+    let missing = run(
+        client(),
+        r##"
+        local Attr = Enum.MeshAttribute
+        local Mesh = game:GetService("AssetService"):CreateEditableMesh()
+        local V = Mesh:BatchAdd(Attr.Vertex, { Vector3.zero, Vector3.xAxis, Vector3.yAxis })
+        local N = Mesh:BatchAdd(Attr.Normal, { Vector3.xAxis })
+        local K = Mesh:BatchAdd(Attr.Color, { Color3.new(1, 0, 0), Color3.new(0, 0, 1) }, { 1, 0 })
+        -- "{Color3}, {number}"; "The second is nil for all attribute types except color"
+        local Colors, Alphas = Mesh:BatchGetValues(K)
+        assert(Colors[2] == Color3.new(0, 0, 1) and Alphas[1] == 1 and Alphas[2] == 0)
+        local _, None = Mesh:BatchGetValues(V)
+        assert(None == nil)
+        assert(not pcall(Mesh.BatchGetValues, Mesh, { V[1], N[1] }), "mixed ids")
+        assert(not pcall(Mesh.BatchSetValues, Mesh, { V[1], N[1] }, { Vector3.one, Vector3.one }), "mixed ids written")
+        assert(not pcall(Mesh.BatchSetValues, Mesh, V, { Vector3.one }), "lengths")
+        assert(not pcall(Mesh.BatchSetValues, Mesh, K, { Color3.new(), 0.5 }), "mixed values")
+        assert(Mesh:GetPosition(V[1]) == Vector3.zero and Mesh:GetColor(K[1]) == Color3.new(1, 0, 0), "nothing written")
+        -- "Pass nil for normal IDs to reset each normal to auto-computed values"
+        local Face = Mesh:AddTriangle(V[1], V[2], V[3])
+        local Corners = Mesh:GetFaceNormals(Face)
+        Mesh:BatchSetValues(Corners, { Vector3.xAxis, Vector3.xAxis, Vector3.xAxis })
+        assert(Mesh:GetNormal(Corners[1]) == Vector3.xAxis)
+        Mesh:BatchSetValues(Corners, nil)
+        assert(Mesh:GetNormal(Corners[1]) == Vector3.zAxis)
+        assert(not pcall(Mesh.BatchSetValues, Mesh, V, nil), "only normals are reset")
+        -- "batching still applies updates to all elements before the invalid ID, then stops"
+        local Gone = Mesh:AddVertex(Vector3.zero)
+        Mesh:RemoveUnused()
+        pcall(Mesh.BatchSetValues, Mesh, { V[1], Gone, V[2] }, { Vector3.one, Vector3.one, Vector3.one })
+        assert(Mesh:GetPosition(V[1]) == Vector3.one and Mesh:GetPosition(V[2]) == Vector3.xAxis)
+
+        -- AddBone: "ParentId", an "Optional bone ID of the new bone's parent"; "An error is thrown if ... the parent ID is invalid"
+        local Root = Mesh:AddBone({ Name = "root", CFrame = CFrame.identity, Virtual = true })
+        local Child = Mesh:AddBone({ Name = "child", CFrame = CFrame.identity, Virtual = true, ParentId = Root })
+        assert(Mesh:GetBoneParent(Child) == Root and Mesh:GetBoneParent(Root) == 0)
+        assert(not pcall(Mesh.AddBone, Mesh, { Name = "lost", CFrame = CFrame.identity, Virtual = true, ParentId = V[1] }))
+        -- "corrective poses that operate on both left and right action units are not currently expressible"
+        local Unit = Enum.FacsActionUnit
+        assert(not pcall(Mesh.SetFacsCorrectivePose, Mesh, { Unit.LeftCheekPuff, Unit.RightEyeClosed }, { Root }, { CFrame.new(1, 0, 0) }))
+        Mesh:SetFacsCorrectivePose({ Unit.LeftCheekPuff, Unit.LeftEyeClosed }, { Root }, { CFrame.new(1, 0, 0) })
+        "##,
+        1.0,
+    );
+    assert_eq!(missing, NOTHING);
+}
+
+#[test]
+fn an_editable_image_is_made_from_an_object_or_opaque_content() {
+    let missing = run(
+        client(),
+        r##"
+        local AssetService = game:GetService("AssetService")
+        local Picture = AssetService:CreateEditableImage({ Size = Vector2.new(2, 3) })
+        Picture:DrawRectangle(Vector2.zero, Vector2.new(1, 3), Color3.new(1, 0, 0), 0, Enum.ImageCombineType.Overwrite)
+        local function Pixels(Image) return buffer.tostring(Image:ReadPixelsBuffer(Vector2.zero, Image.Size)) end
+        local Before = Pixels(Picture)
+        local Copy = AssetService:CreateEditableImageAsync(Content.fromObject(Picture))
+        local _, Opaque = AssetService:CreateDataModelContentAsync(Content.fromObject(Picture))
+        Picture:DrawRectangle(Vector2.zero, Vector2.new(2, 3), Color3.new(0, 1, 0), 0, Enum.ImageCombineType.Overwrite)
+        assert(Copy ~= Picture and Copy.Size == Vector2.new(2, 3) and Pixels(Copy) == Before, "an object's copy")
+        local Again = AssetService:CreateEditableImageAsync(Opaque)
+        assert(Again.Size == Vector2.new(2, 3) and Pixels(Again) == Before, "an opaque content's image")
+        -- CreateDecalAsync: "at least one must be provided"; "Asset IDs, URI-based content, and Content.none are not accepted"
+        assert(not pcall(AssetService.CreateDecalAsync, AssetService, {}))
+        assert(not pcall(AssetService.CreateDecalAsync, AssetService, { TextureContent = Content.fromUri("rbxassetid://1") }))
+        local Decal = AssetService:CreateDecalAsync({ TextureContent = Content.fromObject(Copy), NormalMapContent = Content.fromObject(Again) })
+        assert(Decal.Parent == nil and Decal.TextureContent.Object == Copy and Decal.NormalMapContent.Object == Again)
+        "##,
+        1.0,
+    );
+    assert_eq!(missing, NOTHING);
+}
+
+#[test]
+fn a_collection_can_be_switched_off_and_walked() {
+    let missing = run(
+        client(),
+        r##"
+        local CollectionService = game:GetService("CollectionService")
+        local Folder = Instance.new("Folder", workspace)
+        for Index = 1, 3 do
+            local Part = Instance.new("Part", Folder)
+            Part.Name = "P" .. Index
+            Part:AddTag("Walked")
+        end
+        local Found = CollectionService:CreateCollection(".Walked", Folder)
+        local Names = {}
+        Found:ForEach(function(Item) table.insert(Names, Item.Name) end)
+        table.sort(Names)
+        assert(table.concat(Names, " ") == "P1 P2 P3", table.concat(Names, " "))
+        -- Enabled false lets the members go, true finds them again
+        Found.Enabled = false
+        assert(not Found.Enabled and Found:GetCount() == 0)
+        Found.Enabled = true
+        assert(Found.Enabled and Found:GetCount() == 3)
+        "##,
+        1.0,
+    );
+    assert_eq!(missing, NOTHING);
+}
+
+#[test]
+fn an_invoke_waits_for_its_callback_and_debris_holds_a_thousand() {
+    let missing = run(
+        client(),
+        r##"
+        -- "Invocations will yield until this callback is found"
+        local Function = Instance.new("BindableFunction")
+        local Answer
+        task.spawn(function() Answer = Function:Invoke(2) end)
+        task.wait()
+        assert(Answer == nil)
+        Function.OnInvoke = function(Number) return Number * 2 end
+        task.wait()
+        assert(Answer == 4, "the waiting call")
+        -- "the oldest debris will be destroyed instantly to make room"
+        local Items = {}
+        for Index = 1, 1001 do
+            Items[Index] = Instance.new("Folder", workspace)
+            game:GetService("Debris"):AddItem(Items[Index], 1000)
+        end
+        assert(Items[1].Parent == nil and Items[2].Parent == workspace and Items[1001].Parent == workspace)
+        "##,
+        1.0,
+    );
+    assert_eq!(missing, NOTHING);
+}
+
+#[test]
+fn properties_keep_to_what_their_pages_say() {
+    let missing = run(
+        client(),
+        r##"
+        -- BaseScript.Disabled is "the similar but opposite" property of Enabled
+        local Script = Instance.new("LocalScript")
+        Script.Enabled = false
+        assert(Script.Disabled)
+        Script.Disabled = false
+        assert(Script.Enabled)
+        -- a maximum below the minimum "will be increased to" it, a minimum above the maximum "decreased to" it
+        local Player = game:GetService("Players").LocalPlayer
+        Player.CameraMaxZoomDistance = 20
+        Player.CameraMinZoomDistance = 30
+        assert(Player.CameraMinZoomDistance == 20)
+        Player.CameraMaxZoomDistance = 5
+        assert(Player.CameraMaxZoomDistance == 20)
+        -- "cannot be set to nil. Attempting to do so will revert it to its previous value"
+        local Camera, Part = workspace.CurrentCamera, Instance.new("Part", workspace)
+        Camera.CameraSubject = Part
+        Camera.CameraSubject = nil
+        assert(Camera.CameraSubject == Part)
+        -- "the Keyframe with the highest Time property, determines the length"
+        local Sequence = Instance.new("KeyframeSequence")
+        for _, Time in { 0.5, 2, 1 } do
+            Instance.new("Keyframe", Sequence).Time = Time
+        end
+        assert(Sequence.Length == 2)
+        -- "anything longer causes a String too long error"
+        local Value = Instance.new("StringValue")
+        Value.Value = string.rep("a", 200000)
+        local Ok, Problem = pcall(function() Value.Value = string.rep("a", 200001) end)
+        assert(not Ok and string.find(Problem, "String too long", 1, true))
+        "##,
+        1.0,
+    );
+    assert_eq!(missing, NOTHING);
+}
+
+#[test]
 fn number_properties_keep_to_their_documented_range() {
     let missing = run(
         client(),
@@ -495,6 +706,30 @@ fn number_properties_keep_to_their_documented_range() {
         Clamps(game:GetService("StarterPlayer"), "CharacterJumpPower", 0, 1000)
         "##,
         0.1,
+    );
+    assert_eq!(missing, NOTHING);
+}
+
+#[test]
+fn terrain_fills_a_cylinder_and_an_empty_text_removes_a_locale() {
+    let missing = run(
+        client(),
+        r##"
+        local Terrain = workspace.Terrain
+        Terrain:FillCylinder(CFrame.new(0, 10, 0), 16, 8, Enum.Material.Grass)
+        local Materials, Occupancy = Terrain:ReadVoxels(Region3.new(Vector3.new(-12, 0, -12), Vector3.new(12, 20, 12)), 4)
+        local Size = Materials.Size
+        local X, Y, Z = Size.X // 2, Size.Y // 2 + 1, Size.Z // 2
+        assert(Materials[X][Y][Z] == Enum.Material.Grass and Occupancy[X][Y][Z] == 1)
+        assert(Materials[1][Y][1] == Enum.Material.Air, "a corner is outside the round")
+
+        local Table = Instance.new("LocalizationTable")
+        Table:SetEntries({ { Key = "a", Source = "A", Context = "", Example = "", Values = { es = "Uno", fr = "Un" } } })
+        Table:SetEntryValue("a", "", "", "es", "")
+        local Values = Table:GetEntries()[1].Values
+        assert(Values.es == nil and Values.fr == "Un")
+        "##,
+        1.0,
     );
     assert_eq!(missing, NOTHING);
 }

@@ -1604,7 +1604,10 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             }
             edit_entries(engine, &names, this, |entries| {
                 let at = find_or_make(entries, &key, &source, &context)?;
-                if !id.is_empty() {
+                // ("If `text` is an empty string the translation for `localeId` is removed from the entry": LocalizationTable.yaml)
+                if text.is_empty() {
+                    entries.at_mut(at).remove_value(&id);
+                } else if !id.is_empty() {
                     entries.at_mut(at).set_value(id, text);
                 }
                 Ok(())
@@ -1856,13 +1859,28 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         })));
     }
     if let Some(id) = member("GetTableEntries") {
+        let gui = reflection.class_id("GuiBase2d");
+        let root = reflection.name_id("RootLocalizationTable");
         behaviors.add_method(service, id, method(move |lua, engine, _, args| {
             if !args.get(1).is_nil() && args.instance(1).is_none() {
                 object_arg(engine, args)?;
             }
             let held: Vec<Rc<Table>> = {
                 let mut state = engine.state.borrow_mut();
-                let tables = tables_of(&state, &names, Scope::Service, engine.world().game);
+                // (the instance's own tables first: "the earliest GuiBase2d ancestor of the object (including the provided object) that
+                // has a GuiBase2d.RootLocalizationTable", then that table's ancestors that are tables: LocalizationService.yaml)
+                let mut tables = Vec::new();
+                let mut current = args.instance(1);
+                while let (Some(id), Some(gui), Some(root)) = (current, gui, root) {
+                    let Some(instance) = state.dom.get(id) else { break };
+                    let held = if engine.reflection.class(instance.class).is_a(gui) { state.dom.raw_get(id, root).and_then(Value::as_instance) } else { None };
+                    if let Some(table) = held.filter(|&table| state.dom.get(table).is_some()) {
+                        tables = tables_of(&state, &names, Scope::Table(table), engine.world().game);
+                        break;
+                    }
+                    current = instance.parent;
+                }
+                tables.extend(tables_of(&state, &names, Scope::Service, engine.world().game));
                 tables.into_iter().map(|id| Localization::table(&mut state, &names, id)).collect()
             };
             let list = lua.create_table_with_capacity(held.len() + 1, 0)?;

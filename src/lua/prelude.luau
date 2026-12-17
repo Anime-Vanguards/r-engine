@@ -85,7 +85,7 @@ local function Register(Value, TypeName)
 	return Value
 end
 
-local Members = {} -- (a proxy's errors for keys its type has no member for: Members.ReadMiss / WriteMiss, below the traced functions)
+local Members = { Frozen = function(Value) return if type(Value) == "table" then table.freeze(table.clone(Value)) else Value end } -- (a proxy's errors for keys its type has no member for: Members.ReadMiss / WriteMiss, below the traced functions)
 
 local function ReadOnlyMember(_, Key)
 	error(`{Key} cannot be assigned to`, 0)
@@ -535,8 +535,8 @@ Utf8Table.graphemes = function(Text, First, Last)
 	local Previous = nil
 	local Joining = false
 	local Flags = 0
-	for Position, Code in utf8.codes(string.sub(Text, 1, Last or #Text)) do
-		if Position < (First or 1) then
+	First, Last = First or 1, Last or #Text if First < 0 then First += #Text + 1 end if Last < 0 then Last += #Text + 1 end
+	for Position, Code in utf8.codes(string.sub(Text, 1, Last)) do if Position < First then
 			continue
 		end
 		local Continue = Previous ~= nil and (Extends(Code) or Joining or (Previous == 13 and Code == 10))
@@ -576,7 +576,7 @@ DebugTable.profilebegin = EngineFunction("profilebegin", false, false, R.Nothing
 DebugTable.profileend = EngineFunction("profileend", false, false, R.Nothing)
 DebugTable.setmemorycategory = EngineFunction("setmemorycategory", false, false, R.SetMemoryCategory) -- (lua/globals.rs memory_categories)
 DebugTable.resetmemorycategory = EngineFunction("resetmemorycategory", false, false, R.ResetMemoryCategory)
-DebugTable.dumpcodesize = EngineFunction("dumpcodesize", false, false, R.Nothing)
+DebugTable.dumpcodesize = EngineFunction("dumpcodesize", false, false, function() error("debug.dumpcodesize is only available in the Command Bar", 0) end) -- (documented; Studio's own words are not recorded)
 DebugTable.getmemorycategory = EngineFunction("getmemorycategory", false, false, R.GetMemoryCategory)
 DebugTable.dumpheap, DebugTable.dumprefs = EngineFunction("dumpheap", false, false, R.Nothing), EngineFunction("dumprefs", false, false, R.Nothing)
 DebugTable.tracerefs = EngineFunction("tracerefs", false, false, R.Nothing) -- (a client lists these three too; what they write is no script's)
@@ -1035,7 +1035,7 @@ local CatalogSearchParamsLibrary = {
 			local Fields = { { "SearchKeyword", "" }, { "MinPrice", 0, true }, { "MaxPrice", 2147483647, true }, { "CategoryFilter", GetEnumItem("CatalogCategoryFilter", "None") },
 				{ "SortType", GetEnumItem("CatalogSortType", "Relevance") }, { "SortAggregation", GetEnumItem("CatalogSortAggregation", "AllTime") },
 				{ "SalesTypeFilter", GetEnumItem("SalesTypeFilter", "All") }, { "CreatorName", "" }, { "Limit", 30 }, { "CreatorId", 0, true },
-				{ "CreatorType", GetEnumItem("CreatorTypeFilter", "All") }, { "BundleTypes", {} }, { "AssetTypes", {} }, { "IncludeOffSale", false } }
+				{ "CreatorType", GetEnumItem("CreatorTypeFilter", "All") }, { "BundleTypes", table.freeze({}) }, { "AssetTypes", table.freeze({}) }, { "IncludeOffSale", false } }
 			local Defaults = {}
 			for _, Field in Fields do
 				Defaults[Field[1]] = Field[2]
@@ -1049,7 +1049,7 @@ local CatalogSearchParamsLibrary = {
 					return Integer(Number, Bits)
 				end
 			end
-			CatalogSearchParamsType = ParamsType("CatalogSearchParams", Defaults, false, ParamsText("CatalogSearchParams", Fields), { MinPrice = Whole(32), MaxPrice = Whole(32), CreatorId = Whole(64) })
+			CatalogSearchParamsType = ParamsType("CatalogSearchParams", Defaults, false, ParamsText("CatalogSearchParams", Fields), { MinPrice = Whole(32), MaxPrice = Whole(32), CreatorId = Whole(64), BundleTypes = Members.Frozen, AssetTypes = Members.Frozen }) -- ("the returned table will be read-only": CatalogSearchParams.yaml)
 		end
 		return CatalogSearchParamsType.new()
 	end,
@@ -1350,7 +1350,7 @@ local function CapabilityRanks(...)
 	end
 	return Ranks
 end
-local CapabilityMethods = {}
+local CapabilityMethods = {} local function CapabilitySetRanks(...) local Set = if (...) == nil then nil else CapabilitySets[(...)] if Set == nil then return CapabilityRanks(...) end local Ranks = {} for Rank in Set do table.insert(Ranks, Rank) end return Ranks end
 local CapabilityMeta = {
 	__tostring = function(Self)
 		local Set = CapabilitySets[Self]
@@ -1407,9 +1407,9 @@ function Members.CapabilitySet(Self, Method)
 	end
 	return Set
 end
-function CapabilityMethods.Contains(Self, ...)
+function CapabilityMethods.Contains(Self, ...) -- (each of the three takes a set as well as items: documented, not measured)
 	local Set = Members.CapabilitySet(Self, "Contains")
-	for _, Rank in CapabilityRanks(...) do
+	for _, Rank in CapabilitySetRanks(...) do
 		if not Set[Rank] then
 			return false
 		end
@@ -1418,14 +1418,14 @@ function CapabilityMethods.Contains(Self, ...)
 end
 function CapabilityMethods.Add(Self, ...)
 	local Set = table.clone(Members.CapabilitySet(Self, "Add"))
-	for _, Rank in CapabilityRanks(...) do
+	for _, Rank in CapabilitySetRanks(...) do
 		Set[Rank] = true
 	end
 	return Capabilities(Set)
 end
 function CapabilityMethods.Remove(Self, ...)
 	local Set = table.clone(Members.CapabilitySet(Self, "Remove"))
-	for _, Rank in CapabilityRanks(...) do
+	for _, Rank in CapabilitySetRanks(...) do
 		Set[Rank] = nil
 	end
 	return Capabilities(Set)

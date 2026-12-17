@@ -13592,8 +13592,8 @@ fn log_history_is_ordered_bounded_and_returns_independent_tables() {
         }
         run(&lua, &engine, r#"
             local History = game:GetService("LogService"):GetLogHistory()
-            assert(#History == 10000)
-            assert(History[1].message == "3" and History[10000].message == "10002")
+            assert(#History == 512)
+            assert(History[1].message == "3" and History[512].message == "514")
         "#);
     }
 }
