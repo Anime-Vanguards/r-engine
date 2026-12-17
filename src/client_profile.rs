@@ -332,6 +332,9 @@ pub struct ClientProfile {
     pub player_scripts: Option<bool>,
     /// Where it came from, first to last: each layer's name (a preset's, a file's path, `inline`, a flag)
     pub sources: Vec<String>,
+    /// A roster's client: the server's time (seconds of simulated time) its player joins the loopback session at, from the
+    /// entry's `joinAt` ([`roster`]); 0, at the start with the others. Not a field of the profile's JSON: the roster's
+    pub join_at: f64,
 }
 
 impl PartialEq for ClientProfile {
@@ -1196,7 +1199,9 @@ pub fn empty_lists(mut patch: Json) -> Json {
 /// `common` without its identity. An entry sets no `game` or `data` (the server's, one a run: a layer of their own gives them).
 /// User ids: every id an entry sets is its own (two the same are refused); each entry that sets none takes the lowest positive
 /// id no other entry has, in roster order, the primary the default 1 where it is free. An entry after the first without a name
-/// is `Player<n>`, n its place in the roster. Each profile's sources are `sources` and the roster's.
+/// is `Player<n>`, n its place in the roster. Each profile's sources are `sources` and the roster's. An entry's `joinAt` (seconds
+/// of the server's simulated time, 0 or more; 0 by default) is when its player joins: a later one joins the session in progress
+/// ([`ClientProfile::join_at`], loopback/mod.rs `join_late`); the first entry, the run's own player, joins at the start.
 pub fn roster(common: &Json, entries: &[Json], source: &str, sources: &[String]) -> Result<Vec<ClientProfile>, String> {
     if entries.is_empty() {
         return Err(format!("client profile {source}: a roster lists one client profile or more (it is empty)"));
@@ -1215,11 +1220,22 @@ pub fn roster(common: &Json, entries: &[Json], source: &str, sources: &[String])
         if let Some(field) = ["game", "data"].into_iter().find(|field| fields.contains_key(*field)) {
             return Err(at(format!("{field} is the server's, one a run (pass it in a --client-profile layer of its own)")));
         }
-        ClientProfile::from_json(&without_nulls(entry)).map_err(at)?;
+        // (when the entry's player joins: the roster's, not a field of the profile)
+        // (null leaves it unset, as it does the profile's fields)
+        let join_at = if fields.get("joinAt").is_some_and(Json::is_null) { 0.0 } else { non_negative(fields, "", "joinAt", false).map_err(at)?.unwrap_or(0.0) };
+        if index == 0 && join_at > 0.0 {
+            return Err(at(format!("joinAt {join_at}: the first entry is the run's own player, which joins at the start (list a player that joins later after it)")));
+        }
+        let mut entry = entry.clone();
+        if let Some(map) = entry.as_object_mut() {
+            map.remove("joinAt");
+        }
+        ClientProfile::from_json(&without_nulls(&entry)).map_err(at)?;
         let mut merged = if index == 0 { common.clone() } else { without_identity.clone() };
-        merge_patch(&mut merged, entry);
+        merge_patch(&mut merged, &entry);
         let mut profile = ClientProfile::from_json(&merged).map_err(at)?;
         profile.sources = sources.iter().cloned().chain(std::iter::once(source.to_string())).collect();
+        profile.join_at = join_at;
         profiles.push(profile);
     }
     // (the ids the entries set are theirs; the others take the lowest free ones, in order)

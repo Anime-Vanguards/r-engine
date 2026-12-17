@@ -243,6 +243,14 @@ fn roster_mistakes_are_refused_before_the_run() {
     assert!(error.contains("roster entry 2: data is the server's"), "{error}");
     let error = refused(&["--client-profile", r#"[{},{"identity":{"userId":1.5}}]"#], false);
     assert!(error.contains("roster entry 2: identity.userId"), "{error}");
+    // (a join time is a number of seconds, 0 or more; the run's own player, the first entry, joins at the start)
+    let error = refused(&["--client-profile", r#"[{},{"joinAt":-1}]"#], false);
+    assert!(error.contains("roster entry 2: joinAt: expected 0 or more, got -1"), "{error}");
+    let error = refused(&["--client-profile", r#"[{},{"joinAt":"soon"}]"#], false);
+    assert!(error.contains("roster entry 2: joinAt: expected a number, got \"soon\""), "{error}");
+    let error = refused(&["--client-profile", r#"[{"joinAt":2},{}]"#], false);
+    assert!(error.contains("roster entry 1: joinAt 2: the first entry is the run's own player"), "{error}");
+    assert_eq!(refused(&["--client-profile", r#"[{"joinAt":0},{"joinAt":1.5},{"joinAt":null}]"#], false), "accepted");
     let words: Vec<String> = ["--harness", "x.luau", "--client-profile", "[{},{}]"].iter().map(|s| s.to_string()).collect();
     let args = run::parse(&words, false).unwrap();
     let error = crate::launch::prepare(&args.engine, Path::new(".")).map(|_| ()).unwrap_err();
@@ -1765,4 +1773,91 @@ return {
     for marker in ["server print: verified server", "client[41] print: verified client", "client[93] print: verified client"] {
         assert!(has(&lines, marker), "{lines:?}");
     }
+}
+
+/// A roster entry's `joinAt` with no harness: its player joins the session in progress at that time of the server's, with the join
+/// a client at the start gets: its Player enters the server's Players then (PlayerAdded on the server and on the client that joined
+/// before), it is sent the world as the server has it then (a value the server changed before), its own LocalScripts start (its
+/// StarterPlayerScripts' copies, and its character's once it spawns) and it takes the server's changes from then on
+#[test]
+fn a_roster_client_with_a_join_time_joins_the_session_in_progress() {
+    let root = scratch("late-join");
+    for (path, text) in [
+        (
+            "ServerScriptService/Main.server.luau",
+            "local Players = game:GetService('Players') \
+             Players.PlayerAdded:Connect(function(P) print(string.format('added %s %.1f %d', P.Name, time(), #Players:GetPlayers())) \
+               P.CharacterAdded:Connect(function() print('character', P.Name) end) end) \
+             local V = Instance.new('StringValue') V.Name = 'State' V.Value = 'start' V.Parent = game:GetService('ReplicatedStorage') \
+             task.wait(0.5) V.Value = 'changed before' \
+             task.wait(1.5) V.Value = 'changed after'",
+        ),
+        (
+            "StarterPlayer/StarterPlayerScripts/Main.client.luau",
+            "local Players = game:GetService('Players') local Me = Players.LocalPlayer \
+             local State = game:GetService('ReplicatedStorage'):WaitForChild('State') \
+             print(string.format('local %s sees %s with %d players', Me.Name, State.Value, #Players:GetPlayers())) \
+             Players.PlayerAdded:Connect(function(P) print(string.format('%s saw %s join at %.1f', Me.Name, P.Name, time())) end) \
+             State.Changed:Connect(function(Value) print(Me.Name, 'took', Value) end)",
+        ),
+        ("StarterPlayer/StarterCharacterScripts/Body.client.luau", "print('character script', game:GetService('Players').LocalPlayer.Name, script.Parent.Name)"),
+    ] {
+        let file = root.join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    }
+    let roster = r#"[{"identity":{"userId":1,"name":"A"}},{"identity":{"userId":2,"name":"B"},"joinAt":1}]"#;
+    let words: Vec<String> = ["--roots", &root.to_string_lossy(), "--seconds", "4", "--run-context", "loopback", "--client-profile", roster].iter().map(|s| s.to_string()).collect();
+    let summary = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
+    let lines = lines(&summary);
+    assert_eq!(summary["status"], "ok", "{lines:?}");
+    let at = |wanted: &str| lines.iter().position(|line| line == wanted).unwrap_or_else(|| panic!("{wanted}: {lines:#?}"));
+    // the server hears B come in at its join time, with A already there; A hears it too
+    at("server print: added A 0.0 1");
+    at("server print: added B 1.0 2");
+    at("client[1] print: A saw B join at 1.0");
+    // B's own LocalScript runs once, at its join, in the world as the server had it (A's change at 0.5 already there)
+    assert_eq!(lines.iter().filter(|line| line.starts_with("client[2] print: local ")).count(), 1, "{lines:#?}");
+    assert!(at("client[2] print: local B sees changed before with 2 players") > at("client[1] print: A took changed before"), "{lines:#?}");
+    // and the server's changes after its join reach it as they reach A
+    at("client[1] print: A took changed after");
+    at("client[2] print: B took changed after");
+    assert!(!has(&lines, "client[2] print: B took changed before"), "{lines:#?}");
+    // its character spawns on the server and its character script runs on it
+    at("server print: character B");
+    at("client[2] print: character script B B");
+    assert!(!lines.iter().any(|line| line.contains("never joined")), "{lines:#?}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// With a harness, a roster client that joins later runs the harness's `Client` part when it joins, as one at the start does when
+/// the session starts; a join time the run never reaches says so, and nothing of that client runs
+#[test]
+fn a_late_roster_client_runs_the_harness_client_part_when_it_joins() {
+    let harness = r##"
+local Players = game:GetService("Players")
+return {
+	Server = function(Context)
+		Players.PlayerAdded:Connect(function(P)
+			print(string.format("added %s %.1f", P.Name, time()))
+		end)
+	end,
+	Client = function(Context)
+		print(string.format("client part %s with %d players", Players.LocalPlayer.Name, #Players:GetPlayers()))
+	end,
+}
+"##;
+    let summary = run_pair(
+        "late-harness",
+        harness,
+        None,
+        &["--seconds", "1", "--client-profile", r#"[{"identity":{"userId":1,"name":"A"}},{"identity":{"userId":2,"name":"B"},"joinAt":0.5},{"identity":{"userId":3,"name":"C"},"joinAt":5}]"#],
+    );
+    let lines = lines(&summary);
+    assert_eq!(summary["status"], "ok", "{lines:?}");
+    assert!(has(&lines, "client[1] print: client part A with 1 players"), "{lines:#?}");
+    assert!(has(&lines, "server print: added B 0.5"), "{lines:#?}");
+    assert!(has(&lines, "client[2] print: client part B with 2 players"), "{lines:#?}");
+    assert!(!lines.iter().any(|line| line.contains("client part C") || line.contains("added C")), "{lines:#?}");
+    assert!(lines.iter().any(|line| line.starts_with("client[1] warn: roster entry 3 (user 3) never joined: its joinAt 5s is past the run's end")), "{lines:#?}");
 }

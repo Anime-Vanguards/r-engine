@@ -550,6 +550,71 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
     Ok(())
 }
 
+/// A roster's client that joins a session in progress (loopback/mod.rs `join_late`): the copy [`join`] gives a client, of the
+/// server's replicated containers as they are now (its player, already in Players, paired with its local player), into a session
+/// whose changes replicate already: the containers stay marked and the hooks stay, the client's bridge takes the session's filter
+/// and its own forgetting of freed instances. Each list is in the server's order (the ranks stopped at the session's join). What
+/// the session's hidden table held for the client's bit from before (a client that had not joined lacked nothing yet) goes first.
+pub fn join_late(server: &Rc<Engine>, joiner: &Joining) -> Result<(), String> {
+    let server_end = server.loopback().ok_or("not a loopback server")?;
+    let filter = server_end.bridge.filter.borrow().clone().ok_or("the session has not joined")?;
+    let excluded = excluded(server);
+    crate::services::starting::share(server, joiner.client);
+    let services = containers(server);
+    for &(_, service) in &services {
+        make_lazy_regions(server, service, &excluded);
+    }
+    let game = joiner.client.world().game;
+    let mut pairs = Vec::with_capacity(services.len());
+    for &(name, service) in &services {
+        let copy = crate::services::get_service(joiner.client, game, name).map_err(|_| format!("the client cannot make {name}"))?;
+        pairs.push((name, service, copy));
+    }
+    {
+        let state = joiner.client.state.borrow();
+        let held = pairs.iter().filter(|&&(name, _, _)| name != "ReplicatedFirst").map(|&(_, _, copy)| Held::of(&state, copy)).collect();
+        *joiner.bridge.before_join.borrow_mut() = held;
+    }
+    server_end.hidden.borrow_mut().forget_bit(joiner.bridge.bit.get());
+    let guis = player_guis(server);
+    let private = hidden_at_join(server, &filter, joiner.server_bridge, &guis, joiner.server_player);
+    copy_into(server, Some(&server_end), joiner, &pairs, &Ranks::default(), &filter, &excluded, &private);
+    let migrated = server.state.borrow().project.migrated_lighting;
+    if migrated != Default::default()
+        && let Some(&(_, _, copy)) = pairs.iter().find(|&&(name, _, _)| name == "Lighting")
+    {
+        crate::project::give_migrated_lighting(joiner.client, copy, migrated);
+    }
+    let (client, bridge) = (joiner.client, joiner.bridge);
+    if let Some(snapshot) = crate::services::physics::snapshot(server) {
+        crate::services::physics::apply_snapshot(client, snapshot);
+    }
+    for (id, snapshot) in crate::services::physics::model_snapshots(server) {
+        let copy = bridge.ids.borrow().to_client.get(id);
+        if let Some(copy) = copy {
+            crate::services::physics::apply_model_snapshot(client, copy, snapshot);
+        }
+    }
+    #[cfg(feature = "bundles")]
+    crate::project::model_assets::share_aliases(server, client, &|id| bridge.ids.borrow().to_client.get(id));
+    *bridge.filter.borrow_mut() = Some(filter);
+    // (the session's hooks forget a freed instance on the bridges that joined with it: this one's too, from now on)
+    let log = bridge.clone();
+    server.hooks.borrow_mut().instance_freed.push(Box::new(move |_, id| log.ids.borrow_mut().forget_server(id)));
+    install_client(client, bridge);
+    let tracks = {
+        let state = server.state.borrow();
+        crate::animation::carried(server, &state, |animator| state.dom.get(animator).is_some_and(|instance| instance.flags & flags::REPLICATED != 0))
+    };
+    for track in tracks.iter().filter(|track| track.except != Some(joiner.server_player)) {
+        let copy = bridge.ids.borrow().to_client.get(track.animator);
+        if let Some(copy) = copy {
+            crate::animation::receive(client, copy, &track.asset, &track.op, None);
+        }
+    }
+    Ok(())
+}
+
 /// Tests: a split pair joins by [`join`]'s one-bridge copy instead of [`join_split`], to compare the two
 #[cfg(test)]
 pub(crate) struct JoinByCopy(bool);
@@ -1517,6 +1582,15 @@ impl HiddenTable {
         if !self.map.is_empty() {
             self.map.remove(&id);
         }
+    }
+
+    /// Takes `bit` out of every entry (a client that joins a session in progress starts from its join's copy: [`join_late`])
+    fn forget_bit(&mut self, bit: u64) {
+        self.map.retain(|_, (lacks, stale)| {
+            *lacks &= !bit;
+            *stale &= !bit;
+            *lacks != 0 || *stale != 0
+        });
     }
 }
 

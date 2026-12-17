@@ -12,7 +12,8 @@
 //! A session of several clients (a `--client-profile` roster, [`Options::roster`]): the first client's link holds the server
 //! and the others, each a client of its own (its engine, DataModel and VM) with a bridge of its own to the server. They join
 //! together, in roster order; each frame the server steps, then each client in roster order. The server reads its frame's
-//! changes once and each client takes those in its view (replicate.rs `route`).
+//! changes once and each client takes those in its view (replicate.rs `route`). A roster entry with a `joinAt` joins later, the
+//! session in progress, at the end of the server's frame that reaches that time ([`join_late`]).
 //!
 //! Measured in a play session's two sides (Studio 0.747, a headless session of two processes, tools/parity/probes/loopback; docs/engine.md,
 //! Log 2026-11-19): what one side sends during a frame reaches the other at the start of its next frame (an event echoed by
@@ -122,8 +123,16 @@ fn own_hash_ids() {
 /// The MicroProfiler's scope of the server's step, in the lane of the thread it steps on
 const SERVER_STEP: &str = "Server step";
 
+/// What starts a client that joined a session in progress ([`set_late_start`]): given its VM and engine, after its join's copy
+pub type LateStart = Box<dyn Fn(&Lua, &Rc<Engine>) -> Result<(), String>>;
+
 /// What the client engine holds ([`Engine::peer`]): the server it is linked to, and in a session of several clients the others.
 pub struct Link {
+    /// What starts a client that joins the session in progress ([`join_late`], [`set_late_start`]): its harness's part or the place's
+    /// own client scripts. None: the place's own client scripts ([`boot`]). Dropped before the clients
+    late_start: RefCell<Option<LateStart>>,
+    /// How many of the session's other clients join it in progress and have not joined yet (a roster entry's `joinAt`)
+    late: std::cell::Cell<u32>,
     /// The session's other clients (a roster's after the first), in roster order (dropped before the server)
     pub others: Vec<Emulator>,
     /// The bridges of `others`, in roster order (avoids per-frame `loopback()` borrows and `Rc` clones in [`step_pair`])
@@ -364,7 +373,7 @@ pub fn link(server: Emulator, client_lua: &Lua, client: &Rc<Engine>, spec: Spec)
     // (who the player is, is the client profile's, as the client's own player)
     let profile = server.engine.options.profile.clone();
     connect(&server.lua, &server.engine, client_lua, client, [&server_bridge, &bridge], &profile)?;
-    *client.peer.borrow_mut() = Some(Box::new(Link { others: Vec::new(), other_bridges: Vec::new(), server: Server::Here(server), bridge, server_bridge, record: std::cell::Cell::new(None), in_frame: std::cell::Cell::new(false), frame_lines: Default::default(), waits: std::cell::Cell::new(0), times: Default::default() }));
+    *client.peer.borrow_mut() = Some(Box::new(Link { late_start: RefCell::new(None), late: std::cell::Cell::new(0), others: Vec::new(), other_bridges: Vec::new(), server: Server::Here(server), bridge, server_bridge, record: std::cell::Cell::new(None), in_frame: std::cell::Cell::new(false), frame_lines: Default::default(), waits: std::cell::Cell::new(0), times: Default::default() }));
     Ok(())
 }
 
@@ -452,18 +461,111 @@ pub fn link_other(first: &Rc<Engine>, other: Emulator, latency: u32) -> Result<(
         engine.state.borrow_mut().output.user_id = Some(user_id as i64);
     }
     server.state.borrow_mut().output.several = true;
+    let late = other.engine.options.profile.join_at > 0.0;
     let mut peer = first.peer.borrow_mut();
     let link = peer.as_mut().ok_or("not a loopback client")?;
+    if late {
+        link.late.set(link.late.get() + 1);
+    }
     link.others.push(other);
     link.other_bridges.push(bridge);
     Ok(())
 }
 
-/// The session's clients joined to the server in roster order, `client` the first: (its VM, its engine)
+/// The session's clients that join at its start, in roster order, `client` the first: (its VM, its engine). One with a later join
+/// time joins the session in progress ([`join_late`])
 fn session_clients(client_lua: &Lua, client: &Rc<Engine>) -> Vec<(Lua, Rc<Engine>)> {
     let mut clients = vec![(client_lua.clone(), client.clone())];
-    clients.extend(client.other_clients());
+    clients.extend(client.other_clients().into_iter().filter(|(_, other)| other.options.profile.join_at <= 0.0));
     clients
+}
+
+/// What starts the session's clients that join it in progress ([`join_late`]), set by the host that started the others' harness
+/// parts (record/run.rs): `start` runs on each one's VM and engine right after its join's copy. Unset, each starts the place's own
+/// client scripts ([`boot`]). Not a loopback client: nothing.
+pub fn set_late_start(first: &Engine, start: Option<LateStart>) {
+    if let Some(link) = first.peer.borrow().as_ref() {
+        *link.late_start.borrow_mut() = start;
+    }
+}
+
+/// The session's other clients whose join time came by the server's time `now`, as bits of their place in `others` (none until the
+/// session joined: a join the server's harness holds holds them too)
+fn late_due(link: &Link, now: f64) -> u64 {
+    if link.late.get() == 0 || !link.bridge.joined.get() {
+        return 0;
+    }
+    let mut due = 0u64;
+    for (index, (other, bridge)) in link.others.iter().zip(&link.other_bridges).enumerate() {
+        let at = other.engine.options.profile.join_at;
+        // (a time the frames' sum of steps reaches only within rounding counts as reached)
+        if at > 0.0 && !bridge.joined.get() && !bridge.left.get() && now + 1e-9 >= at {
+            due |= 1u64 << index;
+        }
+    }
+    due
+}
+
+/// The server's part of the late joins `due` ([`late_due`]), at the end of its frame, before the frame's changes go out: each
+/// client's connection opens (its ServerReplicator), then its Player enters Players (PlayerAdded queued there, its character's
+/// load with it: services/players.rs), in roster order, as at the session's join. The frame's flush sends the players to the
+/// clients that joined before.
+fn admit_late(here: &Emulator, link: &Link, due: u64) -> Result<(), String> {
+    let server = &here.engine;
+    let mut players = Vec::new();
+    for (index, bridge) in link.other_bridges.iter().enumerate() {
+        if due & (1u64 << index) != 0 {
+            players.push(bridge.player.get().ok_or("no loopback player")?.0);
+        }
+    }
+    let mut opened = false;
+    for &player in &players {
+        opened |= crate::services::starting::open(server, player);
+    }
+    if opened {
+        crate::scheduler::flush_deferred(&here.lua, server).map_err(|error| error.to_string())?;
+    }
+    let service = crate::services::get_service(server, server.world().game, "Players").map_err(|_| "no Players")?;
+    for player in players {
+        crate::lua::instance::set_parent(server, player, Some(service)).map_err(|_| "the player cannot join".to_string())?;
+    }
+    Ok(())
+}
+
+/// The clients' part of the late joins `due` ([`admit_late`] made the server's), after the server's frame was sent: each gets the
+/// join's copy of the server's replicated containers as they are now ([`replicate::join_late`]), its local player StarterPlayer's
+/// settings from it, and steps from this frame on; then its harness part or the place's own client scripts start
+/// ([`set_late_start`]), as those of the clients that joined at the start did.
+fn join_late(here: &Emulator, link: &Link, due: u64) -> Result<(), String> {
+    let frames = here.engine.state.borrow().sched.frame;
+    for (index, (other, bridge)) in link.others.iter().zip(&link.other_bridges).enumerate() {
+        if due & (1u64 << index) == 0 {
+            continue;
+        }
+        let profile = &other.engine.options.profile;
+        let named = |error: String| format!("roster entry {} (user {}) joining at {}s: {error}", index + 2, profile.identity.user_id(), profile.join_at);
+        let (server_player, client_player) = bridge.player.get().ok_or("no loopback player")?;
+        let joiner = replicate::Joining { client: &other.engine, bridge, server_bridge: bridge, server_player, client_player };
+        // (the join's copy is the client's boot: its scripts start below)
+        let quiet = crate::scripts::Quiet::enter(&mut other.engine.state.borrow_mut());
+        let joined = replicate::join_late(&here.engine, &joiner);
+        quiet.leave(&mut other.engine.state.borrow_mut());
+        joined.map_err(named)?;
+        let _ = crate::services::get_service(&other.engine, other.engine.world().game, "ServerScriptService");
+        crate::lua::globals::join_local_player(&other.engine);
+        bridge.joined.set(true);
+        bridge.joined_at.set(frames);
+        link.late.set(link.late.get().saturating_sub(1));
+        let start = link.late_start.borrow();
+        match start.as_ref() {
+            Some(start) => start(&other.lua, &other.engine).map_err(named)?,
+            None => {
+                boot(&other.lua, &other.engine, Side::Client).map_err(named)?;
+                crate::scheduler::flush_deferred(&other.lua, &other.engine).map_err(|error| named(error.to_string()))?;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The players join (before the clients' harnesses start, before frame 1 unless the server's harness held it): each client's
@@ -971,6 +1073,11 @@ fn step_both(lua: &Lua, client: &Rc<Engine>, server: Option<Option<f64>>, durati
         duration,
     );
     link.step_here(here, duration)?;
+    // (the roster's clients whose join time this frame reached: their players come in before the frame's changes go out)
+    let late = late_due(link, here.engine.state.borrow().sched.now);
+    if late != 0 {
+        admit_late(here, link, late).map_err(LuaError::runtime)?;
+    }
     if !replicate::flush_and_seal(&here.engine, bridge) {
         bridge.seal(Side::Server);
         for other_bridge in &link.other_bridges {
@@ -999,6 +1106,9 @@ fn step_both(lua: &Lua, client: &Rc<Engine>, server: Option<Option<f64>>, durati
                 cut(&here.lua, &here.engine, other_bridge)?;
             }
         }
+    }
+    if late != 0 {
+        join_late(here, link, late).map_err(LuaError::runtime)?;
     }
     if stepping(bridge) {
         crate::scheduler::step_one(lua, client, duration)?;
@@ -1367,6 +1477,8 @@ pub fn link_threaded(server: thread::EngineThread, client_lua: &Lua, client: &Rc
     crate::services::players::set_loopback_client(&mut client.state.borrow_mut());
     crate::services::tools::set_loopback_client(&mut client.state.borrow_mut(), bridge.clone());
     let link = Link {
+        late_start: RefCell::new(None),
+        late: std::cell::Cell::new(0),
         others: Vec::new(),
         other_bridges: Vec::new(),
         server: Server::Thread(server),

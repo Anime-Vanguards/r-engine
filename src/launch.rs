@@ -24,7 +24,9 @@
 //! file, else the folder holding the first root, else the current directory ([`Options::project`]).
 //! Everything about the emulated client and player is the client profile ([`client_profile`]): `--client-profile`
 //! layers over R_ENGINE_CLIENT_PROFILE's, and `--player`, `--device`, `--viewport`, `--camera`, `--place-id` and `--streaming`
-//! write fields of it. Environment: R_INTERFACE_CAMERA / R_INTERFACE_PLACE_ID / R_INTERFACE_PLAYER / R_INTERFACE_PLAYER_ID / R_INTERFACE_PLAYER_DISPLAY /
+//! write fields of it. A layer that is a JSON array is a loopback run's roster, one real client an entry; an entry's `joinAt`
+//! (seconds of the server's simulated time) has its player join the session in progress then ([`client_profile::roster`]).
+//! Environment: R_INTERFACE_CAMERA / R_INTERFACE_PLACE_ID / R_INTERFACE_PLAYER / R_INTERFACE_PLAYER_ID / R_INTERFACE_PLAYER_DISPLAY /
 //! R_ENGINE_DEVICE write fields of the profile below the command line's; R_INTERFACE_ROTATION_CLIPPING / R_INTERFACE_VERBOSE stand in for the
 //! flags, and R_ENGINE_LOCALIZED_PLACES / R_ENGINE_MATCH_PLACES add places to the work clock's place prices
 //! ([`crate::cost::PlacePrices::with`]).

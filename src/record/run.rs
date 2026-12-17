@@ -1452,12 +1452,15 @@ fn run_loopback(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, recorder: Opt
     // failed before its first yield fails the run)
     let others = engine.other_clients();
     let others_begun = begin_others(&others, args, bridge.joined.get(), session)?;
+    let late = late_starts(engine, args, session);
     // (a join held to the run's end: the client never joined, and nothing of it runs)
     let mut client_begun = if bridge.joined.get() { begin_side(lua, engine, args, Side::Client, session)? } else { idle_begun(lua, engine)? };
     if ahead {
         client_begun.framed = Some(held);
     }
-    let mut ran = finish_run(lua, engine, args, recorder, client_begun)?;
+    let finished = finish_run(lua, engine, args, recorder, client_begun);
+    loopback::set_late_start(engine, None);
+    let mut ran = finished?;
     // (a loopback run is not prepared ahead by a service: v1 runs its jobs cold, so its checkpoint is not reported)
     ran.checkpoint = false;
     let failed = |ran: &mut Ran, side: &Rc<Engine>, call: &crate::lua::globals::Call| -> Result<(), String> {
@@ -1476,12 +1479,53 @@ fn run_loopback(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, recorder: Opt
     for ((_, other), begun) in others.iter().zip(&others_begun) {
         failed(&mut ran, other, &begun.harness_call)?;
     }
+    for (other, call) in late.borrow().iter() {
+        failed(&mut ran, other, call)?;
+    }
     failed(&mut ran, &server, &server_begun.harness_call)?;
     // (a recorded client that never joined: its recording holds no frame of the session)
     if let Some(user) = args.record_client.filter(|_| !bridge.joined.get()) {
         engine.output("warn", format!("--record-side client:{user}: user {user} never joined (the server held the join to the run's end): the recording holds no frame of the session"), None);
     }
+    warn_never_joined(engine, &others, &server);
     Ok(ran)
+}
+
+/// The harness entries of a session's clients that join it in progress (a roster entry's `joinAt`), in the order they joined: each
+/// starts as the clients' that joined at the start did ([`begin_side`], its deferred flush after it), when it joins
+/// (loopback/mod.rs `join_late`), and is checked at the run's end as theirs are
+type LateCalls = Rc<std::cell::RefCell<Vec<(Rc<Engine>, crate::lua::globals::Call)>>>;
+
+/// Sets what starts the session's clients that join it in progress ([`LateCalls`]); none in a session without one
+fn late_starts(first: &Rc<Engine>, args: &RecordArgs, session: bool) -> LateCalls {
+    let calls = LateCalls::default();
+    let late = first.other_clients().iter().any(|(_, other)| other.options.profile.join_at > 0.0);
+    if late {
+        let (kept, args) = (calls.clone(), args.clone());
+        crate::loopback::set_late_start(
+            first,
+            Some(Box::new(move |lua, engine| {
+                let begun = begin_side(lua, engine, &args, crate::loopback::Side::Client, session)?;
+                scheduler::flush_deferred(lua, engine).map_err(|error| error.to_string())?;
+                kept.borrow_mut().push((engine.clone(), begun.harness_call));
+                Ok(())
+            })),
+        );
+    }
+    calls
+}
+
+/// A warning for each of the session's clients whose join time the run did not reach (it ended first): it never joined, and nothing
+/// of it ran
+fn warn_never_joined(first: &Engine, others: &[(Lua, Rc<Engine>)], server: &Engine) {
+    let now = server.state.borrow().sched.now;
+    for (index, (_, other)) in others.iter().enumerate() {
+        let profile = &other.options.profile;
+        if profile.join_at > 0.0 && !other.loopback().is_some_and(|endpoint| endpoint.bridge.joined.get()) {
+            let user = profile.identity.user_id();
+            first.output("warn", format!("roster entry {} (user {user}) never joined: its joinAt {}s is past the run's end at {now:.3}s of the server's time (or the server held the join to the end)", index + 2, profile.join_at), None);
+        }
+    }
 }
 
 /// A host's own loopback client (r-interface's stories, which mount on the client themselves) after [`loopback::link`]: the server's
@@ -1507,6 +1551,10 @@ pub fn begin_server(client_lua: &Lua, client: &Rc<Engine>, harness: Option<&std:
 pub struct SessionCalls {
     /// The clients' entries, in roster order (the first's first)
     clients: Vec<(Rc<Engine>, crate::lua::globals::Call)>,
+    /// The entries of the clients that joined the session in progress, in the order they joined ([`late_starts`])
+    late: LateCalls,
+    /// The session's first client, which holds what starts the late ones
+    first: Rc<Engine>,
     server: ServerEntry,
 }
 
@@ -1544,10 +1592,12 @@ thread_local! {
 
 impl SessionCalls {
     /// The entries that failed by now, as at a loopback run's end: each one's error line written on its side's output (the
-    /// clients' in roster order, then the server's), and the first one's message; None when none has
+    /// clients' in roster order, those that joined the session in progress after them, then the server's), and the first one's
+    /// message; None when none has
     pub fn finish(self) -> Result<Option<String>, String> {
+        crate::loopback::set_late_start(&self.first, None);
         let mut failure = None;
-        for (side, call) in &self.clients {
+        for (side, call) in self.clients.iter().chain(self.late.borrow().iter()) {
             if let Some(message) = entry_failure(side, call)? {
                 failure.get_or_insert(message);
             }
@@ -1586,10 +1636,11 @@ pub fn begin_session(client_lua: &Lua, client: &Rc<Engine>, harness: Option<&std
     }
     let others = client.other_clients();
     let others_begun = begin_others(&others, &args, true, false)?;
+    let late = late_starts(client, &args, false);
     let first = begin_side(client_lua, client, &args, Side::Client, false)?;
     scheduler::flush_deferred(client_lua, client).map_err(|error| error.to_string())?;
     let clients = std::iter::once((client.clone(), first.harness_call)).chain(others.into_iter().zip(others_begun).map(|((_, engine), begun)| (engine, begun.harness_call))).collect();
-    Ok(SessionCalls { clients, server })
+    Ok(SessionCalls { clients, late, first: client.clone(), server })
 }
 
 /// A loopback session's other clients' harness entries ([`begin_side`]: their part of the harness, or the place's client scripts;
@@ -1598,6 +1649,8 @@ pub fn begin_session(client_lua: &Lua, client: &Rc<Engine>, harness: Option<&std
 fn begin_others(others: &[(Lua, Rc<Engine>)], args: &RecordArgs, joined: bool, session: bool) -> Result<Vec<Begun>, String> {
     let mut begun = Vec::with_capacity(others.len());
     for (other_lua, other) in others {
+        // (one that joins the session in progress starts when it joins: [`late_starts`])
+        let joined = joined && other.loopback().is_some_and(|endpoint| endpoint.bridge.joined.get());
         let entry = if joined { begin_side(other_lua, other, args, crate::loopback::Side::Client, session)? } else { idle_begun(other_lua, other)? };
         scheduler::flush_deferred(other_lua, other).map_err(|error| error.to_string())?;
         begun.push(entry);
