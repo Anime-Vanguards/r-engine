@@ -205,6 +205,17 @@ export function recordedFixture(s, captures, { recording, sha256, studio: build 
 	if (!/^[0-9a-f]{64}$/.test(sha256 ?? "")) throw new Error(`${s.name}: give the SHA-256 (64 lowercase hex digits) of the recording's SHA256SUMS`);
 	// (the frame clock was a simulator's: an unmodified Studio runs its normal clock)
 	if (captures.some(raw => raw.clock === "frame")) throw new Error(`${s.name}: a Studio play test has no forced frame clock; leave clock unset or normal`);
+	// (a scene's PH frames are 60 Hz physics steps: r-engine runs one per frame and PH.at's frame numbers are written for
+	// them. A take whose PostSimulation steps are not 1/60 s ran another experiment, such as a viewless Studio's server at
+	// about 240 frames a second, or a frame that caught up after a stall, so its frames name other times; and without the
+	// steps the scorer can compare only PH0.)
+	const sides = s.context === "loopback" ? ["server", "client"] : [s.context];
+	for (const [i, raw] of captures.entries()) for (const side of sides) {
+		const dt = raw.cadence?.[side]?.dt;
+		if (!Array.isArray(dt) || dt.length !== s.frames) throw new Error(`${s.name}: take ${i + 1} has no ${side} cadence of ${s.frames} PostSimulation steps`);
+		const off = dt.findIndex(step => !isFrameDelta(step));
+		if (off >= 0) throw new Error(`${s.name}: take ${i + 1}'s ${side} PH${off + 1} stepped ${dt[off]} s, not 1/60 s: record at Studio's 60 Hz`);
+	}
 	const truth = { ...fixture(s, captures, true, build), recording, recordingSha256: sha256 };
 	if (!isRecorded(truth)) throw new Error(`${s.name}: the recorded fixture is incomplete`);
 	return truth;

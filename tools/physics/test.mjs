@@ -1641,7 +1641,8 @@ test("a board waits for an exclusive timing session running or next in the queue
 
 test("takes a Studio play test recorded make a fixture that names its recording and scores whatever the pin", () => {
 	const build = "0.751.630.7511057";
-	const take = x => ({ studio: build, hash: s.hash, preludeHash, sides: { server: lines([row(0), row(1, x), row(2, x)]) } });
+	const steps = (dt, wall = 1 / 60) => ({ server: { dt: Array(s.frames).fill(dt), wall: Array(s.frames).fill(wall) } });
+	const take = x => ({ studio: build, hash: s.hash, preludeHash, sides: { server: lines([row(0), row(1, x), row(2, x)]) }, cadence: steps(1 / 60) });
 	const recording = { recording: "physics/test/cube/2026-12-18-101500-a1b2c3", sha256: "ab".repeat(32), studio: build };
 	const truth = recordedFixture(s, [take(1), take(2)], recording);
 	assert.equal(truth.studio, build);
@@ -1666,6 +1667,12 @@ test("takes a Studio play test recorded make a fixture that names its recording 
 	assert.throws(() => recordedFixture(s, [take(1), { ...take(2), studio }], recording), /keys differ/);
 	assert.throws(() => recordedFixture(s, [take(1), { ...take(2), clock: "frame" }], recording), /forced frame clock/);
 	assert.throws(() => recordedFixture(s, [take(1)], recording), /at least two takes/);
+	// (each PH frame one 60 Hz step: a viewless Studio's ~240 Hz server, a frame that caught up, or no steps at all is refused;
+	// a wall-clock stall with 1/60 s steps is not)
+	assert.throws(() => recordedFixture(s, [take(1), { ...take(2), cadence: steps(1 / 240, 0.0042) }], recording), /take 2's server PH1 stepped 0\.004166\d* s, not 1\/60 s/);
+	assert.throws(() => recordedFixture(s, [take(1), { ...take(2), cadence: { server: { dt: [1 / 60, 1 / 15], wall: [0, 0.07] } } }], recording), /PH2 stepped 0\.0666/);
+	assert.throws(() => recordedFixture(s, [take(1), { ...take(2), cadence: undefined }], recording), /take 2 has no server cadence of 2 PostSimulation steps/);
+	assert.ok(isRecorded(recordedFixture(s, [take(1), { ...take(2), cadence: steps(1 / 60, 0.86) }], recording)));
 	assert.equal(isRecorded({ ...truth, recordingSha256: undefined }), false);
 	assert.deepEqual(importArgs(["seed/ball-drop", "--recording", recording.recording, "--sha256", recording.sha256, "--studio", build, "a.json", "b.json"]),
 		{ scene: "seed/ball-drop", recording: recording.recording, sha256: recording.sha256, studio: build, takes: ["a.json", "b.json"] });
