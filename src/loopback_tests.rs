@@ -125,6 +125,57 @@ return {
     assert!(has(&output, "client print: @done") && summary["status"] == "ok", "{output:#?}");
 }
 
+/// A player with no focus (no character and no ReplicationFocus) is sent no part while Workspace.StreamingEnabled is on, but for a
+/// persistent model's (https://create.roblox.com/docs/workspace/streaming/techniques: "the client's character hasn't spawned yet, so
+/// there's no replication focus, and the spatial map instance never streams in"); with it off the client has the whole Workspace at join.
+#[test]
+fn only_a_streaming_place_withholds_parts_from_a_player_with_no_focus() {
+    let root = scratch("no-focus");
+    let scripts = root.join("client");
+    std::fs::create_dir_all(&scripts).unwrap();
+    std::fs::write(
+        scripts.join("Look.client.luau"),
+        r#"local function Here()
+	local Found = {}
+	for _, Name in { "Near", "Far", "Held", "Folder", "InFolder" } do
+		if workspace:FindFirstChild(Name, true) then
+			table.insert(Found, Name)
+		end
+	end
+	return table.concat(Found, " ")
+end
+print("at join:", Here())
+task.wait(1)
+print("later:", Here(), game:GetService("Players").LocalPlayer.Character)
+"#,
+    )
+    .unwrap();
+    for (streaming, here) in [(true, "Held Folder"), (false, "Near Far Held Folder InFolder")] {
+        let part = |x: i32| format!(r#"{{"$className": "Part", "$properties": {{"Anchored": true, "Position": [{x}, 10, 0]}}}}"#);
+        let project = format!(
+            r#"{{"name": "NoFocus", "tree": {{"$className": "DataModel",
+                "Players": {{"$properties": {{"CharacterAutoLoads": false}}}},
+                "StarterPlayer": {{"StarterPlayerScripts": {{"$path": "client"}}}},
+                "Workspace": {{"$properties": {{"StreamingEnabled": {streaming}}},
+                    "Near": {}, "Far": {},
+                    "Always": {{"$className": "Model", "$properties": {{"ModelStreamingMode": "Persistent"}}, "Held": {}}},
+                    "Folder": {{"$className": "Folder", "InFolder": {}}}}}}}}}"#,
+            part(5),
+            part(5000),
+            part(5000),
+            part(5)
+        );
+        let file = root.join("default.project.json");
+        std::fs::write(&file, project).unwrap();
+        let words: Vec<String> = ["--rojo", &file.to_string_lossy(), "--seconds", "2", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
+        let summary = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
+        let lines = lines(&summary);
+        assert!(has(&lines, &format!("client print: at join: {here}")), "streaming {streaming}\n{lines:#?}");
+        assert!(has(&lines, &format!("client print: later: {here} nil")), "streaming {streaming}\n{lines:#?}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// Each side answers RunService and Players as its own: the server has the joining player in Players and no LocalPlayer,
 /// the client its LocalPlayer of the same name and UserId; PlayerAdded fires on the server for the join
 #[test]
