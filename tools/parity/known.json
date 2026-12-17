@@ -1791,48 +1791,6 @@
 			"why": "the re-entrancy error as the Output window has it: Studio's message carries the stack (Stack Begin, the harness's script path and line, Stack End), r-engine's the message alone; not a signal rule (C10)"
 		}
 	],
-	"gui_layout_text": [
-		{
-			"line": "plain SourceSans bounds 77 18 fits true",
-			"why": "expected file is Studio 0.747; awaiting 0.751 recording (parked: needs a view)"
-		},
-		{
-			"line": "plain Arial bounds 88 18 fits true",
-			"why": "expected file is Studio 0.747; awaiting 0.751 recording (parked: needs a view)"
-		},
-		{
-			"line": "plain FredokaOne bounds 89 18 fits true",
-			"why": "expected file is Studio 0.747; awaiting 0.751 recording (parked: needs a view)"
-		},
-		{
-			"line": "wrapped SourceSans bounds 139 60 fits true",
-			"why": "expected file is Studio 0.747; awaiting 0.751 recording (parked: needs a view)"
-		},
-		{
-			"line": "wrapped Gotham bounds 148 60 fits true",
-			"why": "expected file is Studio 0.747; awaiting 0.751 recording (parked: needs a view)"
-		},
-		{
-			"line": "line height bounds 33 64 fits true",
-			"why": "expected file is Studio 0.747; awaiting 0.751 recording (parked: needs a view)"
-		},
-		{
-			"line": "uiscale bounds 138 24 fits true",
-			"why": "expected file is Studio 0.747; awaiting 0.751 recording (parked: needs a view)"
-		},
-		{
-			"line": "auto x bounds 97 18 fits true",
-			"why": "expected file is Studio 0.747; awaiting 0.751 recording (parked: needs a view)"
-		},
-		{
-			"line": "auto x size 97 30",
-			"why": "expected file is Studio 0.747; awaiting 0.751 recording (parked: needs a view)"
-		},
-		{
-			"line": "card 162 78 162 78",
-			"why": "expected file is Studio 0.747; awaiting 0.751 recording (parked: needs a view)"
-		}
-	],
 	"docs_base_part_csg": [
 		{
 			"line": "union-ok true",

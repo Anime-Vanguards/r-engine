@@ -1,9 +1,7 @@
--- parity: device=desktop rendered
 -- The GUI layout of what text sizes, read by a script with nothing drawn for it: TextBounds of plain, wrapped, line-spaced
 -- and capped labels in several fonts, under a UIScale, a TextButton's, an empty label's, and the AbsoluteSize text gives
 -- AutomaticSize labels and the frame around them. r-engine measures text from the open font files (text_measure.rs,
--- data/text-fonts.json); the expected lines are a 0.747 client's, and the ones r-engine's 0.751 measuring reads apart
--- are in known.json until this probe is recorded in 0.751.
+-- data/text-fonts.json); the expected lines are a 0.751 Studio play test's client at device scale 1.5.
 local Players = game:GetService("Players")
 P.sync()
 local function V(Value)
