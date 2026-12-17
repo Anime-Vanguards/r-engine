@@ -93,9 +93,10 @@ const CLIENT_READS: &str = include_str!("client_profile_tests/reads.luau");
 
 /// What the base commit (main 056dc98, before client profiles) printed for CLIENT_READS, but for GuiService.PreferredTransparency
 /// (1, not 0) and the policy table (all twelve keys, no external links), which follow a 0.747 client since (measured 2026-11-26), and the
-/// three unemulated ownership methods, which answer a value of their type since (lua/stand_ins.rs)
+/// three unemulated ownership methods, which answer a value of their type since (lua/stand_ins.rs), and Player.LocaleId, the
+/// client's locale and never an empty string (a Studio 0.751.630 play test, the recording docs_input_play_2)
 const DEFAULT_LINES: [&str; 30] = [
-    r#"print player Player Player 1 0 Enum.MembershipType.None false  0"#,
+    r#"print player Player Player 1 0 Enum.MembershipType.None false en-us 0"#,
     r#"print inputs true true false false false false false"#,
     r#"print input Enum.PreferredInput.KeyboardAndMouse Enum.UserInputType.MouseMovement"#,
     r#"print gui false 0, 0 0, 0, 0, 0 Enum.PreferredTextSize.Medium 1 false"#,

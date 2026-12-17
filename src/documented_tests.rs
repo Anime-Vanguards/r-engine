@@ -803,7 +803,8 @@ fn haptic_motors_and_touchpads_keep_what_a_client_sets() {
         -- "This will not return anything if HapticService:SetMotor() has not been called prior."
         assert(Haptics:GetMotor(Pad, Large) == nil)
         Haptics:SetMotor(Pad, Large, 0.5)
-        assert(Haptics:GetMotor(Pad, Large) == 0.5 and Haptics:GetMotor(Pad, Enum.VibrationMotor.Small) == nil)
+        -- (no gamepad is connected: Studio 0.751.630 answers 0, its recording of docs_input_play_2)
+        assert(Haptics:GetMotor(Pad, Large) == 0 and Haptics:GetMotor(Pad, Enum.VibrationMotor.Small) == nil)
 
         local Seen = {}
         VR.TouchpadModeChanged:Connect(function(Which, Mode) table.insert(Seen, Which.Name .. " " .. Mode.Name) end)
@@ -1009,4 +1010,73 @@ fn a_ui_modifier_gates_its_binding() {
         assert(Action:GetState() == Vector2.zero)
         "##;
     assert_eq!(run_with_hands(client(), source, 1.0, true), NOTHING);
+}
+
+/// What a Studio 0.751.630 play test's client printed where Roblox's reference reads otherwise or leaves it open (the recordings of
+/// docs_input_play_1 and docs_input_play_2, 2026-12-17, three sessions alike)
+#[test]
+fn members_answer_as_studio_recorded_them() {
+    let missing = run(
+        client(),
+        r##"
+        local function near(Got, X, Y, Z) assert((Got - Vector3.new(X, Y, Z)).Magnitude < 1e-3, tostring(Got)) end
+        -- "grip forward of the identity", "grip forward of a turned grip"
+        local T = Instance.new("Tool")
+        near(T.GripForward, 0, 0, -1)
+        T.Grip = CFrame.new(1, 2, 3) * CFrame.Angles(0.3, 0.7, -0.4)
+        near(T.GripForward, -0.64421767, 0.22602634, -0.73068172)
+        near(T.GripRight, 0.70446634, -0.19667456, -0.68194306)
+        near(T.GripUp, 0.29784358, 0.95406038, 0.03252672)
+        -- "drag detector axes"
+        local D = Instance.new("DragDetector")
+        near(D.Orientation, 0, 180, 90) near(D.Axis, 0, 1, 0) near(D.SecondaryAxis, 1, 0, 0)
+        D.Orientation = Vector3.new(0, 0, 90)
+        near(D.Axis, 0, 1, 0) near(D.SecondaryAxis, -1, 0, 0)
+        D.Orientation = Vector3.new(30, 45, 0)
+        near(D.Axis, 0.70710683, 0, -0.70710683) near(D.SecondaryAxis, 0.35355338, 0.86602539, 0.35355338)
+        local Other = Instance.new("DragDetector")
+        Other.Axis = Vector3.new(0, 0, 1)
+        near(Other.Orientation, -90, -90, 0)
+        -- "StarterGui.ScreenOrientation", "SoundService.RespectFilteringEnabled"
+        assert(game:GetService("StarterGui").ScreenOrientation == Enum.ScreenOrientation.LandscapeSensor)
+        assert(game:GetService("SoundService").RespectFilteringEnabled == false)
+        -- "TeleportOptions ... then ...": both set
+        local Id = "8c9f0b0e-1111-4c1a-9a55-0123456789ab"
+        for _, Pair in { { "ReservedServerId", "ServerInstanceId" }, { "ServerInstanceId", "VipServerId" }, { "VipServerId", "ReservedServerId" }, { "ReservedServerId", "ForcePublicServer" }, { "ForcePublicServer", "ReservedServerId" } } do
+            local Options = Instance.new("TeleportOptions") :: any
+            for _, Name in Pair do
+                Options[Name] = if Name == "ForcePublicServer" then true else Id
+            end
+            for _, Name in Pair do
+                assert(Options[Name] == (if Name == "ForcePublicServer" then true else Id), Name)
+            end
+        end
+        -- "tool icon with no tool", "a lower priority bound to the same key, no press"
+        local CAS, Seen = game:GetService("ContextActionService"), {}
+        assert(CAS:GetCurrentLocalToolIcon() == "")
+        local function Note(Name) return function(_, State) table.insert(Seen, Name .. State.Name) end end
+        CAS:BindActionAtPriority("High", Note("High"), false, 3000, Enum.KeyCode.J)
+        CAS:BindActionAtPriority("Low", Note("Low"), false, 1000, Enum.KeyCode.J)
+        CAS:UnbindAction("Low")
+        CAS:UnbindAction("High")
+        assert(table.concat(Seen, " ") == "HighCancel LowCancel HighCancel", table.concat(Seen, " "))
+        -- "core gui navigation written", "player members"
+        local Gui = game:GetService("GuiService") :: any
+        Gui.CoreGuiNavigationEnabled = false
+        assert(Gui.CoreGuiNavigationEnabled == true)
+        assert(#game:GetService("Players").LocalPlayer.LocaleId > 0)
+        -- "SetNavigationGamepad with no such gamepad"
+        local UIS, Second = game:GetService("UserInputService"), Enum.UserInputType.Gamepad2
+        assert(#UIS:GetConnectedGamepads() == 0 and UIS:IsNavigationGamepad(Enum.UserInputType.Gamepad1) and not UIS:IsNavigationGamepad(Second))
+        UIS:SetNavigationGamepad(Second, true)
+        assert(UIS:IsNavigationGamepad(Second) and table.find(UIS:GetNavigationGamepads(), Second))
+        -- "limbs of a part that is none"
+        local Model = Instance.new("Model")
+        local Humanoid, Part = Instance.new("Humanoid", Model), Instance.new("Part", Model)
+        Part.Name = "Something"
+        assert(Humanoid:GetLimb(Part) == Enum.Limb.Unknown and Humanoid:GetBodyPartR15(Part) == Enum.BodyPartR15.Unknown)
+        "##,
+        1.0,
+    );
+    assert_eq!(missing, NOTHING);
 }

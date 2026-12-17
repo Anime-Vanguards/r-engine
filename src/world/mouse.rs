@@ -44,7 +44,8 @@ use crate::{
     value::{Str, Value},
 };
 
-/// How far `Hit` reaches when nothing is in the way (measured: `Hit.Position = UnitRay.Origin + UnitRay.Direction * 10000`)
+/// How far `Hit` reaches when nothing is in the way: `Hit.Position = UnitRay.Origin + UnitRay.Direction * 10000` (Studio 0.751.630,
+/// its recording of docs_input_play_2; Roblox's reference says 1,000)
 const REACH: f32 = 10000.0;
 
 /// The key of the host's record in the shared globals (r-interface sets and reads it: keep the name)

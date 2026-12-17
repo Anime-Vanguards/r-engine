@@ -3751,20 +3751,23 @@ ContentSetter("Camera", "CameraSubject", function(Self, Value)
 end)
 
 -- UserInputService:SetNavigationGamepad "sets whether the specified gamepad can move the GuiObject navigator", IsNavigationGamepad
--- says so, and GetNavigationGamepads lists those "that are connected and enabled for GuiObject navigation"
+-- says so, and GetNavigationGamepads lists those "that are connected and enabled for GuiObject navigation". With no gamepad connected
+-- Gamepad1 is one already, and one a script sets is listed all the same (Studio 0.751.630, its recording of docs_input_play_1)
 do
-	local Navigating = {}
+	local Navigating: { [number]: "set" | "default" } = { [Enum.UserInputType.Gamepad1.Value] = "default" }
 	Method("UserInputService", "SetNavigationGamepad", function(_, ...)
 		local Gamepad, Enabled = CastAll({ { "UserInputType" }, { "bool" } }, ...)
-		Navigating[Gamepad.Value] = if Enabled then true else nil
+		Navigating[Gamepad.Value] = if Enabled then "set" else nil
 	end)
 	Method("UserInputService", "IsNavigationGamepad", function(_, ...)
-		return Navigating[CastAll({ { "UserInputType" } }, ...).Value] == true
+		return Navigating[CastAll({ { "UserInputType" } }, ...).Value] ~= nil
 	end)
 	Method("UserInputService", "GetNavigationGamepads", function(Self)
 		local Found = {}
-		for _, Gamepad in Self:GetConnectedGamepads() do
-			if Navigating[Gamepad.Value] then
+		for Number = 1, 8 do
+			local Gamepad = (Enum.UserInputType :: any)[`Gamepad{Number}`]
+			local Kind = Navigating[Gamepad.Value]
+			if Kind == "set" or Kind and Self:GetGamepadConnected(Gamepad) then
 				table.insert(Found, Gamepad)
 			end
 		end
@@ -3830,36 +3833,6 @@ Method("HapticEffect", "GetWaveformKeys", function(Self)
 	end
 	return table.clone(Extra(Self).Waveform or {})
 end)
-
--- TeleportOptions.ForcePublicServer "is mutually exclusive: setting it next to ReservedServerId, VipServerId, ReservedServerAccessCode,
--- ShouldReserveServer, or ServerInstanceId causes an error" (the text is r-engine's own, after the one TeleportAsync raises)
-do
-	local Fields = { "ReservedServerId", "VipServerId", "ReservedServerAccessCode", "ShouldReserveServer", "ServerInstanceId" }
-	local function Set(Value)
-		return Value ~= nil and Value ~= false and Value ~= ""
-	end
-	local function Refuse()
-		error("Can only specify one of ForcePublicServer, ReservedServerId, VipServerId, ReservedServerAccessCode, ShouldReserveServer, or ServerInstanceId.", 0)
-	end
-	ContentSetter("TeleportOptions", "ForcePublicServer", function(Self, Value)
-		if Value then
-			for _, Field in Fields do
-				if Set(RawGet(Self, Field)) then
-					Refuse()
-				end
-			end
-		end
-		return Value
-	end)
-	for _, Field in Fields do
-		ContentSetter("TeleportOptions", Field, function(Self, Value)
-			if Set(Value) and RawGet(Self, "ForcePublicServer") then
-				Refuse()
-			end
-			return Value
-		end)
-	end
-end
 
 -- GuiService:SendNotification and DismissNotification (Roblox's documentation, creator-docs 922ac3d7): SendNotification "returns a
 -- unique identifier string for the notification", which DismissNotification takes: "If the notification was created with an
@@ -4797,7 +4770,9 @@ if R.Side == "client" then
 		local Input, Motor = CastAll({ { "UserInputType" }, { "VibrationMotor" } }, ...)
 		local Set = Motors[Input.Value] or {}
 		Motors[Input.Value] = Set
-		Set[Motor.Value] = (select(3, ...))
+		-- (a gamepad that is not connected keeps 0: Studio 0.751.630, its recording of docs_input_play_2)
+		local Pad = Input.Name:sub(1, 7) == "Gamepad"
+		Set[Motor.Value] = if Pad and not game:GetService("UserInputService"):GetGamepadConnected(Input) then 0 else (select(3, ...))
 	end)
 	Method("HapticService", "GetMotor", function(_, ...)
 		local Input, Motor = CastAll({ { "UserInputType" }, { "VibrationMotor" } }, ...)
@@ -4946,6 +4921,51 @@ do
 		else
 			Missing("Humanoid", "BuildRigFromAttachments")
 		end
+	end)
+end
+
+-- DragDetector.Orientation, Axis and SecondaryAxis are one rotation, as an Attachment's: "Changing this value automatically updates
+-- Axis and vice versa", SecondaryAxis "relates to orientation using the same paradigm as Attachments". Axis is its X axis and
+-- SecondaryAxis its Y axis (Studio 0.751.630, the recording docs_input_play_1; the Orientation entry calls the Axis "this reoriented
+-- Y axis"). An axis is kept as a unit vector, and a write of one turns the other square to it.
+do
+	local function Turned(Self, Frame, Skip)
+		local X, Y, Z = Frame:ToEulerAnglesYXZ()
+		for Name, Value in { Orientation = Vector3.new(math.deg(X), math.deg(Y), math.deg(Z)), Axis = Frame.XVector, SecondaryAxis = Frame.YVector } do
+			if Name ~= Skip and not (RawGet(Self, Name) or Vector3.zero):FuzzyEq(Value, 1e-6) then
+				RawSet(Self, Name, Value)
+			end
+		end
+	end
+	-- (a place file keeps the Orientation alone: an axis that no longer fits it is read from it)
+	for Name, Vector in { Axis = "XVector", SecondaryAxis = "YVector" } do
+		Getter("DragDetector", Name, function(Self)
+			local Kept, Angles = RawGet(Self, Name), Self.Orientation
+			local Fits = (CFrame.fromEulerAnglesYXZ(math.rad(Angles.X), math.rad(Angles.Y), math.rad(Angles.Z)) :: any)[Vector]
+			return if Kept and Kept:FuzzyEq(Fits, 1e-4) then Kept else Fits
+		end)
+	end
+	ContentSetter("DragDetector", "Orientation", function(Self, Value)
+		Turned(Self, CFrame.fromEulerAnglesYXZ(math.rad(Value.X), math.rad(Value.Y), math.rad(Value.Z)), "Orientation")
+		return Value
+	end)
+	local function Square(Axis, Other)
+		local Rest = Other - Axis * Axis:Dot(Other)
+		if Rest.Magnitude < 1e-4 then
+			local Any = if math.abs(Axis.X) < 0.9 then Vector3.xAxis else Vector3.zAxis
+			Rest = Any - Axis * Axis:Dot(Any)
+		end
+		return Rest.Unit
+	end
+	ContentSetter("DragDetector", "Axis", function(Self, Value)
+		local Axis = if Value.Magnitude > 0 then Value.Unit else Vector3.yAxis
+		Turned(Self, CFrame.fromMatrix(Vector3.zero, Axis, Square(Axis, Self.SecondaryAxis)), "Axis")
+		return Axis
+	end)
+	ContentSetter("DragDetector", "SecondaryAxis", function(Self, Value)
+		local Second = if Value.Magnitude > 0 then Value.Unit else Vector3.xAxis
+		Turned(Self, CFrame.fromMatrix(Vector3.zero, Square(Second, Self.Axis), Second), "SecondaryAxis")
+		return Second
 	end)
 end
 

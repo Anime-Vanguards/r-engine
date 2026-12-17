@@ -2452,5 +2452,19 @@
 			"line": "LimitsEnabled true at attachment 1 reaches 25: true passes 30: true",
 			"why": "Studio 0.751 lets the spinning block pass LimitAngle1 at Attachment1 (the case's docs conflict names the recording); r-engine holds it at the limit, as the reference says. Open: LEFT.md of the physics lane, ROD-LIMIT1"
 		}
+	],
+	"localization_lookup": [
+		{
+			"line": "Player.LocaleId ok ",
+			"why": "Player.LocaleId is the client's locale and never empty in a Studio play test (0.751.630, the recording parity/docs_input_play_2/2026-12-17-062057-1ceb38), and r-engine answers en-us where a profile names none; this capture is of a headless 0.747 client that has none"
+		},
+		{
+			"line": "player translator ok ",
+			"why": "Player.LocaleId is the client's locale and never empty in a Studio play test (0.751.630, the recording parity/docs_input_play_2/2026-12-17-062057-1ceb38), and r-engine answers en-us where a profile names none; this capture is of a headless 0.747 client that has none"
+		},
+		{
+			"line": "player ok \"\" \"!Key A1 ",
+			"why": "Player.LocaleId is the client's locale and never empty in a Studio play test (0.751.630, the recording parity/docs_input_play_2/2026-12-17-062057-1ceb38), and r-engine answers en-us where a profile names none; this capture is of a headless 0.747 client that has none"
+		}
 	]
 }

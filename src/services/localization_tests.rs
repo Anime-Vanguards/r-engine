@@ -505,7 +505,7 @@ fn translators_and_the_service_answer_as_a_client_does() {
     assert_eq!(printed_with(server(), source), expected);
 }
 
-/// The local player's translator reads the service's tables in its player's locale (an offline client's is ""), and with a
+/// The local player's translator reads the service's tables in its player's locale (the client's own where its profile names none), and with a
 /// GameId GetTranslatorForPlayerAsync gives one too (Roblox's documentation: the measured place has no GameId, and raises)
 #[test]
 fn a_players_translator_has_its_locale() {
@@ -514,7 +514,7 @@ fn a_players_translator_has_its_locale() {
         local T = LS:GetTranslatorForPlayer(Player)
         print(T.LocaleId == Player.LocaleId, Try(T.FormatByKey, T, "k"), LS:GetTranslatorForPlayerAsync(Player).ClassName, LS:GetCountryRegionForPlayerAsync(Player))
     "#;
-    assert_eq!(printed_with(Options { profile: crate::client_profile::ClientProfile::parse(r#"{"game":{"gameId":1}}"#).unwrap(), ..Options::default() }, source), ["true !Key k not found for locale  Translator US"]);
+    assert_eq!(printed_with(Options { profile: crate::client_profile::ClientProfile::parse(r#"{"game":{"gameId":1}}"#).unwrap(), ..Options::default() }, source), ["true !Key k not found for locale en-us Translator US"]);
 }
 
 /// GetEntries, SetEntries and SetContents write no Changed; SourceLocaleId does

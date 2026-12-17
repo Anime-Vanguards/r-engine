@@ -1460,6 +1460,11 @@ local function Destination(Options)
 		Set.ShouldReserveServer = true
 		Count += 1
 	end
+	-- (ForcePublicServer "is mutually exclusive: setting it next to" one of those "causes an error": here, as two of them do. The writes
+	-- themselves raise nothing: Studio 0.751.630, its recording of docs_input_play_1)
+	if Count > 0 and R.RawGet(Options, "ForcePublicServer") then
+		Count += 1
+	end
 	return Set, Count
 end
 

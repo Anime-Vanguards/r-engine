@@ -2103,7 +2103,7 @@ fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, opt
     }
     if let Some(gui) = class(reflection, "GuiService") {
         // (CoreGuiNavigationEnabled reads true, and a write of any value, nil included, raises nothing and changes nothing, firing
-        // nothing: measured in Roblox 0.747, a client and a server, tools/parity/probes/player_members.luau)
+        // nothing: Studio 0.751.630's client, its recording of docs_input_play_2)
         if let Some(n) = name(reflection, "CoreGuiNavigationEnabled") {
             behaviors.add_getter(gui, n, getter(|_, _, _| Ok(LuaValue::Boolean(true))));
             behaviors.add_setter(gui, n, Rc::new(|_, _, _, _| Ok(())));

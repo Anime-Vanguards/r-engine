@@ -494,11 +494,10 @@ fn set_cframe(engine: &Engine, id: InstanceId, transform: &Affine3A) {
     core::raw_set(&mut state, &engine.reflection, &hooks, id, cframe_name(engine), frame::cframe_value(transform));
 }
 
-/// Tool.GripPos, GripRight and GripUp, views of its Grip (the Tool page of Roblox's API reference: "All of these properties are stored in
-/// a single CFrame in the Tool.Grip property", GripRight its R00, R10, R20, GripUp its R01, R11, R21). The page gives GripForward as
-/// "the R02, R12, and R22 values"; r-engine still reads it as -R02, -R12, -R22, to agree with its own older default of 0, 0, -1 for an
-/// identity Grip. That default is no Studio fact: the sign is a known difference from the page until Studio is recorded. A change fires
-/// Grip's events alone (tools/parity/probes/loopback/character_client_tools.luau, "property writes").
+/// Tool.GripPos, GripRight, GripUp and GripForward, views of its Grip (the Tool page of Roblox's API reference: "All of these properties
+/// are stored in a single CFrame in the Tool.Grip property", GripRight its R00, R10, R20, GripUp its R01, R11, R21). GripForward is
+/// -R02, -R12, -R22 (Studio 0.751.630, its recording of docs_input_play_1, an identity and a turned Grip; the page leaves the sign
+/// out). A change fires Grip's events alone (tools/parity/probes/loopback/character_client_tools.luau, "property writes").
 fn grip_view(engine: &Rc<Engine>, view: &str, read: fn(&Affine3A) -> Vec3, write: fn(&mut Affine3A, Vec3)) {
     let Some(grip) = name(engine, "Grip") else { return };
     let read: ReadFn = Rc::new(move |value| frame::vector_value(read(&frame::affine_of(value))));

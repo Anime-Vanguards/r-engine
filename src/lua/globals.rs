@@ -1250,9 +1250,11 @@ pub fn set_identity(state: &mut crate::State, reflection: &crate::Reflection, pl
     if let Some(id) = identity.follow_user_id {
         set("FollowUserId", Value::Number(id));
     }
-    if let Some(locale) = &profile.localization.locale_id {
-        set("LocaleId", Value::String(Str::from(locale.as_str())));
-    }
+    // (Player.LocaleId "holds a string with the two letter code, for example en-us", "the locale ID that the local player has set for
+    // their Roblox account": Roblox's reference; Studio 0.751.630's is no empty string, its recording of docs_input_play_2. A
+    // profile that names none has the locale its client runs in.)
+    let locale = profile.localization.locale_id.as_deref().unwrap_or(profile.localization.roblox_locale_id());
+    set("LocaleId", Value::String(Str::from(locale)));
 }
 
 /// Engine.JoinLocalPlayer: a joining player takes these from StarterPlayer (after the project,
