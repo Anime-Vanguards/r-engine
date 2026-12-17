@@ -5053,5 +5053,12 @@ for ClassName, Properties in { BackpackItem = { TextureContent = "TextureId" }, 
 		end
 	end
 end
+-- Player:LoadCharacterWithAvatarRulesAsync: "It can only be called from the server." (Player's reference page; a server loads, server.luau)
+Method("Player", "LoadCharacterWithAvatarRulesAsync", function()
+	if R.Side == "client" then
+		error("LoadCharacterWithAvatarRulesAsync can only be called from the server", 0)
+	end
+	Missing("Player", "LoadCharacterWithAvatarRulesAsync")
+end)
 
 return true

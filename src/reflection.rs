@@ -685,6 +685,7 @@ const BEHAVIOR_ONLY_NAMES: &[&str] = &[
     "GetRankInGroupAsync", "GetRoleInGroup", "GetRoleInGroupAsync", "HasAppearanceLoaded", "IsFriendsWith", "IsInGroup",
     "IsInGroupAsync", "IsVerified", "LoadCharacter", "LoadCharacterAsync", "LoadCharacterBlocking", "LoadCharacterWithHumanoidDescription",
     "LoadCharacterWithHumanoidDescriptionAsync",
+    "LoadCharacterWithAvatarRulesAsync",
     "RequestStreamAroundAsync", "Kick", "Move", "AddReplicationFocus", "RemoveReplicationFocus",
     "IsFriendsWithAsync", "GetFriendsOnlineAsync", "GetFriendsInServerAsync", "GetFriendsInUniverseAsync",
     "GetFriendsWhoPlayedAsync",
