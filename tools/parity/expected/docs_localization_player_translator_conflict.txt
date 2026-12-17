@@ -1,3 +1,4 @@
 # engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/docs_localization_player_translator_conflict/2026-12-17-212434-a1b964
 # captured: 2026-12-17
+# note: measured in a place that is not published; the docs state the player's Translator is returned
 for-player error Publishing the game is required to use GetTranslatorForPlayerAsync API.

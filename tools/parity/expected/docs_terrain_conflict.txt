@@ -1,4 +1,5 @@
 # engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/docs_terrain_conflict/2026-12-17-212435-e1a3f5
 # captured: 2026-12-17
+# note: measured in a bare place, whose Terrain is the one Studio makes; the docs state GrassLength writable
 grass-length-write-ok false
 grass-length 0.69999998807907104

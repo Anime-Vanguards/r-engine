@@ -1,5 +1,6 @@
 # engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/docs_lighting_conflict/2026-12-17-212434-3c8f3a
 # captured: 2026-12-17
+# note: measured in a bare place, which saves no Lighting; the docs state Ambient 0, 0, 0, OutdoorAmbient 127, 127, 127, ShadowSoftness 0.2 and GlobalShadows true, and give LightingStyle and PrioritizeLightingQuality no write restriction
 default-Ambient 128 128 128
 default-OutdoorAmbient 128 128 128
 default-ShadowSoftness 0.50000

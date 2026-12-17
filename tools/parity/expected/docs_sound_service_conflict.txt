@@ -1,4 +1,5 @@
 # engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/docs_sound_service_conflict/2026-12-17-212435-249145
 # captured: 2026-12-17
+# note: measured in a bare place, which saves no SoundService; the docs state RespectFilteringEnabled true and DefaultListenerLocation readable
 respectfiltering-default false
 defaultlistener-enum error
