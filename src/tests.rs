@@ -16012,8 +16012,8 @@ fn workspace_and_world_root_engine_only_methods_raise_a_game_scripts_capability_
 
 /// Selection's capability-gated methods raise in play mode (client and server) before self/arg checks, matching a Studio
 /// 0.747 playing client and server (`selection_terrain.luau`): `Get`, `Set`, `Add`, `Remove` lack `Plugin` (making
-/// `pcall(Selection.Get, Selection)` return `false` so plugin checks do not mistake play mode for a plugin; edit mode
-/// leaves them unemulated as plugin code has `Plugin`), `AddFocusCallback`, `ClearTerrainSelectionHack`, and
+/// `pcall(Selection.Get, Selection)` return `false` so plugin checks do not mistake play mode for a plugin; in edit mode,
+/// whose code has `Plugin`, they answer: `docs_edit_globals.luau`), `AddFocusCallback`, `ClearTerrainSelectionHack`, and
 /// `SetTerrainSelectionHack` lack `RobloxScript` in every context, and lowercase `Selection:remove()` still hits
 /// `Instance:Remove` (parent lock).
 #[test]
@@ -16033,7 +16033,7 @@ fn selection_capability_methods_raise_for_game_scripts_and_keep_instance_remove(
         for _, Name in { "Get", "Set", "Add", "Remove", "AddFocusCallback", "ClearTerrainSelectionHack", "SetTerrainSelectionHack" } do
             local Ok, Message = pcall(Selection[Name], Selection)
             if Ok then
-                print(Name, "answers", Message)
+                print(Name, "answers", typeof(Message))
                 continue
             end
             local NoSelf = select(2, pcall(Selection[Name]))
@@ -16051,8 +16051,7 @@ fn selection_capability_methods_raise_for_game_scripts_and_keep_instance_remove(
         let mut want = Vec::new();
         for &(name, capability) in METHODS {
             if mode == "edit" && capability == "Plugin" {
-                want.push(format!("missing: Selection.{name} is not emulated"));
-                want.push(format!("print: {name} answers nil"));
+                want.push(if name == "Get" { "print: Get answers table".into() } else { format!("print: {name} function false Argument 1 missing or nil false") });
                 continue;
             }
             want.push(format!("print: {name} function false The current thread cannot call '{name}' (lacking capability {capability}) true"));

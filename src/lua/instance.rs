@@ -230,23 +230,24 @@ fn lua_method(lua: &Lua, engine: &Rc<Engine>, owner: ClassId, name: NameId, func
     let wrapped = if is_engine && permit.is_none() {
         function
     } else {
-        // (checking its self first, as the Rust methods do: cfunction::over_luau_method)
-        let check = match (stand_in_signature(engine, owner, name), permit) {
-            (None, None) => None,
-            (signature, permit) => {
+        // (the refusal and then its self first, as the Rust methods do: cfunction::over_luau_method)
+        let check = match stand_in_signature(engine, owner, name) {
+            None => None,
+            Some(signature) => {
                 let e = engine.clone();
                 Some(super::create_boxed_fn(lua, Box::new(move |lua, args| {
-                    if let Err(flow) = permitted(&permit, lua, &e) {
-                        return super::encode(lua, Err(flow));
-                    }
-                    match &signature {
-                        Some(signature) => super::encode(lua, signature.check(lua, &e, &Args::new(args)).map(|_| super::none())),
-                        None => super::encode(lua, Ok(super::none())),
-                    }
+                    super::encode(lua, signature.check(lua, &e, &Args::new(args)).map(|_| super::none()))
                 }))?)
             }
         };
-        super::cfunction::over_luau_method(lua, engine.reflection.name(name), name, engine.reflection.declaring_class(owner, name), function, check)?
+        let refuse = match permit {
+            None => None,
+            Some(permit) => {
+                let e = engine.clone();
+                Some(super::create_boxed_fn(lua, Box::new(move |lua, _| super::encode(lua, permit.check(lua, &e).map(|_| super::none()))))?)
+            }
+        };
+        super::cfunction::over_luau_method(lua, engine.reflection.name(name), name, engine.reflection.declaring_class(owner, name), function, check, refuse)?
     };
     engine.lua.borrow_mut().lua_methods.insert((owner, name), (body, wrapped.clone()));
     Ok(wrapped)

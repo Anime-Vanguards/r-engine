@@ -1,0 +1,12 @@
+# source: docs https://create.roblox.com/docs/reference/engine/globals/RobloxGlobals
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Selection
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+settings GlobalSettings true Studio
+UserSettings UserSettings true UserGameSettings
+PluginManager PluginManager true Plugin
+set fired 1
+set the same not fired nil
+add fired 2
+add again not fired nil
+remove fired 1
+remove again not fired nil

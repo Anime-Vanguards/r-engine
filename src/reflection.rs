@@ -698,6 +698,7 @@ const BEHAVIOR_METHODS: &[(&str, &[&str])] = &[
     ("Player", BEHAVIOR_ONLY_NAMES),
     ("NetworkServer", &["EncryptStringForPlayerId"]),
     ("AssetService", &["GetComposedDecalLayers"]),
+    ("PluginManager", &["CreatePlugin"]),
 ];
 
 /// The properties a script reads (and writes) only through the engine's behaviours: (class, name, script type, engine type,

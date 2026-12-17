@@ -4363,9 +4363,66 @@ do
 	end)
 end
 
+-- Selection's list, for a plugin's code (a game script is refused first: lua/method_capabilities.rs), as Roblox's documentation states
+-- it: Set replaces it, Add and Remove leave out what is in it or not in it already, Get returns "an array of currently selected
+-- Instances", and SelectionChanged fires "unless the new selection set is identical to the previous selection"
+do
+	local Selected = {}
+	local function Change(Self, List)
+		local Same = #List == #Selected
+		for _, Item in List do
+			Same = Same and table.find(Selected, Item) ~= nil
+		end
+		Selected = List
+		if not Same then
+			R.FireEvent(Self, "SelectionChanged")
+		end
+	end
+	local function With(List, More)
+		for _, Item in More do
+			if not table.find(List, Item) then
+				table.insert(List, Item)
+			end
+		end
+		return List
+	end
+	-- (the list argument, cast as any list of instances is: lua/arguments.rs Objects)
+	local function Listed(Items)
+		if Items == nil then
+			error("Argument 1 missing or nil", 0)
+		elseif type(Items) ~= "table" then
+			error("Unable to cast value to Objects", 0)
+		end
+		return Items
+	end
+	Method("Selection", "Get", function()
+		return table.clone(Selected)
+	end)
+	Method("Selection", "Set", function(Self, Items)
+		Change(Self, With({}, Listed(Items)))
+	end)
+	Method("Selection", "Add", function(Self, Items)
+		Change(Self, With(table.clone(Selected), Listed(Items)))
+	end)
+	Method("Selection", "Remove", function(Self, Items)
+		Listed(Items)
+		local Kept = {}
+		for _, Item in Selected do
+			if not table.find(Items, Item) then
+				table.insert(Kept, Item)
+			end
+		end
+		Change(Self, Kept)
+	end)
+end
 -- (whom the web counts as having played is a profile's to say, profile.luau: "If no friends have played this game, the method returns
 -- an empty array", Roblox's documentation)
 Method("Player", "GetFriendsWhoPlayedAsync", function()
 	Missing("Player", "GetFriendsWhoPlayedAsync") return {}
 end)
+-- PluginManager().CreatePlugin: "Creates a new Plugin object and returns it."
+Method("PluginManager", "CreatePlugin", function()
+	return Create("Plugin")
+end)
+
 return true

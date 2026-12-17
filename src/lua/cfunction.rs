@@ -190,22 +190,34 @@ pub fn over_luau(lua: &Lua, name: &str, kind: Kind, body: LuaFunction) -> LuaRes
 /// '.' calling member function <name>" without a position, before the arguments are looked at (measured in a 0.747 playing
 /// client and a server: tools/parity/probes/engine_functions.luau, SharedTableRegistry.GetSharedTable(aPart, "x")). Then `check`, where the method
 /// is a stand-in whose arguments are checked for it (lua/arguments.rs CHECKED_STAND_INS), an mlua function given them all, which
-/// answers the call protocol.
-pub fn over_luau_method(lua: &Lua, name: &str, method: crate::NameId, class: u32, body: LuaFunction, check: Option<LuaFunction>) -> LuaResult<LuaFunction> {
+/// answers the call protocol. `refuse`, where a game script may not call the method, is one given nothing that runs before all of it:
+/// the refusal comes before self (lua/capabilities.rs).
+pub fn over_luau_method(
+    lua: &Lua,
+    name: &str,
+    method: crate::NameId,
+    class: u32,
+    body: LuaFunction,
+    check: Option<LuaFunction>,
+    refuse: Option<LuaFunction>,
+) -> LuaResult<LuaFunction> {
     install();
     let debug_name = interned(name);
     let message = format!("Expected ':' not '.' calling member function {name}");
-    // SAFETY: the check and the body are pushed as the arguments; the class, the message and the method's name are pushed above the
-    // body, the check (nil for none) moved above them, and the closure takes the five as its upvalues and is left as the one result
+    // SAFETY: the refusal, the check and the body are pushed as the arguments; the class, the message and the method's name are pushed
+    // above the body, the check and the refusal (nil for none) moved above them, and the closure takes the six as its upvalues and is
+    // left as the one result
     unsafe {
-        lua.exec_raw((check, body), move |state| {
-            ffi::lua_rawcheckstack(state, 4);
+        lua.exec_raw((refuse, check, body), move |state| {
+            ffi::lua_rawcheckstack(state, 5);
             ffi::lua_pushnumber(state, class as f64);
             ffi::lua_pushlstring(state, message.as_ptr().cast(), message.len());
             ffi::lua_pushnumber(state, method as f64);
+            ffi::lua_pushvalue(state, 2);
+            ffi::lua_remove(state, 2);
             ffi::lua_pushvalue(state, 1);
             ffi::lua_remove(state, 1);
-            ffi::lua_pushcclosurek(state, luau_method, debug_name, 5, Some(luau_continue));
+            ffi::lua_pushcclosurek(state, luau_method, debug_name, 6, Some(luau_continue));
         })
     }
 }
@@ -455,6 +467,9 @@ unsafe fn luau_call(state: *mut ffi::lua_State, kind: Kind) -> c_int {
 
 unsafe extern "C-unwind" fn luau_method(state: *mut ffi::lua_State) -> c_int {
     unsafe {
+        if ffi::lua_type(state, ffi::lua_upvalueindex(6)) == ffi::LUA_TFUNCTION {
+            answered(state, 6, 0);
+        }
         let class = ffi::lua_tonumber(state, ffi::lua_upvalueindex(2)) as u32;
         if !super::raw::stack_instance_is_a(state, 1, class) {
             ffi::lua_rawcheckstack(state, 1);
@@ -468,20 +483,27 @@ unsafe extern "C-unwind" fn luau_method(state: *mut ffi::lua_State) -> c_int {
         super::raw::charge_luau_value_call(state, ffi::lua_tonumber(state, ffi::lua_upvalueindex(4)) as crate::NameId);
         // (a stand-in's arguments: its check raises, or answers nothing)
         if ffi::lua_type(state, ffi::lua_upvalueindex(5)) == ffi::LUA_TFUNCTION {
-            let count = ffi::lua_gettop(state);
-            ffi::lua_rawcheckstack(state, count + 1);
-            ffi::lua_pushvalue(state, ffi::lua_upvalueindex(5));
-            for index in 1..=count {
-                ffi::lua_pushvalue(state, index);
-            }
-            ffi::lua_call(state, count, 4);
-            if ffi::lua_type(state, -4) == ffi::LUA_TLIGHTUSERDATA && ffi::lua_tolightuserdata(state, -4) == super::signal_marker_ptr() {
-                ffi::lua_settop(state, -2);
-                raise_at(state, 0)
-            }
-            ffi::lua_settop(state, count);
+            answered(state, 5, ffi::lua_gettop(state));
         }
         luau_call(state, Kind::Served)
+    }
+}
+
+/// Runs the mlua function at `upvalue` over the first `count` stack values: what it raises is raised from here, else the stack is as it was.
+unsafe fn answered(state: *mut ffi::lua_State, upvalue: c_int, count: c_int) {
+    unsafe {
+        let top = ffi::lua_gettop(state);
+        ffi::lua_rawcheckstack(state, count.max(4) + 1);
+        ffi::lua_pushvalue(state, ffi::lua_upvalueindex(upvalue));
+        for index in 1..=count {
+            ffi::lua_pushvalue(state, index);
+        }
+        ffi::lua_call(state, count, 4);
+        if ffi::lua_type(state, -4) == ffi::LUA_TLIGHTUSERDATA && ffi::lua_tolightuserdata(state, -4) == super::signal_marker_ptr() {
+            ffi::lua_settop(state, -2);
+            raise_at(state, 0)
+        }
+        ffi::lua_settop(state, top);
     }
 }
 

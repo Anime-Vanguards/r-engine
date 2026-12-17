@@ -198,6 +198,17 @@ pub fn global_settings(engine: &Engine) -> Option<InstanceId> {
     Some(root)
 }
 
+/// PluginManager()'s object: a PluginManager outside the DataModel, as settings()'s root is
+pub fn plugin_manager(engine: &Engine) -> Option<InstanceId> {
+    let reflection = &engine.reflection;
+    let class = reflection.class_id("PluginManager")?;
+    let mut state = engine.state.borrow_mut();
+    let root = core::create_named(&mut state, reflection, class, "PluginManager");
+    state.dom.at_mut(root).set_flag(flags::PARENT_LOCKED, true);
+    state.dom.pin(root);
+    Some(root)
+}
+
 /// One of settings()'s services, with its values, as the root's child (parent-locked, made without events as a service is).
 fn add_service(state: &mut crate::State, reflection: &Reflection, root: InstanceId, class_name: &str, name: &str) -> Option<InstanceId> {
     let class = reflection.class_id(class_name)?;

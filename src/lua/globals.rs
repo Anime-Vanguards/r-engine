@@ -1656,12 +1656,22 @@ fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
     shared.raw_set("shared", lua.create_table()?)?;
     // (refused to a game script as settings() is: a playing client and a server, tools/parity/probes/user_values.luau; by the caller's
     // Plugin capability, which the harness at `--identity 4` or `5` holds)
+    // (a plugin's code gets "The PluginManager singleton instance.", RobloxGlobals.PluginManager's docs, made on the first call)
     let e = engine.clone();
+    let manager: std::cell::RefCell<Option<LuaValue>> = std::cell::RefCell::new(None);
     shared.raw_set("PluginManager", library_function(lua, "PluginManager", move |lua, _| {
         if !e.plugin_code(lua) {
             return raise_plain("The current thread cannot call 'PluginManager' (lacking capability Plugin)");
         }
-        Ok(values([LuaValue::Nil]))
+        if let Some(existing) = manager.borrow().as_ref() {
+            return Ok(values([existing.clone()]));
+        }
+        let made = match services::settings::plugin_manager(&e) {
+            Some(id) => instance_value(lua, &e, id)?,
+            None => LuaValue::Nil,
+        };
+        *manager.borrow_mut() = Some(made.clone());
+        Ok(values([made]))
     })?)?;
     // DebuggerManager() is Studio's own: a playtest's client and server have it and refuse a game script (Studio 0.748, a solo playtest,
     // any arguments); a session without Studio's editor has none, at any script identity (Roblox 0.747 and 0.748, a client and a
