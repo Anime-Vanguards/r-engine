@@ -3,7 +3,6 @@
 -- Value read back as stored, and Changed firing with the new value (one argument of the documented type, not a property
 -- name) and only when Value changes
 -- members: Vector3Value.Changed
--- not counted (only type, existence, no-error or a read-back): Vector3Value.Value
 local Value = Instance.new("Vector3Value")
 print("classname " .. Value.ClassName)
 print("isa-valuebase " .. tostring(Value:IsA("ValueBase")))
@@ -33,3 +32,4 @@ Count = 0
 Value.Name = "Renamed"
 P.sync()
 print("changed-on-rename " .. Count)
+-- not counted (only type, existence, no-error or a read-back): Vector3Value.Value

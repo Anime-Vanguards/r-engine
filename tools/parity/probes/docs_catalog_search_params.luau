@@ -5,8 +5,7 @@
 -- members: CatalogSearchParams.new, CatalogSearchParams.MinPrice
 -- members: CatalogSearchParams.MaxPrice, CatalogSearchParams.SortType, CatalogSearchParams.SortAggregation
 -- members: CatalogSearchParams.CategoryFilter, CatalogSearchParams.SalesTypeFilter, CatalogSearchParams.BundleTypes
--- members: CatalogSearchParams.AssetTypes, CatalogSearchParams.IncludeOffSale
--- members: CatalogSearchParams.CreatorType, CatalogSearchParams.CreatorId, CatalogSearchParams.Limit
+-- members: CatalogSearchParams.AssetTypes, CatalogSearchParams.IncludeOffSale, CatalogSearchParams.CreatorType, CatalogSearchParams.CreatorId, CatalogSearchParams.Limit
 -- not counted (only type, existence, no-error or a read-back): CatalogSearchParams.SearchKeyword, CatalogSearchParams.CreatorName
 local Params = CatalogSearchParams.new()
 print("new-type " .. typeof(Params))

@@ -4,7 +4,6 @@
 -- a running game), typeof naming Roblox types, and warn returning nothing and writing its arguments joined by spaces as a
 -- warning
 -- members: game, plugin, workspace, time, typeof, warn
--- not counted (only type, existence, no-error or a read-back): Enum, shared, PluginManager, settings, tick, UserSettings
 P.sync()
 
 -- Enum: the Enums data type
@@ -54,3 +53,4 @@ end
 Connection:Disconnect()
 print("warn-joined " .. tostring(Warned ~= nil and string.sub(Warned[1], -#"docs-probe-warning 1 true") == "docs-probe-warning 1 true"))
 print("warn-is-warning " .. tostring(Warned ~= nil and Warned[2] == Enum.MessageType.MessageWarning))
+-- not counted (only type, existence, no-error or a read-back): Enum, shared, PluginManager, settings, tick, UserSettings

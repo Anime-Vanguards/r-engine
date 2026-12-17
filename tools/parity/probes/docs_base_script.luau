@@ -3,7 +3,6 @@
 -- LocalScript accesses it, LocalScript inherits from Script, and Script, LocalScript and ModuleScript are
 -- LuaSourceContainers. The scripts are made but never parented where they would run.
 -- members: BaseScript.Enabled, BaseScript.Disabled, Script.Source
--- not counted (only type, existence, no-error or a read-back): BaseScript.RunContext
 
 local Script = Instance.new("Script")
 -- Enabled is "the similar but opposite" Disabled
@@ -41,3 +40,4 @@ end))))
 print("local-is-script " .. tostring(Local:IsA("Script")) .. " " .. tostring(Local:IsA("BaseScript")))
 print("containers " .. tostring(Script:IsA("LuaSourceContainer")) .. " " .. tostring(Local:IsA("LuaSourceContainer")) .. " "
 	.. tostring(Instance.new("ModuleScript"):IsA("LuaSourceContainer")) .. " " .. tostring(Instance.new("ModuleScript"):IsA("BaseScript")))
+-- not counted (only type, existence, no-error or a read-back): BaseScript.RunContext

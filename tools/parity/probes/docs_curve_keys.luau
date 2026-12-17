@@ -6,8 +6,7 @@
 -- members: FloatCurveKey.LeftTangent, FloatCurveKey.RightTangent
 -- members: RotationCurveKey.new, RotationCurveKey.Interpolation
 -- members: RotationCurveKey.LeftTangent, RotationCurveKey.RightTangent
--- members: ValueCurveKey.new, ValueCurveKey.Interpolation
--- members: ValueCurveKey.LeftTangent, ValueCurveKey.RightTangent
+-- members: ValueCurveKey.new, ValueCurveKey.Interpolation, ValueCurveKey.LeftTangent, ValueCurveKey.RightTangent
 -- not counted (only type, existence, no-error or a read-back): FloatCurveKey.Time, FloatCurveKey.Value, RotationCurveKey.Time, RotationCurveKey.Value, ValueCurveKey.Time, ValueCurveKey.Value
 local function Tangents(Key)
 	return tostring(Key.LeftTangent) .. " " .. tostring(Key.RightTangent)

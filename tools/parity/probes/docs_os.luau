@@ -4,7 +4,6 @@
 -- same in every time zone at that moment, each specifier agreeing with the "*t" table's field, "%%"; os.difftime as
 -- t2 - t1; os.time an integer, a table read as UTC, and os.date's table taken back
 -- members: os.date, os.difftime, os.time
--- not counted (only type, existence, no-error or a read-back): os.clock
 local function Integer(Value)
 	return type(Value) == "number" and math.floor(Value) == Value
 end
@@ -80,3 +79,4 @@ print("time-example-table " .. P.num(os.time({ year = 2024, month = 2, day = 12,
 print("time-day-two " .. P.num(os.time({ year = 1970, month = 1, day = 2, hour = 0, min = 0, sec = 0 })))
 print("time-date-roundtrip " .. P.num(os.time(os.date("!*t", Example))))
 print("time-now-roundtrip " .. tostring(math.abs(os.time(os.date("!*t")) - os.time()) <= 1))
+-- not counted (only type, existence, no-error or a read-back): os.clock

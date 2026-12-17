@@ -4,8 +4,7 @@
 -- fromIsoDate's example and nil on failure, ToIsoDate's format, equality by UnixTimestampMillis, and every composite and
 -- elemental format token's en-us (and composite zh-cn) form from the page's tables, read on September 4, 1986 at 20:30:25
 -- members: DateTime.fromUnixTimestamp, DateTime.fromUnixTimestampMillis, DateTime.fromUniversalTime
--- members: DateTime.fromLocalTime, DateTime.fromIsoDate, DateTime.UnixTimestamp, DateTime.UnixTimestampMillis
--- members: DateTime:ToUniversalTime, DateTime:ToLocalTime, DateTime:ToIsoDate, DateTime:FormatUniversalTime, DateTime:FormatLocalTime
+-- members: DateTime.fromLocalTime, DateTime.fromIsoDate, DateTime.UnixTimestamp, DateTime.UnixTimestampMillis, DateTime:ToUniversalTime, DateTime:ToLocalTime, DateTime:ToIsoDate, DateTime:FormatUniversalTime, DateTime:FormatLocalTime
 -- not counted (only type, existence, no-error or a read-back): DateTime.now
 local function Line(Label, Function)
 	local Ok, Text = pcall(Function)

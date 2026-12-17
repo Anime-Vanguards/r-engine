@@ -3,8 +3,7 @@
 -- message as its first line, levels 0 and 1 alike, a higher level listing fewer frames, a thread's traceback; profilebegin
 -- and profileend returning nothing; the memory category set, read back, returned as the previous one and reset; and
 -- dumpcodesize raising an error outside the command bar
--- members: debug.traceback, debug.info, debug.getmemorycategory
--- members: debug.setmemorycategory, debug.resetmemorycategory, debug.dumpcodesize
+-- members: debug.traceback, debug.info, debug.getmemorycategory, debug.setmemorycategory, debug.resetmemorycategory, debug.dumpcodesize
 -- not counted (only type, existence, no-error or a read-back): debug.profilebegin, debug.profileend
 -- (each call goes through a table, so no optimization level inlines the function into its caller)
 local Call = {}
