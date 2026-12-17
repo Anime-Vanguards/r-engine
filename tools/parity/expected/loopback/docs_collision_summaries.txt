@@ -1,0 +1,11 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BasePart
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+server: called true
+server: array true
+server: parts true true
+server: normal-unit true
+server: floor-rises-relative true
+server: point-on-floor true
+server: numbers number number
+server: disconnected true
+server: no-collide true

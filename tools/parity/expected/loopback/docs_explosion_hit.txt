@@ -1,0 +1,8 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Explosion
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+server: hit Near 4, Behind 8, Partly 11
+server: hit-small-radius Near 4
+server: hit-parent-elsewhere Near 4, Behind 8, Partly 11
+server: pressure none without it true, away with it true, equally true
+server: joints percent 0 near true far true, percent 0.5 near false far true
+server: terrain NoCraters keeps true, Craters digs true

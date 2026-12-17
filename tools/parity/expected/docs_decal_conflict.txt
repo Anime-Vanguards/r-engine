@@ -1,0 +1,9 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Decal
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Texture
+# source: docs https://create.roblox.com/docs/reference/engine/classes/FaceInstance
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/Content
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+map-set EmissiveMaskContent Uri rbxassetid://55
+map-set NormalMapContent Uri rbxassetid://55
+map-set RoughnessMapContent Uri rbxassetid://55
+map-set MetalnessMapContent Uri rbxassetid://55

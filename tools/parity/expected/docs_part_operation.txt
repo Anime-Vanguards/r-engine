@@ -10,11 +10,8 @@ negate-isa NegateOperation true
 render-fidelity-default UnionOperation Automatic
 render-fidelity-default IntersectOperation Automatic
 render-fidelity-default NegateOperation Automatic
-render-fidelity-precise Precise
 render-fidelity-automatic Automatic
 smoothing-angle-type number
-smoothing-angle-set 45
-smoothing-angle-set-30 30
 triangle-count-type number
 triangle-count-integer true
 triangle-count-write-fails true

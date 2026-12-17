@@ -2,7 +2,8 @@
 -- a BasePart whose RenderFidelity defaults to Automatic and takes Enum.RenderFidelity's values, DoubleSided a boolean,
 -- MeshId and MeshContent refusing a script's write, TextureID and TextureContent reading and writing the same texture,
 -- and ApplyMesh copying TextureContent and RenderFidelity from another MeshPart and throwing for anything else
--- members: MeshPart.RenderFidelity, MeshPart.MeshId, MeshPart.MeshContent, MeshPart.TextureID
+-- (RenderFidelity written: docs_mesh_part_conflict.luau)
+-- members: MeshPart.MeshId, MeshPart.MeshContent, MeshPart.TextureID
 -- members: MeshPart.TextureContent, MeshPart:ApplyMesh
 -- not counted (only type, existence, no-error or a read-back): MeshPart.DoubleSided
 -- a write a probe line reads back; a refused write leaves the old value, so only that line differs
@@ -19,10 +20,6 @@ print("isa " .. tostring(Mesh:IsA("BasePart")) .. " " .. tostring(Mesh:IsA("Tria
 -- "The default value is Enum.RenderFidelity.Automatic"; "It can be set to the possible values of the
 -- Enum.RenderFidelity enum"
 print("render-fidelity-default " .. Mesh.RenderFidelity.Name)
-for _, Fidelity in { Enum.RenderFidelity.Precise, Enum.RenderFidelity.Performance, Enum.RenderFidelity.Automatic } do
-	Set(Mesh, "RenderFidelity", Fidelity)
-	print("render-fidelity " .. Fidelity.Name .. " " .. Mesh.RenderFidelity.Name)
-end
 
 print("double-sided-type " .. type(Mesh.DoubleSided))
 Set(Mesh, "DoubleSided", true)
@@ -62,7 +59,6 @@ end)
 print("apply-mesh " .. tostring(Ok) .. " " .. tostring(Count))
 print("apply-mesh-texture " .. Target.TextureContent.SourceType.Name .. " " .. tostring(Target.TextureContent.Uri))
 print("apply-mesh-texture-id " .. Target.TextureID)
-print("apply-mesh-render-fidelity " .. Target.RenderFidelity.Name)
 -- "The object must be a MeshPart, otherwise the call throws an error"
 print("apply-mesh-part-fails " .. tostring(not pcall(function()
 	Target:ApplyMesh(Instance.new("Part"))

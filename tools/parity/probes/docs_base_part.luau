@@ -4,8 +4,9 @@
 -- PivotOffset; Size takes 0.001 to 2048 per dimension; Rotation is in degrees; ResizeIncrement (1 on a Part, 2 on a
 -- TrussPart) and ResizeableFaces (every face on a Part or WedgePart, two on a TrussPart) are read-only; and the plain
 -- boolean, number and string properties read back as written
+-- (a TrussPart's ResizeableFaces: docs_base_part_conflict.luau)
 -- members: BasePart.BrickColor, BasePart.Color, BasePart.CFrame
--- members: BasePart.PivotOffset, BasePart.ResizeableFaces
+-- members: BasePart.PivotOffset
 -- members: BasePart.ResizeIncrement, BasePart.Rotation, BasePart.Size
 -- not counted (only type, existence, no-error or a read-back): BasePart.AudioCanCollide, BasePart.BackSurface, BasePart.BottomSurface, BasePart.FrontSurface, BasePart.LeftSurface, BasePart.RightSurface, BasePart.TopSurface, BasePart.CastShadow, BasePart.Locked, BasePart.MaterialVariant, BasePart.Reflectance, BasePart.Transparency
 local function F(Value)
@@ -153,7 +154,6 @@ print("resizeincrement-after " .. P.num(Part.ResizeIncrement))
 -- ResizeableFaces: all faces for Part and WedgePart; TrussPart "set to only two faces"; read-only
 print("resizeablefaces-part " .. typeof(Part.ResizeableFaces) .. " " .. FaceList(Part.ResizeableFaces))
 print("resizeablefaces-wedge " .. FaceList(Instance.new("WedgePart").ResizeableFaces))
-print("resizeablefaces-truss-count " .. CountFaces(Truss.ResizeableFaces))
 print("resizeablefaces-write " .. Ok(function()
 	Part.ResizeableFaces = Faces.new(Enum.NormalId.Top)
 end))

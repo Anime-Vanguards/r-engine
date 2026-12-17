@@ -4,7 +4,6 @@ classname SoundService
 new-ok false
 distancefactor-default 3.33000
 dopplerscale-default 1.00000
-respectfiltering-default true
 listenertype-default Camera
 getlistener-default Camera nil
 getlistener-cframe CFrame true
@@ -15,7 +14,6 @@ charsounds-enum true
 charsounds-write-refused true
 ambientreverb-enum true
 ambientreverb-set Hangar
-defaultlistener-enum true
 mixertime-type number
 mixertime-monotonic true
 playlocal-original-playing false

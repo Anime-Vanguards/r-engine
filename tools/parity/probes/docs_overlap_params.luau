@@ -2,7 +2,8 @@
 -- Tolerance clamped to [0, 0.05], every member writable on the same object, AddToFilter adding an instance or an
 -- array to FilterDescendantsInstances, and the include and exclude lists deciding Workspace:GetPartBoundsInBox
 -- (IncludeInstances nil includes everything, {} nothing, exclusion wins over inclusion)
--- members: OverlapParams.new, OverlapParams.MaxParts, OverlapParams.Tolerance
+-- (Tolerance written outside its range: docs_overlap_params_conflict.luau)
+-- members: OverlapParams.new, OverlapParams.MaxParts
 -- members: OverlapParams:AddToFilter
 -- members: OverlapParams.IncludeInstances, OverlapParams.ExcludeInstances
 -- not counted (only type, existence, no-error or a read-back): OverlapParams.CollisionGroup, OverlapParams.RespectCanCollide, OverlapParams.BruteForceAllSlow, OverlapParams.FilterType, OverlapParams.FilterDescendantsInstances
@@ -26,14 +27,6 @@ print("filter-type-set " .. Params.FilterType.Name)
 -- "clamped between 0 and 0.05 studs"
 Params.Tolerance = 0.03125
 print("tolerance-set " .. string.format("%.5f", Params.Tolerance))
-local function SetTolerance(Value)
-	local Ok = pcall(function()
-		Params.Tolerance = Value
-	end)
-	return if Ok then string.format("%.5f", Params.Tolerance) else "error"
-end
-print("tolerance-clamp-high " .. SetTolerance(1))
-print("tolerance-clamp-low " .. SetTolerance(-1))
 
 -- AddToFilter: "An instance or an array containing instances to add"
 local Folder = Instance.new("Folder")

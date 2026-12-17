@@ -28,7 +28,6 @@ remove-entry-key 1 none
 remove-entry-missing true 1
 example-set |Bye|Ctx.A|first example|{fr-fr=Au revoir}
 example-overwrite |Bye|Ctx.A|second example|{fr-fr=Au revoir}
-example-create 2 K2|Src2||made by example|{}
 context-set 2 |Bye|Ctx.C||{fr-fr=Au revoir} none
 context-conflict false |Bye|Ctx.D||{fr-fr=Salut}
 context-create 3 |Hi|Ctx.E||{}

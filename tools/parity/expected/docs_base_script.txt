@@ -8,8 +8,6 @@ enabled-false false disabled true
 disabled-false false enabled true
 disabled-true true enabled false
 enabled-true true disabled false
-run-context ok Client
-run-context-server ok Server
 source-read-ok false
 source-write-ok false
 local-source-read-ok false

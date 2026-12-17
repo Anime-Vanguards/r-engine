@@ -4,7 +4,8 @@
 -- Enabled false firing OnRemoved for every member and true firing OnAdded again, OnRemoved firing when an instance
 -- stops matching, and Destroy firing OnRemoved for every member, after which ForEach raises an error. Each line runs
 -- on its own, printing "error" if its calls raise one.
--- members: Collection.Query, Collection.Root, Collection.Enabled, Collection:GetCount, Collection:ForEach, Collection:Destroy
+-- (a Collection's typeof: docs_collection_conflict.luau)
+-- members: CollectionService:CreateCollection, Collection.Query, Collection.Root, Collection.Enabled, Collection:GetCount, Collection:ForEach, Collection:Destroy
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 local Tag = "DocsCollectionProbe"
@@ -37,9 +38,6 @@ Root.Parent = Workspace
 
 local Query = "Part." .. Tag
 local Collection = CollectionService:CreateCollection(Query, Root)
-Line("type", function()
-	return typeof(Collection)
-end)
 -- "Read-only. The query passed to CreateCollection()" / "The root passed to CreateCollection()"
 Line("query", function()
 	return Collection.Query

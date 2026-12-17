@@ -3,9 +3,9 @@
 -- Workspace or an anchored one; the two are inverses, and angVelocity defaults to (0, 0, 0);
 -- GetClosestPointOnSurface returns a point inside the part as-is and the nearest surface point of a block otherwise;
 -- BindToCollisionSummaries throws for a nil callback or a part outside Workspace, returns an RBXScriptConnection, and
--- destroying the part disconnects it; Resize grows or shrinks the given side and returns a boolean
+-- destroying the part disconnects it (the summaries: loopback/docs_collision_summaries.luau); Resize grows or shrinks the given side and returns a boolean
 -- members: BasePart:AngularAccelerationToTorque, BasePart:TorqueToAngularAcceleration, BasePart:GetClosestPointOnSurface
--- members: BasePart:BindToCollisionSummaries, BasePart:Resize
+-- members: BasePart:Resize
 local function F(Value)
 	if math.abs(Value) < 5e-6 then
 		return "0.00000"

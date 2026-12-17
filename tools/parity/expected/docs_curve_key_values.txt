@@ -1,0 +1,7 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/FloatCurveKey
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/RotationCurveKey
+# source: docs https://create.roblox.com/docs/reference/engine/classes/FloatCurve
+# source: docs https://create.roblox.com/docs/reference/engine/classes/RotationCurve
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+float first 0.5 4, at 0.5 4, at 2 -3
+rotation first 0.5 true, at 0.5 true, at 2 true

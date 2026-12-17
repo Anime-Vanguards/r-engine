@@ -1,0 +1,4 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/ValueCurveKey
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ValueCurve
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+value first 0.5 4, at 0.5 4, at 2 10

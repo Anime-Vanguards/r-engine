@@ -22,5 +22,3 @@ primary-pivot 5.00000 0.00000 0.00000
 primary-pivot-to-root 0.00000 50.00000 0.00000
 primary-pivot-to-other 0.00000 53.00000 0.00000
 changed-cframe true
-changed-position 0
-changed-orientation 0

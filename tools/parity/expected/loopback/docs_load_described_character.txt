@@ -1,0 +1,4 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Player
+# source: docs https://create.roblox.com/docs/reference/engine/classes/HumanoidDescription
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+server: load a new character true in the Workspace true, head 255 0 0, torso 0 0 255

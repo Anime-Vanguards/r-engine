@@ -178,5 +178,43 @@
 			"line": "client: direct events: Direct Destroying, KeptDirect Destroying, KeptDirect.Root Destroying, StaysDirect Destroying, StaysDirect.Inner Destroying",
 			"why": "the order only: Studio's client destroys a tree the server destroyed in the containers in the server's order, the instance the client had moved out of it (into a folder of its own) in its server place, between its server siblings; r-engine's client destroys its copy of the tree with what is still in it there, then the copy it moved out (each instance destroyed, its Destroying fired, as in Studio)"
 		}
+	],
+	"docs_collision_summaries": [
+		{
+			"line": "server: called true",
+			"why": "the docs state this value (expected file names the page); r-engine never calls a BindToCollisionSummaries callback"
+		},
+		{
+			"line": "server: array true",
+			"why": "the docs state this value (expected file names the page); r-engine never calls a BindToCollisionSummaries callback"
+		},
+		{
+			"line": "server: parts true true",
+			"why": "the docs state this value (expected file names the page); r-engine never calls a BindToCollisionSummaries callback"
+		},
+		{
+			"line": "server: normal-unit true",
+			"why": "the docs state this value (expected file names the page); r-engine never calls a BindToCollisionSummaries callback"
+		},
+		{
+			"line": "server: floor-rises-relative true",
+			"why": "the docs state this value (expected file names the page); r-engine never calls a BindToCollisionSummaries callback"
+		},
+		{
+			"line": "server: point-on-floor true",
+			"why": "the docs state this value (expected file names the page); r-engine never calls a BindToCollisionSummaries callback"
+		},
+		{
+			"line": "server: numbers number number",
+			"why": "the docs state this value (expected file names the page); r-engine never calls a BindToCollisionSummaries callback"
+		},
+		{
+			"line": "server: disconnected true",
+			"why": "the docs state this value (expected file names the page); r-engine never calls a BindToCollisionSummaries callback"
+		},
+		{
+			"line": "server: no-collide true",
+			"why": "the docs state this value (expected file names the page); r-engine never calls a BindToCollisionSummaries callback"
+		}
 	]
 }

@@ -11,7 +11,6 @@ field-of-view 120 120
 field-of-view 1 1
 head-locked-default true
 projection-type-default Perspective
-projection-type-set Orthographic
 viewport-size-type Vector2
 viewport-size-initial 1 1
 viewport-size-write-fails true
@@ -27,7 +26,6 @@ orthographic-size number
 view-stretch number
 vr-tilt-and-roll-enabled boolean
 camera-type-set Scriptable
-orthographic-size-set 20
 head-scale-set 0.5
 camera-subject-set true
 camera-subject-nil-reverts true

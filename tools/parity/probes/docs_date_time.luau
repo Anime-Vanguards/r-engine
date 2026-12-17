@@ -3,8 +3,9 @@
 -- round trips, fromUniversalTime's invalid dates (errors), rollover of out-of-range time units and rounding down,
 -- fromIsoDate's example and nil on failure, ToIsoDate's format, equality by UnixTimestampMillis, and every composite and
 -- elemental format token's en-us (and composite zh-cn) form from the page's tables, read on September 4, 1986 at 20:30:25
+-- (a DateTime's ISO text read back as the same DateTime: docs_date_time_conflict.luau)
 -- members: DateTime.fromUnixTimestamp, DateTime.fromUnixTimestampMillis, DateTime.fromUniversalTime
--- members: DateTime.fromLocalTime, DateTime.fromIsoDate, DateTime.UnixTimestamp, DateTime.UnixTimestampMillis, DateTime:ToUniversalTime, DateTime:ToLocalTime, DateTime:ToIsoDate, DateTime:FormatUniversalTime, DateTime:FormatLocalTime
+-- members: DateTime.fromLocalTime, DateTime.UnixTimestamp, DateTime.UnixTimestampMillis, DateTime:ToUniversalTime, DateTime:ToLocalTime, DateTime:FormatUniversalTime, DateTime:FormatLocalTime
 -- not counted (only type, existence, no-error or a read-back): DateTime.now
 local function Line(Label, Function)
 	local Ok, Text = pcall(Function)
@@ -83,7 +84,7 @@ Line("local-keys", function()
 	table.sort(Names)
 	return table.concat(Names, ",")
 end)
--- "The values within this table could be passed to fromUniversalTime() (fromLocalTime()) to produce the original DateTime"
+-- "The values within this table could be passed to fromUniversalTime() to produce the original DateTime"; ToLocalTime: "fromLocalTime()"
 Line("utc-round-trip", function()
 	local Value = DateTime.fromUnixTimestampMillis(1615734566535)
 	local T = Value:ToUniversalTime()
@@ -159,11 +160,6 @@ Line("from-iso-fails", function()
 end)
 Line("to-iso", function()
 	return DateTime.fromUniversalTime(2020, 1, 2, 10, 30, 45):ToIsoDate()
-end)
--- "The value returned by this function could be passed to fromIsoDate() to produce the original DateTime"
-Line("iso-round-trip", function()
-	local Value = DateTime.fromUnixTimestampMillis(1615734566535)
-	return tostring(DateTime.fromIsoDate(Value:ToIsoDate()) == Value)
 end)
 -- "DateTime objects are equal if and only if their UnixTimestampMillis properties are equal"
 Line("equal-seconds-millis", function()

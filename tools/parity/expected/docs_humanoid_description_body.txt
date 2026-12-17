@@ -1,0 +1,14 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/HumanoidDescription
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Humanoid
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BodyColors
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+HeadColor 255 0 0
+TorsoColor 0 255 0
+LeftArmColor 0 0 255
+RightArmColor 255 255 0
+LeftLegColor 0 255 255
+RightLegColor 255 0 255
+HeadScale NumberValue HeadScale 1.25
+HeightScale NumberValue BodyHeightScale 1.05
+WidthScale NumberValue BodyWidthScale 0.75
+DepthScale NumberValue BodyDepthScale 0.85

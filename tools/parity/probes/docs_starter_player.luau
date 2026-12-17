@@ -3,10 +3,11 @@
 -- third-person default, DevCameraOcclusionMode Zoom (0), the 100-stud display distances, LoadCharacterAppearance and
 -- CreateDefaultPlayerModule defaulting to true, the camera zoom limits pushing each other, and the enum and value types
 -- the page gives for the rest
+-- (CreateDefaultPlayerModule read: docs_starter_player_conflict.luau)
 -- members: StarterPlayer.CharacterJumpHeight, StarterPlayer.CharacterJumpPower, StarterPlayer.CharacterMaxSlopeAngle
 -- members: StarterPlayer.CharacterUseJumpPower, StarterPlayer.CharacterWalkSpeed, StarterPlayer.CameraMode
 -- members: StarterPlayer.DevCameraOcclusionMode, StarterPlayer.HealthDisplayDistance, StarterPlayer.NameDisplayDistance
--- members: StarterPlayer.LoadCharacterAppearance, StarterPlayer.CreateDefaultPlayerModule
+-- members: StarterPlayer.LoadCharacterAppearance
 -- members: StarterPlayer.CameraMaxZoomDistance, StarterPlayer.CameraMinZoomDistance
 -- not counted (only type, existence, no-error or a read-back): StarterPlayer.DevComputerCameraMovementMode, StarterPlayer.DevComputerMovementMode, StarterPlayer.DevTouchCameraMovementMode, StarterPlayer.DevTouchMovementMode, StarterPlayer.LuaCharacterController, StarterPlayer.AutoJumpEnabled, StarterPlayer.CharacterBreakJointsOnDeath, StarterPlayer.ClassicDeath, StarterPlayer.EnableMouseLockOption, StarterPlayer.UserEmotesEnabled
 local StarterPlayer = game:GetService("StarterPlayer")
@@ -54,10 +55,6 @@ end)
 -- "By default, this property is set to true"
 Show("load-appearance", function()
 	return tostring(StarterPlayer.LoadCharacterAppearance)
-end)
--- "When set to true (default)"
-Show("create-default-player-module", function()
-	return tostring(StarterPlayer.CreateDefaultPlayerModule)
 end)
 
 -- each zoom limit pushes the other: a max below the min is raised to the min, a min above the max lowered to the max

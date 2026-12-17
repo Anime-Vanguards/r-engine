@@ -3,7 +3,8 @@
 -- time), its refusing a string over 64 characters or with a character that isn't printable, GetMarkers' count in
 -- chronological order, GetMarkerAtIndex throwing out of range, and RemoveMarkerAtIndex's count (1 by default, fewer
 -- when the curve has fewer markers)
--- members: MarkerCurve.Length, MarkerCurve:GetMarkerAtIndex, MarkerCurve:GetMarkers, MarkerCurve:InsertMarkerAtTime
+-- (the index InsertMarkerAtTime returns, and a marker with a control character: docs_marker_curve_conflict.luau)
+-- members: MarkerCurve.Length, MarkerCurve:GetMarkerAtIndex, MarkerCurve:GetMarkers
 -- members: MarkerCurve:RemoveMarkerAtIndex
 local function Pair(Result)
 	return tostring(Result[1]) .. " " .. P.num(Result[2])
@@ -16,12 +17,10 @@ local Curve = Instance.new("MarkerCurve")
 print("length-new " .. P.num(Curve.Length))
 print("markers-new " .. P.num(#Curve:GetMarkers()))
 
--- "The boolean is true if the call adds a new marker and false if it modifies an existing marker at the provided
--- time. The number is the index of the added marker."
-print("insert-first " .. Pair(Curve:InsertMarkerAtTime(2, "Land")))
-print("insert-before " .. Pair(Curve:InsertMarkerAtTime(0.5, "Jump")))
-print("insert-between " .. Pair(Curve:InsertMarkerAtTime(1, "Peak")))
-print("insert-modify " .. Pair(Curve:InsertMarkerAtTime(1, "Top")))
+Curve:InsertMarkerAtTime(2, "Land")
+Curve:InsertMarkerAtTime(0.5, "Jump")
+Curve:InsertMarkerAtTime(1, "Peak")
+Curve:InsertMarkerAtTime(1, "Top")
 print("length-three " .. P.num(Curve.Length))
 print("markers-count " .. P.num(#Curve:GetMarkers()))
 print("marker-at-1 " .. typeof(Curve:GetMarkerAtIndex(1)))
@@ -33,7 +32,6 @@ print("marker-at-4 " .. Outcome(Curve.GetMarkerAtIndex, Curve, 4))
 -- "The provided string cannot exceed 64 characters and must only contain printable characters."
 print("insert-64 " .. Outcome(Curve.InsertMarkerAtTime, Curve, 3, string.rep("a", 64)))
 print("insert-65 " .. Outcome(Curve.InsertMarkerAtTime, Curve, 4, string.rep("a", 65)))
-print("insert-control " .. Outcome(Curve.InsertMarkerAtTime, Curve, 5, "bad\1name"))
 print("length-after-refusals " .. P.num(Curve.Length))
 
 print("length-write " .. Outcome(function()

@@ -1,0 +1,8 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Player
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Humanoid
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Mouse
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+move-world 0 0 -1
+move-camera 1 0 0
+move-stopped 0 0 0
+mouse a Mouse true, the same each time true

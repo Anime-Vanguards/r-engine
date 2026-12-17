@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/LocalizationService
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Translator
+# source: docs https://create.roblox.com/docs/reference/engine/classes/LocalizationTable
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+for-player Translator player's locale true Own Ana

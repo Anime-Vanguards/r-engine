@@ -48,7 +48,6 @@ split-default 3 [a][b][c]
 split-multi 3 [a][b][c]
 split-none 1 [abc]
 sub [ell] [ello]
-sub-default-i ok hello
 sub-negative [llo] [ll] [hell]
 sub-corrected [hello] [he] [ello]
 sub-empty [] [] []

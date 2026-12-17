@@ -1,7 +1,8 @@
 -- ServiceProvider's lookups as Roblox's reference states them (expected/docs_service_provider.txt names the page): GetService
 -- returning the one instance of a service (RunService's name being "Run Service"), nil for a class that is not a service,
 -- and FindService returning a created service, raising an error for a name that is not a service's
--- members: ServiceProvider:GetService, ServiceProvider:FindService
+-- (FindService of a class that is no service: docs_service_provider_conflict.luau)
+-- members: ServiceProvider:GetService
 local RunService = game:GetService("RunService")
 
 -- "can also be used for services that have unusual names, e.g. RunService's name is "Run Service""
@@ -23,4 +24,3 @@ print("find-created " .. tostring(game:FindService("RunService") == RunService))
 print("find-workspace " .. tostring(game:FindService("Workspace") == workspace))
 -- "If className is not a valid service name, the method throws an error"
 print("find-invalid-ok " .. tostring((pcall(game.FindService, game, "DocsNoSuchService"))))
-print("find-not-a-service-ok " .. tostring((pcall(game.FindService, game, "Part"))))

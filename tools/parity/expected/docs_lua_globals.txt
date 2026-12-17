@@ -32,7 +32,6 @@ next-empty nil
 next-first only 1
 next-after-last nil
 next-array 1 a
-pairs-returns true true nil
 pairs-visits 3 6
 pcall-ok true 5 6
 pcall-error false failed

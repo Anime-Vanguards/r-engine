@@ -1,0 +1,13 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/RunService
+# source: docs https://create.roblox.com/docs/reference/engine/classes/DataModel
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ServiceProvider
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+pre-render positive true, adds up true
+render-stepped positive true, adds up true
+stepped positive true, adds up true
+stepped-time grows true, by the frames' times true
+is-studio true
+job-id []
+private-server [] 0
+is-loaded true
+service-added with the service 1 time(s)

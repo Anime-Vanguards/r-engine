@@ -14,18 +14,18 @@ print("chat-translation-enabled " .. typeof(TextChatService.ChatTranslationEnabl
 print("create-default-commands " .. typeof(TextChatService.CreateDefaultCommands))
 print("create-default-text-channels " .. typeof(TextChatService.CreateDefaultTextChannels))
 
--- user ids 1 and 2 are not in this server
+-- user ids 987654321 and 987654322 are not in this server (1 may be an offline client's own player)
 -- CanUserChatAsync: "Errors if the userId is not in the current server"
 print("can-user-chat-absent " .. Ok(function()
-	return TextChatService:CanUserChatAsync(1)
+	return TextChatService:CanUserChatAsync(987654321)
 end))
 -- CanUsersChatAsync: "Both users must be in the current server, otherwise an error will occur"
 print("can-users-chat-absent " .. Ok(function()
-	return TextChatService:CanUsersChatAsync(1, 2)
+	return TextChatService:CanUsersChatAsync(987654321, 987654322)
 end))
 -- CanUsersDirectChatAsync: requesterUserId "If the user is not in the current server, this method will error"
 print("can-users-direct-chat-absent " .. Ok(function()
-	return TextChatService:CanUsersDirectChatAsync(1, { 2 })
+	return TextChatService:CanUsersDirectChatAsync(987654321, { 987654322 })
 end))
 
 -- DisplayBubble "fires the BubbleDisplayed event with the parameters specified in this method" (a LocalScript's method)

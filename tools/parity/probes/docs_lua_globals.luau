@@ -5,7 +5,7 @@
 -- rawset past their metamethods; a missing require-by-string path; select's counts and negative indices; setmetatable's
 -- result, removal and lock; tonumber's bases and the strings it refuses; tostring's __tostring; type's ten names; unpack's
 -- defaults, ranges and limit; xpcall's handler, its results and the stack it sees
--- members: assert, error, getmetatable, ipairs, newproxy, next, pairs, pcall, rawequal, rawget, rawlen, rawset, require, select, setmetatable, tonumber, tostring, type, unpack, xpcall
+-- members: assert, error, getmetatable, ipairs, newproxy, next, pcall, rawequal, rawget, rawlen, rawset, require, select, setmetatable, tonumber, tostring, type, unpack, xpcall
 -- not counted (only type, existence, no-error or a read-back): _G, _VERSION, gcinfo
 local function Values(...)
 	local Parts = table.pack(...)
@@ -96,8 +96,6 @@ print("next-array " .. Values(next({ "a" })))
 
 -- pairs: next, the table and nil; every key once
 local Dictionary = { a = 1, b = 2, 3 }
-local PairsIterator, PairsTable, PairsStart = pairs(Dictionary)
-print("pairs-returns " .. tostring(PairsIterator == next) .. " " .. tostring(PairsTable == Dictionary) .. " " .. tostring(PairsStart))
 local Sum, Keys = 0, 0
 for _, Value in pairs(Dictionary) do
 	Sum += Value

@@ -2,6 +2,7 @@
 -- Enabled and Disabled are opposites, RunContext reads back what is set, Script.Source "causes errors" when a Script or
 -- LocalScript accesses it, LocalScript inherits from Script, and Script, LocalScript and ModuleScript are
 -- LuaSourceContainers. The scripts are made but never parented where they would run.
+-- (RunContext written: docs_base_script_conflict.luau)
 -- members: BaseScript.Enabled, BaseScript.Disabled, Script.Source
 
 local Script = Instance.new("Script")
@@ -14,15 +15,6 @@ Script.Disabled = true
 print("disabled-true " .. tostring(Script.Disabled) .. " enabled " .. tostring(Script.Enabled))
 Script.Enabled = true
 print("enabled-true " .. tostring(Script.Enabled) .. " disabled " .. tostring(Script.Disabled))
--- RunContext: "Determines the context under which the script runs" (read and write security None, no capability)
-print("run-context " .. P.try(function()
-	Script.RunContext = Enum.RunContext.Client
-	return Script.RunContext.Name
-end))
-print("run-context-server " .. P.try(function()
-	Script.RunContext = Enum.RunContext.Server
-	return Script.RunContext.Name
-end))
 
 -- "Attempting to access this property in a Script or LocalScript causes errors"
 print("source-read-ok " .. tostring((pcall(function()

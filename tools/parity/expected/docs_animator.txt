@@ -9,10 +9,8 @@ throttled-type boolean
 throttled-write error
 playing-new table 0
 track-by-id-none nil
-load-outside-workspace error
 load AnimationTrack
 load-new-track true
-track-by-id true
 track-by-id-other nil
 playing-loaded 0
 animation-played 1 true

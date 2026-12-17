@@ -9,9 +9,6 @@ fetch-status-never-loaded true None
 fetch-status-signal RBXScriptSignal RBXScriptConnection
 asset-fetch-failed-type RBXScriptSignal
 list-encrypted-type table
-register-encrypted-asset 1
-register-default-key 1
-unregister-default-key 1
 unregister-encrypted-asset 0
 unregister-unknown-asset 0
 register-invalid-asset-throws true

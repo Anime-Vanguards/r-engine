@@ -4,8 +4,10 @@
 -- GetTrackByAnimationId returns the first track loaded for an id (nil for an id never loaded), AnimationPlayed fires
 -- with the track Play starts, GetPlayingAnimationTracks lists it, StepAnimations refuses a game script, and
 -- AnimationId holds the content id written
+-- (LoadAnimation outside the Workspace, and GetTrackByAnimationId of a track loaded and never played:
+-- docs_animator_conflict.luau)
 -- members: Animator.EvaluationThrottled, Animator.PreferLodEnabled, Animator:GetPlayingAnimationTracks
--- members: Animator:GetTrackByAnimationId, Animator:LoadAnimation, Animator:StepAnimations, Animator.AnimationPlayed
+-- members: Animator:StepAnimations, Animator.AnimationPlayed
 -- not counted (only type, existence, no-error or a read-back): Animation.AnimationId
 local KeyframeSequenceProvider = game:GetService("KeyframeSequenceProvider")
 local function Outcome(Function, ...)
@@ -48,17 +50,12 @@ end
 local Registered = Instance.new("Animation")
 Registered.AnimationId = KeyframeSequenceProvider:RegisterKeyframeSequence(Sequence)
 
--- "the Animator must be in the Workspace before making a call to LoadAnimation() or else it will be unable to retrieve
--- the AnimationClipProvider service and throw an error"
-print("load-outside-workspace " .. Outcome(Animator.LoadAnimation, Animator, Registered))
 Model.Parent = workspace
 local First = Animator:LoadAnimation(Registered)
 print("load " .. First.ClassName)
 -- "Calling LoadAnimation() always creates a new AnimationTrack instance"
 local Second = Animator:LoadAnimation(Registered)
 print("load-new-track " .. tostring(First ~= Second))
--- "If multiple tracks have been loaded for the same animation ID, this method returns the first match."
-print("track-by-id " .. tostring(Animator:GetTrackByAnimationId(Registered.AnimationId) == First))
 print("track-by-id-other " .. tostring(Animator:GetTrackByAnimationId("rbxassetid://507766388")))
 -- loaded but not playing: not in the list
 print("playing-loaded " .. P.num(#Animator:GetPlayingAnimationTracks()))

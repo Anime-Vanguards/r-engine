@@ -5,9 +5,6 @@
 classname MeshPart
 isa true true
 render-fidelity-default Automatic
-render-fidelity Precise Precise
-render-fidelity Performance Performance
-render-fidelity Automatic Automatic
 double-sided-type boolean
 double-sided-set true
 double-sided-reset false
@@ -23,7 +20,6 @@ texture-content-none None
 apply-mesh true 0
 apply-mesh-texture Uri rbxassetid://789
 apply-mesh-texture-id rbxassetid://789
-apply-mesh-render-fidelity Precise
 apply-mesh-part-fails true
 apply-mesh-folder-fails true
 apply-mesh-nil-fails true

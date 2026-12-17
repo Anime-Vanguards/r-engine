@@ -4,9 +4,10 @@
 -- entries they create when none matches, their conflict errors and no-ops, SetEntryValue's empty text and case-insensitive
 -- locale, RemoveEntryValue and RemoveTargetLocale keeping the entries, and GetTranslator's locale and its search through
 -- this table, then its ancestor tables
+-- (SetEntryExample of an entry the table lacks: docs_localization_table_conflict.luau)
 -- members: LocalizationTable.SourceLocaleId, LocalizationTable:GetEntries, LocalizationTable:SetEntries, LocalizationTable:GetTranslator
 -- members: LocalizationTable:RemoveEntry, LocalizationTable:RemoveEntryValue, LocalizationTable:RemoveTargetLocale
--- members: LocalizationTable:SetEntryContext, LocalizationTable:SetEntryExample, LocalizationTable:SetEntryKey
+-- members: LocalizationTable:SetEntryContext, LocalizationTable:SetEntryKey
 -- members: LocalizationTable:SetEntrySource, LocalizationTable:SetEntryValue
 local function Values(Entry)
 	local Keys = {}
@@ -54,7 +55,7 @@ T.SourceLocaleId = "fr-fr"
 print("source-locale-set " .. T.SourceLocaleId)
 print("entries-new " .. Count(T))
 
--- SetEntries takes "an array of dictionaries in the same format as the one returned from GetEntries"
+-- SetEntries takes "an array of dictionaries in the same format as the one returned from the LocalizationTable:GetEntries() function"
 T:SetEntries({
 	{ Key = "Greeting", Source = "Hello", Context = "", Example = "Hello there", Values = { ["es-es"] = "Hola", ["fr-fr"] = "Bonjour" } },
 	{ Key = "", Source = "Screen", Context = "Workspace.Monitor", Example = "", Values = { ["es-es"] = "Pantalla" } },
@@ -157,8 +158,6 @@ T:SetEntryExample("", "Bye", "Ctx.A", "first example")
 print("example-set " .. Show(Find(T, "", "Bye", "Ctx.A")))
 T:SetEntryExample("", "Bye", "Ctx.A", "second example")
 print("example-overwrite " .. Show(Find(T, "", "Bye", "Ctx.A")))
-T:SetEntryExample("K2", "Src2", "", "made by example")
-print("example-create " .. Count(T) .. " " .. Show(Find(T, "K2", "", "")))
 
 -- SetEntryContext: moves the entry; a miss creates (key, source, newContext); a clash with another entry throws
 T = Make({

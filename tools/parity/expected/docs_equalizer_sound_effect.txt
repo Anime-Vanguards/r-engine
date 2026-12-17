@@ -2,8 +2,6 @@
 # written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (defaults as each property states them; values inside each stated range)
 isa-soundeffect true
 HighGain-default 0.00000
-LowGain-default 0.00000
-MidGain-default 0.00000
 HighGain -20 -20.00000
 LowGain -20 -20.00000
 MidGain -20 -20.00000

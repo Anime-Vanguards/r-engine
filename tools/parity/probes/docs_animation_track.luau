@@ -7,9 +7,10 @@
 -- passing the marker's Value, DidLoop on a looped track, Stop moving WeightTarget to 0 and clearing IsPlaying,
 -- Stopped then Ended once the fade is over, the track leaving GetPlayingAnimationTracks, and the animation-graph
 -- parameter methods on a clip that isn't a graph
+-- (a new track's WeightTarget: docs_animation_track_conflict.luau)
 -- members: AnimationTrack.Animation, AnimationTrack.IsPlaying, AnimationTrack.Length, AnimationTrack.Looped
 -- members: AnimationTrack.Priority, AnimationTrack.Speed, AnimationTrack.TimePosition, AnimationTrack.WeightCurrent
--- members: AnimationTrack.WeightTarget, AnimationTrack:AdjustSpeed, AnimationTrack:AdjustWeight
+-- members: AnimationTrack:AdjustSpeed, AnimationTrack:AdjustWeight
 -- members: AnimationTrack:GetMarkerReachedSignal, AnimationTrack:GetParameter, AnimationTrack:GetParameterDefaults
 -- members: AnimationTrack:GetTimeOfKeyframe, AnimationTrack:Play, AnimationTrack:SetParameter, AnimationTrack:Stop
 -- members: AnimationTrack.DidLoop, AnimationTrack.Ended, AnimationTrack.Stopped, Animator:GetPlayingAnimationTracks
@@ -36,6 +37,9 @@ for _, Spec in { { "Start", 0 }, { "Mid", 0.1 }, { "Mid", 0.15 }, { "End", 0.25 
 	Keyframe.Time = Spec[2]
 	local Pose = Instance.new("Pose")
 	Pose.Name = "HumanoidRootPart"
+	local Moved = Instance.new("Pose")
+	Moved.Name = "Torso"
+	Pose:AddSubPose(Moved)
 	Keyframe:AddPose(Pose)
 	Keyframe.Parent = Sequence
 end
@@ -53,6 +57,16 @@ local Controller = Instance.new("AnimationController")
 Controller.Parent = Model
 local Animator = Instance.new("Animator")
 Animator.Parent = Controller
+-- two parts and the joint the clip moves
+local Root, Torso, Joint = Instance.new("Part"), Instance.new("Part"), Instance.new("Motor6D")
+Root.Name = "HumanoidRootPart"
+Root.Anchored = true
+Root.Parent = Model
+Torso.Name = "Torso"
+Torso.Parent = Model
+Joint.Part0 = Root
+Joint.Part1 = Torso
+Joint.Parent = Root
 Model.Parent = workspace
 local Animation = Instance.new("Animation")
 Animation.AnimationId = KeyframeSequenceProvider:RegisterKeyframeSequence(Sequence)
@@ -60,8 +74,6 @@ local Track = Animator:LoadAnimation(Animation)
 
 print("animation " .. tostring(Track.Animation == Animation))
 print("is-playing-new " .. tostring(Track.IsPlaying))
--- WeightTarget "has a default value of 1"
-print("weight-target-new " .. F5(Track.WeightTarget))
 -- "This will return 0 until the animation has fully loaded"
 for _ = 1, 300 do
 	if Track.Length > 0 then

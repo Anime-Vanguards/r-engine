@@ -1,0 +1,8 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/TextChannel
+# source: docs https://create.roblox.com/docs/reference/engine/classes/TextSource
+# source: docs https://create.roblox.com/docs/reference/engine/classes/TextChatMessage
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+server: add-user TextSource its user true in the channel true new true, again the same true new false
+server: add-absent-user nil false
+server: direct-chat-requester set true, added true
+client: system-message source nil, sent now true

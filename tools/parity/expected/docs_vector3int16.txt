@@ -5,14 +5,12 @@ new-one-arg 9 0 0
 new 1 2 3
 new-negative -300 -4 -1000
 new-round-down 2 3 9
-new-round-down-negative -3 -1 -8
 new-bounds -32768 32767 0
 new-overflow -32768 1 -32768
 add 31 -48 10
 sub -29 52 -4
 mul 15 -24 -14
 div 4 3 2
-div-round-down 3 -4 -3
 mul-number 15 -20 0
 mul-number-commutes 15 -20 0
 div-number 4 -3 2

@@ -30,11 +30,8 @@ rect-outside-3-3 000000ff
 rect-green 00ff00ff
 rect-blue 0000ffff
 rect-transparent-alpha 00
-rect-lock-alpha-call true
 rect-lock-alpha-alpha 80
-rect-lock-color-call true
 rect-lock-color-color 000000
-rect-defaults ff0000ff
 draw-image-1-1 ff0000ff
 draw-image-2-1 00ff00ff
 draw-image-1-2 0000ffff
@@ -46,7 +43,6 @@ draw-image-outside-1-0 000000ff
 draw-image-outside-0-1 000000ff
 draw-image-overwrite ff000080
 draw-image-clear-source 000000ff
-draw-image-defaults 000000ff
 transformed-1-1 ff0000ff
 transformed-2-1 00ff00ff
 transformed-1-2 0000ffff
@@ -72,5 +68,4 @@ circle-corner 000000ff
 circle-far-corner 000000ff
 circle-offcanvas-ok true
 circle-offcanvas-0-0 000000ff
-circle-defaults 0000ffff
 destroy-results 0

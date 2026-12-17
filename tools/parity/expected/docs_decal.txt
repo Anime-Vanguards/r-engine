@@ -18,13 +18,9 @@ emissive-strength-set 2.5
 emissive-tint-default 1 1 1
 emissive-tint-set 1 0.5 0
 map-default EmissiveMaskContent None
-map-set EmissiveMaskContent Uri rbxassetid://55
 map-default NormalMapContent None
-map-set NormalMapContent Uri rbxassetid://55
 map-default RoughnessMapContent None
-map-set RoughnessMapContent Uri rbxassetid://55
 map-default MetalnessMapContent None
-map-set MetalnessMapContent Uri rbxassetid://55
 resample-default Default Default
 resample-set Pixelated Pixelated
 color3 Color3 0.5 0.25 1

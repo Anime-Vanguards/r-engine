@@ -1,13 +1,9 @@
 # source: docs https://create.roblox.com/docs/reference/engine/classes/Lighting
 # written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (defaults the properties state, each property's documented type, values inside the stated ranges read back, the time members' stated relations, and LightingChanged's stated cases)
-default-Ambient 0 0 0
-default-OutdoorAmbient 127 127 127
 default-AmbientOcclusionIntensity 1.00000
 default-EnvironmentDiffuseScale 0.00000
 default-EnvironmentSpecularScale 0.00000
 default-ExposureCompensation 0.00000
-default-ShadowSoftness 0.20000
-default-GlobalShadows true
 type-Ambient Color3
 type-AmbientOcclusionIntensity number
 type-Brightness number
@@ -48,10 +44,6 @@ set-FogEnd 500.00000
 set-GeographicLatitude 45.00000
 set-GlobalShadows false false
 set-GlobalShadows true true
-set-LightingStyle Soft
-set-LightingStyle Realistic
-set-PrioritizeLightingQuality true true
-set-PrioritizeLightingQuality false false
 set-ShadowSoftness 0.50000
 timeofday-11:00 clocktime 11.00000
 timeofday-21:30 clocktime 21.50000

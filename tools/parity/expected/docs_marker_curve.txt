@@ -2,10 +2,6 @@
 # written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
 length-new 0
 markers-new 0
-insert-first true 1
-insert-before true 1
-insert-between true 2
-insert-modify false 2
 length-three 3
 markers-count 3
 marker-at-1 table
@@ -13,7 +9,6 @@ marker-at-0 error
 marker-at-4 error
 insert-64 ok
 insert-65 error
-insert-control error
 length-after-refusals 4
 length-write error 4
 remove-default 1 3

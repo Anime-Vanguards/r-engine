@@ -4,19 +4,11 @@
 length-new 0
 indices-empty 0 0
 keys-empty 0
-insert-first true 1
-insert-before true 1
-insert-between true 2
-insert-replace false 2
 length-three 3
 keys-times 0 1 2
 key-at-2 1 6
 key-copy 10
 indices-between 2 3
-indices-on-key 2 2
-indices-first-key 1 1
-indices-before 1 1
-indices-after 3 3
 value-on-key 0
 value-linear 3
 value-linear-2 8

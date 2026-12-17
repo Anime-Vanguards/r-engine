@@ -50,7 +50,7 @@ local function mesh(Positions, Prefix)
 	end
 	return Mesh, V
 end
--- a hit as "<face> <point> | weights sum <s> | rebuilt <point> | <the 3 vertices>": the weights apply to the returned
+-- a hit as `<face> <point> | weights sum <s> | rebuilt <point> | <the 3 vertices>`: the weights apply to the returned
 -- vertices, so their weighted positions give the point
 local function hit(Mesh, Face, Point, Weights, V1, V2, V3)
 	local Ids = { V1, V2, V3 }
@@ -132,8 +132,19 @@ end)
 check("merge-map-type", function()
 	return typeof(Split:MergeVertices(0.001))
 end)
+-- (merged vertices "use a single vertex ID": the vertices the faces name, as merging leaves the unused ones in the mesh until
+-- RemoveUnused, recorded in a Studio play test: expected/editable_mesh_queries.txt, merge-pair)
 check("merge-after", function()
-	return #Split:GetVertices() .. " vertices " .. #Split:GetUVs() .. " uvs " .. #Split:GetFaces() .. " faces"
+	local Used, Count = {}, 0
+	for _, Face in Split:GetFaces() do
+		for _, Vertex in Split:GetFaceVertices(Face) do
+			if not Used[Vertex] then
+				Used[Vertex] = true
+				Count += 1
+			end
+		end
+	end
+	return Count .. " vertices " .. #Split:GetUVs() .. " uvs " .. #Split:GetFaces() .. " faces"
 end)
 Split:Destroy()
 

@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AssetService
+# source: docs https://create.roblox.com/docs/reference/engine/classes/SurfaceAppearance
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+create SurfaceAppearance its color map the image true, no roughness map None, the rest as by default true
+new-each-time true

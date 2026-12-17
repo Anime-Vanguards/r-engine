@@ -1,0 +1,15 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BasePart
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Part
+# source: docs https://create.roblox.com/docs/reference/engine/enums/PartType
+# source: docs https://create.roblox.com/docs/reference/engine/classes/MaterialVariant
+# source: docs https://create.roblox.com/docs/reference/engine/classes/MaterialService
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+mass-Block 128.00
+mass-Ball 67.02
+mass-Cylinder 100.53
+mass-Wedge 64.00
+mass-CornerWedge 42.67
+variant-unset true
+variant-set 5 0.25 0.75 mass 320.00
+variant-other-material true
+part-first 1 0.5 0.25

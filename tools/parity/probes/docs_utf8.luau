@@ -3,7 +3,8 @@
 -- codepoints and error, codepoint's defaults (i = 1, j = i), ranges, negative positions and error, len's defaults, ranges and
 -- nil plus the first invalid byte, offset's counting forwards, backwards, from a position, right after the end and past it,
 -- graphemes' clusters (a combining mark joins its base) over a whole string and a range, and NFC and NFD normalization
--- members: utf8.charpattern, utf8.char, utf8.codes, utf8.codepoint, utf8.len, utf8.offset, utf8.graphemes
+-- (charpattern's exact text: docs_utf8_conflict.luau)
+-- members: utf8.char, utf8.codes, utf8.codepoint, utf8.len, utf8.offset, utf8.graphemes
 -- members: utf8.nfcnormalize, utf8.nfdnormalize
 local function Bytes(Text)
 	return table.concat({ string.byte(Text, 1, -1) }, " ")
@@ -19,7 +20,6 @@ end
 local S = "a\u{E9}\u{20AC}"
 
 -- charpattern: "[%z\x01-\x7F\xC2-\xF4][\x80-\xBF]*", one match per byte sequence of valid UTF-8
-print("charpattern " .. tostring(utf8.charpattern == "[%z\x01-\x7F\xC2-\xF4][\x80-\xBF]*"))
 local Matches = {}
 for Sequence in string.gmatch(S, utf8.charpattern) do
 	table.insert(Matches, #Sequence)

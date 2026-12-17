@@ -6,7 +6,6 @@
 # written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
 animation true
 is-playing-new false
-weight-target-new 1.00000
 length 0.25000
 looped-from-clip true
 priority-from-clip Action

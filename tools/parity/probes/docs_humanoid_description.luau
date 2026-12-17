@@ -1,10 +1,10 @@
 -- HumanoidDescription's properties as Roblox's reference states them (expected/docs_humanoid_description.txt names the
--- page): the stated defaults (MoodAnimation 0, StaticFacialAnimation and UseAvatarSettings false), BodyTypeScale and
--- ProportionScale clamped to 0..1, and each documented property holding a value of its type: asset ids (int64), the
+-- page): the stated defaults (MoodAnimation 0, StaticFacialAnimation and UseAvatarSettings false; BodyTypeScale and
+-- ProportionScale: docs_humanoid_description_conflict.luau), and each documented property holding a value of its type: asset ids (int64), the
 -- comma-separated accessory lists (one id here: how a list of several is spaced isn't stated), the scales (float) and
 -- the body colours (Color3)
 -- members: HumanoidDescription.MoodAnimation, HumanoidDescription.StaticFacialAnimation
--- members: HumanoidDescription.UseAvatarSettings, HumanoidDescription.BodyTypeScale, HumanoidDescription.ProportionScale
+-- members: HumanoidDescription.UseAvatarSettings
 -- not counted (only type, existence, no-error or a read-back): HumanoidDescription.DepthScale, HumanoidDescription.HeadScale, HumanoidDescription.HeightScale, HumanoidDescription.WidthScale, HumanoidDescription.ClimbAnimation, HumanoidDescription.FallAnimation, HumanoidDescription.IdleAnimation, HumanoidDescription.JumpAnimation, HumanoidDescription.RunAnimation, HumanoidDescription.SwimAnimation, HumanoidDescription.WalkAnimation, HumanoidDescription.Face, HumanoidDescription.GraphicTShirt, HumanoidDescription.Shirt, HumanoidDescription.Pants, HumanoidDescription.Head, HumanoidDescription.Torso, HumanoidDescription.LeftArm, HumanoidDescription.RightArm, HumanoidDescription.LeftLeg, HumanoidDescription.RightLeg, HumanoidDescription.BackAccessory, HumanoidDescription.FaceAccessory, HumanoidDescription.FrontAccessory, HumanoidDescription.HairAccessory, HumanoidDescription.HatAccessory, HumanoidDescription.NeckAccessory, HumanoidDescription.ShouldersAccessory, HumanoidDescription.WaistAccessory, HumanoidDescription.HeadColor, HumanoidDescription.TorsoColor, HumanoidDescription.LeftArmColor, HumanoidDescription.RightArmColor, HumanoidDescription.LeftLegColor, HumanoidDescription.RightLegColor
 local Description = Instance.new("HumanoidDescription")
 
@@ -18,19 +18,6 @@ Description.UseAvatarSettings = true
 print("booleans-write " .. tostring(Description.StaticFacialAnimation) .. " " .. tostring(Description.UseAvatarSettings))
 Description.MoodAnimation = 10725833199
 print("mood-write " .. P.num(Description.MoodAnimation))
-
--- "Values outside the range of 0 to 1 are clamped."
-for _, Name in { "BodyTypeScale", "ProportionScale" } do
-	local Key = Name == "BodyTypeScale" and "body-type" or "proportion"
-	Description[Name] = 0.25
-	print(Key .. " " .. P.num(Description[Name]))
-	Description[Name] = 1.5
-	print(Key .. "-above " .. P.num(Description[Name]))
-	Description[Name] = -0.5
-	print(Key .. "-below " .. P.num(Description[Name]))
-	Description[Name] = 1
-	print(Key .. "-one " .. P.num(Description[Name]))
-end
 
 -- the other scales: the factor written
 for Index, Name in { "DepthScale", "HeadScale", "HeightScale", "WidthScale" } do

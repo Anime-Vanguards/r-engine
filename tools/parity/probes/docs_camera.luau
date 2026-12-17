@@ -6,7 +6,8 @@
 -- GetPartsObscuringTarget with and without an ignore list, the unit rays of ScreenPointToRay and ViewportPointToRay,
 -- WorldToViewportPoint's [0, 1] range for a camera that gets no viewport updates, WorldToScreenPoint and
 -- WorldToViewportPoint on the current camera, and ZoomToExtents leaving every corner of the box in view
--- members: Camera.FieldOfView, Camera.HeadLocked, Camera.ProjectionType, Camera.ViewportSize, Camera.CameraSubject
+-- (ProjectionType and OrthographicSize written: docs_camera_conflict.luau)
+-- members: Camera.FieldOfView, Camera.HeadLocked, Camera.ViewportSize, Camera.CameraSubject
 -- members: Camera.CFrame, Camera.Focus
 -- members: Camera.NearPlaneZ, Camera:GetRenderCFrame
 -- members: Camera:GetPartsObscuringTarget, Camera:ScreenPointToRay, Camera:ViewportPointToRay, Camera:WorldToScreenPoint
@@ -37,8 +38,6 @@ end
 -- HeadLocked: "When true (default)"; ProjectionType: "Perspective (default)"
 print("head-locked-default " .. tostring(Camera.HeadLocked))
 print("projection-type-default " .. Camera.ProjectionType.Name)
-Camera.ProjectionType = Enum.ProjectionType.Orthographic
-print("projection-type-set " .. Camera.ProjectionType.Name)
 -- cameras other than CurrentCamera "have an initial viewport size of (1, 1)"; ViewportSize is tagged ReadOnly
 print("viewport-size-type " .. typeof(Camera.ViewportSize))
 print("viewport-size-initial " .. P.nums(Camera.ViewportSize.X, Camera.ViewportSize.Y))
@@ -63,8 +62,6 @@ print("view-stretch " .. typeof(Camera.ViewStretch))
 print("vr-tilt-and-roll-enabled " .. typeof(Camera.VRTiltAndRollEnabled))
 Camera.CameraType = Enum.CameraType.Scriptable
 print("camera-type-set " .. Camera.CameraType.Name)
-Camera.OrthographicSize = 20
-print("orthographic-size-set " .. P.num(Camera.OrthographicSize))
 Camera.HeadScale = 0.5
 print("head-scale-set " .. P.num(Camera.HeadScale))
 Camera.ProjectionType = Enum.ProjectionType.Perspective
@@ -100,7 +97,7 @@ local Ahead, AheadOn = Camera:WorldToViewportPoint(Vector3.new(0, 0, -10))
 print("viewport-point-ahead " .. F(Ahead.X) .. " " .. F(Ahead.Y) .. " " .. tostring(AheadOn))
 local _, BehindOn = Camera:WorldToViewportPoint(Vector3.new(0, 0, 10))
 print("viewport-point-behind-on-screen " .. tostring(BehindOn))
--- ZoomToExtents: "a specified bounding box is fully visible within the camera's viewport, without cropping any part of it"
+-- ZoomToExtents: "a specified bounding box is fully visible within the camera's viewport, without cropping any part of the box"
 local Box = CFrame.new(30, 5, -40) * CFrame.Angles(0, 0.5, 0)
 local BoxSize = Vector3.new(8, 4, 6)
 Camera:ZoomToExtents(Box, BoxSize)

@@ -2,8 +2,9 @@
 -- models: UnionOperation, IntersectOperation and NegateOperation are PartOperations (and so TriangleMeshParts and
 -- BaseParts); RenderFidelity defaults to Automatic and takes Automatic and Precise, SmoothingAngle is a number of
 -- degrees, UsePartColor a boolean, and TriangleCount an integer a script cannot write
--- members: PartOperation.RenderFidelity, PartOperation.TriangleCount
--- not counted (only type, existence, no-error or a read-back): PartOperation.SmoothingAngle, PartOperation.UsePartColor
+-- (RenderFidelity and SmoothingAngle written: docs_part_operation_conflict.luau)
+-- members: PartOperation.TriangleCount
+-- not counted (only type, existence, no-error or a read-back): PartOperation.UsePartColor
 -- a write a probe line reads back; a refused write leaves the old value, so only that line differs
 local function Set(Object, Property, Value)
 	pcall(function()
@@ -22,17 +23,11 @@ print("negate-isa " .. Negate.ClassName .. " " .. tostring(Negate:IsA("PartOpera
 for _, Operation in { Union, Intersect, Negate } do
 	print("render-fidelity-default " .. Operation.ClassName .. " " .. Operation.RenderFidelity.Name)
 end
-Set(Union, "RenderFidelity", Enum.RenderFidelity.Precise)
-print("render-fidelity-precise " .. Union.RenderFidelity.Name)
 Set(Union, "RenderFidelity", Enum.RenderFidelity.Automatic)
 print("render-fidelity-automatic " .. Union.RenderFidelity.Name)
 
 -- "an angle in degrees"; "a value between 30 and 70 degrees usually produces a good result"
 print("smoothing-angle-type " .. type(Union.SmoothingAngle))
-Set(Union, "SmoothingAngle", 45)
-print("smoothing-angle-set " .. P.num(Union.SmoothingAngle))
-Set(Union, "SmoothingAngle", 30)
-print("smoothing-angle-set-30 " .. P.num(Union.SmoothingAngle))
 
 -- "The number of polygons in this solid model", an int written only by the engine
 print("triangle-count-type " .. type(Union.TriangleCount))

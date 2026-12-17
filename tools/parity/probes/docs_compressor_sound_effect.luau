@@ -1,7 +1,8 @@
 -- CompressorSoundEffect as Roblox's reference states it (expected/docs_compressor_sound_effect.txt names the page): a compressor SoundEffect whose
--- properties each give "Range: <min> to <max> (default <d>)": every default and a value inside the
+-- properties each give a range and a default, `Range is <min> to <max> (default <d>)`: every default and a value inside the
 -- range read back (what a write outside the range does is left to studio_sound_ranges); SideChain holds the Sound linked to it
--- members: CompressorSoundEffect.Attack, CompressorSoundEffect.GainMakeup, CompressorSoundEffect.Release, CompressorSoundEffect.Threshold
+-- (Threshold: the default is in docs_compressor_sound_effect_conflict.luau)
+-- members: CompressorSoundEffect.Attack, CompressorSoundEffect.GainMakeup, CompressorSoundEffect.Release
 -- not counted (only type, existence, no-error or a read-back): CompressorSoundEffect.SideChain
 local function F(X)
 	return string.format("%.5f", X)
@@ -16,7 +17,9 @@ local Cases = {
 	{ "Threshold", -20 },
 }
 for _, Case in Cases do
-	print(Case[1] .. "-default " .. F((Effect :: any)[Case[1]]))
+	if Case[1] ~= "Threshold" then
+		print(Case[1] .. "-default " .. F((Effect :: any)[Case[1]]))
+	end
 end
 for _, Case in Cases do
 	(Effect :: any)[Case[1]] = Case[2]

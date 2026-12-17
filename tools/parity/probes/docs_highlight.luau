@@ -1,7 +1,6 @@
--- Highlight as Roblox's reference states it (expected/docs_highlight.txt names the page): FillTransparency's default of 0,
--- the type each property holds, the colors and transparencies the page shows written and read back, DepthMode's two
+-- Highlight as Roblox's reference states it (expected/docs_highlight.txt names the page): (FillTransparency's
+-- default: docs_highlight_conflict.luau) the type each property holds, the colors and transparencies the page shows written and read back, DepthMode's two
 -- items, an Adornee read back and Enabled
--- members: Highlight.FillTransparency
 -- not counted (only type, existence, no-error or a read-back): Highlight.Adornee, Highlight.DepthMode, Highlight.Enabled, Highlight.FillColor, Highlight.OutlineColor, Highlight.OutlineTransparency
 local E = Instance.new("Highlight") :: any
 local function F(X)
@@ -20,10 +19,6 @@ local function Set(Name, Label, Value, Show)
 		return Show(E[Name])
 	end)
 end
--- "between the default value of 0 (opaque) and 1 (invisible)"
-Line("default-FillTransparency", function()
-	return F(E.FillTransparency)
-end)
 for _, Name in { "DepthMode", "Enabled", "FillColor", "FillTransparency", "OutlineColor", "OutlineTransparency" } do
 	Line("type-" .. Name, function()
 		return typeof(E[Name])

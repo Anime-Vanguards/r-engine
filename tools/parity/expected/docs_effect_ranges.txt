@@ -1,0 +1,15 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Fire
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Smoke
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Sparkles
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Explosion
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ParticleEmitter
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+Fire.Size below true, inside true, above true
+Fire.TimeScale below true, inside true, above true
+Smoke.Opacity below true, inside true, above true
+Smoke.RiseVelocity below true, inside true, above true
+Smoke.Size below true, inside true, above true
+Smoke.TimeScale below true, inside true, above true
+Sparkles.TimeScale below true, inside true, above true
+Explosion.TimeScale below true, inside true, above true
+ParticleEmitter.TimeScale below true, inside true, above true

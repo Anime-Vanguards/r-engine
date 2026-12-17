@@ -2,8 +2,9 @@
 -- FaceInstance cannot be created, Decal is one and Texture a Decal; Face takes each NormalId; a Decal's
 -- EmissiveStrength defaults to 1, EmissiveTint to white, its normal, roughness, metalness and emissive maps to an empty
 -- content and ResampleMode to Default (inherited by Texture); the other documented properties read back as set
--- members: Decal.EmissiveStrength, Decal.EmissiveTint, Decal.EmissiveMaskContent, Decal.NormalMapContent
--- members: Decal.RoughnessMapContent, Decal.MetalnessMapContent, Decal.ResampleMode
+-- (the maps' Content written: docs_decal_conflict.luau)
+-- members: Decal.EmissiveStrength, Decal.EmissiveTint
+-- members: Decal.ResampleMode
 -- not counted (only type, existence, no-error or a read-back): FaceInstance.Face, Decal.Color3, Decal.Transparency, Decal.Rotation, Decal.UVOffset, Decal.UVScale, Decal.ZIndex, Decal.AutoLocalize, Decal.ColorMap, Decal.ColorMapContent, Texture.OffsetStudsU, Texture.OffsetStudsV, Texture.StudsPerTileU, Texture.StudsPerTileV
 local function Describe(Value)
 	return Value.SourceType.Name .. " " .. tostring(Value.Uri)
@@ -45,8 +46,6 @@ print("emissive-tint-set " .. Rgb(Decal.EmissiveTint))
 -- the emissive mask, normal, roughness and metalness maps each default "to an empty content"
 for _, Name in { "EmissiveMaskContent", "NormalMapContent", "RoughnessMapContent", "MetalnessMapContent" } do
 	print("map-default " .. Name .. " " .. (Decal :: any)[Name].SourceType.Name)
-	Set(Decal, Name, Content.fromUri("rbxassetid://55"))
-	print("map-set " .. Name .. " " .. Describe((Decal :: any)[Name]))
 end
 -- "The default Enum.ResamplerMode.Default uses bilinear filtering"; "also inherited by Texture"
 print("resample-default " .. Decal.ResampleMode.Name .. " " .. Texture.ResampleMode.Name)

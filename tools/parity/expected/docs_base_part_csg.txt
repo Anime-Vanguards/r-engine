@@ -25,3 +25,6 @@ subtract-look 0.25 0.5 Mossy
 subtract-flags true false
 subtract-originals true true
 subtract-empty-fails true
+subtract-hole false true true
+union-corner true true false
+intersect-turned true true false

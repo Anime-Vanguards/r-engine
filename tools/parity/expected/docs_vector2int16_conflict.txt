@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/Vector2int16
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+new-round-down-negative -3 -1
+div-round-down 3 -4
+div-round-down-2 -3 -3

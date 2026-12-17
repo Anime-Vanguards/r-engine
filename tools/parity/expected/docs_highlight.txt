@@ -1,7 +1,6 @@
 # source: docs https://create.roblox.com/docs/reference/engine/classes/Highlight
 # source: docs https://create.roblox.com/docs/reference/engine/enums/HighlightDepthMode
-# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (FillTransparency's stated default, each property's documented type, the values the page shows read back)
-default-FillTransparency 0.00000
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each property's documented type, the values the page shows read back)
 type-DepthMode EnumItem
 type-Enabled boolean
 type-FillColor Color3

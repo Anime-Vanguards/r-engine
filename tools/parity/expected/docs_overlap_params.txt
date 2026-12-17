@@ -8,8 +8,6 @@ brute-force-set true
 collision-group-set Default
 filter-type-set Include
 tolerance-set 0.03125
-tolerance-clamp-high 0.05000
-tolerance-clamp-low 0.00000
 filter-set 1 true
 add-to-filter-instance 2
 add-to-filter-array 3

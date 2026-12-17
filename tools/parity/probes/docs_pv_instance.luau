@@ -3,7 +3,8 @@
 -- Model with a PrimaryPart that part's pivot; PivotTo puts the pivot at the target, moving a part's CFrame, a model's
 -- WorldPivot and every descendant part by the same offset, and fires Changed for CFrame but not for Position or
 -- Orientation
--- members: PVInstance:GetPivot, PVInstance:PivotTo
+-- (the Changed events PivotTo fires for Position and Orientation: docs_pv_instance_conflict.luau)
+-- members: PVInstance:GetPivot
 -- rounded to 5 places, a rounded -0 printed as 0 (the docs decide no sign of zero)
 local function F(Value)
 	local Text = string.format("%.5f", Value)
@@ -92,5 +93,3 @@ end)
 Watched:PivotTo(CFrame.new(7, 8, 9) * CFrame.Angles(0, math.pi / 2, 0))
 P.sync()
 print("changed-cframe " .. tostring(Fired.CFrame > 0))
-print("changed-position " .. Fired.Position)
-print("changed-orientation " .. Fired.Orientation)

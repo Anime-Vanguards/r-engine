@@ -9,8 +9,6 @@ add-parent true true
 subposes-two 2
 remove-parent nil 1
 add-other ok true
-subposes-with-other 2
-subposes-children true
 remove-other ok nil
 easing Cubic InOut
 easing-2 Constant Out

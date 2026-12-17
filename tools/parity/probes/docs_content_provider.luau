@@ -3,9 +3,9 @@
 -- tried to load (None), GetAssetFetchStatusChangedSignal and AssetFetchFailed as signals, the encryption-key registry
 -- (ListEncryptedAssets gaining a registered asset, not the default key, and losing it when unregistered; unregistering an
 -- unknown asset having no effect; an invalid asset ID throwing), and PreloadAsync with nothing to load
+-- (ListEncryptedAssets after a key is registered: docs_content_provider_conflict.luau)
 -- members: ContentProvider.BaseUrl, ContentProvider.RequestQueueSize, ContentProvider:GetAssetFetchStatus
--- members: ContentProvider:ListEncryptedAssets, ContentProvider:RegisterEncryptedAsset, ContentProvider:UnregisterEncryptedAsset
--- members: ContentProvider:RegisterDefaultEncryptionKey, ContentProvider:PreloadAsync
+-- members: ContentProvider:PreloadAsync
 -- not counted (only type, existence, no-error or a read-back): ContentProvider:GetAssetFetchStatusChangedSignal, ContentProvider.AssetFetchFailed, ContentProvider:UnregisterDefaultEncryptionKey
 local ContentProvider = game:GetService("ContentProvider")
 
@@ -57,18 +57,6 @@ check("list-encrypted-type", function()
 	local List = ContentProvider:ListEncryptedAssets()
 	Before = #List
 	return typeof(List)
-end)
-check("register-encrypted-asset", function()
-	ContentProvider:RegisterEncryptedAsset("rbxassetid://987654321012346", "probe-key")
-	return #ContentProvider:ListEncryptedAssets() - Before
-end)
-check("register-default-key", function()
-	ContentProvider:RegisterDefaultEncryptionKey("probe-default-key")
-	return #ContentProvider:ListEncryptedAssets() - Before
-end)
-check("unregister-default-key", function()
-	ContentProvider:UnregisterDefaultEncryptionKey()
-	return #ContentProvider:ListEncryptedAssets() - Before
 end)
 check("unregister-encrypted-asset", function()
 	ContentProvider:UnregisterEncryptedAsset("rbxassetid://987654321012346")

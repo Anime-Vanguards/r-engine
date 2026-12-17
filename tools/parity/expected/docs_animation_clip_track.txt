@@ -1,0 +1,14 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AnimationClip
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AnimationTrack
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Keyframe
+# source: docs https://create.roblox.com/docs/reference/engine/classes/KeyframeMarker
+# source: docs https://create.roblox.com/docs/reference/engine/classes/KeyframeSequenceProvider
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AnimationClipProvider
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+loop true false
+priority Movement Action2
+length 0.500 0.250
+time-of-keyframe 0.000 0.250 0.500
+marker-value spark
+get-keyframe-sequence KeyframeSequence 3 keyframes loop true Idle
+get-animation-clip KeyframeSequence 3 keyframes loop false Core

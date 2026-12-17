@@ -11,4 +11,3 @@ not-a-service-folder ok nil
 find-created true
 find-workspace true
 find-invalid-ok false
-find-not-a-service-ok false

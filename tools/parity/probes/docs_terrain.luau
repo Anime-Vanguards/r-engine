@@ -5,6 +5,7 @@
 -- CopyRegion and PasteRegion, FillCylinder and FillWedge filling a cell well inside them, the region size limit, material
 -- colours (Air and Water refused), material slots (their ranges, reserved slots and refused materials) and
 -- WriteVoxelChannels with slot indices, and Clear leaving no material anywhere
+-- (GrassLength written: docs_terrain_conflict.luau)
 -- members: Terrain.MaxExtents, Terrain.WaterColor, Terrain.WaterReflectance, Terrain.WaterTransparency
 -- members: Terrain:CellCornerToWorld, Terrain:CellCenterToWorld, Terrain:WorldToCell
 -- members: Terrain:WorldToCellPreferEmpty, Terrain:WorldToCellPreferSolid, Terrain:FillRegion, Terrain:ReadVoxels
@@ -12,7 +13,7 @@
 -- members: Terrain:FillCylinder, Terrain:FillWedge, Terrain:GetMaterialColor, Terrain:SetMaterialColor
 -- members: Terrain:GetMaterialSlot, Terrain:SetMaterialSlot, Terrain:ResetMaterialSlot, Terrain:WriteVoxelChannels
 -- members: Terrain:Clear
--- not counted (only type, existence, no-error or a read-back): Terrain.Decoration, Terrain.GrassLength, Terrain:CountCells
+-- not counted (only type, existence, no-error or a read-back): Terrain.Decoration, Terrain:CountCells
 local Terrain = workspace.Terrain
 local function V(Vector)
 	if typeof(Vector) ~= "Vector3" and typeof(Vector) ~= "Vector3int16" then
@@ -48,15 +49,6 @@ print("water-color " .. string.format("%.2f %.2f %.2f", Water.R, Water.G, Water.
 print("water-reflectance " .. P.num(Terrain.WaterReflectance))
 print("water-transparency " .. string.format("%.5f", Terrain.WaterTransparency))
 print("decoration " .. typeof(Terrain.Decoration))
--- GrassLength: "Valid values are between 0.1 and 1"; its write security is None (its capability is Environment)
-local GrassLength = Terrain.GrassLength
-print("grass-length-write-ok " .. tostring((pcall(function()
-	Terrain.GrassLength = 0.5
-end))))
-print("grass-length " .. P.num(Terrain.GrassLength))
-pcall(function()
-	Terrain.GrassLength = GrassLength
-end)
 
 -- "the corner position is (x * 4, y * 4, z * 4)"; the center is the corner plus (2, 2, 2)
 print("corner " .. V(Terrain:CellCornerToWorld(1, 2, 3)))
@@ -178,9 +170,10 @@ Terrain:WriteVoxelChannels(SlotCell, 4, { SolidMaterialIndex = { { { 5 } } }, So
 local SlotRead = Terrain:ReadVoxelChannels(SlotCell, 4, { "SolidMaterialIndex", "SolidOccupancy" })
 print("slot-index-written " .. P.nums(SlotRead.SolidMaterialIndex[1][1][1], SlotRead.SolidOccupancy[1][1][1]))
 -- "Writing an out-of-range or unset slot index throws an error"; "Specifying both SolidMaterial and SolidMaterialIndex in
--- the same call throws an error"
+-- the same call throws an error" (40: "Slots 23 to 63 are free", 2 to 22 hold the default materials, the custom terrain
+-- materials guide)
 print("slot-index-unset-fails " .. Fails(function()
-	Terrain:WriteVoxelChannels(SlotCell, 4, { SolidMaterialIndex = { { { 7 } } }, SolidOccupancy = { { { 1 } } } })
+	Terrain:WriteVoxelChannels(SlotCell, 4, { SolidMaterialIndex = { { { 40 } } }, SolidOccupancy = { { { 1 } } } })
 end))
 print("slot-index-64-fails " .. Fails(function()
 	Terrain:WriteVoxelChannels(SlotCell, 4, { SolidMaterialIndex = { { { 64 } } }, SolidOccupancy = { { { 1 } } } })

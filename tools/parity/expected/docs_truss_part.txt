@@ -9,5 +9,4 @@ style NoSupports NoSupports 2
 size-valid 2 2 10
 size-max 2 2 512
 size-wide x-y 2 2 even-n true within-max true
-size-odd x-y 2 2 even-n true within-max true
 size-long x-y 2 2 even-n true within-max true

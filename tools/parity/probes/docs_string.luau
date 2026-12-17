@@ -4,8 +4,9 @@
 -- lower and upper on ASCII letters only, match's captures and init, pack and unpack round trips and the index unpack
 -- returns, packsize's refusal of variable lengths, rep, reverse by bytes, split's documented examples and default
 -- separator, and sub's index rules
+-- (sub with no start: docs_string_conflict.luau)
 -- members: string.byte, string.char, string.find, string.gmatch, string.gsub, string.len, string.lower, string.match
--- members: string.pack, string.packsize, string.rep, string.reverse, string.split, string.sub, string.unpack, string.upper
+-- members: string.pack, string.packsize, string.rep, string.reverse, string.split, string.unpack, string.upper
 local function Values(...)
 	local Count = select("#", ...)
 	local Parts = { tostring(Count) }
@@ -64,7 +65,7 @@ print("gsub-function " .. Values(string.gsub("abcb", "b", function(Match)
 	return string.upper(Match)
 end)))
 print("gsub-none " .. Values(string.gsub("abc", "x", "y")))
--- len: bytes, "An empty string returns 0. Embedded null bytes are included in the count"
+-- len: bytes, "An empty string returns 0. Embedded null bytes (\0) are included in the count"
 print("len " .. P.nums(string.len(""), string.len("abc"), string.len("a\0b"), string.len("\0\0\0\0")))
 print("len-bytes " .. P.nums(string.len("\xC3\xA9"), string.len("\xE2\x82\xAC")))
 -- lower and upper: A-Z and a-z only, other characters unchanged
@@ -110,8 +111,6 @@ print("split-none " .. Parts(string.split("abc", "|")))
 -- sub: i defaults to 1 and j to -1; negative positions count from the end; i below 1 becomes 1, j past the end becomes
 -- the length, and an i greater than j gives an empty string
 print("sub [" .. string.sub("hello", 2, 4) .. "] [" .. string.sub("hello", 2) .. "]")
--- "The default for i is 1 (the beginning)"
-print("sub-default-i " .. P.try(string.sub, "hello"))
 print("sub-negative [" .. string.sub("hello", -3) .. "] [" .. string.sub("hello", -3, -2) .. "] [" .. string.sub("hello", 1, -2) .. "]")
 print("sub-corrected [" .. string.sub("hello", 0) .. "] [" .. string.sub("hello", -100, 2) .. "] [" .. string.sub("hello", 2, 100) .. "]")
 print("sub-empty [" .. string.sub("hello", 4, 2) .. "] [" .. string.sub("hello", 6) .. "] [" .. string.sub("", 1, 1) .. "]")

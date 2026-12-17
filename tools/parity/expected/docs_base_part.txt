@@ -55,6 +55,5 @@ resizeincrement-write error
 resizeincrement-after 1
 resizeablefaces-part Faces Top=true Bottom=true Left=true Right=true Back=true Front=true
 resizeablefaces-wedge Top=true Bottom=true Left=true Right=true Back=true Front=true
-resizeablefaces-truss-count 2
 resizeablefaces-write error
 resizeablefaces-after 6

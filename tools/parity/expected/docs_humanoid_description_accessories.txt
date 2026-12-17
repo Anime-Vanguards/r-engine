@@ -1,0 +1,18 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/HumanoidDescription
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+HatAccessory-get 10 11 without rigid 0
+HatAccessory-set 100
+HairAccessory-get 20 21 without rigid 0
+HairAccessory-set 200
+FaceAccessory-get 30 31 without rigid 0
+FaceAccessory-set 300
+NeckAccessory-get 40 41 without rigid 0
+NeckAccessory-set 400
+ShouldersAccessory-get 50 51 without rigid 0
+ShouldersAccessory-set 500
+FrontAccessory-get 60 61 without rigid 0
+FrontAccessory-set 600
+BackAccessory-get 70 71 without rigid 0
+BackAccessory-set 700
+WaistAccessory-get 80 81 without rigid 0
+WaistAccessory-set 800

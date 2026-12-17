@@ -2,13 +2,15 @@
 -- state, the type each property holds, values written and read back (inside the ranges stated), TimeOfDay, ClockTime and
 -- SetMinutesAfterMidnight setting each other, GetMinutesAfterMidnight's day wrap, the sun and moon directions'
 -- type and their dependence on time and latitude, and which changes fire LightingChanged with which skyChanged flag
--- members: Lighting.Ambient, Lighting.AmbientOcclusionIntensity, Lighting.Brightness, Lighting.ClockTime
+-- (the defaults of Ambient, OutdoorAmbient, ShadowSoftness and GlobalShadows, and LightingStyle and
+-- PrioritizeLightingQuality written: docs_lighting_conflict.luau)
+-- members: Lighting.AmbientOcclusionIntensity, Lighting.Brightness, Lighting.ClockTime
 -- members: Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale, Lighting.ExposureCompensation
--- members: Lighting.FogColor, Lighting.FogEnd, Lighting.FogStart, Lighting.GeographicLatitude, Lighting.GlobalShadows
--- members: Lighting.OutdoorAmbient, Lighting.ShadowSoftness, Lighting.TimeOfDay
+-- members: Lighting.FogColor, Lighting.FogEnd, Lighting.FogStart, Lighting.GeographicLatitude
+-- members: Lighting.TimeOfDay
 -- members: Lighting:GetMinutesAfterMidnight, Lighting:GetSunDirection, Lighting:SetMinutesAfterMidnight
 -- members: Lighting.LightingChanged
--- not counted (only type, existence, no-error or a read-back): Lighting.ColorShift_Bottom, Lighting.ColorShift_Top, Lighting.LightingStyle, Lighting.PrioritizeLightingQuality, Lighting:GetMoonDirection
+-- not counted (only type, existence, no-error or a read-back): Lighting.ColorShift_Bottom, Lighting.ColorShift_Top, Lighting:GetMoonDirection
 local L = game:GetService("Lighting") :: any
 local function F(X)
 	return string.format("%.5f", X)
@@ -35,26 +37,13 @@ local function N(X)
 end
 
 -- defaults the page states, read before anything is written
--- "Ambient defaults to [0, 0, 0] (black)"
-Line("default-Ambient", function()
-	return C(L.Ambient)
-end)
--- "OutdoorAmbient defaults to [127, 127, 127]"
-Line("default-OutdoorAmbient", function()
-	return C(L.OutdoorAmbient)
-end)
 -- "The range is 0 to 1 with a default of 1"; "with a default of 0" (both environment scales); "Defaults to 0 (no
--- exposure compensation)"; "with a default of 0.2"
-for _, Name in { "AmbientOcclusionIntensity", "EnvironmentDiffuseScale", "EnvironmentSpecularScale", "ExposureCompensation", "ShadowSoftness" } do
+-- exposure compensation)"
+for _, Name in { "AmbientOcclusionIntensity", "EnvironmentDiffuseScale", "EnvironmentSpecularScale", "ExposureCompensation" } do
 	Line("default-" .. Name, function()
 		return F(L[Name])
 	end)
 end
--- ColorShift_Bottom: "when GlobalShadows is enabled (default)"
-Line("default-GlobalShadows", function()
-	return tostring(L.GlobalShadows)
-end)
-
 -- the type of each property
 for _, Name in
 	{
@@ -110,10 +99,6 @@ Set("FogEnd", nil, 500, F)
 Set("GeographicLatitude", nil, 45, F)
 Set("GlobalShadows", "false", false, B)
 Set("GlobalShadows", "true", true, B)
-Set("LightingStyle", "Soft", Enum.LightingStyle.Soft, N)
-Set("LightingStyle", "Realistic", Enum.LightingStyle.Realistic, N)
-Set("PrioritizeLightingQuality", "true", true, B)
-Set("PrioritizeLightingQuality", "false", false, B)
 Set("ShadowSoftness", nil, 0.5, F)
 
 -- time of day: 'Lighting.TimeOfDay = "11:00" -- Set time of day to 11:00 AM', '"21:30" -- ... 9:30 PM'; ClockTime is

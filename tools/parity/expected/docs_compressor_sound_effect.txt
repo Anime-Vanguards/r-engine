@@ -4,7 +4,6 @@ isa-soundeffect true
 Attack-default 0.10000
 GainMakeup-default 0.00000
 Release-default 0.10000
-Threshold-default 0.00000
 Attack 0.5 0.50000
 GainMakeup 12 12.00000
 Release 2.5 2.50000

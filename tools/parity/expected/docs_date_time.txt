@@ -36,7 +36,6 @@ from-local-format-local-lts 8:30:25 PM
 from-iso 1577961045 1577961045000 2020 1 2 10 30 45 0
 from-iso-fails nil
 to-iso 2020-01-02T10:30:45Z
-iso-round-trip true
 equal-seconds-millis true
 equal-off-by-one-ms false
 en-us-LT 8:30 PM

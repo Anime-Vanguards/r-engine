@@ -2,28 +2,17 @@
 # source: docs https://create.roblox.com/docs/reference/engine/enums/KeyInterpolationMode
 # written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
 length-new 0
-value-empty true
-value-empty-later true
 indices-empty 0 0
-insert-first true 1
-insert-before true 1
-insert-between true 2
-insert-replace false 2
 length-three 3
 keys-times 0 1 2
 key-at-1 0 true
 key-replaced true
 key-copy 0
 indices-between 1 2
-indices-on-key 3 3
-indices-before 1 1
-indices-after 3 3
 value-on-key true
 value-constant true
 value-constant-2 true
 value-type CFrame
 length-write error 3
-setkeys-count 2
-setkeys-times 1 4
-remove-default 1 4
-remove-past-end 1 0
+remove-first 1 1 2
+remove-more-than-left 2 0

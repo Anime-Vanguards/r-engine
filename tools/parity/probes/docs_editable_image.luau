@@ -4,9 +4,9 @@
 -- the alpha-lock modes), DrawImage's AlphaBlend and Overwrite and its partly-outside positions, DrawImageTransformed's
 -- pivot, scale and 180-degree turn (nearest-neighbour sampling), DrawLine's one-pixel thickness and DrawCircle's coverage
 -- with an off-canvas centre allowed, the draw methods' stated default arguments, and Destroy returning nothing
+-- (the draw calls' defaults and the canvas locks: docs_editable_image_conflict.luau)
 -- members: AssetService:CreateEditableImage, EditableImage.Size, EditableImage:ReadPixelsBuffer, EditableImage:WritePixelsBuffer
--- members: EditableImage:DrawRectangle, EditableImage:DrawImage, EditableImage:DrawImageTransformed, EditableImage:DrawLine
--- members: EditableImage:DrawCircle
+-- members: EditableImage:DrawImageTransformed, EditableImage:DrawLine
 -- not counted (only type, existence, no-error or a read-back): EditableImage:Destroy
 local AssetService = game:GetService("AssetService")
 
@@ -59,14 +59,14 @@ local function try(Call)
 	end
 end
 
--- "By default, the resolution is set at 512x512, but you can specify a different size using the method's option table"
+-- "By default, the resolution is set at 512×512, but you can specify a different size using the method's option table"
 local Default = AssetService:CreateEditableImage()
 print("create-default-size " .. P.nums(Default.Size.X, Default.Size.Y))
 Default:Destroy()
 local Small = make(4, 3)
 print("create-size " .. P.nums(Small.Size.X, Small.Size.Y))
 print("size-type " .. typeof(Small.Size))
--- "The maximum size is 1024x1024"
+-- "The maximum size is 1024×1024"
 local Largest = make(1024, 1024)
 print("create-max-size " .. P.nums(Largest.Size.X, Largest.Size.Y))
 Largest:Destroy()
@@ -131,15 +131,9 @@ try(function() Canvas:DrawRectangle(Vector2.new(0, 3), Vector2.new(1, 1), Red, 1
 print("rect-transparent-alpha " .. string.sub(px(Canvas, 0, 3), 7, 8))
 -- LockCanvasAlpha: "The alpha values of the image will not be modified"; LockCanvasColor: "The color values of the image will not be modified"
 fill(Canvas, 0, 0, 0, 128)
-print("rect-lock-alpha-call " .. tostring((pcall(function() Canvas:DrawRectangle(Vector2.new(0, 0), Vector2.new(1, 1), Red, 0, OW, Enum.ImageAlphaType.LockCanvasAlpha) end))))
 print("rect-lock-alpha-alpha " .. string.sub(px(Canvas, 0, 0), 7, 8))
-print("rect-lock-color-call " .. tostring((pcall(function() Canvas:DrawRectangle(Vector2.new(1, 0), Vector2.new(1, 1), Red, 0, OW, Enum.ImageAlphaType.LockCanvasColor) end))))
 print("rect-lock-color-color " .. string.sub(px(Canvas, 1, 0), 1, 6))
 Canvas:Destroy()
--- transparency "Default is 0", combineType Overwrite, alphaBlendType Default: an opaque red pixel
-defaults("rect-defaults", function(Image)
-	Image:DrawRectangle(Vector2.zero, Vector2.one, Red)
-end)
 
 -- DrawImage: AlphaBlend with an opaque source covers the destination
 local Source = source()
@@ -168,11 +162,6 @@ local Clear = fill(make(1, 1), 255, 0, 0, 0)
 try(function() Target:DrawImage(Vector2.new(0, 0), Clear, AB, AT) end)
 print("draw-image-clear-source " .. px(Target, 0, 0))
 Target:Destroy()
--- combineType "Default is Enum.ImageCombineType.AlphaBlend": the fully transparent source leaves the black pixel (Overwrite
--- would leave ff000000)
-defaults("draw-image-defaults", function(Image)
-	Image:DrawImage(Vector2.zero, Clear)
-end)
 
 -- DrawImageTransformed: "position ... where the pivot point of the source image will be placed", PivotPoint defaulting to
 -- "the center of the source image (i.e. Image.Size / 2)"; Pixelated is nearest-neighbour sampling
@@ -233,10 +222,6 @@ print("circle-offcanvas-ok " .. tostring(pcall(function()
 	Circles:DrawCircle(Vector2.new(-10, -10), 2, Red, 0, OW, AAOff, AT)
 end)))
 print("circle-offcanvas-0-0 " .. px(Circles, 0, 0))
--- transparency 0 and Overwrite by default (anti-aliasing softens only the edges): the pixel at a radius-3 circle's centre
-defaults("circle-defaults", function(Image)
-	Image:DrawCircle(Vector2.zero, 3, Color3.new(0, 0, 1))
-end)
 
 -- Destroy returns nothing
 print("destroy-results " .. select("#", Circles:Destroy()))

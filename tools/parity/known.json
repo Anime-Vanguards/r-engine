@@ -1933,400 +1933,10 @@
 			"why": "expected file is Studio 0.747; awaiting 0.751 recording (parked: needs a view)"
 		}
 	],
-	"docs_base_script": [
-		{
-			"line": "enabled-false false disabled true",
-			"why": "the docs state this value (expected file names the page); BaseScript.Enabled is documented as the opposite of Disabled and RunContext as writable at security None with no capability; r-engine's Disabled does not follow Enabled and its RunContext write asks for PluginOrOpenCloud"
-		},
-		{
-			"line": "disabled-false false enabled true",
-			"why": "the docs state this value (expected file names the page); BaseScript.Enabled is documented as the opposite of Disabled and RunContext as writable at security None with no capability; r-engine's Disabled does not follow Enabled and its RunContext write asks for PluginOrOpenCloud"
-		},
-		{
-			"line": "enabled-true true disabled false",
-			"why": "the docs state this value (expected file names the page); BaseScript.Enabled is documented as the opposite of Disabled and RunContext as writable at security None with no capability; r-engine's Disabled does not follow Enabled and its RunContext write asks for PluginOrOpenCloud"
-		},
-		{
-			"line": "run-context ok Client",
-			"why": "the docs state this value (expected file names the page); BaseScript.Enabled is documented as the opposite of Disabled and RunContext as writable at security None with no capability; r-engine's Disabled does not follow Enabled and its RunContext write asks for PluginOrOpenCloud"
-		},
-		{
-			"line": "run-context-server ok Server",
-			"why": "the docs state this value (expected file names the page); BaseScript.Enabled is documented as the opposite of Disabled and RunContext as writable at security None with no capability; r-engine's Disabled does not follow Enabled and its RunContext write asks for PluginOrOpenCloud"
-		}
-	],
-	"docs_bindable_function": [
-		{
-			"line": "invoke-after-set dead 10",
-			"why": "the docs state this value (expected file names the page); an Invoke made before OnInvoke is set yields until the callback is found; r-engine never resumes it"
-		}
-	],
-	"docs_brick_color": [
-		{
-			"line": "number-361 361 Medium brown | 86 66 54",
-			"why": "the docs state this value (expected file names the page); the page's color table names number 361 \"Medium brown\"; r-engine calls it \"Dirt brown\" (studio_cframe_color_edges records the name)"
-		},
-		{
-			"line": "name-Medium brown 361",
-			"why": "the docs state this value (expected file names the page); the page's color table names number 361 \"Medium brown\"; r-engine calls it \"Dirt brown\" (studio_cframe_color_edges records the name)"
-		},
-		{
-			"line": "palette-120 361 Medium brown | 86 66 54",
-			"why": "the docs state this value (expected file names the page); the page's color table names number 361 \"Medium brown\"; r-engine calls it \"Dirt brown\" (studio_cframe_color_edges records the name)"
-		}
-	],
-	"docs_catalog_search_params": [
-		{
-			"line": "bundle-types-read-only true 2",
-			"why": "the docs state this value (expected file names the page); BundleTypes and AssetTypes return read-only tables; r-engine's tables can be written"
-		},
-		{
-			"line": "asset-types-read-only true 1",
-			"why": "the docs state this value (expected file names the page); BundleTypes and AssetTypes return read-only tables; r-engine's tables can be written"
-		}
-	],
-	"docs_collection": [
-		{
-			"line": "type Collection",
-			"why": "the docs state this value (expected file names the page); the Collection datatype (typeof Collection, Enabled, ForEach, OnRemoved/OnAdded when Enabled changes); r-engine returns a CollectionHandle without Enabled or ForEach"
-		},
-		{
-			"line": "enabled-default true",
-			"why": "the docs state this value (expected file names the page); the Collection datatype (typeof Collection, Enabled, ForEach, OnRemoved/OnAdded when Enabled changes); r-engine returns a CollectionHandle without Enabled or ForEach"
-		},
-		{
-			"line": "for-each 3 P1,P2,P3",
-			"why": "the docs state this value (expected file names the page); the Collection datatype (typeof Collection, Enabled, ForEach, OnRemoved/OnAdded when Enabled changes); r-engine returns a CollectionHandle without Enabled or ForEach"
-		},
-		{
-			"line": "enabled-non-boolean-errors true true",
-			"why": "the docs state this value (expected file names the page); the Collection datatype (typeof Collection, Enabled, ForEach, OnRemoved/OnAdded when Enabled changes); r-engine returns a CollectionHandle without Enabled or ForEach"
-		},
-		{
-			"line": "disabled true removed 3 P2,P3,Untagged",
-			"why": "the docs state this value (expected file names the page); the Collection datatype (typeof Collection, Enabled, ForEach, OnRemoved/OnAdded when Enabled changes); r-engine returns a CollectionHandle without Enabled or ForEach"
-		},
-		{
-			"line": "enabled-again added 3 P2,P3,Untagged count 3",
-			"why": "the docs state this value (expected file names the page); the Collection datatype (typeof Collection, Enabled, ForEach, OnRemoved/OnAdded when Enabled changes); r-engine returns a CollectionHandle without Enabled or ForEach"
-		}
-	],
-	"docs_color3": [
-		{
-			"line": "luminance-black 0.00000",
-			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
-		},
-		{
-			"line": "luminance-white 1.00000",
-			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
-		},
-		{
-			"line": "luminance-clamped-high true",
-			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
-		},
-		{
-			"line": "luminance-clamped-low true",
-			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
-		},
-		{
-			"line": "luminance-clamped-red true",
-			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
-		},
-		{
-			"line": "contrast-black-white 21.00000",
-			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
-		},
-		{
-			"line": "contrast-white-black 21.00000",
-			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
-		},
-		{
-			"line": "contrast-same 1.00000",
-			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
-		},
-		{
-			"line": "contrast-symmetric true",
-			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
-		},
-		{
-			"line": "contrasting-white 0.00000 0.00000 0.00000",
-			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
-		},
-		{
-			"line": "contrasting-black 1.00000 1.00000 1.00000",
-			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
-		},
-		{
-			"line": "contrasting-picks-darkest 0.00000 0.00000 0.00000",
-			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
-		},
-		{
-			"line": "contrasting-tie 2.00000 0.00000 0.00000",
-			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
-		},
-		{
-			"line": "contrasting-tie-swapped 1.00000 0.00000 0.00000",
-			"why": "the docs state this value (expected file names the page); Color3:GetLuminance, GetContrastRatio and GetContrastingColor; r-engine has none of them"
-		}
-	],
-	"docs_content": [
-		{
-			"line": "from-uri-empty None nil nil",
-			"why": "the docs state this value (expected file names the page); Content.fromUri(\"\") and fromAssetId(0) are Content.none, and fromObject takes any Object; r-engine gives a Uri content and refuses an Instance"
-		},
-		{
-			"line": "from-asset-id-zero None nil nil",
-			"why": "the docs state this value (expected file names the page); Content.fromUri(\"\") and fromAssetId(0) are Content.none, and fromObject takes any Object; r-engine gives a Uri content and refuses an Instance"
-		},
-		{
-			"line": "from-object Object nil object",
-			"why": "the docs state this value (expected file names the page); Content.fromUri(\"\") and fromAssetId(0) are Content.none, and fromObject takes any Object; r-engine gives a Uri content and refuses an Instance"
-		},
-		{
-			"line": "from-object-same true",
-			"why": "the docs state this value (expected file names the page); Content.fromUri(\"\") and fromAssetId(0) are Content.none, and fromObject takes any Object; r-engine gives a Uri content and refuses an Instance"
-		}
-	],
-	"docs_date_time": [
-		{
-			"line": "from-local-to-local 1986 9 4 20 30 25 123",
-			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
-		},
-		{
-			"line": "from-local-format-local Thursday, September 4, 1986 8:30 PM",
-			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
-		},
-		{
-			"line": "from-local-format-local-lts 8:30:25 PM",
-			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
-		},
-		{
-			"line": "iso-round-trip true",
-			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
-		},
-		{
-			"line": "zh-cn-LT 20:30",
-			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
-		},
-		{
-			"line": "zh-cn-LTS 20:30:25",
-			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
-		},
-		{
-			"line": "zh-cn-L 1986/09/04",
-			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
-		},
-		{
-			"line": "zh-cn-l 1986/9/4",
-			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
-		},
-		{
-			"line": "zh-cn-LL 1986年9月4日",
-			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
-		},
-		{
-			"line": "zh-cn-ll 1986年9月4日",
-			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
-		},
-		{
-			"line": "zh-cn-LLL 1986年9月4日晚上8点30分",
-			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
-		},
-		{
-			"line": "zh-cn-lll 1986年9月4日 20:30",
-			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
-		},
-		{
-			"line": "zh-cn-LLLL 1986年9月4日星期四晚上8点30分",
-			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
-		},
-		{
-			"line": "zh-cn-llll 1986年9月4日星期四 20:30",
-			"why": "the docs state this value (expected file names the page); the zh-cn formats the page lists (r-engine prints en-us), ToIsoDate's round trip through fromIsoDate (r-engine drops milliseconds), and a local time read back as local time (on a machine whose zone had daylight saving in 1986 r-engine's FormatLocalTime/ToLocalTime are an hour off from fromLocalTime)"
-		}
-	],
-	"docs_debris": [
-		{
-			"line": "over-limit true true true",
-			"why": "the docs state this value (expected file names the page); past 1000 items the oldest is destroyed at once; r-engine keeps it until its time"
-		}
-	],
-	"docs_debug": [
-		{
-			"line": "dumpcodesize-raises true",
-			"why": "the docs state this value (expected file names the page); debug.dumpcodesize raises outside Studio's command bar; r-engine does not raise"
-		}
-	],
-	"docs_instance_from_existing": [
-		{
-			"line": "not-archivable-returned true true",
-			"why": "the docs state this value (expected file names the page); Instance.fromExisting returns a new object even when the original has Archivable false; r-engine returns nil"
-		},
-		{
-			"line": "not-archivable-class IntValue",
-			"why": "the docs state this value (expected file names the page); Instance.fromExisting returns a new object even when the original has Archivable false; r-engine returns nil"
-		},
-		{
-			"line": "not-archivable-name Orig",
-			"why": "the docs state this value (expected file names the page); Instance.fromExisting returns a new object even when the original has Archivable false; r-engine returns nil"
-		},
-		{
-			"line": "not-archivable-value 7",
-			"why": "the docs state this value (expected file names the page); Instance.fromExisting returns a new object even when the original has Archivable false; r-engine returns nil"
-		},
-		{
-			"line": "not-archivable-children 0 1",
-			"why": "the docs state this value (expected file names the page); Instance.fromExisting returns a new object even when the original has Archivable false; r-engine returns nil"
-		}
-	],
-	"docs_instance_handle": [
-		{
-			"line": "wait-available TargetPart",
-			"why": "the docs state this value (expected file names the page); InstanceHandle:Wait; r-engine has no Wait"
-		},
-		{
-			"line": "wait-empty nil",
-			"why": "the docs state this value (expected file names the page); InstanceHandle:Wait; r-engine has no Wait"
-		},
-		{
-			"line": "wait-no-timeout-available TargetPart",
-			"why": "the docs state this value (expected file names the page); InstanceHandle:Wait; r-engine has no Wait"
-		},
-		{
-			"line": "attribute-wait Target is TargetPart",
-			"why": "the docs state this value (expected file names the page); InstanceHandle:Wait; r-engine has no Wait"
-		}
-	],
 	"docs_log_service": [
 		{
 			"line": "warn-global \"DocsPlainWarning\" MessageWarning context-nil true",
 			"why": "the docs state this value (expected file names the page); warn's MessageOut context is nil, GetLogHistory entries carry their context, ClearOutput clears the history, the history keeps at most 512 entries, GetLogger refuses control characters; r-engine differs on each"
-		},
-		{
-			"line": "history-context Workspace.DocsLogFolder <function>",
-			"why": "the docs state this value (expected file names the page); warn's MessageOut context is nil, GetLogHistory entries carry their context, ClearOutput clears the history, the history keeps at most 512 entries, GetLogger refuses control characters; r-engine differs on each"
-		},
-		{
-			"line": "history-keys Alice 1 2 3 nil",
-			"why": "the docs state this value (expected file names the page); warn's MessageOut context is nil, GetLogHistory entries carry their context, ClearOutput clears the history, the history keeps at most 512 entries, GetLogger refuses control characters; r-engine differs on each"
-		},
-		{
-			"line": "cleared false false",
-			"why": "the docs state this value (expected file names the page); warn's MessageOut context is nil, GetLogHistory entries carry their context, ClearOutput clears the history, the history keeps at most 512 entries, GetLogger refuses control characters; r-engine differs on each"
-		},
-		{
-			"line": "history-cap 512",
-			"why": "the docs state this value (expected file names the page); warn's MessageOut context is nil, GetLogHistory entries carry their context, ClearOutput clears the history, the history keeps at most 512 entries, GetLogger refuses control characters; r-engine differs on each"
-		},
-		{
-			"line": "logger-control-ok false",
-			"why": "the docs state this value (expected file names the page); warn's MessageOut context is nil, GetLogHistory entries carry their context, ClearOutput clears the history, the history keeps at most 512 entries, GetLogger refuses control characters; r-engine differs on each"
-		}
-	],
-	"docs_lua_globals": [
-		{
-			"line": "pairs-returns true true nil",
-			"why": "the docs state this value (expected file names the page); pairs returns next as its iterator; r-engine returns another function"
-		}
-	],
-	"docs_overlap_params": [
-		{
-			"line": "tolerance-clamp-high 0.05000",
-			"why": "the docs state this value (expected file names the page); Tolerance is clamped to [0, 0.05]; r-engine raises for values outside"
-		},
-		{
-			"line": "tolerance-clamp-low 0.00000",
-			"why": "the docs state this value (expected file names the page); Tolerance is clamped to [0, 0.05]; r-engine raises for values outside"
-		}
-	],
-	"docs_security_capabilities": [
-		{
-			"line": "add-set true",
-			"why": "the docs state this value (expected file names the page); Add, Remove and Contains also take another SecurityCapabilities; r-engine has only the forms that take capabilities"
-		},
-		{
-			"line": "remove-set false false true",
-			"why": "the docs state this value (expected file names the page); Add, Remove and Contains also take another SecurityCapabilities; r-engine has only the forms that take capabilities"
-		},
-		{
-			"line": "contains-set true",
-			"why": "the docs state this value (expected file names the page); Add, Remove and Contains also take another SecurityCapabilities; r-engine has only the forms that take capabilities"
-		},
-		{
-			"line": "contains-set-missing false",
-			"why": "the docs state this value (expected file names the page); Add, Remove and Contains also take another SecurityCapabilities; r-engine has only the forms that take capabilities"
-		},
-		{
-			"line": "contains-empty-set true",
-			"why": "the docs state this value (expected file names the page); Add, Remove and Contains also take another SecurityCapabilities; r-engine has only the forms that take capabilities"
-		}
-	],
-	"docs_service_provider": [
-		{
-			"line": "find-not-a-service-ok false",
-			"why": "the docs state this value (expected file names the page); FindService raises for a name that is not a service's; r-engine returns nil (studio_service_members records the message)"
-		}
-	],
-	"docs_string": [
-		{
-			"line": "sub-default-i ok hello",
-			"why": "the docs state this value (expected file names the page); string.sub's i defaults to 1; r-engine (as Luau) raises a missing argument (studio_lib_errors records what Studio does)"
-		}
-	],
-	"docs_string_value": [
-		{
-			"line": "value-200001-ok false",
-			"why": "the docs state this value (expected file names the page); a StringValue.Value over 200,000 characters raises \"String too long\"; r-engine accepts it"
-		},
-		{
-			"line": "value-200001-error true",
-			"why": "the docs state this value (expected file names the page); a StringValue.Value over 200,000 characters raises \"String too long\"; r-engine accepts it"
-		}
-	],
-	"docs_tween_service": [
-		{
-			"line": "smooth-cframe ok CFrame CFrame true",
-			"why": "the docs state this value (expected file names the page); TweenService:SmoothDamp supports CFrame; r-engine raises"
-		}
-	],
-	"docs_utf8": [
-		{
-			"line": "charpattern true",
-			"why": "the docs state this value (expected file names the page); utf8.charpattern is written with %z where Luau's has a NUL byte (studio_lib_b_edges records the bytes), and utf8.graphemes counts negative i and j from the end; r-engine ignores them"
-		},
-		{
-			"line": "graphemes-negative 3-3 4-4",
-			"why": "the docs state this value (expected file names the page); utf8.charpattern is written with %z where Luau's has a NUL byte (studio_lib_b_edges records the bytes), and utf8.graphemes counts negative i and j from the end; r-engine ignores them"
-		}
-	],
-	"docs_vector2": [
-		{
-			"line": "sign-zero 0 -1",
-			"why": "the docs state this value (expected file names the page); Vector2:Sign of 0 is 0; r-engine gives 1"
-		}
-	],
-	"docs_vector2int16": [
-		{
-			"line": "new-round-down-negative -3 -1",
-			"why": "the docs state this value (expected file names the page); negative fractions in the constructor and vector / vector division round down; r-engine truncates toward zero"
-		},
-		{
-			"line": "div-round-down 3 -4",
-			"why": "the docs state this value (expected file names the page); negative fractions in the constructor and vector / vector division round down; r-engine truncates toward zero"
-		},
-		{
-			"line": "div-round-down-2 -3 -3",
-			"why": "the docs state this value (expected file names the page); negative fractions in the constructor and vector / vector division round down; r-engine truncates toward zero"
-		}
-	],
-	"docs_vector3int16": [
-		{
-			"line": "new-round-down-negative -3 -1 -8",
-			"why": "the docs state this value (expected file names the page); negative fractions in the constructor and vector / vector division round down; r-engine truncates toward zero"
-		},
-		{
-			"line": "div-round-down 3 -4 -3",
-			"why": "the docs state this value (expected file names the page); negative fractions in the constructor and vector / vector division round down; r-engine truncates toward zero"
 		}
 	],
 	"docs_assembly_constraint_ranges": [
@@ -2431,138 +2041,8 @@
 	],
 	"docs_animation_track": [
 		{
-			"line": "weight-target-new 1.00000",
-			"why": "the docs state this value (expected file names the page); AnimationTrack.WeightTarget defaults to 1, SetParameter turns infinity into 0, the weight moves toward its target, and the marker signal, DidLoop and Ended fire; r-engine differs on each"
-		},
-		{
-			"line": "parameter-inf 0",
-			"why": "the docs state this value (expected file names the page); AnimationTrack.WeightTarget defaults to 1, SetParameter turns infinity into 0, the weight moves toward its target, and the marker signal, DidLoop and Ended fire; r-engine differs on each"
-		},
-		{
-			"line": "weight-current 1.00000",
-			"why": "the docs state this value (expected file names the page); AnimationTrack.WeightTarget defaults to 1, SetParameter turns infinity into 0, the weight moves toward its target, and the marker signal, DidLoop and Ended fire; r-engine differs on each"
-		},
-		{
-			"line": "marker-value spark",
-			"why": "the docs state this value (expected file names the page); AnimationTrack.WeightTarget defaults to 1, SetParameter turns infinity into 0, the weight moves toward its target, and the marker signal, DidLoop and Ended fire; r-engine differs on each"
-		},
-		{
 			"line": "did-loop true",
 			"why": "the docs state this value (expected file names the page); AnimationTrack.WeightTarget defaults to 1, SetParameter turns infinity into 0, the weight moves toward its target, and the marker signal, DidLoop and Ended fire; r-engine differs on each"
-		},
-		{
-			"line": "adjust-weight-current 0.25000",
-			"why": "the docs state this value (expected file names the page); AnimationTrack.WeightTarget defaults to 1, SetParameter turns infinity into 0, the weight moves toward its target, and the marker signal, DidLoop and Ended fire; r-engine differs on each"
-		},
-		{
-			"line": "events stopped ended",
-			"why": "the docs state this value (expected file names the page); AnimationTrack.WeightTarget defaults to 1, SetParameter turns infinity into 0, the weight moves toward its target, and the marker signal, DidLoop and Ended fire; r-engine differs on each"
-		},
-		{
-			"line": "play-args-weight-current 0.50000",
-			"why": "the docs state this value (expected file names the page); AnimationTrack.WeightTarget defaults to 1, SetParameter turns infinity into 0, the weight moves toward its target, and the marker signal, DidLoop and Ended fire; r-engine differs on each"
-		}
-	],
-	"docs_animator": [
-		{
-			"line": "load-outside-workspace error",
-			"why": "the docs state this value (expected file names the page); Animator:LoadAnimation throws outside the Workspace and GetTrackByAnimationId returns the first track loaded; r-engine does neither"
-		},
-		{
-			"line": "track-by-id true",
-			"why": "the docs state this value (expected file names the page); Animator:LoadAnimation throws outside the Workspace and GetTrackByAnimationId returns the first track loaded; r-engine does neither"
-		}
-	],
-	"docs_asset_service": [
-		{
-			"line": "fixed-clear-throws true",
-			"why": "the docs state this value (expected file names the page); CreateMeshPartAsync's collision fidelity defaults to Default and takes FluidFidelity, CreateDecalAsync sets its maps and refuses the inputs the page names, Clear on a fixed-size mesh throws, an image from Opaque content keeps its size and pixels; r-engine differs"
-		},
-		{
-			"line": "mesh-part-defaults MeshPart Default Automatic Automatic",
-			"why": "the docs state this value (expected file names the page); CreateMeshPartAsync's collision fidelity defaults to Default and takes FluidFidelity, CreateDecalAsync sets its maps and refuses the inputs the page names, Clear on a fixed-size mesh throws, an image from Opaque content keeps its size and pixels; r-engine differs"
-		},
-		{
-			"line": "mesh-part-empty-options MeshPart Default Automatic Automatic",
-			"why": "the docs state this value (expected file names the page); CreateMeshPartAsync's collision fidelity defaults to Default and takes FluidFidelity, CreateDecalAsync sets its maps and refuses the inputs the page names, Clear on a fixed-size mesh throws, an image from Opaque content keeps its size and pixels; r-engine differs"
-		},
-		{
-			"line": "mesh-part-options MeshPart Hull Precise UseCollisionGeometry",
-			"why": "the docs state this value (expected file names the page); CreateMeshPartAsync's collision fidelity defaults to Default and takes FluidFidelity, CreateDecalAsync sets its maps and refuses the inputs the page names, Clear on a fixed-size mesh throws, an image from Opaque content keeps its size and pixels; r-engine differs"
-		},
-		{
-			"line": "decal Decal parent nil texture Object normal None",
-			"why": "the docs state this value (expected file names the page); CreateMeshPartAsync's collision fidelity defaults to Default and takes FluidFidelity, CreateDecalAsync sets its maps and refuses the inputs the page names, Clear on a fixed-size mesh throws, an image from Opaque content keeps its size and pixels; r-engine differs"
-		},
-		{
-			"line": "decal-normal-only Decal texture None normal Object",
-			"why": "the docs state this value (expected file names the page); CreateMeshPartAsync's collision fidelity defaults to Default and takes FluidFidelity, CreateDecalAsync sets its maps and refuses the inputs the page names, Clear on a fixed-size mesh throws, an image from Opaque content keeps its size and pixels; r-engine differs"
-		},
-		{
-			"line": "decal-no-maps-throws true",
-			"why": "the docs state this value (expected file names the page); CreateMeshPartAsync's collision fidelity defaults to Default and takes FluidFidelity, CreateDecalAsync sets its maps and refuses the inputs the page names, Clear on a fixed-size mesh throws, an image from Opaque content keeps its size and pixels; r-engine differs"
-		},
-		{
-			"line": "decal-asset-id-throws true",
-			"why": "the docs state this value (expected file names the page); CreateMeshPartAsync's collision fidelity defaults to Default and takes FluidFidelity, CreateDecalAsync sets its maps and refuses the inputs the page names, Clear on a fixed-size mesh throws, an image from Opaque content keeps its size and pixels; r-engine differs"
-		},
-		{
-			"line": "decal-uri-throws true",
-			"why": "the docs state this value (expected file names the page); CreateMeshPartAsync's collision fidelity defaults to Default and takes FluidFidelity, CreateDecalAsync sets its maps and refuses the inputs the page names, Clear on a fixed-size mesh throws, an image from Opaque content keeps its size and pixels; r-engine differs"
-		},
-		{
-			"line": "decal-none-throws true",
-			"why": "the docs state this value (expected file names the page); CreateMeshPartAsync's collision fidelity defaults to Default and takes FluidFidelity, CreateDecalAsync sets its maps and refuses the inputs the page names, Clear on a fixed-size mesh throws, an image from Opaque content keeps its size and pixels; r-engine differs"
-		},
-		{
-			"line": "editable-image-async-from-opaque EditableImage 2 2 same pixels true",
-			"why": "the docs state this value (expected file names the page); CreateMeshPartAsync's collision fidelity defaults to Default and takes FluidFidelity, CreateDecalAsync sets its maps and refuses the inputs the page names, Clear on a fixed-size mesh throws, an image from Opaque content keeps its size and pixels; r-engine differs"
-		}
-	],
-	"docs_atmosphere": [
-		{
-			"line": "default-StartDistance 0.00000",
-			"why": "the docs state this value (expected file names the page); Atmosphere.StartDistance; r-engine does not have it"
-		},
-		{
-			"line": "type-StartDistance number",
-			"why": "the docs state this value (expected file names the page); Atmosphere.StartDistance; r-engine does not have it"
-		},
-		{
-			"line": "set-StartDistance 250 250.00000",
-			"why": "the docs state this value (expected file names the page); Atmosphere.StartDistance; r-engine does not have it"
-		},
-		{
-			"line": "set-StartDistance 0 0.00000",
-			"why": "the docs state this value (expected file names the page); Atmosphere.StartDistance; r-engine does not have it"
-		},
-		{
-			"line": "set-StartDistance -10 0.00000",
-			"why": "the docs state this value (expected file names the page); Atmosphere.StartDistance; r-engine does not have it"
-		}
-	],
-	"docs_avatar_editor_service": [
-		{
-			"line": "hair Enum.AccessoryType.Hair",
-			"why": "the docs state this value (expected file names the page); GetAccessoryType maps the accessory classes the page names, GetBatchItemDetailsAsync refuses more than 100 ids; r-engine returns Unknown and accepts 101"
-		},
-		{
-			"line": "shirt Enum.AccessoryType.Shirt",
-			"why": "the docs state this value (expected file names the page); GetAccessoryType maps the accessory classes the page names, GetBatchItemDetailsAsync refuses more than 100 ids; r-engine returns Unknown and accepts 101"
-		},
-		{
-			"line": "no-yield ok Enum.AccessoryType.Hair",
-			"why": "the docs state this value (expected file names the page); GetAccessoryType maps the accessory classes the page names, GetBatchItemDetailsAsync refuses more than 100 ids; r-engine returns Unknown and accepts 101"
-		},
-		{
-			"line": "batch-over-100 false",
-			"why": "the docs state this value (expected file names the page); GetAccessoryType maps the accessory classes the page names, GetBatchItemDetailsAsync refuses more than 100 ids; r-engine returns Unknown and accepts 101"
-		}
-	],
-	"docs_base_part": [
-		{
-			"line": "resizeablefaces-truss-count 2",
-			"why": "the docs state this value (expected file names the page); BasePart.ResizeableFaces of a TrussPart lists 2 faces; r-engine lists 6"
 		}
 	],
 	"docs_base_part_csg": [
@@ -2661,768 +2141,552 @@
 		{
 			"line": "subtract-originals true true",
 			"why": "the docs state this value (expected file names the page); BasePart:UnionAsync, IntersectAsync and SubtractAsync return the new part; r-engine returns nil"
-		}
-	],
-	"docs_base_part_methods": [
-		{
-			"line": "bind-outside error",
-			"why": "the docs state this value (expected file names the page); BindToCollisionSummaries errors outside the Workspace and disconnects on Destroy; r-engine does neither"
 		},
 		{
-			"line": "bind-destroyed false",
-			"why": "the docs state this value (expected file names the page); BindToCollisionSummaries errors outside the Workspace and disconnects on Destroy; r-engine does neither"
-		}
-	],
-	"docs_beam": [
-		{
-			"line": "set-LightInfluence 2 1.00000",
-			"why": "the docs state this value (expected file names the page); Beam.LightInfluence is clamped to [0, 1]; r-engine stores any value"
+			"line": "subtract-hole false true true",
+			"why": "the docs state this value (expected file names the page); r-engine does not make the geometry of UnionAsync, SubtractAsync and IntersectAsync"
 		},
 		{
-			"line": "set-LightInfluence -1 0.00000",
-			"why": "the docs state this value (expected file names the page); Beam.LightInfluence is clamped to [0, 1]; r-engine stores any value"
-		}
-	],
-	"docs_body_colors": [
-		{
-			"line": "leftarm-brick Bright blue true",
-			"why": "the docs state this value (expected file names the page); a BodyColors BrickColor sets the matching Color3 (Bright blue, Institutional white); r-engine's Color3 differs"
+			"line": "union-corner true true false",
+			"why": "the docs state this value (expected file names the page); r-engine does not make the geometry of UnionAsync, SubtractAsync and IntersectAsync"
 		},
 		{
-			"line": "torso-brick Institutional white true",
-			"why": "the docs state this value (expected file names the page); a BodyColors BrickColor sets the matching Color3 (Bright blue, Institutional white); r-engine's Color3 differs"
+			"line": "intersect-turned true true false",
+			"why": "the docs state this value (expected file names the page); r-engine does not make the geometry of UnionAsync, SubtractAsync and IntersectAsync"
 		}
 	],
-	"docs_camera": [
+	"docs_animation_track_conflict": [
+		{
+			"line": "weight-target-new 1.00000",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+		}
+	],
+	"docs_animator_conflict": [
+		{
+			"line": "load-outside-workspace error",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+		},
+		{
+			"line": "track-by-id true",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+		}
+	],
+	"docs_base_part_conflict": [
+		{
+			"line": "resizeablefaces-truss-count 2",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+		}
+	],
+	"docs_base_script_conflict": [
+		{
+			"line": "run-context ok Client",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+		},
+		{
+			"line": "run-context-server ok Server",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+		}
+	],
+	"docs_camera_conflict": [
 		{
 			"line": "projection-type-set Orthographic",
-			"why": "the docs state this value (expected file names the page); Camera.ProjectionType and OrthographicSize take writes, and CameraSubject set to nil goes back to the previous value; r-engine keeps the old values"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "orthographic-size-set 20",
-			"why": "the docs state this value (expected file names the page); Camera.ProjectionType and OrthographicSize take writes, and CameraSubject set to nil goes back to the previous value; r-engine keeps the old values"
-		},
-		{
-			"line": "camera-subject-nil-reverts true",
-			"why": "the docs state this value (expected file names the page); Camera.ProjectionType and OrthographicSize take writes, and CameraSubject set to nil goes back to the previous value; r-engine keeps the old values"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_character_mesh": [
+	"docs_camera_diagonal_fov_conflict": [
 		{
-			"line": "base-texture-content-to-id 1001",
-			"why": "the docs state this value (expected file names the page); CharacterMesh's Content properties keep their legacy ids in step; r-engine's do not"
+			"line": "from-vertical 70 true",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests (src/world/camera_fov.rs) gives another DiagonalFieldOfView, so r-engine stays as it is until Studio is recorded"
 		},
 		{
-			"line": "mesh-content-to-id 1002",
-			"why": "the docs state this value (expected file names the page); CharacterMesh's Content properties keep their legacy ids in step; r-engine's do not"
+			"line": "from-vertical 40 true",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests (src/world/camera_fov.rs) gives another DiagonalFieldOfView, so r-engine stays as it is until Studio is recorded"
 		},
 		{
-			"line": "overlay-texture-content-to-id 1003",
-			"why": "the docs state this value (expected file names the page); CharacterMesh's Content properties keep their legacy ids in step; r-engine's do not"
+			"line": "from-diagonal true vertical true",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests (src/world/camera_fov.rs) gives another DiagonalFieldOfView, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_chat": [
+	"docs_chat_defaults_conflict": [
 		{
-			"line": "chatted-count 2",
-			"why": "the docs state this value (expected file names the page); Chat:Chat fires Chatted, InvokeChatCallback returns the registered function's results and errors when none is registered; r-engine does none of these"
+			"line": "channels true Folder: RBXGeneral TextChannel, RBXSystem TextChannel",
+			"why": "the docs state this value (expected file names the page); an older measurement of a starting place shows none of these folders, so r-engine stays as it is until Studio is recorded"
 		},
 		{
-			"line": "chatted-1 true Hello Enum.ChatColor.Blue",
-			"why": "the docs state this value (expected file names the page); Chat:Chat fires Chatted, InvokeChatCallback returns the registered function's results and errors when none is registered; r-engine does none of these"
+			"line": "commands true Folder",
+			"why": "the docs state this value (expected file names the page); an older measurement of a starting place shows none of these folders, so r-engine stays as it is until Studio is recorded"
 		},
 		{
-			"line": "chatted-2 true Again Enum.ChatColor.Red",
-			"why": "the docs state this value (expected file names the page); Chat:Chat fires Chatted, InvokeChatCallback returns the registered function's results and errors when none is registered; r-engine does none of these"
+			"line": "RBXClearCommand TextChatCommand",
+			"why": "the docs state this value (expected file names the page); an older measurement of a starting place shows none of these folders, so r-engine stays as it is until Studio is recorded"
 		},
 		{
-			"line": "invoke-registered ok 2 message 2",
-			"why": "the docs state this value (expected file names the page); Chat:Chat fires Chatted, InvokeChatCallback returns the registered function's results and errors when none is registered; r-engine does none of these"
+			"line": "RBXConsoleCommand TextChatCommand",
+			"why": "the docs state this value (expected file names the page); an older measurement of a starting place shows none of these folders, so r-engine stays as it is until Studio is recorded"
 		},
 		{
-			"line": "invoke-unregistered false",
-			"why": "the docs state this value (expected file names the page); Chat:Chat fires Chatted, InvokeChatCallback returns the registered function's results and errors when none is registered; r-engine does none of these"
+			"line": "RBXEmoteCommand TextChatCommand",
+			"why": "the docs state this value (expected file names the page); an older measurement of a starting place shows none of these folders, so r-engine stays as it is until Studio is recorded"
+		},
+		{
+			"line": "RBXHelpCommand TextChatCommand",
+			"why": "the docs state this value (expected file names the page); an older measurement of a starting place shows none of these folders, so r-engine stays as it is until Studio is recorded"
+		},
+		{
+			"line": "RBXMuteCommand TextChatCommand",
+			"why": "the docs state this value (expected file names the page); an older measurement of a starting place shows none of these folders, so r-engine stays as it is until Studio is recorded"
+		},
+		{
+			"line": "RBXTeamCommand TextChatCommand",
+			"why": "the docs state this value (expected file names the page); an older measurement of a starting place shows none of these folders, so r-engine stays as it is until Studio is recorded"
+		},
+		{
+			"line": "RBXUnmuteCommand TextChatCommand",
+			"why": "the docs state this value (expected file names the page); an older measurement of a starting place shows none of these folders, so r-engine stays as it is until Studio is recorded"
+		},
+		{
+			"line": "RBXVersionCommand TextChatCommand",
+			"why": "the docs state this value (expected file names the page); an older measurement of a starting place shows none of these folders, so r-engine stays as it is until Studio is recorded"
+		},
+		{
+			"line": "RBXWhisperCommand TextChatCommand",
+			"why": "the docs state this value (expected file names the page); an older measurement of a starting place shows none of these folders, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_compressor_sound_effect": [
+	"docs_collection_conflict": [
+		{
+			"line": "type Collection",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+		}
+	],
+	"docs_compressor_sound_effect_conflict": [
 		{
 			"line": "Threshold-default 0.00000",
-			"why": "the docs state this value (expected file names the page); CompressorSoundEffect.Threshold defaults to 0; r-engine's is -40"
+			"why": "the docs state this value (expected file names the page); r-engine's older default is -40, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_content_provider": [
+	"docs_content_conflict": [
+		{
+			"line": "from-asset-id-zero None nil nil",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+		},
+		{
+			"line": "from-object Object nil object",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+		},
+		{
+			"line": "from-object-same true",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+		}
+	],
+	"docs_content_provider_conflict": [
 		{
 			"line": "register-encrypted-asset 1",
-			"why": "the docs state this value (expected file names the page); ListEncryptedAssets shows registered keys, an invalid asset ID throws, PreloadAsync calls back only for instances with content; r-engine differs"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "register-default-key 1",
-			"why": "the docs state this value (expected file names the page); ListEncryptedAssets shows registered keys, an invalid asset ID throws, PreloadAsync calls back only for instances with content; r-engine differs"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "unregister-default-key 1",
-			"why": "the docs state this value (expected file names the page); ListEncryptedAssets shows registered keys, an invalid asset ID throws, PreloadAsync calls back only for instances with content; r-engine differs"
-		},
-		{
-			"line": "register-invalid-asset-throws true",
-			"why": "the docs state this value (expected file names the page); ListEncryptedAssets shows registered keys, an invalid asset ID throws, PreloadAsync calls back only for instances with content; r-engine differs"
-		},
-		{
-			"line": "preload-no-content 0",
-			"why": "the docs state this value (expected file names the page); ListEncryptedAssets shows registered keys, an invalid asset ID throws, PreloadAsync calls back only for instances with content; r-engine differs"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_decal": [
+	"docs_date_time_conflict": [
+		{
+			"line": "iso-round-trip true",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+		}
+	],
+	"docs_decal_conflict": [
 		{
 			"line": "map-set EmissiveMaskContent Uri rbxassetid://55",
-			"why": "the docs state this value (expected file names the page); Decal's four map contents are writable by a game script; r-engine asks for PluginOrOpenCloud"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "map-set NormalMapContent Uri rbxassetid://55",
-			"why": "the docs state this value (expected file names the page); Decal's four map contents are writable by a game script; r-engine asks for PluginOrOpenCloud"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "map-set RoughnessMapContent Uri rbxassetid://55",
-			"why": "the docs state this value (expected file names the page); Decal's four map contents are writable by a game script; r-engine asks for PluginOrOpenCloud"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "map-set MetalnessMapContent Uri rbxassetid://55",
-			"why": "the docs state this value (expected file names the page); Decal's four map contents are writable by a game script; r-engine asks for PluginOrOpenCloud"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_dialog": [
-		{
-			"line": "trigger-distance-above 400",
-			"why": "the docs state this value (expected file names the page); Dialog.TriggerDistance is clamped to [0, 400]; r-engine stores any value"
-		},
-		{
-			"line": "trigger-distance-below 0",
-			"why": "the docs state this value (expected file names the page); Dialog.TriggerDistance is clamped to [0, 400]; r-engine stores any value"
-		}
-	],
-	"docs_distortion_sound_effect": [
+	"docs_distortion_sound_effect_conflict": [
 		{
 			"line": "Level-default 0.50000",
-			"why": "the docs state this value (expected file names the page); DistortionSoundEffect.Level defaults to 0.5; r-engine's is 0.75"
+			"why": "the docs state this value (expected file names the page); r-engine's older default is 0.75, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_editable_image": [
+	"docs_editable_image_conflict": [
 		{
 			"line": "rect-lock-alpha-call true",
-			"why": "the docs state this value (expected file names the page); DrawRectangle, DrawImage and DrawCircle take their documented default arguments, and both alpha-lock modes are accepted; r-engine raises"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "rect-lock-color-call true",
-			"why": "the docs state this value (expected file names the page); DrawRectangle, DrawImage and DrawCircle take their documented default arguments, and both alpha-lock modes are accepted; r-engine raises"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "rect-defaults ff0000ff",
-			"why": "the docs state this value (expected file names the page); DrawRectangle, DrawImage and DrawCircle take their documented default arguments, and both alpha-lock modes are accepted; r-engine raises"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "draw-image-defaults 000000ff",
-			"why": "the docs state this value (expected file names the page); DrawRectangle, DrawImage and DrawCircle take their documented default arguments, and both alpha-lock modes are accepted; r-engine raises"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "circle-defaults 0000ffff",
-			"why": "the docs state this value (expected file names the page); DrawRectangle, DrawImage and DrawCircle take their documented default arguments, and both alpha-lock modes are accepted; r-engine raises"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_editable_mesh_batch": [
-		{
-			"line": "add-color 1 0 0 | 0 0 1 / alphas 1.00 | 0.50",
-			"why": "the docs state this value (expected file names the page); the batch methods return colour alphas, throw on mixed or unequal arrays, take nil to reset normals and stop at an invalid ID; r-engine differs"
-		},
-		{
-			"line": "get-values-mixed-throws true",
-			"why": "the docs state this value (expected file names the page); the batch methods return colour alphas, throw on mixed or unequal arrays, take nil to reset normals and stop at an invalid ID; r-engine differs"
-		},
-		{
-			"line": "set-values-colors 0 1 0 | 1 1 1 / alphas 1.00 | 0.50",
-			"why": "the docs state this value (expected file names the page); the batch methods return colour alphas, throw on mixed or unequal arrays, take nil to reset normals and stop at an invalid ID; r-engine differs"
-		},
-		{
-			"line": "set-values-alphas 0 1 0 | 1 1 1 / alphas 0.25 | 0.00",
-			"why": "the docs state this value (expected file names the page); the batch methods return colour alphas, throw on mixed or unequal arrays, take nil to reset normals and stop at an invalid ID; r-engine differs"
-		},
-		{
-			"line": "set-values-mixed-throws true",
-			"why": "the docs state this value (expected file names the page); the batch methods return colour alphas, throw on mixed or unequal arrays, take nil to reset normals and stop at an invalid ID; r-engine differs"
-		},
-		{
-			"line": "set-values-unequal-throws true",
-			"why": "the docs state this value (expected file names the page); the batch methods return colour alphas, throw on mixed or unequal arrays, take nil to reset normals and stop at an invalid ID; r-engine differs"
-		},
-		{
-			"line": "set-values-normals-reset 0 0 1 | 0 0 1 | 0 0 1",
-			"why": "the docs state this value (expected file names the page); the batch methods return colour alphas, throw on mixed or unequal arrays, take nil to reset normals and stop at an invalid ID; r-engine differs"
-		},
-		{
-			"line": "set-values-invalid-stops 0 0 3 | 1 0 0",
-			"why": "the docs state this value (expected file names the page); the batch methods return colour alphas, throw on mixed or unequal arrays, take nil to reset normals and stop at an invalid ID; r-engine differs"
-		}
-	],
-	"docs_editable_mesh_bones": [
-		{
-			"line": "bone-parent-child b1 virtual true",
-			"why": "the docs state this value (expected file names the page); AddBone takes a ParentId option, and a corrective pose mixing left and right action units throws; r-engine differs"
-		},
-		{
-			"line": "corrective-left-right-throws true",
-			"why": "the docs state this value (expected file names the page); AddBone takes a ParentId option, and a corrective pose mixing left and right action units throws; r-engine differs"
-		}
-	],
-	"docs_editable_mesh_queries": [
-		{
-			"line": "merge-after 4 vertices 6 uvs 2 faces",
-			"why": "the docs state this value (expected file names the page); EditableMesh's 60,000-vertex and 20,000-triangle limits, a quad counting as 2 triangles, and MergeVertices merging; r-engine has none of them"
-		},
-		{
-			"line": "vertex-limit-next-throws true",
-			"why": "the docs state this value (expected file names the page); EditableMesh's 60,000-vertex and 20,000-triangle limits, a quad counting as 2 triangles, and MergeVertices merging; r-engine has none of them"
-		},
-		{
-			"line": "triangle-limit-next-throws true",
-			"why": "the docs state this value (expected file names the page); EditableMesh's 60,000-vertex and 20,000-triangle limits, a quad counting as 2 triangles, and MergeVertices merging; r-engine has none of them"
-		},
-		{
-			"line": "quad-at-19999-throws true",
-			"why": "the docs state this value (expected file names the page); EditableMesh's 60,000-vertex and 20,000-triangle limits, a quad counting as 2 triangles, and MergeVertices merging; r-engine has none of them"
-		},
-		{
-			"line": "faces-at-limit 20000",
-			"why": "the docs state this value (expected file names the page); EditableMesh's 60,000-vertex and 20,000-triangle limits, a quad counting as 2 triangles, and MergeVertices merging; r-engine has none of them"
-		}
-	],
-	"docs_equalizer_sound_effect": [
+	"docs_equalizer_sound_effect_conflict": [
 		{
 			"line": "LowGain-default 0.00000",
-			"why": "the docs state this value (expected file names the page); EqualizerSoundEffect's gains default to 0; r-engine's LowGain is -20 and MidGain -10"
+			"why": "the docs state this value (expected file names the page); r-engine's older defaults are -20 and -10, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "MidGain-default 0.00000",
-			"why": "the docs state this value (expected file names the page); EqualizerSoundEffect's gains default to 0; r-engine's LowGain is -20 and MidGain -10"
+			"why": "the docs state this value (expected file names the page); r-engine's older defaults are -20 and -10, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_fire": [
-		{
-			"line": "set-Heat 40 25.00000",
-			"why": "the docs state this value (expected file names the page); Fire.Heat is limited to -25..25; r-engine stores any value"
-		},
-		{
-			"line": "set-Heat -40 -25.00000",
-			"why": "the docs state this value (expected file names the page); Fire.Heat is limited to -25..25; r-engine stores any value"
-		}
-	],
-	"docs_float_curve": [
+	"docs_float_curve_conflict": [
 		{
 			"line": "insert-first true 1",
-			"why": "the docs state this value (expected file names the page); the curve insert methods return one-based indices and GetKeyIndicesAtTime gives the bracketing indices and fallbacks the page states; r-engine's are zero-based and differ"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "insert-before true 1",
-			"why": "the docs state this value (expected file names the page); the curve insert methods return one-based indices and GetKeyIndicesAtTime gives the bracketing indices and fallbacks the page states; r-engine's are zero-based and differ"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "insert-between true 2",
-			"why": "the docs state this value (expected file names the page); the curve insert methods return one-based indices and GetKeyIndicesAtTime gives the bracketing indices and fallbacks the page states; r-engine's are zero-based and differ"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "insert-replace false 2",
-			"why": "the docs state this value (expected file names the page); the curve insert methods return one-based indices and GetKeyIndicesAtTime gives the bracketing indices and fallbacks the page states; r-engine's are zero-based and differ"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "indices-on-key 2 2",
-			"why": "the docs state this value (expected file names the page); the curve insert methods return one-based indices and GetKeyIndicesAtTime gives the bracketing indices and fallbacks the page states; r-engine's are zero-based and differ"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "indices-first-key 1 1",
-			"why": "the docs state this value (expected file names the page); the curve insert methods return one-based indices and GetKeyIndicesAtTime gives the bracketing indices and fallbacks the page states; r-engine's are zero-based and differ"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "indices-before 1 1",
-			"why": "the docs state this value (expected file names the page); the curve insert methods return one-based indices and GetKeyIndicesAtTime gives the bracketing indices and fallbacks the page states; r-engine's are zero-based and differ"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "indices-after 3 3",
-			"why": "the docs state this value (expected file names the page); the curve insert methods return one-based indices and GetKeyIndicesAtTime gives the bracketing indices and fallbacks the page states; r-engine's are zero-based and differ"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_highlight": [
+	"docs_highlight_conflict": [
 		{
 			"line": "default-FillTransparency 0.00000",
-			"why": "the docs state this value (expected file names the page); Highlight.FillTransparency defaults to 0; r-engine's is 0.5"
+			"why": "the docs state this value (expected file names the page); r-engine's older default is 0.5, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_humanoid_description": [
+	"docs_humanoid_description_conflict": [
 		{
 			"line": "body-type-above 1",
-			"why": "the docs state this value (expected file names the page); BodyTypeScale and ProportionScale are clamped to 0..1; r-engine stores any value"
+			"why": "the docs state this value (expected file names the page); an older measurement (description_scales) keeps 2 and -1 as written, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "body-type-below 0",
-			"why": "the docs state this value (expected file names the page); BodyTypeScale and ProportionScale are clamped to 0..1; r-engine stores any value"
+			"why": "the docs state this value (expected file names the page); an older measurement (description_scales) keeps 2 and -1 as written, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "proportion-above 1",
-			"why": "the docs state this value (expected file names the page); BodyTypeScale and ProportionScale are clamped to 0..1; r-engine stores any value"
+			"why": "the docs state this value (expected file names the page); an older measurement (description_scales) keeps 2 and -1 as written, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "proportion-below 0",
-			"why": "the docs state this value (expected file names the page); BodyTypeScale and ProportionScale are clamped to 0..1; r-engine stores any value"
+			"why": "the docs state this value (expected file names the page); an older measurement (description_scales) keeps 2 and -1 as written, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_keyframe_sequence": [
-		{
-			"line": "length 2",
-			"why": "the docs state this value (expected file names the page); a KeyframeSequence's Length is its last keyframe's time; r-engine's stays 0 for a sequence built locally"
-		}
-	],
-	"docs_lighting": [
+	"docs_lighting_conflict": [
 		{
 			"line": "default-Ambient 0 0 0",
-			"why": "the docs state this value (expected file names the page); Lighting's documented defaults (Ambient 0,0,0, OutdoorAmbient 127,127,127, ShadowSoftness 0.2, GlobalShadows true), AmbientOcclusionIntensity, and LightingStyle and PrioritizeLightingQuality writable at security None; r-engine differs"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "default-OutdoorAmbient 127 127 127",
-			"why": "the docs state this value (expected file names the page); Lighting's documented defaults (Ambient 0,0,0, OutdoorAmbient 127,127,127, ShadowSoftness 0.2, GlobalShadows true), AmbientOcclusionIntensity, and LightingStyle and PrioritizeLightingQuality writable at security None; r-engine differs"
-		},
-		{
-			"line": "default-AmbientOcclusionIntensity 1.00000",
-			"why": "the docs state this value (expected file names the page); Lighting's documented defaults (Ambient 0,0,0, OutdoorAmbient 127,127,127, ShadowSoftness 0.2, GlobalShadows true), AmbientOcclusionIntensity, and LightingStyle and PrioritizeLightingQuality writable at security None; r-engine differs"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "default-ShadowSoftness 0.20000",
-			"why": "the docs state this value (expected file names the page); Lighting's documented defaults (Ambient 0,0,0, OutdoorAmbient 127,127,127, ShadowSoftness 0.2, GlobalShadows true), AmbientOcclusionIntensity, and LightingStyle and PrioritizeLightingQuality writable at security None; r-engine differs"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "default-GlobalShadows true",
-			"why": "the docs state this value (expected file names the page); Lighting's documented defaults (Ambient 0,0,0, OutdoorAmbient 127,127,127, ShadowSoftness 0.2, GlobalShadows true), AmbientOcclusionIntensity, and LightingStyle and PrioritizeLightingQuality writable at security None; r-engine differs"
-		},
-		{
-			"line": "type-AmbientOcclusionIntensity number",
-			"why": "the docs state this value (expected file names the page); Lighting's documented defaults (Ambient 0,0,0, OutdoorAmbient 127,127,127, ShadowSoftness 0.2, GlobalShadows true), AmbientOcclusionIntensity, and LightingStyle and PrioritizeLightingQuality writable at security None; r-engine differs"
-		},
-		{
-			"line": "set-AmbientOcclusionIntensity 0 0.00000",
-			"why": "the docs state this value (expected file names the page); Lighting's documented defaults (Ambient 0,0,0, OutdoorAmbient 127,127,127, ShadowSoftness 0.2, GlobalShadows true), AmbientOcclusionIntensity, and LightingStyle and PrioritizeLightingQuality writable at security None; r-engine differs"
-		},
-		{
-			"line": "set-AmbientOcclusionIntensity 0.5 0.50000",
-			"why": "the docs state this value (expected file names the page); Lighting's documented defaults (Ambient 0,0,0, OutdoorAmbient 127,127,127, ShadowSoftness 0.2, GlobalShadows true), AmbientOcclusionIntensity, and LightingStyle and PrioritizeLightingQuality writable at security None; r-engine differs"
-		},
-		{
-			"line": "set-AmbientOcclusionIntensity 1 1.00000",
-			"why": "the docs state this value (expected file names the page); Lighting's documented defaults (Ambient 0,0,0, OutdoorAmbient 127,127,127, ShadowSoftness 0.2, GlobalShadows true), AmbientOcclusionIntensity, and LightingStyle and PrioritizeLightingQuality writable at security None; r-engine differs"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "set-LightingStyle Soft",
-			"why": "the docs state this value (expected file names the page); Lighting's documented defaults (Ambient 0,0,0, OutdoorAmbient 127,127,127, ShadowSoftness 0.2, GlobalShadows true), AmbientOcclusionIntensity, and LightingStyle and PrioritizeLightingQuality writable at security None; r-engine differs"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "set-LightingStyle Realistic",
-			"why": "the docs state this value (expected file names the page); Lighting's documented defaults (Ambient 0,0,0, OutdoorAmbient 127,127,127, ShadowSoftness 0.2, GlobalShadows true), AmbientOcclusionIntensity, and LightingStyle and PrioritizeLightingQuality writable at security None; r-engine differs"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "set-PrioritizeLightingQuality true true",
-			"why": "the docs state this value (expected file names the page); Lighting's documented defaults (Ambient 0,0,0, OutdoorAmbient 127,127,127, ShadowSoftness 0.2, GlobalShadows true), AmbientOcclusionIntensity, and LightingStyle and PrioritizeLightingQuality writable at security None; r-engine differs"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "set-PrioritizeLightingQuality false false",
-			"why": "the docs state this value (expected file names the page); Lighting's documented defaults (Ambient 0,0,0, OutdoorAmbient 127,127,127, ShadowSoftness 0.2, GlobalShadows true), AmbientOcclusionIntensity, and LightingStyle and PrioritizeLightingQuality writable at security None; r-engine differs"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_localization_service": [
+	"docs_localization_player_translator_conflict": [
 		{
-			"line": "entries-gui-ancestor Root RootParent Inner Top",
-			"why": "the docs state this value (expected file names the page); GetTableEntries reads GuiBase2d.RootLocalizationTable; r-engine ignores it"
-		},
-		{
-			"line": "entries-gui-self Root RootParent Inner Top",
-			"why": "the docs state this value (expected file names the page); GetTableEntries reads GuiBase2d.RootLocalizationTable; r-engine ignores it"
-		},
-		{
-			"line": "entries-nearest-gui Own Inner Top",
-			"why": "the docs state this value (expected file names the page); GetTableEntries reads GuiBase2d.RootLocalizationTable; r-engine ignores it"
-		},
-		{
-			"line": "entries-auto-localize-off Root RootParent Inner Top",
-			"why": "the docs state this value (expected file names the page); GetTableEntries reads GuiBase2d.RootLocalizationTable; r-engine ignores it"
+			"line": "for-player Translator player's locale true Own Ana",
+			"why": "the docs state this value (expected file names the page); an older measurement gives another Translator, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_localization_table": [
-		{
-			"line": "value-empty-removes 1 K1||||{de-de=Guten Tag}",
-			"why": "the docs state this value (expected file names the page); SetEntryValue with empty text removes the translation, SetEntryExample on a missing entry creates it; r-engine differs"
-		},
+	"docs_localization_table_conflict": [
 		{
 			"line": "example-create 2 K2|Src2||made by example|{}",
-			"why": "the docs state this value (expected file names the page); SetEntryValue with empty text removes the translation, SetEntryExample on a missing entry creates it; r-engine differs"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_marker_curve": [
+	"docs_lua_globals_conflict": [
+		{
+			"line": "pairs-returns true true nil",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+		}
+	],
+	"docs_marker_curve_conflict": [
 		{
 			"line": "insert-first true 1",
-			"why": "the docs state this value (expected file names the page); the marker insert methods return one-based indices, GetKeyIndicesAtTime's indices, and a marker string with a control character refused; r-engine differs"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "insert-before true 1",
-			"why": "the docs state this value (expected file names the page); the marker insert methods return one-based indices, GetKeyIndicesAtTime's indices, and a marker string with a control character refused; r-engine differs"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "insert-between true 2",
-			"why": "the docs state this value (expected file names the page); the marker insert methods return one-based indices, GetKeyIndicesAtTime's indices, and a marker string with a control character refused; r-engine differs"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "insert-modify false 2",
-			"why": "the docs state this value (expected file names the page); the marker insert methods return one-based indices, GetKeyIndicesAtTime's indices, and a marker string with a control character refused; r-engine differs"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "insert-control error",
-			"why": "the docs state this value (expected file names the page); the marker insert methods return one-based indices, GetKeyIndicesAtTime's indices, and a marker string with a control character refused; r-engine differs"
-		},
-		{
-			"line": "length-after-refusals 4",
-			"why": "the docs state this value (expected file names the page); the marker insert methods return one-based indices, GetKeyIndicesAtTime's indices, and a marker string with a control character refused; r-engine differs"
-		},
-		{
-			"line": "length-write error 4",
-			"why": "the docs state this value (expected file names the page); the marker insert methods return one-based indices, GetKeyIndicesAtTime's indices, and a marker string with a control character refused; r-engine differs"
-		},
-		{
-			"line": "remove-default 1 3",
-			"why": "the docs state this value (expected file names the page); the marker insert methods return one-based indices, GetKeyIndicesAtTime's indices, and a marker string with a control character refused; r-engine differs"
-		},
-		{
-			"line": "remove-past-end 2 1",
-			"why": "the docs state this value (expected file names the page); the marker insert methods return one-based indices, GetKeyIndicesAtTime's indices, and a marker string with a control character refused; r-engine differs"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_mesh_part": [
+	"docs_mesh_part_conflict": [
 		{
 			"line": "render-fidelity Precise Precise",
-			"why": "the docs state this value (expected file names the page); MeshPart.RenderFidelity is writable by a game script and ApplyMesh copies the texture and RenderFidelity; r-engine refuses the write and copies neither"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "render-fidelity Performance Performance",
-			"why": "the docs state this value (expected file names the page); MeshPart.RenderFidelity is writable by a game script and ApplyMesh copies the texture and RenderFidelity; r-engine refuses the write and copies neither"
-		},
-		{
-			"line": "apply-mesh-texture Uri rbxassetid://789",
-			"why": "the docs state this value (expected file names the page); MeshPart.RenderFidelity is writable by a game script and ApplyMesh copies the texture and RenderFidelity; r-engine refuses the write and copies neither"
-		},
-		{
-			"line": "apply-mesh-texture-id rbxassetid://789",
-			"why": "the docs state this value (expected file names the page); MeshPart.RenderFidelity is writable by a game script and ApplyMesh copies the texture and RenderFidelity; r-engine refuses the write and copies neither"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "apply-mesh-render-fidelity Precise",
-			"why": "the docs state this value (expected file names the page); MeshPart.RenderFidelity is writable by a game script and ApplyMesh copies the texture and RenderFidelity; r-engine refuses the write and copies neither"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_part_operation": [
+	"docs_overlap_params_conflict": [
+		{
+			"line": "tolerance-clamp-high 0.05000",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+		},
+		{
+			"line": "tolerance-clamp-low 0.00000",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+		}
+	],
+	"docs_part_operation_conflict": [
 		{
 			"line": "render-fidelity-precise Precise",
-			"why": "the docs state this value (expected file names the page); PartOperation.RenderFidelity is writable and SmoothingAngle takes writes; r-engine refuses or ignores them"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "smoothing-angle-set 45",
-			"why": "the docs state this value (expected file names the page); PartOperation.RenderFidelity is writable and SmoothingAngle takes writes; r-engine refuses or ignores them"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "smoothing-angle-set-30 30",
-			"why": "the docs state this value (expected file names the page); PartOperation.RenderFidelity is writable and SmoothingAngle takes writes; r-engine refuses or ignores them"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_player": [
-		{
-			"line": "appearance-id-is-user-id true",
-			"why": "the docs state this value (expected file names the page); the camera zoom limits push each other (a max below the min is raised to it), CharacterAppearanceId defaults to UserId, Player.Presence exists, IsVerified errors on a client; r-engine differs"
-		},
-		{
-			"line": "zoom-max-below-min 10 10",
-			"why": "the docs state this value (expected file names the page); the camera zoom limits push each other (a max below the min is raised to it), CharacterAppearanceId defaults to UserId, Player.Presence exists, IsVerified errors on a client; r-engine differs"
-		},
-		{
-			"line": "zoom-min-above-max 100 100",
-			"why": "the docs state this value (expected file names the page); the camera zoom limits push each other (a max below the min is raised to it), CharacterAppearanceId defaults to UserId, Player.Presence exists, IsVerified errors on a client; r-engine differs"
-		},
-		{
-			"line": "presence-enum true",
-			"why": "the docs state this value (expected file names the page); the camera zoom limits push each other (a max below the min is raised to it), CharacterAppearanceId defaults to UserId, Player.Presence exists, IsVerified errors on a client; r-engine differs"
-		},
-		{
-			"line": "presence-write-refused true",
-			"why": "the docs state this value (expected file names the page); the camera zoom limits push each other (a max below the min is raised to it), CharacterAppearanceId defaults to UserId, Player.Presence exists, IsVerified errors on a client; r-engine differs"
-		},
-		{
-			"line": "is-verified-client-errors true",
-			"why": "the docs state this value (expected file names the page); the camera zoom limits push each other (a max below the min is raised to it), CharacterAppearanceId defaults to UserId, Player.Presence exists, IsVerified errors on a client; r-engine differs"
-		}
-	],
-	"docs_point_light": [
-		{
-			"line": "set-Range 500 120.00000",
-			"why": "the docs state this value (expected file names the page); a light's Range is always clamped to 120 (Lighting's page); r-engine stores more"
-		}
-	],
-	"docs_policy_service": [
-		{
-			"line": "policy-not-player error Instance was not a player",
-			"why": "the docs state this value (expected file names the page); PolicyService raises \"Instance was not a player\" for a non-Player; r-engine returns a table"
-		}
-	],
-	"docs_pose": [
+	"docs_pose_conflict": [
 		{
 			"line": "subposes-with-other 2",
-			"why": "the docs state this value (expected file names the page); Pose:GetSubPoses lists the pose's children; r-engine leaves out children that are not Poses"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "subposes-children true",
-			"why": "the docs state this value (expected file names the page); Pose:GetSubPoses lists the pose's children; r-engine leaves out children that are not Poses"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_proximity_prompt": [
-		{
-			"line": "max-indicators-above 64",
-			"why": "the docs state this value (expected file names the page); ProximityPromptService.MaxIndicatorsVisible is clamped to [0, 64]; r-engine stores any value"
-		},
-		{
-			"line": "max-indicators-below 0",
-			"why": "the docs state this value (expected file names the page); ProximityPromptService.MaxIndicatorsVisible is clamped to [0, 64]; r-engine stores any value"
-		}
-	],
-	"docs_pv_instance": [
+	"docs_pv_instance_conflict": [
 		{
 			"line": "changed-position 0",
-			"why": "the docs state this value (expected file names the page); PivotTo does not fire Changed for Position and Orientation; r-engine fires them"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "changed-orientation 0",
-			"why": "the docs state this value (expected file names the page); PivotTo does not fire Changed for Position and Orientation; r-engine fires them"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_rotation_curve": [
+	"docs_rotation_curve_conflict": [
 		{
 			"line": "value-empty true",
-			"why": "the docs state this value (expected file names the page); an empty RotationCurve gives CFrame.identity, SetKeys takes rotation keys, one-based insert indices; r-engine differs and raises \"Variant cast failed\" (the lines after it are missing)"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "value-empty-later true",
-			"why": "the docs state this value (expected file names the page); an empty RotationCurve gives CFrame.identity, SetKeys takes rotation keys, one-based insert indices; r-engine differs and raises \"Variant cast failed\" (the lines after it are missing)"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "insert-first true 1",
-			"why": "the docs state this value (expected file names the page); an empty RotationCurve gives CFrame.identity, SetKeys takes rotation keys, one-based insert indices; r-engine differs and raises \"Variant cast failed\" (the lines after it are missing)"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "insert-before true 1",
-			"why": "the docs state this value (expected file names the page); an empty RotationCurve gives CFrame.identity, SetKeys takes rotation keys, one-based insert indices; r-engine differs and raises \"Variant cast failed\" (the lines after it are missing)"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "insert-between true 2",
-			"why": "the docs state this value (expected file names the page); an empty RotationCurve gives CFrame.identity, SetKeys takes rotation keys, one-based insert indices; r-engine differs and raises \"Variant cast failed\" (the lines after it are missing)"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "insert-replace false 2",
-			"why": "the docs state this value (expected file names the page); an empty RotationCurve gives CFrame.identity, SetKeys takes rotation keys, one-based insert indices; r-engine differs and raises \"Variant cast failed\" (the lines after it are missing)"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "indices-on-key 3 3",
-			"why": "the docs state this value (expected file names the page); an empty RotationCurve gives CFrame.identity, SetKeys takes rotation keys, one-based insert indices; r-engine differs and raises \"Variant cast failed\" (the lines after it are missing)"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "indices-before 1 1",
-			"why": "the docs state this value (expected file names the page); an empty RotationCurve gives CFrame.identity, SetKeys takes rotation keys, one-based insert indices; r-engine differs and raises \"Variant cast failed\" (the lines after it are missing)"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "indices-after 3 3",
-			"why": "the docs state this value (expected file names the page); an empty RotationCurve gives CFrame.identity, SetKeys takes rotation keys, one-based insert indices; r-engine differs and raises \"Variant cast failed\" (the lines after it are missing)"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "setkeys-count 2",
-			"why": "the docs state this value (expected file names the page); an empty RotationCurve gives CFrame.identity, SetKeys takes rotation keys, one-based insert indices; r-engine differs and raises \"Variant cast failed\" (the lines after it are missing)"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "setkeys-times 1 4",
-			"why": "the docs state this value (expected file names the page); an empty RotationCurve gives CFrame.identity, SetKeys takes rotation keys, one-based insert indices; r-engine differs and raises \"Variant cast failed\" (the lines after it are missing)"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "remove-default 1 4",
-			"why": "the docs state this value (expected file names the page); an empty RotationCurve gives CFrame.identity, SetKeys takes rotation keys, one-based insert indices; r-engine differs and raises \"Variant cast failed\" (the lines after it are missing)"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "remove-past-end 1 0",
-			"why": "the docs state this value (expected file names the page); an empty RotationCurve gives CFrame.identity, SetKeys takes rotation keys, one-based insert indices; r-engine differs and raises \"Variant cast failed\" (the lines after it are missing)"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_sky": [
+	"docs_service_provider_conflict": [
 		{
-			"line": "set-SunAngularSize 100 60.00000",
-			"why": "the docs state this value (expected file names the page); Sky.SunAngularSize is clamped to [0, 60]; r-engine stores any value"
-		},
-		{
-			"line": "set-SunAngularSize -5 0.00000",
-			"why": "the docs state this value (expected file names the page); Sky.SunAngularSize is clamped to [0, 60]; r-engine stores any value"
+			"line": "find-not-a-service-ok false",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_sound_service": [
+	"docs_sound_service_conflict": [
 		{
 			"line": "respectfiltering-default true",
-			"why": "the docs state this value (expected file names the page); SoundService.RespectFilteringEnabled defaults to true and DefaultListenerLocation is readable at security None; r-engine differs"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "defaultlistener-enum true",
-			"why": "the docs state this value (expected file names the page); SoundService.RespectFilteringEnabled defaults to true and DefaultListenerLocation is readable at security None; r-engine differs"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_spot_light": [
-		{
-			"line": "set-Range 500 120.00000",
-			"why": "the docs state this value (expected file names the page); a light's Range is always clamped to 120 (Lighting's page); r-engine stores more"
-		}
-	],
-	"docs_starter_player": [
+	"docs_starter_player_conflict": [
 		{
 			"line": "create-default-player-module true",
-			"why": "the docs state this value (expected file names the page); the camera zoom limits push each other, and CreateDefaultPlayerModule is readable at security None; r-engine differs"
-		},
-		{
-			"line": "zoom-max-below-min 10 10",
-			"why": "the docs state this value (expected file names the page); the camera zoom limits push each other, and CreateDefaultPlayerModule is readable at security None; r-engine differs"
-		},
-		{
-			"line": "zoom-min-above-max 100 100",
-			"why": "the docs state this value (expected file names the page); the camera zoom limits push each other, and CreateDefaultPlayerModule is readable at security None; r-engine differs"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_surface_light": [
+	"docs_string_conflict": [
 		{
-			"line": "set-Range 500 120.00000",
-			"why": "the docs state this value (expected file names the page); a light's Range is always clamped to 120 (Lighting's page); r-engine stores more"
+			"line": "sub-default-i ok hello",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_terrain": [
+	"docs_terrain_conflict": [
 		{
 			"line": "grass-length-write-ok true",
-			"why": "the docs state this value (expected file names the page); Terrain.GrassLength is writable by a game script, ReadVoxelChannels returns a Size key, FillCylinder fills its centre cell, writing an unset material slot errors; r-engine differs"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		},
 		{
 			"line": "grass-length 0.5",
-			"why": "the docs state this value (expected file names the page); Terrain.GrassLength is writable by a game script, ReadVoxelChannels returns a Size key, FillCylinder fills its centre cell, writing an unset material slot errors; r-engine differs"
-		},
-		{
-			"line": "channels-size 2 1 1",
-			"why": "the docs state this value (expected file names the page); Terrain.GrassLength is writable by a game script, ReadVoxelChannels returns a Size key, FillCylinder fills its centre cell, writing an unset material slot errors; r-engine differs"
-		},
-		{
-			"line": "cylinder-inside Rock",
-			"why": "the docs state this value (expected file names the page); Terrain.GrassLength is writable by a game script, ReadVoxelChannels returns a Size key, FillCylinder fills its centre cell, writing an unset material slot errors; r-engine differs"
-		},
-		{
-			"line": "slot-index-unset-fails true",
-			"why": "the docs state this value (expected file names the page); Terrain.GrassLength is writable by a game script, ReadVoxelChannels returns a Size key, FillCylinder fills its centre cell, writing an unset material slot errors; r-engine differs"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_text_channel": [
-		{
-			"line": "returned-class TextChatMessage",
-			"why": "the docs state this value (expected file names the page); TextChannel:DisplaySystemMessage returns the message and fires MessageReceived and OnIncomingMessage; r-engine returns nil and fires neither"
-		},
-		{
-			"line": "returned-metadata Probe.Info Probe.Override",
-			"why": "the docs state this value (expected file names the page); TextChannel:DisplaySystemMessage returns the message and fires MessageReceived and OnIncomingMessage; r-engine returns nil and fires neither"
-		},
-		{
-			"line": "returned-channel true",
-			"why": "the docs state this value (expected file names the page); TextChannel:DisplaySystemMessage returns the message and fires MessageReceived and OnIncomingMessage; r-engine returns nil and fires neither"
-		},
-		{
-			"line": "returned-status EnumItem true",
-			"why": "the docs state this value (expected file names the page); TextChannel:DisplaySystemMessage returns the message and fires MessageReceived and OnIncomingMessage; r-engine returns nil and fires neither"
-		},
-		{
-			"line": "message-id string true",
-			"why": "the docs state this value (expected file names the page); TextChannel:DisplaySystemMessage returns the message and fires MessageReceived and OnIncomingMessage; r-engine returns nil and fires neither"
-		},
-		{
-			"line": "timestamp DateTime",
-			"why": "the docs state this value (expected file names the page); TextChannel:DisplaySystemMessage returns the message and fires MessageReceived and OnIncomingMessage; r-engine returns nil and fires neither"
-		},
-		{
-			"line": "text-types string string string",
-			"why": "the docs state this value (expected file names the page); TextChannel:DisplaySystemMessage returns the message and fires MessageReceived and OnIncomingMessage; r-engine returns nil and fires neither"
-		},
-		{
-			"line": "bubble-properties nil",
-			"why": "the docs state this value (expected file names the page); TextChannel:DisplaySystemMessage returns the message and fires MessageReceived and OnIncomingMessage; r-engine returns nil and fires neither"
-		},
-		{
-			"line": "chat-window-properties nil",
-			"why": "the docs state this value (expected file names the page); TextChannel:DisplaySystemMessage returns the message and fires MessageReceived and OnIncomingMessage; r-engine returns nil and fires neither"
-		},
-		{
-			"line": "channel-received true true",
-			"why": "the docs state this value (expected file names the page); TextChannel:DisplaySystemMessage returns the message and fires MessageReceived and OnIncomingMessage; r-engine returns nil and fires neither"
-		},
-		{
-			"line": "service-received true true",
-			"why": "the docs state this value (expected file names the page); TextChannel:DisplaySystemMessage returns the message and fires MessageReceived and OnIncomingMessage; r-engine returns nil and fires neither"
-		},
-		{
-			"line": "callbacks-info service channel",
-			"why": "the docs state this value (expected file names the page); TextChannel:DisplaySystemMessage returns the message and fires MessageReceived and OnIncomingMessage; r-engine returns nil and fires neither"
-		},
-		{
-			"line": "callbacks-override service channel",
-			"why": "the docs state this value (expected file names the page); TextChannel:DisplaySystemMessage returns the message and fires MessageReceived and OnIncomingMessage; r-engine returns nil and fires neither"
-		},
-		{
-			"line": "received-text System hello true",
-			"why": "the docs state this value (expected file names the page); TextChannel:DisplaySystemMessage returns the message and fires MessageReceived and OnIncomingMessage; r-engine returns nil and fires neither"
-		},
-		{
-			"line": "received-override Overridden Probe.Override",
-			"why": "the docs state this value (expected file names the page); TextChannel:DisplaySystemMessage returns the message and fires MessageReceived and OnIncomingMessage; r-engine returns nil and fires neither"
-		}
-	],
-	"docs_text_chat_service": [
-		{
-			"line": "can-user-chat-absent false",
-			"why": "the docs state this value (expected file names the page); DisplayBubble fires BubbleDisplayed, CanUserChatAsync errors for a user not in the server; r-engine differs"
-		},
-		{
-			"line": "bubble-displayed-count 1",
-			"why": "the docs state this value (expected file names the page); DisplayBubble fires BubbleDisplayed, CanUserChatAsync errors for a user not in the server; r-engine differs"
-		},
-		{
-			"line": "bubble-displayed-args true Instance TextChatMessage",
-			"why": "the docs state this value (expected file names the page); DisplayBubble fires BubbleDisplayed, CanUserChatAsync errors for a user not in the server; r-engine differs"
-		}
-	],
-	"docs_tool": [
+	"docs_tool_conflict": [
 		{
 			"line": "grip-components pos 1 2 3 right 0 0 -1 up 0 1 0 forward 1 0 0",
-			"why": "the docs state this value (expected file names the page); Tool.Grip and GripPos, GripRight, GripUp and GripForward are one CFrame; r-engine stores them apart"
-		},
-		{
-			"line": "grip-from-pos 4 5 6 0 0 1 0 1 0 -1 0 0",
-			"why": "the docs state this value (expected file names the page); Tool.Grip and GripPos, GripRight, GripUp and GripForward are one CFrame; r-engine stores them apart"
+			"why": "the docs state this value (expected file names the page); r-engine's older default GripForward has the opposite sign, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_trail": [
-		{
-			"line": "set-LightInfluence 2 1.00000",
-			"why": "the docs state this value (expected file names the page); Trail.LightInfluence is clamped to [0, 1]; r-engine stores any value"
-		},
-		{
-			"line": "set-LightInfluence -1 0.00000",
-			"why": "the docs state this value (expected file names the page); Trail.LightInfluence is clamped to [0, 1]; r-engine stores any value"
-		}
-	],
-	"docs_truss_part": [
+	"docs_truss_part_conflict": [
 		{
 			"line": "size-odd x-y 2 2 even-n true within-max true",
-			"why": "the docs state this value (expected file names the page); a TrussPart has 2 resizeable faces and a length in whole segments; r-engine reports 6 and keeps an odd length"
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+		}
+	],
+	"docs_utf8_conflict": [
+		{
+			"line": "charpattern true",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+		}
+	],
+	"docs_value_curve_key_conflict": [
+		{
+			"line": "value first 0.5 4, at 0.5 4, at 2 10",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+		}
+	],
+	"docs_vector2int16_conflict": [
+		{
+			"line": "new-round-down-negative -3 -1",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+		},
+		{
+			"line": "div-round-down 3 -4",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+		},
+		{
+			"line": "div-round-down-2 -3 -3",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+		}
+	],
+	"docs_vector3int16_conflict": [
+		{
+			"line": "new-round-down-negative -3 -1 -8",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+		},
+		{
+			"line": "div-round-down 3 -4 -3",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
 		}
 	]
 }

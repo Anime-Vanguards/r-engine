@@ -4,10 +4,11 @@
 -- Enum.ListenerType; CharacterSoundsUseNewApi refusing a game script's write (PluginSecurity); the enums the
 -- properties take; GetMixerTime a number that does not go back; PlayLocalSound playing a copy (the sound itself stays
 -- stopped); the plain properties read back as set
--- members: SoundService.DistanceFactor, SoundService.DopplerScale, SoundService.RespectFilteringEnabled
+-- (RespectFilteringEnabled's default and DefaultListenerLocation read: docs_sound_service_conflict.luau)
+-- members: SoundService.DistanceFactor, SoundService.DopplerScale
 -- members: SoundService.ListenerType, SoundService:GetListener, SoundService:SetListener
 -- members: SoundService.CharacterSoundsUseNewApi
--- not counted (only type, existence, no-error or a read-back): SoundService.AmbientReverb, SoundService.DefaultListenerLocation, SoundService.AcousticSimulationEnabled, SoundService.RolloffScale, SoundService.ListenerCFrame, SoundService.ListenerObject, SoundService:GetMixerTime (only that it does not go back), SoundService:PlayLocalSound (a do-nothing call also passes)
+-- not counted (only type, existence, no-error or a read-back): SoundService.AmbientReverb, SoundService.AcousticSimulationEnabled, SoundService.RolloffScale, SoundService.ListenerCFrame, SoundService.ListenerObject, SoundService:GetMixerTime (only that it does not go back), SoundService:PlayLocalSound (a do-nothing call also passes)
 local function F(X)
 	return string.format("%.5f", X)
 end
@@ -18,7 +19,6 @@ print("new-ok " .. tostring((pcall(Instance.new, "SoundService"))))
 -- "By default, this property is 3.33" / "By default, the value of this property is 1" / "Default is true"
 print("distancefactor-default " .. F(SoundService.DistanceFactor))
 print("dopplerscale-default " .. F(SoundService.DopplerScale))
-print("respectfiltering-default " .. tostring(SoundService.RespectFilteringEnabled))
 -- "By default, this listener is set to Workspace.CurrentCamera"
 print("listenertype-default " .. SoundService.ListenerType.Name)
 -- GetListener: the first result is the listener's Enum.ListenerType; Camera "Does not return a listener object"
@@ -54,11 +54,6 @@ print("ambientreverb-enum " .. tostring(SoundService.AmbientReverb.EnumType == E
 SoundService.AmbientReverb = Enum.ReverbType.Hangar
 print("ambientreverb-set " .. SoundService.AmbientReverb.Name)
 SoundService.AmbientReverb = Enum.ReverbType.NoReverb
--- security: read None (a failed read prints "error" so the lines after it still run)
-local ReadOk, IsListenerLocation = pcall(function()
-	return SoundService.DefaultListenerLocation.EnumType == Enum.ListenerLocation
-end)
-print("defaultlistener-enum " .. (if ReadOk then tostring(IsListenerLocation) else "error"))
 
 -- "Returns a number in seconds ... monotonically increasing"
 local First = SoundService:GetMixerTime()
