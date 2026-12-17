@@ -1918,5 +1918,87 @@
 			"line": "listener by a part 1",
 			"why": "docs: with PositionType Instance the PositionInstance places it; a 0.747 client changed nothing for PositionType Instance (audio_attenuation.luau), so r-engine keeps its parent's place. Wanted: a Studio recording"
 		}
+	],
+	"text_family_faces": [
+		{
+			"line": "AccanthisADFStd ",
+			"why": "no open font file for AccanthisADFStd in data/text-fonts.json yet, so r-engine measures it in SourceSans Pro Regular; open as TEXT-METRICS-751 (families)"
+		},
+		{
+			"line": "BuilderExtended ",
+			"why": "BuilderExtended: the Builder families have no open font file, so r-engine has no table for them yet and measures them in SourceSans Pro Regular; their widths are being measured from Studio recordings (Builder metrics only for drawing UI meant for Roblox); open as TEXT-METRICS-751 (Builder)"
+		},
+		{
+			"line": "BuilderMono ",
+			"why": "BuilderMono: the Builder families have no open font file, so r-engine has no table for them yet and measures them in SourceSans Pro Regular; their widths are being measured from Studio recordings (Builder metrics only for drawing UI meant for Roblox); open as TEXT-METRICS-751 (Builder)"
+		},
+		{
+			"line": "BuilderSans ",
+			"why": "BuilderSans: the Builder families have no open font file, so r-engine has no table for them yet and measures them in SourceSans Pro Regular; their widths are being measured from Studio recordings (Builder metrics only for drawing UI meant for Roblox); open as TEXT-METRICS-751 (Builder)"
+		},
+		{
+			"line": "ComicNeueAngular ",
+			"why": "no open font file for ComicNeueAngular in data/text-fonts.json yet, so r-engine measures it in SourceSans Pro Regular; open as TEXT-METRICS-751 (families)"
+		},
+		{
+			"line": "Creepster ",
+			"why": "Creepster: the open font file r-engine reads (tools/text-fonts/sources.json) measures 1 to 5 px off the face Studio 0.751 measures here; which version or face Studio has is not found yet; open as TEXT-METRICS-751 (font versions)"
+		},
+		{
+			"line": "Guru ",
+			"why": "no open font file for Guru in data/text-fonts.json yet, so r-engine measures it in SourceSans Pro Regular; open as TEXT-METRICS-751 (families)"
+		},
+		{
+			"line": "HighwayGothic ",
+			"why": "no open font file for HighwayGothic in data/text-fonts.json yet, so r-engine measures it in SourceSans Pro Regular; open as TEXT-METRICS-751 (families)"
+		},
+		{
+			"line": "IndieFlower ",
+			"why": "IndieFlower: the open font file r-engine reads (tools/text-fonts/sources.json) measures 1 to 5 px off the face Studio 0.751 measures here; which version or face Studio has is not found yet; open as TEXT-METRICS-751 (font versions)"
+		},
+		{
+			"line": "Nunito ",
+			"why": "Nunito: the open font file r-engine reads (tools/text-fonts/sources.json) measures 1 to 5 px off the face Studio 0.751 measures here; which version or face Studio has is not found yet; open as TEXT-METRICS-751 (font versions)"
+		},
+		{
+			"line": "Oswald Light Normal ",
+			"why": "Oswald: the open font file r-engine reads (tools/text-fonts/sources.json) measures 1 to 5 px off the face Studio 0.751 measures here; which version or face Studio has is not found yet; open as TEXT-METRICS-751 (font versions)"
+		},
+		{
+			"line": "Oswald SemiBold Normal ",
+			"why": "Oswald: the open font file r-engine reads (tools/text-fonts/sources.json) measures 1 to 5 px off the face Studio 0.751 measures here; which version or face Studio has is not found yet; open as TEXT-METRICS-751 (font versions)"
+		},
+		{
+			"line": "PermanentMarker ",
+			"why": "PermanentMarker: the open font file r-engine reads (tools/text-fonts/sources.json) measures 1 to 5 px off the face Studio 0.751 measures here; which version or face Studio has is not found yet; open as TEXT-METRICS-751 (font versions)"
+		},
+		{
+			"line": "PressStart2P ",
+			"why": "no open font file for PressStart2P in data/text-fonts.json yet, so r-engine measures it in SourceSans Pro Regular; open as TEXT-METRICS-751 (families)"
+		},
+		{
+			"line": "RobotoCondensed ",
+			"why": "RobotoCondensed: the open font file r-engine reads (tools/text-fonts/sources.json) measures 1 to 5 px off the face Studio 0.751 measures here; which version or face Studio has is not found yet; open as TEXT-METRICS-751 (font versions)"
+		},
+		{
+			"line": "RomanAntique ",
+			"why": "no open font file for RomanAntique in data/text-fonts.json yet, so r-engine measures it in SourceSans Pro Regular; open as TEXT-METRICS-751 (families)"
+		},
+		{
+			"line": "SourceSansPro Medium Italic ",
+			"why": "SourceSansPro Italic widths: r-engine reads the open Source Sans Pro Italic file, a version whose advances run 1 to 3 px wider at these sizes than the face Studio 0.751 measures; open as TEXT-METRICS-751 (font versions)"
+		},
+		{
+			"line": "SourceSansPro Regular Italic ",
+			"why": "SourceSansPro Italic widths: r-engine reads the open Source Sans Pro Italic file, a version whose advances run 1 to 3 px wider at these sizes than the face Studio 0.751 measures; open as TEXT-METRICS-751 (font versions)"
+		},
+		{
+			"line": "SourceSansPro Thin Italic ",
+			"why": "SourceSansPro Italic widths: r-engine reads the open Source Sans Pro Italic file, a version whose advances run 1 to 3 px wider at these sizes than the face Studio 0.751 measures; open as TEXT-METRICS-751 (font versions)"
+		},
+		{
+			"line": "Zekton ",
+			"why": "no open font file for Zekton in data/text-fonts.json yet, so r-engine measures it in SourceSans Pro Regular; open as TEXT-METRICS-751 (families)"
+		}
 	]
 }
