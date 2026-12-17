@@ -1,0 +1,26 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService), 3 sessions agree; recording physics-probes/eng-phys/align_axes/2026-12-17-094229-70dbd9
+# captured: 2026-12-17
+the axes written: X 0.6656 -0.0053 -0.7463, Y 0.2059 0.9625 0.1768
+a new AlignOrientation: PrimaryAxis 1.0000 0 0, SecondaryAxis 0 1.0000 0, their dot 0
+PrimaryAxis then SecondaryAxis: PrimaryAxis 0.6656 -0.0053 -0.7463, SecondaryAxis 0.2059 0.9625 0.1768, their dot 0
+SecondaryAxis then PrimaryAxis: PrimaryAxis 0.6656 -0.0053 -0.7463, SecondaryAxis 0.0035 1.0000 -0.0040, their dot 0
+PrimaryAxis alone: PrimaryAxis 0.6656 -0.0053 -0.7463, SecondaryAxis 0.0035 1.0000 -0.0040, their dot 0
+SecondaryAxis alone: PrimaryAxis 1.0000 0 0, SecondaryAxis 0 0.9835 0.1806, their dot 0
+SecondaryAxis, then PrimaryAxis written the value it has: PrimaryAxis 1.0000 0 0, SecondaryAxis 0 0.9835 0.1806, their dot 0
+SecondaryAxis, then PrimaryAxis 2 0 0: PrimaryAxis 1.0000 0 0, SecondaryAxis 0 0.9835 0.1806, their dot 0
+PrimaryAxis 0 3 0: PrimaryAxis 0 1.0000 0, SecondaryAxis -1.0000 0 0, their dot 0
+PrimaryAxis 0 -3 0: PrimaryAxis 0 -1.0000 0, SecondaryAxis 1.0000 0 0, their dot 0
+PrimaryAxis 0 0 1: PrimaryAxis 0 0 1.0000, SecondaryAxis 0 1.0000 0, their dot 0
+PrimaryAxis -1 0 0: PrimaryAxis -1.0000 0 0, SecondaryAxis 0 -1.0000 0, their dot 0
+PrimaryAxis 1 1 0: PrimaryAxis 0.7071 0.7071 0, SecondaryAxis -0.7071 0.7071 0, their dot 0
+SecondaryAxis 2 0 0: PrimaryAxis 1.0000 0 0, SecondaryAxis 0 1.0000 0, their dot 0
+SecondaryAxis 1 1 0: PrimaryAxis 1.0000 0 0, SecondaryAxis 0 1.0000 0, their dot 0
+SecondaryAxis 0 0 -4: PrimaryAxis 1.0000 0 0, SecondaryAxis 0 0 -1.0000, their dot 0
+PrimaryAxis 0 0 0: PrimaryAxis 1.0000 0 0, SecondaryAxis 0 1.0000 0, their dot 0
+SecondaryAxis 0 0 0: PrimaryAxis 1.0000 0 0, SecondaryAxis 0 1.0000 0, their dot 0
+PrimaryAxis 0 0.00005 0: PrimaryAxis 0 1.0000 0, SecondaryAxis -1.0000 0 0, their dot 0
+PrimaryAxis 0 0.0002 0: PrimaryAxis 0 1.0000 0, SecondaryAxis -1.0000 0 0, their dot 0
+CFrame, then PrimaryAxis 0 0 1: PrimaryAxis 0 0 1.0000, SecondaryAxis 0 1.0000 0, their dot 0
+the CFrame's ZVector then: 0.1806 -0.0014 -0.2025, written 0.7174 -0.2713 0.6417
+PrimaryAxis and SecondaryAxis, then the CFrame read back: PrimaryAxis 0.6656 -0.0053 -0.7463, SecondaryAxis 0.2059 0.9625 0.1768, their dot 0
+done

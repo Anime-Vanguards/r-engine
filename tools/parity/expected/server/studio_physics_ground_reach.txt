@@ -1,0 +1,15 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService), 3 sessions agree; recording physics-probes/eng-phys/ground_reach/2026-12-17-101753-66fc49
+# captured: 2026-12-17
+a GroundController without a GroundSensor, GroundOffset 0.5, a root 2 x 2 x 1, no gravity: Active with its root's bottom from nowhere to nowhere over a floor, of 0.25 to 9.50 in steps of 0.25
+a GroundController without a GroundSensor, GroundOffset 1, a root 2 x 2 x 1, no gravity: Active with its root's bottom from 0.25 to 1.75 over a floor, of 0.25 to 10.00 in steps of 0.25
+a GroundController without a GroundSensor, GroundOffset 2, a root 2 x 2 x 1, no gravity: Active with its root's bottom from 1.25 to 2.50 over a floor, of 1.25 to 11.00 in steps of 0.25
+a GroundController without a GroundSensor, GroundOffset 3, a root 2 x 2 x 1, no gravity: Active with its root's bottom from 2.25 to 4.50 over a floor, of 2.25 to 12.00 in steps of 0.25
+a GroundController without a GroundSensor, GroundOffset 5, a root 2 x 2 x 1, no gravity: Active with its root's bottom from 4.25 to 7.25 over a floor, of 4.25 to 14.00 in steps of 0.25
+a GroundController without a GroundSensor, GroundOffset 8, a root 2 x 2 x 1, no gravity: Active with its root's bottom from 11.50 to 11.50 over a floor, of 7.25 to 17.00 in steps of 0.25
+a GroundController without a GroundSensor, GroundOffset 0.5, a root 2 x 4 x 1, no gravity: Active with its root's bottom from 0.25 to 1.25 over a floor, of 0.25 to 9.50 in steps of 0.25
+a GroundController without a GroundSensor, GroundOffset 1, a root 2 x 4 x 1, no gravity: Active with its root's bottom from 0.25 to 2.00 over a floor, of 0.25 to 10.00 in steps of 0.25
+a GroundController without a GroundSensor, GroundOffset 2, a root 2 x 4 x 1, no gravity: Active with its root's bottom from 1.25 to 3.50 over a floor, of 1.25 to 11.00 in steps of 0.25
+a GroundController without a GroundSensor, GroundOffset 3, a root 2 x 4 x 1, no gravity: Active with its root's bottom from 2.25 to 4.75 over a floor, of 2.25 to 12.00 in steps of 0.25
+a GroundController without a GroundSensor, GroundOffset 5, a root 2 x 4 x 1, no gravity: Active with its root's bottom from nowhere to nowhere over a floor, of 4.25 to 14.00 in steps of 0.25
+a GroundController without a GroundSensor, GroundOffset 8, a root 2 x 4 x 1, no gravity: Active with its root's bottom from 7.25 to 11.75 over a floor, of 7.25 to 17.00 in steps of 0.25
+done

@@ -375,7 +375,7 @@ fn limb_flags(engine: &Engine, state: &State, names: &Names, id: InstanceId) -> 
         return None;
     }
     let now = state.humanoids.kept.get(&id).map_or(RUNNING, |kept| kept.state);
-    Some(matches!(now, DEAD | RAGDOLL))
+    Some(matches!(now, DEAD | RAGDOLL | PHYSICS))
 }
 
 fn is_r15(state: &State, names: &Names, id: InstanceId) -> bool {
@@ -1013,7 +1013,8 @@ fn go(engine: &Rc<Engine>, names: &Names, id: InstanceId, frame: &Frame, to: u8)
                 drained(engine, id);
             }
         }
-        if engine.options.physics && matches!((from, to), (_, DEAD | RAGDOLL) | (RAGDOLL, GETTING_UP) | (DEAD, RUNNING))
+        // (Physics too: Studio 0.751, recording physics-probes/eng-phys/humanoid_states/2026-12-17-063503-63ffe7)
+        if engine.options.physics && matches!((from, to), (_, DEAD | RAGDOLL | PHYSICS) | (RAGDOLL | PHYSICS, GETTING_UP | RUNNING) | (DEAD, RUNNING))
             && let Some(root) = frame.root {
             let r15 = engine.state.borrow().dom.raw_get(id, names.rig_type).and_then(Value::as_enum) == names.r15;
             ragdoll::set_collisions(engine, id, root, r15, to);

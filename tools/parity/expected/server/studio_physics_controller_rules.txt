@@ -1,0 +1,31 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService), 3 sessions agree; recording physics-probes/eng-phys/controller_rules/2026-12-17-101753-7e372f
+# captured: 2026-12-17
+a GroundController active on a floor, the others never activated: GroundController true, AirController false, ClimbController false, SwimController false
+ActiveController nil: GroundController false, AirController false, ClimbController false, SwimController false
+an AirController active: AirController true, SwimController false
+then a SwimController: AirController true, SwimController true
+then nil: AirController true, SwimController false
+then the SwimController again: AirController true, SwimController true
+then no RootPart: AirController true, SwimController false
+the AirController out of the manager: Active true
+an AirController in a manager with no RootPart and no ActiveController: Active false
+as its ActiveController: Active false
+a GroundController, GroundOffset 5, no sensor at all, its root 4 over a floor and passing through parts: Active true, its bottom 4.95 over the floor
+a GroundController, GroundOffset 5, a ControllerPartSensor in its root that the manager doesn't name, its root 4 over a floor and passing through parts: Active true, its bottom 4.95 over the floor
+a GroundController, GroundOffset 2, no sensor at all, its root 4 over a floor and passing through parts: Active true, its bottom 1.98 over the floor
+a ClimbController, its root turned 0 degrees from the truss: Active true, velocity 0 8.0 0, turned 0 degrees after a second
+a ClimbController, its root turned 10 degrees from the truss: Active true, velocity 1.4 7.9 -0.2, turned 10 degrees after a second
+a ClimbController, its root turned 20 degrees from the truss: Active false, falling, its level velocity 2.6 -0.9, turned 20 degrees after a second
+a ClimbController, its root turned 40 degrees from the truss: Active false, falling, its level velocity 0 0, turned 40 degrees after a second
+a ClimbController, its root set spinning at 3 about Y: Active true, spins at 0 half a second later
+an AirController, MovingDirection 0 0 0, FacingDirection X from the start: looks along 0 0 -1.0 after 3 seconds
+an AirController, MovingDirection 0 0 -0.01, FacingDirection X from the start: looks along 1.0 0 0 after 3 seconds
+an AirController, MovingDirection 0 0.01 0, FacingDirection X from the start: looks along 1.0 0 0 after 3 seconds
+an AirController turning at 1.0, MaintainAngularMomentum true, MovingDirection then 0: turns at 1.0 half a second later
+an AirController turning at 1.0, MaintainAngularMomentum false, MovingDirection then 0: turns at 1.0 half a second later
+a GroundController without a GroundSensor, GroundOffset 2, no gravity: Active with its root's bottom this far over a floor: 1 true, 3 true, 6 false, 10 false, 20 false, 40 false, 100 false
+a GroundController without a GroundSensor, GroundOffset 5, no gravity: Active with its root's bottom this far over a floor: 1 true, 3 true, 6 true, 10 false, 20 false, 40 false, 100 false
+a Ladder sensor on a root turned 0 degrees from a truss: found true, HitNormal 0 0 1.000, its hit 0 -1.60 -2.00 from the root
+a Ladder sensor on a root turned 10 degrees from a truss: found true, HitNormal 0.174 0 0.985, its hit -0.35 -1.60 -2.00 from the root
+a Ladder sensor on a root turned 30 degrees from a truss: found false, HitNormal 0 1.000 0
+done

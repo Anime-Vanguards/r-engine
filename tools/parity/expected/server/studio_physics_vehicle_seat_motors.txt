@@ -1,0 +1,7 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService), 3 sessions agree; recording physics-probes/eng-phys/vehicle_seat_motors/2026-12-17-063503-7c393b
+# captured: 2026-12-17
+VehicleSeat.MaxSpeed 5: ThrottleFloat 1 Throttle 1 SteerFloat 1 Steer 1, the wheel turns at 0, AreHingesDetected 0
+VehicleSeat.MaxSpeed 25: ThrottleFloat 1 Throttle 1 SteerFloat 1 Steer 1, the wheel turns at 0, AreHingesDetected 0
+VehicleSeat.TurnSpeed 1: ThrottleFloat 1 Throttle 1 SteerFloat 1 Steer 1, the wheel turns at 0, AreHingesDetected 0
+VehicleSeat.TurnSpeed 3: ThrottleFloat 1 Throttle 1 SteerFloat 1 Steer 1, the wheel turns at 0, AreHingesDetected 0
+done

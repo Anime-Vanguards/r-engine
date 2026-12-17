@@ -1,0 +1,33 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService), 3 sessions agree; recording physics-probes/eng-phys/fit_ladders/2026-12-17-070010-bcacd6
+# captured: 2026-12-17
+root 1 high, a truss with its top at, -1.5 to 0 by 0.05: no no no no no no no no no no no no no no no no no -0.652 -0.652 -0.652 -0.652 -0.652 -0.652 -0.652 -0.652 -0.652 -0.652 -0.652 -0.652 -0.652 -0.652
+root 1 high, a truss with its bottom at, -1 to 1 by 0.1: -0.652 -0.652 -0.652 -0.652 -0.557 -0.462 -0.367 -0.271 -0.176 -0.081 0.014 0.110 0.205 0.300 no no no no no no no
+root 1 high, one rung 0.12 of it thick with its bottom at, -1.5 to 1 by 0.05: no no no no no no no no no no no no no no no no no no no -0.462 -0.414 -0.367 -0.319 -0.271 -0.224 -0.176 -0.081 -0.033 0.014 0.062 0.110 0.157 0.205 no no no no no no no no no no no no no no no no no no
+root 1 high, a wall up to its bottom and one over an opening of, 0 to 1.5 by 0.05: no 0.395 0.395 0.395 0.395 0.395 0.395 0.395 0.395 0.395 0.395 0.395 0.395 0.395 0.395 0.395 0.395 0.395 no no no no no no no no no no no no no
+root 1 high, a wall: no
+root 2 high, a truss with its top at, -3 to 0 by 0.1: no no no no no no no no no no no no no no -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605
+root 2 high, a truss with its bottom at, -2 to 2 by 0.2: -1.605 -1.605 -1.510 -1.319 -1.129 -0.938 -0.748 -0.557 -0.367 -0.176 0.014 0.205 0.490 0.681 no no no no no no no
+root 2 high, one rung 0.12 of it thick with its bottom at, -3 to 2 by 0.1: no no no no no no no no no no no no no no no no -1.224 -1.129 -1.033 -0.938 -0.843 -0.748 -0.652 -0.462 -0.367 -0.271 -0.176 -0.081 0.014 0.110 no no no no no no no no no no no no no no no no no no no no no
+root 2 high, a wall up to its bottom and one over an opening of, 0 to 3 by 0.1: no 0.776 0.776 0.776 0.776 0.776 0.776 0.776 0.776 0.776 0.776 0.776 0.776 0.776 0.776 0.776 0.776 0.776 no no no no no no no no no no no no no
+root 2 high, a wall: no
+root 3 high, a truss with its top at, -4.5 to 0 by 0.15: no no no no no no no no no no no no no -2.557 -2.557 -2.557 -2.557 -2.557 -2.557 -2.557 -2.557 -2.557 -2.557 -2.557 -2.557 -2.557 -2.557 -2.557 -2.557 -2.557 -2.557
+root 3 high, a truss with its bottom at, -3 to 3 by 0.3: -2.557 -2.557 -2.271 -1.986 -1.700 -1.414 -1.129 -0.843 -0.557 -0.271 0.014 0.300 0.729 1.014 no no no no no no no
+root 3 high, one rung 0.12 of it thick with its bottom at, -4.5 to 3 by 0.15: no no no no no no no no no no no no no no no -1.986 -1.843 -1.700 -1.557 -1.414 -1.271 -1.129 -0.843 -0.700 -0.557 -0.414 -0.271 -0.129 0.014 no no no no no no no no no no no no no no no no no no no no no no
+root 3 high, a wall up to its bottom and one over an opening of, 0 to 4.5 by 0.15: no 1.157 1.157 1.157 1.157 1.157 1.157 1.157 1.157 1.157 1.157 1.157 1.157 1.157 1.157 1.157 1.157 no no no no no no no no no no no no no no
+root 3 high, a wall: no
+root 5 high, a truss with its top at, -7.5 to 0 by 0.25: no no no no no no no no no no no no no -4.462 -4.462 -4.462 -4.462 -4.462 -4.462 -4.462 -4.462 -4.462 -4.462 -4.462 -4.462 -4.462 -4.462 -4.462 -4.462 -4.462 -4.462
+root 5 high, a truss with its bottom at, -5 to 5 by 0.5: -4.462 -4.462 -3.986 -3.271 -2.795 -2.319 -1.843 -1.367 -0.890 -0.414 0.062 0.538 1.014 no no no no no no no no
+root 5 high, one rung 0.12 of it thick with its bottom at, -7.5 to 5 by 0.25: no no no no no no no no no no no no no no no no no -2.795 -2.557 -2.319 -2.081 -1.843 -1.605 -1.367 -1.129 -0.652 -0.414 -0.176 no no no no no no no no no no no no no no no no no no no no no no no
+root 5 high, a wall up to its bottom and one over an opening of, 0 to 7.5 by 0.25: no 1.967 1.967 1.967 1.967 1.967 1.967 1.967 1.967 1.967 1.967 1.967 1.967 1.967 1.967 no no no no no no no no no no no no no no no no
+root 5 high, a wall: no
+root 8 high, a truss with its top at, -12 to 0 by 0.4: no no no no no no no no no no no no -7.319 -7.319 -7.319 -7.319 -7.319 -7.319 -7.319 -7.319 -7.319 -7.319 -7.319 -7.319 -7.319 -7.319 -7.319 -7.319 -7.319 -7.319 -7.319
+root 8 high, a truss with its bottom at, -8 to 8 by 0.8: -7.319 -6.938 -6.176 -5.414 -4.652 -3.890 -3.129 -2.367 -1.224 -0.462 0.300 1.062 no no no no no no no no no
+root 8 high, one rung 0.12 of it thick with its bottom at, -12 to 8 by 0.4: no no no no no no no no no no no no no no no no no no no no no -2.748 -2.367 -1.986 -1.605 -1.224 -0.843 no no no no no no no no no no no no no no no no no no no no no no no no
+root 8 high, a wall up to its bottom and one over an opening of, 0 to 12 by 0.4: no 2.586 2.586 2.586 2.586 2.586 2.586 2.586 2.586 2.586 2.586 2.586 2.586 no no no no no no no no no no no no no no no no no no
+root 8 high, a wall: no
+root 2 high, a rung 0.3 thick at 0 and one under it, an opening of, 0.05 to 3 by 0.05: 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 0.300 no no no no no no no no no no no no no no no no no no no no no no no no no no no no
+root 2 high, a wall from -1 to, -0.9 to 6 by 0.3: -0.938 -0.652 -0.367 -0.081 0.300 0.586 no no no no no no no no no no no no no no no no no no
+SearchDistance 2, a truss whose face is at, 1 to 4 by 0.1: -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 no no no no no no no no no no no
+a truss beside the middle by, 0 to 3 by 0.1: -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 -1.605 no no no no no no no no no no no no no no no no no no no no
+a truss turned by degrees, 0 to 90 by 10: -1.605 -1.605 -1.605 -1.605 no no no no no no
+done

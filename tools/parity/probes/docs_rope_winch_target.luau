@@ -1,6 +1,6 @@
 -- parity: physics=on
--- RopeConstraint.WinchEnabled, WinchTarget and WinchSpeed: the winch reels the rope in to its target length at its
--- speed, and leaves it alone when off. No gravity.
+-- RopeConstraint.WinchEnabled, WinchTarget and WinchSpeed: the winch reels the rope a load hangs from in to its target
+-- length, and leaves it alone when off.
 local function Block(Position, Size, Anchored)
 	local Made = Instance.new("Part")
 	Made.Size = Size or Vector3.new(2, 2, 2)
@@ -39,14 +39,19 @@ end
 local function Near(Value, Documented)
 	return if math.abs(Value - Documented) <= math.max(0.1, math.abs(Documented) * 0.02) then P.num(Documented) else P.num(Value)
 end
-workspace.Gravity = 0
 for Row, Enabled in { true, false } do
-	local Made, Free = Join("RopeConstraint", Vector3.new(0, 100, Row * 40), { Length = 20, WinchEnabled = Enabled, WinchTarget = 8, WinchSpeed = 5, WinchForce = 1e6 }, Vector3.new(20, 100, Row * 40))
+	-- (the load hangs from the rope, so the rope stays taut while it is reeled in)
+	local Made, Free = Join("RopeConstraint", Vector3.new(0, 100, Row * 40), { Length = 12 }, Vector3.new(0, 88, Row * 40))
 	Simulate(1)
+	-- (a WinchResponsiveness of 200 lets it come to its target in the seconds this takes)
+	Made.WinchTarget, Made.WinchSpeed, Made.WinchForce, Made.WinchResponsiveness, Made.WinchEnabled = 8, 4, 1e6, 200, Enabled
+	Simulate(0.6)
+	local Length = Made.Length
+	local Time = Simulate(1)
 	-- docs: https://create.roblox.com/docs/reference/engine/classes/RopeConstraint#WinchSpeed: "A positive desired velocity at which the winch motor changes the rope length."
-	print("WinchEnabled", Enabled, "reels in at", Near(-Free.AssemblyLinearVelocity.X, if Enabled then 5 else 0))
+	print("WinchEnabled", Enabled, "Length shortens by", Near(math.round((Length - Made.Length) / Time * 4) / 4, if Enabled then 4 else 0), "a second")
 	Simulate(5)
 	-- docs: https://create.roblox.com/docs/reference/engine/classes/RopeConstraint#WinchEnabled: "Enables the winch motor which has the effect or reeling in/out the length of the rope to WinchTarget."
 	-- docs: https://create.roblox.com/docs/reference/engine/classes/RopeConstraint#WinchTarget: "The target length for the winch motor."
-	print("WinchEnabled", Enabled, "no further than its target:", Made.CurrentDistance <= 8.16)
+	print("WinchEnabled", Enabled, "ends at Length", Near(Made.Length, 8), "with its load", Near(Made.CurrentDistance, 8), "away")
 end

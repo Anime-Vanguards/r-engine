@@ -242,6 +242,27 @@ fn axis_taken(transform: &Affine3A, axis: Vec3) -> Option<Affine3A> {
     Some(axes_frame(x, old_y, position))
 }
 
+/// An AlignOrientation's goal with its PrimaryAxis written: X is the axis made unit, and Y is the world's up less its part along X,
+/// whatever SecondaryAxis was before (Studio 0.751, recording physics-probes/eng-phys/constraint_rules/2026-12-17-085533-1b58ff:
+/// SecondaryAxis written first is lost, and PrimaryAxis 0, 3, 0 gives SecondaryAxis -1, 0, 0, which back x X is). A zero axis leaves
+/// the goal as it was, and so does the axis it has at any length; one 0.00005 long is taken, and the opposite of the axis it has
+/// turns X and Y round (align_axes/2026-12-17-094229-70dbd9).
+pub fn with_primary_axis(transform: &Affine3A, axis: Vec3) -> Affine3A {
+    if axis == Vec3::ZERO || !axis.is_finite() { return *transform; }
+    let x = unit_twice(axis);
+    let (held, position) = (Vec3::from(transform.matrix3.x_axis), translation(transform));
+    let along = x.dot(held);
+    if along > 1.0 - 1e-6 { return *transform; }
+    if along < -1.0 + 1e-6 {
+        return Affine3A::from_mat3_translation(Mat3::from_cols(-held, -Vec3::from(transform.matrix3.y_axis), transform.matrix3.z_axis.into()), position);
+    }
+    if x.cross(Vec3::Y).length() < AXIS_MIN {
+        let y = unit_twice(Vec3::Z.cross(x) + Vec3::ZERO);
+        return Affine3A::from_mat3_translation(Mat3::from_cols(x, y, x.cross(y)), position);
+    }
+    axes_frame(x, Vec3::Y, position)
+}
+
 /// An Attachment's frame with its SecondaryAxis written (as [`with_axis`] was measured): X stays; while X x the axis is shorter
 /// than 1e-4 (an axis that short, or that near X: the cross itself is measured, 3e-5 square to X is refused, 1e-4 taken, as is
 /// 1e-4 off a unit axis along X), or the axis equals the SecondaryAxis it has, the frame stays as it was; else the axis less its
@@ -313,6 +334,29 @@ mod tests {
 
     fn close(a: Vec3, b: Vec3) -> bool {
         (a - b).abs().max_element() < 1e-3
+    }
+
+    /// Studio 0.751, recording physics-probes/eng-phys/constraint_rules/2026-12-17-085533-1b58ff
+    #[test]
+    fn a_primary_axis_write_takes_the_worlds_up_for_the_secondary_axis() {
+        let wanted = Affine3A::from_rotation_x(0.4) * Affine3A::from_rotation_y(0.8) * Affine3A::from_rotation_z(-0.3);
+        let (x, y) = (Vec3::from(wanted.matrix3.x_axis), Vec3::from(wanted.matrix3.y_axis));
+        // SecondaryAxis written first is lost
+        let first = with_primary_axis(&with_secondary_axis(&Affine3A::IDENTITY, y), x);
+        assert!(close(first.matrix3.x_axis.into(), x) && close(first.matrix3.y_axis.into(), Vec3::new(0.0035, 1.0, -0.0040)), "{first:?}");
+        // written after, it stays
+        let second = with_secondary_axis(&with_primary_axis(&Affine3A::IDENTITY, x), y);
+        assert!(close(second.matrix3.x_axis.into(), x) && close(second.matrix3.y_axis.into(), y), "{second:?}");
+        let up = with_primary_axis(&Affine3A::IDENTITY, Vec3::new(0.0, 3.0, 0.0));
+        assert!(close(up.matrix3.x_axis.into(), Vec3::Y) && close(up.matrix3.y_axis.into(), Vec3::NEG_X), "{up:?}");
+        assert_eq!(with_primary_axis(&second, Vec3::ZERO), second);
+        // the axis it has leaves SecondaryAxis alone at any length, its opposite turns both round, and a short one is taken
+        let kept = with_secondary_axis(&Affine3A::IDENTITY, y);
+        assert_eq!(with_primary_axis(&kept, Vec3::new(2.0, 0.0, 0.0)), kept);
+        let back = with_primary_axis(&Affine3A::IDENTITY, Vec3::NEG_X);
+        assert!(close(back.matrix3.x_axis.into(), Vec3::NEG_X) && close(back.matrix3.y_axis.into(), Vec3::NEG_Y), "{back:?}");
+        let short = with_primary_axis(&Affine3A::IDENTITY, Vec3::new(0.0, 0.00005, 0.0));
+        assert!(close(short.matrix3.x_axis.into(), Vec3::Y) && close(short.matrix3.y_axis.into(), Vec3::NEG_X), "{short:?}");
     }
 
     #[test]

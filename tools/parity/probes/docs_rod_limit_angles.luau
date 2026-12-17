@@ -37,8 +37,9 @@ local function Simulate(Seconds)
 end
 workspace.Gravity = 0
 for Row, Case in { { true, 30, 179 }, { true, 179, 30 }, { false, 30, 30 } } do
-	-- (both attachments' X axes lie along the rod at the start)
+	-- (each attachment's X axis lies along the rod towards the other one at the start)
 	local Made, Free = Join("RodConstraint", Vector3.new(0, 100, Row * 60), { Length = 10, LimitsEnabled = Case[1], LimitAngle0 = Case[2], LimitAngle1 = Case[3] }, Vector3.new(10, 100, Row * 60))
+	Made.Attachment1.CFrame = CFrame.Angles(0, math.pi, 0)
 	if Case[2] == 30 then
 		Free.AssemblyLinearVelocity = Vector3.new(0, 10, 0)
 	else
@@ -48,11 +49,8 @@ for Row, Case in { { true, 30, 179 }, { true, 179, 30 }, { false, 30, 30 } } do
 	for _ = 1, 100 do
 		Simulate(0.01)
 		local Along = Made.Attachment1.WorldPosition - Made.Attachment0.WorldPosition
-		local function Lean(Attachment)
-			local Angle = math.deg(Attachment.WorldAxis:Angle(Along))
-			return math.min(Angle, 180 - Angle)
-		end
-		Widest0, Widest1 = math.max(Widest0, Lean(Made.Attachment0)), math.max(Widest1, Lean(Made.Attachment1))
+		Widest0 = math.max(Widest0, math.deg(Made.Attachment0.WorldAxis:Angle(Along)))
+		Widest1 = math.max(Widest1, math.deg(Made.Attachment1.WorldAxis:Angle(-Along)))
 	end
 	-- docs: https://create.roblox.com/docs/reference/engine/classes/RodConstraint#LimitAngle0: "This property determines the maximum angle between the rod and Attachment0 when LimitsEnabled is true."
 	-- docs: https://create.roblox.com/docs/reference/engine/classes/RodConstraint#LimitAngle1: "This property determines the maximum angle between the rod and Attachment1 when LimitsEnabled is true."

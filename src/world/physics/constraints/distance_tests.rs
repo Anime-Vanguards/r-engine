@@ -33,7 +33,43 @@ fn each_constraint_holds_what_it_joins_and_a_disabled_one_nothing() {
     "#);
 }
 
-/// "The attachments can move closer together than this length", and a winch reels them in at WinchSpeed
+/// Studio 0.751 (recording physics-probes/eng-phys/constraint_rules/2026-12-17-085533-1b58ff): an AnimationConstraint's MaxForce
+/// limits the force along each axis, so mass 8 pulled along 0.6, 0.8, 0 with MaxForce 80 speeds up by 14.1 a second, and by 10 along X
+#[test]
+fn an_animation_constraint_s_max_force_limits_each_axis() {
+    check(r#"
+        local function pulled(goal)
+            local _, b, joint = pair("AnimationConstraint", true)
+            joint.IsKinematic, joint.MaxForce, joint.AngularStrength, joint.Transform = false, 80, 0, CFrame.new(goal)
+            step(6)
+            local before = b.AssemblyLinearVelocity.Magnitude
+            step(30)
+            return (b.AssemblyLinearVelocity.Magnitude - before) * 2
+        end
+        near(pulled(Vector3.new(300, 400, 0)), 14.14, 0.3)
+        near(pulled(Vector3.new(500, 0, 0)), 10, 0.3)
+    "#);
+}
+
+/// Studio 0.751 (recording physics-probes/eng-phys/constraint_motion/2026-12-17-094229-2ffbae): its MaxTorque limits the torque
+/// about each of Attachment0's axes, so a moment of inertia of 16/3 turns faster by 15 a second about Y and by 21.2 about 1, 1, 0
+#[test]
+fn an_animation_constraint_s_max_torque_limits_each_axis() {
+    check(r#"
+        local function turned(axis)
+            local _, b, joint = pair("AnimationConstraint", true)
+            joint.IsKinematic, joint.MaxTorque, joint.LinearStrength, joint.Transform = false, 80, 0, CFrame.fromAxisAngle(axis.Unit, 3)
+            step(6)
+            local before = b.AssemblyAngularVelocity.Magnitude
+            step(12)
+            return (b.AssemblyAngularVelocity.Magnitude - before) * 5
+        end
+        near(turned(Vector3.new(0, 1, 0)), 15, 0.5)
+        near(turned(Vector3.new(1, 1, 0)), 21.2, 0.7)
+    "#);
+}
+
+/// "The attachments can move closer together than this length", and a winch reels them in at a quarter of WinchSpeed
 #[test]
 fn a_rope_goes_slack_and_its_winch_reels_in() {
     check(r#"
@@ -49,11 +85,12 @@ fn a_rope_goes_slack_and_its_winch_reels_in() {
         -- (hung up: a rope only pulls, so without a load the block would coast on past the winch's target)
         workspace.Gravity = 100
         b.CFrame, b.AssemblyLinearVelocity = CFrame.new(0, 30, 0), Vector3.zero
-        rope.WinchEnabled, rope.WinchTarget, rope.WinchSpeed, rope.WinchForce = true, 3, 4, 1e6
-        step(30)
-        near(rope.CurrentDistance, 8, 0.2)
-        step(120)
-        near(rope.CurrentDistance, 3, 0.1)
+        rope.WinchEnabled, rope.WinchTarget, rope.WinchSpeed, rope.WinchForce, rope.WinchResponsiveness = true, 9, 8, 1e6, 200
+        step(15)
+        near(rope.Length, 9.5, 0.05)
+        step(105)
+        near(rope.Length, 9, 0.02)
+        near(rope.CurrentDistance, 9, 0.2)
     "#);
 }
 

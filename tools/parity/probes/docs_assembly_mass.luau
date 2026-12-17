@@ -43,7 +43,8 @@ print("welded 8 + 16 AssemblyMass:", P.num(A.AssemblyMass), P.num(B.AssemblyMass
 B.Massless = true
 print("Massless non-root part dropped:", P.num(A.AssemblyMass), "root is A:", A.AssemblyRootPart == A)
 -- docs: https://create.roblox.com/docs/reference/engine/classes/BasePart#Mass: "the product of a part's volume and density"
-print("Massless part keeps its Mass:", P.num(B.Mass))
+-- (Studio: 0 while it is massless and not the root)
+print("Massless part's own Mass:", P.num(B.Mass))
 
 -- docs: https://create.roblox.com/docs/reference/engine/classes/BasePart#Massless: "If the part is its own root part according to AssemblyRootPart, this will be ignored for that part"
 local Lone = Part(Cube2, 3)

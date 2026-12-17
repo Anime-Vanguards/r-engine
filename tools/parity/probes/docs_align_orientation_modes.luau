@@ -1,6 +1,6 @@
 -- parity: physics=on
 -- AlignOrientation.Mode and AlignType AllAxes: TwoAttachment takes Attachment1's orientation, OneAttachment the
--- CFrame's, or PrimaryAxis and SecondaryAxis. No gravity.
+-- CFrame's. No gravity.
 local function Block(Position, Size, Anchored)
 	local Made = Instance.new("Part")
 	Made.Size = Size or Vector3.new(2, 2, 2)
@@ -59,6 +59,3 @@ end
 print("TwoAttachment off by", Aligned(Vector3.new(0, 100, 0), { Mode = Enum.OrientationAlignmentMode.TwoAttachment }, Other))
 -- docs: https://create.roblox.com/docs/reference/engine/classes/AlignOrientation#CFrame: "orientation (translation component ignored) with which the constraint will attempt to match the orientation of Attachment0."
 print("OneAttachment, CFrame off by", Aligned(Vector3.new(0, 130, 0), { Mode = Enum.OrientationAlignmentMode.OneAttachment, CFrame = Wanted + Vector3.new(9, 9, 9) }))
--- docs: https://create.roblox.com/docs/reference/engine/classes/AlignOrientation#PrimaryAxis: "The direction of the goal's X axis, represented as a unit Vector3."
--- docs: https://create.roblox.com/docs/reference/engine/classes/AlignOrientation#SecondaryAxis: "The direction of the goal's Y axis, represented as a unit Vector3."
-print("OneAttachment, axes off by", Aligned(Vector3.new(0, 160, 0), { Mode = Enum.OrientationAlignmentMode.OneAttachment, PrimaryAxis = Wanted.XVector, SecondaryAxis = Wanted.YVector }))

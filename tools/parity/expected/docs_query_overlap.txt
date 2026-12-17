@@ -2,6 +2,7 @@
 # source: docs https://create.roblox.com/docs/reference/engine/classes/WorldRoot#GetPartBoundsInRadius
 # source: docs https://create.roblox.com/docs/reference/engine/classes/WorldRoot#GetPartsInPart
 # source: docs https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams
+# docs conflict: OverlapParams.Tolerance over 0.05: the page says it is clamped; setting it raises an error in a Studio 0.751.630.7511057 play test's server, recording physics-probes/eng-phys/query/2026-12-17-053224-e78cd6
 box row type table
 box row [A B C]
 box miss []
@@ -14,4 +15,4 @@ radius in ball corner true
 box in ball corner true
 part in ball corner false
 part at ball centre true
-box 1 stud from D, Tolerance 1 []
+box 1 stud from D, Tolerance 1 error

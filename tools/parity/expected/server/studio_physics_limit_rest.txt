@@ -1,0 +1,15 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService), 3 sessions agree; recording physics-probes/eng-phys/limit_rest/2026-12-17-094229-5502a5
+# captured: 2026-12-17
+BallSocketConstraint, Restitution 0, spinning at 0.5: reaches 25 degrees true, passes 40 false, comes to rest at 30 to the nearest 5 degrees, turning at 0
+BallSocketConstraint, Restitution 0, spinning at 2: reaches 25 degrees true, passes 40 false, comes to rest at 30 to the nearest 5 degrees, turning at 0
+BallSocketConstraint, Restitution 0, spinning at 8: reaches 25 degrees true, passes 40 false, comes to rest at 30 to the nearest 5 degrees, turning at 0
+BallSocketConstraint, Restitution 1, spinning at 0.5: reaches 25 degrees true, passes 40 false, is turned back at over half its speed true
+BallSocketConstraint, Restitution 1, spinning at 2: reaches 25 degrees true, passes 40 false, is turned back at over half its speed true
+BallSocketConstraint, Restitution 1, spinning at 8: reaches 25 degrees true, passes 40 false, is turned back at over half its speed true
+UniversalConstraint, Restitution 0, spinning at 0.5: reaches 25 degrees true, passes 40 false, comes to rest at 30 to the nearest 5 degrees, turning at 0
+UniversalConstraint, Restitution 0, spinning at 2: reaches 25 degrees true, passes 40 false, comes to rest at 30 to the nearest 5 degrees, turning at 0
+UniversalConstraint, Restitution 0, spinning at 8: reaches 25 degrees true, passes 40 false, comes to rest at 30 to the nearest 5 degrees, turning at 0
+UniversalConstraint, Restitution 1, spinning at 0.5: reaches 25 degrees true, passes 40 false, is turned back at over half its speed true
+UniversalConstraint, Restitution 1, spinning at 2: reaches 25 degrees true, passes 40 false, is turned back at over half its speed true
+UniversalConstraint, Restitution 1, spinning at 8: reaches 25 degrees true, passes 40 false, is turned back at over half its speed true
+done

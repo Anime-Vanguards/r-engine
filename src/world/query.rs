@@ -1781,6 +1781,34 @@ pub(crate) fn probe_ray(engine: &Engine, world: InstanceId, filter: &Filter, ori
     })
 }
 
+/// The first part a box meets in `world`, for the engine's own sensing: a Blockcast that costs the work clock nothing.
+pub(crate) fn probe_box(engine: &Engine, world: InstanceId, filter: &Filter, frame: &Affine3A, size: Vec3, direction: Vec3) -> Option<Hit> {
+    if !finite_path(frame.translation.into(), direction) || !finite_frame(frame) {
+        return None;
+    }
+    let index = take_in_of(engine, world)?;
+    let (centre, extent) = (Vec3::from(frame.translation), box_extent(frame, size)?);
+    let (lo, hi) = (centre.min(centre + direction) - extent, centre.max(centre + direction) + extent);
+    walk_box(engine, index, lo, hi, grid::ANCHORED, |near, _| {
+        let state = engine.state.borrow();
+        Sweep::Block(frame, size).cast(&state, near, direction, |part, entry| filter.sees(&state, part, entry),
+            |parts| cast_box(parts, |part, entry| filter.sees(&state, part, entry), frame, size, direction, None))
+            .map(|hit| Hit { position: near.iter().find(|(part, _)| *part == hit.part).and_then(|(_, entry)| nearest_on_face(&entry.solid, hit.normal, centre)).unwrap_or(hit.position), ..hit })
+    })
+}
+
+/// The place nearest `point` on the flat face of a block that faces along `normal`, when that is straight up.
+fn nearest_on_face(solid: &Solid, normal: Vec3, point: Vec3) -> Option<Vec3> {
+    let Shape::Box(half) = solid.shape else { return None };
+    if normal.y < 1.0 - 1e-5 { return None; }
+    let local = solid.frame.inverse().transform_point3(point).clamp(-half, half);
+    let up = solid.frame.inverse().transform_vector3(normal);
+    let side = up.abs().max_position();
+    let mut on = local;
+    on[side] = half[side].copysign(up[side]);
+    Some(solid.frame.transform_point3(on))
+}
+
 /// A shape cast's hit and what it is charged for (Spherecast, Blockcast, Shapecast): the parts of its world's box walk over its
 /// swept box `lo`..`hi` (every part of its world for none), a cell's anchored parts first (a client's shape casts take the first of
 /// exact ties so: measured, grid_order "ties", where a Spherecast takes a level-1 part before a level-0 one with the same top, as

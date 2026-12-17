@@ -45,7 +45,10 @@ for Row, Enabled in { true, false } do
 		Simulate(0.01)
 		Widest = math.max(Widest, math.deg(Made.Attachment0.WorldAxis:Angle(Made.Attachment1.WorldAxis)))
 	end
+	Simulate(1)
+	-- (how far it swings past the limit before it is stopped depends on the steps taken; where it stops does not)
+	local Stops = math.abs(math.deg(Made.Attachment0.WorldAxis:Angle(Made.Attachment1.WorldAxis)) - 30) < 2 and Free.AssemblyAngularVelocity.Magnitude < 0.05
 	-- docs: https://create.roblox.com/docs/reference/engine/classes/UniversalConstraint#LimitsEnabled: "This property, when enabled, limits the relative angular motion of the primary axes of attachments through a cone constraint."
 	-- docs: https://create.roblox.com/docs/reference/engine/classes/UniversalConstraint#MaxAngle: "This property determines the max angle, in degrees, of the constraint's limiting cone, formed from Attachment0 and its primary axis."
-	print("LimitsEnabled", Enabled, "reaches 25:", Widest > 25, "passes 30:", Widest > 31)
+	print("LimitsEnabled", Enabled, "reaches 25:", Widest > 25, "stops within 2 of 30:", Stops)
 end

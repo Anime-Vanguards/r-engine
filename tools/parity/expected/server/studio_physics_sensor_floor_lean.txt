@@ -1,0 +1,27 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService), 3 sessions agree; recording physics-probes/eng-phys/sensor_floor_lean/2026-12-17-094229-5fd714
+# captured: 2026-12-17
+a part 2, 2, 1 leaning 30 degrees about Z, SearchDistance 3: finds floors from 1.15 to 4.10 below its centre, 60 of them
+a part 2, 2, 1 leaning 50 degrees about Z, SearchDistance 3: finds floors from 1.25 to 4.20 below its centre, 60 of them
+a part 2, 2, 1 leaning 60 degrees about Z, SearchDistance 3: finds floors from 1.25 to 4.20 below its centre, 60 of them
+a part 2, 2, 1 leaning 70 degrees about Z, SearchDistance 3: finds floors from 1.20 to 4.15 below its centre, 60 of them
+a part 2, 2, 1 leaning 80 degrees about Z, SearchDistance 3: finds floors from 1.10 to 4.05 below its centre, 60 of them
+a part 2, 2, 1 leaning 90 degrees about Z, SearchDistance 3: finds floors from 1.00 to 3.95 below its centre, 60 of them
+a part 2, 2, 1 leaning 30 degrees about X, SearchDistance 3: finds floors from 0.90 to 3.85 below its centre, 60 of them
+a part 2, 2, 1 leaning 50 degrees about X, SearchDistance 3: finds floors from 0.85 to 3.80 below its centre, 60 of them
+a part 2, 2, 1 leaning 60 degrees about X, SearchDistance 3: finds floors from 0.80 to 3.75 below its centre, 60 of them
+a part 2, 2, 1 leaning 70 degrees about X, SearchDistance 3: finds floors from 0.75 to 3.70 below its centre, 60 of them
+a part 2, 2, 1 leaning 80 degrees about X, SearchDistance 3: finds floors from 0.65 to 3.60 below its centre, 60 of them
+a part 2, 2, 1 leaning 90 degrees about X, SearchDistance 3: finds floors from 0.50 to 3.45 below its centre, 60 of them
+a part 2, 4, 1 leaning 30 degrees about Z, SearchDistance 3: finds floors from 1.95 to 4.90 below its centre, 60 of them
+a part 2, 4, 1 leaning 50 degrees about Z, SearchDistance 3: finds floors from 1.85 to 4.80 below its centre, 60 of them
+a part 2, 4, 1 leaning 60 degrees about Z, SearchDistance 3: finds floors from 1.70 to 4.65 below its centre, 60 of them
+a part 2, 4, 1 leaning 70 degrees about Z, SearchDistance 3: finds floors from 1.50 to 4.45 below its centre, 60 of them
+a part 2, 4, 1 leaning 80 degrees about Z, SearchDistance 3: finds floors from 1.25 to 4.20 below its centre, 60 of them
+a part 2, 4, 1 leaning 90 degrees about Z, SearchDistance 3: finds floors from 1.00 to 3.95 below its centre, 60 of them
+a part 2, 4, 1 leaning 30 degrees about X, SearchDistance 3: finds floors from 1.75 to 4.70 below its centre, 60 of them
+a part 2, 4, 1 leaning 50 degrees about X, SearchDistance 3: finds floors from 1.50 to 4.45 below its centre, 60 of them
+a part 2, 4, 1 leaning 60 degrees about X, SearchDistance 3: finds floors from 1.30 to 4.25 below its centre, 60 of them
+a part 2, 4, 1 leaning 70 degrees about X, SearchDistance 3: finds floors from 1.05 to 4.00 below its centre, 60 of them
+a part 2, 4, 1 leaning 80 degrees about X, SearchDistance 3: finds floors from 0.80 to 3.75 below its centre, 60 of them
+a part 2, 4, 1 leaning 90 degrees about X, SearchDistance 3: finds floors from 0.50 to 3.45 below its centre, 60 of them
+done

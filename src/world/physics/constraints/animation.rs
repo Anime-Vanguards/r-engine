@@ -2,6 +2,11 @@
 //! connected parts follow the trajectory using forces and torques limited by MaxForce and MaxTorque". Its target is Attachment0's
 //! frame moved by Transform; each part of it, linear and angular, is a spring of natural frequency Strength * 60 Hz and damping
 //! ratio Damping over the mass that the row moves. A kinematic one is a rigid joint of world/joints.rs.
+//!
+//! MaxForce limits the force along each of the world's axes by itself: a block of mass 8 pulled along 0.6, 0.8, 0 speeds up by
+//! 2.8, 14.1 and 70.7 a second for MaxForce 16, 80 and 400, the square root of 2 times MaxForce over its mass (Studio 0.751,
+//! recording physics-probes/eng-phys/constraint_rules/2026-12-17-085533-1b58ff). Whether the axes are the world's or
+//! Attachment0's is not measured, nor a torque about more than one axis: MaxTorque limits the whole torque.
 use glam::{Quat, Vec3};
 use crate::world::frame;
 use super::super::{collide::Pose, rows::Step};
@@ -43,13 +48,15 @@ impl Animation {
         let mut turn = Quat::from_mat3(&(pair.frames[1].rot * goal.rot.transpose())).normalize();
         if turn.w < 0.0 { turn = -turn; }
         let turn = turn.to_scaled_axis();
-        pull(step, pair, self.angular, axes.map(|axis| (pair.angular(axis), turn.dot(axis))), rows);
+        // (MaxTorque holds for each of Attachment0's axes as MaxForce does for each of the world's: recording
+        // physics-probes/eng-phys/constraint_motion/2026-12-17-094229-2ffbae)
+        let own = pair.frames[0].rot;
+        pull(step, pair, self.angular, [own.x_axis, own.y_axis, own.z_axis].map(|axis| (pair.angular(axis), turn.dot(axis))), rows);
     }
 }
 
-/// Three rows of one spring, whose force or torque together stays within its limit.
+/// Three rows of one spring, each within its limit.
 fn pull(step: &Step<'_>, pair: &Pair, gains: Gains, axes: [(super::super::rows::Row, f32); 3], rows: &mut Rows<'_>) {
-    let first = rows.output.len();
     let frequency = std::f32::consts::TAU * 60.0 * gains.strength;
     for (row, error) in axes {
         let response = pair.response(step, &row);
@@ -57,7 +64,4 @@ fn pull(step: &Step<'_>, pair: &Pair, gains: Gains, axes: [(super::super::rows::
         let (stiffness, damping) = (frequency * frequency / response, 2.0 * gains.damping * frequency / response);
         if let Some(row) = pair.spring(step, row, error, stiffness, damping, gains.limit) { rows.push(row); }
     }
-    let made = &rows.output[first..];
-    // (a row that is a plain force keeps its own limit)
-    if made.len() > 1 && made.iter().all(|row| row.min_impulse < row.max_impulse) { step.limit_magnitude(rows.output, first, gains.limit * pair.dt); }
 }

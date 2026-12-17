@@ -1,0 +1,30 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService), 3 sessions agree; recording physics-probes/eng-phys/swim_turning/2026-12-17-075127-263303
+# captured: 2026-12-17
+upright, FacingDirection 0 0 -1.0: looks along 0 -1.0 0 with its top along 0 0 -1.0
+upright, FacingDirection 0 1.0 0: looks along 0 0 -1.0 with its top along 0 1.0 0
+upright, FacingDirection 0 0.6 -0.8: looks along 0 -0.8 -0.6 with its top along 0 0.6 -0.8
+upright, FacingDirection 0 -0.6 -0.8: looks along 0 -0.8 0.6 with its top along 0 -0.6 -0.8
+upright, FacingDirection 1.0 0 0: looks along 0 0 -1.0 with its top along 0 1.0 0
+upright, FacingDirection 0.6 0.8 0: looks along 0 0 -1.0 with its top along 0 1.0 0
+upright, FacingDirection 0 0 1.0: looks along 0 1.0 0 with its top along 0 0 1.0
+lying along -Z, FacingDirection 1.0 0 0: looks along 0 -1.0 0 with its top along 1.0 0 0
+lying along -Z, FacingDirection -1.0 0 0: looks along 0 -1.0 0 with its top along -1.0 0 0
+lying along -Z, FacingDirection 0 0.8 -0.6: looks along 0 -0.6 -0.8 with its top along 0 0.8 -0.6
+lying along -Z, FacingDirection 0 1.0 0: looks along 0 0 -1.0 with its top along 0 1.0 0
+lying along -Z, FacingDirection 0.6 0 -0.8: looks along 0 -1.0 0 with its top along 0.6 0 -0.8
+BaseTurnSpeed 8 PitchSpeedFactor 0.1: turns at most 0.8, then looks along 0 -0.6 -0.8 with its top along 0 0.8 -0.6
+BaseTurnSpeed 4 PitchSpeedFactor 0.25: turns at most 1.0, then looks along 0 -0.6 -0.8 with its top along 0 0.8 -0.6
+BaseTurnSpeed 8 PitchSpeedFactor 0: turns at most 0, then looks along 0 -1.0 0 with its top along 0 0 -1.0
+Gravity 0, MovingDirection 0 1.0 0: velocity 0 8.0 0
+Gravity 0, MovingDirection 0 0 -1.0: velocity 0 0 -8.0
+Gravity 0, MovingDirection 0.5 0.5 0: velocity 4.0 4.0 0
+Gravity 0, MovingDirection 0 -1.0 0: velocity 0 -8.0 0
+Gravity 0, MovingDirection 0.3 0 0: velocity 2.4 0 0
+Gravity 0, no MovingDirection: velocity 0 0 0
+Gravity 196.2, MovingDirection 0 1.0 0: velocity 0 8.0 0
+Gravity 196.2, MovingDirection 0 0 -1.0: velocity 0 0 -8.0
+Gravity 196.2, MovingDirection 0.5 0.5 0: velocity 4.0 4.0 0
+Gravity 196.2, MovingDirection 0 -1.0 0: velocity 0 -8.0 0
+Gravity 196.2, MovingDirection 0.3 0 0: velocity 2.4 0 0
+Gravity 196.2, no MovingDirection: falls
+done

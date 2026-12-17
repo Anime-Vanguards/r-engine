@@ -26,14 +26,20 @@ local function Floor(Position, Size, Friction)
 	return Made
 end
 
-local Part = Block(Vector3.new(0, 706, 0), nil, true)
-local Above, Beside = Floor(Vector3.new(0, 711, 0), Vector3.new(20, 2, 20)), Floor(Vector3.new(5, 706, 0), Vector3.new(2, 8, 8))
-local Senses = Sensor(Part, { SearchDistance = 10, SensorMode = Enum.SensorMode.ClassicFloor })
-print("none below:", Senses.SensedPart)
-local Slab = Floor(Vector3.new(0, 700, 0), Vector3.new(8, 2, 8))
+-- (each sensor is first read once the parts around it are in place)
+local function Under(X)
+	local Part = Block(Vector3.new(X, 706, 0), nil, true)
+	Floor(Vector3.new(X, 711, 0), Vector3.new(20, 2, 20))
+	Floor(Vector3.new(X + 5, 706, 0), Vector3.new(2, 8, 8))
+	return Part, Sensor(Part, { SearchDistance = 10, SensorMode = Enum.SensorMode.ClassicFloor })
+end
+local _, Alone = Under(0)
+print("none below:", Alone.SensedPart)
+local Part, Senses = Under(100)
+local Slab = Floor(Vector3.new(100, 700, 0), Vector3.new(8, 2, 8))
 -- docs: https://create.roblox.com/docs/reference/engine/enums/SensorMode#ClassicFloor: "Detects floor surfaces below the part using the legacy raycast-based algorithm."
 print("ClassicFloor:", Senses.SensedPart == Slab, "top:", math.abs(Senses.HitFrame.Position.Y - 701) < 0.01)
 Senses.SensorMode = Enum.SensorMode.Floor
 -- docs: https://create.roblox.com/docs/reference/engine/classes/ControllerPartSensor#SensorMode: "It currently always senses along the negative up vector of the world."
-Part.CFrame = CFrame.new(0, 706, 0) * CFrame.Angles(0, 0, math.pi)
+Part.CFrame = CFrame.new(100, 706, 0) * CFrame.Angles(0, 0, math.pi)
 print("Floor, upside down:", Senses.SensedPart == Slab)

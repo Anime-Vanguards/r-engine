@@ -1,0 +1,26 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService), 3 sessions agree; recording physics-probes/eng-phys/humanoid_state_times/2026-12-17-101753-f71e5b
+# captured: 2026-12-17
+a free rig after 2 seconds: Running, its root part 3.00 over the floor at HipHeight 2
+at HipHeight 3.5: 4.50
+a free rig in Running, ChangeState FallingDown: FallingDown at once, GettingUp after 3 s, Running after 3 s; then Running, PlatformStand false
+a free rig in Running, ChangeState Ragdoll: Ragdoll at once, GettingUp at once, Running at once; then Running, PlatformStand false
+a free rig in Running, ChangeState PlatformStanding: PlatformStanding at once, Running at once; then Running, PlatformStand false
+a free rig in Running, ChangeState GettingUp: GettingUp at once, Running at once; then Running, PlatformStand false
+a free rig in Running, ChangeState Physics: Physics at once; then Physics, PlatformStand false
+a free rig in Running, ChangeState StrafingNoPhysics: no state event; then Running, PlatformStand false
+a free rig in Running, ChangeState RunningNoPhysics: no state event; then Running, PlatformStand false
+a free rig in Running, ChangeState Flying: Flying at once, Running at once; then Running, PlatformStand false
+a free rig in Running, ChangeState Seated: Seated at once, Running at once; then Running, PlatformStand false
+a free rig in Running, ChangeState Landed: Landed, Running; then Running, PlatformStand false
+an anchored rig in FallingDown, ChangeState FallingDown: no state event; then FallingDown, PlatformStand false
+an anchored rig in FallingDown, ChangeState Ragdoll: no state event; then FallingDown, PlatformStand false
+an anchored rig in FallingDown, ChangeState PlatformStanding: no state event; then FallingDown, PlatformStand false
+an anchored rig in FallingDown, ChangeState GettingUp: no state event; then FallingDown, PlatformStand false
+an anchored rig in FallingDown, ChangeState Physics: no state event; then FallingDown, PlatformStand false
+an anchored rig in FallingDown, ChangeState StrafingNoPhysics: no state event; then FallingDown, PlatformStand false
+an anchored rig in FallingDown, ChangeState RunningNoPhysics: no state event; then FallingDown, PlatformStand false
+an anchored rig in FallingDown, ChangeState Flying: no state event; then FallingDown, PlatformStand false
+an anchored rig in FallingDown, ChangeState Seated: no state event; then FallingDown, PlatformStand false
+an anchored rig in FallingDown, ChangeState Landed: no state event; then FallingDown, PlatformStand false
+Humanoid.Touched, a part dropped on the head: Dropped touched Head; events for the rig's own parts 0
+done

@@ -1,6 +1,6 @@
 -- parity: physics=on
--- SwimController: it moves towards the target velocity in any direction, pitches to FacingDirection and rolls upright,
--- with the torques and speeds of its Pitch and Roll properties. No gravity.
+-- SwimController: it moves towards the target velocity in any direction, and pitches and rolls its top to
+-- FacingDirection, with the torques and speeds of its Pitch and Roll properties. No gravity.
 local function Block(Position, Size, Anchored)
 	local Made = Instance.new("Part")
 	Made.Size = Size or Vector3.new(2, 2, 2)
@@ -54,18 +54,25 @@ local function Swimmer(X, Turn, Facing, Change)
 	for Name, Value in Change or {} do
 		Made[Name] = Value
 	end
-	return (Rig("SwimController", CFrame.new(X, 300, 0) * Turn, { BaseTurnSpeed = 5, FacingDirection = Facing }, Made))
+	local Root, Manager = Rig("SwimController", CFrame.new(X, 300, 0) * Turn, { BaseTurnSpeed = 5, FacingDirection = Facing }, Made)
+	return Root, Manager
 end
-local Level, Rolled = CFrame.identity, CFrame.Angles(0, 0, math.rad(80))
+-- (it swims head first: a pitch brings its top to FacingDirection, and a roll turns it about its length)
+local Level = CFrame.identity
 local Pitches, NoPitch, SlowPitch = Swimmer(20, Level, Dive), Swimmer(40, Level, Dive, { PitchMaxTorque = 0 }), Swimmer(60, Level, Dive, { PitchSpeedFactor = 0.1 })
 local Forward = Vector3.new(0, 0, -1)
-local Rolls, NoRoll, SlowRoll = Swimmer(80, Rolled, Forward), Swimmer(100, Rolled, Forward, { RollMaxTorque = 0 }), Swimmer(120, Rolled, Forward, { RollSpeedFactor = 0.1 })
+local Rolls, RollsManager = Swimmer(80, Level, Forward)
+local NoRoll, NoRollManager = Swimmer(100, Level, Forward, { RollMaxTorque = 0 })
+local SlowRoll, SlowRollManager = Swimmer(120, Level, Forward, { RollSpeedFactor = 0.1 })
+-- (the three that roll first lie down along FacingDirection, then are told to face their side)
+Simulate(2)
+RollsManager.FacingDirection, NoRollManager.FacingDirection, SlowRollManager.FacingDirection = Vector3.xAxis, Vector3.xAxis, Vector3.xAxis
 Simulate(1)
 -- docs: https://create.roblox.com/docs/reference/engine/classes/SwimController#PitchSpeedFactor: "Multiplied by ControllerManager.BaseTurnSpeed to determine the maximum angular velocity rotating on the local X axis."
 -- docs: https://create.roblox.com/docs/reference/engine/classes/SwimController#RollSpeedFactor: "Multiplied by ControllerManager.BaseTurnSpeed to determine the maximum angular velocity rotating on the local Z axis."
 print("a tenth of BaseTurnSpeed 5: pitch", Near(SlowPitch.AssemblyAngularVelocity.Magnitude, 0.5), "roll", Near(SlowRoll.AssemblyAngularVelocity.Magnitude, 0.5))
 Simulate(1)
 -- docs: https://create.roblox.com/docs/reference/engine/classes/SwimController#PitchMaxTorque: "The maximum torque used to rotate on the local X axis to the desired pitch orientation."
-print("pitches to FacingDirection:", Pitches.CFrame.LookVector:Dot(Dive) > 0.999, "PitchMaxTorque 0:", NoPitch.CFrame.LookVector:Dot(Dive) > 0.999)
+print("pitches its top to FacingDirection:", Pitches.CFrame.UpVector:Dot(Dive) > 0.999, "PitchMaxTorque 0:", NoPitch.CFrame.UpVector:Dot(Dive) > 0.999)
 -- docs: https://create.roblox.com/docs/reference/engine/classes/SwimController#RollMaxTorque: "The maximum torque applied to rotate on the local Z axis to the desired roll orientation."
-print("rolls upright:", Rolls.CFrame.UpVector.Y > 0.999, "RollMaxTorque 0:", NoRoll.CFrame.UpVector.Y > 0.999)
+print("rolls its top to FacingDirection:", Rolls.CFrame.UpVector.X > 0.999, "RollMaxTorque 0:", NoRoll.CFrame.UpVector.X > 0.999)

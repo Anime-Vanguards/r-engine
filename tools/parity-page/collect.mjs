@@ -396,6 +396,28 @@ export const PHYSICS_PROBES = [
 		'docs_vehicle_seat_floats',
 		'docs_humanoid_description_finished',
 	] },
+	{ name: 'Studio: constraints', probes: [
+		'studio_physics_constraint_ranges', 'studio_physics_rod_limit_angles', 'studio_physics_rope_winch',
+		'studio_physics_velocity_motor', 'studio_physics_align_axes', 'studio_physics_constraint_motion',
+		'studio_physics_limit_rest',
+	] },
+	{ name: 'Studio: character controllers', probes: [
+		'studio_physics_controller_defaults', 'studio_physics_ground_offset', 'studio_physics_ground_speed',
+		'studio_physics_air_controller', 'studio_physics_climb_directions', 'studio_physics_controller_turning',
+		'studio_physics_controller_upright', 'studio_physics_swim_turning', 'studio_physics_controller_rules',
+		'studio_physics_ground_reach',
+	] },
+	{ name: 'Studio: controller sensors', probes: [
+		'studio_physics_sensor_floor_distance', 'studio_physics_sensor_floor_footprint', 'studio_physics_sensor_floor_reach',
+		'studio_physics_sensor_floor_places', 'studio_physics_sensor_classic', 'studio_physics_sensor_ladder_extent',
+		'studio_physics_sensor_ladder_rungs', 'studio_physics_sensor_ladder_shapes', 'studio_physics_sensor_ladder_places',
+		'studio_physics_sensor_floor_front', 'studio_physics_sensor_ladder_reach', 'studio_physics_sensor_reads',
+		'studio_physics_sensor_floor_lean', 'studio_physics_ladder_turn',
+	] },
+	{ name: 'Studio: queries, humanoids and seats', probes: [
+		'studio_physics_query_params', 'studio_physics_humanoid_states', 'studio_physics_vehicle_seat_motors',
+		'studio_physics_vehicle_seat_floats', 'studio_physics_humanoid_state_times',
+	] },
 ];
 
 // The groups of listed probes ([{ name, probes }]) scored from the three sets' records ({ client, server, loopback }:

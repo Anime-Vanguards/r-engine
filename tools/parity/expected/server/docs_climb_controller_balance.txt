@@ -1,4 +1,5 @@
 # source: docs https://create.roblox.com/docs/reference/engine/classes/ClimbController
-BalanceSpeed 0.25 turns at 0.25
-faces the truss: true upright: true
-BalanceMaxTorque 0 faces it: false
+# docs conflict: BalanceSpeed: the page calls it the maximum angular speed used to align the root upright; a root that leans 20 degrees with BalanceSpeed 0.25 is not turning 0.7 seconds on in a Studio 0.751.630.7511057 play test's server (3 sessions), recording parity-server/docs_climb_controller_balance/2026-12-17-092640-d1fefc
+BalanceSpeed 0.25 turns at 0
+upright: true along its sensor's HitNormal: true
+BalanceMaxTorque 0 upright: false

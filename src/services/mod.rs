@@ -3215,13 +3215,37 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
         ("CylindricalConstraint", "AngularRestitution", 0.0, 1.0),
         ("SpringConstraint", "Coils", 0.0, 8.0),
         ("RopeConstraint", "WinchSpeed", 0.0, f64::INFINITY),
+        // (angles, lengths and sizes: Studio 0.751, recording physics-probes/eng-phys/constraint_ranges/2026-12-17-063503-804787)
+        ("HingeConstraint", "Radius", 0.0, f64::INFINITY),
+        ("BallSocketConstraint", "Radius", 0.0, f64::INFINITY),
+        ("CylindricalConstraint", "LowerAngle", -180.0, 180.0),
+        ("RodConstraint", "Length", 0.2f32 as f64, f64::INFINITY),
+        ("RodConstraint", "Thickness", 0.0, f64::INFINITY),
+        ("RopeConstraint", "Thickness", 0.0, f64::INFINITY),
+        ("RopeConstraint", "WinchTarget", 0.0, f64::INFINITY),
+        ("SpringConstraint", "MinLength", 0.0, f64::INFINITY),
+        ("SpringConstraint", "MaxLength", 0.1f32 as f64, f64::INFINITY),
+        ("SpringConstraint", "Radius", 0.0, f64::INFINITY),
+        ("SpringConstraint", "Thickness", 0.0, f64::INFINITY),
+        ("PrismaticConstraint", "Size", 0.0, f64::INFINITY),
+        ("HingeConstraint", "LowerAngle", -180.0, 180.0),
+        ("HingeConstraint", "UpperAngle", -180.0, 180.0),
+        ("BallSocketConstraint", "UpperAngle", 0.0, 180.0),
+        ("BallSocketConstraint", "TwistLowerAngle", -180.0, 180.0),
+        ("BallSocketConstraint", "TwistUpperAngle", -180.0, 180.0),
+        ("CylindricalConstraint", "InclinationAngle", -180.0, 180.0),
+        ("CylindricalConstraint", "UpperAngle", -180.0, 180.0),
+        ("UniversalConstraint", "MaxAngle", -180.0, 180.0),
+        ("RodConstraint", "LimitAngle0", 0.0, 180.0),
+        ("RodConstraint", "LimitAngle1", 0.0, 180.0),
+        ("TorsionSpringConstraint", "MaxAngle", 0.1f32 as f64, 180.0),
+        ("RopeConstraint", "Length", 0.0, f64::INFINITY),
+        ("SpringConstraint", "FreeLength", 0.1f32 as f64, f64::INFINITY),
         ("AlignPosition", "Responsiveness", 5.0, 200.0),
         ("AlignOrientation", "Responsiveness", 5.0, 200.0),
         ("BasePart", "RootPriority", -127.0, 127.0),
         ("ControllerPartSensor", "LadderSearchHeight", 0.0, f64::INFINITY),
         ("ControllerPartSensor", "LadderSearchOffset", 0.0, f64::INFINITY),
-        ("VehicleSeat", "SteerFloat", -1.0, 1.0),
-        ("VehicleSeat", "ThrottleFloat", -1.0, 1.0),
         ("Terrain", "WaterWaveSize", 0.0, 1.0),
         ("Terrain", "WaterWaveSpeed", 0.0, 100.0),
         ("Workspace", "AirTurbulenceIntensity", 0.0, 1.0),
@@ -3251,6 +3275,27 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
                 (value, _) => value,
             };
             set_property(engine, id, name, value);
+            Ok(())
+        }));
+    }
+    // A VehicleSeat's Throttle and Steer, "-1", "0" or "1", go with their floats: the float rounded, a half away from 0, and a
+    // write to either is kept within -1 to 1 (Studio 0.751, recording physics-probes/eng-phys/vehicle_seat_floats/2026-12-17-073552-d782b1).
+    for (float, whole) in [("ThrottleFloat", "Throttle"), ("SteerFloat", "Steer")] {
+        let (Some(seat), Some(float), Some(whole)) = (class(&reflection, "VehicleSeat"), n(float), n(whole)) else { continue };
+        behaviors.add_setter(seat, float, Rc::new(move |lua, engine, id, value| {
+            let Some(info) = engine.reflection.class_property(seat, float).cloned() else { return Ok(()) };
+            let Value::Number(number) = convert::coerce(lua, engine, &info, &value)? else { return Ok(()) };
+            let number = number.clamp(-1.0, 1.0);
+            set_property(engine, id, float, Value::Number(number));
+            set_property(engine, id, whole, Value::Number(number.round()));
+            Ok(())
+        }));
+        behaviors.add_setter(seat, whole, Rc::new(move |lua, engine, id, value| {
+            let Some(info) = engine.reflection.class_property(seat, whole).cloned() else { return Ok(()) };
+            let Value::Number(number) = convert::coerce(lua, engine, &info, &value)? else { return Ok(()) };
+            let number = number.clamp(-1.0, 1.0);
+            set_property(engine, id, whole, Value::Number(number));
+            set_property(engine, id, float, Value::Number(number));
             Ok(())
         }));
     }

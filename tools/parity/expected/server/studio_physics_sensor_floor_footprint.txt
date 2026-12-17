@@ -1,0 +1,91 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService), 3 sessions agree; recording physics-probes/eng-phys/sensor_floor_footprint/2026-12-17-073552-ccec55
+# captured: 2026-12-17
+a root 2, 2, 1, a post at 0 0: hit at its near edge true
+a root 2, 2, 1, a post at 0.4 0: hit at its near edge true
+a root 2, 2, 1, a post at -0.8 0: hit at its near edge true
+a root 2, 2, 1, a post at 1.05 0: hit at its near edge true
+a root 2, 2, 1, a post at 1.15 0: missed
+a root 2, 2, 1, a post at 2.05 0: missed
+a root 2, 2, 1, a post at 2.15 0: missed
+a root 2, 2, 1, a post at 0 0.3: hit at its near edge true
+a root 2, 2, 1, a post at 0.4 0.3: hit at its near edge true
+a root 2, 2, 1, a post at -0.8 0.3: hit at its near edge true
+a root 2, 2, 1, a post at 1.05 0.3: hit at its near edge true
+a root 2, 2, 1, a post at 1.15 0.3: missed
+a root 2, 2, 1, a post at 2.05 0.3: missed
+a root 2, 2, 1, a post at 2.15 0.3: missed
+a root 2, 2, 1, a post at 0 0.55: hit at its near edge true
+a root 2, 2, 1, a post at 0.4 0.55: hit at its near edge true
+a root 2, 2, 1, a post at -0.8 0.55: hit at its near edge true
+a root 2, 2, 1, a post at 1.05 0.55: hit at its near edge true
+a root 2, 2, 1, a post at 1.15 0.55: missed
+a root 2, 2, 1, a post at 2.05 0.55: missed
+a root 2, 2, 1, a post at 2.15 0.55: missed
+a root 2, 2, 1, a post at 0 0.65: missed
+a root 2, 2, 1, a post at 0.4 0.65: missed
+a root 2, 2, 1, a post at -0.8 0.65: missed
+a root 2, 2, 1, a post at 1.05 0.65: missed
+a root 2, 2, 1, a post at 1.15 0.65: missed
+a root 2, 2, 1, a post at 2.05 0.65: missed
+a root 2, 2, 1, a post at 2.15 0.65: missed
+a root 2, 2, 1, a post at 0 1.05: missed
+a root 2, 2, 1, a post at 0.4 1.05: missed
+a root 2, 2, 1, a post at -0.8 1.05: missed
+a root 2, 2, 1, a post at 1.05 1.05: missed
+a root 2, 2, 1, a post at 1.15 1.05: missed
+a root 2, 2, 1, a post at 2.05 1.05: missed
+a root 2, 2, 1, a post at 2.15 1.05: missed
+a root 2, 2, 1, a post at 0 1.15: missed
+a root 2, 2, 1, a post at 0.4 1.15: missed
+a root 2, 2, 1, a post at -0.8 1.15: missed
+a root 2, 2, 1, a post at 1.05 1.15: missed
+a root 2, 2, 1, a post at 1.15 1.15: missed
+a root 2, 2, 1, a post at 2.05 1.15: missed
+a root 2, 2, 1, a post at 2.15 1.15: missed
+a root 4, 2, 2, a post at 0 0: hit at its near edge true
+a root 4, 2, 2, a post at 0.4 0: hit at its near edge true
+a root 4, 2, 2, a post at -0.8 0: hit at its near edge true
+a root 4, 2, 2, a post at 1.05 0: hit at its near edge true
+a root 4, 2, 2, a post at 1.15 0: hit at its near edge true
+a root 4, 2, 2, a post at 2.05 0: missed
+a root 4, 2, 2, a post at 2.15 0: missed
+a root 4, 2, 2, a post at 0 0.3: hit at its near edge true
+a root 4, 2, 2, a post at 0.4 0.3: hit at its near edge true
+a root 4, 2, 2, a post at -0.8 0.3: hit at its near edge true
+a root 4, 2, 2, a post at 1.05 0.3: hit at its near edge true
+a root 4, 2, 2, a post at 1.15 0.3: hit at its near edge true
+a root 4, 2, 2, a post at 2.05 0.3: missed
+a root 4, 2, 2, a post at 2.15 0.3: missed
+a root 4, 2, 2, a post at 0 0.55: hit at its near edge true
+a root 4, 2, 2, a post at 0.4 0.55: hit at its near edge true
+a root 4, 2, 2, a post at -0.8 0.55: hit at its near edge true
+a root 4, 2, 2, a post at 1.05 0.55: hit at its near edge true
+a root 4, 2, 2, a post at 1.15 0.55: hit at its near edge true
+a root 4, 2, 2, a post at 2.05 0.55: missed
+a root 4, 2, 2, a post at 2.15 0.55: missed
+a root 4, 2, 2, a post at 0 0.65: hit at its near edge true
+a root 4, 2, 2, a post at 0.4 0.65: hit at its near edge true
+a root 4, 2, 2, a post at -0.8 0.65: hit at its near edge true
+a root 4, 2, 2, a post at 1.05 0.65: hit at its near edge true
+a root 4, 2, 2, a post at 1.15 0.65: hit at its near edge true
+a root 4, 2, 2, a post at 2.05 0.65: missed
+a root 4, 2, 2, a post at 2.15 0.65: missed
+a root 4, 2, 2, a post at 0 1.05: hit at its near edge true
+a root 4, 2, 2, a post at 0.4 1.05: hit at its near edge true
+a root 4, 2, 2, a post at -0.8 1.05: hit at its near edge true
+a root 4, 2, 2, a post at 1.05 1.05: hit at its near edge true
+a root 4, 2, 2, a post at 1.15 1.05: hit at its near edge true
+a root 4, 2, 2, a post at 2.05 1.05: missed
+a root 4, 2, 2, a post at 2.15 1.05: missed
+a root 4, 2, 2, a post at 0 1.15: missed
+a root 4, 2, 2, a post at 0.4 1.15: missed
+a root 4, 2, 2, a post at -0.8 1.15: missed
+a root 4, 2, 2, a post at 1.05 1.15: missed
+a root 4, 2, 2, a post at 1.15 1.15: missed
+a root 4, 2, 2, a post at 2.05 1.15: missed
+a root 4, 2, 2, a post at 2.15 1.15: missed
+a floor 0.5 higher on its right: Right 0 -1.5 0 0 1.00 0
+a floor 0.2 higher on its right: Right 0 -1.8 0 0 1.00 0
+a floor -0.5 higher on its right: Left 0 -2.0 0 0 1.00 0
+a floor sloping 30 degrees: 1.0 -1.9 0 -0.50 0.87 0 0 1.00 0
+done

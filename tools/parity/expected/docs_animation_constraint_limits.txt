@@ -1,3 +1,4 @@
 # source: docs https://create.roblox.com/docs/reference/engine/classes/AnimationConstraint
-MaxForce 16 moves it: true at most 2 a second: true
+# docs conflict: MaxForce: the page calls it the maximum force magnitude; a block of mass 8 pulled along two world axes at once gains more than 2 studs/second each second with MaxForce 16 in a Studio 0.751.630.7511057 play test's server (3 sessions), recording parity-server/docs_animation_constraint_limits/2026-12-17-092640-95e319
+MaxForce 16 moves it: true at most 2 a second: false
 MaxTorque 16 turns it: true at most 3 a second: true

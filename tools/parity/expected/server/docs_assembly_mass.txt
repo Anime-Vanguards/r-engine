@@ -1,5 +1,6 @@
 # source: docs https://create.roblox.com/docs/reference/engine/classes/BasePart
 # source: docs https://create.roblox.com/docs/reference/engine/datatypes/PhysicalProperties
+# docs conflict: a Massless part's own Mass: the page defines Mass as volume times density whatever Massless says; welded to another part it reads 0 in a Studio 0.751.630.7511057 play test's server, recording physics-probes/eng-phys/query/2026-12-17-053224-e78cd6
 2x2x2 density 1 Mass: 8
 2x3x4 density 0.5 Mass: 12
 GetMass equals Mass: true 12
@@ -7,6 +8,6 @@ GetMass equals Mass: true 12
 lone part AssemblyMass: 8
 welded 8 + 16 AssemblyMass: 24 24
 Massless non-root part dropped: 8 root is A: true
-Massless part keeps its Mass: 16
+Massless part's own Mass: 0
 lone Massless part AssemblyMass: 24
 all Massless, root D (16) only: true 16

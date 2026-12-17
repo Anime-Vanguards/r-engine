@@ -1,0 +1,33 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService), 3 sessions agree; recording physics-probes/eng-phys/ground_offset/2026-12-17-060246-6fdfaa
+# captured: 2026-12-17
+GroundOffset 2, started 3 up, half a second on: 3.0
+GroundOffset 2, started 4 up, half a second on: 3.0
+GroundOffset 2, started 2.5 up, half a second on: 3.0
+GroundOffset 2, started 1.5 up, half a second on: 3.0
+GroundOffset 3, started 5 up, half a second on: 4.0
+GroundOffset 3, started 4 up, half a second on: 4.0
+GroundOffset 3, started 3 up, half a second on: 4.0
+GroundOffset 1, started 2 up, half a second on: 2.0
+GroundOffset 1, started 3 up, half a second on: 2.0
+GroundOffset 0.5, started 1.5 up, half a second on: 1.5
+GroundOffset 2, a root 4 high started 4 up, half a second on: 4.0
+GroundOffset 2, a root 1 high started 2.5 up, half a second on: 2.5
+GroundOffset 2, StandForce 500 under a weight of 785, started 3 up, half a second on: 3.0
+GroundOffset 2, StandForce 1000 over a weight of 785, started 2 up, half a second on: 3.0
+GroundOffset 3, StandSpeed 1, started 2 up, half a second on: 4.0
+GroundOffset 2, started 3 up: 3.00
+GroundOffset 2, started 4 up: 2.98
+GroundOffset 2, started 2.5 up: 2.98
+GroundOffset 2, started 1.5 up: 2.98
+GroundOffset 3, started 5 up: 3.97
+GroundOffset 3, started 4 up: 4.00
+GroundOffset 3, started 3 up: 3.97
+GroundOffset 1, started 2 up: 2.00
+GroundOffset 1, started 3 up: 1.99
+GroundOffset 0.5, started 1.5 up: 1.50
+GroundOffset 2, a root 4 high started 4 up: 4.00
+GroundOffset 2, a root 1 high started 2.5 up: 2.50
+GroundOffset 2, StandForce 500 under a weight of 785, started 3 up: 3.00
+GroundOffset 2, StandForce 1000 over a weight of 785, started 2 up: 2.98
+GroundOffset 3, StandSpeed 1, started 2 up: 3.97
+done

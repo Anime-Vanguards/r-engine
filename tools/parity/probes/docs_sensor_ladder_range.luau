@@ -34,6 +34,8 @@ local Senses = Sensor(Part, { SearchDistance = 4, SensorMode = Enum.SensorMode.L
 -- docs: https://create.roblox.com/docs/reference/engine/classes/ControllerPartSensor#LadderSearchOffset: "Defaults to 5; clamped to non-negative values."
 print("defaults", Senses.LadderSearchHeight, Senses.LadderSearchOffset)
 local Climb = Truss(Vector3.new(0, 709, -4), 12)
+-- (a frame passes after the parts around the sensor change, before it is read)
+task.wait()
 -- docs: https://create.roblox.com/docs/reference/engine/classes/ControllerPartSensor#LadderSearchHeight: "the region extends upward to LadderSearchHeight minus LadderSearchOffset."
 print("a truss from 3 studs up, searched to 1:", Senses.SensedPart)
 Senses.LadderSearchHeight = 16

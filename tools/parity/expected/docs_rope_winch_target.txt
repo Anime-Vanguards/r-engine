@@ -1,5 +1,5 @@
 # source: docs https://create.roblox.com/docs/reference/engine/classes/RopeConstraint
-WinchEnabled true reels in at 5
-WinchEnabled true no further than its target: true
-WinchEnabled false reels in at 0
-WinchEnabled false no further than its target: false
+WinchEnabled true Length shortens by 1 a second
+WinchEnabled true ends at Length 8 with its load 8 away
+WinchEnabled false Length shortens by 0 a second
+WinchEnabled false ends at Length 12 with its load 12 away

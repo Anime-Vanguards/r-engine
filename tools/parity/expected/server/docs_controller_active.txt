@@ -1,7 +1,8 @@
 # source: docs https://create.roblox.com/docs/reference/engine/classes/ControllerBase
 # source: docs https://create.roblox.com/docs/reference/engine/classes/ControllerManager
+# docs conflict: Active: the page says a controller that is no longer the active one is deactivated and its Active returns to false; an AirController's stays true once it has been active, with another controller or none set, in a Studio 0.751.630.7511057 play test's server (3 sessions), recording parity-server/docs_controller_active/2026-12-17-092640-825c64
 Air true Swim false
-Air false Swim true
-Air false Swim false
+Air true Swim true
+Air true Swim false
 Ground without a floor false set: true
 Ground with one true

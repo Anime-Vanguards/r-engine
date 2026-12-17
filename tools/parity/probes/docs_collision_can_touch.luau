@@ -1,6 +1,7 @@
--- BasePart.CanTouch and touch connections: connecting Touched or TouchEnded on a part with CanTouch false throws,
--- connecting on a part with CanTouch true makes its TouchTransmitter "TouchInterest", and turning CanTouch off afterwards
--- disconnects the connection and removes the TouchTransmitter.
+-- parity: physics=on
+-- BasePart.CanTouch and touch connections: connecting Touched or TouchEnded on a part with CanTouch false (the page says it
+-- throws, Studio connects), connecting on a part with CanTouch true makes its TouchTransmitter "TouchInterest", and turning
+-- CanTouch off afterwards removes it (and, the page says, disconnects the connection; Studio keeps it connected).
 local function Status(Function)
 	return if pcall(Function) then "ok" else "error"
 end

@@ -1809,36 +1809,6 @@
 			"why": "a transition's per-frame signals: a Studio play test's client here runs about four frames to r-engine's one (about 240 a second against r-engine's 1/60 s step), so what the probe reads a fixed number of frames after a change follows Studio's frame rate, not a rule r-engine can match; open as STUDIO-FRAME-RATE (C10)"
 		}
 	],
-	"docs_assembly_mass": [
-		{
-			"line": "Massless part keeps its Mass: 16",
-			"why": "the reference defines BasePart.Mass as volume times density and Massless as only leaving the part out of its assembly's mass; r-engine reports a Massless part's own Mass as 0"
-		}
-	],
-	"docs_collision_can_touch": [
-		{
-			"line": "connect Touched with CanTouch false: error",
-			"why": "the reference says touch events cannot be set up on a CanTouch false part (connecting throws), connecting Touched creates a TouchTransmitter named TouchInterest, and setting CanTouch false disconnects the events; r-engine connects without an error, makes no TouchInterest and keeps the connection"
-		},
-		{
-			"line": "connect TouchEnded with CanTouch false: error",
-			"why": "the reference says touch events cannot be set up on a CanTouch false part (connecting throws), connecting Touched creates a TouchTransmitter named TouchInterest, and setting CanTouch false disconnects the events; r-engine connects without an error, makes no TouchInterest and keeps the connection"
-		},
-		{
-			"line": "TouchInterest after connecting: TouchTransmitter",
-			"why": "the reference says touch events cannot be set up on a CanTouch false part (connecting throws), connecting Touched creates a TouchTransmitter named TouchInterest, and setting CanTouch false disconnects the events; r-engine connects without an error, makes no TouchInterest and keeps the connection"
-		},
-		{
-			"line": "connection connected after CanTouch false: false",
-			"why": "the reference says touch events cannot be set up on a CanTouch false part (connecting throws), connecting Touched creates a TouchTransmitter named TouchInterest, and setting CanTouch false disconnects the events; r-engine connects without an error, makes no TouchInterest and keeps the connection"
-		}
-	],
-	"docs_query_overlap": [
-		{
-			"line": "box 1 stud from D, Tolerance 1 []",
-			"why": "the reference says GetPartBoundsInBox and GetPartBoundsInRadius test parts' bounding boxes, and OverlapParams.Tolerance is clamped to 0 to 0.05; r-engine tests a ball's own shape and raises on a Tolerance of 1"
-		}
-	],
 	"docs_audio_position_conflict": [
 		{
 			"line": "emitter by a part 1",
@@ -1931,10 +1901,326 @@
 			"why": "no open font file for Zekton in data/text-fonts.json yet, so r-engine measures it in SourceSans Pro Regular; open as TEXT-METRICS-751 (families)"
 		}
 	],
-	"docs_torsion_spring_defaults": [
+	"docs_rod_limit_angles": [
 		{
-			"line": "MaxTorque 1000",
-			"why": "the reference gives TorsionSpringConstraint.MaxTorque a default of 1000, and r-engine gives the infinite default its API data records; open until a Studio probe reads a new constraint's"
+			"line": "LimitsEnabled true at attachment 1 reaches 25: true passes 30: true",
+			"why": "Studio 0.751 lets the spinning block pass LimitAngle1 at Attachment1 (the case's docs conflict names the recording); r-engine holds it at the limit, as the reference says. Open: LEFT.md of the physics lane, ROD-LIMIT1"
+		}
+	],
+	"studio_physics_sensor_classic": [
+		{
+			"line": "Floor, posts from -1.2 to 1.2 along X at -0.6 along Z: ......xxxxxxxxxxxxx......",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		}
+	],
+	"docs_sensor_update_type": [
+		{
+			"line": "follows the slab: true",
+			"why": "r-engine keeps a sensor's outputs when only the parts around it move, as Studio 0.751 does in recording physics-probes/eng-phys/sensor_reads/2026-12-17-094229-780965; this case's own recording (3 sessions) is queued with STUDIO-HARNESS as engphys-18. Open: SENSOR-UPDATE-TYPE"
+		},
+		{
+			"line": "Manual, the slab gone: true fired: false",
+			"why": "r-engine keeps a sensor's outputs when only the parts around it move, as Studio 0.751 does in recording physics-probes/eng-phys/sensor_reads/2026-12-17-094229-780965; this case's own recording (3 sessions) is queued with STUDIO-HARNESS as engphys-18. Open: SENSOR-UPDATE-TYPE"
+		}
+	],
+	"studio_physics_sensor_floor_front": [
+		{
+			"line": "a root 2, 2, 1, posts 2 under its centre from -2.4 to 2.4 along X at -0.7 along Z: ......................xxxxx......................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 2, 2, 1, posts 2 under its centre from -2.4 to 2.4 along X at -0.6 along Z: ..................xxxxxxxxxxxxx..................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 2, 2, 1, posts 2 under its centre from -2.4 to 2.4 along X at -0.5 along Z: ...............xxxxxxxxxxxxxxxxxxx...............",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 2, 2, 1, posts 2 under its centre from -2.4 to 2.4 along X at 0.5 along Z: ...............xxxxxxxxxxxxxxxxxxx...............",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 2, 2, 1, posts 3.5 under its centre from -2.4 to 2.4 along X at -0.7 along Z: ......................xxxxx......................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 2, 2, 1, posts 3.5 under its centre from -2.4 to 2.4 along X at -0.6 along Z: ..................xxxxxxxxxxxxx..................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 2, 2, 1, posts 3.5 under its centre from -2.4 to 2.4 along X at -0.5 along Z: ...............xxxxxxxxxxxxxxxxxxx...............",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 2, 2, 1, posts 3.5 under its centre from -2.4 to 2.4 along X at 0.5 along Z: ...............xxxxxxxxxxxxxxxxxxx...............",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 4, 2, 2, posts 2 under its centre from -2.4 to 2.4 along X at -1.4 along Z: ......................xxxxx......................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 4, 2, 2, posts 2 under its centre from -2.4 to 2.4 along X at -1.3 along Z: ..................xxxxxxxxxxxxx..................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 4, 2, 2, posts 2 under its centre from -2.4 to 2.4 along X at -1.2 along Z: ..............xxxxxxxxxxxxxxxxxxxxx..............",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 4, 2, 2, posts 2 under its centre from -2.4 to 2.4 along X at -1.1 along Z: ..........xxxxxxxxxxxxxxxxxxxxxxxxxxxxx..........",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 4, 2, 2, posts 2 under its centre from -2.4 to 2.4 along X at -1.0 along Z: ......xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx......",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 2, 2, 2, posts 2 under its centre from -2.4 to 2.4 along X at -1.4 along Z: .......................xxx.......................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 2, 2, 2, posts 2 under its centre from -2.4 to 2.4 along X at -1.3 along Z: .....................xxxxxxx.....................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 2, 2, 2, posts 2 under its centre from -2.4 to 2.4 along X at -1.2 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 2, 2, 2, posts 2 under its centre from -2.4 to 2.4 along X at -1.1 along Z: .................xxxxxxxxxxxxxxx.................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 2, 2, 2, posts 2 under its centre from -2.4 to 2.4 along X at -1.0 along Z: ...............xxxxxxxxxxxxxxxxxxx...............",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at -1.8 along Z: ......................xxxxx......................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at -1.7 along Z: .....................xxxxxxx.....................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at -1.6 along Z: ....................xxxxxxxxx....................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at -1.5 along Z: ....................xxxxxxxxx....................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at -1.4 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at -1.3 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at -1.2 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at -1.1 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at -1.0 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at -0.9 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at -0.8 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at -0.7 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at -0.6 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at -0.5 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at -0.4 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at -0.3 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at -0.2 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at -0.1 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at 0 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at 0.1 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at 0.2 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at 0.3 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at 0.4 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at 0.5 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at 0.6 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at 0.7 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at 0.8 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at 0.9 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at 1.0 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at 1.1 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at 1.2 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at 1.3 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		},
+		{
+			"line": "a root 1, 2, 3, posts 2 under its centre from -2.4 to 2.4 along X at 1.4 along Z: ...................xxxxxxxxxxx...................",
+			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
+		}
+	],
+	"studio_physics_controller_rules": [
+		{
+			"line": "a GroundController, GroundOffset 5, no sensor at all, its root 4 over a floor and passing through parts: Active true, its bottom 4.95 over the floor",
+			"why": "a GroundController with no GroundSensor is active near a floor in Studio 0.751, over a range of heights that follows no rule found yet; in r-engine it needs a sensor. Open: GROUND-NO-SENSOR"
+		},
+		{
+			"line": "a GroundController, GroundOffset 5, a ControllerPartSensor in its root that the manager doesn't name, its root 4 over a floor and passing through parts: Active true, its bottom 4.95 over the floor",
+			"why": "a GroundController with no GroundSensor is active near a floor in Studio 0.751, over a range of heights that follows no rule found yet; in r-engine it needs a sensor. Open: GROUND-NO-SENSOR"
+		},
+		{
+			"line": "a GroundController, GroundOffset 2, no sensor at all, its root 4 over a floor and passing through parts: Active true, its bottom 1.98 over the floor",
+			"why": "a GroundController with no GroundSensor is active near a floor in Studio 0.751, over a range of heights that follows no rule found yet; in r-engine it needs a sensor. Open: GROUND-NO-SENSOR"
+		},
+		{
+			"line": "a GroundController without a GroundSensor, GroundOffset 2, no gravity: Active with its root's bottom this far over a floor: 1 true, 3 true, 6 false, 10 false, 20 false, 40 false, 100 false",
+			"why": "a GroundController with no GroundSensor is active near a floor in Studio 0.751, over a range of heights that follows no rule found yet; in r-engine it needs a sensor. Open: GROUND-NO-SENSOR"
+		},
+		{
+			"line": "a GroundController without a GroundSensor, GroundOffset 5, no gravity: Active with its root's bottom this far over a floor: 1 true, 3 true, 6 true, 10 false, 20 false, 40 false, 100 false",
+			"why": "a GroundController with no GroundSensor is active near a floor in Studio 0.751, over a range of heights that follows no rule found yet; in r-engine it needs a sensor. Open: GROUND-NO-SENSOR"
+		}
+	],
+	"studio_physics_constraint_motion": [
+		{
+			"line": "PrimaryAxis then SecondaryAxis: the block ends 0.1 degrees from the frame of those axes, turning at 0",
+			"why": "Studio 0.751's AlignOrientation ends 0.1 degrees from the frame of the two axes; r-engine reaches it. Open: ALIGN-AXES-CFRAME"
+		}
+	],
+	"docs_swim_controller": [
+		{
+			"line": "a tenth of BaseTurnSpeed 5: pitch 0.5 roll 0",
+			"why": "r-engine's turn closes in on its goal as a spring and still turns at 0.003 radians a second when the case reads it; Studio 0.751 has stopped (the case's docs conflict names the recording). Open: SWIM-SETTLE"
+		}
+	],
+	"studio_physics_humanoid_state_times": [
+		{
+			"line": "Humanoid.Touched, a part dropped on the head: Dropped touched Head; events for the rig's own parts 0",
+			"why": "Humanoid.Touched does not fire in r-engine yet. Open: HUMANOID-TOUCHED"
+		}
+	],
+	"docs_climb_controller_balance": [
+		{
+			"line": "BalanceSpeed 0.25 turns at 0",
+			"why": "Studio 0.751's ClimbController with BalanceSpeed 0.25 has stopped turning when the case reads it (the case's docs conflict names the recording); r-engine still turns at 0.25. Open: CLIMB-BALANCE"
+		}
+	],
+	"studio_physics_ground_reach": [
+		{
+			"line": "a GroundController without a GroundSensor, GroundOffset 1, a root 2 x 2 x 1, no gravity: Active with its root's bottom from 0.25 to 1.75 over a floor, of 0.25 to 10.00 in steps of 0.25",
+			"why": "a GroundController with no GroundSensor is active near a floor in Studio 0.751, over a range of heights that follows no rule found yet; in r-engine it needs a sensor. Open: GROUND-NO-SENSOR"
+		},
+		{
+			"line": "a GroundController without a GroundSensor, GroundOffset 2, a root 2 x 2 x 1, no gravity: Active with its root's bottom from 1.25 to 2.50 over a floor, of 1.25 to 11.00 in steps of 0.25",
+			"why": "a GroundController with no GroundSensor is active near a floor in Studio 0.751, over a range of heights that follows no rule found yet; in r-engine it needs a sensor. Open: GROUND-NO-SENSOR"
+		},
+		{
+			"line": "a GroundController without a GroundSensor, GroundOffset 3, a root 2 x 2 x 1, no gravity: Active with its root's bottom from 2.25 to 4.50 over a floor, of 2.25 to 12.00 in steps of 0.25",
+			"why": "a GroundController with no GroundSensor is active near a floor in Studio 0.751, over a range of heights that follows no rule found yet; in r-engine it needs a sensor. Open: GROUND-NO-SENSOR"
+		},
+		{
+			"line": "a GroundController without a GroundSensor, GroundOffset 5, a root 2 x 2 x 1, no gravity: Active with its root's bottom from 4.25 to 7.25 over a floor, of 4.25 to 14.00 in steps of 0.25",
+			"why": "a GroundController with no GroundSensor is active near a floor in Studio 0.751, over a range of heights that follows no rule found yet; in r-engine it needs a sensor. Open: GROUND-NO-SENSOR"
+		},
+		{
+			"line": "a GroundController without a GroundSensor, GroundOffset 8, a root 2 x 2 x 1, no gravity: Active with its root's bottom from 11.50 to 11.50 over a floor, of 7.25 to 17.00 in steps of 0.25",
+			"why": "a GroundController with no GroundSensor is active near a floor in Studio 0.751, over a range of heights that follows no rule found yet; in r-engine it needs a sensor. Open: GROUND-NO-SENSOR"
+		},
+		{
+			"line": "a GroundController without a GroundSensor, GroundOffset 0.5, a root 2 x 4 x 1, no gravity: Active with its root's bottom from 0.25 to 1.25 over a floor, of 0.25 to 9.50 in steps of 0.25",
+			"why": "a GroundController with no GroundSensor is active near a floor in Studio 0.751, over a range of heights that follows no rule found yet; in r-engine it needs a sensor. Open: GROUND-NO-SENSOR"
+		},
+		{
+			"line": "a GroundController without a GroundSensor, GroundOffset 1, a root 2 x 4 x 1, no gravity: Active with its root's bottom from 0.25 to 2.00 over a floor, of 0.25 to 10.00 in steps of 0.25",
+			"why": "a GroundController with no GroundSensor is active near a floor in Studio 0.751, over a range of heights that follows no rule found yet; in r-engine it needs a sensor. Open: GROUND-NO-SENSOR"
+		},
+		{
+			"line": "a GroundController without a GroundSensor, GroundOffset 2, a root 2 x 4 x 1, no gravity: Active with its root's bottom from 1.25 to 3.50 over a floor, of 1.25 to 11.00 in steps of 0.25",
+			"why": "a GroundController with no GroundSensor is active near a floor in Studio 0.751, over a range of heights that follows no rule found yet; in r-engine it needs a sensor. Open: GROUND-NO-SENSOR"
+		},
+		{
+			"line": "a GroundController without a GroundSensor, GroundOffset 3, a root 2 x 4 x 1, no gravity: Active with its root's bottom from 2.25 to 4.75 over a floor, of 2.25 to 12.00 in steps of 0.25",
+			"why": "a GroundController with no GroundSensor is active near a floor in Studio 0.751, over a range of heights that follows no rule found yet; in r-engine it needs a sensor. Open: GROUND-NO-SENSOR"
+		},
+		{
+			"line": "a GroundController without a GroundSensor, GroundOffset 8, a root 2 x 4 x 1, no gravity: Active with its root's bottom from 7.25 to 11.75 over a floor, of 7.25 to 17.00 in steps of 0.25",
+			"why": "a GroundController with no GroundSensor is active near a floor in Studio 0.751, over a range of heights that follows no rule found yet; in r-engine it needs a sensor. Open: GROUND-NO-SENSOR"
+		}
+	],
+	"studio_physics_align_axes": [
+		{
+			"line": "the CFrame's ZVector then: 0.1806 -0.0014 -0.2025, written 0.7174 -0.2713 0.6417",
+			"why": "after PrimaryAxis and SecondaryAxis are written, Studio 0.751's CFrame reads a ZVector that is not a unit vector; r-engine keeps the frame orthonormal. Open: ALIGN-AXES-CFRAME"
 		}
 	]
 }

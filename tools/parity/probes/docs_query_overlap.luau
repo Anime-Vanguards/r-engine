@@ -1,6 +1,6 @@
 -- GetPartBoundsInBox, GetPartBoundsInRadius and GetPartsInPart (https://create.roblox.com/docs/reference/engine/classes/WorldRoot#GetPartBoundsInBox):
 -- what each returns on a hit and a miss, MaxParts capping the count, the bounds queries matching a ball's bounding box where
--- GetPartsInPart checks its exact volume, and Tolerance clamped to 0.05 studs. Anchored parts; the scene is 256 studs out.
+-- GetPartsInPart checks its exact volume, and a Tolerance over 0.05 studs. Anchored parts; the scene is 256 studs out.
 local Root = Instance.new("Folder")
 Root.Name = "DocsQueryOverlap"
 Root.Parent = workspace
@@ -77,8 +77,7 @@ print("part in ball corner", Has(workspace:GetPartsInPart(CornerQuery), Ball))
 -- docs: https://create.roblox.com/docs/reference/engine/classes/WorldRoot#GetPartsInPart: "returns an array of parts whose occupied space is shared with the given part"
 print("part at ball centre", Has(workspace:GetPartsInPart(CentreQuery), Ball))
 
--- a Tolerance of 1 clamped to 0.05 leaves a query box 1 stud clear of D still clear of it (printed as "error" if setting
--- it throws)
+-- (the page says a Tolerance of 1 is clamped to 0.05; in Studio, setting it throws, printed as "error")
 local Ok, Found = pcall(function()
 	local Tolerant = OverlapParams.new()
 	Tolerant.Tolerance = 1

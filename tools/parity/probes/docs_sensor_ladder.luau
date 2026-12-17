@@ -35,20 +35,24 @@ local function Truss(Position, Height)
 	return Made
 end
 
-local Part = Block(Vector3.new(0, 700, 0), nil, true)
-local Senses = Sensor(Part, { SearchDistance = 4, SensorMode = Enum.SensorMode.Ladder })
-local Wall = Floor(Vector3.new(0, 700, -4), Vector3.new(12, 30, 2))
-print("a flat wall:", Senses.SensedPart)
-Wall:Destroy()
-local Climb = Truss(Vector3.new(0, 700, -4), 30)
+-- (each sensor is first read once the parts around it are in place)
+local function Faces(X)
+	local Part = Block(Vector3.new(X, 700, 0), nil, true)
+	return Part, Sensor(Part, { SearchDistance = 4, SensorMode = Enum.SensorMode.Ladder })
+end
+local _, AtWall = Faces(0)
+Floor(Vector3.new(0, 700, -4), Vector3.new(12, 30, 2))
+print("a flat wall:", AtWall.SensedPart)
+local _, Senses = Faces(100)
+local Climb = Truss(Vector3.new(100, 700, -4), 30)
 -- docs: https://create.roblox.com/docs/reference/engine/enums/SensorMode#Ladder: "Detects ladder surfaces adjacent to the part using the modern piercing-based detection algorithm."
 print("Ladder:", Senses.SensedPart == Climb, "facing the part:", Senses.HitNormal:Dot(Vector3.zAxis) > 0.999)
 Senses.SensorMode = Enum.SensorMode.ClassicLadder
 -- docs: https://create.roblox.com/docs/reference/engine/enums/SensorMode#ClassicLadder: "Detects ladder surfaces adjacent to the part using the legacy ladder detection algorithm."
 print("ClassicLadder:", Senses.SensedPart == Climb)
-Senses.SensorMode = Enum.SensorMode.Ladder
-Climb.CFrame = CFrame.new(0, 700, 4)
+local Turned, Behind = Faces(200)
+local Back = Truss(Vector3.new(200, 700, 4), 30)
 -- docs: https://create.roblox.com/docs/reference/engine/classes/ControllerPartSensor#SensorMode: "It currently always senses along the forward vector of its parent BasePart."
-print("behind the part:", Senses.SensedPart)
-Part.CFrame *= CFrame.Angles(0, math.pi, 0)
-print("turned round:", Senses.SensedPart == Climb)
+print("behind the part:", Behind.SensedPart)
+Turned.CFrame *= CFrame.Angles(0, math.pi, 0)
+print("turned round:", Behind.SensedPart == Back)

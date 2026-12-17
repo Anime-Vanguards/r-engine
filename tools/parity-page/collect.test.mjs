@@ -497,10 +497,11 @@ test('Physics scores its documented-behaviour probes from the probe records, aft
 	short.client = short.client.filter((r) => r.name !== 'docs_query_overlap');
 	short.server = short.server.filter((r) => r.name !== 'docs_query_overlap');
 	assert.throws(() => physicsCategory({ solver: 'legacy', studio: '0.747.0.1', rows: [row('drop/cube', 'exact')] }, { ...allowed, rows: short }), /Physics probe docs_query_overlap has no record/);
-	// (the repository's docs probes say where their lines come from)
+	// (the repository's probes say where their lines come from: the reference for a docs case, a Studio recording for a Studio one)
 	for (const { probes } of PHYSICS_PROBES) for (const probe of probes) {
 		const files = probe.startsWith('loopback/') ? [`tools/parity/expected/${probe}.txt`] : [`tools/parity/expected/${probe}.txt`, `tools/parity/expected/server/${probe}.txt`];
-		assert.ok(files.some((f) => recording(f) === 'docs'), `${probe}: no docs-sourced expected file`);
+		const source = probe.startsWith('studio_physics_') ? 'studio' : 'docs';
+		assert.ok(files.some((f) => recording(f) === source), `${probe}: no expected file from ${source}`);
 	}
 });
 

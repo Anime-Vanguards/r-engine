@@ -1,0 +1,32 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService), 3 sessions agree; recording physics-probes/eng-phys/ladder_turn/2026-12-17-101753-352ea5
+# captured: 2026-12-17
+a Ladder sensor on a part turned 0 degrees from a truss: found true, HitNormal 0 0 1.000
+a Ladder sensor on a part turned 2 degrees from a truss: found true, HitNormal 0.035 0 0.999
+a Ladder sensor on a part turned 4 degrees from a truss: found true, HitNormal 0.070 0 0.998
+a Ladder sensor on a part turned 6 degrees from a truss: found true, HitNormal 0.105 0 0.995
+a Ladder sensor on a part turned 8 degrees from a truss: found true, HitNormal 0.139 0 0.990
+a Ladder sensor on a part turned 10 degrees from a truss: found true, HitNormal 0.174 0 0.985
+a Ladder sensor on a part turned 12 degrees from a truss: found true, HitNormal 0.208 0 0.978
+a Ladder sensor on a part turned 14 degrees from a truss: found true, HitNormal 0.242 0 0.970
+a Ladder sensor on a part turned 16 degrees from a truss: found true, HitNormal 0.276 0 0.961
+a Ladder sensor on a part turned 18 degrees from a truss: found true, HitNormal 0.309 0 0.951
+a Ladder sensor on a part turned 20 degrees from a truss: found true, HitNormal 0.342 0 0.940
+a Ladder sensor on a part turned 22 degrees from a truss: found true, HitNormal 0.375 0 0.927
+a Ladder sensor on a part turned 24 degrees from a truss: found true, HitNormal 0.407 0 0.914
+a Ladder sensor on a part turned 0 degrees from rungs: found true, HitNormal 0 0 1.000
+a Ladder sensor on a part turned 2 degrees from rungs: found true, HitNormal 0.035 0 0.999
+a Ladder sensor on a part turned 4 degrees from rungs: found true, HitNormal 0.070 0 0.998
+a Ladder sensor on a part turned 6 degrees from rungs: found true, HitNormal 0.105 0 0.995
+a Ladder sensor on a part turned 8 degrees from rungs: found true, HitNormal 0.139 0 0.990
+a Ladder sensor on a part turned 10 degrees from rungs: found true, HitNormal 0.174 0 0.985
+a Ladder sensor on a part turned 12 degrees from rungs: found true, HitNormal 0.208 0 0.978
+a Ladder sensor on a part turned 14 degrees from rungs: found true, HitNormal 0.242 0 0.970
+a Ladder sensor on a part turned 16 degrees from rungs: found true, HitNormal 0.276 0 0.961
+a Ladder sensor on a part turned 18 degrees from rungs: found true, HitNormal 0.309 0 0.951
+a Ladder sensor on a part turned 20 degrees from rungs: found true, HitNormal 0.342 0 0.940
+a Ladder sensor on a part turned 22 degrees from rungs: found true, HitNormal 0.375 0 0.927
+a Ladder sensor on a part turned 24 degrees from rungs: found true, HitNormal 0.407 0 0.914
+a truss 6 wide, its middle 5 ahead: found by a part turned this many degrees: 8 true, 10 true, 12 true, 14 true, 16 false, 18 false, 20 false, 22 false, 24 false
+a truss 2 wide, its middle 2 ahead: found by a part turned this many degrees: 8 true, 10 true, 12 true, 14 true, 16 true, 18 true, 20 true, 22 true, 24 true
+a truss 2 wide, its middle 6 ahead: found by a part turned this many degrees: 8 true, 10 true, 12 false, 14 false, 16 false, 18 false, 20 false, 22 false, 24 false
+done

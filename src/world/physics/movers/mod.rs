@@ -199,7 +199,7 @@ fn install_orientation(engine: &Rc<Engine>) {
         r.name_id("PrimaryAxisOnly"), r.name_id("AlignType"), r.enum_item("AlignType", "Parallel"), r.enum_item("AlignType", "AllAxes")) else { return };
     // In both 0.747 movers/look-at-goal captures the latest write set the translation for both getters.
     world::cframe_view(engine, "AlignOrientation", "LookAtPosition", world::read_position, world::write_position, false);
-    world::cframe_view(engine, "AlignOrientation", "PrimaryAxis", world::read_axis, world::write_axis, false);
+    world::cframe_view(engine, "AlignOrientation", "PrimaryAxis", world::read_axis, world::write_primary_axis, false);
     world::cframe_view(engine, "AlignOrientation", "SecondaryAxis", world::read_secondary_axis, world::write_secondary_axis, false);
     let mut behaviors = engine.behaviors.borrow_mut();
     behaviors.add_setter(class, primary, Rc::new(move |_, engine, id, value| {

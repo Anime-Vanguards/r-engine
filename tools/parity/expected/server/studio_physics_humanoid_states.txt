@@ -1,0 +1,15 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService), 3 sessions agree; recording physics-probes/eng-phys/humanoid_states/2026-12-17-063503-63ffe7
+# captured: 2026-12-17
+R6 Running, ChangeState(None): Running, its root 3.0 up, solid Head Torso
+R6 Running, ChangeState(Flying): Running, its root 3.0 up, solid Head Torso
+R6 Running, ChangeState(RunningNoPhysics): Running, its root 3.0 up, solid Head Torso
+R6 Running, ChangeState(StrafingNoPhysics): Running, its root 3.0 up, solid Head Torso
+R6 Running, ChangeState(PlatformStanding): Running, its root 3.0 up, solid Head Torso
+R6 Running, ChangeState(Physics): Physics, its root 3.0 up, solid Head Left Arm Left Leg Right Arm Right Leg Torso
+R15 Running, ChangeState(None): Running, its root 3.2 up, solid Head HumanoidRootPart LowerTorso UpperTorso
+R15 Running, ChangeState(Flying): Running, its root 3.2 up, solid Head HumanoidRootPart LowerTorso UpperTorso
+R15 Running, ChangeState(RunningNoPhysics): Running, its root 3.2 up, solid Head HumanoidRootPart LowerTorso UpperTorso
+R15 Running, ChangeState(StrafingNoPhysics): Running, its root 3.2 up, solid Head HumanoidRootPart LowerTorso UpperTorso
+R15 Running, ChangeState(PlatformStanding): Running, its root 3.2 up, solid Head HumanoidRootPart LowerTorso UpperTorso
+R15 Running, ChangeState(Physics): Physics, its root 3.2 up, solid Head HumanoidRootPart LeftFoot LeftHand LeftLowerArm LeftLowerLeg LeftUpperArm LeftUpperLeg LowerTorso RightFoot RightHand RightLowerArm RightLowerLeg RightUpperArm RightUpperLeg UpperTorso
+done

@@ -20,6 +20,7 @@ use std::rc::Rc;
 use mlua::Value as LuaValue;
 use crate::{Engine, lua::convert, services::{getter, method}, value::Value, world};
 use articulated::{CLASSES, Kind, pose};
+pub(super) use distance::{Winches, reel};
 use drive::{Coordinate, Drive, Limits};
 use geometry::{Pair, Rows, Warm, angle, cross_axis, position};
 use inputs::{Inputs, Keys};
@@ -28,6 +29,7 @@ pub(super) use pivot_pairs::PivotPairs;
 pub(super) fn install(engine: &Rc<Engine>) {
     let keys = Rc::new(Keys::new(&engine.reflection));
     articulated::install(engine, keys.clone());
+    distance::install(engine, keys.clone());
     let r = &engine.reflection;
     let mut behaviors = engine.behaviors.borrow_mut();
     // "The unit vector direction of the rotation axis in world coordinates", InclinationAngle degrees from Attachment0's X axis in

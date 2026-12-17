@@ -7,6 +7,7 @@ print("LimitsEnabled", Made.LimitsEnabled)
 -- docs: https://create.roblox.com/docs/reference/engine/classes/TorsionSpringConstraint#MaxAngle: "Default value is 45 degrees."
 print("MaxAngle", P.num(Made.MaxAngle))
 -- docs: https://create.roblox.com/docs/reference/engine/classes/TorsionSpringConstraint#MaxTorque: "This property determines the maximum torque supported by the torsion spring. Defaults to 1000."
+-- (Studio: infinite)
 print("MaxTorque", P.num(Made.MaxTorque))
 -- docs: https://create.roblox.com/docs/reference/engine/classes/TorsionSpringConstraint#Radius: "This property indicates the visualization radius of the spring, in studs. Default value is 0.4."
 print("Radius", string.format("%.4g", Made.Radius))

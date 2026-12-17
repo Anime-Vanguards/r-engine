@@ -1,6 +1,5 @@
 -- parity: physics=on
--- GroundController.GroundOffset: a root under it is raised to it, one above it only falls, and no GroundSensor means no
--- force.
+-- GroundController.GroundOffset: a root whose bottom is under it is raised to it, and one above it only falls.
 local function Block(Position, Size, Anchored)
 	local Made = Instance.new("Part")
 	Made.Size = Size or Vector3.new(2, 2, 2)
@@ -72,8 +71,5 @@ local High = Walker(Vector3.new(20, 310, 0), nil, { GroundOffset = 5 })
 Simulate(0.15)
 print("above it, falls:", High.AssemblyLinearVelocity.Y < -15)
 Simulate(2)
-print("from below", Near(Low.Position.Y - 300, 5), "from above", Near(High.Position.Y - 300, 5))
--- docs: https://create.roblox.com/docs/reference/engine/classes/ControllerManager#GroundSensor: "A reference to the sensor data used while a GroundController is active."
-local Blind = Rig("GroundController", Vector3.new(0, 305, 20), nil, { GroundOffset = 5 })
-Simulate(0.5)
-print("without a GroundSensor, falls:", Blind.Position.Y < 300)
+-- (the root is 2 studs high and the floor's top is at 300: its bottom is at Position.Y - 301)
+print("from below", Near(Low.Position.Y - 301, 5), "from above", Near(High.Position.Y - 301, 5))

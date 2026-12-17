@@ -1,0 +1,10 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService), 3 sessions agree; recording physics-probes/eng-phys/rod_limit_angles/2026-12-17-073552-bd71c5
+# captured: 2026-12-17
+the rod goes to 5 X, LimitAngle1 60: attachment 1's axis and the way back to attachment 0 part by at most 65 degrees true, by 55 at some time true
+the rod goes to 5 X, LimitAngle1 120: attachment 1's axis and the way back to attachment 0 part by at most 125 degrees true, by 115 at some time true
+the rod goes to -5 X, LimitAngle1 30: attachment 1's axis and the way back to attachment 0 part by at most 35 degrees true, by 25 at some time true
+the rod goes to -5 X, LimitAngle1 90: attachment 1's axis and the way back to attachment 0 part by at most 95 degrees true, by 85 at some time true
+the rod goes to -5 X, LimitAngle1 150: attachment 1's axis and the way back to attachment 0 part by at most 155 degrees true, by 145 at some time true
+LimitAngle0 30: attachment 0's axis and the way to attachment 1 part by at most 35 degrees true, by 25 at some time true
+LimitAngle0 80: attachment 0's axis and the way to attachment 1 part by at most 85 degrees true, by 75 at some time true
+done

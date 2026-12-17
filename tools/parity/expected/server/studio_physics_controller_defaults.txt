@@ -1,0 +1,58 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService), 3 sessions agree; recording physics-probes/eng-phys/controller_defaults/2026-12-17-063503-f680b6
+# captured: 2026-12-17
+ControllerManager.BaseMoveSpeed 16
+ControllerManager.BaseTurnSpeed 8
+ControllerManager.MovingDirection 0, 0, 0
+ControllerManager.FacingDirection 0, 0, 1
+ControllerManager.UpDirection 0, 1, 0
+ControllerManager.ActiveController nil
+ControllerManager.RootPart nil
+GroundController.Active false
+GroundController.MoveSpeedFactor 1
+GroundController.AccelerationTime 0
+GroundController.DecelerationTime 0
+GroundController.AccelerationLean 1
+GroundController.DecelerationLean error: DecelerationLean is not a valid member of GroundController "GroundController"
+GroundController.Friction 2
+GroundController.FrictionWeight 1
+GroundController.GroundOffset 1
+GroundController.StandForce 10000
+GroundController.StandSpeed 100
+GroundController.TurnSpeedFactor 1
+GroundController.BalanceMaxTorque 10000
+GroundController.BalanceSpeed 100
+GroundController.BalanceRigidityEnabled false
+AirController.Active false
+AirController.MoveSpeedFactor 1
+AirController.MoveMaxForce 1000
+AirController.MaintainLinearMomentum true
+AirController.MaintainAngularMomentum true
+AirController.TurnMaxTorque 10000
+AirController.TurnSpeedFactor 1
+AirController.BalanceMaxTorque 10000
+AirController.BalanceSpeed 100
+AirController.BalanceRigidityEnabled false
+ClimbController.Active false
+ClimbController.MoveSpeedFactor 1
+ClimbController.MoveMaxForce 10000
+ClimbController.AccelerationTime 0
+ClimbController.BalanceMaxTorque 10000
+ClimbController.BalanceSpeed 100
+ClimbController.BalanceRigidityEnabled false
+SwimController.Active false
+SwimController.MoveSpeedFactor 1
+SwimController.AccelerationTime 0
+SwimController.PitchMaxTorque 10000
+SwimController.PitchSpeedFactor 1
+SwimController.RollMaxTorque 10000
+SwimController.RollSpeedFactor 1
+ControllerPartSensor.SearchDistance 0
+ControllerPartSensor.SensorMode Enum.SensorMode.Floor
+ControllerPartSensor.UpdateType Enum.SensorUpdateType.OnRead
+ControllerPartSensor.LadderSearchHeight 6
+ControllerPartSensor.LadderSearchOffset 5
+ControllerPartSensor.SensedPart nil
+ControllerPartSensor.HitNormal 0, 1, 0
+ControllerPartSensor.HitFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+ControllerPartSensor.SensedMaterial Enum.Material.Air
+done

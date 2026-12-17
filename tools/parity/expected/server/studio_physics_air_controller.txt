@@ -1,0 +1,10 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService), 3 sessions agree; recording physics-probes/eng-phys/air_controller/2026-12-17-073552-7a487c
+# captured: 2026-12-17
+MoveMaxForce 100 on a mass of 4: speeds up by 25
+MoveMaxForce 400 on a mass of 4: speeds up by 100
+MoveMaxForce 1000 on a mass of 4: speeds up by 250
+MaintainLinearMomentum true: 0 7.0 -10.0
+MaintainLinearMomentum true with MovingDirection X at 5: 5.0 0 0
+MaintainLinearMomentum false: 0 7.0 0
+MaintainLinearMomentum false with MovingDirection X at 5: 5.0 0 0
+done

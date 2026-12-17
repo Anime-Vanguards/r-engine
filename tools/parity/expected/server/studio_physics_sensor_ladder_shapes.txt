@@ -1,0 +1,11 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService), 3 sessions agree; recording physics-probes/eng-phys/sensor_ladder_shapes/2026-12-17-060246-ac335f
+# captured: 2026-12-17
+LadderSearchOffset 5, a rung at 0 and one under it, openings of 0.25 to 4: 0.11 0.11 0.11 0.11 0.11 0.11 no no no no no no no no no no
+LadderSearchOffset 5, one rung from -2 up, 0.25 to 4 tall: no no no no no no no no no no no no no no no no
+LadderSearchOffset 5, a ledge whose top is at -4 to 1: no no no no no no no no no no no
+LadderSearchOffset 5, a truss 4 high whose top is at -4 to 2: no no no no no -1.60 -1.60 -1.60 -1.60 -1.60 -1.60 -1.60 -1.60
+LadderSearchOffset 3, a rung at 0 and one under it, openings of 0.25 to 4: 0.11 0.11 0.11 0.11 0.11 0.11 no no no no no no no no no no
+LadderSearchOffset 3, one rung from -2 up, 0.25 to 4 tall: no no no no no no no no no no no no no no no no
+LadderSearchOffset 3, a ledge whose top is at -4 to 1: no no no no no no no no no no no
+LadderSearchOffset 3, a truss 4 high whose top is at -4 to 2: no no no no no -1.60 -1.60 -1.60 -1.60 -1.60 -1.60 -1.60 -1.60
+done

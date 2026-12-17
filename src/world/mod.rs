@@ -579,6 +579,10 @@ fn write_axis(t: &Affine3A, value: &Value) -> Option<Affine3A> {
     Some(frame::with_axis(t, frame::vector_of(value)?))
 }
 
+fn write_primary_axis(t: &Affine3A, value: &Value) -> Option<Affine3A> {
+    Some(frame::with_primary_axis(t, frame::vector_of(value)?))
+}
+
 fn read_secondary_axis(t: &Affine3A) -> Value {
     frame::vector_value(Vec3::from(t.matrix3.y_axis))
 }

@@ -1,8 +1,10 @@
 # source: docs https://create.roblox.com/docs/reference/engine/classes/BasePart
 # source: docs https://create.roblox.com/docs/reference/engine/classes/TouchTransmitter
-connect Touched with CanTouch false: error
-connect TouchEnded with CanTouch false: error
+# docs conflict: connecting with CanTouch false: the page says it throws; it connects in a Studio 0.751.630.7511057 play test's server, recording physics-probes/eng-phys/query/2026-12-17-053224-e78cd6
+# docs conflict: CanTouch turned off after connecting: the page says the event is disconnected; it stays connected in the same recording
+connect Touched with CanTouch false: ok
+connect TouchEnded with CanTouch false: ok
 TouchInterest before connecting: false
 TouchInterest after connecting: TouchTransmitter
-connection connected after CanTouch false: false
+connection connected after CanTouch false: true
 TouchTransmitter after CanTouch false: false

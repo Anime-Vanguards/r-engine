@@ -1,5 +1,5 @@
 -- parity: physics=on
--- ClimbController: BalanceMaxTorque at up to BalanceSpeed turns its root upright and towards the surface it climbs.
+-- ClimbController: BalanceMaxTorque at up to BalanceSpeed turns a leaning root upright, along its sensor's HitNormal.
 local function Block(Position, Size, Anchored)
 	local Made = Instance.new("Part")
 	Made.Size = Size or Vector3.new(2, 2, 2)
@@ -67,13 +67,15 @@ local function Climber(X, Manager, Controller, Turned)
 	return Root, Made, Moves
 end
 
-local Turned = CFrame.Angles(0, math.rad(20), 0)
+-- (the roots lean 20 degrees to their side, facing their truss)
+local Turned = CFrame.Angles(0, 0, math.rad(20))
 -- docs: https://create.roblox.com/docs/reference/engine/classes/ClimbController#BalanceMaxTorque: "The maximum torque used to keep the ControllerManager.RootPart aligned upright and aligned to the ControllerManager.ClimbSensor.HitNormal."
-local Full = Climber(0, nil, { MoveMaxForce = 100000, BalanceMaxTorque = 100000, BalanceSpeed = 10 }, Turned)
+local Full, FullManager = Climber(0, nil, { MoveMaxForce = 100000, BalanceMaxTorque = 100000, BalanceSpeed = 10 }, Turned)
 local None = Climber(20, nil, { MoveMaxForce = 100000, BalanceMaxTorque = 0, BalanceSpeed = 10 }, Turned)
 -- docs: https://create.roblox.com/docs/reference/engine/classes/ClimbController#BalanceSpeed: "The maximum angular speed used to align the ControllerManager.RootPart upright and aligned to the ControllerManager.ClimbSensor.HitNormal."
 local Slow = Climber(40, nil, { MoveMaxForce = 100000, BalanceMaxTorque = 100000, BalanceSpeed = 0.25 }, Turned)
-Simulate(1)
+Simulate(0.7)
 print("BalanceSpeed 0.25 turns at", Near(Slow.AssemblyAngularVelocity.Magnitude, 0.25))
-print("faces the truss:", Full.CFrame.LookVector.Z < -0.999, "upright:", Full.CFrame.UpVector.Y > 0.999)
-print("BalanceMaxTorque 0 faces it:", None.CFrame.LookVector.Z < -0.99)
+Simulate(0.3)
+print("upright:", Full.CFrame.UpVector.Y > 0.999, "along its sensor's HitNormal:", Full.CFrame.LookVector:Dot(-FullManager.ClimbSensor.HitNormal) > 0.999)
+print("BalanceMaxTorque 0 upright:", None.CFrame.UpVector.Y > 0.99)

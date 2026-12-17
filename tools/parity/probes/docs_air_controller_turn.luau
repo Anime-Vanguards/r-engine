@@ -1,6 +1,7 @@
 -- parity: physics=on
 -- AirController: it turns to FacingDirection at BaseTurnSpeed times TurnSpeedFactor with at most TurnMaxTorque, and
--- MaintainAngularMomentum keeps a spin without input. No gravity.
+-- MaintainAngularMomentum keeps a spin without input. No gravity; the root drifts up at a hundredth of a stud a second,
+-- as one at rest is not turned.
 local function Block(Position, Size, Anchored)
 	local Made = Instance.new("Part")
 	Made.Size = Size or Vector3.new(2, 2, 2)
@@ -43,7 +44,7 @@ local function Rig(Kind, Position, Manager, Controller)
 end
 
 workspace.Gravity = 0
-local Root, Manager, Air = Rig("AirController", Vector3.new(0, 300, 0), { FacingDirection = Vector3.new(1, 0, 0.01), BaseTurnSpeed = 2 }, { TurnSpeedFactor = 0.5, TurnMaxTorque = 100000, BalanceMaxTorque = 100000, BalanceSpeed = 100 })
+local Root, Manager, Air = Rig("AirController", Vector3.new(0, 300, 0), { FacingDirection = Vector3.new(1, 0, 0.01), BaseTurnSpeed = 2, BaseMoveSpeed = 1, MovingDirection = Vector3.new(0, 0.01, 0) }, { TurnSpeedFactor = 0.5, TurnMaxTorque = 100000, BalanceMaxTorque = 100000, BalanceSpeed = 100 })
 Simulate(0.5)
 -- docs: https://create.roblox.com/docs/reference/engine/classes/AirController#TurnSpeedFactor: "The value multiplied by the ControllerManager.BaseTurnSpeed to determine the final target angular velocity while this controller is active."
 print("turns at", Near(Root.AssemblyAngularVelocity.Magnitude, 1))
@@ -56,7 +57,7 @@ Manager.FacingDirection = Vector3.zAxis
 Simulate(1)
 print("TurnMaxTorque 0 turns:", Root.CFrame.LookVector:Dot(Vector3.xAxis) < 0.99)
 -- docs: https://create.roblox.com/docs/reference/engine/classes/AirController#MaintainAngularMomentum: "Determines whether angular momentum is preserved when input has stopped."
-Manager.FacingDirection = Vector3.zero
+Manager.FacingDirection, Manager.MovingDirection = Vector3.zero, Vector3.zero
 Air.TurnMaxTorque = 100000
 for _, Keeps in { true, false } do
 	Air.MaintainAngularMomentum = Keeps

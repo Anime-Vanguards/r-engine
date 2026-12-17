@@ -1,8 +1,9 @@
 # source: docs https://create.roblox.com/docs/reference/engine/classes/TorsionSpringConstraint
+# docs conflict: MaxTorque: the page gives 1000; a new one reads inf in a Studio 0.751.630.7511057 play test's server, recording physics-probes/eng-phys/constraints/2026-12-17-053224-ac0319
 Coils 8
 LimitsEnabled false
 MaxAngle 45
-MaxTorque 1000
+MaxTorque inf
 Radius 0.4
 Restitution 0
 Stiffness 100

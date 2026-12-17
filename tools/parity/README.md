@@ -85,6 +85,9 @@ an allowed source, named in its header:
 - **Roblox's documentation:** a `# source: docs https://create.roblox.com/docs/...` line for each page the lines come from, written
   by hand from the values the page states exactly (an example's output, a default, a limit, an error the page quotes). Such a probe
   prints only lines the page decides; anything it cannot decide waits for a Studio recording.
+- **Where the two disagree, Studio wins.** The case expects what the recording shows, keeps the page's sentence quoted beside the line,
+  and its expected file says so on a `# docs conflict:` line: what the page says, what Studio did and the recording. A later Studio
+  that follows the page then shows up as a difference.
 
 A probe names the documented members it tests on `-- members:` lines (comma-separated, as `tools/parity-page/members.json`
 writes them: `Vector3.new`, `Instance:Clone`, `Vector3 + Vector3`, `task.wait`, `print`). The page's documented members groups

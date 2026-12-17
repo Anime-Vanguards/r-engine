@@ -1,13 +1,11 @@
 //! The constraints that act along the line between their attachments: a rod, a rope with its winch, a spring, and a plane, which
 //! acts along Attachment0's X axis. What each holds comes from its reference page:
 //! https://create.roblox.com/docs/reference/engine/classes/RodConstraint, RopeConstraint, SpringConstraint, PlaneConstraint.
+use std::{cell::RefCell, rc::Rc};
 use glam::Vec3;
+use crate::{Engine, InstanceId, Value};
 use super::super::rows::{Jacobian, Row, Step};
-use super::{Coordinate, Inputs, Limits, Pair, Rows, cross_axis, drive::servo_command};
-
-/// How far (studs) a rope may be short of its length and still count as taut for its winch, the slack its own stop leaves
-/// ([`Limits::stop`]).
-const TAUT: f32 = 0.05;
+use super::{Coordinate, Inputs, Keys, Limits, Pair, Rows, cross_axis, drive::servo_command};
 
 /// "Keeps two attachments separated by its defined Length."
 #[derive(Clone, Copy, PartialEq)]
@@ -37,13 +35,14 @@ impl Rod {
     }
 }
 
-/// The angle between one attachment's X axis and the rod, which points from Attachment0 to Attachment1 for both, and the row that
-/// moves it. The rod turns with its ends: a point speed `v` across it turns it at `direction × v / length`.
+/// The angle between one attachment's X axis and the rod as it leaves that attachment (Studio 0.751, recording
+/// physics-probes/eng-phys/constraints/2026-12-17-053224-ac0319, for LimitAngle1), and the row that moves it. The rod turns with its ends: a point speed `v` across it turns it at `direction × v / length`.
 fn lean(pair: &Pair, side: usize, length: f32) -> Coordinate {
-    let direction = pair.gap() / length;
+    let sign = if side == 0 { 1.0 } else { -1.0 };
+    let direction = pair.gap() * (sign / length);
     let frame = pair.frames[side].rot;
     let (normal, value) = cross_axis(frame.x_axis, direction, 1e-6, || frame.y_axis);
-    let mut row = pair.point_row(normal.cross(direction) / length);
+    let mut row = pair.point_row(normal.cross(direction) * (sign / length));
     row.jacobian[side] = Jacobian { linear: row.jacobian[side].linear, angular: row.jacobian[side].angular - normal };
     Coordinate { row, value, angular: true }
 }
@@ -56,10 +55,22 @@ struct Winch {
     response: f32,
 }
 
+/// How much of WinchSpeed a running winch changes the rope's Length by: one 240 Hz step's worth each 60 Hz frame (Studio 0.751,
+/// recording physics-probes/eng-phys/constraints/2026-12-17-053224-ac0319: 0.00833 studs a frame at WinchSpeed 2).
+const REEL: f64 = 0.25;
+
+/// The share of what is left of its way that a winch covers in one such step, nearer its goal than WinchSpeed lets it go (recording
+/// physics-probes/eng-phys/fit_winch/2026-12-17-071030-88bb7c: within 1% for WinchResponsiveness 5 to 200).
+fn closing(responsiveness: f64) -> f64 {
+    let y = responsiveness / 480.0;
+    y * y / (1.0 + 2.0 * y + y * y / 3.0)
+}
+
 /// "Prevents two attachments from separating further than a defined Length. The attachments can move closer together than this
-/// length." With WinchEnabled a motor changes the rope's length to WinchTarget, at WinchSpeed with at most WinchForce. A rope only
-/// pulls, so the motor reels its ends together and lets them apart no faster than its speed; the rope's own stop is then at
-/// the longer of Length and WinchTarget (the reference names no other end to a winch that lets out past Length).
+/// length." With WinchEnabled a motor changes the rope's length to WinchTarget, at WinchSpeed with at most WinchForce. In the
+/// recording above a running winch changes Length slowly ([`reel`]), and moves its ends only while they are further apart than that:
+/// reeling in, the load keeps up with Length; letting out, it sinks at WinchSpeed to WinchTarget, ahead of Length. Nothing else
+/// holds the rope while the winch runs: a load too heavy for WinchForce falls (recording rope_winch/2026-12-17-060246-9c1162).
 #[derive(Clone, Copy, PartialEq)]
 pub(super) struct Rope {
     length: f32,
@@ -78,20 +89,56 @@ impl Rope {
 
     pub fn emit(&self, pair: &Pair, rows: &mut Rows<'_>) {
         let along = Coordinate::between(pair);
-        let mut reach = self.length;
         if let Some(winch) = self.winch {
-            reach = reach.max(winch.target);
             let budget = winch.force * pair.dt;
-            if budget > 0.0 && along.value > self.length.min(winch.target) - TAUT {
+            if budget > 0.0 && along.value > self.length {
                 let mut row = along.row;
                 row.target = servo_command(pair, pair.velocity(&row), winch.target - along.value, winch.speed, winch.response);
                 row.min_impulse = -budget;
                 row.max_impulse = 0.0;
                 rows.push(row);
             }
-        }
-        if along.value >= reach { Limits::stop(&along, pair, along.value - reach, 1.0, self.restitution, rows); }
+        } else if along.value >= self.length { Limits::stop(&along, pair, along.value - self.length, 1.0, self.restitution, rows); }
     }
+}
+
+pub(in crate::world::physics) struct Winches {
+    rope: crate::ClassId,
+    keys: Rc<Keys>,
+    /// The Lengths of the coming step
+    written: RefCell<Vec<(InstanceId, f64)>>,
+}
+
+pub(super) fn install(engine: &Engine, keys: Rc<Keys>) {
+    let Some(rope) = engine.reflection.class_id("RopeConstraint") else { return };
+    let mut state = engine.state.borrow_mut();
+    state.dom.count_of_class(rope);
+    if let Some(scene) = &mut state.physics { scene.winches = Some(Winches { rope, keys, written: RefCell::default() }); }
+}
+
+/// Brings the Length of every rope in a world whose winch runs towards its WinchTarget, before each step.
+pub(in crate::world::physics) fn reel(engine: &Engine, delta: f64) {
+    let (length, mut written) = {
+        let state = engine.state.borrow();
+        let Some(Winches { rope, keys, written }) = state.physics.as_ref().and_then(|scene| scene.winches.as_ref()) else { return };
+        if state.dom.tracked_count(*rope) == 0 { return; }
+        let Some(slots) = state.dom.tracked_slots(*rope) else { return };
+        let mut written = written.take();
+        for id in slots.iter().filter_map(|&slot| state.dom.id_at_slot(slot)) {
+            let input = Inputs { keys, state: &state, id };
+            if !input.enabled(keys.winch_enabled) || !input.enabled(keys.enabled) { continue; }
+            let (from, to) = (f64::from(input.number(keys.length)), f64::from(input.number(keys.winch_target).max(0.0)));
+            let nearing = closing(f64::from(input.number(keys.winch_response).max(0.0))) * 60.0 * (to - from).abs();
+            let most = nearing.min(f64::from(input.number(keys.winch_speed).max(0.0)) * REEL) * delta;
+            if from == to || most <= 0.0 || keys.attachments(&state, id).is_none() || crate::world::joints::world_root(&state, &engine.reflection, id).is_none() { continue; }
+            written.push((id, f64::from((from + (to - from).clamp(-most, most)) as f32)));
+        }
+        (keys.length, written)
+    };
+    let mut state = engine.state.borrow_mut();
+    let hooks = engine.hooks.borrow();
+    for (id, value) in written.drain(..) { crate::instance::raw_set(&mut state, &engine.reflection, &hooks, id, length, Value::Number(value)); }
+    if let Some(winches) = state.physics.as_ref().and_then(|scene| scene.winches.as_ref()) { winches.written.replace(written); }
 }
 
 /// A force of Stiffness for each stud from FreeLength and of Damping for each stud/second, at most MaxForce; LimitsEnabled stops it

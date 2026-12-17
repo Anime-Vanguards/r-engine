@@ -1,0 +1,17 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService), 3 sessions agree; recording physics-probes/eng-phys/ground_speed/2026-12-17-073552-a24854
+# captured: 2026-12-17
+a floor of Friction 0.4, Friction nil FrictionWeight nil: speeds up by 1.45 of Gravity, slows down by 1.2
+a floor of Friction 1, Friction nil FrictionWeight nil: speeds up by 2.25 of Gravity, slows down by 1.5
+a floor of Friction 0.3, Friction 1.2 FrictionWeight nil: speeds up by 0.55 of Gravity, slows down by 0.75
+a floor of Friction 1, Friction 0.6 FrictionWeight 3: speeds up by 0.5 of Gravity, slows down by 0.7
+a floor of Friction 0, Friction 0 FrictionWeight nil: speeds up by 0 of Gravity, slows down by 0
+BaseMoveSpeed 60 MoveSpeedFactor 1 AccelerationTime 1: speeds up by 60
+walks at 60.0
+DecelerationTime 2: slows down by 30
+BaseMoveSpeed 60 MoveSpeedFactor 0.5 AccelerationTime 1: speeds up by 30
+walks at 30.0
+DecelerationTime 2: slows down by 15
+on a slope of 20 degrees at 10: 9.4 3.4 0
+on a slope of -20 degrees at 10: 9.4 -3.4 0
+standing on a floor that moves at 5: 5.0 0 0
+done

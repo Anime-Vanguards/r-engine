@@ -1,0 +1,19 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService), 3 sessions agree; recording physics-probes/eng-phys/sensor_floor_reach/2026-12-17-073552-57c2f6
+# captured: 2026-12-17
+a root 0.5 wide along 1 0 0: a post is found with its near edge out to 0.22
+a root 0.5 wide along 0 0 1: a post is found with its near edge out to 0.22
+a root 1 wide along 1 0 0: a post is found with its near edge out to 0.47
+a root 1 wide along 0 0 1: a post is found with its near edge out to 0.47
+a root 2 wide along 1 0 0: a post is found with its near edge out to 0.92
+a root 2 wide along 0 0 1: a post is found with its near edge out to 0.92
+a root 3 wide along 1 0 0: a post is found with its near edge out to 1.42
+a root 3 wide along 0 0 1: a post is found with its near edge out to 1.42
+a root 4 wide along 1 0 0: a post is found with its near edge out to 1.87
+a root 4 wide along 0 0 1: a post is found with its near edge out to 1.87
+a root 8 wide along 1 0 0: a post is found with its near edge out to 3.77
+a root 8 wide along 0 0 1: a post is found with its near edge out to 3.77
+a root 1 high, SearchDistance 3, finds floors from 0.52 to 3.47 below its centre
+a root 2 high, SearchDistance 3, finds floors from 0.97 to 3.92 below its centre
+a root 3 high, SearchDistance 3, finds floors from 1.47 to 4.42 below its centre
+a root 5 high, SearchDistance 3, finds floors from 2.42 to 5.37 below its centre
+done

@@ -68,7 +68,8 @@ local function Climber(X, Manager, Controller, Turned)
 	return Root, Made, Moves
 end
 
-local Up = { MovingDirection = Vector3.yAxis, BaseMoveSpeed = 8 }
+-- (moving towards the truss is what climbs it)
+local Up = { MovingDirection = Vector3.new(0, 0, -1), BaseMoveSpeed = 8 }
 -- docs: https://create.roblox.com/docs/reference/engine/classes/ClimbController#MoveMaxForce: "The maximum force used by the climbing "motor" to move the ControllerManager.RootPart or keep it stationary."
 local Root, Manager = Climber(0, Up, { MoveMaxForce = 100000 })
 local Weak = Climber(20, Up, { MoveMaxForce = 0 })

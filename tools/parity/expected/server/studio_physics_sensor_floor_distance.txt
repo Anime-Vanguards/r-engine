@@ -1,0 +1,9 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService), 3 sessions agree; recording physics-probes/eng-phys/sensor_floor_distance/2026-12-17-060246-59c828
+# captured: 2026-12-17
+a root 2, 2, 1 up 0 1.00 0, SearchDistance 3: finds floors from 1.2 to 3.95 below its centre
+a root 2, 5, 1 up 0 1.00 0, SearchDistance 3: finds floors from 2.45 to 5.2 below its centre
+a root 2, 1, 1 up 0 1.00 0, SearchDistance 3: finds floors from 0.7 to 3.45 below its centre
+a root 2, 5, 1 up -1.00 0 0, SearchDistance 3: finds floors from 1.2 to 3.95 below its centre
+a root 2, 2, 1 up -0.50 0.87 0, SearchDistance 3: finds floors from 1.2 to 3.95 below its centre
+nothing in reach: nil 0, 1, 0 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 Enum.Material.Air
+done

@@ -1,0 +1,5 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService), 3 sessions agree; recording physics-probes/eng-phys/velocity_motor/2026-12-17-073552-f99de3
+# captured: 2026-12-17
+a new one: CurrentAngle 0 DesiredAngle 0 MaxVelocity 0
+MaxVelocity 0.05 DesiredAngle 1, a second on: CurrentAngle 0, its Part1 has fallen true, its up vector 0 1.00 0
+done

@@ -204,6 +204,7 @@ pub(crate) struct Physics {
     /// Whether the place asks for a solver r-engine doesn't have ([`warn_place_solver`])
     other_solver: bool,
     controllers: Option<controllers::Shared>,
+    winches: Option<constraints::Winches>,
     timings: Option<Vec<StepTiming>>,
 }
 
@@ -260,7 +261,7 @@ pub(super) fn install(engine: &Rc<Engine>, sensor: Option<Rc<super::part_sensor:
         sources: rows::Sources::default(), foci: Vec::new(), spheres: Vec::new(),
         fallen: fallen::FallenParts::new(r),
         mass_parts: Vec::new(), timings: crate::env_track::var_os(crate::env_track::Key::R_ENGINE_PHYSICS_TIMING).filter(|v| v == "1").map(|_| Vec::with_capacity(1024)),
-        legacy_welded_mass: crate::env_track::var_os(crate::env_track::Key::R_ENGINE_LEGACY_WELDED_MASS).is_none_or(|v| v != "0"), other_solver: false, controllers: None,
+        legacy_welded_mass: crate::env_track::var_os(crate::env_track::Key::R_ENGINE_LEGACY_WELDED_MASS).is_none_or(|v| v != "0"), other_solver: false, controllers: None, winches: None,
     }));
 
     engine.state.borrow_mut().joints.physics_links = Some(Vec::new());
@@ -1985,6 +1986,7 @@ pub(crate) fn step(engine: &Engine, delta: f64) -> bool {
     super::ownership::restore_velocities(&mut engine.state.borrow_mut(), &engine.reflection);
     events::reports::watch_copies(engine);
     controllers::before_step(engine);
+    constraints::reel(engine, delta);
     let (skipped, mut signals_pending) = simulate(engine, delta);
     humanoid::publish(engine);
     super::ownership::finish_step(engine);
