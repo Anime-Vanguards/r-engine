@@ -47,7 +47,7 @@
 //!   PlaybackSpeed while it plays and its asset loads (a read unrounded), reads a write as written; at the end of the played part
 //!   (PlaybackRegion, LoopRegion within it, 0 to 60,000 by default) IsPlaying clears, TimePosition goes to 0 quietly and Ended fires,
 //!   or with Looping it goes round from LoopRegion's start and Looped fires (no arguments either). PlaybackSpeed holds 0 to 20, Volume
-//!   0 to 10, and a NaN write of those or of TimePosition keeps the value. AutoPlay plays it as it comes into the DataModel.
+//!   0 to 10, and a NaN write of those or of TimePosition keeps the value. AutoPlay plays it as it comes into the DataModel for the first time.
 //! - **Scheduled plays and stops** (a client; a server raises): Play(t) and Stop(t) with t ahead of GetMixerTime() answer an action id
 //!   (one count an engine, from 0); Play(t) plays at once and Stop(t) stops at the first audio step at or past t, unless Cancel(id)
 //!   (true while the action waits, else false) took it back; t not ahead acts at once and answers nil. (A 0.747 client crashed on a
@@ -242,6 +242,8 @@ enum Load {
 #[derive(Clone, Copy)]
 struct Player {
     inside: bool,
+    /// It has been in the DataModel: AutoPlay starts it "as soon as it enters the DataModel for the first time", and no later time
+    entered: bool,
     load: Load,
     /// The playhead moves: playing, in the DataModel and its asset loading or loaded
     advancing: bool,
@@ -259,7 +261,7 @@ struct Player {
 
 impl Default for Player {
     fn default() -> Self {
-        Player { inside: false, load: Load::Idle, advancing: false, position: 0.0, at: 0.0, speed: 1.0, held: None, epoch: 0, ended: false }
+        Player { inside: false, entered: false, load: Load::Idle, advancing: false, position: 0.0, at: 0.0, speed: 1.0, held: None, epoch: 0, ended: false }
     }
 }
 
@@ -1013,14 +1015,16 @@ fn player_moved(state: &mut State, engine: &Engine, names: &Names, id: InstanceI
         return;
     }
     let reflection = &engine.reflection;
+    let first = inside && !kept.entered;
     kept.inside = inside;
+    kept.entered |= inside;
     put_player(state, id, kept);
     if inside {
         let auto = state.dom.boolean(id, names.auto_load).unwrap_or(true);
         if auto || is_playing(state, names, id) {
             ask_load(engine, state, names, id);
         }
-        if state.dom.boolean(id, names.auto_play).unwrap_or(false) && !is_playing(state, names, id) {
+        if first && state.dom.boolean(id, names.auto_play).unwrap_or(false) && !is_playing(state, names, id) {
             ask_load(engine, state, names, id);
             let hooks = engine.hooks.borrow();
             core::raw_set(state, reflection, &hooks, id, names.is_playing, Value::Bool(true));

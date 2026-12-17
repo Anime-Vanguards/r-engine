@@ -895,6 +895,28 @@ fn a_rig_is_joined_from_its_attachments() {
 }
 
 #[test]
+fn auto_play_starts_an_audio_player_the_first_time_it_enters_only() {
+    let missing = run(
+        client(),
+        r##"
+        -- "Denotes whether this AudioPlayer starts playing as soon as it enters the DataModel for the first time."
+        local Player = Instance.new("AudioPlayer")
+        Player.AutoPlay = true
+        Player.Parent = workspace
+        task.wait()
+        assert(Player.IsPlaying, "the first time")
+        Player:Stop()
+        Player.Parent = nil
+        Player.Parent = workspace
+        task.wait()
+        assert(not Player.IsPlaying, "a second time")
+        "##,
+        0.2,
+    );
+    assert_eq!(missing, NOTHING);
+}
+
+#[test]
 fn an_emote_the_description_does_not_have_errors() {
     let missing = run(
         client(),
