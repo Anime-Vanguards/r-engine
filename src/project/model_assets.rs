@@ -2107,12 +2107,6 @@ fn named_worker(name: &str) -> Option<Result<PathBuf, String>> {
     })
 }
 
-/// A standalone run without a worker has only its local cache in offline mode. Keep a worker lookup
-/// failure as an error if one was explicitly configured.
-pub(crate) fn offline_cache_only() -> bool {
-    crate::is_standalone_binary() && named_worker("R_ENGINE_ASSET_WORKER").is_none()
-}
-
 /// The named standalone worker, resolved by [`resolve_executable`], or the lookup failure passed by the client.
 fn standalone_worker() -> Result<PathBuf, String> {
     // Looked up once, so every start and every forwarded variable agrees with the first answer, which is the client's
@@ -2344,6 +2338,11 @@ impl AssetWorker {
     /// the numbers alone, crate::content_id::AssetRef::worker_uri) into file `out` through the worker (its
     /// `asset` command): the KeyframeSequences AnimationTracks play, images and meshes.
     pub fn fetch_asset(&mut self, uri: &str, out: &Path) -> Result<PathBuf, String> {
+        // All asset kinds reach this point after their own cache and host callback. A configured
+        // worker may have a second offline cache. Preserve its lookup error if it was named.
+        if self.offline && crate::is_standalone(&self.repo) && named_worker("R_ENGINE_ASSET_WORKER").is_none() {
+            return Err(format!("{uri}: missing from the offline asset cache"));
+        }
         let out = self.worker_path(out)?;
         let reply = self.request(json!({ "command": "asset", "uri": uri, "out": out }))?;
         self.reply_file(&reply, WORKER_NO_ASSET)

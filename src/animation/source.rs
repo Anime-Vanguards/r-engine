@@ -459,7 +459,7 @@ fn locate_unnoted(engine: &Engine, uri: &str, again: bool) -> Result<Found, Stri
     let cache = crate::state_dir(&engine.options.repo).join("animations");
     let cached = cache.join(format!("{id}.rbxm"));
     files::note(&cached);
-    if !loading.download || engine.options.offline && (reads_without_clip(uri) || cache_only(engine)) {
+    if !loading.download || engine.options.offline && reads_without_clip(uri) {
         if files::is_file(&cached) {
             return Ok(Found::File(cached));
         }
@@ -474,16 +474,6 @@ fn locate_unnoted(engine: &Engine, uri: &str, again: bool) -> Result<Found, Stri
             Found::Fetching(crate::fetches::file_name(&cached))
         }
     })
-}
-
-fn cache_only(engine: &Engine) -> bool {
-    if engine.asset_download().is_some() {
-        return false;
-    }
-    #[cfg(feature = "bundles")]
-    { crate::project::model_assets::offline_cache_only() }
-    #[cfg(not(feature = "bundles"))]
-    { true }
 }
 
 /// A bare ContentId has no class. Only send it to the animation decoder when we have a local clip for it.

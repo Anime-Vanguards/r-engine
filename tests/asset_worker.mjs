@@ -318,6 +318,21 @@ const WORKER_VIEW_FIELDS = ["nodePath", "moduleValue", "customValue", "customRel
 describe("asset worker", { concurrency: CONCURRENCY }, () => {
 after(removeStage);
 
+check("an offline cache miss without a worker identifies the asset", async ({ env, rEngine, project }) => {
+	const directory = project("offline");
+	fs.writeFileSync(path.join(directory, "Harness.luau"), `return function()
+local controller = Instance.new("AnimationController", workspace)
+local animator = Instance.new("Animator", controller)
+local animation = Instance.new("Animation")
+animation.AnimationId = "rbxassetid://415627"
+animator:LoadAnimation(animation)
+end`);
+	const output = await rEngine(directory, ["run", "--harness", "Harness.luau", "--seconds", "0.1", "--offline"]);
+	assert.match(output, /415627: missing from the offline asset cache/);
+	assert.doesNotMatch(output, /manifest bundles/);
+	assert.equal(fs.existsSync(env.R_ENGINE_WORKER_LOG), false);
+});
+
 // The worker is a Node script that reports its environment. A service is keyed by everything the worker receives, so
 // each environment below differs from the one before it (NODE_PATH, then WORKER_VALUE set, then removed) and must
 // get a service of its own. `servicesAfter` is how many automatic services are running once it has run.
