@@ -1,4 +1,4 @@
--- parity: identity=4
+-- parity: sources
 -- Scripts a script parents in at run time: where a client starts a LocalScript and a server a Script (RunContext Legacy), when
 -- (its place in the deferred queue: after the Parent write's own events, the script's AncestryChanged among them; parented
 -- after a wait, in Heartbeat and PreSimulation handlers, in a deferred thread, by a script that just started; an Enabled
@@ -49,9 +49,9 @@ local function folder(parent, name, class)
 	return f
 end
 local function make(name, body)
-	local s = Instance.new(CLASS)
+	local s = P.script(CLASS, HELPER .. (body or 'L(script.Name .. " start")'))
 	s.Name = name
-	s.Source = HELPER .. (body or 'L(script.Name .. " start")')
+	-- (its Source is its template's: P.script)
 	return s
 end
 local function dump(title)

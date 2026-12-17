@@ -1,8 +1,10 @@
--- parity: identity=4
+-- parity: sources
 -- Require aliases from `.config` ModuleScripts: which config a path's alias is looked up in (the requiring script's parent upwards,
 -- the first child named exactly `.config`, a ModuleScript, the nearest that defines the name), when a config is read again, what an
 -- alias no config defines raises, the names the engine reserves, and that a `.config` is no module to require. What a config may
--- return and what its values name are in require_alias_configs and require_alias_values. Writing Source needs identity 4.
+-- return and what its values name are in require_alias_configs and require_alias_values. Only identity 4 may write Source:
+-- its scripts are clones of the place's templates (P.script); what a config does when its Source changes is in
+-- require_aliases_source_writes.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local LogService = game:GetService("LogService")
@@ -13,9 +15,9 @@ local function Folder(Name, Parent)
 	return F
 end
 local function Make(Name, Source, Parent, Class)
-	local Script = Instance.new(Class or "ModuleScript")
+	local Script = P.script(Class or "ModuleScript", Source)
 	Script.Name = Name
-	Script.Source = Source
+	-- (its Source is its template's: P.script)
 	Script.Parent = Parent
 	return Script
 end
@@ -162,12 +164,7 @@ do
 		print(Label .. ": " .. Try(Mover, "@Lib/A"))
 	end
 	Step("first")
-	Cfg.Source = Aliases([[Lib = "./SecondLib"]])
-	Step("source changed")
-	Cfg.Source = "return 5"
-	Step("source invalid")
-	Cfg.Source = Aliases([[Lib = "./InnerLib"]])
-	Step("source back")
+	-- (a Source write to this config, which a game script may not make: require_aliases_source_writes)
 	Cfg.Name = "Renamed"
 	Step("renamed away")
 	Cfg.Name = ".config"
@@ -213,26 +210,18 @@ do
 	task.wait(0.5)
 	print("after a wait " .. tostring(Seen() == First))
 	print("another caller " .. tostring(Seen(Caller(Folder("Elsewhere", C))) == First))
-	Cfg.Source = Source
-	print("the same source set " .. tostring(Seen() == First))
-	Cfg.Source = Source .. " "
-	local Second = Seen()
-	print("a changed source " .. tostring(Second ~= First))
-	Cfg.Source = Source
-	print("the text again " .. tostring(Seen() == First))
-	Cfg.Source = Source .. " "
-	print("the other text again " .. tostring(Seen() == Second))
+	-- (Source writes to this config, which a game script may not make: require_aliases_source_writes)
 	local Twin = Folder("Twin", Root)
 	Libs(Twin, "InnerLib")
 	Make(".config", Source, Twin)
 	print("another instance, the same text " .. tostring(Seen(Caller(Twin)) == First))
 	Cfg.Name = "x"
 	Cfg.Name = ".config"
-	print("renamed away and back " .. tostring(Seen() == Second))
+	print("renamed away and back " .. tostring(Seen() == First))
 	local Clone = Cfg:Clone()
 	Cfg:Destroy()
 	Clone.Parent = C
-	print("a clone " .. tostring(Seen() == Second))
+	print("a clone " .. tostring(Seen() == First))
 end
 
 -- a config at a service, at the DataModel, and in a tree of its own

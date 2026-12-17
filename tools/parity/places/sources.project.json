@@ -1,0 +1,3115 @@
+{
+	"name": "parity-sources",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"ParitySources": {
+				"$className": "Folder",
+				"LocalScript-02d59699-4936": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local Shared = game:GetService(\"SharedTableRegistry\"):GetSharedTable(\"ParityActorArgs\")\nlocal Actor = script:GetActor()\nlocal Name = Actor.Name\nlocal function Add(Text)\n\tlocal Index = SharedTable.increment(Shared, \"N\", 1) + 1\n\tShared[\"L\" .. Index] = `{Name} {Text}`\nend\nlocal function Show(Value, Depth)\n\tDepth = Depth or 0\n\tlocal Kind = typeof(Value)\n\tif Kind == \"table\" then\n\t\tif Depth > 3 then\n\t\t\treturn \"{...}\"\n\t\tend\n\t\tlocal Keys = {}\n\t\tfor Key in Value do\n\t\t\ttable.insert(Keys, Key)\n\t\tend\n\t\ttable.sort(Keys, function(A, B)\n\t\t\treturn tostring(A) < tostring(B)\n\t\tend)\n\t\tlocal Parts = {}\n\t\tfor _, Key in Keys do\n\t\t\ttable.insert(Parts, `[{typeof(Key)} {tostring(Key)}]={Show(Value[Key], Depth + 1)}`)\n\t\tend\n\t\treturn `table(meta={getmetatable(Value) ~= nil} frozen={table.isfrozen(Value)}){\"{\"}{table.concat(Parts, \"; \")}{\"}\"}`\n\telseif Kind == \"Instance\" then\n\t\treturn `Instance({Value:GetFullName()})`\n\telseif Kind == \"SharedTable\" then\n\t\treturn `SharedTable(same={Value == Shared})`\n\telseif Kind == \"buffer\" then\n\t\treturn `buffer({buffer.len(Value)} {buffer.readu8(Value, 1)})`\n\telseif Kind == \"string\" then\n\t\treturn string.format(\"%q\", Value)\n\telseif Kind == \"function\" then\n\t\treturn `function(called={Value()})`\n\tend\n\treturn `{Kind}({tostring(Value)})`\nend\nActor:BindToMessage(\"Arg\", function(A)\n\tif type(A) == \"table\" then\n\t\tAdd(`the older binding's table is its own: {A.Mutated == nil}`)\n\tend\nend)\nActor:BindToMessage(\"Arg\", function(...)\n\tlocal Parts = {}\n\tfor Index = 1, select(\"#\", ...) do\n\t\tParts[Index] = Show((select(Index, ...)))\n\tend\n\tlocal A, B = ...\n\tlocal Notes = \"\"\n\tif type(A) == \"table\" and rawequal(A, B) then\n\t\tNotes ..= \" (the same table twice)\"\n\tend\n\tAdd(`arg n={select(\"#\", ...)} {table.concat(Parts, \" | \")}{Notes}`)\n\tif type(A) == \"table\" then\n\t\tA.Mutated = true\n\tend\nend)\nfor _, Topic in { \"5\", \"{}\", \"true\", \"1, 2, 3\" } do\n\tActor:BindToMessage(Topic, function(Tag)\n\t\tAdd(`topic \"{Topic}\" got {Tag}`)\n\tend)\nend\nActor:BindToMessage(\"Fail\", function()\n\tAdd(\"Fail raising\")\n\terror(\"a handler failed on purpose\")\nend)\nActor:BindToMessage(\"FailTable\", function()\n\terror({ \"a table\" })\nend)\nActor:BindToMessage(\"Yield\", function(Tag)\n\tAdd(\"Yield starts \" .. Tag)\n\ttask.wait()\n\tAdd(\"Yield resumed \" .. Tag)\nend)\nActor:BindToMessage(\"Quick\", function(Tag)\n\tAdd(\"Quick \" .. Tag)\nend)\nlocal Threads = {}\nActor:BindToMessage(\"Thread\", function(Tag)\n\tlocal Thread = coroutine.running()\n\tlocal Seen = table.find(Threads, Thread)\n\tif not Seen then\n\t\ttable.insert(Threads, Thread)\n\tend\n\tAdd(`Thread {Tag} on thread #{Seen or #Threads}, debug.info(2) {debug.info(2, \"s\") or \"nil\"}, {coroutine.status(Thread)}`)\n\tif Tag == \"yields\" then\n\t\ttask.wait()\n\tend\nend)\nActor:BindToMessageParallel(\"ParallelBind\", function()\n\tlocal Ok, Message = pcall(function()\n\t\treturn Actor:BindToMessage(\"BoundInParallel\", function(Tag) Add(\"BoundInParallel \" .. Tag) end)\n\tend)\n\tAdd(`a parallel handler binds: {Ok} {Message}`)\nend)\nlocal function Try(Label, F)\n\tlocal Ok, Message = pcall(F)\n\tAdd(`{Label}: {Ok} {Message}`)\nend\nif Name == \"A1\" then\n\tTry(\"bind nil topic\", function() return Actor:BindToMessage(nil, function() end) end)\n\tTry(\"bind number topic\", function() return Actor:BindToMessage(7, function() end) end)\n\tTry(\"bind nil callback\", function() return Actor:BindToMessage(\"t\", nil) end)\n\tTry(\"bind number callback\", function() return Actor:BindToMessage(\"t\", 5) end)\n\tTry(\"bind table callback\", function() return Actor:BindToMessage(\"t\", {}) end)\n\tTry(\"bind dictionary callback\", function() return Actor:BindToMessage(\"t\", { a = 1 }) end)\n\tTry(\"bind string callback\", function() return Actor:BindToMessage(\"t\", \"f\") end)\n\tTry(\"bind nothing\", function() return Actor:BindToMessage() end)\n\tTry(\"bindparallel nil topic\", function() return Actor:BindToMessageParallel(nil, function() end) end)\n\tTry(\"bindparallel nil callback\", function() return Actor:BindToMessageParallel(\"t\", nil) end)\n\tlocal Other = Actor.Parent:FindFirstChild(\"A2\")\n\tTry(\"bind on another Actor\", function() return Other:BindToMessage(\"x\", function() end) end)\n\tTry(\"bindparallel on another Actor\", function() return Other:BindToMessageParallel(\"x\", function() end) end)\n\tTry(\"bind on the Workspace\", function() return workspace:BindToMessage(\"x\", function() end) end)\n\tTry(\"bind dot call\", function() return Actor.BindToMessage(workspace, \"x\", function() end) end)\n\tlocal Connection = Actor:BindToMessage(\"Connected\", function() end)\n\tAdd(`a binding: {typeof(Connection)} {Connection.Connected}`)\n\tConnection:Disconnect()\n\tAdd(`disconnected: {Connection.Connected}`)\nend\nrequire(game:GetService(\"ReplicatedStorage\"):WaitForChild(\"ParityOutsideBinder\"))(Actor, Add)\nif Actor.Parent:IsA(\"Actor\") then\n\tTry(\"an inner Actor's script binds on the outer\", function()\n\t\treturn Actor.Parent:BindToMessage(\"FromInner\", function() end)\n\tend)\nend\nlocal Inside = Actor:FindFirstChild(\"InsideBinder\")\nif Inside then\n\trequire(Inside)(Actor, Add)\nend\nAdd(\"ready\")\n",
+						"Disabled": true
+					}
+				},
+				"LocalScript-0865f778-67": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./InnerLib\" } } }",
+						"Disabled": true
+					}
+				},
+				"LocalScript-0d3a187e-308": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(script.Name .. \" start\") task.defer(function() L(script.Name .. \" s-defer\") end) task.wait() L(script.Name .. \" s-resumed\")",
+						"Disabled": true
+					}
+				},
+				"LocalScript-1400f3a8-200": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(\"Btwice start\")",
+						"Disabled": true
+					}
+				},
+				"LocalScript-1e23fb71-414": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(\"E3T1 status \" .. coroutine.status(coroutine.running()) .. \", below it \" .. select(\"#\", debug.info(2, \"s\")) .. \" values\")\nL(\"E3T1 traceback \" .. select(2, string.gsub(debug.traceback(), \"\\n\", \"\")) .. \" lines\")\nerror(\"E3T1 boom\")\n",
+						"Disabled": true
+					}
+				},
+				"LocalScript-28782dd0-198": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(\"Bdis start\")",
+						"Disabled": true
+					}
+				},
+				"LocalScript-2f9d9ec4-199": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(\"ClOff start\")",
+						"Disabled": true
+					}
+				},
+				"LocalScript-498ca0b9-212": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(\"Bsrc start, first source\")",
+						"Disabled": true
+					}
+				},
+				"LocalScript-5a7b1b12-204": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nlocal x = = 1 -- E3T3",
+						"Disabled": true
+					}
+				},
+				"LocalScript-5eefefb2-202": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(\"Bdestroy start\")",
+						"Disabled": true
+					}
+				},
+				"LocalScript-62564dd5-527": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nlocal run = (script:GetAttribute(\"runs\") or 0) + 1\nscript:SetAttribute(\"runs\", run)\nlocal me = script.Name .. \"#\" .. run\nL(me .. \" start\")\ntask.spawn(function() while true do task.wait() L(me .. \" spawned\") end end)\ngame:GetService(\"RunService\").Heartbeat:Connect(function() L(me .. \" conn\") end)\nwhile true do task.wait() L(me .. \" loop\") end\n",
+						"Disabled": true
+					}
+				},
+				"LocalScript-6560cdfe-829": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nlocal RS = game:GetService(\"ReplicatedStorage\")\nlocal M = require(RS.E3M)\n_G.E3env = _G.E3env or getfenv(1)\nL(\"S start, a fresh environment \" .. tostring(_G.E3env ~= getfenv(1)) .. \", a global the last run set \" .. tostring(LastRun))\nLastRun = true\nM.loop(\"S\")\nRS.E3Signal.Event:Connect(function() L(\"S's handler runs\") task.wait() L(\"S's handler resumed\") end)\ntask.spawn(function() RS:WaitForChild(\"E3Later\") L(\"S's WaitForChild returned\") end)\ntask.spawn(function() RS.E3Signal.Event:Wait() L(\"S's Wait returned\") end)\ntask.defer(function() while true do task.wait() L(\"S's deferred loop\") end end)\nwhile true do task.wait() L(\"S's loop\") end\n",
+						"Disabled": true
+					}
+				},
+				"LocalScript-712c34d0-198": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(\"Bout start\")",
+						"Disabled": true
+					}
+				},
+				"LocalScript-7a81e2a5-791": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\ntask.defer(function() L(\"E's deferred work from before\") end)\ntask.spawn(function() task.wait() L(\"E's spawned thread from before\") end)\ngame:GetService(\"RunService\").Heartbeat:Once(function() L(\"E's handler from before\") end)\nscript.Enabled = false\nL(\"E after disabling itself\")\ntask.spawn(function() L(\"E's spawned thread from after\") task.wait() L(\"E's spawned thread from after, resumed\") end)\ntask.defer(function() L(\"E's deferred work from after\") end)\ngame:GetService(\"RunService\").Heartbeat:Once(function() L(\"E's handler from after\") end)\ntask.wait()\nL(\"E resumed\")\ntask.wait()\nL(\"E resumed again\")\n",
+						"Disabled": true
+					}
+				},
+				"LocalScript-9533f08f-435": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "script:SetAttribute('Shared', tostring(shared.ParityMark)) script:SetAttribute('G', tostring(_G.ParityMark))\nlocal E = getfenv(1) local K = {} for k in next, E do K[#K + 1] = tostring(k) end\nscript:SetAttribute('Keys', table.concat(K, ',')) script:SetAttribute('Meta', type(getmetatable(E)) .. ' ' .. tostring(getmetatable(E)))\nscript:SetAttribute('ReqOne', tostring(rawequal(require(script.M).req, require)))\n-- env-actor",
+						"Disabled": true
+					}
+				},
+				"LocalScript-98e95ac6-227": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\ntask.wait()\nerror(\"E3T2 boom after a wait\")\n",
+						"Disabled": true
+					}
+				},
+				"LocalScript-9aa3ace7-720": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nlocal RS = game:GetService(\"ReplicatedStorage\")\nlocal me = {}\n_G[script.Name] = me\nlocal Event = RS[\"E3Event\" .. string.sub(script.Name, 2)]\nme.hb = game:GetService(\"RunService\").Heartbeat:Connect(function() end)\nme.be = Event.Event:Connect(function(tag) L(script.Name .. \"'s handler runs: \" .. tag) end)\nme.main = coroutine.running()\nme.waiter = task.spawn(function() Event.Event:Wait() L(script.Name .. \"'s Wait returned\") end)\nme.sleeper = task.delay(10, function() L(script.Name .. \"'s delay ran\") end)\nwhile true do task.wait() end\n",
+						"Disabled": true
+					}
+				},
+				"LocalScript-b0627854-349": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(\"E_outer start\") local i = game:GetService(\"ReplicatedStorage\").E_inner i.Parent = script.Parent L(\"E_outer parented\") task.defer(function() L(\"E_outer defer\") end)",
+						"Disabled": true
+					}
+				},
+				"LocalScript-b7290bd0-209": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(script.Name .. \" start\")",
+						"Disabled": true
+					}
+				},
+				"LocalScript-bb78beee-1621": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local Shared = game:GetService(\"SharedTableRegistry\"):GetSharedTable(\"ParityParallelYield\")\nlocal Assets = game:GetService(\"AssetService\")\nlocal function Add(Text)\n\tlocal Index = SharedTable.increment(Shared, \"N\", 1) + 1\n\tShared[\"L\" .. Index] = Text\nend\n-- (an error's text without its position)\nlocal function Plain(Message)\n\treturn (string.gsub(tostring(Message), \"^[^\\n]-:%d+: \", \"\"))\nend\nlocal function Refused(Context, Call)\n\tlocal Result = \"ran\"\n\tlocal Ok, Message\n\tif Context == \"sort\" then\n\t\tOk, Message = pcall(table.sort, { 2, 1 }, function(A, B)\n\t\t\tCall()\n\t\t\treturn A < B\n\t\tend)\n\telseif Context == \"gsub\" then\n\t\tOk, Message = pcall(string.gsub, \"a\", \"a\", function()\n\t\t\tCall()\n\t\t\treturn \"b\"\n\t\tend)\n\telse\n\t\tOk, Message = pcall(function()\n\t\t\treturn setmetatable({}, { __index = function()\n\t\t\t\tCall()\n\t\t\t\treturn 1\n\t\t\tend }).x\n\t\tend)\n\tend\n\tif not Ok then\n\t\tResult = \"error \" .. Plain(Message)\n\tend\n\treturn Result\nend\nlocal Calls = {\n\t{ \"synchronize\", function() task.synchronize() end },\n\t{ \"desynchronize\", function() task.desynchronize() end },\n\t{ \"task.wait\", function() task.wait() end },\n\t{ \"CreateEditableMeshAsync-none\", function() Assets:CreateEditableMeshAsync() end },\n\t{ \"CreateEditableMeshAsync-table\", function() Assets:CreateEditableMeshAsync({}) end },\n}\nfor _, Phase in { \"serial\", \"parallel\" } do\n\tif Phase == \"parallel\" then\n\t\ttask.desynchronize()\n\tend\n\tfor _, Context in { \"sort\", \"gsub\", \"index\" } do\n\t\tfor _, Call in Calls do\n\t\t\tAdd(`{Phase} {Context}-{Call[1]} {Refused(Context, Call[2])}`)\n\t\tend\n\tend\n\tif Phase == \"parallel\" then\n\t\ttask.synchronize()\n\tend\nend\nShared.Done = true\n",
+						"Disabled": true
+					}
+				},
+				"LocalScript-be39ba94-4274": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local RunService = game:GetService(\"RunService\")\nlocal Shared = game:GetService(\"SharedTableRegistry\"):GetSharedTable(\"ParityActorMessages\")\nlocal Actor = script:GetActor()\nlocal Name = Actor.Name\nlocal function Add(Text)\n\tlocal Index = SharedTable.increment(Shared, \"N\", 1) + 1\n\tShared[\"L\" .. Index] = `{Shared.F - Shared.F0}:{Name} {Text}`\nend\nlocal function Other()\n\treturn Actor.Parent:FindFirstChild(if Name == \"A1\" then \"A2\" else \"A1\")\nend\nActor:BindToMessage(\"S\", function(Tag)\n\tAdd(\"S \" .. Tag)\nend)\nActor:BindToMessage(\"SDefer\", function(Tag)\n\tAdd(\"SDefer \" .. Tag)\n\ttask.defer(function()\n\t\tAdd(\"SDefer's defer \" .. Tag)\n\tend)\nend)\nActor:BindToMessageParallel(\"P\", function(Tag)\n\tAdd(`P {Tag} at {Shared.Phase}`)\n\ttask.synchronize()\n\tAdd(\"P synchronized \" .. Tag)\n\ttask.desynchronize()\n\tAdd(\"P desynchronized \" .. Tag)\nend)\nActor:BindToMessage(\"Chain\", function()\n\tAdd(\"Chain, sending on\")\n\tOther():SendMessage(\"S\", \"chained from \" .. Name)\n\tActor:SendMessage(\"S\", \"chained to itself\")\nend)\nActor:BindToMessage(\"SendP\", function(Tag)\n\tAdd(\"SendP \" .. Tag)\n\tOther():SendMessage(\"P\", \"from a serial handler\")\n\ttask.defer(function()\n\t\tAdd(\"SendP's defer\")\n\tend)\nend)\nActor:BindToMessageParallel(\"PSend\", function()\n\tAdd(\"PSend parallel\")\n\tOther():SendMessage(\"S\", \"sent desynchronized\")\n\tOther():SendMessage(\"P\", \"sent desynchronized\")\n\ttask.synchronize()\n\tAdd(\"PSend synchronized\")\n\tOther():SendMessage(\"S\", \"sent synchronized\")\n\ttask.defer(function()\n\t\tAdd(\"PSend's defer\")\n\tend)\nend)\nActor:BindToMessage(\"BindLate\", function()\n\tAdd(\"binding Late\")\n\tActor:BindToMessage(\"Late\", function(Tag)\n\t\tAdd(\"Late \" .. Tag)\n\tend)\nend)\nlocal First = Actor:BindToMessage(\"Twice\", function(Tag)\n\tAdd(\"Twice first binding \" .. Tag)\nend)\nlocal Second = Actor:BindToMessage(\"Twice\", function(Tag)\n\tAdd(\"Twice second binding \" .. Tag)\nend)\nActor:BindToMessage(\"DropSecond\", function()\n\tSecond:Disconnect()\n\tAdd(`dropped the second: {First.Connected} {Second.Connected}`)\nend)\nActor:BindToMessage(\"Both\", function(Tag)\n\tAdd(\"Both serial \" .. Tag)\nend)\nActor:BindToMessageParallel(\"Both\", function(Tag)\n\tAdd(\"Both parallel \" .. Tag)\nend)\nActor:BindToMessage(\"Both\", function(Tag)\n\tAdd(\"Both second serial \" .. Tag)\nend)\nActor:BindToMessage(\"Desync\", function(Tag)\n\tAdd(\"Desync \" .. Tag)\n\ttask.desynchronize()\n\tAdd(`Desync desynchronized {Tag} at {Shared.Phase}`)\n\ttask.synchronize()\n\tAdd(\"Desync synchronized again \" .. Tag)\nend)\nActor:BindToMessage(\"Ping\", function(Left)\n\tSharedTable.increment(Shared, \"Count\", 1)\n\tif Left > 0 then\n\t\tActor:SendMessage(\"Ping\", Left - 1)\n\tend\nend)\nActor:BindToMessage(\"PingDefer\", function(Left)\n\tSharedTable.increment(Shared, \"Count\", 1)\n\tif Left > 0 then\n\t\ttask.defer(function()\n\t\t\tActor:SendMessage(\"PingDefer\", Left - 1)\n\t\tend)\n\tend\nend)\nActor:BindToMessageParallel(\"PingP\", function(Left)\n\tSharedTable.increment(Shared, \"Count\", 1)\n\tif Left > 0 then\n\t\tActor:SendMessage(\"PingP\", Left - 1)\n\tend\nend)\nActor:BindToMessageParallel(\"PingSync\", function(Left)\n\tSharedTable.increment(Shared, \"Count\", 1)\n\ttask.synchronize()\n\tif Left > 0 then\n\t\tActor:SendMessage(\"PingSync\", Left - 1)\n\tend\nend)\nif Name == \"A1\" then\n\tRunService.Heartbeat:ConnectParallel(function()\n\t\tlocal Mode = Shared.Mode\n\t\tif Mode == \"heartbeat\" or Mode == \"parallel sends\" then\n\t\t\tAdd(\"Heartbeat parallel handler\")\n\t\t\tif Mode == \"parallel sends\" then\n\t\t\t\tOther():SendMessage(\"S\", \"from a parallel handler\")\n\t\t\t\tOther():SendMessage(\"P\", \"from a parallel handler\")\n\t\t\tend\n\t\t\ttask.synchronize()\n\t\t\tAdd(\"Heartbeat parallel handler synchronized\")\n\t\tend\n\tend)\n\tRunService.Heartbeat:Connect(function()\n\t\tlocal Mode = Shared.Mode\n\t\tif Mode == \"serial desynchronize\" then\n\t\t\tShared.Mode = \"serial desynchronize, done\"\n\t\t\tAdd(\"serial Heartbeat handler desynchronizing\")\n\t\t\ttask.desynchronize()\n\t\t\tAdd(`serial Heartbeat handler desynchronized at {Shared.Phase}`)\n\t\telseif Mode == \"lookup\" then\n\t\t\tShared.Mode = \"lookup, done\"\n\t\t\ttask.defer(function()\n\t\t\t\tActor:BindToMessage(\"Fresh\", function(Tag)\n\t\t\t\t\tAdd(\"Fresh \" .. Tag)\n\t\t\t\tend)\n\t\t\t\tAdd(\"bound Fresh in a deferred job\")\n\t\t\tend)\n\t\tend\n\tend)\nend\nif Name == \"D\" then\n\tAdd(\"top level desynchronizing\")\n\ttask.desynchronize()\n\tAdd(`top level desynchronized at {Shared.Phase}`)\n\ttask.synchronize()\n\tAdd(\"top level synchronized\")\nend\n",
+						"Disabled": true
+					}
+				},
+				"LocalScript-c471e0a6-1103": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nlocal RS = game:GetService(\"ReplicatedStorage\")\nfor index, cause in { \"Enabled false\", \"Destroy\", \"Parent nil\", \"a move off\" } do\n\tlocal name = \"B\" .. index\n\tlocal B = script.Parent:FindFirstChild(name)\n\tlocal me = _G[name]\n\tlocal function state(when)\n\t\tL(cause .. \", \" .. when .. \": hb \" .. tostring(me.hb.Connected) .. \", be \" .. tostring(me.be.Connected) .. \", main \"\n\t\t\t.. coroutine.status(me.main) .. \", waiter \" .. coroutine.status(me.waiter) .. \", sleeper \" .. coroutine.status(me.sleeper))\n\tend\n\tstate(\"before\")\n\tif cause == \"Enabled false\" then\n\t\tB.Enabled = false\n\telseif cause == \"Destroy\" then\n\t\tB:Destroy()\n\telseif cause == \"Parent nil\" then\n\t\tB.Parent = nil\n\telse\n\t\tB.Parent = RS\n\tend\n\tstate(\"right after\")\n\tRS[\"E3Event\" .. index]:Fire(cause)\n\tstate(\"right after a fire\")\n\ttask.defer(function() state(\"deferred\") end)\n\ttask.wait()\n\tstate(\"next frame\")\n\ttask.wait(0.1)\nend\nscript:SetAttribute(\"done\", true)\n",
+						"Disabled": true
+					}
+				},
+				"LocalScript-cf7a3c28-361": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\ntask.defer(function() L(\"D's deferred work\") end)\ntask.delay(0, function() L(\"D's delay(0)\") end)\nscript:SetAttribute(\"queued\", true)\nwhile true do task.wait() L(\"D's loop\") end\n",
+						"Disabled": true
+					}
+				},
+				"LocalScript-e67bb008-504": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\n_G.E3envs = _G.E3envs or {}\n_G.E3envs.B = getfenv(1)\nlocal RS = game:GetService(\"ReplicatedStorage\")\nlocal M = require(RS:WaitForChild(\"E3M\"))\nwhile not RS:GetAttribute(\"E3Aready\") do task.wait() end\nL(\"B main \" .. M.who())\nM.spawned(\"B\")\nRS.E3Event:Fire(\"B\")\nRS.E3Value.Value += 1\nRS.E3Function:Invoke(\"B\")\nL(\"B fired\")\n",
+						"Disabled": true
+					}
+				},
+				"LocalScript-f0241039-197": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(\"Fin start\")",
+						"Disabled": true
+					}
+				},
+				"LocalScript-f47ed5e7-1223": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\n_G.E3envs = _G.E3envs or {}\n_G.E3envs.A = getfenv(1)\nlocal M = require(game:GetService(\"ReplicatedStorage\"):WaitForChild(\"E3M\"))\nlocal RS = game:GetService(\"ReplicatedStorage\")\nL(\"A main \" .. M.who() .. \", getfenv(0) == getfenv(1) \" .. tostring(getfenv(0) == getfenv(1)))\nM.spawned(\"A\")\nM.load(\"A\")\nRS.E3Event.Event:Connect(function(from) L(\"A's handler of E3Event fired by \" .. from .. \": \" .. M.who()) end)\nRS.E3Value.Changed:Connect(function() L(\"A's handler of Changed: \" .. M.who()) end)\nRS.E3Function.OnInvoke = function(from) L(\"A's OnInvoke invoked by \" .. from .. \": \" .. M.who()) return true end\ngame:GetService(\"RunService\").Heartbeat:Once(function() L(\"A's Heartbeat handler: \" .. M.who()) end)\ntask.spawn(function()\n\tlocal T = setmetatable({}, { __index = getfenv(0) })\n\t_G.E3envs.T = T\n\tsetfenv(0, T)\n\tL(\"A after setfenv(0, T): getfenv(0) \" .. M.who() .. \", getfenv(1) \" .. M.who(getfenv(1)))\n\ttask.spawn(function() L(\"A's child of a setfenv(0) thread: \" .. M.who()) end)\n\tM.load(\"A-T\")\nend)\nRS:SetAttribute(\"E3Aready\", true)\n",
+						"Disabled": true
+					}
+				},
+				"LocalScript-fae1ad58-205": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").RunContextLog local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(script.Name)",
+						"Disabled": true
+					}
+				},
+				"ModuleScript-00130381-181": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './' .. tostring(typeof(vector.create(1, 2, 3)) .. typeof(1) .. typeof({}) .. typeof(buffer.create(1)) .. typeof(newproxy())) } } }"
+					}
+				},
+				"ModuleScript-00a98eee-87": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@outer/A\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-0244dc0a-78": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { foo = {}, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-02a39b7f-92": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a@\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-0349657d-36": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return require(script)"
+					}
+				},
+				"ModuleScript-036e7faa-200": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './' .. tostring((function() local k = {} for name in next, bit32 do table.insert(k, name) end table.sort(k) return table.concat(k, ',') end)()) } } }"
+					}
+				},
+				"ModuleScript-046c1c2a-95": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { Unknown = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-048da788-31": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'OuterLib'"
+					}
+				},
+				"ModuleScript-0665c67b-100": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { ImportUnused = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-06f75d0f-81": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \".x\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-074bf7cb-90": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local R = require return { call = function(p) return R(p) end } -- env-loose"
+					}
+				},
+				"ModuleScript-087f1e15-84": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { foo = { 1, 2 }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-08a380ff-191": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './' .. tostring((function() local ok, v = pcall(function() return vector.create(1, 2, 3) end) return tostring(ok) .. typeof(v) end)()) } } }"
+					}
+				},
+				"ModuleScript-08fce3ac-96": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { [\"c\\0\"] = \"./SecondLib\", Other = \"./SecondLib\" } } }"
+					}
+				},
+				"ModuleScript-09d73663-57": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { aliases = { Lib = './InnerLib' } }"
+					}
+				},
+				"ModuleScript-09e83a71-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a,b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-0c6dba36-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"...\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-0cef5c2b-79": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { foo = 0/0, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-0dddf52c-84": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { typeErrors = 5, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-0dff73f5-28": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'outer'"
+					}
+				},
+				"ModuleScript-0e1dbeb9-85": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { globals = { 5 }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-0e4f4e87-83": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"C:/x\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-0ebc9110-94": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./InnerLib/A/..\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-0f623c6c-96": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"roblox\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-103b1f8a-89": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"../Missing\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-108f6ed8-102": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { IntegerParsing = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-11042014-80": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib' } }, other = {} }"
+					}
+				},
+				"ModuleScript-117097b1-49": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return require(script.Parent.Inner)"
+					}
+				},
+				"ModuleScript-11c96924-28": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'inner'"
+					}
+				},
+				"ModuleScript-126287ad-71": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./InnerLib\\0x\" } } }"
+					}
+				},
+				"ModuleScript-12a78170-106": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { UninitializedLocal = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-12e11461-68": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./InnerLib\" } } }"
+					}
+				},
+				"ModuleScript-13f0a641-116": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { UnknownGlobal = true, [\"*\"] = false }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-15422717-45": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'inner-init' -- env-init"
+					}
+				},
+				"ModuleScript-158f873e-90": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"../OuterLib\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-1604cc19-87": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { languagemode = {}, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-160bdcc9-91": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"_\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-160d7c3b-132": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "script:SetAttribute('Chunk', debug.info(1, 's')) shared.ParityKeep[script] = debug.info(1, 'f') return 0 -- share-none"
+					}
+				},
+				"ModuleScript-165466f1-52": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local x = 1\nerror('parity-req failed')"
+					}
+				},
+				"ModuleScript-16903d8c-362": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local M = {}\nfunction M.info() return debug.info(1, 's') end\nfunction M.fail() error('inside') end\nfunction M.index() local Missing = nil return Missing.Field end\nfunction M.trace() return debug.traceback('t') end\nfunction M.member() return workspace.NotAMember end\nfunction M.level2() local function Inner() error('up', 2) end Inner() end\nreturn M"
+					}
+				},
+				"ModuleScript-175aa71e-89": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"\\\\InnerLib\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-17cba1c7-101": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { UnknownGlobal = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-188c5f79-37": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'under a config'"
+					}
+				},
+				"ModuleScript-1901046d-29": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'MidLib'"
+					}
+				},
+				"ModuleScript-1955d544-91": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\" \"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-1aac8896-204": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './' .. tostring((function() local k = {} for name in next, coroutine do table.insert(k, name) end table.sort(k) return table.concat(k, ',') end)()) } } }"
+					}
+				},
+				"ModuleScript-1abbcb80-81": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib' } }, ['a b'] = 5 }"
+					}
+				},
+				"ModuleScript-1bd41782-97": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\".hidden\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-1c2c69ff-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"@@a\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-1d60c536-47": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "task.wait()\nerror('parity-late2')"
+					}
+				},
+				"ModuleScript-1dc142f1-65": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { env = getfenv(1), req = require } -- env-b"
+					}
+				},
+				"ModuleScript-1dea564f-116": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local E = shared.ParityThreads\nE.cnT = coroutine.running()\ntask.wait(0.1)\nE.cnDone = true\nreturn \"cn\"\n"
+					}
+				},
+				"ModuleScript-1dec99bd-103": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./InnerLib/..\\\\SecondLib\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-1e25876c-28": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'plain'"
+					}
+				},
+				"ModuleScript-1e50e6dd-88": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [1] = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-1ec9c10e-83": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./..\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-1fba4b72-29": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'FarLib'"
+					}
+				},
+				"ModuleScript-1fdad615-246": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { A = \"@dup\", B = \"@midonly\", C = \"@top\", D = \"@chain\", E = \"@midchain\", F = \"@toponly\", Dup = \"@dup\", Loop = \"@loop\", Pong = \"@ping\", Zip = \"@zap/A\", Zap = \"./DeepLib\", X = \"@y\", Q = \"@r\", T = \"@s\" } } }"
+					}
+				},
+				"ModuleScript-201481a4-90": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./InnerLib/\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-20e7e1eb-91": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "pcall(coroutine.yield) return { luau = { aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-20fd1b27-82": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "error('boom') return { luau = { aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-21154af9-81": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"\\\\\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-214ceee2-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a+b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-21b4287c-94": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"GAME\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-21d4e044-4550": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local out = \"\" out = out .. \"game=\" .. type(game) .. \",\" out = out .. \"workspace=\" .. type(workspace) .. \",\" out = out .. \"script=\" .. type(script) .. \",\" out = out .. \"plugin=\" .. type(plugin) .. \",\" out = out .. \"shared=\" .. type(shared) .. \",\" out = out .. \"_G=\" .. type(_G) .. \",\" out = out .. \"require=\" .. type(require) .. \",\" out = out .. \"task=\" .. type(task) .. \",\" out = out .. \"Instance=\" .. type(Instance) .. \",\" out = out .. \"Enum=\" .. type(Enum) .. \",\" out = out .. \"Vector3=\" .. type(Vector3) .. \",\" out = out .. \"CFrame=\" .. type(CFrame) .. \",\" out = out .. \"UDim2=\" .. type(UDim2) .. \",\" out = out .. \"typeof=\" .. type(typeof) .. \",\" out = out .. \"type=\" .. type(type) .. \",\" out = out .. \"tostring=\" .. type(tostring) .. \",\" out = out .. \"tonumber=\" .. type(tonumber) .. \",\" out = out .. \"print=\" .. type(print) .. \",\" out = out .. \"warn=\" .. type(warn) .. \",\" out = out .. \"error=\" .. type(error) .. \",\" out = out .. \"assert=\" .. type(assert) .. \",\" out = out .. \"pcall=\" .. type(pcall) .. \",\" out = out .. \"xpcall=\" .. type(xpcall) .. \",\" out = out .. \"select=\" .. type(select) .. \",\" out = out .. \"pairs=\" .. type(pairs) .. \",\" out = out .. \"ipairs=\" .. type(ipairs) .. \",\" out = out .. \"next=\" .. type(next) .. \",\" out = out .. \"unpack=\" .. type(unpack) .. \",\" out = out .. \"rawget=\" .. type(rawget) .. \",\" out = out .. \"rawset=\" .. type(rawset) .. \",\" out = out .. \"rawlen=\" .. type(rawlen) .. \",\" out = out .. \"rawequal=\" .. type(rawequal) .. \",\" out = out .. \"setmetatable=\" .. type(setmetatable) .. \",\" out = out .. \"getmetatable=\" .. type(getmetatable) .. \",\" out = out .. \"getfenv=\" .. type(getfenv) .. \",\" out = out .. \"setfenv=\" .. type(setfenv) .. \",\" out = out .. \"loadstring=\" .. type(loadstring) .. \",\" out = out .. \"newproxy=\" .. type(newproxy) .. \",\" out = out .. \"math=\" .. type(math) .. \",\" out = out .. \"string=\" .. type(string) .. \",\" out = out .. \"table=\" .. type(table) .. \",\" out = out .. \"coroutine=\" .. type(coroutine) .. \",\" out = out .. \"bit32=\" .. type(bit32) .. \",\" out = out .. \"utf8=\" .. type(utf8) .. \",\" out = out .. \"os=\" .. type(os) .. \",\" out = out .. \"debug=\" .. type(debug) .. \",\" out = out .. \"buffer=\" .. type(buffer) .. \",\" out = out .. \"vector=\" .. type(vector) .. \",\" out = out .. \"wait=\" .. type(wait) .. \",\" out = out .. \"spawn=\" .. type(spawn) .. \",\" out = out .. \"delay=\" .. type(delay) .. \",\" out = out .. \"tick=\" .. type(tick) .. \",\" out = out .. \"time=\" .. type(time) .. \",\" out = out .. \"elapsedTime=\" .. type(elapsedTime) .. \",\" out = out .. \"settings=\" .. type(settings) .. \",\" out = out .. \"UserSettings=\" .. type(UserSettings) .. \",\" out = out .. \"stats=\" .. type(stats) .. \",\" out = out .. \"version=\" .. type(version) .. \",\" out = out .. \"Random=\" .. type(Random) .. \",\" out = out .. \"DateTime=\" .. type(DateTime) .. \",\" out = out .. \"TweenInfo=\" .. type(TweenInfo) .. \",\" out = out .. \"Rect=\" .. type(Rect) .. \",\" out = out .. \"Ray=\" .. type(Ray) .. \",\" out = out .. \"NumberRange=\" .. type(NumberRange) .. \",\" out = out .. \"BrickColor=\" .. type(BrickColor) .. \",\" out = out .. \"Font=\" .. type(Font) .. \",\" out = out .. \"Color3=\" .. type(Color3) .. \",\" out = out .. \"Game=\" .. type(Game) .. \",\" out = out .. \"Workspace=\" .. type(Workspace) .. \",\" out = out .. \"ypcall=\" .. type(ypcall) .. \",\" out = out .. \"collectgarbage=\" .. type(collectgarbage) .. \",\" out = out .. \"gcinfo=\" .. type(gcinfo) .. \",\" out = out .. \"printidentity=\" .. type(printidentity) .. \",\" out = out .. \"load=\" .. type(load) .. \",\" out = out .. \"_VERSION=\" .. type(_VERSION) .. \",\" out = out .. \"Axes=\" .. type(Axes) .. \",\" out = out .. \"Faces=\" .. type(Faces) .. \",\" out = out .. \"NumberSequence=\" .. type(NumberSequence) .. \",\" out = out .. \"Vector2=\" .. type(Vector2) .. \",\" out = out .. \"UDim=\" .. type(UDim) .. \",\" out = out .. \"Region3=\" .. type(Region3) .. \",\" out = out .. \"PhysicalProperties=\" .. type(PhysicalProperties) .. \",\" out = out .. \"SharedTable=\" .. type(SharedTable) .. \",\" out = out .. \"RaycastParams=\" .. type(RaycastParams) .. \",\" out = out .. \"OverlapParams=\" .. type(OverlapParams) .. \",\" out = out .. \"Stats=\" .. type(Stats) .. \",\" out = out .. \"LoadLibrary=\" .. type(LoadLibrary) .. \",\" out = out .. \"dofile=\" .. type(dofile) .. \",\" out = out .. \"loadfile=\" .. type(loadfile) .. \",\" out = out .. \"Delay=\" .. type(Delay) .. \",\" out = out .. \"Spawn=\" .. type(Spawn) .. \",\" out = out .. \"Wait=\" .. type(Wait) .. \",\" out = out .. \"Version=\" .. type(Version) .. \",\" out = out .. \"Players=\" .. type(Players) .. \",\" return { luau = { aliases = { Lib = \"./\" .. out } } }"
+					}
+				},
+				"ModuleScript-221470cc-47": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local x = 1\nerror('parity-plain')"
+					}
+				},
+				"ModuleScript-225ea295-87": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { languagemode = \"\", aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-23add403-100": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { TableLiteral = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-24478e0f-86": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { foo = newproxy(), aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-259cc7a8-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a=b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-268994a9-99": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { LocalShadow = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-26f0cf67-126": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './' .. tostring((function() return tostring((pcall(os.time))) end)()) } } }"
+					}
+				},
+				"ModuleScript-27225308-191": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./RootLib\", One = \"./RootLib/A\", Here = \"./\", Up = \"../\", Abs = \"@game/ReplicatedStorage/ParityAlias/RootLib\", Miss = \"./Missing/Deep\" } } }"
+					}
+				},
+				"ModuleScript-2774f679-239": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local Order = shared.ParityThreads.order\ntask.wait()\ntable.insert(Order, \"chunk-ends\")\ntask.defer(function() table.insert(Order, \"chunk-deferred\") end)\ntask.spawn(function() table.insert(Order, \"chunk-spawned\") end)\nreturn 1\n"
+					}
+				},
+				"ModuleScript-29ce9baf-68": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { Luau = { aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-2bbcca07-69": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./SecondLib\" } } }"
+					}
+				},
+				"ModuleScript-2bcecf21-81": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = true, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-2c85eb94-82": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"~/x\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-2ca6bdea-78": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = 5, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-2d6c7bb9-90": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \" ./InnerLib\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-2ea95d3e-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { languagemode = \"Strict\", aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-2ec561cc-177": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local M = {}\nfunction M.info() return debug.info(1, 's') end\nfunction M.fail() error('inside') end\nfunction M.trace() return debug.traceback('t') end\n-- 3\nreturn M"
+					}
+				},
+				"ModuleScript-31386dd7-199": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './' .. tostring((function() local k = {} for name in next, utf8 do table.insert(k, name) end table.sort(k) return table.concat(k, ',') end)()) } } }"
+					}
+				},
+				"ModuleScript-32133819-101": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { DeprecatedApi = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-328a8ea9-61": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "task.wait() return require(script.Parent.CycZB)"
+					}
+				},
+				"ModuleScript-331628ac-46": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "task.wait()\nerror('parity-late')"
+					}
+				},
+				"ModuleScript-350ad914-94": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { languageMode = \"garbage\", aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-366fc3f4-34": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = {} }"
+					}
+				},
+				"ModuleScript-379bd374-94": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { languagemode = \"garbage\", aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-38777b7d-30": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'RootLib'"
+					}
+				},
+				"ModuleScript-38fe90a7-101": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { UNKNOWNGLOBAL = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-391024db-23": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "error({})"
+					}
+				},
+				"ModuleScript-3925c264-38": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return debug.traceback()"
+					}
+				},
+				"ModuleScript-3a508964-177": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local E = shared.ParityThreads\nlocal Ok, R = coroutine.wrap(function()\n\treturn pcall(require, script)\nend)()\nE.wr = tostring(Ok) .. \" \" .. tostring(R)\nreturn \"wr\"\n"
+					}
+				},
+				"ModuleScript-3b87e80e-92": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"é\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-3ba5d7ce-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a/b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-3cc2353d-89": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { languagemode = true, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-3d4c238c-82": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"x:y\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-3d9e5276-102": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { DuplicateLocal = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-3e1786b2-82": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./.\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-3f3a5ab5-42": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "task.wait(0.2) return 'late'"
+					}
+				},
+				"ModuleScript-3f51bc3e-47": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return require(script.Parent.C3A)"
+					}
+				},
+				"ModuleScript-40539285-67": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./OverLib\" } } }"
+					}
+				},
+				"ModuleScript-407b3814-120": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { GameAlias = \"./ReplicatedStorage/ParityAlias/RootLib\", GameUp = \"../x\" } } }"
+					}
+				},
+				"ModuleScript-40b6df32-121": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { [\"LIB\"] = './InnerLib', [\"Lib\"] = './SecondLib', [\"lib\"] = './OuterLib' } } }"
+					}
+				},
+				"ModuleScript-40cd57f8-112": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { RedundantNativeAttribute = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-41e8c1c7-105": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { GlobalUsedAsLocal = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-42313203-92": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './' .. tostring(debug.info(1, \"s\")) } } }"
+					}
+				},
+				"ModuleScript-432ad2d0-84": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \".../x\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-438fbe6c-78": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', N = true } } }"
+					}
+				},
+				"ModuleScript-43a06f84-39": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'F1-sib' -- env-s1"
+					}
+				},
+				"ModuleScript-43c4b3d1-49": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return require(script.Parent.CycZA)"
+					}
+				},
+				"ModuleScript-43fc3647-101": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { unknownglobal = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-44d58c74-46": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local x = 1\nlocal = 2 -- env-bad"
+					}
+				},
+				"ModuleScript-44dd79e5-102": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { ImplicitReturn = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-45475c50-280": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return function(Actor, Add)\n\tlocal Ok, Message = pcall(function()\n\t\treturn Actor:BindToMessage(\"FromModule\", function() Add(\"the outside module's binding ran\") end)\n\tend)\n\tAdd(`a module outside the Actor binds: {Ok} {Message}; its GetActor {script:GetActor()}`)\nend\n"
+					}
+				},
+				"ModuleScript-46d8ad95-84": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@game/ReplicatedStorage/..\" } } }"
+					}
+				},
+				"ModuleScript-4774796a-94": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { languagemode = \"nocheck\", aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-488ae5e4-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { [\"*\"] = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-48c16760-104": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@game//ReplicatedStorage/ParityValues/OuterLib\" } } }"
+					}
+				},
+				"ModuleScript-491c55e1-53": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { req = require } -- env-actor-m"
+					}
+				},
+				"ModuleScript-4b0bf22d-96": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"server\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-4b0d02b7-85": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@std/x\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-4b210499-80": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-4bf77e0c-91": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { globals = { a = \"b\" }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-4e0f5c3d-86": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@outer/\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-4e98aa76-96": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"trail \"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-512324c6-160": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local Name = debug.info(1, 's') local Other = script:FindFirstChild('Inner') return { name = Name, other = Other and require(Other) } -- share-run"
+					}
+				},
+				"ModuleScript-51e108c5-94": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./InnerLib\\000x\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-52bd433d-85": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { foo = { a = 1 }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-53990b65-44": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "task.wait(0.1) return 'loaded'"
+					}
+				},
+				"ModuleScript-53bcd23c-24": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'x'"
+					}
+				},
+				"ModuleScript-54196b47-105": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { SameLineStatement = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-5419d7d4-106": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { DuplicateCondition = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-5469e5a1-122": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { RsAlias = \"./ParityAlias/RootLib\", RsUp = \"../Workspace\", Lib = \"./Nope\" } } }"
+					}
+				},
+				"ModuleScript-5515a4a0-94": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"lune\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-56dd3932-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a;b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-5708f669-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a$b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-5738b039-200": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './' .. tostring((function() local k = {} for name in next, debug do table.insert(k, name) end table.sort(k) return table.concat(k, ',') end)()) } } }"
+					}
+				},
+				"ModuleScript-575b5fc7-94": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"luau\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-57c747c7-77": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { foo = 1, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-584d7a70-84": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"../..\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-58517a33-98": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"../../../../../../x\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-599c9019-84": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@Nope\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-59bd5c98-88": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \".InnerLib\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-5a7fb1ea-54": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return function(p) return require(p) end"
+					}
+				},
+				"ModuleScript-5ace0bd2-39": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local = 1 -- share-syntax"
+					}
+				},
+				"ModuleScript-5aef1d24-104": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { CommentDirective = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-5b0bcc45-92": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"@a\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-5b7b1a02-14": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": ""
+					}
+				},
+				"ModuleScript-5ebe34b2-182": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local E = shared.ParityThreads\ntask.spawn(function()\n\tlocal Ok, R = pcall(require, script)\n\tE.sp = tostring(Ok) .. \" \" .. tostring(R)\nend)\nE.spEarly = E.sp\nreturn \"sp\"\n"
+					}
+				},
+				"ModuleScript-5fe9e3c1-79": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-60145318-68": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "shared.ParityThreads.ta = coroutine.running() return 1"
+					}
+				},
+				"ModuleScript-61c7b5d5-96": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"script\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-62238d86-141": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { [\"ab\"] = './InnerLib', [\"AB\"] = './SecondLib', [\"Ab\"] = './InnerLib', [\"aB\"] = './OuterLib' } } }"
+					}
+				},
+				"ModuleScript-657db9f2-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a{b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-662a21fe-86": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { LanguageMode = 5, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-666292f0-23": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return {}"
+					}
+				},
+				"ModuleScript-66f6b72d-22": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return {"
+					}
+				},
+				"ModuleScript-675439cd-47": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return require(script.Parent.C3B)"
+					}
+				},
+				"ModuleScript-683da388-391": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"xyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-684c5cb2-48": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return require(script.Parent.CycB)"
+					}
+				},
+				"ModuleScript-6919b6fb-90": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./Missing/x\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-69754d97-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a.b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-6ccb522a-94": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { globals = { \"a\", false }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-6d68591f-84": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \".\\000\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-6f168701-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a<b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-7001d80b-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a:b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-70b1f8dc-188": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local E = shared.ParityThreads\ntask.wait()\nlocal T = coroutine.create(function()\n\treturn pcall(require, script.Parent.ResB)\nend)\nE.res = { coroutine.resume(T) }\nreturn \"res\"\n"
+					}
+				},
+				"ModuleScript-70e00f75-90": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "print(\"config-print\") return { luau = { aliases = { Lib = \"./InnerLib\" } } }"
+					}
+				},
+				"ModuleScript-7106b262-92": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./InnerLib\\\\A\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-71bf5ac1-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@self/InnerLib\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-72e9b7ec-37": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "task.wait()\nlocal x = 1"
+					}
+				},
+				"ModuleScript-7311fb59-31": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'FirstLib'"
+					}
+				},
+				"ModuleScript-7314e0dd-94": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { foo = { [1] = 1, a = 2 }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-74189802-215": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './' .. tostring((function() local k = {} for name in next, getfenv(1) do table.insert(k, tostring(name)) end table.sort(k) return table.concat(k, \",\") end)()) } } }"
+					}
+				},
+				"ModuleScript-74e7fedb-80": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { [true] = 1, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-753955fe-86": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { languagemode = 5, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-75805351-33": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = 1 }"
+					}
+				},
+				"ModuleScript-761adad1-224": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local E = shared.ParityThreads\nlocal Inner = coroutine.create(function()\n\treturn pcall(require, script.Parent.Hold)\nend)\nE.holdA = { coroutine.resume(Inner) }\nE.holdStatus = coroutine.status(Inner)\nreturn \"ho\"\n"
+					}
+				},
+				"ModuleScript-76a5ae75-199": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './' .. tostring((function() local ok, v = pcall(function() return typeof(Vector3.new(1, 2, 3)) end) return tostring(ok) .. tostring(v) end)()) } } }"
+					}
+				},
+				"ModuleScript-7706c0c5-25": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local x = 1"
+					}
+				},
+				"ModuleScript-79012e02-99": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { UnknownType = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-792deeb6-90": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"InnerLib/./\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-79780ffe-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a_b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-79c8d0d4-88": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./Missing\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-7a0cee7f-110": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return table.freeze({ luau = table.freeze({ aliases = table.freeze({ Lib = './InnerLib' }) }) })"
+					}
+				},
+				"ModuleScript-7a4e9f59-443": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local E = shared.ParityThreads\nlocal T = coroutine.running()\nE.T = T\nE.same = rawequal(T, E.requirer)\nE.status = coroutine.status(E.requirer)\nE.own = coroutine.status(T)\nE.yieldable = coroutine.isyieldable()\nE.cat = debug.getmemorycategory()\ndebug.setmemorycategory(\"parity-modset\")\nlocal S, L, N = debug.info(2, \"sln\")\nE.info2 = tostring(S) .. \" \" .. tostring(L) .. \" \" .. tostring(N)\nE.trace = debug.traceback()\nreturn \"probe\"\n"
+					}
+				},
+				"ModuleScript-7b292f44-89": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { foo = { f = print }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-7b31a7e6-86": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib' } }, languagemode = 5 }"
+					}
+				},
+				"ModuleScript-7bdeaa57-62": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "task.wait(0.05) return require(script.Parent.XB)"
+					}
+				},
+				"ModuleScript-7bfa04cf-61": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "task.wait() return require(script.Parent.CycYA)"
+					}
+				},
+				"ModuleScript-7d3d0fae-95": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\" lead\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-7db56942-94": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { Shadow = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-7de4b98c-82": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./ \", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-7e0fab05-91": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./InnerLib/A\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-7e32f21c-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a\tb\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-7e7299b2-177": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local M = {}\nfunction M.info() return debug.info(1, 's') end\nfunction M.fail() error('inside') end\nfunction M.trace() return debug.traceback('t') end\n-- 1\nreturn M"
+					}
+				},
+				"ModuleScript-7e9555cf-30": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'DeepLib'"
+					}
+				},
+				"ModuleScript-81bbc432-39": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'F2-sib' -- env-s2"
+					}
+				},
+				"ModuleScript-81bbde2c-108": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { UnbalancedAssignment = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-81bc65ef-91": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"9\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-8352957a-106": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@game\\\\ReplicatedStorage\\\\ParityValues\\\\OuterLib\" } } }"
+					}
+				},
+				"ModuleScript-83730ca2-89": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./InnerLib\", Only = \"./InnerLib\" } } }"
+					}
+				},
+				"ModuleScript-83cad21f-41": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "error('parity-req spawned')"
+					}
+				},
+				"ModuleScript-847b038c-171": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './' .. tostring((function() local ok, e = pcall(function() Foo = 1 end) return tostring(ok) .. tostring(e) end)()) } } }"
+					}
+				},
+				"ModuleScript-84e65903-96": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { [\"\\0d\"] = \"./SecondLib\", Other = \"./SecondLib\" } } }"
+					}
+				},
+				"ModuleScript-850229f6-82": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@/x\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-852fbf0f-103": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@game/ReplicatedStorage/ParityValues/OuterLib\" } } }"
+					}
+				},
+				"ModuleScript-85771a88-62": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local function f()\n\terror('parity-deep')\nend\nf()"
+					}
+				},
+				"ModuleScript-863bb7ef-99": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { LocalUnused = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-87353018-94": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./FirstLib\", FirstOnly = \"./FirstLib\" } } }"
+					}
+				},
+				"ModuleScript-874186b5-75": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', N = 5 } } }"
+					}
+				},
+				"ModuleScript-8745dfaf-85": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { f = function() return debug.info(1, 's') end } -- share-rename"
+					}
+				},
+				"ModuleScript-881fcd74-133": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './' .. tostring((function() return tostring(coroutine.isyieldable()) end)()) } } }"
+					}
+				},
+				"ModuleScript-88c6f145-68": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Z = \"@x\", W = \"@y\" } } }"
+					}
+				},
+				"ModuleScript-8929d547-87": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { globals = { \"a\" }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-8956d622-94": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"test\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-8abee82f-103": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { UnknownGlobal = \"true\" }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-8ad19b03-82": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \".\\\\\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-8b96695e-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a?b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-8c2966cb-25": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 1, 2"
+					}
+				},
+				"ModuleScript-8cd750de-132": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "script:SetAttribute('Chunk', debug.info(1, 's')) shared.ParityKeep[script] = debug.info(1, 'f') return 0 -- share-held"
+					}
+				},
+				"ModuleScript-8d5c2949-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"@a@\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-8da95257-103": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { PlaceholderRead = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-8e935cd9-89": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@game/ReplicatedStorage/Missing\" } } }"
+					}
+				},
+				"ModuleScript-8ea33f12-29": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'Second'"
+					}
+				},
+				"ModuleScript-8f8ce94f-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a&b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-90261bc0-87": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lintErrors = true, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-90d5fabf-68": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "shared.ParityThreads.tb = coroutine.running() return 1"
+					}
+				},
+				"ModuleScript-917a245f-244": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return function(Actor, Add)\n\tlocal Ok, Message = pcall(function()\n\t\treturn Actor:BindToMessage(\"FromInside\", function() Add(\"the inside module's binding ran\") end)\n\tend)\n\tAdd(`a module inside the Actor binds: {Ok} {Message}`)\nend\n"
+					}
+				},
+				"ModuleScript-91ed53fd-45": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "error('share-err') -- share-err"
+					}
+				},
+				"ModuleScript-93fedaa5-96": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"plugin\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-95453ec1-39": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "error('parity-level2', 2)"
+					}
+				},
+				"ModuleScript-95810e86-103": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { TableOperations = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-960558f6-81": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-96789126-78": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib' } }, Luau = 5 }"
+					}
+				},
+				"ModuleScript-968a690c-94": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"Self\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-96f8587b-86": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@roblox\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-97bd222b-81": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { foo = print, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-97e45134-64": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@game/\" } } }"
+					}
+				},
+				"ModuleScript-97f6ba7b-63": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@game\" } } }"
+					}
+				},
+				"ModuleScript-98e26811-80": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib' } }, luau2 = {} }"
+					}
+				},
+				"ModuleScript-98f705e3-22": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 5"
+					}
+				},
+				"ModuleScript-9956db19-85": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@lib/x\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-9a6d3866-36": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "error('module failed')"
+					}
+				},
+				"ModuleScript-9b0aa6ea-141": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { [\"aB\"] = './OuterLib', [\"Ab\"] = './InnerLib', [\"AB\"] = './SecondLib', [\"ab\"] = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-9b3f53bc-94": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"game\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-9b63f6f2-100": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return setmetatable({}, { __index = { luau = { aliases = { Lib = './InnerLib' } } } })"
+					}
+				},
+				"ModuleScript-9b9cc5ef-100": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "shared.ParityThreads.outer2T = coroutine.running() return require(script.Parent.Slow2)"
+					}
+				},
+				"ModuleScript-9be5987c-62": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "task.wait(0.05) return require(script.Parent.XA)"
+					}
+				},
+				"ModuleScript-9cf70c2f-22": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 1"
+					}
+				},
+				"ModuleScript-9ef043fe-96": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { ForRange = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-9f11f938-154": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Top = \"./TopLib\", Chain = \"@top\", TopOnly = \"./TopLib\", Dup = \"./TopLib\", X = \"./TopLib\", Q = \"./TopLib\" } } }"
+					}
+				},
+				"ModuleScript-9f237387-94": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a\\\"b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-a17b06f3-68": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./FirstLib\" } } }"
+					}
+				},
+				"ModuleScript-a18037d7-80": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib' } }, [true] = 5 }"
+					}
+				},
+				"ModuleScript-a1940a87-87": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"../../..\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-a1fae4c4-169": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Dup = \"./MidLib\", MidOnly = \"./MidLib\", MidChain = \"@top\", Loop = \"@loop\", Ping = \"@pong\", Y = \"@x\", R = \"@q\", S = \"@s\" } } }"
+					}
+				},
+				"ModuleScript-a2486690-98": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { foo = vector.create(1, 2, 3), aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-a2c77abc-76": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', N = {} } } }"
+					}
+				},
+				"ModuleScript-a4197b17-82": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"...\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-a54b9a80-97": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./SecondLib\", ModuleOnly = \"./SecondLib\" } } }"
+					}
+				},
+				"ModuleScript-a5e193e0-29": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'TopLib'"
+					}
+				},
+				"ModuleScript-a667c06a-92": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { [\"b\"] = './OuterLib', [\"B\"] = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-a692b379-84": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@nope\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-a7776424-84": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@Good\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-a7c141e1-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@Self/InnerLib\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-a803016f-94": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { [\"*\"] = false }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-a823301e-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { languagemode = \"strict\", aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-a823cb10-100": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = setmetatable({}, { __index = { aliases = { Lib = './InnerLib' } } }) }"
+					}
+				},
+				"ModuleScript-a83b5927-88": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"/InnerLib\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-a8f16e0c-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"rbx\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-a93b3eac-188": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local E = shared.ParityThreads\nE.slowT = coroutine.running()\nE.slowCat = debug.getmemorycategory()\ntask.wait(0.1)\nE.slowStatusReq = coroutine.status(E.slowReq)\nreturn \"slow\"\n"
+					}
+				},
+				"ModuleScript-a9608319-177": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local M = {}\nfunction M.info() return debug.info(1, 's') end\nfunction M.fail() error('inside') end\nfunction M.trace() return debug.traceback('t') end\n-- 2\nreturn M"
+					}
+				},
+				"ModuleScript-a96a59ab-71": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib' } } }, 2"
+					}
+				},
+				"ModuleScript-aac45e68-82": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"../\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-aae1c0a2-90": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { foo = { [true] = 1 }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-ab4f6316-1145": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\n_G.E3envs = _G.E3envs or {}\n_G.E3envs.M = getfenv(1)\nlocal M = {}\nfunction M.who(e)\n\te = e or getfenv(0)\n\tfor k, v in _G.E3envs do\n\t\tif v == e then\n\t\t\treturn k\n\t\tend\n\tend\n\treturn if e == nil then \"nil\" else \"other\"\nend\nL(\"M chunk's thread \" .. M.who())\nfunction M.spawned(tag)\n\ttask.spawn(function() L(tag .. \" task.spawn in M \" .. M.who()) end)\n\ttask.defer(function() L(tag .. \" task.defer in M \" .. M.who()) end)\n\tL(tag .. \" coroutine.wrap in M \" .. coroutine.wrap(function() return M.who() end)())\n\tlocal co = coroutine.create(function() return M.who() end)\n\tL(tag .. \" coroutine.create in M \" .. select(2, coroutine.resume(co)))\nend\nfunction M.load(tag)\n\tlocal ok, chunk = pcall(loadstring, \"return getfenv(1), getfenv(0)\")\n\tif not ok or not chunk then\n\t\tL(tag .. \" loadstring in M refused: \" .. tostring(chunk))\n\t\treturn\n\tend\n\tlocal one, zero = chunk()\n\tL(tag .. \" loadstring in M: chunk env \" .. M.who(one) .. \", getfenv(0) \" .. M.who(zero))\nend\nreturn M\n"
+					}
+				},
+				"ModuleScript-abcb06c7-96": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { Nonsense = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-ac7087ad-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a@b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-acb739c6-99": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { foo = coroutine.create(print), aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-ad730901-91": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { [1] = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-ad91af77-44": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local x = 'parity-req nothing'"
+					}
+				},
+				"ModuleScript-adc501ce-104": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./InnerLib\\\\..\\\\SecondLib\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-aeae72cc-197": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './' .. tostring((function() local k = {} for name in next, os do table.insert(k, name) end table.sort(k) return table.concat(k, ',') end)()) } } }"
+					}
+				},
+				"ModuleScript-aee6a5d2-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a[b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-af345aba-219": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local R = require return { env = getfenv(1), req = R, thread = getfenv(0), keys = function() local K = {} for k in next, getfenv(1) do K[#K + 1] = tostring(k) end return table.concat(K, ',') end } -- env-a"
+					}
+				},
+				"ModuleScript-afea9d41-80": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = \"x\", aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-b03cf10d-94": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a\\\\b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-b08c1bc2-90": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-b0d32f52-86": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lintErrors = \"x\", aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-b1955f04-97": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./SecondLib\", SecondOnly = \"./SecondLib\" } } }"
+					}
+				},
+				"ModuleScript-b1ba88f2-29": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'second'"
+					}
+				},
+				"ModuleScript-b28eb715-90": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./OuterLib\", Outer = \"./OuterLib\" } } }"
+					}
+				},
+				"ModuleScript-b37cb0b5-43": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "error('parity module failed')"
+					}
+				},
+				"ModuleScript-b43d5ec4-114": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib' } }, luau = { aliases = { Lib = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-b48be750-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a%b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-b49a0ca2-100": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = setmetatable({}, { __index = { Lib = './InnerLib' } }) } }"
+					}
+				},
+				"ModuleScript-b4f47fda-133": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "script:SetAttribute('Chunk', debug.info(1, 's')) shared.ParityKeep[script] = debug.info(1, 'f') return 0 -- share-held "
+					}
+				},
+				"ModuleScript-b525e49a-87": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "shared.ParityThreads.y = coroutine.running()\ncoroutine.yield()\nreturn 'y'"
+					}
+				},
+				"ModuleScript-b5a31aa0-96": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"engine\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-b5a3736f-103": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@Game/ReplicatedStorage/ParityValues/OuterLib\" } } }"
+					}
+				},
+				"ModuleScript-b6e8227e-119": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./InnerLib\" .. tostring(os.clock()) .. tostring(math.random()) } } }"
+					}
+				},
+				"ModuleScript-b6faeb0c-90": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { foo = function() end, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-b708cd67-91": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./InnerLib//\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-b77a1087-85": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { foo = math.huge, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-b8d53294-91": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [true] = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-b91d37be-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { languageMode = \"strict\", aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-b9497687-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"AÉ\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-b97900cf-105": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { DuplicateFunction = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-ba341dd7-47": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return require(script.Parent.Res)"
+					}
+				},
+				"ModuleScript-ba8b8b31-97": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { [\"lib\"] = './SecondLib', [\"Lib\"] = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-baec8842-88": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { foo = { [{}] = 1 }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-bb56fca0-47": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return require(script.Parent.C3C)"
+					}
+				},
+				"ModuleScript-bc304018-92": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\".@\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-bcdd269e-86": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { languageMode = 5, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-bce7699f-201": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './' .. tostring((function() local k = {} for name in next, vector do table.insert(k, name) end table.sort(k) return table.concat(k, ',') end)()) } } }"
+					}
+				},
+				"ModuleScript-bd337515-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a(b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-bdf5d713-81": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib' } }, aliases = 5 }"
+					}
+				},
+				"ModuleScript-bf255ae6-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a'b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-c0306563-92": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"-@\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-c043b10f-103": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { MisleadingAndOr = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-c0f0a9c9-90": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./InnerLib \", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-c18e2e40-77": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { [1] = 1, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-c19e12a4-91": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"@\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-c2088077-61": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \".\\0\" } } }"
+					}
+				},
+				"ModuleScript-c2c7c51a-73": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib' } } }, nil"
+					}
+				},
+				"ModuleScript-c30d5388-102": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./InnerLib/../SecondLib\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-c32be8b0-48": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'caller-child' -- env-child"
+					}
+				},
+				"ModuleScript-c4334ad4-79": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { foo = \"x\", aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-c4c04210-102": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { FunctionUnused = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-c513e1d6-145": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local c = coroutine.wrap(function() coroutine.yield(1) return 2 end) c() c() return { luau = { aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-c54a4647-101": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { where = debug.info(1, 's'), line = function() error('parity-req shared') end }"
+					}
+				},
+				"ModuleScript-c587e443-84": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@self\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-c5b1759d-79": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib' } }, other = 5 }"
+					}
+				},
+				"ModuleScript-c5c22e6c-104": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { DeprecatedGlobal = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-c5d4668c-200": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './' .. tostring((function() local k = {} for name in next, table do table.insert(k, name) end table.sort(k) return table.concat(k, ',') end)()) } } }"
+					}
+				},
+				"ModuleScript-c6584d1c-100": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { FormatString = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-c6d41c66-106": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { MultiLineStatement = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-c800da04-100": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './' .. tostring(rawget(_G, \"ParityShared\")) } } }"
+					}
+				},
+				"ModuleScript-c81915c1-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a|b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-c81f646c-94": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"self\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-c826408f-107": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./InnerLib/../../../../../..\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-c9a62971-97": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { [\"Lib\"] = './InnerLib', [\"lib\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-c9b470fb-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a*b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-c9e02621-86": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "coroutine.yield() return { luau = { aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-c9ff9d20-165": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './' .. tostring((function() return tostring((pcall(function() return loadstring(\"return 1\")() end))) end)()) } } }"
+					}
+				},
+				"ModuleScript-ca021e87-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a^b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-ca8bdccd-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a`b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-cbf29b8a-57": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = 5 } } }"
+					}
+				},
+				"ModuleScript-cc9c1389-41": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "task.wait(0.05) return 's2'"
+					}
+				},
+				"ModuleScript-cce586a7-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a~b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-cd139a61-68": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local Missing = nil\nreturn Missing['parity-req index']"
+					}
+				},
+				"ModuleScript-cd246960-83": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { globals = \"x\", aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-cdc76132-85": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@outer\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-cea13efe-39": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return ( -- env-bad-inner"
+					}
+				},
+				"ModuleScript-cf2a143e-50": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return require(script.Parent.Broken)"
+					}
+				},
+				"ModuleScript-cfd6ec86-34": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'Root.Module'"
+					}
+				},
+				"ModuleScript-d0c89c08-90": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \".\\\\InnerLib\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-d155658b-87": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { typeErrors = true, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-d2cd63fd-32": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'SecondLib'"
+					}
+				},
+				"ModuleScript-d353880f-68": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-d3670be1-43": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "error({ 'parity-req table' })"
+					}
+				},
+				"ModuleScript-d381ea9a-92": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"@@\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-d3b3c9a9-31": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'LooseLib'"
+					}
+				},
+				"ModuleScript-d43dafce-87": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@Outer/A\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-d498167e-118": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { [\"x1\"] = './OuterLib', [\"X1\"] = './InnerLib', [\"x1\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-d49b1ce5-81": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"..\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-d5300f17-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a@@\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-d5e5015a-92": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"..\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-d5f4443b-177": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local M = {}\nfunction M.info() return debug.info(1, 's') end\nfunction M.fail() error('inside') end\nfunction M.trace() return debug.traceback('t') end\n-- 4\nreturn M"
+					}
+				},
+				"ModuleScript-d68bf4bf-106": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { BuiltinGlobalWrite = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-d6b9e84a-89": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"InnerLib/A\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-d7390da8-105": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@game/ReplicatedStorage/./ParityValues/OuterLib\" } } }"
+					}
+				},
+				"ModuleScript-d77c0d98-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a-b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-d7e60a04-84": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@good\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-d7fdb732-92": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib' } }, other = function() end }"
+					}
+				},
+				"ModuleScript-d91543bc-40": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'F2-other' -- env-o"
+					}
+				},
+				"ModuleScript-da34f630-69": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Other = \"./DeepLib\" } } }"
+					}
+				},
+				"ModuleScript-da3ce3fb-62": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-dac979a4-92": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { foo = buffer.create(1), aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-daf91fef-30": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'OverLib'"
+					}
+				},
+				"ModuleScript-db1af382-114": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { Luau = { aliases = { Lib = './SecondLib' } }, luau = { aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-db1b9c0d-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-dbd4fe0d-108": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { ComparisonPrecedence = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-dcc640bb-24": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return nil"
+					}
+				},
+				"ModuleScript-dd3f5112-92": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { [\"B\"] = './InnerLib', [\"b\"] = './OuterLib' } } }"
+					}
+				},
+				"ModuleScript-de5a0d21-84": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lintErrors = 5, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-df6578db-594": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local R = require\nlocal M = {}\nfunction M.call(p) return require(p) end\nfunction M.upvalue(p) return R(p) end\nfunction M.pcalled(p) return select(2, pcall(require, p)) end\nfunction M.set(s) script = s end\nfunction M.rawset(s) rawset(getfenv(1), 'script', s) end\nfunction M.make() return function(p) return R(p) end end\nfunction M.wrapped(p) return coroutine.wrap(R)(p) end\nfunction M.spawned(p, Out) task.spawn(function() Out.v = select(2, pcall(R, p)) end) end\nfunction M.bare(p) local co = coroutine.create(R) return select(2, coroutine.resume(co, p)) end\nreturn M -- env-caller"
+					}
+				},
+				"ModuleScript-df66ec56-86": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib' } }, rojo = { x = 1 } }"
+					}
+				},
+				"ModuleScript-dfb49b6d-455": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nlocal ticks = 0\ntask.spawn(function() while ticks < 8 do task.wait() ticks += 1 L(\"the module's own thread\") end end)\nlocal M = {}\nfunction M.loop(tag)\n\ttask.spawn(function() while true do task.wait() L(tag .. \": a thread a module's function made\") end end)\nend\nreturn M\n"
+					}
+				},
+				"ModuleScript-e04f5831-48": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return require(script.Parent.CycA)"
+					}
+				},
+				"ModuleScript-e0aa4a28-201": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './' .. tostring((function() local k = {} for name in next, buffer do table.insert(k, name) end table.sort(k) return table.concat(k, ',') end)()) } } }"
+					}
+				},
+				"ModuleScript-e164deb6-44": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'F1-inner' -- env-inner"
+					}
+				},
+				"ModuleScript-e1ded6d2-85": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@Outer\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-e1df05f0-41": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'F1-lower' -- env-lo"
+					}
+				},
+				"ModuleScript-e22fbe11-132": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "script:SetAttribute('Chunk', debug.info(1, 's')) shared.ParityKeep[script] = debug.info(1, 'f') return 0 -- share-pair"
+					}
+				},
+				"ModuleScript-e3203c33-91": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"-\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-e341f21e-83": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@Lib\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-e36199c4-81": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { [\"a b\"] = 1, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-e38fae0f-81": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { globals = 5, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-e3d04094-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a!b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-e4232115-92": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"_@\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-e463a2ed-103": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { UnreachableCode = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-e536bd2f-68": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { Aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-e623c243-68": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./LooseLib\" } } }"
+					}
+				},
+				"ModuleScript-e6f1ec0c-66": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@game/..\" } } }"
+					}
+				},
+				"ModuleScript-e6f40619-100": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { UnknownGlobal = \"x\" }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-e7c08c4d-42": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "task.wait(0.1) return 'hold'"
+					}
+				},
+				"ModuleScript-e8763f10-29": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'cached'"
+					}
+				},
+				"ModuleScript-e8ae3ef7-81": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"//\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-e8f6bc5d-47": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "error('module failed plainly', 0)"
+					}
+				},
+				"ModuleScript-e917a76c-199": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './' .. tostring((function() local k = {} for name in next, math do table.insert(k, name) end table.sort(k) return table.concat(k, ',') end)()) } } }"
+					}
+				},
+				"ModuleScript-ec08d05b-63": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@Game\" } } }"
+					}
+				},
+				"ModuleScript-ecafacaf-31": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return 'InnerLib'"
+					}
+				},
+				"ModuleScript-ecd6ddad-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"std\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-ed1125e8-47": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = 1 } }"
+					}
+				},
+				"ModuleScript-ee552a35-83": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@rbx\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-eedf1284-77": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib' } }, [1] = 5 }"
+					}
+				},
+				"ModuleScript-ef248ef2-44": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "task.wait(0.1) return 'waited'"
+					}
+				},
+				"ModuleScript-f0bdfa7b-86": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { typeErrors = \"x\", aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-f125f0bb-63": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@GAME\" } } }"
+					}
+				},
+				"ModuleScript-f24daf59-102": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { LocalShadowing = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-f267c092-204": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@Foo/A\", Lib2 = \"@foo\", Lib3 = \"@\", Lib4 = \"@/x\", Lib5 = \"@FOO\", Lib6 = \"@game\", Lib7 = \"@self\", Lib8 = \"@rbx\", Lib9 = \"@Game/x\", Ok = \"./InnerLib\" } } }"
+					}
+				},
+				"ModuleScript-f27d48df-40": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "task.wait() return 'later'"
+					}
+				},
+				"ModuleScript-f292512a-80": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { foo = true, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-f33e877a-93": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a#b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-f4152133-80": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \".\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-f488eb97-175": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { languagemode = \"strict\", lint = { [\"*\"] = true }, typeErrors = true, lintErrors = true, globals = { \"x\" }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-f7a2c756-87": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"InnerLib\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-f7bfd3a6-82": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { globals = {}, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-f98f21ed-82": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"..x\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-f9c108c3-96": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { languagemode = \"nonstrict\", aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-f9e53d5d-79": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = {}, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-f9e70d49-201": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './' .. tostring((function() local k = {} for name in next, string do table.insert(k, name) end table.sort(k) return table.concat(k, ',') end)()) } } }"
+					}
+				},
+				"ModuleScript-faecd425-102": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { where = debug.info(1, 's'), line = function() error('parity-req shared') end } "
+					}
+				},
+				"ModuleScript-fb0c5041-185": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './' .. tostring(type(_G) .. tostring(rawequal(_G, getfenv(1))) .. tostring(rawequal(_G._G, _G)) .. tostring(table.isfrozen(_G))) } } }"
+					}
+				},
+				"ModuleScript-fb16552e-87": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"@game/ReplicatedStorage/../..\" } } }"
+					}
+				},
+				"ModuleScript-fb4e9912-98": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { lint = { UnknownGlobal = 5 }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-fb783a9f-94": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a\\\nb\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-fbb02c83-92": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { globals = { \"a\", \"b\" }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-fc018a14-61": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "task.wait() return require(script.Parent.CycYB)"
+					}
+				},
+				"ModuleScript-fc9f6602-113": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local S, L, N = debug.info(2, 'sln') return tostring(S) .. ' ' .. tostring(L) .. ' ' .. tostring(N)"
+					}
+				},
+				"ModuleScript-fd1dd0e9-65": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return require(script.Parent.BadInner) -- env-outer"
+					}
+				},
+				"ModuleScript-fd40cc1d-83": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"..\\\\\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-fd870394-183": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './' .. tostring((function() local env = getfenv(1) return tostring(table.isfrozen(env)) .. tostring(getmetatable(env)) end)()) } } }"
+					}
+				},
+				"ModuleScript-fdafb031-89": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./InnerLib\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-fe5aab63-132": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "print(\"config-print\") warn(\"config-warn\") error(\"config-error\") return { luau = { aliases = { Lib = \"./InnerLib\" } } }"
+					}
+				},
+				"ModuleScript-fe7d6654-80": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"/\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-fe9f44be-91": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\".\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-ff8dfcb7-74": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { luau = { aliases = { [\"a\\0b\"] = \"./SecondLib\" } } }"
+					}
+				},
+				"ModuleScript-ff983fcd-36": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "error('parity-unprot')"
+					}
+				},
+				"Script-08403258-786": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\ntask.defer(function() L(\"E's deferred work from before\") end)\ntask.spawn(function() task.wait() L(\"E's spawned thread from before\") end)\ngame:GetService(\"RunService\").Heartbeat:Once(function() L(\"E's handler from before\") end)\nscript.Enabled = false\nL(\"E after disabling itself\")\ntask.spawn(function() L(\"E's spawned thread from after\") task.wait() L(\"E's spawned thread from after, resumed\") end)\ntask.defer(function() L(\"E's deferred work from after\") end)\ngame:GetService(\"RunService\").Heartbeat:Once(function() L(\"E's handler from after\") end)\ntask.wait()\nL(\"E resumed\")\ntask.wait()\nL(\"E resumed again\")\n",
+						"Disabled": true
+					}
+				},
+				"Script-1e23ace3-222": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\ntask.wait()\nerror(\"E3T2 boom after a wait\")\n",
+						"Disabled": true
+					}
+				},
+				"Script-3ddd4246-207": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(\"Bsrc start, first source\")",
+						"Disabled": true
+					}
+				},
+				"Script-45d5105f-63": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./SecondLib\" } } }",
+						"Disabled": true
+					}
+				},
+				"Script-6307e672-1218": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\n_G.E3envs = _G.E3envs or {}\n_G.E3envs.A = getfenv(1)\nlocal M = require(game:GetService(\"ReplicatedStorage\"):WaitForChild(\"E3M\"))\nlocal RS = game:GetService(\"ReplicatedStorage\")\nL(\"A main \" .. M.who() .. \", getfenv(0) == getfenv(1) \" .. tostring(getfenv(0) == getfenv(1)))\nM.spawned(\"A\")\nM.load(\"A\")\nRS.E3Event.Event:Connect(function(from) L(\"A's handler of E3Event fired by \" .. from .. \": \" .. M.who()) end)\nRS.E3Value.Changed:Connect(function() L(\"A's handler of Changed: \" .. M.who()) end)\nRS.E3Function.OnInvoke = function(from) L(\"A's OnInvoke invoked by \" .. from .. \": \" .. M.who()) return true end\ngame:GetService(\"RunService\").Heartbeat:Once(function() L(\"A's Heartbeat handler: \" .. M.who()) end)\ntask.spawn(function()\n\tlocal T = setmetatable({}, { __index = getfenv(0) })\n\t_G.E3envs.T = T\n\tsetfenv(0, T)\n\tL(\"A after setfenv(0, T): getfenv(0) \" .. M.who() .. \", getfenv(1) \" .. M.who(getfenv(1)))\n\ttask.spawn(function() L(\"A's child of a setfenv(0) thread: \" .. M.who()) end)\n\tM.load(\"A-T\")\nend)\nRS:SetAttribute(\"E3Aready\", true)\n",
+						"Disabled": true
+					}
+				},
+				"Script-732d0774-522": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nlocal run = (script:GetAttribute(\"runs\") or 0) + 1\nscript:SetAttribute(\"runs\", run)\nlocal me = script.Name .. \"#\" .. run\nL(me .. \" start\")\ntask.spawn(function() while true do task.wait() L(me .. \" spawned\") end end)\ngame:GetService(\"RunService\").Heartbeat:Connect(function() L(me .. \" conn\") end)\nwhile true do task.wait() L(me .. \" loop\") end\n",
+						"Disabled": true
+					}
+				},
+				"Script-78402c01-344": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(\"E_outer start\") local i = game:GetService(\"ReplicatedStorage\").E_inner i.Parent = script.Parent L(\"E_outer parented\") task.defer(function() L(\"E_outer defer\") end)",
+						"Disabled": true
+					}
+				},
+				"Script-80fec0ab-1098": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nlocal RS = game:GetService(\"ReplicatedStorage\")\nfor index, cause in { \"Enabled false\", \"Destroy\", \"Parent nil\", \"a move off\" } do\n\tlocal name = \"B\" .. index\n\tlocal B = script.Parent:FindFirstChild(name)\n\tlocal me = _G[name]\n\tlocal function state(when)\n\t\tL(cause .. \", \" .. when .. \": hb \" .. tostring(me.hb.Connected) .. \", be \" .. tostring(me.be.Connected) .. \", main \"\n\t\t\t.. coroutine.status(me.main) .. \", waiter \" .. coroutine.status(me.waiter) .. \", sleeper \" .. coroutine.status(me.sleeper))\n\tend\n\tstate(\"before\")\n\tif cause == \"Enabled false\" then\n\t\tB.Enabled = false\n\telseif cause == \"Destroy\" then\n\t\tB:Destroy()\n\telseif cause == \"Parent nil\" then\n\t\tB.Parent = nil\n\telse\n\t\tB.Parent = RS\n\tend\n\tstate(\"right after\")\n\tRS[\"E3Event\" .. index]:Fire(cause)\n\tstate(\"right after a fire\")\n\ttask.defer(function() state(\"deferred\") end)\n\ttask.wait()\n\tstate(\"next frame\")\n\ttask.wait(0.1)\nend\nscript:SetAttribute(\"done\", true)\n",
+						"Disabled": true
+					}
+				},
+				"Script-8468009d-194": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(\"ClOff start\")",
+						"Disabled": true
+					}
+				},
+				"Script-914bd3b4-192": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(\"Fin start\")",
+						"Disabled": true
+					}
+				},
+				"Script-9bcb3ce6-409": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(\"E3T1 status \" .. coroutine.status(coroutine.running()) .. \", below it \" .. select(\"#\", debug.info(2, \"s\")) .. \" values\")\nL(\"E3T1 traceback \" .. select(2, string.gsub(debug.traceback(), \"\\n\", \"\")) .. \" lines\")\nerror(\"E3T1 boom\")\n",
+						"Disabled": true
+					}
+				},
+				"Script-aa01f48f-193": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(\"Bout start\")",
+						"Disabled": true
+					}
+				},
+				"Script-b675ec29-204": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(script.Name .. \" start\")",
+						"Disabled": true
+					}
+				},
+				"Script-b769eebf-824": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nlocal RS = game:GetService(\"ReplicatedStorage\")\nlocal M = require(RS.E3M)\n_G.E3env = _G.E3env or getfenv(1)\nL(\"S start, a fresh environment \" .. tostring(_G.E3env ~= getfenv(1)) .. \", a global the last run set \" .. tostring(LastRun))\nLastRun = true\nM.loop(\"S\")\nRS.E3Signal.Event:Connect(function() L(\"S's handler runs\") task.wait() L(\"S's handler resumed\") end)\ntask.spawn(function() RS:WaitForChild(\"E3Later\") L(\"S's WaitForChild returned\") end)\ntask.spawn(function() RS.E3Signal.Event:Wait() L(\"S's Wait returned\") end)\ntask.defer(function() while true do task.wait() L(\"S's deferred loop\") end end)\nwhile true do task.wait() L(\"S's loop\") end\n",
+						"Disabled": true
+					}
+				},
+				"Script-b76d3ead-303": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(script.Name .. \" start\") task.defer(function() L(script.Name .. \" s-defer\") end) task.wait() L(script.Name .. \" s-resumed\")",
+						"Disabled": true
+					}
+				},
+				"Script-bc4fcaf9-356": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\ntask.defer(function() L(\"D's deferred work\") end)\ntask.delay(0, function() L(\"D's delay(0)\") end)\nscript:SetAttribute(\"queued\", true)\nwhile true do task.wait() L(\"D's loop\") end\n",
+						"Disabled": true
+					}
+				},
+				"Script-bdea6699-62": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./InnerLib\" } } }",
+						"Disabled": true
+					}
+				},
+				"Script-c1380ddc-715": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nlocal RS = game:GetService(\"ReplicatedStorage\")\nlocal me = {}\n_G[script.Name] = me\nlocal Event = RS[\"E3Event\" .. string.sub(script.Name, 2)]\nme.hb = game:GetService(\"RunService\").Heartbeat:Connect(function() end)\nme.be = Event.Event:Connect(function(tag) L(script.Name .. \"'s handler runs: \" .. tag) end)\nme.main = coroutine.running()\nme.waiter = task.spawn(function() Event.Event:Wait() L(script.Name .. \"'s Wait returned\") end)\nme.sleeper = task.delay(10, function() L(script.Name .. \"'s delay ran\") end)\nwhile true do task.wait() end\n",
+						"Disabled": true
+					}
+				},
+				"Script-c1c96105-199": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nlocal x = = 1 -- E3T3",
+						"Disabled": true
+					}
+				},
+				"Script-ca2ec06f-193": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(\"Bdis start\")",
+						"Disabled": true
+					}
+				},
+				"Script-dbbd0087-499": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\n_G.E3envs = _G.E3envs or {}\n_G.E3envs.B = getfenv(1)\nlocal RS = game:GetService(\"ReplicatedStorage\")\nlocal M = require(RS:WaitForChild(\"E3M\"))\nwhile not RS:GetAttribute(\"E3Aready\") do task.wait() end\nL(\"B main \" .. M.who())\nM.spawned(\"B\")\nRS.E3Event:Fire(\"B\")\nRS.E3Value.Value += 1\nRS.E3Function:Invoke(\"B\")\nL(\"B fired\")\n",
+						"Disabled": true
+					}
+				},
+				"Script-ec36a759-197": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(\"Bdestroy start\")",
+						"Disabled": true
+					}
+				},
+				"Script-f8db1fab-195": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(\"Btwice start\")",
+						"Disabled": true
+					}
+				},
+				"Script-fcc2ff0b-62": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "return { luau = { aliases = { Lib = \"./FirstLib\" } } }",
+						"Disabled": true
+					}
+				},
+				"Script.Client-f257843c-206": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").RunContextLog local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(script.Name)",
+						"Disabled": true,
+						"RunContext": "Client"
+					}
+				},
+				"Script.Legacy-9dcab41c-206": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").RunContextLog local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(script.Name)",
+						"Disabled": true,
+						"RunContext": "Legacy"
+					}
+				},
+				"Script.Server-4f2bfe70-206": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").RunContextLog local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(script.Name)",
+						"Disabled": true,
+						"RunContext": "Server"
+					}
+				}
+			}
+		},
+		"ServerScriptService": {
+			"$properties": {
+				"LoadStringEnabled": true
+			}
+		}
+	}
+}

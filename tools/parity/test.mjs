@@ -8,7 +8,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { aloneTimeoutMs, batchWorkers, diffLines, probeNames, probeOptions, rEngineRun, rEngineRunLoopback, runBatch, longestFirst, runInREngine, STUDIO_PLAY_PROFILE, workerCap } from "./run.mjs";
+import { aloneTimeoutMs, batchWorkers, diffLines, probeNames, probeOptions, rEngineRun, rEngineRunLoopback, runBatch, longestFirst, runInREngine, SOURCES_PROJECT, STUDIO_PLAY_PROFILE, workerCap } from "./run.mjs";
+import { sourcesProbes, sourcesProject } from "./sources.mjs";
 
 // The diff as it was: the table over all the lines of both
 function tableDiff(expected, actual) {
@@ -116,7 +117,53 @@ test("the paired character tools and spawn probes stand on the captured floor", 
 	}
 });
 
+// P.scriptKey (prelude.luau): the class, the RunContext's name, the FNV-1a hash and the length of the three
+function scriptKey(className, source, runContext) {
+	const text = Buffer.from(`${className}\0${runContext ?? ""}\0${source}`, "utf8");
+	let hash = 2166136261;
+	for (const byte of text) hash = Math.imul(hash ^ byte, 16777619) >>> 0;
+	return `${className}${runContext ? `.${runContext}` : ""}-${hash.toString(16).padStart(8, "0")}-${text.length}`;
+}
+
+test("a sources probe runs at a game script's identity in the templates' place, whose templates are disabled and named by their text", () => {
+	const names = sourcesProbes();
+	assert.ok(names.length > 0);
+	for (const name of names) {
+		const { args } = rEngineRun(name, os.tmpdir());
+		assert.equal(args[args.indexOf("--rojo") + 1], SOURCES_PROJECT, name);
+		assert.ok(!args.includes("--roots") && !args.includes("--identity"), `${name}: ${args.join(" ")}`);
+		const server = rEngineRun(name, os.tmpdir(), true).args;
+		assert.equal(server[server.indexOf("--rojo") + 1], SOURCES_PROJECT, `${name} as a server`);
+	}
+	const tree = JSON.parse(fs.readFileSync(SOURCES_PROJECT, "utf8")).tree;
+	// (the server captures' place has loadstring on: run.mjs runs a server with --load-string)
+	assert.equal(tree.ServerScriptService.$properties.LoadStringEnabled, true);
+	const templates = Object.entries(tree.ReplicatedStorage.ParitySources).filter(([key]) => !key.startsWith("$"));
+	assert.ok(templates.length > 0);
+	for (const [key, node] of templates) {
+		const { Source, Disabled, RunContext } = node.$properties;
+		assert.equal(key, scriptKey(node.$className, Source, RunContext), "a template's name is its text's");
+		// (a template never runs where it is: a Script whose RunContext is Client runs in ReplicatedStorage)
+		assert.equal(Disabled, node.$className === "ModuleScript" ? undefined : true, key);
+	}
+});
+
 const rEngine = process.env.R_ENGINE_TEST_BINARY;
+
+test("the templates' place holds what the sources probes make now (node tools/parity/sources.mjs)", { skip: rEngine ? false : "R_ENGINE_TEST_BINARY names no r-engine" }, () => {
+	const state = process.env.R_INTERFACE_STATE_DIR;
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "r-engine-parity-sources-test-"));
+	process.env.R_INTERFACE_STATE_DIR = path.join(root, "state");
+	try {
+		const { text, problems } = sourcesProject(rEngine);
+		assert.deepEqual(problems, []);
+		assert.equal(fs.readFileSync(SOURCES_PROJECT, "utf8").replace(/\r\n/g, "\n"), text, "run node tools/parity/sources.mjs");
+	} finally {
+		if (state === undefined) delete process.env.R_INTERFACE_STATE_DIR;
+		else process.env.R_INTERFACE_STATE_DIR = state;
+		fs.rmSync(root, { recursive: true, force: true });
+	}
+});
 
 test("probes read from one batch as from a process each, and the batch writes no file", { skip: rEngine ? false : "R_ENGINE_TEST_BINARY names no r-engine" }, () => {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "r-engine-parity-test-"));
@@ -130,7 +177,7 @@ test("probes read from one batch as from a process each, and the batch writes no
 		// its probe spends 17 s in timeouts, and tests/parity.rs holds it, as a batch's job, to what a client printed.)
 		const names = probeNames();
 		const chosen = new Set(names.filter(name => Object.keys(probeOptions(name)).length === 0).slice(0, 3));
-		for (const wanted of [options => options.identity === "4", options => options.studio === "false", options => options.context === "edit", options => options.flag, options => options.topbar]) {
+		for (const wanted of [options => options.identity === "4", options => options.studio === "false", options => options.context === "edit", options => options.flag, options => options.topbar, options => options.sources]) {
 			const name = names.find(candidate => wanted(probeOptions(candidate)));
 			if (name) chosen.add(name);
 		}

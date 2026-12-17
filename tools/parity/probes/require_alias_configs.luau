@@ -1,8 +1,8 @@
--- parity: identity=4
+-- parity: sources
 -- What a `.config` may return for its aliases to count, and what it may run: a config of a wrong shape, that raises, yields or
 -- returns other than one value defines nothing (silently); alias names (their characters, case, duplicates, `@`, a NUL); the keys
 -- besides `aliases` that are checked (`languagemode`, `lint`, `globals`) and the ones that are not; the reduced environment it runs
--- in. Writing Source needs identity 4.
+-- in. Only identity 4 may write Source: its scripts are clones of the place's templates (P.script).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local function Folder(Name, Parent)
 	local F = Instance.new("Folder")
@@ -11,9 +11,9 @@ local function Folder(Name, Parent)
 	return F
 end
 local function Make(Name, Source, Parent, Class)
-	local Script = Instance.new(Class or "ModuleScript")
+	local Script = P.script(Class or "ModuleScript", Source)
 	Script.Name = Name
-	Script.Source = Source
+	-- (its Source is its template's: P.script)
 	Script.Parent = Parent
 	return Script
 end

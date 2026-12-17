@@ -50,6 +50,9 @@ const JOINTS_OFF = path.join(HERE, "places", "joints-off.project.json");
 // the capture makes the real session's)
 const TERRAIN_COLORS = path.join(HERE, "places", "terrain-colors.project.json");
 const BASEPLATE = path.join(HERE, "places", "baseplate.project.json");
+// The place a "-- parity: sources" probe runs in: a disabled template of each script those probes make, which P.script clones
+// (a game script may not write Source; sources.mjs writes it from the probes)
+export const SOURCES_PROJECT = path.join(HERE, "places", "sources.project.json");
 // What a "-- parity: loopback web" probe's client and server get for Roblox's web: a made-up player, groups, badges and events
 const WEB_PROFILE = path.join(HERE, "web-profile.json");
 
@@ -286,8 +289,10 @@ export function rEngineRun(name, scratch, server = false, realAssets = false) {
 	else if (options.rendered && !options.topbar && !server) context.push("--client-profile", RENDERED_PROFILE, "--scale", "1");
 	// (recorded in a Studio play test's client, whose GUI sits below its top bar's 58 px inset: STUDIO_PLAY_PROFILE)
 	else if (!options.topbar && !options.device && !server && studioPlayClient(name)) context.push("--client-profile", STUDIO_PLAY_PROFILE);
+	// ("sources": the probe's scripts are clones of the templates places/sources.project.json holds, P.script)
+	const place = options.sources ? ["--rojo", SOURCES_PROJECT] : ["--roots", emptyRoot(scratch)];
 	// (300 s of the run's clock, the capture's cap on one job: a probe may wait on the engine, ten seconds a translator)
-	return { harness, text, seconds: 300, args: ["--roots", emptyRoot(scratch), "--seconds", "300", ...context] };
+	return { harness, text, seconds: 300, args: [...place, "--seconds", "300", ...context] };
 }
 
 // A paired probe's `r-engine run --run-context loopback`: the harness's Server and Client run the probe's two sides; the client

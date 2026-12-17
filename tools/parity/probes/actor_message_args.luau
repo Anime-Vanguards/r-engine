@@ -1,4 +1,4 @@
--- parity: identity=4
+-- parity: sources
 -- Actor messages' arguments and errors: what each argument arrives as (copied as BindableEvent:Fire copies), the topic's cast,
 -- BindToMessage's and SendMessage's argument errors, which code may bind (the Actor's VM: its scripts and the modules they
 -- require, wherever those are), a handler's error, yield and thread, an Actor outside the DataModel, a disabled script.
@@ -24,23 +24,21 @@ local function Add(Text)
 	local Index = SharedTable.increment(Shared, "N", 1) + 1
 	Shared["L" .. Index] = Text
 end
-local Outside = Instance.new("ModuleScript")
-Outside.Name = "ParityOutsideBinder"
-Outside.Source = [==[
+-- (its Source is its template's: P.script)
+local Outside = P.script("ModuleScript", [==[
 return function(Actor, Add)
 	local Ok, Message = pcall(function()
 		return Actor:BindToMessage("FromModule", function() Add("the outside module's binding ran") end)
 	end)
 	Add(`a module outside the Actor binds: {Ok} {Message}; its GetActor {script:GetActor()}`)
 end
-]==]
+]==])
+Outside.Name = "ParityOutsideBinder"
 Outside.Parent = game:GetService("ReplicatedStorage")
 local Folder = Instance.new("Folder")
 Folder.Name = "ParityActorArgs"
-local Template = Instance.new("LocalScript")
-Template.Name = "Worker"
-Template.Enabled = false
-Template.Source = [==[
+-- (its Source is its template's: P.script)
+local Template = P.script("LocalScript", [==[
 local Shared = game:GetService("SharedTableRegistry"):GetSharedTable("ParityActorArgs")
 local Actor = script:GetActor()
 local Name = Actor.Name
@@ -174,18 +172,20 @@ if Inside then
 	require(Inside)(Actor, Add)
 end
 Add("ready")
-]==]
+]==])
+Template.Name = "Worker"
+Template.Enabled = false
 Template.Parent = Folder
-local InsideTemplate = Instance.new("ModuleScript")
-InsideTemplate.Name = "InsideBinder"
-InsideTemplate.Source = [==[
+-- (its Source is its template's: P.script)
+local InsideTemplate = P.script("ModuleScript", [==[
 return function(Actor, Add)
 	local Ok, Message = pcall(function()
 		return Actor:BindToMessage("FromInside", function() Add("the inside module's binding ran") end)
 	end)
 	Add(`a module inside the Actor binds: {Ok} {Message}`)
 end
-]==]
+]==])
+InsideTemplate.Name = "InsideBinder"
 LogService.MessageOut:Connect(function(Message, Kind)
 	if string.find(Message, "on purpose") or string.find(Message, "no output from Luau") or string.find(Message, "expects a string") then
 		Add(`log {Kind.Name} {string.gsub(Message, "\n.*", "")}`)

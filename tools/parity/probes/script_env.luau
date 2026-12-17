@@ -1,8 +1,8 @@
--- parity: identity=4
+-- parity: sources
 -- A script's environment and require, as a client and a server make them: the environment's own keys and its locked metatable,
 -- require as one global function that finds the calling script (the nearest Luau function's environment's `script`, at the call),
--- what each require-by-string path answers, and what a module whose source does not compile logs. Writing Source needs identity
--- 4 in a real engine.
+-- what each require-by-string path answers, and what a module whose source does not compile logs. Only identity 4 may write
+-- Source: its scripts are clones of the place's templates (P.script).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local LogService = game:GetService("LogService")
@@ -14,9 +14,9 @@ local function Clean(Text)
 	return (string.gsub(tostring(Text), "0x%x+", "ADDR"))
 end
 local function Make(Name, Source, Parent, Class)
-	local Script = Instance.new(Class or "ModuleScript")
+	local Script = P.script(Class or "ModuleScript", Source)
 	Script.Name = Name
-	Script.Source = Source
+	-- (its Source is its template's: P.script)
 	Script.Parent = Parent or Folder
 	return Script
 end
@@ -108,9 +108,9 @@ print("script rawset " .. Try(Caller.call, "./Sib"))
 Caller.set(nil)
 print("script nil " .. Try(Caller.call, "./Sib") .. " | instance " .. Try(Caller.call, Other))
 Caller.set(CallerModule)
-local Loose = Instance.new("ModuleScript")
+local Loose = P.script("ModuleScript", "local R = require return { call = function(p) return R(p) end } -- env-loose")
 Loose.Name = "Loose"
-Loose.Source = "local R = require return { call = function(p) return R(p) end } -- env-loose"
+-- (its Source is its template's: P.script)
 local LooseCall = require(Loose).call
 for _, Path in { "./Sib", "../Sib", "@self", "@self/x", "@game/ReplicatedStorage/ParityEnv/F1/Sib" } do
 	print("parentless [" .. Path .. "] " .. Try(LooseCall, Path))
@@ -157,8 +157,8 @@ local Bad = Make("BadSyntax", "local x = 1\nlocal = 2 -- env-bad")
 print("syntax " .. Try(require, Bad))
 Flush("syntax")
 print("syntax again " .. Try(require, Bad))
-Bad.Source = "return 'fixed' -- env-fixed"
-print("syntax fixed " .. Try(require, Bad))
+-- (a require after a Source write that fixes it, which a game script may not make: script_env_source_write; its log is
+-- this flush's in that probe)
 Flush("syntax again")
 print("syntax twin " .. Try(require, Make("BadTwin", "local x = 1\nlocal = 2 -- env-bad")))
 Flush("syntax twin")

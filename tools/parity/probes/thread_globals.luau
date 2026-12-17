@@ -1,8 +1,9 @@
--- parity: identity=4
+-- parity: sources
 -- Whose globals getfenv(0) reads (a client's and a server's thread globals): scripts A and B and a module M of the game's VM; a
 -- module's function on A's thread and the threads it makes there (task.spawn, task.defer, coroutine.wrap and create), handlers
 -- connected in A and fired from B, an OnInvoke A set that B invokes, a Heartbeat handler, setfenv(0) and the threads it makes,
--- loadstring's chunk where a server has it. The scripts log through attributes (a client's job runs in a VM of its own).
+-- loadstring's chunk where a server has it. The scripts log through attributes (a client's job runs in a VM of its own). Only
+-- identity 4 may write Source: the scripts are clones of the place's templates (P.script).
 local RS = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -19,9 +20,9 @@ if not player then
 end
 local PG = if IS_SERVER then game:GetService("ServerScriptService") else player:WaitForChild("PlayerGui")
 local function make(name, body)
-	local s = Instance.new(if IS_SERVER then "Script" else "LocalScript")
+	local s = P.script(if IS_SERVER then "Script" else "LocalScript", HELPER .. body)
 	s.Name = name
-	s.Source = HELPER .. body
+	-- (its Source is its template's: P.script)
 	return s
 end
 local BE = Instance.new("BindableEvent")
@@ -33,9 +34,8 @@ BF.Parent = RS
 local IV = Instance.new("IntValue")
 IV.Name = "E3Value"
 IV.Parent = RS
-local M = Instance.new("ModuleScript")
-M.Name = "E3M"
-M.Source = HELPER .. [[
+-- (its Source is its template's: P.script)
+local M = P.script("ModuleScript", HELPER .. [[
 _G.E3envs = _G.E3envs or {}
 _G.E3envs.M = getfenv(1)
 local M = {}
@@ -66,7 +66,8 @@ function M.load(tag)
 	L(tag .. " loadstring in M: chunk env " .. M.who(one) .. ", getfenv(0) " .. M.who(zero))
 end
 return M
-]]
+]])
+M.Name = "E3M"
 M.Parent = RS
 local A = make("A", [[
 _G.E3envs = _G.E3envs or {}

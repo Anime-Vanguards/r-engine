@@ -188,3 +188,46 @@ function P.sync()
 	task.wait()
 	task.wait()
 end
+
+-- The name of the template script P.script clones for a class, a source and a RunContext (an Enum.RunContext item or nil):
+-- the class, the RunContext's name, then the FNV-1a hash and the length of the three (sources.mjs names them the same).
+function P.scriptKey(Class, Source, RunContext)
+	local Context = RunContext and RunContext.Name or ""
+	local Text = Class .. "\0" .. Context .. "\0" .. Source
+	local Hash = 2166136261
+	for Index = 1, #Text do
+		Hash = bit32.bxor(Hash, string.byte(Text, Index))
+		-- (Hash * 16777619 mod 2^32, without passing 2^53: 16777619 is 2^24 + 403)
+		Hash = (bit32.lshift(Hash, 24) + Hash * 403) % 4294967296
+	end
+	return string.format("%s%s-%08x-%d", Class, Context ~= "" and "." .. Context or "", Hash, #Text)
+end
+
+-- A new script of class Class whose Source is Source (and RunContext RunContext), unparented and named by its class's
+-- template: a game script may not write Source or RunContext (identity 2), so a probe that says "-- parity: sources" runs in
+-- the place places/sources.project.json makes, which holds a disabled template of each script its probes make, in
+-- ReplicatedStorage.ParitySources (sources.mjs writes it from the probes), and gets a clone, enabled as a new script is.
+-- In sources.mjs's own run (__ParitySources, at identity 4) it makes the script and notes its template.
+function P.script(Class, Source, RunContext)
+	local Key = P.scriptKey(Class, Source, RunContext)
+	if __ParitySources then
+		local Made = Instance.new(Class)
+		if RunContext then
+			Made.RunContext = RunContext
+		end
+		Made.Source = Source
+		__ParitySources[Key] = { class = Class, source = Source, runContext = RunContext and RunContext.Name or nil }
+		return Made
+	end
+	local Templates = game:GetService("ReplicatedStorage"):WaitForChild("ParitySources", 10)
+	local Template = Templates and Templates:FindFirstChild(Key)
+	if not Template then
+		error("no template script " .. Key .. " in ReplicatedStorage.ParitySources (node tools/parity/sources.mjs writes them)", 2)
+	end
+	local Made = Template:Clone()
+	if Class ~= "ModuleScript" then
+		Made.Enabled = true
+	end
+	Made.Name = Class
+	return Made
+end

@@ -1,8 +1,8 @@
--- parity: identity=4
+-- parity: sources
 -- The threads a client runs a module's chunk, a BindableFunction's callback and a signal's handlers on: what each sees above it,
 -- what the thread that started it sees, which require is recursive and which waits, what a module's error logs, which
--- thread a handler reuses and the memory category each starts with. A real client lets a script write Source and require
--- the module it made only at identity 4. Categories are set explicitly where a line reads them (a client job's
+-- thread a handler reuses and the memory category each starts with. A real client lets a script write Source only at
+-- identity 4: its modules are clones of the place's templates (P.script). Categories are set explicitly where a line reads them (a client job's
 -- resetmemorycategory changes nothing).
 local LogService = game:GetService("LogService")
 local ScriptContext = game:GetService("ScriptContext")
@@ -11,9 +11,9 @@ local Folder = Instance.new("Folder")
 Folder.Name = "ParityThreads"
 Folder.Parent = game:GetService("ReplicatedStorage")
 local function Make(Name, Source)
-	local Module = Instance.new("ModuleScript")
+	local Module = P.script("ModuleScript", Source)
 	Module.Name = Name
-	Module.Source = Source
+	-- (its Source is its template's: P.script)
 	Module.Parent = Folder
 	return Module
 end

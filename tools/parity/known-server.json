@@ -1111,6 +1111,36 @@
 			"why": "read-only property: Terrain's CurrentPhysicalProperties, ExtentsSize (2044 252 2044), IsSmooth, MaxExtents, ResizeIncrement, ResizeableFaces and SpecificGravity have values in a client; r-engine reads nil or 0"
 		}
 	],
+	"require_aliases": [
+		{
+			"line": "source changed: ",
+			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+		},
+		{
+			"line": "source invalid: ",
+			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+		},
+		{
+			"line": "source back: ",
+			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+		},
+		{
+			"line": "the same source set ",
+			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+		},
+		{
+			"line": "a changed source ",
+			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+		},
+		{
+			"line": "the text again ",
+			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+		},
+		{
+			"line": "the other text again ",
+			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+		}
+	],
 	"rigid_constraints": [
 		{
 			"line": "lists dynamic made ",
@@ -1135,6 +1165,26 @@
 		{
 			"line": "break 2 fired ",
 			"why": "a server's BreakJoints leaves WeldConstraints in place from about a second into the session (backlog BREAKJOINTS-WC-SERVER); r-engine takes them out"
+		}
+	],
+	"script_env": [
+		{
+			"line": "syntax fixed ",
+			"why": "moved to script_env_source_write, which writes the module's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+		},
+		{
+			"line": "empty error Module code did not return exactly one value",
+			"why": "the module with an empty Source is now a clone of the place's template (P.script); r-engine treats a project module whose Source is empty as one with no source (\"Module ... has no source\"); a recording at identity 2 in the template place decides what Roblox does"
+		}
+	],
+	"script_stops": [
+		{
+			"line": "a restart runs the Source as it is then",
+			"why": "moved to script_stops_source_write, which writes Bsrc's Source at identity 4 before its restart: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+		},
+		{
+			"line": "Bsrc start, second source",
+			"why": "moved to script_stops_source_write, which writes Bsrc's Source at identity 4 before its restart: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
 		}
 	],
 	"table_breadth": [

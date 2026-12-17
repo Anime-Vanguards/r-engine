@@ -1,16 +1,16 @@
--- parity: identity=4
+-- parity: sources
 -- Which name a chunk carries when several scripts have the same source: a client keeps the first chunk it compiled from each
 -- text, held weakly, and names a later compile of that text by it, until a collection finds that first chunk unreferenced.
--- Writing Source needs identity 4 in a real engine.
+-- A game script may not write Source: its modules are clones of the place's templates (P.script).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local LogService = game:GetService("LogService")
 local Folder = Instance.new("Folder")
 Folder.Name = "ParityShare"
 Folder.Parent = ReplicatedStorage
 local function Make(Name, Source, Parent)
-	local Module = Instance.new("ModuleScript")
+	local Module = P.script("ModuleScript", Source)
 	Module.Name = Name
-	Module.Source = Source
+	-- (its Source is its template's: P.script)
 	Module.Parent = Parent or Folder
 	return Module
 end

@@ -1,4 +1,4 @@
--- parity: identity=4
+-- parity: sources
 -- What a client logs (LogService.MessageOut) and raises when a required module fails: an error while loading (pcall'd
 -- or not), a module that returns nothing, a recursive require; and whether modules with the same source share one chunk
 -- name (the first one compiled) when the first is renamed, destroyed or never required.
@@ -7,9 +7,9 @@ local Folder = Instance.new("Folder")
 Folder.Name = "ParityRequireLog"
 Folder.Parent = game:GetService("ReplicatedStorage")
 local function Make(Name, Source, Parent)
-	local Module = Instance.new("ModuleScript")
+	local Module = P.script("ModuleScript", Source)
 	Module.Name = Name
-	Module.Source = Source
+	-- (its Source is its template's: P.script)
 	Module.Parent = Parent or Folder
 	return Module
 end

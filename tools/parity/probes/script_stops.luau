@@ -1,9 +1,11 @@
--- parity: identity=4
+-- parity: sources
 -- What stops a running script and what a stop takes: Enabled writes, moves out and back, between places it runs, clones, Destroy;
 -- what it had waiting (its loop, a spawned thread, a connection, deferred and delayed work, a WaitForChild, an event's Wait, a
 -- handler that yielded, a thread a module's function made for it) against what goes on (a module's own thread, what a script
--- makes after it disabled itself); its connections by the stop's cause; the source and environment of a restart. The scripts run
--- in the game's VM and log through attributes (a client's job runs in a VM of its own).
+-- makes after it disabled itself); its connections by the stop's cause; the environment of a restart. The scripts run in the
+-- game's VM and log through attributes (a client's job runs in a VM of its own). Only identity 4 may write Source: the scripts are
+-- clones of the place's templates (P.script), and what a Source write before a script's turn and a restart after it run is in
+-- script_stops_source_write.
 local RS = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -40,9 +42,9 @@ local PG = if IS_SERVER then game:GetService("ServerScriptService") else player:
 local PACK = player:FindFirstChildOfClass("Backpack")
 local OFF = RS
 local function make(name, body)
-	local s = Instance.new(CLASS)
+	local s = P.script(CLASS, HELPER .. body)
 	s.Name = name
-	s.Source = HELPER .. body
+	-- (its Source is its template's: P.script)
 	return s
 end
 local Window = 0
@@ -163,8 +165,8 @@ do
 end
 dump("clones")
 
--- 4. A script that finished, out and back, its Enabled off and on; before its turn: parented and moved off, its Source
--- written, parented twice, disabled, destroyed
+-- 4. A script that finished, out and back, its Enabled off and on; before its turn: parented and moved off, parented twice,
+-- disabled, destroyed
 do
 	local s = make("Fin", 'L("Fin start")')
 	s.Parent = PG
@@ -185,7 +187,7 @@ do
 	a.Parent = OFF
 	local b = make("Bsrc", 'L("Bsrc start, first source")')
 	b.Parent = PG
-	b.Source = HELPER .. 'L("Bsrc start, second source")'
+	-- (its Source written here, which a game script may not do: script_stops_source_write)
 	local c = make("Btwice", 'L("Btwice start")')
 	c.Parent = PG
 	c.Parent = PACK
@@ -197,9 +199,7 @@ do
 	e.Parent = PG
 	e:Destroy()
 	frames(1)
-	L("a restart runs the Source as it is then")
-	b.Enabled = false
-	b.Enabled = true
+	-- (a restart after that Source write: script_stops_source_write)
 	frames(1)
 	for _, x in { a, b, c, d } do
 		x:Destroy()
@@ -208,9 +208,8 @@ end
 dump("restarts")
 
 -- 5. What a stop takes and what it leaves
-local M = Instance.new("ModuleScript")
-M.Name = "E3M"
-M.Source = HELPER .. [[
+-- (its Source is its template's: P.script)
+local M = P.script("ModuleScript", HELPER .. [[
 local ticks = 0
 task.spawn(function() while ticks < 8 do task.wait() ticks += 1 L("the module's own thread") end end)
 local M = {}
@@ -218,7 +217,8 @@ function M.loop(tag)
 	task.spawn(function() while true do task.wait() L(tag .. ": a thread a module's function made") end end)
 end
 return M
-]]
+]])
+M.Name = "E3M"
 M.Parent = RS
 local Signal = Instance.new("BindableEvent")
 Signal.Name = "E3Signal"

@@ -1,9 +1,10 @@
--- parity: identity=4 place=studio
+-- parity: sources place=studio
 -- Where a client and a server start a Script by its RunContext (Client, Server, Legacy) beside a LocalScript, in every
 -- container a game puts scripts in (what a Rojo project with emitLegacyScripts false makes of `.client` and `.server`
--- files): the four parented into each container in one stretch, then the ones that started, in their order. Code at the
--- command bar's identity may write RunContext (identity_four.luau); the scripts run in the game's VM (a client's job runs in
--- a VM of its own), so they log through attributes of a Folder in ReplicatedStorage.
+-- files): the four parented into each container in one stretch, then the ones that started, in their order. Only code at the
+-- command bar's identity may write RunContext and Source (identity_four.luau): the scripts are clones of the place's templates
+-- (P.script). They run in the game's VM (a client's job runs in a VM of its own), so they log through attributes of a Folder in
+-- ReplicatedStorage.
 local RS = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local IS_SERVER = game:GetService("RunService"):IsServer()
@@ -65,12 +66,9 @@ for _, entry in containers do
 		continue
 	end
 	for _, kind in kinds do
-		local s = Instance.new(kind[2])
+		-- (its RunContext and Source are its template's: P.script)
+		local s = P.script(kind[2], HELPER .. "L(script.Name)", kind[3])
 		s.Name = kind[1] .. "@" .. entry[1]
-		if kind[3] then
-			s.RunContext = kind[3]
-		end
-		s.Source = HELPER .. "L(script.Name)"
 		s.Parent = parent
 		table.insert(made, s)
 	end

@@ -1,14 +1,14 @@
--- parity: identity=4
+-- parity: sources
 -- require as scripts see it: what a module's chunk finds above it (debug.info and a traceback inside the chunk), the frames of
 -- an error a module raises and of require's own errors, and a thread waiting in require for a module another thread loads. A
--- real client lets a script write Source and require the module it made only at identity 4.
+-- real client lets a script write Source only at identity 4: its modules are clones of the place's templates (P.script).
 local Folder = Instance.new("Folder")
 Folder.Name = "ParityRequire"
 Folder.Parent = game:GetService("ReplicatedStorage")
 local function Make(Name, Source)
-	local Module = Instance.new("ModuleScript")
+	local Module = P.script("ModuleScript", Source)
 	Module.Name = Name
-	Module.Source = Source
+	-- (its Source is its template's: P.script)
 	Module.Parent = Folder
 	return Module
 end

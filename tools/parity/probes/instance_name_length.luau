@@ -1,4 +1,4 @@
--- parity: identity=4
+-- parity: sources
 -- An Instance's Name keeps at most its first 100 bytes: a longer name is cut when it is set (no error), and the cut
 -- value is what Name, GetFullName, FindFirstChild, a clone, a saved place and a script's chunk name see. The cut counts
 -- bytes and does not move to a character boundary. (A chunk name holding a character cut in two is left out: Studio
@@ -155,16 +155,16 @@ Scripts.Parent = game:GetService("ReplicatedStorage")
 local Counter = 0
 local function Module(Name, Parent)
 	Counter += 1
-	local Made = Instance.new("ModuleScript")
-	Made.Name = Name
-	Made.Source = table.concat({
+	-- (its Source is its template's, P.script: only identity 4 may write Source)
+	local Made = P.script("ModuleScript", table.concat({
 		"local M = {}",
 		"function M.info() return debug.info(1, 's') end",
 		"function M.fail() error('inside') end",
 		"function M.trace() return debug.traceback('t') end",
 		"-- " .. Counter,
 		"return M",
-	}, "\n")
+	}, "\n"))
+	Made.Name = Name
 	Made.Parent = Parent
 	return Made
 end

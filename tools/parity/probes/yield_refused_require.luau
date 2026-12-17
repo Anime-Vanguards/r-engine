@@ -1,16 +1,16 @@
--- parity: identity=4
+-- parity: sources
 -- require where the thread cannot yield (a table.sort comparator): of a module another thread is still loading, of a
 -- module whose chunk waits, of one that does not; what a later require of each says, and what the requiring thread's
--- next wait returns. (Identity 4: only it may write a ModuleScript's Source.)
+-- next wait returns. (Only identity 4 may write a ModuleScript's Source: its modules are clones of the place's templates, P.script.)
 P.sync()
 
 local Folder = Instance.new("Folder")
 Folder.Name = "ParityYieldRequire"
 Folder.Parent = workspace
 local function Make(Name, Source)
-	local Module = Instance.new("ModuleScript")
+	local Module = P.script("ModuleScript", Source)
 	Module.Name = Name
-	Module.Source = Source
+	-- (its Source is its template's: P.script)
 	Module.Parent = Folder
 	return Module
 end

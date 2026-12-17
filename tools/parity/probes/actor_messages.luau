@@ -1,10 +1,10 @@
--- parity: identity=4
+-- parity: sources
 -- Actor messages against the frame: where SendMessage's handlers run (serial bindings at the deferred flushes, one deferred step
 -- after the send; parallel ones at the frame events' parallel points, after the event's flush and with its ConnectParallel
 -- handlers), what task.desynchronize does in an Actor's serial code, the event re-entrancy cut, when a topic's bindings are taken.
--- A client lets a job write Source at identity 4; the workers are LocalScripts in the player's PlayerScripts. Lines are logged through a
--- SharedTable (no deferred step in between), each with the frames since its test began. Only one Actor logs in each parallel
--- round: a client runs Actors at the same time, in an order of its own.
+-- Only identity 4 may write Source: the workers are clones of the place's templates (P.script), LocalScripts in the player's
+-- PlayerScripts. Lines are logged through a SharedTable (no deferred step in between), each with the frames since its test
+-- began. Only one Actor logs in each parallel round: a client runs Actors at the same time, in an order of its own.
 local RunService = game:GetService("RunService")
 local LogService = game:GetService("LogService")
 local Registry = game:GetService("SharedTableRegistry")
@@ -44,10 +44,8 @@ LogService.MessageOut:Connect(function(Message)
 end)
 local Folder = Instance.new("Folder")
 Folder.Name = "ParityActorMessages"
-local Template = Instance.new("LocalScript")
-Template.Name = "Worker"
-Template.Enabled = false
-Template.Source = [==[
+-- (its Source is its template's: P.script)
+local Template = P.script("LocalScript", [==[
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("SharedTableRegistry"):GetSharedTable("ParityActorMessages")
 local Actor = script:GetActor()
@@ -195,7 +193,9 @@ if Name == "D" then
 	task.synchronize()
 	Add("top level synchronized")
 end
-]==]
+]==])
+Template.Name = "Worker"
+Template.Enabled = false
 Template.Parent = Folder
 for _, Phase in { "PreRender", "PreAnimation", "PreSimulation", "PostSimulation", "Heartbeat" } do
 	-- (frames are counted at PreAnimation and PreRender is not logged: a headless client's render steps are not one a frame)

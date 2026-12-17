@@ -1,8 +1,9 @@
--- parity: identity=4
+-- parity: sources
 -- What an Actor's script gets where its thread cannot yield (a table.sort comparator, a gsub callback, an __index metamethod),
 -- in its serial phase and after task.desynchronize: task.synchronize and task.desynchronize, task.wait, and a yielding method's
--- argument checks against the refusal to wait (CreateEditableMeshAsync given nothing and a table). A client lets a job write
--- Source at identity 4; the worker is a LocalScript in an Actor in the player's PlayerScripts, and logs through a SharedTable.
+-- argument checks against the refusal to wait (CreateEditableMeshAsync given nothing and a table). Only identity 4 may write
+-- Source: the worker is a clone of the place's template (P.script), a LocalScript in an Actor in the player's PlayerScripts,
+-- and logs through a SharedTable.
 local Home = game:GetService("Players").LocalPlayer:WaitForChild("PlayerScripts")
 local Shared = SharedTable.new()
 game:GetService("SharedTableRegistry"):SetSharedTable("ParityParallelYield", Shared)
@@ -10,9 +11,8 @@ Shared.N = 0
 Shared.Done = false
 local Actor = Instance.new("Actor")
 Actor.Name = "ParityParallelYield"
-local Worker = Instance.new("LocalScript")
-Worker.Name = "Worker"
-Worker.Source = [==[
+-- (its Source is its template's: P.script)
+local Worker = P.script("LocalScript", [==[
 local Shared = game:GetService("SharedTableRegistry"):GetSharedTable("ParityParallelYield")
 local Assets = game:GetService("AssetService")
 local function Add(Text)
@@ -70,7 +70,8 @@ for _, Phase in { "serial", "parallel" } do
 	end
 end
 Shared.Done = true
-]==]
+]==])
+Worker.Name = "Worker"
 Worker.Parent = Actor
 Actor.Parent = Home
 local Waited = 0

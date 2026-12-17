@@ -282,11 +282,17 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: boo
     // (the server capture's place has ServerScriptService.LoadStringEnabled on;
     // "context=edit" runs it as a plugin's code, in the edit run context: run.mjs runInREngine)
     let directive = |word: &str| source.lines().any(|line| line.starts_with("-- parity:") && line.split_whitespace().any(|part| part == word));
+    // ("sources": the probe's scripts are clones of the templates places/sources.project.json holds: run.mjs SOURCES_PROJECT)
+    let (place_flag, place) = if directive("sources") {
+        ("--rojo", parity_dir().join("places").join("sources.project.json"))
+    } else {
+        ("--roots", empty.to_path_buf())
+    };
     let mut args: Vec<String> = vec![
         "--harness".into(),
         harness.to_string_lossy().into_owned(),
-        "--roots".into(),
-        empty.to_string_lossy().into_owned(),
+        place_flag.into(),
+        place.to_string_lossy().into_owned(),
         // (300 s of the run's clock, the capture's cap on one job: run.mjs runInREngine)
         "--seconds".into(),
         "300".into(),

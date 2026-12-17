@@ -1121,6 +1121,36 @@
 			"why": "a 0.747 client read Small on every screen; a Studio 0.751 play test's desktop client reads Medium (style_queries, style_devices), as the docs' DisplaySize has it (Medium: \"Most laptops and monitors\")"
 		}
 	],
+	"require_aliases": [
+		{
+			"line": "source changed: ",
+			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+		},
+		{
+			"line": "source invalid: ",
+			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+		},
+		{
+			"line": "source back: ",
+			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+		},
+		{
+			"line": "the same source set ",
+			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+		},
+		{
+			"line": "a changed source ",
+			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+		},
+		{
+			"line": "the text again ",
+			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+		},
+		{
+			"line": "the other text again ",
+			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+		}
+	],
 	"rigid_constraints": [
 		{
 			"line": "lists dynamic made ",
@@ -1129,6 +1159,26 @@
 		{
 			"line": "lists dynamic kinematic ",
 			"why": "GetConnectedParts(true)'s tree walk after joints left and came back and the root changed: a client orders a part's children its own way (backlog ASM-TREE-CHILD-ORDER); r-engine takes the newest listed joint's child first"
+		}
+	],
+	"script_env": [
+		{
+			"line": "syntax fixed ",
+			"why": "moved to script_env_source_write, which writes the module's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+		},
+		{
+			"line": "empty error Module code did not return exactly one value",
+			"why": "the module with an empty Source is now a clone of the place's template (P.script); r-engine treats a project module whose Source is empty as one with no source (\"Module ... has no source\"); a recording at identity 2 in the template place decides what Roblox does"
+		}
+	],
+	"script_stops": [
+		{
+			"line": "a restart runs the Source as it is then",
+			"why": "moved to script_stops_source_write, which writes Bsrc's Source at identity 4 before its restart: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+		},
+		{
+			"line": "Bsrc start, second source",
+			"why": "moved to script_stops_source_write, which writes Bsrc's Source at identity 4 before its restart: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
 		}
 	],
 	"service_answers": [

@@ -1,13 +1,13 @@
--- parity: identity=4
+-- parity: sources
 -- What scripts see of a module's chunk name: debug.info, error positions and tracebacks. A real client lets a script
--- write Source and require the module it made only at identity 4.
+-- write Source only at identity 4: its modules are clones of the place's templates (P.script).
 local Folder = Instance.new("Folder")
 Folder.Name = "ParityProbes"
 Folder.Parent = game:GetService("ReplicatedStorage")
 local function Make(Name, Parent, Source)
-	local Module = Instance.new("ModuleScript")
+	local Module = P.script("ModuleScript", Source)
 	Module.Name = Name
-	Module.Source = Source
+	-- (its Source is its template's: P.script)
 	Module.Parent = Parent
 	return Module
 end

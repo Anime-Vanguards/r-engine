@@ -1,7 +1,7 @@
--- parity: identity=4
+-- parity: sources
 -- What a `.config` alias's value names: relative paths from the config's parent, `@game/...` absolute, a path jump that fails, and an
 -- alias that names another alias (looked up above the config that holds it, only in lower case, `detected alias cycle` for itself).
--- Writing Source needs identity 4.
+-- Only identity 4 may write Source: its scripts are clones of the place's templates (P.script).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local function Folder(Name, Parent)
@@ -11,9 +11,9 @@ local function Folder(Name, Parent)
 	return F
 end
 local function Make(Name, Source, Parent, Class)
-	local Script = Instance.new(Class or "ModuleScript")
+	local Script = P.script(Class or "ModuleScript", Source)
 	Script.Name = Name
-	Script.Source = Source
+	-- (its Source is its template's: P.script)
 	Script.Parent = Parent
 	return Script
 end
