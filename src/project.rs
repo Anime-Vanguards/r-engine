@@ -4926,10 +4926,11 @@ pub fn convert_model(engine: &Engine, dom: &WeakDom, parent: Option<InstanceId>)
 /// The saved Workspace's settings physics reads from the place: PhysicsSteppingMethod, whether NextGenerationPhysicsSolver is
 /// saved as Enabled (the RolloutState token 2, which r-engine only warns about), TouchesUseCollisionGroups, which no game
 /// script can read (identity 2 in Studio 0.749), and the air: FluidForces (no script access, so only the place sets it),
-/// AirDensity and GlobalWind.
+/// AirDensity and GlobalWind. Replication also reads StreamOutBehavior with physics off.
 #[derive(Clone, Copy, Default)]
 struct WorkspaceStart {
     stepping: Option<EnumItemId>,
+    stream_out: Option<EnumItemId>,
     other_solver: bool,
     touch_groups: Option<bool>,
     fluid: Option<EnumItemId>,
@@ -4947,6 +4948,7 @@ fn workspace_stepping(reflection: &Reflection, source: &rbx_dom_weak::Instance) 
     let enum_item = |property: &str| item(property).and_then(|item| dom_enum_value(reflection, "Workspace", property, item)?.as_enum());
     WorkspaceStart {
         stepping: enum_item("PhysicsSteppingMethod"),
+        stream_out: enum_item("StreamOutBehavior"),
         other_solver: item("NextGenerationPhysicsSolver") == Some(2),
         touch_groups: match get("TouchesUseCollisionGroups") { Some(rbx_dom_weak::types::Variant::Bool(on)) => Some(*on), _ => None },
         fluid: enum_item("FluidForces"),
@@ -4956,10 +4958,12 @@ fn workspace_stepping(reflection: &Reflection, source: &rbx_dom_weak::Instance) 
 }
 
 fn mount_stepping(engine: &Engine, target: InstanceId, start: WorkspaceStart) {
-    if !engine.options.physics || target != engine.world().workspace { return; }
+    if target != engine.world().workspace { return; }
     let set = |property: &str, value: Value| if let Some(name) = engine.reflection.name_id(property) {
         core::raw_set_silent(&mut engine.state.borrow_mut(), &engine.reflection, target, name, value);
     };
+    if let Some(policy) = start.stream_out { set("StreamOutBehavior", Value::EnumItem(policy)); }
+    if !engine.options.physics { return; }
     if let Some(method) = start.stepping { set("PhysicsSteppingMethod", Value::EnumItem(method)); }
     if let Some(fluid) = start.fluid { set("FluidForces", Value::EnumItem(fluid)); }
     if let Some(density) = start.density { set("AirDensity", Value::Number(density as f64)); }
@@ -5084,7 +5088,7 @@ fn takes_saved_values(class: &str) -> bool {
     !matches!(class, "Workspace" | "Lighting")
 }
 
-const SNAPSHOT_PLAN_MAGIC: &[u8; 8] = b"REESNAP1";
+const SNAPSHOT_PLAN_MAGIC: &[u8; 8] = b"REESNAP2";
 const SNAPSHOT_ROOT_KEY: &[u8] = b"snap";
 
 fn snapshot_plan_cache_enabled() -> bool {
@@ -5223,6 +5227,9 @@ impl SnapshotPlan {
             if st.wind.is_some() {
                 flags |= 1 << 5;
             }
+            if st.stream_out.is_some() {
+                flags |= 1 << 6;
+            }
             out.push(flags);
             if let Some(v) = st.stepping {
                 out.extend_from_slice(&v.to_le_bytes());
@@ -5243,6 +5250,9 @@ impl SnapshotPlan {
                 out.extend_from_slice(&v.x.to_bits().to_le_bytes());
                 out.extend_from_slice(&v.y.to_bits().to_le_bytes());
                 out.extend_from_slice(&v.z.to_bits().to_le_bytes());
+            }
+            if let Some(v) = st.stream_out {
+                out.extend_from_slice(&v.to_le_bytes());
             }
             while !out.len().is_multiple_of(4) {
                 out.push(0);
@@ -5317,6 +5327,7 @@ impl SnapshotPlan {
                 } else {
                     None
                 },
+                stream_out: if flags & (1 << 6) != 0 { Some(take_u32(&mut cursor)?) } else { None },
             };
             let pad = (4 - cursor % 4) % 4;
             let _ = take(&mut cursor, pad)?;
@@ -5479,7 +5490,7 @@ pub fn load_snapshot(engine: &Engine, path: &Path, parent: InstanceId) -> Result
             if takes_saved_values(&source.class) {
                 place_service_values(&engine.reflection, source).merge_root_into(&mut engine.state.borrow_mut(), &engine.reflection, existing, plan::Given::default());
             }
-            if engine.options.physics {
+            if existing == engine.world().workspace {
                 mount_stepping(engine, existing, workspace_stepping(&engine.reflection, source));
             }
             mount_http(engine, existing, place_http(source));

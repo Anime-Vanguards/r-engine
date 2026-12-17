@@ -68,6 +68,63 @@ fn a_place_that_asks_for_the_other_solver_is_warned_about_once() {
     }
 }
 
+/// https://create.roblox.com/docs/workspace/streaming: a persistent model follows the player everywhere.
+/// A distant part and its children enter together when the player's focus moves. Other services are unaffected.
+#[test]
+fn workspace_streaming_follows_the_players_focus() {
+    let harness = r##"
+local Storage = game:GetService("ReplicatedStorage")
+local function Part(Parent, Name, X)
+    local P = Instance.new("Part")
+    P.Name, P.Anchored, P.Position = Name, true, Vector3.new(X, 0, 0)
+    P.Parent = Parent
+    return P
+end
+return {
+    Server = function(Context)
+        local Focus = Part(workspace, "Focus", 0)
+        local Far = Part(workspace, "Far", 5000)
+        Instance.new("Folder", Far).Name = "Child"
+        Part(Storage, "Stored", 5000)
+        local Always = Instance.new("Model")
+        Always.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+        Always.Name, Always.Parent = "Always", workspace
+        Part(Always, "P", 5000)
+        local Group = Instance.new("Model")
+        Group.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+        Group.Name, Group.Parent = "Group", workspace
+        Part(Group, "A", 5000)
+        Part(Group, "B", 9000)
+        Context.Player.ReplicationFocus = Focus
+        task.wait(0.2)
+        Far:SetAttribute("Count", 3)
+        local Folder = Instance.new("Folder")
+        Folder.Name = "Bundle"
+        Part(Folder, "Nearby", 5)
+        Part(Folder, "Later", 5000)
+        Folder.Parent = workspace
+        task.wait(0.2)
+        Focus.Position = Far.Position
+        task.wait(0.2)
+        Far.Child.Name = "Updated"
+    end,
+    Client = function()
+        assert(workspace.Focus and workspace.Always.P and Storage.Stored)
+        assert(not workspace:FindFirstChild("Far") and not workspace:FindFirstChild("Group"), "distant objects at join")
+        task.wait(0.3)
+        assert(workspace.Bundle.Nearby and not workspace.Bundle:FindFirstChild("Later"), "new parts")
+        task.wait(0.5)
+        assert(workspace.Far.Updated and workspace.Far:GetAttribute("Count") == 3)
+        assert(workspace.Bundle.Later and workspace.Group.A and workspace.Group.B)
+        print("@done")
+    end,
+}
+"##;
+    let summary = run_pair("streaming", harness, None, &["--streaming", "128"]);
+    let output = lines(&summary);
+    assert!(has(&output, "client print: @done") && summary["status"] == "ok", "{output:#?}");
+}
+
 /// Each side answers RunService and Players as its own: the server has the joining player in Players and no LocalPlayer,
 /// the client its LocalPlayer of the same name and UserId; PlayerAdded fires on the server for the join
 #[test]

@@ -38,6 +38,9 @@
 
 use std::rc::Rc;
 
+mod streaming;
+use streaming::Streaming;
+
 use mlua::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -212,6 +215,8 @@ pub enum Change {
     /// services/tools.rs), which is not sent it
     Moved { id: InstanceId, parent: Option<InstanceId>, inside: bool, was: bool, held: bool, gone: bool, by: Option<InstanceId> },
     Prop(InstanceId, NameId, bool),
+    /// Player:AddReplicationFocus or RemoveReplicationFocus changed the view without writing a property.
+    Focus,
     Attr(InstanceId, Str),
     Tag(InstanceId, Str),
     /// A remote message, in its place among the changes, and whom it goes to (a session of several clients: [`To`])
@@ -269,6 +274,7 @@ pub struct Filter {
     gui: Option<ClassId>,
     /// The server's Players, set at the join: a lone client's frame is routed by view while it holds another player ([`flush`])
     players: Option<InstanceId>,
+    streaming: Option<std::cell::RefCell<Streaming>>,
 }
 
 impl Filter {
@@ -437,6 +443,7 @@ pub struct Joining<'a> {
 pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
     let mut filter = Filter::new(&server.reflection);
     filter.players = crate::services::find_service(server, server.world().game, "Players");
+    filter.streaming = Streaming::new(server).map(std::cell::RefCell::new);
     let filter = Rc::new(filter);
     let excluded = excluded(server);
     for joiner in joining {
@@ -474,7 +481,7 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
     let guis = player_guis(server);
     let server_end = server.loopback();
     for (joiner, pairs) in joining.iter().zip(&pairs_of) {
-        let private: Vec<InstanceId> = guis.iter().filter(|&&(player, _)| player != joiner.server_player).map(|&(_, gui)| gui).collect();
+        let private = hidden_at_join(server, &filter, joiner.server_bridge, &guis, joiner.server_player);
         copy_into(server, server_end.as_deref(), joiner, pairs, &ranks, &filter, &excluded, &private);
     }
     // (a place file's LightingStyle and PrioritizeLightingQuality, which a client takes from its Technology where the file has no
@@ -714,6 +721,7 @@ pub(super) fn read_join(server: &Rc<Engine>, server_bridge: &Rc<Bridge>, server_
     let reflection = &server.reflection;
     let mut filter = Filter::new(reflection);
     filter.players = crate::services::find_service(server, server.world().game, "Players");
+    filter.streaming = Streaming::new(server).map(std::cell::RefCell::new);
     let players = filter.players;
     let filter = Rc::new(filter);
     let excluded = excluded(server);
@@ -723,7 +731,7 @@ pub(super) fn read_join(server: &Rc<Engine>, server_bridge: &Rc<Bridge>, server_
         crate::timing::time("loopback: join: make the server's lazy regions", || make_lazy_regions(server, service, &excluded));
     }
     let ranks = std::mem::take(&mut *server_bridge.ranks.borrow_mut());
-    let private: Vec<InstanceId> = player_guis(server).into_iter().filter(|&(player, _)| player != server_player).map(|(_, gui)| gui).collect();
+    let private = hidden_at_join(server, &filter, server_bridge, &player_guis(server), server_player);
     let server_end = server.loopback();
     let (studio, containers_read) = {
         let mut state = server.state.borrow_mut();
@@ -1295,10 +1303,29 @@ fn player_guis(server: &Engine) -> Vec<(InstanceId, InstanceId)> {
     out
 }
 
-/// The join's copy into one client ([`join`]); `private`: the PlayerGuis of the other players, which it is not sent (each of
-/// their instances noted as one the client lacks: [`Hidden`])
+/// Both join paths use the same per-client view. SENT tracks enrollment in the server's change
+/// log, while Hidden remembers which clients still need their first copy.
+fn hidden_at_join(server: &Engine, filter: &Filter, bridge: &Bridge, guis: &[(InstanceId, InstanceId)], player: InstanceId) -> FxHashSet<InstanceId> {
+    let mut hidden = FxHashSet::default();
+    if let Some(stream) = &filter.streaming {
+        let mut state = server.state.borrow_mut();
+        let mut roots = Vec::new();
+        stream.borrow_mut().update(&mut state, &server.reflection, bridge, &mut roots);
+        for root in roots {
+            hidden.insert(root);
+            state.dom.at_mut(root).flags |= flags::SENT;
+            for child in state.dom.descendants(root) {
+                state.dom.at_mut(child).flags |= flags::SENT;
+            }
+        }
+    }
+    hidden.extend(guis.iter().filter(|&&(owner, _)| owner != player).map(|&(_, gui)| gui));
+    hidden
+}
+
+/// The join's copy into one client ([`join`]). Each withheld instance is noted as one the client lacks ([`Hidden`]).
 #[allow(clippy::too_many_arguments)]
-fn copy_into(server: &Engine, server_end: Option<&Endpoint>, joiner: &Joining, pairs: &[(&'static str, InstanceId, InstanceId)], ranks: &Ranks, filter: &Filter, excluded: &[InstanceId], private: &[InstanceId]) {
+fn copy_into(server: &Engine, server_end: Option<&Endpoint>, joiner: &Joining, pairs: &[(&'static str, InstanceId, InstanceId)], ranks: &Ranks, filter: &Filter, excluded: &[InstanceId], private: &FxHashSet<InstanceId>) {
     let (client, bridge, server_player, client_player) = (joiner.client, joiner.bridge, joiner.server_player, joiner.client_player);
     let mut server_state = server.state.borrow_mut();
     let mut client_state = client.state.borrow_mut();
@@ -1753,7 +1780,13 @@ fn install(server: &Rc<Engine>, bridges: &[Rc<Bridge>], filter: Rc<Filter>, excl
         }
     }));
     let physics_reflection = server.reflection.clone();
+    let focus = filter.streaming.as_ref().and_then(|_| server.reflection.name_id("ReplicationFocus"));
     hooks.property_changed.push(Box::new(move |state, id, name| {
+        if focus == Some(name) && unsent.contains(&name)
+            && let Some(log) = state.loopback_log.as_mut()
+        {
+            log.push(Change::Focus);
+        }
         // (a styled value the style pass changed is no write: each side resolves its own, styles/resolve.rs; nor is a part placed
         // where its joints put it: each side places its assemblies from what replicates of them, world/joints.rs settle)
         if state.joints.placing() || state.styled_write || name == K::Parent as NameId || unsent.contains(&name) || state.dom.at(id).flags & flags::REPLICATED == 0 {
@@ -1887,7 +1920,16 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Vec<
     };
     // (a lone client while the game holds another player, one a harness let in with no client of its own: its frame is routed by
     // view as a session's is, so that player's PlayerGui stays out of its view; one look at Players a frame otherwise)
-    let routed = several || filter.players.and_then(|players| state.dom.get(players)).is_some_and(|players| players.children.len() > 1);
+    let mut visibility = Vec::new();
+    if let (Some(stream), Some(links)) = (&filter.streaming, &links) {
+        let mut stream = stream.borrow_mut();
+        if stream.changed(log) {
+            for link in links.iter().filter(|link| link.joined.get() && !link.left.get() && !link.cut.get()) {
+                stream.update(state, &server.reflection, link, &mut visibility);
+            }
+        }
+    }
+    let routed = filter.streaming.is_some() || several || filter.players.and_then(|players| state.dom.get(players)).is_some_and(|players| players.children.len() > 1);
     // (how many of each instance's moves this batch still holds: its last one, when it was destroyed, is its destroy)
     let mut moves_left: FxHashMap<InstanceId, u32> = FxHashMap::default();
     for change in log.iter() {
@@ -1898,7 +1940,7 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Vec<
     // (a lone client with another player in Players, in a frame with no hierarchy moves: filter by the persistent view cache inline
     // and send straight on the lone bridge, skipping route, Shared, Rc and seal_shared; frames with moves or multi-client sessions
     // go through route for hidden-table transitions and shared batches)
-    let lone_routed = !several && routed && moves_left.is_empty();
+    let lone_routed = !several && routed && moves_left.is_empty() && filter.streaming.is_none();
     let mut views_guard = if lone_routed {
         let live = if bridge.joined.get() && !bridge.left.get() && !bridge.cut.get() { bridge.bit.get() } else { 0 };
         if live == 0 {
@@ -1940,6 +1982,7 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Vec<
         let mut iter = log.drain(..);
         while let Some(change) = iter.next() {
             match change {
+                Change::Focus => {}
                 Change::Message(message, to) => {
                     if let Some(views) = lone_views.as_deref_mut() {
                         match to {
@@ -2104,7 +2147,25 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Vec<
     crate::services::physics::flush_done(server);
     if let (Some(endpoint), Some(links)) = (endpoint, session) {
         let _ = (writes, created);
-        route(server, endpoint, state, links.as_slice(), filter, out, tos, &by_client, has_moves);
+        if !visibility.is_empty() {
+            // A real move or a freshly created tree already evaluates its current visibility in route.
+            let mut covered = FxHashSet::default();
+            for message in &out {
+                match message {
+                    Msg::Tree { nodes, .. } => covered.extend(nodes.iter().map(|node| node.id)),
+                    Msg::Parent { id, .. } | Msg::Detach { id } | Msg::Destroy { id } => { covered.insert(*id); }
+                    _ => {}
+                }
+            }
+            for id in visibility {
+                if covered.insert(id) && sent_and_replicated(state, id)
+                    && let Some(parent) = state.dom.at(id).parent
+                {
+                    out.push(Msg::Parent { id, parent: Some(parent) });
+                }
+            }
+        }
+        route(server, endpoint, state, links.as_slice(), filter, out, tos, &by_client, has_moves || filter.streaming.is_some());
         return (true, None);
     }
     if writes != 0 || created != 0 {
@@ -2280,6 +2341,8 @@ fn route(server: &Engine, endpoint: &Endpoint, state: &State, links: &[Rc<Bridge
     let views = views_guard.get_or_insert_with(|| Box::new(Views::default()));
     views.prepare(state, filter, links, live);
     let mut hidden = endpoint.hidden.borrow_mut();
+    let streaming = filter.streaming.as_ref().map(|stream| stream.borrow());
+    let outside = |id| streaming.as_ref().map_or(0, |stream| stream.mask(id));
     let mut shared: super::bridge::Shared = Vec::with_capacity(out.len());
     let mut all_count = 0usize;
     let mut all_created = 0u64;
@@ -2342,6 +2405,31 @@ fn route(server: &Engine, endpoint: &Endpoint, state: &State, links: &[Rc<Bridge
             push(&mut shared, &mut views.per, mask, message);
             continue;
         }
+        if let Msg::Tree { parent, nodes, groups } = &message
+            && streaming.is_some() && nodes.iter().any(|node| outside(node.id) != 0)
+        {
+            let mask = views.mask(state, *parent) & !hidden.any_bits(*parent);
+            for link in links {
+                let bit = link.bit.get() & live;
+                if bit == 0 { continue }
+                let mut indices = vec![None; nodes.len()];
+                let mut shown = Vec::new();
+                for (i, node) in nodes.iter().enumerate() {
+                    let mapped = node.parent.and_then(|p| indices[p as usize]);
+                    if bit & mask == 0 || outside(node.id) & bit != 0 || node.parent.is_some() && mapped.is_none() {
+                        hidden.set_lacks(node.id, bit);
+                    } else {
+                        indices[i] = Some(shown.len() as u32);
+                        shown.push(Node { parent: mapped, ..node.clone() });
+                    }
+                }
+                if !shown.is_empty() {
+                    let groups = groups.iter().filter_map(|(at, group)| indices[*at as usize].map(|index| (index, group.clone()))).collect();
+                    push(&mut shared, &mut views.per, bit, Msg::Tree { parent: *parent, nodes: shown, groups });
+                }
+            }
+            continue;
+        }
         // (a player coming into Players brings its PlayerGui, which its own client alone sees: the others take the tree without it
         // and lack what is in it, a player with no client of its own (a harness's Context.Join) its own to none)
         if let Msg::Tree { parent, nodes, groups } = &message
@@ -2385,7 +2473,7 @@ fn route(server: &Engine, endpoint: &Endpoint, state: &State, links: &[Rc<Bridge
             &Msg::Parent { id, parent } => {
                 let after = match parent {
                     Some(parent) => {
-                        let mask = views.mask(state, parent);
+                        let mask = views.mask(state, parent) & !outside(id);
                         if moves { mask & !hidden.any_bits(parent) } else { mask }
                     }
                     None => live,

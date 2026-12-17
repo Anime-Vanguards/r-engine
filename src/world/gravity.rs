@@ -216,8 +216,8 @@ pub struct Gravity {
     steered: PartMap<()>,
     /// While the step writes its own moves
     stepping: bool,
-    /// The parts Player:AddReplicationFocus added, in order
-    added: Vec<InstanceId>,
+    /// Player:AddReplicationFocus, in order, scoped to the player that requested each part.
+    added: Vec<(InstanceId, InstanceId)>,
     /// Falling parts whose assembly started about a focus (held to its reach)
     bounded: PartMap<()>,
     /// Impulses applied since the last step, by part: linear (ApplyImpulse) and angular
@@ -387,7 +387,7 @@ pub fn install(engine: &Rc<Engine>) {
         gravity.steered.remove(&id);
         gravity.bounded.remove(&id);
         gravity.impulses.remove(&id);
-        gravity.added.retain(|&focus| focus != id);
+        gravity.added.retain(|&(owner, focus)| owner != id && focus != id);
         gravity.bodies.remove(&id);
         gravity.stale.remove(&id);
         if gravity.moving.remove(&id).is_some() {
@@ -401,20 +401,27 @@ pub fn install(engine: &Rc<Engine>) {
     let Some(player_class) = reflection.class_id("Player") else { return };
     let mut behaviors = engine.behaviors.borrow_mut();
     if let Some(add) = name("AddReplicationFocus") {
-        behaviors.add_method(player_class, add, crate::services::method(|_, engine, _, args| {
+        behaviors.add_method(player_class, add, crate::services::method(|_, engine, player, args| {
             if let Some(part) = args.instance(1) {
-                let added = &mut engine.state.borrow_mut().gravity.added;
-                if !added.contains(&part) {
-                    added.push(part);
+                let mut state = engine.state.borrow_mut();
+                if !state.gravity.added.contains(&(player, part)) {
+                    state.gravity.added.push((player, part));
+                    if let Some(log) = state.loopback_log.as_mut() {
+                        log.push(crate::loopback::replicate::Change::Focus);
+                    }
                 }
             }
             Ok(crate::lua::none())
         }));
     }
     if let Some(remove) = name("RemoveReplicationFocus") {
-        behaviors.add_method(player_class, remove, crate::services::method(|_, engine, _, args| {
+        behaviors.add_method(player_class, remove, crate::services::method(|_, engine, player, args| {
             if let Some(part) = args.instance(1) {
-                engine.state.borrow_mut().gravity.added.retain(|&focus| focus != part);
+                let mut state = engine.state.borrow_mut();
+                state.gravity.added.retain(|&pair| pair != (player, part));
+                if let Some(log) = state.loopback_log.as_mut() {
+                    log.push(crate::loopback::replicate::Change::Focus);
+                }
             }
             Ok(crate::lua::none())
         }));
@@ -526,8 +533,13 @@ pub(super) fn reach(state: &State, reflection: &Reflection, setup: &Setup, engin
         }
         foci.extend(reference(player, setup.focus).and_then(position).map(|at| Focus { at, reach: whole, added: false }));
     }
-    foci.extend(state.gravity.added.iter().filter_map(|&id| position(id)).map(|at| Focus { at, reach: whole - 32.0, added: true }));
+    foci.extend(state.gravity.added.iter().filter(|&&(player, _)| Some(player) == world.local_player).filter_map(|&(_, id)| position(id)).map(|at| Focus { at, reach: whole - 32.0, added: true }));
     (!foci.is_empty()).then_some(radius)
+}
+
+/// Server replication uses the same additional focus parts as client simulation.
+pub(crate) fn added_foci(state: &State, player: InstanceId) -> impl Iterator<Item = InstanceId> + '_ {
+    state.gravity.added.iter().filter_map(move |&(owner, part)| (owner == player).then_some(part))
 }
 
 /// An assembly's bounding sphere: each part's is its centre and half its Size's diagonal, whatever its

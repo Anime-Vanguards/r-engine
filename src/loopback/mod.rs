@@ -520,15 +520,10 @@ pub fn join(client_lua: &Lua, client: &Rc<Engine>) -> Result<(), String> {
         lazy::exchange(&server_end, &client_end);
         bridge.server_default_sounds.set(server.default_sounds.get());
     }
-    // (instance streaming is not emulated: a client gets the whole Workspace, said once)
-    let streaming = server.reflection.name_id("StreamingEnabled").is_some_and(|name| server.state.borrow().dom.boolean(server.world().workspace, name) == Some(true));
     let frames = server.state.borrow().sched.frame;
     for (((_, engine), bridge), server_bridge) in clients.iter().zip(&bridges).zip(&server_bridges) {
         // (a client has an empty ServerScriptService: measured, tools/parity/probes/loopback/replicated_services.luau)
         let _ = crate::services::get_service(engine, engine.world().game, "ServerScriptService");
-        if streaming {
-            engine.missing_unprompted("Workspace", "StreamingEnabled (a loopback client gets the whole Workspace)");
-        }
         crate::lua::globals::join_local_player(engine);
         for half in halves(server_bridge, bridge) {
             half.joined.set(true);
@@ -1407,7 +1402,7 @@ fn link_server_side(lua: &Lua, server: &Rc<Engine>, spec: Spec, name: Vec<u8>, c
 fn join_threaded(client: &Rc<Engine>, link: &Link) -> Result<(), String> {
     let bridge = link.bridge.clone();
     let (server_player, client_player) = bridge.player.get().ok_or("no loopback player")?;
-    let read = link.on_server(client, move |lua, server| -> Result<(replicate::SentJoin, bool, bool, u64), String> {
+    let read = link.on_server(client, move |lua, server| -> Result<(replicate::SentJoin, bool, u64), String> {
         let end = server.loopback().ok_or("not a loopback server")?;
         if crate::services::starting::open(server, server_player) {
             crate::scheduler::flush_deferred(lua, server).map_err(|error| error.to_string())?;
@@ -1415,13 +1410,12 @@ fn join_threaded(client: &Rc<Engine>, link: &Link) -> Result<(), String> {
         let players = crate::services::get_service(server, server.world().game, "Players").map_err(|_| "no Players")?;
         crate::lua::instance::set_parent(server, server_player, Some(players)).map_err(|_| "the player cannot join".to_string())?;
         let copy = replicate::read_join(server, &end.bridge, server_player).sent();
-        let streaming = server.reflection.name_id("StreamingEnabled").is_some_and(|name| server.state.borrow().dom.boolean(server.world().workspace, name) == Some(true));
         let frames = server.state.borrow().sched.frame;
         end.bridge.joined.set(true);
         end.bridge.joined_at.set(frames);
-        Ok((copy, streaming, server.default_sounds.get(), frames))
+        Ok((copy, server.default_sounds.get(), frames))
     })?;
-    let (copy, streaming, default_sounds, frames) = read;
+    let (copy, default_sounds, frames) = read;
     let quiet = crate::scripts::Quiet::enter(&mut client.state.borrow_mut());
     let copy = copy.made(&client.state.borrow());
     let made = replicate::make_join(client, &bridge, client_player, copy);
@@ -1429,9 +1423,6 @@ fn join_threaded(client: &Rc<Engine>, link: &Link) -> Result<(), String> {
     made?;
     bridge.server_default_sounds.set(default_sounds);
     let _ = crate::services::get_service(client, client.world().game, "ServerScriptService");
-    if streaming {
-        client.missing_unprompted("Workspace", "StreamingEnabled (a loopback client gets the whole Workspace)");
-    }
     crate::lua::globals::join_local_player(client);
     bridge.joined.set(true);
     bridge.joined_at.set(frames);

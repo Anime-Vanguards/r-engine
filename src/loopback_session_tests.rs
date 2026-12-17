@@ -33,6 +33,64 @@ fn scratch(name: &str) -> PathBuf {
     dir
 }
 
+/// Adding a second focus to one player must leave the other player's view alone. The streamed
+/// copy loses its parent on removal and returns with the same identity and current attributes.
+#[test]
+fn workspace_streaming_tracks_additional_foci_per_player() {
+    let place = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/stream-out.rbxlx");
+    let summary = run_pair(
+        "stream-out",
+        r##"
+local Players = game:GetService("Players")
+local function Part(Name, X)
+    local P = Instance.new("Part")
+    P.Name, P.Anchored, P.Position = Name, true, Vector3.new(X, 0, 0)
+    P.Parent = workspace
+    return P
+end
+return {
+    Server = function(Context)
+        local Home, Extra = Part("Home", 0), Part("Extra", 5000)
+        Players.PlayerAdded:Connect(function(Player)
+            Player.ReplicationFocus = Home
+        end)
+        task.wait(0.2)
+        Context.Player:AddReplicationFocus(Extra)
+        task.wait(0.2)
+        Context.Player:RemoveReplicationFocus(Extra)
+        task.wait(0.1)
+        Extra:SetAttribute("Step", 2)
+        task.wait(0.1)
+        Context.Player:AddReplicationFocus(Extra)
+    end,
+    Client = function()
+        local First = Players.LocalPlayer.UserId == 41
+        task.wait(0.1)
+        assert(workspace.Home and not workspace:FindFirstChild("Extra"), "initial view")
+        task.wait(0.2)
+        local Copy = workspace:FindFirstChild("Extra")
+        assert((Copy ~= nil) == First, "extra focus")
+        task.wait(0.2)
+        assert(not workspace:FindFirstChild("Extra") and (not Copy or not Copy.Parent), "stream out")
+        task.wait(0.3)
+        if First then
+            assert(Copy == workspace.Extra and Copy:GetAttribute("Step") == 2, "stream back in")
+        else
+            assert(not workspace:FindFirstChild("Extra"), "other player")
+        end
+        print("passed")
+    end,
+}
+"##,
+        None,
+        &["--client-profile", r#"[{"identity":{"userId":41}},{"identity":{"userId":93}}]"#, "--streaming", "128", "--snapshot", &place.to_string_lossy()],
+    );
+    let output = lines(&summary);
+    for who in [41, 93] {
+        assert!(has(&output, &format!("client[{who}] print: passed")), "{output:#?}");
+    }
+}
+
 /// Each roster entry is a client of its own: the server's harness runs once and each client's once; each client's player is its
 /// entry's (its user id, an unset one the lowest free, an unset name `Player<n>`); each client's lines carry its user id, and the
 /// summary lists each client's counts in roster order
