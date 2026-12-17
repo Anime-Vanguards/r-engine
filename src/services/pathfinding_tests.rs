@@ -1,5 +1,5 @@
-//! PathfindingService and its Paths (pathfinding.rs): what CreatePath answers and refuses, that every computation ends in NoPath,
-//! reported once, and when and where in the frame it answers. Measured rules: tools/parity/probes/pathfinding.luau,
+//! PathfindingService and its Paths (pathfinding.rs): what CreatePath answers and refuses, that a computation between points with no
+//! route ends in NoPath, what a route is made of, and when and where in the frame a computation answers. Measured rules: tools/parity/probes/pathfinding.luau,
 //! pathfinding_compute.luau.
 
 use std::rc::Rc;
@@ -149,9 +149,9 @@ fn create_path_answers_a_path_and_checks_its_argument() {
 }
 
 /// ComputeAsync and the service's calls check their arguments at once, yield, and leave NoPath with no waypoints and no change
-/// signal; each member reports itself once, however often it is called.
+/// signal where no floor is under the points.
 #[test]
-fn a_computation_ends_in_no_path_and_reports_itself() {
+fn a_computation_without_a_route_ends_in_no_path() {
     for options in [play(), server()] {
         let (lines, missing) = run(
             options,
@@ -216,19 +216,8 @@ fn a_computation_ends_in_no_path_and_reports_itself() {
             3.0,
         );
         done(&lines);
-        assert_eq!(
-            lines[..lines.len() - 1],
-            [
-                "missing: Path.ComputeAsync is not emulated",
-                "missing: PathfindingService.FindPathAsync is not emulated",
-                "missing: PathfindingService.ComputeRawPathAsync is not emulated",
-                "missing: PathfindingService.ComputeSmoothPathAsync is not emulated",
-            ]
-        );
-        assert_eq!(
-            missing,
-            ["Path.ComputeAsync 7", "PathfindingService.FindPathAsync 1", "PathfindingService.ComputeRawPathAsync 1", "PathfindingService.ComputeSmoothPathAsync 1"]
-        );
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert_eq!(missing, Vec::<String>::new());
     }
 }
 
@@ -321,5 +310,165 @@ fn an_edit_run_answers_too() {
         0.5,
     );
     done(&lines);
-    assert_eq!(missing, ["Path.ComputeAsync 1"]);
+    assert_eq!(missing, Vec::<String>::new());
+}
+
+/// The scenes the routes below are found in: a floor at y 0, its top, and what stands on it
+const SCENE: &str = r##"
+    local PS = game:GetService("PathfindingService")
+    local function Part(Size, Position, Class)
+        local New = Instance.new(Class or "Part")
+        New.Anchored, New.Size, New.Position, New.Parent = true, Size, Position, workspace
+        return New
+    end
+    local function Compute(Parameters, Start, Finish)
+        local Path = PS:CreatePath(Parameters)
+        Path:ComputeAsync(Start, Finish)
+        return Path, Path:GetWaypoints()
+    end
+    local Floor = Part(Vector3.new(60, 2, 60), Vector3.new(0, -1, 0))
+    local A, B = Vector3.new(-20, 3, 0), Vector3.new(20, 3, 0)
+"##;
+
+/// A route on an open floor is the straight line between the points on it, cut to WaypointSpacing; its Status changes, and the next
+/// computation without one takes it all back.
+#[test]
+fn an_open_floor_gives_a_straight_route() {
+    for options in [play(), server()] {
+        let (lines, missing) = run(
+            options,
+            &format!("{SCENE}{}", r##"
+            local Path, Points = Compute(nil, A, B)
+            assert(Path.Status == Enum.PathStatus.Success and #Points == 11, #Points)
+            for Index, Point in Points do
+                assert(Point.Position == Vector3.new(-24 + Index * 4, 0, 0) and Point.Action == Enum.PathWaypointAction.Walk and Point.Label == "", `{Index} {Point}`)
+            end
+            assert(#select(2, Compute({ WaypointSpacing = math.huge }, A, B)) == 2)
+            assert(#select(2, Compute({ WaypointSpacing = 10 }, A, B)) == 5)
+            -- round a pillar, never nearer it than the agent's radius
+            local Pillar = Part(Vector3.new(6, 20, 6), Vector3.new(0, 10, 0))
+            local _, Round = Compute(nil, A, B)
+            assert(#Round > 2)
+            for _, Point in Round do
+                local Away = Vector3.new(math.max(math.abs(Point.Position.X) - 3, 0), 0, math.max(math.abs(Point.Position.Z) - 3, 0))
+                assert(math.max(Away.X, Away.Z) >= 2 - 1e-3, tostring(Point))
+            end
+            Pillar.CanCollide = false
+            assert(#select(2, Compute(nil, A, B)) == 11)
+            -- a character is no obstacle
+            Pillar.CanCollide = true
+            local Model = Instance.new("Model")
+            Instance.new("Humanoid").Parent = Model
+            Pillar.Parent, Model.Parent = Model, workspace
+            assert(#select(2, Compute(nil, A, B)) == 11)
+            local Statuses = 0
+            Path:GetPropertyChangedSignal("Status"):Connect(function() Statuses += 1 end)
+            Floor:Destroy()
+            Path:ComputeAsync(A, B)
+            task.wait()
+            assert(Path.Status == Enum.PathStatus.NoPath and #Path:GetWaypoints() == 0 and Statuses == 1)
+            print("done")
+            "##),
+            5.0,
+        );
+        done(&lines);
+        assert_eq!(missing, Vec::<String>::new());
+    }
+}
+
+/// Jumps up, down and across a gap, none where AgentCanJump is off or over what is not traversable; the Terrain's ground and water
+/// with their costs.
+#[test]
+fn routes_jump_and_cross_the_terrain() {
+    let (lines, _) = run(
+        play(),
+        &format!("{SCENE}{}", r##"
+        local function Jumps(Points)
+            local Count = 0
+            for _, Point in Points do
+                if Point.Action == Enum.PathWaypointAction.Jump then
+                    assert(Point.Label == "Jump")
+                    Count += 1
+                end
+            end
+            return Count
+        end
+        -- a block to go over, across the whole floor
+        local Block = Part(Vector3.new(12, 5, 60), Vector3.new(0, 2.5, 0))
+        local Path, Points = Compute(nil, A, B)
+        assert(Path.Status.Name == "Success" and Jumps(Points) == 2, Jumps(Points))
+        assert(Compute({ AgentCanJump = false }, A, B).Status.Name == "NoPath")
+        Block.Size, Block.Position = Vector3.new(12, 9, 60), Vector3.new(0, 4.5, 0)
+        assert(Compute(nil, A, B).Status.Name == "NoPath")
+        Block:Destroy()
+        -- a gap
+        Floor:Destroy()
+        local Left, Right = Part(Vector3.new(20, 2, 20), Vector3.new(-13, -1, 0)), Part(Vector3.new(20, 2, 20), Vector3.new(13, -1, 0))
+        Path, Points = Compute(nil, A, B)
+        assert(Path.Status.Name == "Success" and Jumps(Points) == 1, Jumps(Points))
+        Right.Position += Vector3.new(10, 0, 0)
+        assert(Compute(nil, A, B + Vector3.new(10, 0, 0)).Status.Name == "NoPath")
+        Left:Destroy()
+        Right:Destroy()
+        -- the Terrain: a pond in the grass
+        local Terrain = workspace.Terrain
+        Terrain:FillBlock(CFrame.new(0, -4, 0), Vector3.new(80, 8, 80), Enum.Material.Grass)
+        -- (water fills no solid cell: the pond is dug first)
+        Terrain:FillBlock(CFrame.new(0, -4, 0), Vector3.new(16, 8, 40), Enum.Material.Air)
+        Terrain:FillBlock(CFrame.new(0, -4, 0), Vector3.new(16, 8, 40), Enum.Material.Water)
+        local function Wet(Parameters)
+            local Path, Points = Compute(Parameters, A, B)
+            assert(Path.Status.Name == "Success")
+            for _, Point in Points do
+                if math.abs(Point.Position.X) < 7 and math.abs(Point.Position.Z) < 19 then
+                    return true
+                end
+            end
+            return false
+        end
+        assert(Wet(nil) and not Wet({ Costs = { Water = 20 } }) and not Wet({ Costs = { Water = math.huge } }))
+        assert(Compute({ Costs = { Grass = math.huge } }, A, B).Status.Name == "NoPath")
+        print("done")
+        "##),
+        6.0,
+    );
+    done(&lines);
+}
+
+/// Blocked and Unblocked fire once for each change, with the waypoint's index, for a Path with a handler; a new computation starts
+/// over.
+#[test]
+fn a_route_tells_when_it_is_blocked() {
+    for options in [play(), server()] {
+        let (lines, _) = run(
+            options,
+            &format!("{SCENE}{}", r##"
+            local Path = Compute(nil, A, B)
+            local Told = {}
+            Path.Blocked:Connect(function(Index) table.insert(Told, Index) end)
+            Path.Unblocked:Connect(function(Index) table.insert(Told, -Index) end)
+            task.wait(0.5)
+            local Wall = Part(Vector3.new(1, 10, 60), Vector3.new(0, 5, 0))
+            task.wait(0.5)
+            assert(table.concat(Told, " ") == "6", table.concat(Told, " "))
+            assert(Path:CheckOcclusionAsync(1) == 6 and Path:CheckOcclusionAsync(6) == 6 and Path:CheckOcclusionAsync(8) == -1)
+            Wall.CanCollide = false
+            task.wait(0.5)
+            assert(table.concat(Told, " ") == "6 -6", table.concat(Told, " "))
+            Floor.Position -= Vector3.new(0, 10, 0)
+            task.wait(0.5)
+            assert(table.concat(Told, " ") == "6 -6 1", table.concat(Told, " "))
+            Floor.Position += Vector3.new(0, 10, 0)
+            Wall.CanCollide = true
+            Wall.Position += Vector3.new(40, 0, 0)
+            Path:ComputeAsync(A, B)
+            task.wait(0.5)
+            assert(table.concat(Told, " ") == "6 -6 1", table.concat(Told, " "))
+            assert(not pcall(Path.CheckOcclusionAsync, Path, 12) and not pcall(Path.CheckOcclusionAsync, Path, -1))
+            print("done")
+            "##),
+            5.0,
+        );
+        done(&lines);
+    }
 }

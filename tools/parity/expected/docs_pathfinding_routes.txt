@@ -1,0 +1,43 @@
+# source: docs https://create.roblox.com/docs/characters/pathfinding
+# source: docs https://create.roblox.com/docs/reference/engine/classes/PathfindingService
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Path
+# source: docs https://create.roblox.com/docs/reference/engine/classes/PathfindingModifier
+# source: docs https://create.roblox.com/docs/reference/engine/classes/PathfindingLink
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/PathWaypoint
+# source: docs https://create.roblox.com/docs/reference/engine/enums/PathWaypointAction
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is what the pages state for the scene the probe builds)
+open Success
+open-ends true true
+point-coordinates true
+spacing-huge 2
+spacing-narrower-has-more true
+door Success
+door-used true
+door-too-narrow NoPath
+door-too-low NoPath
+door-closed NoPath
+door-region NoPath
+door-pass-through Success
+region-cost-1 Success
+region-cost-huge NoPath
+region-other-label Success
+material-cost-100 Success
+material-cost-huge NoPath
+region-cheap-crossed true
+region-dear-crossed false
+region-label true
+jump Success
+jump-waypoint true
+jump-not-allowed NoPath
+climb Success
+climb-waypoint true
+climb-default NoPath
+chasm NoPath
+link Success
+link-waypoint true
+link-back Success
+link-back-one-way NoPath
+link-forth-one-way Success
+link-turned-forth NoPath
+link-turned-back Success
+link-one-end NoPath

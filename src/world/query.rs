@@ -506,6 +506,11 @@ pub(crate) fn take_in_of(engine: &Engine, world: InstanceId) -> Option<u32> {
     index
 }
 
+/// [`take_in`] for a path search (world/navigation.rs), which a script's call pays for with its own price
+pub(crate) fn take_in_uncharged(engine: &Engine) -> Option<u32> {
+    broadphase::take_in(engine, engine.world().workspace).0
+}
+
 /// The Workspace's index brought up to the dom's changes (world/broadphase.rs open), the spatial index's wait left as it is: the
 /// PlayerMouse's reads and GetLargestCutoffDistance take nothing in (world/mouse.rs, world/camera_moves.rs).
 pub(crate) fn refresh(engine: &Engine) -> Option<u32> {

@@ -36,6 +36,7 @@ pub mod interact;
 pub mod joints;
 pub(crate) mod model_bounds;
 pub mod mouse;
+pub(crate) mod navigation;
 pub(crate) mod ownership;
 mod parts;
 pub mod physics;

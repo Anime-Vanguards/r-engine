@@ -609,6 +609,8 @@ pub struct Scheduler {
     timer_sequence: u64,
     /// Threads waiting for a path, in the order they asked (services/pathfinding.rs)
     pub(crate) pathfinding: Vec<crate::services::pathfinding::Request>,
+    /// What each Path was made with and holds (services/pathfinding.rs)
+    pub(crate) paths: rustc_hash::FxHashMap<InstanceId, crate::services::pathfinding::Known>,
     /// Calls of unemulated methods a frame's start answers, in the order they were made (lua/stand_ins.rs)
     pub(crate) stand_ins: Vec<crate::lua::stand_ins::Waiting>,
     /// Cancelled threads task.cancel could not close (the running thread and the ones it resumed), held so their
@@ -842,6 +844,7 @@ impl Scheduler {
             child_waiters: ChildWaiters::default(),
             child_answers: Vec::new(),
             pathfinding: Vec::new(),
+            paths: rustc_hash::FxHashMap::default(),
             stand_ins: Vec::new(),
             timer_sequence: 0,
             cancelled: FxHashMap::default(),

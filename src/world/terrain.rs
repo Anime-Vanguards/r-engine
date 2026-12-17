@@ -53,7 +53,7 @@ pub fn voxels_on() -> bool {
 }
 
 /// A cell's side, in studs
-const CELL: f32 = 4.0;
+pub(super) const CELL: f32 = 4.0;
 
 /// The terrain materials, by the index a cell stores (0, Air, is an empty cell's)
 pub(super) const MATERIALS: [&str; 23] = [
@@ -542,6 +542,32 @@ impl Materials {
 
 fn store(engine: &Engine) -> std::cell::RefMut<'_, Voxels> {
     std::cell::RefMut::map(engine.state.borrow_mut(), |state| &mut state.terrain)
+}
+
+/// The filled cells of the column at (x, z) between two heights, from the lowest up: where each begins, where what fills it ends (its
+/// occupancy's share of the cell) and its material's name, a slot's base material for a slot of the place's own (world/navigation.rs)
+pub(super) fn column(engine: &Engine, x: f32, z: f32, low: f32, high: f32) -> Vec<(f32, f32, &'static str)> {
+    let voxels = store(engine);
+    if voxels.count() == 0 {
+        return Vec::new();
+    }
+    let at = |value: f32| (value / CELL).floor() as i32;
+    (at(low)..=at(high))
+        .filter_map(|y| {
+            let cell = voxels.get(IVec3::new(at(x), y, at(z)));
+            if cell.occupancy == 0 {
+                return None;
+            }
+            let base = voxels.slot(cell.material).map_or(cell.material, |slot| slot.base);
+            let bottom = y as f32 * CELL;
+            Some((bottom, bottom + cell.read() as f32 * CELL, MATERIALS.get(base as usize).copied().unwrap_or("Grass")))
+        })
+        .collect()
+}
+
+/// The voxels' version ([`Voxels::version`])
+pub(super) fn version(engine: &Engine) -> u64 {
+    store(engine).version()
 }
 
 /// An explosion's crater in the Terrain's cells (world/mod.rs excavate_explosion_crater)
