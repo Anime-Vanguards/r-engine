@@ -12,7 +12,7 @@ import { here, scenarios, scenariosAsync, scenariosDirect, rEngineRun, studio, s
 import { truthPath, atomic, budget, bytes, bytesAsync, cacheDirectory, compactCorpus, decode, isRecorded, prefetchTruths, protectFixture, readPrefetchedTimingTruth, readPrefetchedTruth, readTimingTruth, recordedTimings, referenceLocation, restoreStoredCapture, timingTakes } from "./truth.mjs";
 import { partialMotionSummary } from "./partial-motion.mjs";
 import { explainedRegressions, regressionLines, regressions, regressionThresholds } from "./regressions.mjs";
-import { measuredPhysicalClock } from "./body-history.mjs";
+import { measuredPhysicalClock, recordedClock } from "./body-history.mjs";
 import { ArchiveUnavailable } from "./archive.mjs";
 import { parseTrace, compare, quantities, withSamplesFrom } from "./trace.mjs";
 import { readBand, remoteViews, scoreRemoteViews, unknownOwners } from "./remote-band.mjs";
@@ -890,13 +890,9 @@ function score(s, ran, preparedEntry, prefetched, replays, requestedPhase) {
 			const trace = mask?.size ? withSamplesFrom(parsed, takes[0], mask, s.frames) : parsed;
 			const witness = run.witnesses?.[side];
 			if (witness?.samples && roleClocks.some(c => c.physicalSteps)) {
-				const clock = measuredPhysicalClock(witness,s.frames);
-				// (against a Studio recording, r-engine's own steps are its clock: its witness body can leave free motion,
-				// such as a frame whose gravity impulse and travel disagree, where r-engine's 1/240 s quanta are still known)
-				if (recorded) clock.ticks = clock.ticks.map((n, i) => {
-					const quanta = Math.round(clock.dt[i] * 240);
-					return n ?? (quanta > 0 && Math.abs(clock.dt[i] * 240 - quanta) < 1e-4 ? quanta : null);
-				});
+				// (against a Studio recording, a frame r-engine's witness cannot count takes its gravity impulse, as the take's does)
+				const measured = measuredPhysicalClock(witness,s.frames);
+				const clock = recorded ? recordedClock(witness, s.frames, measured) : measured;
 				trace.motionClock = { source:"measured fine steps", ticks:clock.ticks, integrations:clock.integrations, horizontalFrames:clock.horizontalOnly, independent:clock.independent, dt:clock.dt, reasons:clock.reasons };
 			}
 			return trace;

@@ -8,7 +8,7 @@ import { archiveFormat, ArchiveUnavailable, atomic, descriptor, objectPath, pars
 import { isDeepStrictEqual } from "node:util";
 import { here, studio, preludeHash, frameClockPreludeHash, digest } from "./scenario.mjs";
 import { checkCadence, createFastItem, parseTrace } from "./trace.mjs";
-import { measuredPhysicalClock } from "./body-history.mjs";
+import { measuredPhysicalClock, recordedClock } from "./body-history.mjs";
 import { birthMeasurement, creationInventory, isFrameDelta, stepMeasurement, timeResidue } from "./birth.mjs";
 
 export const expectedRoot = path.join(here, "expected");
@@ -164,7 +164,8 @@ export function fixture(s, captures, horizontalClock = true, build = studio, rec
 			let stepClock;
 			const witness = raw.birth?.[side];
 			if (witness?.version === 2) {
-				const measured = measuredPhysicalClock(witness, s.frames, clock.dt, horizontalClock);
+				const witnessed = measuredPhysicalClock(witness, s.frames, clock.dt, horizontalClock);
+				const measured = recorded ? recordedClock(witness, s.frames, witnessed) : witnessed;
 				stepClock = { column: column(measured.ticks.map(n => n ?? -1)), rawSha256: digest(witness.samples),
 					held: measured.held.length, unknown: measured.unknown.length, reasons: measured.reasons,
 					...(measured.independent ? {independent:measured.independent} : {}),
@@ -584,8 +585,9 @@ function originalSeries(record, truth, side, index) {
 	if (matches.includes(saved) && matches.every(v => isDeepStrictEqual(v.timing.series, saved.timing.series))) return saved.timing.series;
 }
 
-// A take's clock. In a Studio recording a frame its witness cannot count (its gravity impulse and travel disagree) takes the
-// frame's reported steps (cadence dt) in 1/240 s quanta instead, as r-engine's side does (run.mjs score).
+// A take's clock. A Studio recording stores its witness's gravity impulse for a frame the witness cannot count
+// (body-history.mjs recordedClock, as r-engine's side in run.mjs score); a frame still unknown, as in a recording
+// imported before that rule, takes its reported steps (cadence dt) in 1/240 s quanta.
 function motionClock(s, truth, side, index, cache) {
 	const clock = witnessedMotionClock(s, truth, side, index, cache);
 	if (!isRecorded(truth) || !clock.ticks || !clock.dt) return clock;

@@ -142,6 +142,30 @@ export function measuredPhysicalClock(witness, frames, callbackDt, horizontalClo
 	}};
 }
 
+// The clock of a Studio recording and of r-engine's replay against it. A frame the witness cannot count (its gravity
+// impulse and travel disagree, as when its adaptive step rate rises) takes its gravity impulse in whole 1/240 s ticks,
+// which is the time it integrated: a body stepping at 60 or 120 Hz moves 4 ticks in a frame whose callback reports 5
+// or 3. Only a frame with neither takes its reported steps (dt) in 1/240 s quanta.
+export function recordedClock(witness, frames, clock) {
+	const samples = witness?.samples?.split(" ") ?? [];
+	let prev = witness?.ph0;
+	const ticks = clock.ticks.map((n, i) => {
+		const values = samples[i]?.split(",").map(Number), before = prev;
+		prev = values ? { p:values.slice(0,3), v:values.slice(3,6) } : null;
+		if (n != null) return n;
+		const g = values?.[7];
+		if (before && g > 0) {
+			const impulse = (before.v[1] - values[4]) * 240 / g, whole = Math.round(impulse);
+			if (whole > 0 && Math.abs(impulse - whole) <= .00005) return whole;
+		}
+		const quanta = Math.round(clock.dt[i] * 240);
+		return quanta > 0 && Math.abs(clock.dt[i] * 240 - quanta) < 1e-4 ? quanta : null;
+	});
+	const unknown = [], reasons = {};
+	ticks.forEach((n, i) => { if (n == null) { unknown.push(i + 1); const r = clock.frameReasons?.[i] ?? "unknown"; reasons[r] = (reasons[r] ?? 0) + 1; } });
+	return { ...clock, ticks, unknown, reasons };
+}
+
 function sameVector(left,right) {
 	return left.every((value,k) => Object.is(value,right[k]));
 }

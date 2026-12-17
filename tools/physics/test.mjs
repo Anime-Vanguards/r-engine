@@ -1700,3 +1700,15 @@ test("takes a Studio play test recorded make a fixture that names its recording 
 		{ scene: "seed/ball-drop", recording: recording.recording, sha256: recording.sha256, studio: build, takes: ["a.json", "b.json"] });
 	assert.throws(() => importArgs(["seed/ball-drop", "--recording", recording.recording, "--sha256", recording.sha256, "--studio", build, "a.json"]), /usage/);
 });
+
+test("a recording's unknown frame takes its witness's gravity impulse before its reported steps", async () => {
+	const { recordedClock } = await import("./body-history.mjs");
+	const g = 196.2, row = (x, vy) => [x, 100, 0, 15, vy, 0, g, g, 1/60, 0, 1].join(",");
+	// frame 2: 4 ticks of gravity, 2 of travel, in a callback that reported 5/240 s; frame 3: no usable reading
+	const witness = { ph0:{p:[0,100,0], v:[15,0,0]}, samples:[row(4/16, -4*g/240), row(6/16, -8*g/240), row(10/16, -8*g/240 - 0.3)].join(" ") };
+	const clock = { ticks:[4, null, null], dt:[4/240, 5/240, 3/240], frameReasons:[null, "gravity and translation clocks disagree", "gravity and translation clocks disagree"] };
+	const result = recordedClock(witness, 3, clock);
+	assert.deepEqual(result.ticks, [4, 4, 3]);
+	assert.deepEqual(result.unknown, []);
+	assert.equal(recordedClock(witness, 3, { ...clock, dt:[4/240, 5/240, 0.0123] }).unknown.length, 1);
+});
