@@ -1830,11 +1830,11 @@ fn text_fits_counts_the_height_only_for_wrapped_text() {
     );
 }
 
-/// TextFits on unwrapped text of more lines than one needs the box's height: "Two\nlines" in 18 px SourceSans is 36 high and
-/// does not fit a 120 x 20 label, where one line does (Studio 0.751, recording ui-layout/automatic-size/2026-12-16-115239-60530f:
-/// Text3X, TextBounds 30, 36, TextFits false; Text1X "Short" fits)
+/// TextFits on unwrapped text of more lines than one needs the box's height where the label sizes itself: "Two\nlines" in 18 px
+/// SourceSans is 36 high and does not fit a 120 x 20 label automatic on X, where one line does (Studio 0.751, recording
+/// ui-layout/automatic-size/2026-12-16-115239-60530f: Text3X, TextBounds 30, 36, TextFits false; Text1X "Short" fits)
 #[test]
-fn text_fits_counts_the_height_of_unwrapped_text_past_its_first_line() {
+fn text_fits_counts_the_height_of_an_automatic_labels_unwrapped_text() {
     documented(
         r#"
         local function Label(Text)
@@ -1843,6 +1843,7 @@ fn text_fits_counts_the_height_of_unwrapped_text_past_its_first_line() {
             L.TextSize = 18
             L.Text = Text
             L.Size = UDim2.fromOffset(120, 20)
+            L.AutomaticSize = Enum.AutomaticSize.X
             L.Parent = Target
             return L
         end
@@ -2075,4 +2076,270 @@ fn a_gradients_scale_keeps_its_documented_minimum() {
         0.1,
     );
     assert_eq!(lines, ["print: 0.001", "print: 0.001", "print: 0.5", "print: 3"]);
+}
+
+/// What the tests below build with: a frame of `Size` under `Parent`, and the numbers of a Vector2 as Studio's recordings print them
+const RECORDED: &str = r#"
+        local function F(Parent, Name, Size, Order)
+            local Made = Instance.new("Frame")
+            Made.Name, Made.Size, Made.LayoutOrder = Name, Size, Order or 0
+            Made.Parent = Parent
+            return Made
+        end
+        local function Is(Got, X, Y, What)
+            local Want = Vector2.new(X, Y)
+            assert(Got == Want, `{What}: {string.format("%.9g, %.9g", Got.X, Got.Y)}, not {string.format("%.9g, %.9g", X, Y)}`)
+        end
+        local function Limit(Parent, Min, Max)
+            local Made = Instance.new("UISizeConstraint")
+            Made.MaxSize = Max or Vector2.new(math.huge, math.huge)
+            Made.MinSize = Min or Vector2.zero
+            Made.Parent = Parent
+        end
+"#;
+
+fn recorded(body: &str) {
+    documented(&format!("{RECORDED}{body}"));
+}
+
+/// Flexed items take their share in float32 and stop at their own UISizeConstraint, the others sharing the rest (Studio 0.751,
+/// recording ui-layout/flex-advanced/2026-12-17, Ratios470, Mixed470 and Limited470 / 140)
+#[test]
+fn flexed_items_share_in_float32_and_stop_at_their_limits() {
+    recorded(
+        r#"
+        local function List(Width, Items)
+            local Holder = F(Target, "Holder", UDim2.fromOffset(Width, 40))
+            local Layout = Instance.new("UIListLayout")
+            Layout.FillDirection, Layout.SortOrder, Layout.Padding = Enum.FillDirection.Horizontal, Enum.SortOrder.LayoutOrder, UDim.new(0, 4)
+            Layout.Parent = Holder
+            local Made = {}
+            for Index, Item in Items do
+                local Frame = F(Holder, "I" .. Index, UDim2.fromOffset(Item[1], 30), Index)
+                if Item[2] then
+                    local Flex = Instance.new("UIFlexItem")
+                    Flex.FlexMode, Flex.GrowRatio, Flex.ShrinkRatio = Enum.UIFlexMode.Custom, Item[2], Item[3]
+                    Flex.Parent = Frame
+                end
+                if Item[4] then Limit(Frame, Item[4], Item[5]) end
+                Made[Index] = Frame
+            end
+            return Made, Layout
+        end
+        local Ratios = List(470, { { 50, 1, 1 }, { 60, 2, 0 }, { 70, 3, 4 }, { 40 } })
+        Is(Ratios[1].AbsoluteSize, 89.6666718, 30, "a sixth of 238")
+        Is(Ratios[2].AbsoluteSize, 139.333344, 30, "two sixths")
+        local Mixed = List(470, { { 60, 1, 0 }, { 60, 0, 1 }, { 60, 1, 1 }, { 60, 0.5, 2 } })
+        Is(Mixed[1].AbsoluteSize, 147.200012, 30, "1 of 2.5")
+        Is(Mixed[4].AbsoluteSize, 103.600006, 30, "0.5 of 2.5")
+        local Short = List(150, { { 50, 1, 1 }, { 60, 2, 0 }, { 70, 3, 4 }, { 40 } })
+        Is(Short[3].AbsoluteSize, 0.424240112, 30, "shrunk")
+        local Most, Least = Vector2.new(90, 1000), Vector2.new(70, 0)
+        local Grown = List(470, { { 50, 1, 0, Vector2.zero, Most }, { 50, 1, 0 }, { 80, 0, 1, Least }, { 80, 1, 1 } })
+        Is(Grown[1].AbsoluteSize, 90, 30, "its MaxSize")
+        Is(Grown[2].AbsoluteSize, 129, 30, "half of what is left")
+        Is(Grown[4].AbsoluteSize, 159, 30, "the other half")
+        local Held, Layout = List(140, { { 50, 1, 0, Vector2.zero, Most }, { 50, 1, 0 }, { 80, 0, 1, Least }, { 80, 1, 1 } })
+        Is(Held[3].AbsoluteSize, 70, 30, "its MinSize")
+        Is(Held[4].AbsoluteSize, 0, 30, "all of the rest")
+        Is(Layout.AbsoluteContentSize, 182, 30, "past the frame")"#,
+    );
+}
+
+/// Of two UISizeConstraints the first child counts alone (Studio 0.751, recording ui-layout/size-constraint/2026-12-17, TwoLimits)
+#[test]
+fn the_first_size_constraint_counts_alone() {
+    recorded(
+        r#"
+        local Box = F(Target, "Box", UDim2.fromOffset(140, 120))
+        Limit(Box, nil, Vector2.new(100, 100))
+        Limit(Box, nil, Vector2.new(60, 110))
+        Is(Box.AbsoluteSize, 100, 100, "the first one's")"#,
+    );
+}
+
+/// A grid item a constraint makes larger than its cell takes the cells it covers, and the others go around it; a cell is a pixel at
+/// the least (Studio 0.751, recordings ui-layout/size-constraint/2026-12-17, GridSpan, and
+/// ui-layout/grid-startcorner-maxcells/2026-12-17, CellZero)
+#[test]
+fn a_grid_item_larger_than_its_cell_takes_several() {
+    recorded(
+        r#"
+        local Holder = F(Target, "Holder", UDim2.fromOffset(300, 200))
+        local Grid = Instance.new("UIGridLayout")
+        Grid.CellSize, Grid.CellPadding, Grid.SortOrder = UDim2.fromOffset(50, 40), UDim2.fromOffset(5, 5), Enum.SortOrder.LayoutOrder
+        Grid.Parent = Holder
+        local Cells = {}
+        for Index = 1, 8 do Cells[Index] = F(Holder, "C" .. Index, UDim2.fromOffset(10, 10), Index) end
+        Limit(Cells[2], Vector2.new(105, 40))
+        Limit(Cells[5], Vector2.new(50, 85))
+        Limit(Cells[7], nil, Vector2.new(30, 20))
+        local At = { { 0, 0, 50, 40 }, { 55, 0, 105, 40 }, { 165, 0, 50, 40 }, { 220, 0, 50, 40 }, { 0, 45, 50, 85 }, { 55, 45, 50, 40 }, { 120, 55, 30, 20 }, { 165, 45, 50, 40 } }
+        for Index, Want in At do
+            Is(Cells[Index].AbsolutePosition - Holder.AbsolutePosition, Want[1], Want[2], `C{Index} at`)
+            Is(Cells[Index].AbsoluteSize, Want[3], Want[4], `C{Index}`)
+        end
+        Is(Grid.AbsoluteContentSize, 270, 130, "content")
+        Is(Grid.AbsoluteCellCount, 5, 3, "cells")
+
+        local Small = F(Target, "Small", UDim2.fromOffset(220, 160))
+        local Zero = Instance.new("UIGridLayout")
+        Zero.CellSize, Zero.CellPadding = UDim2.new(), UDim2.new()
+        Zero.Parent = Small
+        for Index = 1, 5 do F(Small, "C" .. Index, UDim2.fromOffset(10, 10)) end
+        Is(Zero.AbsoluteCellSize, 1, 1, "a cell of 0, 0")
+        Is(Zero.AbsoluteContentSize, 5, 1, "five of them")"#,
+    );
+}
+
+/// UITableLayout: FillDirection.Horizontal lays the groups out as columns, shares of the empty space come in float32, and an
+/// invisible row is as large as the table (Studio 0.751, recordings ui-layout/table-layout/2026-12-17, DirFlipped, and
+/// ui-layout/visible-in-layouts/2026-12-17, Table)
+#[test]
+fn a_table_turns_with_its_fill_direction() {
+    recorded(
+        r#"
+        local Holder = F(Target, "Holder", UDim2.fromOffset(200, 150))
+        local Table = Instance.new("UITableLayout")
+        Table.FillEmptySpaceColumns, Table.FillEmptySpaceRows, Table.SortOrder = true, true, Enum.SortOrder.LayoutOrder
+        Table.FillDirection = Enum.FillDirection.Horizontal
+        Table.Parent = Holder
+        local Groups = {}
+        for Index, Count in { 3, 2, 4 } do
+            Groups[Index] = F(Holder, "R" .. Index, UDim2.fromOffset(30, 20), Index)
+            for Cell = 1, Count do F(Groups[Index], "C" .. Cell, UDim2.fromOffset(30, 20), Cell) end
+        end
+        Is(Groups[1].AbsoluteSize, 66.6666718, 150, "a column")
+        Is(Groups[1].C2.AbsolutePosition - Groups[1].AbsolutePosition, 0, 37.5, "its second cell")
+        Is(Groups[3].C4.AbsoluteSize, 66.6666718, 37.5, "a cell")
+        Table.FillDirection = Enum.FillDirection.Vertical
+        Is(Groups[1].AbsoluteSize, 200, 50, "a row")
+        Groups[2].Visible = false
+        Is(Groups[2].AbsoluteSize, 200, 150, "a hidden row")
+        Is(Groups[1].AbsoluteSize, 200, 75, "the rows left")"#,
+    );
+}
+
+/// UIPageLayout: CurrentPage is the first page before any turn, and a Circular layout's pages lie in a ring at rest too (Studio
+/// 0.751, recording ui-layout/page-layout/2026-12-17, Default, HiddenPage, CircularPrev, CircularNext and VerticalCircular)
+#[test]
+fn a_circular_page_layout_is_a_ring_at_rest() {
+    recorded(
+        r#"
+        local function Pages(Direction, Gap, Hidden)
+            local Holder = F(Target, "Holder", UDim2.fromOffset(200, 120))
+            local Layout = Instance.new("UIPageLayout")
+            Layout.Animated, Layout.Circular, Layout.FillDirection, Layout.Padding, Layout.SortOrder = false, true, Direction, UDim.new(0, Gap), Enum.SortOrder.LayoutOrder
+            Layout.Parent = Holder
+            local Made = {}
+            for Index = 1, 4 do
+                Made[Index] = F(Holder, "Page" .. Index, UDim2.fromScale(1, 1), Index)
+                Made[Index].Visible = Index ~= Hidden
+            end
+            return Layout, function(Index) return Made[Index].AbsolutePosition - Holder.AbsolutePosition end
+        end
+        local H, V = Enum.FillDirection.Horizontal, Enum.FillDirection.Vertical
+        assert((Pages(H, 0, 1)).CurrentPage.Name == "Page2", "the first visible page")
+        local Layout, At = Pages(H, 0)
+        assert(Layout.CurrentPage.Name == "Page1", tostring(Layout.CurrentPage))
+        Layout:Previous()
+        assert(Layout.CurrentPage.Name == "Page4")
+        Is(At(1), 200, 0, "after the last page, the first")
+        Is(At(2), -400, 0, "half the ring away")
+        Layout:Next()
+        Is(At(4), -200, 0, "before the first page, the last")
+        Is(At(3), 400, 0, "half the ring away")
+        local Tall, Down = Pages(V, 6)
+        Tall:Previous()
+        Tall:Previous()
+        assert(Tall.CurrentPage.Name == "Page3")
+        Is(Down(1), 0, 252, "two pages on")
+        Is(Down(2), 0, -126, "the page before")"#,
+    );
+}
+
+/// An invisible item with a UIFlexItem is 0 x 0, as any in a list with flex (Studio 0.751, recording
+/// ui-layout/visible-in-layouts/2026-12-17, FlexGrowHidden.C1)
+#[test]
+fn an_invisible_flex_item_has_no_size() {
+    recorded(
+        r#"
+        local Holder = F(Target, "Holder", UDim2.fromOffset(400, 40))
+        local List = Instance.new("UIListLayout")
+        List.FillDirection = Enum.FillDirection.Horizontal
+        List.Parent = Holder
+        local Hidden, Plain = F(Holder, "A", UDim2.fromOffset(60, 30)), F(Holder, "B", UDim2.fromOffset(60, 30))
+        Instance.new("UIFlexItem").Parent = Hidden
+        Hidden.Visible, Plain.Visible = false, false
+        Is(Hidden.AbsoluteSize, 0, 0, "with a UIFlexItem")
+        Is(Plain.AbsoluteSize, 60, 30, "without")"#,
+    );
+}
+
+/// TextFits counts the height of wrapped, scaled and automatically sized text alone, and wrapped text a MaxSize cuts makes its label
+/// as high as the lines it holds (Studio 0.751, recordings ui-text/text-alignment-pixels/2026-12-17, TallOver*, and
+/// ui-text/text-autosize/2026-12-17, ShortPadLineX, ThreeMaxWrapY, ThreePadMaxWrapY and ThreeMaxLineY)
+#[test]
+fn the_height_counts_where_text_wraps_or_sizes_its_label() {
+    recorded(
+        r#"
+        local function Label(Text, Auto, Wrapped, Pad, Max)
+            local Made = Instance.new("TextLabel")
+            Made.Size, Made.Font, Made.TextSize = UDim2.fromOffset(100, 20), Enum.Font.SourceSans, 18
+            Made.Text, Made.TextWrapped, Made.AutomaticSize = Text, Wrapped, Auto
+            if Pad then
+                local Padding = Instance.new("UIPadding")
+                Padding.PaddingTop, Padding.PaddingBottom = UDim.new(0, 4), UDim.new(0, 2)
+                Padding.Parent = Made
+            end
+            if Max then Limit(Made, nil, Max) end
+            Made.Parent = Target
+            return Made
+        end
+        local A = Enum.AutomaticSize
+        local Three, Max = "One\nTwo lines\nThree", Vector2.new(150, 50)
+        assert(Label(Three, A.None, false).TextFits, "three lines in a fixed box 20 high")
+        assert(not Label("Auto", A.X, false, true).TextFits, "a line in the 14 px its padding leaves")
+        assert(Label("Auto", A.Y, false, true).TextFits)
+        Is(Label(Three, A.Y, true, false, Max).AbsoluteSize, 100, 36, "two whole lines")
+        Is(Label(Three, A.Y, true, true, Max).AbsoluteSize, 100, 42, "and the padding")
+        Is(Label(Three, A.Y, false, false, Max).AbsoluteSize, 100, 50, "unwrapped")"#,
+    );
+}
+
+/// InsertStyleRule without a priority keeps the rule's own (Studio 0.751, recording ui-style/insert-rule-conditions/2026-12-17)
+#[test]
+fn a_rule_inserted_without_a_priority_keeps_its_own() {
+    recorded(
+        r#"
+        local Sheet, Rule, New = Instance.new("StyleSheet"), Instance.new("StyleRule"), Instance.new("StyleRule")
+        Rule.Priority = 4
+        Sheet:InsertStyleRule(Rule)
+        Sheet:InsertStyleRule(New)
+        assert(Rule.Priority == 4 and New.Priority == 0, `{Rule.Priority} {New.Priority}`)
+        Sheet:InsertStyleRule(Rule, 2)
+        assert(Rule.Priority == 2, tostring(Rule.Priority))"#,
+    );
+}
+
+/// A turned object in a turned one in a turned one: each level turns by the whole rotation about its parent's centre as float32
+/// keeps it (Studio 0.751, recording ui-layout/rotation-values/2026-12-17, Nest1.Nest2.Nest3.Leaf)
+#[test]
+fn nested_rotations_turn_about_float32_centres() {
+    recorded(
+        r#"
+        local function Turned(Parent, Position, Size, Anchor, Degrees)
+            local Made = F(Parent, "Turned", Size)
+            Made.Position, Made.AnchorPoint, Made.Rotation = Position, Anchor, Degrees
+            return Made
+        end
+        local First = Turned(Target, UDim2.fromOffset(840, 340), UDim2.fromOffset(200, 120), Vector2.new(1, 0), 20)
+        local Second = Turned(First, UDim2.fromScale(0.75, 0.25), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5), -50)
+        local Third = Turned(Second, UDim2.fromScale(1, 1), UDim2.fromOffset(30, 30), Vector2.new(1, 1), 100)
+        local Leaf = Turned(Third, UDim2.new(), UDim2.fromOffset(10, 10), Vector2.zero, -70)
+        assert(Target.AbsolutePosition == Vector2.zero, tostring(Target.AbsolutePosition))
+        Is(Second.AbsolutePosition, 747.245239, 358.910217, "second")
+        Is(Third.AbsolutePosition, 820.056152, 369.400604, "third")
+        Is(Leaf.AbsolutePosition, 836.032898, 366.583466, "fourth")"#,
+    );
 }

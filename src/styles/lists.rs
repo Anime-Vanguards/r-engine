@@ -13,7 +13,8 @@
 //!   at all when they changed neither (style_api_edges.luau: a new rule's insert, a listed or stray child's insert with another
 //!   Priority, one with the same, SetStyleRules of new rules, of the rules listed already, of stray children given new
 //!   Priorities, of the same; ST1's five inserts of a listed rule with five Priorities fired five times).
-//! - InsertStyleRule(rule, n) sets the rule's Priority to n (nil: 0) and parents it to the sheet or rule; anything but a StyleRule
+//! - InsertStyleRule(rule, n) sets the rule's Priority to n (nil: the one it has, Studio 0.751, recording
+//!   ui-style/insert-rule-conditions/2026-12-17) and parents it to the sheet or rule; anything but a StyleRule
 //!   raises `InsertStyleRule(): Expected StyleRule, got nil`.
 //! - SetStyleRules(list) empties the list, warns `Unparenting existing styles in SetStyles().` when a rule of the list is not in the
 //!   new one and unparents those, then gives each new rule its index as Priority and parents it. A rule that was in the list and is
@@ -248,13 +249,18 @@ pub(super) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors, names: &Na
 
     add(base, "InsertStyleRule", method(move |lua, engine, id, args: &Args| {
         let Ok(rule) = of_class(engine, args.get(1), names.rule) else { return raise("InsertStyleRule(): Expected StyleRule, got nil") };
-        let priority = int_arg(lua, args.get(2))?;
+        let given = match args.get(2) {
+            LuaValue::Nil => None,
+            value => Some(int_arg(lua, value)? as f64),
+        };
         let changed = {
             let state = engine.state.borrow();
-            state.dom.at(rule).parent != Some(id) || self::priority(&state, &names, rule) != priority as f64
+            state.dom.at(rule).parent != Some(id) || given.is_some_and(|given| self::priority(&state, &names, rule) != given)
         };
         one_change(engine, &names, id, changed, || {
-            set_property(engine, rule, names.priority, Value::Number(priority as f64));
+            if let Some(given) = given {
+                set_property(engine, rule, names.priority, Value::Number(given));
+            }
             set_parent(engine, rule, Some(id))
         })?;
         Ok(none())

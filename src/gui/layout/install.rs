@@ -550,7 +550,7 @@ fn absolute(name: NameId) -> GetterFn {
 }
 
 /// A layout object's getter: lays out its parent's tree first.
-fn lazy_parent(name: NameId) -> GetterFn {
+pub(super) fn lazy_parent(name: NameId) -> GetterFn {
     Rc::new(move |lua, engine, id| {
         let parent = engine.state.borrow().dom.at(id).parent;
         if let Some(parent) = parent {

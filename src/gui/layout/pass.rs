@@ -6,12 +6,12 @@
 
 use std::rc::Rc;
 
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{
     Carry, CarryEntry, CarryList, Layout, Memo, MemoEntry, SizeArgs, Sized, Sticky, StickyProbe,
     ids::{E, F, Ids},
-    record::{Cells, Opt, Rect, Record, ScrollBars, TextInfo, Transform, absolute_position, compose, rotation_about},
+    record::{Cells, Opt, Rect, Record, ScrollBars, TextInfo, Transform, absolute_position, rotation_about},
 };
 use crate::{
     ClassId, Hooks, InstanceId, K, NameId, Reflection, State,
@@ -113,10 +113,20 @@ fn locate(record: &mut Record, origin_x: f64, origin_y: f64, parent: ParentPlace
     let outer = parent.transform;
     let mut inner = outer;
     if own_rotation != 0.0 {
-        let rotation = rotation_about(own_rotation, x + record.w / 2.0, y + record.h / 2.0);
+        let (center_x, center_y) = (x + record.w / 2.0, y + record.h / 2.0);
+        // (under a turned parent: by its whole rotation in one turn, about its centre as float32 keeps it. Studio 0.751, recording
+        // ui-layout/rotation-values/2026-12-17: 39 of 39 AbsolutePositions, where the turns multiplied in double put the
+        // fourth level of a nest an ulp off)
         inner = Some(match outer {
-            Some(outer) => compose(&outer, &rotation),
-            None => rotation,
+            Some(outer) => {
+                let turned = rotation_about(parent.rotation + own_rotation, center_x, center_y);
+                let (to_x, to_y) = (
+                    f32r(outer[0] * center_x + outer[2] * center_y + outer[4]),
+                    f32r(outer[1] * center_x + outer[3] * center_y + outer[5]),
+                );
+                [turned[0], turned[1], turned[2], turned[3], turned[4] + (to_x - center_x), turned[5] + (to_y - center_y)]
+            }
+            None => rotation_about(own_rotation, center_x, center_y),
         });
     }
     record.set_cold(outer, |cold| &mut cold.outer);
@@ -231,9 +241,19 @@ fn holds_text_bounds(old: Option<&TextMeasure>, info: &TextMeasure, dpi: f64) ->
     info.last_run > 0.0 && change == info.last_run
 }
 
+/// `size` with its share `weight / total` of `free`, in float32 as Studio adds it: f32(size + f32(free x f32(weight / total))).
+/// Studio 0.751, recordings ui-layout/flex-advanced, ui-layout/visible-in-layouts and ui-layout/table-layout of 2026-12-17: a
+/// third of 62 on a 50 px item is 70.6666718, 1 / 2.5 of 218 on a 60 px one 147.200012, 280 / 330 of -82 on a 70 px one 0.424240112.
+fn with_share(size: f64, free: f64, weight: f64, total: f64) -> f64 {
+    f32r(size + f32r(free * f32r(weight / total)))
+}
+
 /// Distributes `free` over `sizes`: growth by ratio, shrinkage weighted by ratio x size with items
-/// frozen at zero (measured: CSS-like flex-shrink).
-fn distribute(sizes: &mut [f64], grow: &[f64], shrink: &[f64], free: f64) {
+/// frozen at zero (measured: CSS-like flex-shrink). `limits`: each item's (min, max), or empty when none has any. An item
+/// its limit stops keeps the limit, and the others share what it leaves (Studio 0.751, recording
+/// ui-layout/flex-advanced/2026-12-17: 198 px over three growing items of 50, 50 and 80 px, the first with a MaxSize of 90, make
+/// 90, 129 and 159; a MinSize holds a shrinking one the same way).
+fn distribute(sizes: &mut [f64], grow: &[f64], shrink: &[f64], limits: &[(f64, f64)], free: f64) {
     if free > 0.0 {
         let mut total = 0.0;
         for value in grow {
@@ -242,10 +262,42 @@ fn distribute(sizes: &mut [f64], grow: &[f64], shrink: &[f64], free: f64) {
         if total <= 0.0 {
             return;
         }
-        for index in 0..sizes.len() {
-            sizes[index] += free * grow[index] / total;
+        if limits.is_empty() {
+            for index in 0..sizes.len() {
+                if grow[index] > 0.0 {
+                    sizes[index] = with_share(sizes[index], free, grow[index], total);
+                }
+            }
+            return;
         }
-        return;
+        let base: Vec<f64> = sizes.to_vec();
+        let mut frozen = vec![false; sizes.len()];
+        loop {
+            let (mut total, mut remaining) = (0.0, free);
+            for index in 0..sizes.len() {
+                if frozen[index] {
+                    remaining -= sizes[index] - base[index];
+                } else {
+                    total += grow[index];
+                }
+            }
+            if total <= 0.0 {
+                return;
+            }
+            let mut stopped = false;
+            for index in 0..sizes.len() {
+                if !frozen[index] && grow[index] > 0.0 {
+                    let target = with_share(base[index], remaining, grow[index], total);
+                    let most = lmax(limits[index].1, base[index]);
+                    frozen[index] = target > most;
+                    stopped |= frozen[index];
+                    sizes[index] = lmin(target, most);
+                }
+            }
+            if !stopped {
+                return;
+            }
+        }
     }
     if free >= 0.0 {
         return;
@@ -268,9 +320,10 @@ fn distribute(sizes: &mut [f64], grow: &[f64], shrink: &[f64], free: f64) {
         let mut violated = false;
         for index in 0..sizes.len() {
             if !frozen[index] && shrink[index] > 0.0 {
-                let mut target = base[index] + remaining * shrink[index] * base[index] / weight;
-                if target < 0.0 {
-                    target = 0.0;
+                let mut target = with_share(base[index], remaining, shrink[index] * base[index], weight);
+                let least = limits.get(index).map_or(0.0, |limit| lmin(lmax(limit.0, 0.0), base[index]));
+                if target < least {
+                    target = least;
                     frozen[index] = true;
                     violated = true;
                 }
@@ -330,8 +383,8 @@ fn aligned_start_f32(alignment: u8, available: f64, used: f64) -> f64 {
 pub(crate) struct GridPlan {
     /// each flow item's centre from the container's content origin
     centres: Vec<(f64, f64)>,
-    /// the items' size: the stride less the padding
-    size: (f64, f64),
+    /// each flow item's size: the stride less the padding, or what its constraints make of it
+    sizes: Vec<(f64, f64)>,
     /// AbsoluteContentSize before the container's scale
     extent: (f64, f64),
     /// AbsoluteCellSize (a client reports it in local units, without UIScale)
@@ -339,6 +392,49 @@ pub(crate) struct GridPlan {
     /// AbsoluteCellCount
     count: (f64, f64),
 }
+
+/// The cells one grid item takes: `slots` along its line from `slot`, over `lines` lines from `line`
+#[derive(Clone, Copy)]
+struct GridBlock {
+    line: f64,
+    slot: f64,
+    lines: f64,
+    slots: f64,
+}
+
+/// The cells each item of a grid takes when a constraint makes one larger than its `cell`: as many as it covers with the padding
+/// between them, at the first place from the item before it on where the line has that many free; the next items go around it.
+/// Studio 0.751, recording ui-layout/size-constraint/2026-12-17, GridSpan (50 x 40 cells 5 px apart, five to a line): an item with a
+/// MinSize of (105, 40) takes the second and third cells, so the fifth item starts the second line; with a MinSize of (50, 85) it
+/// takes the second and third lines, the items after it stay on the second, and the content is three lines high. Where a block
+/// wider than its line goes (a line of its own) is our choice.
+fn grid_blocks(sizes: &[(f64, f64)], cell: (f64, f64), pad: (f64, f64), stride: (f64, f64), horizontal: bool, per_line: f64) -> Vec<GridBlock> {
+    let span = |size: f64, cell: f64, pad: f64, stride: f64| if size > cell && stride > 0.0 { clamp(((size + pad) / stride - 1e-5).ceil(), 1.0, MOST_CELLS) } else { 1.0 };
+    let per_line = per_line as usize;
+    let mut taken: FxHashSet<(usize, usize)> = FxHashSet::default();
+    let (mut line, mut slot) = (0, 0);
+    let mut blocks = Vec::with_capacity(sizes.len());
+    for size in sizes {
+        let (wide, high) = (span(size.0, cell.0, pad.0, stride.0), span(size.1, cell.1, pad.1, stride.1));
+        let (slots, lines) = if horizontal { (wide, high) } else { (high, wide) };
+        let (along, down) = ((slots as usize).min(per_line), lines as usize);
+        while slot + along > per_line || (slot..slot + along).any(|at| (line..line + down).any(|row| taken.contains(&(row, at)))) {
+            slot += 1;
+            if slot + along > per_line {
+                (line, slot) = (line + 1, 0);
+            }
+        }
+        for row in line..line + down {
+            taken.extend((slot..slot + along).map(|at| (row, at)));
+        }
+        blocks.push(GridBlock { line: line as f64, slot: slot as f64, lines, slots });
+        slot += along;
+    }
+    blocks
+}
+
+/// The most cells `grid_blocks` gives one item on an axis (an unlimited MinSize must not fill memory)
+const MOST_CELLS: f64 = 1024.0;
 
 #[inline]
 fn number_key(value: f64) -> u64 {
@@ -457,6 +553,7 @@ pub(crate) struct ListScratch {
     grow: Vec<f64>,
     shrink: Vec<f64>,
     crosses: Vec<f64>,
+    limits: Vec<(f64, f64)>,
 }
 
 /// Reused vectors of the list branch of LayoutChildren (taken while in use: lists do not nest
@@ -950,6 +1047,8 @@ impl<'a> Pass<'a> {
     /// The UISizeConstraint children's (min, max) vectors. Measured (fixtures/layout-autosize-constraint.luau,
     /// Studio 0.747): a constraint whose MinSize exceeds its MaxSize on either axis constrains neither axis
     /// (MinSize (40, 25) with MaxSize (30, 100) leaves a 10 x 10 frame 10 x 10), whichever was set first.
+    /// Of two, only the first child counts (Studio 0.751, recordings of 2026-12-17: ui-layout/size-constraint, a 140 x 120 frame
+    /// with a MaxSize of (100, 100) and then one of (60, 110) is 100 x 100; ui-layout/table-layout, Header's cells).
     fn size_constraints(&self, id: InstanceId, mut visit: impl FnMut((f64, f64), (f64, f64))) {
         let real = self.l.real_child_flags(self.state, id);
         let class = self.l.ids.c.UISizeConstraint;
@@ -959,10 +1058,10 @@ impl<'a> Pass<'a> {
                 if self.is_a(child, class) {
                     let min = self.vec2(child, n.MinSize).unwrap_or((0.0, 0.0));
                     let max = self.vec2(child, n.MaxSize).unwrap_or((INF, INF));
-                    if min.0 > max.0 || min.1 > max.1 {
-                        continue;
+                    if min.0 <= max.0 && min.1 <= max.1 {
+                        visit(min, max);
                     }
-                    visit(min, max);
+                    return;
                 }
             }
             return;
@@ -1009,17 +1108,15 @@ impl<'a> Pass<'a> {
     /// axis; placed by its centre, it is centred in the cell. Measured in Roblox 0.747, a playing client and a server
     /// (tools/parity/probes/gui_grid_constraints.luau): a ratio-1 ImageButton in a 100 x 80 cell is 80 x 80 at (10, 0), a ratio-2
     /// frame 100 x 50 at (0, 15), one with MaxSize 50 x 50 50 x 50 at (25, 15), whatever the item's Size, Position and
-    /// AnchorPoint. One a constraint makes larger than its cell (a MinSize, a ScaleWithParentSize ratio) takes a block of
-    /// ceil(size / cell) cells on each axis, centred in it, and the grid places the items after it around the block: not
-    /// emulated, such an item keeps the cell.
+    /// AnchorPoint. One a constraint makes larger than its cell (a MinSize, a ScaleWithParentSize ratio) takes a block of cells
+    /// (`grid_blocks`).
     fn grid_item_size(&self, id: InstanceId, cell: (f64, f64), parent_w: f64, parent_h: f64) -> (f64, f64) {
         let aspect = self.aspect_ratio(id).is_some();
         if !aspect && !self.has_size_constraint(id) {
             return cell;
         }
         let (width, height) = self.apply_size_constraint(id, cell.0, cell.1);
-        let (width, height) = if aspect { self.apply_aspect_ratio(id, width, height, parent_w, parent_h) } else { (width, height) };
-        if width <= cell.0 && height <= cell.1 { (width, height) } else { cell }
+        if aspect { self.apply_aspect_ratio(id, width, height, parent_w, parent_h) } else { (width, height) }
     }
 
     /// The AspectRatio of the object's UIAspectRatioConstraint, if it has one that applies.
@@ -1448,7 +1545,20 @@ impl<'a> Pass<'a> {
                     }
                 };
                 content_width = lmax(content_width, text_info.bounds_x);
-                content_height = lmax(content_height, text_info.bounds_y);
+                let mut text_height = text_info.bounds_y;
+                // (wrapped text an automatic height's MaxSize cuts makes the label as high as the lines it holds, as TextBounds counts
+                // them, not as high as the MaxSize: Studio 0.751, recording ui-text/text-autosize/2026-12-17, 18 px lines under a
+                // MaxSize of 50 make 36, and 42 with 6 px of padding; unwrapped ones make 50)
+                if auto_y && self.is_true(id, n.TextWrapped) {
+                    let mut max_height = INF;
+                    self.size_constraints(id, |_, max| max_height = max.1);
+                    let cap = max_height - pad_top - pad_bottom;
+                    if cap >= 0.0 && text_height > cap + 1e-9 {
+                        let width = if auto_x { text_info.bounds_x } else { inner_width };
+                        text_height = lmin(self.layout_text(id, width, cap, scale, false).absolute_y / scale, text_height);
+                    }
+                }
+                content_height = lmax(content_height, text_height);
                 measured_bounds = Some((text_info.absolute_x, text_info.absolute_y));
                 // Measured (fixtures/layout-autotext-matrix.luau narrow_*, a 0.747 client): wrapped AutomaticSize XY
                 // text with less room than its box measures its height with the text laid out in that room, while
@@ -2207,7 +2317,7 @@ impl<'a> Pass<'a> {
         };
 
         // Lines (wrapping uses the unflexed sizes)
-        let ListScratch { lines, mains, grow, shrink, crosses } = scratch;
+        let ListScratch { lines, mains, grow, shrink, crosses, limits } = scratch;
         lines.clear();
         lines.push(Line { start: 0, end: 0, main: 0.0, cross: 0.0, sum: 0.0, used: 0.0 });
         for (index, size) in sizes.iter().enumerate().take(items.len()) {
@@ -2237,7 +2347,17 @@ impl<'a> Pass<'a> {
                 shrink.push(s);
             }
             if !main_measured {
-                distribute(mains, grow, shrink, main_size - line.main);
+                // (the items' own UISizeConstraints, in this container's units: none, an empty list)
+                limits.clear();
+                let flexed = |index: usize| grow[index] > 0.0 || shrink[index] > 0.0;
+                if (0..mains.len()).any(|at| flexed(at) && self.has_size_constraint(items[line.start + at])) {
+                    for &item in &items[line.start..line.end] {
+                        let (own, mut limit) = (self.own_scale(item), (0.0, INF));
+                        self.size_constraints(item, |min, max| limit = if horizontal { (min.0 * own, max.0 * own) } else { (min.1 * own, max.1 * own) });
+                        limits.push(limit);
+                    }
+                }
+                distribute(mains, grow, shrink, limits, main_size - line.main);
             }
             let mut sum = 0.0;
             // (the content is where the last item ends, walked in float32)
@@ -2267,7 +2387,7 @@ impl<'a> Pass<'a> {
             crosses.extend(lines.iter().map(|line| line.cross));
             grow.clear();
             grow.resize(lines.len(), 1.0);
-            distribute(crosses, grow, grow, cross_size - cross_sum - (line_count - 1.0) * gap);
+            distribute(crosses, grow, grow, &[], cross_size - cross_sum - (line_count - 1.0) * gap);
             cross_sum = 0.0;
             for (line, cross) in lines.iter_mut().zip(crosses.iter()) {
                 line.cross = *cross;
@@ -2387,7 +2507,7 @@ impl<'a> Pass<'a> {
     /// f32(start + f32(i x stride)), and the item is placed at the cell's centre f32(start_i + f32(size x 0.5)) with
     /// an AnchorPoint of 0.5 (which also scales a UIScale'd item about the cell centre). AbsoluteCellSize is the cell
     /// in local units: a client reports 16.837 under UIScale 0.885 as under 1.
-    fn grid_layout(&self, layout: Part, parent: &Record, items: &[InstanceId]) -> GridPlan {
+    fn grid_layout(&self, layout: Part, parent: &Record, items: &[InstanceId], basis: (f64, f64)) -> GridPlan {
         let n = self.l.ids.n;
         let layout_ref = styled::resolve(self.state, layout);
         let scale = parent.scale;
@@ -2412,6 +2532,9 @@ impl<'a> Pass<'a> {
                 cell_h = f32r(cell_w / ratio);
             }
         }
+        // (a cell is at least a pixel each way: Studio 0.751, recording ui-layout/grid-startcorner-maxcells/2026-12-17, a CellSize
+        // of 0, 0 without padding reads AbsoluteCellSize 1, 1 and places its five items a pixel apart)
+        (cell_w, cell_h) = (lmax(cell_w, 1.0), lmax(cell_h, 1.0));
         let pad_x = f32r(f32r(cell_padding[0] * content_w) + cell_padding[1]);
         let pad_y = f32r(f32r(cell_padding[2] * content_h) + cell_padding[3]);
         let (stride_x, stride_y) = (f32r(cell_w + pad_x), f32r(cell_h + pad_y));
@@ -2430,9 +2553,13 @@ impl<'a> Pass<'a> {
         }
 
         let count = items.len() as f64;
-        let lines = lmax(1.0, (count / per_line).ceil());
-        let columns = if horizontal { lmin(per_line, lmax(count, 1.0)) } else { lines };
-        let rows = if horizontal { lines } else { lmin(per_line, lmax(count, 1.0)) };
+        let sizes: Vec<(f64, f64)> = items.iter().map(|&item| self.grid_item_size(item, size, basis.0, basis.1)).collect();
+        let blocks = sizes.iter().any(|item| item.0 > size.0 || item.1 > size.1).then(|| grid_blocks(&sizes, size, (pad_x, pad_y), (stride_x, stride_y), horizontal, per_line));
+        let (used, lines) = match &blocks {
+            Some(blocks) => (blocks.iter().fold(1.0, |used, block| lmax(used, block.slot + block.slots)), blocks.iter().fold(1.0, |lines, block| lmax(lines, block.line + block.lines))),
+            None => (lmin(per_line, lmax(count, 1.0)), lmax(1.0, (count / per_line).ceil())),
+        };
+        let (columns, rows) = if horizontal { (used, lines) } else { (lines, used) };
         let grid_w = f32r(f32r(columns * stride_x) - pad_x);
         let grid_h = f32r(f32r(rows * stride_y) - pad_y);
 
@@ -2465,22 +2592,26 @@ impl<'a> Pass<'a> {
         let mut centres = Vec::with_capacity(items.len());
         for index in 0..items.len() {
             let position = index as f64;
-            let line = (position / per_line).floor();
-            let slot = position - (position / per_line).floor() * per_line;
-            let mut column = if horizontal { slot } else { line };
-            let mut row = if horizontal { line } else { slot };
+            let block = match &blocks {
+                Some(blocks) => blocks[index],
+                None => GridBlock { line: (position / per_line).floor(), slot: position - (position / per_line).floor() * per_line, lines: 1.0, slots: 1.0 },
+            };
+            let (mut column, wide) = if horizontal { (block.slot, block.slots) } else { (block.line, block.lines) };
+            let (mut row, high) = if horizontal { (block.line, block.lines) } else { (block.slot, block.slots) };
             if flip_x {
-                column = columns - 1.0 - column;
+                column = columns - wide - column;
             }
             if flip_y {
-                row = rows - 1.0 - row;
+                row = rows - high - row;
             }
             let left = f32r(start_x + f32r(column * stride_x));
             let top = f32r(start_y + f32r(row * stride_y));
+            let half_x = if wide == 1.0 { half_x } else { f32r(f32r(f32r(wide * stride_x) - pad_x) * 0.5) };
+            let half_y = if high == 1.0 { half_y } else { f32r(f32r(f32r(high * stride_y) - pad_y) * 0.5) };
             centres.push((f32r(left + half_x), f32r(top + half_y)));
         }
         let count = if count > 0.0 { (columns, rows) } else { (0.0, 0.0) };
-        GridPlan { centres, size, extent: (grid_w, grid_h), cell: (cell_w, cell_h), count }
+        GridPlan { centres, sizes, extent: (grid_w, grid_h), cell: (cell_w, cell_h), count }
     }
 
     /// UIPageLayout (layout-probe-page): pages side by side along FillDirection, the current page at
@@ -2508,12 +2639,21 @@ impl<'a> Pass<'a> {
         let turn = layout.instance().and_then(|layout| self.l.page_turns.iter().find(|turn| turn.layout == layout && turn.moving()));
         let ring = turn.filter(|turn| turn.circular).map(|_| items.len() as f64);
         current -= turn.map_or(0.0, |turn| turn.left());
+        // (at rest too: a Circular layout's page further from the view than half the content lies on the other side. Studio 0.751,
+        // recording ui-layout/page-layout/2026-12-17, four pages: on the first page the fourth is one before it, on the fourth the
+        // first is one after it and the second two before, half the content away; 6 px apart, on the third page, the first is two
+        // after it, its 252 px more than half of the 498)
+        let count = items.len() as f64;
+        let total = count * main_size + lmax(count - 1.0, 0.0) * gap;
+        let at_rest = turn.is_none() && self.is_true(layout_ref, n.Circular);
 
         let mut offsets = Vec::with_capacity(items.len());
         for (index, size) in sizes.iter().enumerate() {
             let mut from_view = (index + 1) as f64 - current;
             if let Some(count) = ring {
                 from_view -= (from_view / count).round() * count;
+            } else if at_rest && (from_view * stride).abs() > total / 2.0 {
+                from_view -= count * from_view.signum();
             }
             let slot_x = if horizontal { from_view * stride } else { 0.0 };
             let slot_y = if horizontal { 0.0 } else { from_view * stride };
@@ -2523,8 +2663,6 @@ impl<'a> Pass<'a> {
             ));
         }
 
-        let count = items.len() as f64;
-        let total = count * main_size + lmax(count - 1.0, 0.0) * gap;
         if horizontal {
             (offsets, total, content_h)
         } else {
@@ -2543,7 +2681,9 @@ impl<'a> Pass<'a> {
         let (column_major, padding, fill_cols, fill_rows, horizontal_alignment, vertical_alignment) = {
             let layout_ref = styled::resolve(self.state, layout);
             (
-                self.code(layout_ref, n.MajorAxis) == E::COLUMN_MAJOR,
+                // (a FillDirection of Horizontal lays the groups out as columns too: Studio 0.751, recording
+                // ui-layout/table-layout/2026-12-17, DirFlipped is ColumnMajor's table, its MajorAxis still RowMajor)
+                self.code(layout_ref, n.MajorAxis) == E::COLUMN_MAJOR || self.code(layout_ref, n.FillDirection) == E::HORIZONTAL,
                 self.udim2(layout_ref, n.Padding),
                 self.is_true(layout_ref, n.FillEmptySpaceColumns),
                 self.is_true(layout_ref, n.FillEmptySpaceRows),
@@ -2609,7 +2749,7 @@ impl<'a> Pass<'a> {
             let target = available - lmax(count - 1.0, 0.0) * pad;
             if sum > 0.0 && target > 0.0 {
                 for value in values.iter_mut() {
-                    *value = *value * target / sum;
+                    *value = with_share(*value, target - sum, *value, sum);
                 }
             }
         };
@@ -2836,12 +2976,12 @@ impl<'a> Pass<'a> {
             let c = self.l.ids.c;
             let n = self.l.ids.n;
             if layout_class == c.UIGridLayout {
-                let plan = self.grid_layout(layout, record, &flow);
+                let plan = self.grid_layout(layout, record, &flow, (basis_w, basis_h));
                 // Measured: a UIScale'd grid item is its cell scaled about the cell centre (the centre placement).
                 let mut by_centre = vec![false; count];
                 for (flow_at, &position) in flow_positions.iter().enumerate() {
                     offsets[position] = Some(plan.centres[flow_at]);
-                    forced[position] = Some(self.grid_item_size(items[position], plan.size, basis_w, basis_h));
+                    forced[position] = Some(plan.sizes[flow_at]);
                     by_centre[position] = true;
                 }
                 // Measured: invisible children get the cell size at the content origin.
@@ -2888,6 +3028,15 @@ impl<'a> Pass<'a> {
                     offsets[position] = Some((table_offsets[flow_at].0 / scale, table_offsets[flow_at].1 / scale));
                     forced[position] = Some((table_sizes[flow_at].0 / child_scale, table_sizes[flow_at].1 / child_scale));
                     rects[position] = Some(table_cells[flow_at].clone());
+                }
+                // (an invisible row or column is as large as the table's container: Studio 0.751, recording
+                // ui-layout/visible-in-layouts/2026-12-17, Table.R2 240 x 120)
+                for (index, &child) in items.iter().enumerate() {
+                    if forced[index].is_none() && self.parent(child) == Some(id) {
+                        let own = resolved[index].own_scale;
+                        forced[index] = Some((content_w / own, content_h / own));
+                        offsets[index] = Some((0.0, 0.0));
+                    }
                 }
                 cell_rects = Some(rects);
                 if let (false, Some(layout)) = (measure, layout.instance()) {
@@ -2936,7 +3085,9 @@ impl<'a> Pass<'a> {
                 for (index, &child) in items.iter().enumerate() {
                     if offsets[index].is_none() && self.parent(child) == Some(id) {
                         offsets[index] = Some((0.0, 0.0));
-                        if flex_list {
+                        // (one with a UIFlexItem of its own too, in a list without flex: Studio 0.751, recording
+                        // ui-layout/visible-in-layouts/2026-12-17, FlexGrowHidden.C1)
+                        if flex_list || self.first_part_of(child, c.UIFlexItem).is_some() {
                             forced[index] = Some((0.0, 0.0));
                         }
                     }
@@ -3376,9 +3527,11 @@ impl<'a> Pass<'a> {
             // recordings ui-text/size-sweep/2026-12-16-115244-62e0e2 and ui-text/fonts-sizes/2026-12-16-115242-084721, a 40 px
             // line in a box 30 high fits and a line wider than its box does not;
             // ui-layout/automatic-size/2026-12-16-115239-60530f, "Two\nlines" in 18 px, 36 high in a box 20 high, does not fit.
-            // One line is TextSize high.)
-            let lines_past_one = info.fit_y > info.text_size + 1e-3;
-            let height_counts = self.is_true(id, n.TextWrapped) || self.is_true(id, n.TextScaled) || lines_past_one;
+            // What counts the height there is the label's AutomaticSize, not its lines: recordings of 2026-12-17,
+            // ui-text/text-alignment-pixels, three lines in a box 20 high without one fit, and ui-text/text-autosize, an 18 px line
+            // in a box AutomaticSize.X leaves 14 high does not.)
+            let automatic = self.code(id, n_auto);
+            let height_counts = self.is_true(id, n.TextWrapped) || self.is_true(id, n.TextScaled) || (automatic != E::NONE && automatic != E::EMPTY);
             let fits = !self.loose
                 && info.layout_fits
                 && info.fit_x <= box_w + slack_w

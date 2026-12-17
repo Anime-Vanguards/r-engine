@@ -133,6 +133,10 @@ pub(super) fn step(engine: &Engine, layout: InstanceId, step: i64) -> bool {
 pub(super) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     let Some(class) = engine.reflection.class_id("UIPageLayout") else { return };
     let n = |name: &str| engine.reflection.name_id(name);
+    // (the first page once laid out: Studio 0.751, recording ui-layout/page-layout/2026-12-17, read before any turn)
+    if let Some(name) = n("CurrentPage") {
+        behaviors.add_getter(class, name, super::install::lazy_parent(name));
+    }
     if let Some(name) = n("JumpTo") {
         let jump: MethodFn = Rc::new(|_, engine, id, args| {
             ensure(engine, id);
