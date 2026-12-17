@@ -134,7 +134,12 @@ Step("part unparented", function(_, X) X.Parent = nil end, 4, "part")
 Step("part stored", function(_, X) X.Parent = game:GetService("ReplicatedStorage") end, 4, "part")
 Step("WalkToPart nil", function(H) H.WalkToPart = nil end, 4, "part")
 
--- the clock: eight seconds while there is a root to step
+-- the clock: eight seconds while there is a root to step. Each line says whether MoveToFinished fired, with which reached, and which
+-- side of 6 s, 9 s and 12 s after the first MoveTo it fired, not the seconds themselves: two Studio sessions put the same case at 10
+-- and 9.8 s. The bounds sit between the times the cases took in Studio: 8 s for a timeout counted from the first MoveTo, 9.8 to
+-- 10 s where something at 2 s (a second MoveTo, WalkToPoint, a new root, a return from 2 s out of the workspace) put it back. So 6 s
+-- is 2 s before the earliest, 9 s is 1 s after 8 s and 0.8 s before 9.8 s, and 12 s is 2 s after 10 s and 1 s before the loop gives
+-- up at 13 s. A frame at 60 fps is 0.017 s, at 30 fps 0.033 s, and the two sessions differed by 0.2 s: none comes near 0.8 s.
 local Clocks = 0
 local function Clock(Title, Build, Do)
 	Clocks += 1
@@ -144,7 +149,7 @@ local function Clock(Title, Build, Do)
 		local From, Out = time(), nil
 		H.MoveToFinished:Connect(function(Reached)
 			local Seconds = time() - From
-			Out = `{Reached} after {math.round(Seconds * 10) / 10}`
+			Out = `{Reached} {if Seconds < 6 then "before 6 s" elseif Seconds < 9 then "from 6 to 9 s" elseif Seconds < 12 then "from 9 to 12 s" else "after 12 s"}`
 		end)
 		Do(H)
 		while not Out and time() - From < 13 do
