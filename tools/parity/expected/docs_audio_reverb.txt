@@ -1,0 +1,23 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AudioReverb
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (values inside each stated range)
+classname AudioReverb
+inputs [Input]
+outputs [Output]
+bypass-on true
+bypass-off false
+DecayRatio 0.5 0.50000
+DecayTime 3 3.00000
+Density 0.5 0.50000
+Diffusion 0.5 0.50000
+DryLevel -20 -20.00000
+EarlyDelayTime 0.125 0.12500
+HighCutFrequency 1000 1000.00000
+LateDelayTime 0.0625 0.06250
+LowShelfFrequency 1000 1000.00000
+LowShelfGain -12 -12.00000
+ReferenceFrequency 1000 1000.00000
+WetLevel -20 -20.00000
+connected-input 1 true
+wiring-events 2
+wiring 1 true Input true true
+wiring 2 false Input true true

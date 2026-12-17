@@ -1,0 +1,24 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AssetService
+# source: docs https://create.roblox.com/docs/reference/engine/classes/EditableMesh
+# source: docs https://create.roblox.com/docs/reference/engine/classes/EditableImage
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is what the pages state: the fixed-size default and option, the fidelity defaults, CreateDecalAsync's unset maps, missing parent and refused inputs, Opaque content taken back, the quoted cast error)
+mesh-async-fixed true 4 vertices 4 faces
+mesh-async-not-fixed false 4 vertices
+fixed-vertex-count 4
+fixed-set-position 0.5 0.25 2
+fixed-clear-throws true
+mesh-part-defaults MeshPart Default Automatic Automatic
+mesh-part-empty-options MeshPart Default Automatic Automatic
+mesh-part-options MeshPart Hull Precise UseCollisionGeometry
+decal Decal parent nil texture Object normal None
+decal-normal-only Decal texture None normal Object
+decal-no-maps-throws true
+decal-asset-id-throws true
+decal-uri-throws true
+decal-none-throws true
+surface-appearance SurfaceAppearance
+data-model-content-image Success Opaque
+editable-image-async-from-opaque EditableImage 2 2 same pixels true
+data-model-content-mesh Success Opaque
+editable-mesh-async-from-opaque EditableMesh 4 vertices 4 faces
+bundle-details-cast error Unable to cast string to int64

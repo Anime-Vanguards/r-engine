@@ -1,0 +1,32 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/PostEffect
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BloomEffect
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BlurEffect
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ColorCorrectionEffect
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ColorGradingEffect
+# source: docs https://create.roblox.com/docs/reference/engine/classes/SunRaysEffect
+# source: docs https://create.roblox.com/docs/reference/engine/classes/DepthOfFieldEffect
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each class page's inherits list, Enabled's documented type, values read back)
+BloomEffect-isa-PostEffect true
+BloomEffect-type-Enabled boolean
+BloomEffect-set-Enabled false false
+BloomEffect-set-Enabled true true
+BlurEffect-isa-PostEffect true
+BlurEffect-type-Enabled boolean
+BlurEffect-set-Enabled false false
+BlurEffect-set-Enabled true true
+ColorCorrectionEffect-isa-PostEffect true
+ColorCorrectionEffect-type-Enabled boolean
+ColorCorrectionEffect-set-Enabled false false
+ColorCorrectionEffect-set-Enabled true true
+ColorGradingEffect-isa-PostEffect true
+ColorGradingEffect-type-Enabled boolean
+ColorGradingEffect-set-Enabled false false
+ColorGradingEffect-set-Enabled true true
+SunRaysEffect-isa-PostEffect true
+SunRaysEffect-type-Enabled boolean
+SunRaysEffect-set-Enabled false false
+SunRaysEffect-set-Enabled true true
+DepthOfFieldEffect-isa-PostEffect true
+DepthOfFieldEffect-type-Enabled boolean
+DepthOfFieldEffect-set-Enabled false false
+DepthOfFieldEffect-set-Enabled true true

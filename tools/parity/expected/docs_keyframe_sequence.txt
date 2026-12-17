@@ -1,0 +1,21 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/KeyframeSequence
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AnimationClip
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Keyframe
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+keyframes-new 0
+add-parent true true
+keyframes-three 3
+keyframes-members true
+keyframes-class Keyframe
+length 2
+length-write error
+remove-parent nil
+keyframes-after-remove 2
+reparent true 3
+add-other ok true
+remove-other ok nil
+loop-true true
+loop-false false
+priority Action2
+priority-idle Idle
+curve-animation true Movement

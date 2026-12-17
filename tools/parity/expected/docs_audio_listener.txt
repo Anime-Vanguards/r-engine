@@ -1,0 +1,26 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AudioListener
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AudioEmitter
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+classname AudioListener
+inputs []
+outputs [Output]
+positiontype-default Parent
+angle-curve-default {}
+distance-curve-default {}
+positiontype-set Instance true
+acoustic-off false
+acoustic-on true
+distance-curve {0=1.00000 10=0.50000 20=0.00000}
+distance-curve-empty {}
+distance-curve-nil {}
+angle-curve {0=1.00000 90=0.50000 180=0.25000}
+angle-curve-empty {}
+group DocsProbeGroupL
+interacting 1 true
+audibility-5 0.50000
+audibility-20 0.00000
+audibility-side 0.25000
+connected-wires 1 true
+wiring-events 2
+wiring 1 true Output true true
+wiring 2 false Output true true

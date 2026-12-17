@@ -1,0 +1,32 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/FloatCurve
+# source: docs https://create.roblox.com/docs/reference/engine/enums/KeyInterpolationMode
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+length-new 0
+indices-empty 0 0
+keys-empty 0
+insert-first true 1
+insert-before true 1
+insert-between true 2
+insert-replace false 2
+length-three 3
+keys-times 0 1 2
+key-at-2 1 6
+key-copy 10
+indices-between 2 3
+indices-on-key 2 2
+indices-first-key 1 1
+indices-before 1 1
+indices-after 3 3
+value-on-key 0
+value-linear 3
+value-linear-2 8
+value-constant 3
+value-constant-end 7
+length-write error 3
+setkeys-count 3
+setkeys-length 3
+setkeys-times -1 0.5 3
+setkeys-empty 0 0
+remove-default 1 1 2 3 4
+remove-two 2 1 4
+remove-past-end 2 0

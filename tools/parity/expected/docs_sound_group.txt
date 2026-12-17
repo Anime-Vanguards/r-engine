@@ -1,0 +1,8 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/SoundGroup
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (values inside Volume's stated range)
+classname SoundGroup
+volume 0.5 0.50000
+volume 2.5 2.50000
+volume 0 0.00000
+volume 10 10.00000
+effect-child true

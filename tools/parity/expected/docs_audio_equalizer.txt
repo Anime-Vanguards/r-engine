@@ -1,0 +1,23 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AudioEqualizer
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (values inside each stated range)
+classname AudioEqualizer
+inputs [Input]
+outputs [Output]
+bypass-on true
+bypass-off false
+HighGain -20 -20.00000
+HighGain 10 10.00000
+HighGain -80 -80.00000
+LowGain -20 -20.00000
+LowGain 10 10.00000
+LowGain -80 -80.00000
+MidGain -20 -20.00000
+MidGain 10 10.00000
+MidGain -80 -80.00000
+midrange 400.00000 4000.00000
+midrange-ends 200.00000 20000.00000
+connected-input 1 true
+connected-output 0
+wiring-events 2
+wiring 1 true Input true true
+wiring 2 false Input true true

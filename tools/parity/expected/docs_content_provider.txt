@@ -1,0 +1,19 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ContentProvider
+# source: docs https://create.roblox.com/docs/reference/engine/enums/AssetFetchStatus
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is what the pages state: the properties' types and read-only tags, None for content never loaded, the key registry's contents, PreloadAsync's callback per requested asset)
+base-url-type string
+base-url-write-throws true
+request-queue-size number true
+request-queue-size-write-throws true
+fetch-status-never-loaded true None
+fetch-status-signal RBXScriptSignal RBXScriptConnection
+asset-fetch-failed-type RBXScriptSignal
+list-encrypted-type table
+register-encrypted-asset 1
+register-default-key 1
+unregister-default-key 1
+unregister-encrypted-asset 0
+unregister-unknown-asset 0
+register-invalid-asset-throws true
+preload-empty returned
+preload-no-content 0

@@ -1,0 +1,12 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AnimationClipProvider
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+active-type string
+active-scheme active://
+active-curves-scheme active://
+active-as-animation-id true
+hash-type string
+hash-not-active true
+hash-curves-type string
+hash-as-animation-id true
+get-animations-negative error
+get-animations-zero error

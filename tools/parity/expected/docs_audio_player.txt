@@ -1,0 +1,37 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AudioPlayer
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (values inside each stated range)
+classname AudioPlayer
+inputs []
+outputs [Output]
+isready false
+isplaying false
+write-isready-refused true
+write-isplaying-refused true
+write-timelength-refused true
+volume 2.5 2.50000
+volume 10 10.00000
+volume 0 0.00000
+playbackspeed 7.5 7.50000
+playbackspeed 20 20.00000
+playbackspeed 0 0.00000
+looping true
+autoload-off false
+autoload-on true
+autoplay-on true
+autoplay-off false
+playbackregion 1.00000 4.00000
+loopregion 2.00000 3.00000
+play-return nil isplaying true
+stop-return nil isplaying false
+play-at-return number
+cancel-play true
+cancel-play-again false
+stop-at-return number
+ids-differ true
+cancel-stop true
+cancel-unknown false
+connected-wires 1 true
+wiring-events 2
+wiring 1 true Output true true
+wiring 2 false Output true true
+connected-wires-after 0

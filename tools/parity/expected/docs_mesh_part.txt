@@ -1,0 +1,29 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/MeshPart
+# source: docs https://create.roblox.com/docs/reference/engine/enums/RenderFidelity
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/Content
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+classname MeshPart
+isa true true
+render-fidelity-default Automatic
+render-fidelity Precise Precise
+render-fidelity Performance Performance
+render-fidelity Automatic Automatic
+double-sided-type boolean
+double-sided-set true
+double-sided-reset false
+mesh-id-type string
+mesh-content-type Content
+mesh-id-write-fails true
+mesh-content-write-fails true
+texture-id rbxassetid://123
+texture-id-content Uri rbxassetid://123
+texture-content Uri rbxassetid://456
+texture-content-id rbxassetid://456
+texture-content-none None
+apply-mesh true 0
+apply-mesh-texture Uri rbxassetid://789
+apply-mesh-texture-id rbxassetid://789
+apply-mesh-render-fidelity Precise
+apply-mesh-part-fails true
+apply-mesh-folder-fails true
+apply-mesh-nil-fails true

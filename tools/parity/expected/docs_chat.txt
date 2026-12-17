@@ -1,0 +1,15 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Chat
+# source: docs https://create.roblox.com/docs/reference/engine/enums/ChatColor
+# source: docs https://create.roblox.com/docs/reference/engine/enums/ChatCallbackType
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is a value the pages state exactly)
+load-default-chat true
+load-default-chat-write false true
+bubble-chat-true true
+bubble-chat-false false
+chatted-count 2
+chatted-1 true Hello Enum.ChatColor.Blue
+chatted-2 true Again Enum.ChatColor.Red
+invoke-registered ok 2 message 2
+invoke-unregistered false
+register-server-only false
+bubble-settings true

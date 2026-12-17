@@ -1,0 +1,9 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/WorldModel
+# source: docs https://create.roblox.com/docs/reference/engine/classes/WorldRoot
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+classname WorldModel
+isa true true true
+use-workspace-groups-default false
+use-workspace-groups-type boolean
+use-workspace-groups-set true
+use-workspace-groups-reset false

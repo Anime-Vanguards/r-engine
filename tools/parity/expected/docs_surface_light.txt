@@ -1,0 +1,21 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/SurfaceLight
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Lighting
+# source: docs https://create.roblox.com/docs/reference/engine/enums/NormalId
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each property's documented type, Face's enum items, values read back; the 120-stud Range maximum stated on Lighting's page)
+type-Angle number
+type-Face EnumItem
+type-Range number
+enum-Face true
+set-Face Top Top
+set-Face Bottom Bottom
+set-Face Left Left
+set-Face Right Right
+set-Face Back Back
+set-Face Front Front
+set-Angle 0 0.00000
+set-Angle 45 45.00000
+set-Angle 90 90.00000
+set-Range 0 0.00000
+set-Range 16 16.00000
+set-Range 120 120.00000
+set-Range 500 120.00000

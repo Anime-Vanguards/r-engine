@@ -1,0 +1,14 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Team
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Teams
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+get-teams-direct true true
+get-teams-nested false
+get-teams-elsewhere false
+team-color-type BrickColor Bright red
+auto-assignable-type boolean
+get-players-empty 0
+assigned-red red +1 -0 blue +0 -0 members 1 true 0
+neutral red +1 -1 blue +0 -0 members 0
+not-neutral red +2 -1 blue +0 -0 members 1 true
+joined-blue red +2 -2 blue +1 -0 members 0 1 true
+passed-own-player true

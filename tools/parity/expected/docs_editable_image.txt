@@ -1,0 +1,76 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/EditableImage
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AssetService
+# source: docs https://create.roblox.com/docs/reference/engine/enums/ImageCombineType
+# source: docs https://create.roblox.com/docs/reference/engine/enums/ImageAlphaType
+# source: docs https://create.roblox.com/docs/reference/engine/enums/ResamplerMode
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is a value the pages state: defaults, the buffer layout and length, what each combine and alpha mode keeps, the pivot rule)
+create-default-size 512 512
+create-size 4 3
+size-type Vector2
+create-max-size 1024 1024
+size-write-throws true
+size-after-write 4 3
+read-type buffer
+read-length-full 48
+read-length-2x2 16
+read-length-1x1 4
+roundtrip-equal true
+roundtrip-pixel-1-0 1c232a31
+roundtrip-pixel-3-2 343b4249
+region-1-1 ff0000ff
+region-2-1 00ff00ff
+region-left-unchanged 70777e85
+region-right-unchanged c4cbd2d9
+region-read ff0000ff00ff00ff
+rect-inside-1-1 ff0000ff
+rect-inside-2-2 ff0000ff
+rect-outside-0-0 000000ff
+rect-outside-3-1 000000ff
+rect-outside-3-3 000000ff
+rect-green 00ff00ff
+rect-blue 0000ffff
+rect-transparent-alpha 00
+rect-lock-alpha-call true
+rect-lock-alpha-alpha 80
+rect-lock-color-call true
+rect-lock-color-color 000000
+rect-defaults ff0000ff
+draw-image-1-1 ff0000ff
+draw-image-2-1 00ff00ff
+draw-image-1-2 0000ffff
+draw-image-2-2 ffffffff
+draw-image-0-0 000000ff
+draw-image-outside-ok true
+draw-image-outside-0-0 ffffffff
+draw-image-outside-1-0 000000ff
+draw-image-outside-0-1 000000ff
+draw-image-overwrite ff000080
+draw-image-clear-source 000000ff
+draw-image-defaults 000000ff
+transformed-1-1 ff0000ff
+transformed-2-1 00ff00ff
+transformed-1-2 0000ffff
+transformed-2-2 ffffffff
+transformed-0-0 000000ff
+transformed-3-3 000000ff
+transformed-pivot0-0-0 ff0000ff
+transformed-pivot0-1-1 ffffffff
+transformed-pivot0-2-2 000000ff
+transformed-scale2-0-0 ff0000ff
+transformed-scale2-2-0 00ff00ff
+transformed-scale2-0-2 0000ffff
+transformed-scale2-2-2 ffffffff
+transformed-rot180-1-1 ffffffff
+transformed-rot180-2-1 0000ffff
+transformed-rot180-1-2 00ff00ff
+transformed-rot180-2-2 ff0000ff
+line-column-count 1
+line-top-row 000000ff
+line-bottom-row 000000ff
+circle-centre ff0000ff
+circle-corner 000000ff
+circle-far-corner 000000ff
+circle-offcanvas-ok true
+circle-offcanvas-0-0 000000ff
+circle-defaults 0000ffff
+destroy-results 0

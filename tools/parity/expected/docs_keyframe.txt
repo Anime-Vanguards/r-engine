@@ -1,0 +1,23 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Keyframe
+# source: docs https://create.roblox.com/docs/reference/engine/classes/KeyframeMarker
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+time 1.25
+time-zero 0
+poses-new 0
+markers-new 0
+add-pose-parent true true
+poses-two 2
+remove-pose nil 1
+re-add-pose true 2
+add-marker-parent true
+markers-two 2
+markers-only true
+remove-marker nil 1
+reparent-marker 2
+add-pose-other ok true
+remove-pose-other ok nil
+add-marker-other ok true
+markers-skip-other 2
+remove-marker-other ok nil
+marker-value spark
+marker-value-type string

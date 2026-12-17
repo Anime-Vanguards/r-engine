@@ -1,0 +1,11 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/PathfindingService
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Path
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is a value the pages state exactly)
+create-default Path
+create-parameters Path
+create-new-object true
+not-creatable false
+status-type EnumItem true
+status-read-only false
+inside-solid-status NoPath
+inside-solid-waypoints table 0

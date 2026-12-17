@@ -1,0 +1,20 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Animator
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Animation
+# source: docs https://create.roblox.com/docs/reference/engine/classes/KeyframeSequenceProvider
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+animation-id rbxassetid://507766388
+prefer-lod-default true
+prefer-lod-write false
+throttled-type boolean
+throttled-write error
+playing-new table 0
+track-by-id-none nil
+load-outside-workspace error
+load AnimationTrack
+load-new-track true
+track-by-id true
+track-by-id-other nil
+playing-loaded 0
+animation-played 1 true
+playing 1 true
+step-animations error

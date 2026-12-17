@@ -1,0 +1,10 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/DepthOfFieldEffect
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each property's documented type, values read back)
+type-FarIntensity number
+set-FarIntensity 0.50000
+type-FocusDistance number
+set-FocusDistance 20.00000
+type-InFocusRadius number
+set-InFocusRadius 10.00000
+type-NearIntensity number
+set-NearIntensity 0.25000

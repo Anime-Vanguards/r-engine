@@ -1,0 +1,20 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AudioAnalyzer
+# source: docs https://create.roblox.com/docs/reference/engine/enums/AudioWindowSize
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+classname AudioAnalyzer
+inputs [Input]
+outputs []
+write-peak-refused true
+write-rms-refused true
+peak-type number rms-type number
+spectrum-enabled false
+spectrum-disabled table 0
+spectrum-enabled-again true
+windowsize-enum true
+windowsize Small Small
+windowsize Medium Medium
+windowsize Large Large
+connected-input 1 true
+wiring-events 2
+wiring 1 true Input true true
+wiring 2 false Input true true

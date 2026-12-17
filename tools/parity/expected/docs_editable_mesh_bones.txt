@@ -1,0 +1,31 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/EditableMesh
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is what the page states for bones, skinning and FACS poses: stored values, 0 for no parent, the errors it lists, weights index by index, virtual bones only, a pose replaced)
+bones-empty 0
+bone-id-type number
+bone-name b1
+bone-cframe 1 2 3 1 0 0 0 1 0 0 0 1
+bone-virtual false
+bone-parent-root 0
+bone-parent-child b1 virtual true
+bones b1 b2
+bone-by-name b2
+bone-by-name-missing-throws true
+add-bone-name-in-use-throws true
+remove-bone b1 b2
+add-bone-invalid-parent-throws true
+bone-name-100 100
+set-bone-name renamed b2
+set-bone-cframe 4 5 6 1 0 0 0 1 0 0 0 1
+set-bone-virtual true false
+set-bone-parent-cycle-throws true
+set-bone-parent-invalid-throws true
+set-bone-parent-root 0
+set-bone-parent b2
+vertex-bones b1 b3 / 0.75 0.25
+remove-bone-clears-skinning false b1 b2 long
+facs-poses-empty 0 0
+set-facs-pose JawDrop / b2 0 -1 0 1 0 0 0 1 0 0 0 1
+set-facs-pose-replaces b2 0 -2 0 1 0 0 0 1 0 0 0 1
+set-facs-pose-non-virtual-throws true
+set-facs-bone-pose Funneler JawDrop / b2 1 0 0 1 0 0 0 1 0 0 0 1
+corrective-left-right-throws true

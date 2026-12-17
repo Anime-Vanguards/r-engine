@@ -1,0 +1,17 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AudioFader
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Wire
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+classname AudioFader
+inputs [Input]
+outputs [Output]
+bypass-on true
+bypass-off false
+volume 2.5 2.50000
+volume 10 10.00000
+volume 0 0.00000
+connected-input 1 true
+connected-output 1 true
+wiring-events 2
+wiring-input true Input true true
+wiring-output true Output true true
+self-loop-connected false

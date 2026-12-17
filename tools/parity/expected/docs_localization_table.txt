@@ -1,0 +1,45 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/LocalizationTable
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is a value the page states or its rules give exactly)
+source-locale-default en-us
+source-locale-set fr-fr
+entries-new 0
+set-entries-count 2
+entry-greeting Greeting|Hello||Hello there|{es-es=Hola,fr-fr=Bonjour}
+entry-screen |Screen|Workspace.Monitor||{es-es=Pantalla}
+set-entries-replace 1 Only|One|||{de-de=Eins} none
+set-entries-empty 0
+set-entries-no-key-no-source false
+set-entries-duplicate-key false
+value-create 1 K1||||{de-de=Hallo}
+value-by-key 1 K1||||{de-de=Hallo,it-it=Ciao}
+value-case-insensitive 2 Guten Tag Ciao
+value-empty-removes 1 K1||||{de-de=Guten Tag}
+value-no-key-no-source false 1
+value-malformed-format false
+value-by-source-context 2 |Bye|Ctx.A||{es-es=Adios,fr-fr=Au revoir}
+value-other-context 3 |Bye|Ctx.B||{es-es=Chao}
+remove-value 3 K1||||{it-it=Ciao}
+remove-value-missing-locale true K1||||{it-it=Ciao}
+remove-value-missing-entry true 3
+remove-value-last 3 K1||||{}
+remove-locale 3 |Bye|Ctx.A||{fr-fr=Au revoir} |Bye|Ctx.B||{}
+remove-entry-source-context 2 none
+remove-entry-key 1 none
+remove-entry-missing true 1
+example-set |Bye|Ctx.A|first example|{fr-fr=Au revoir}
+example-overwrite |Bye|Ctx.A|second example|{fr-fr=Au revoir}
+example-create 2 K2|Src2||made by example|{}
+context-set 2 |Bye|Ctx.C||{fr-fr=Au revoir} none
+context-conflict false |Bye|Ctx.D||{fr-fr=Salut}
+context-create 3 |Hi|Ctx.E||{}
+key-set K3|Src2||kept|{} none
+key-conflict false |Bye|Ctx.C||{fr-fr=Au revoir}
+key-same true K3|Src2||kept|{}
+key-create 1 K4|New|Ctx.F||{}
+source-set K3|Src3||kept|{}
+source-conflict false |Bye2|Ctx.C||{fr-fr=Ciao}
+source-create 1 K5|Src5|||{}
+translator-class Translator es-es
+translator-own Hola
+translator-ancestor Adios (parent)
+translator-parent Hola (parent)

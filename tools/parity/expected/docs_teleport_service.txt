@@ -1,0 +1,12 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/TeleportService
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is a value the page states exactly)
+setting-missing nil
+setting-bool false
+setting-overwrite 7.5
+setting-string hello
+setting-vector3 Vector3 1 2 3
+setting-enum true
+setting-dictionary table 3 Ana 5
+setting-array table 3 10 20 30
+teleport-async-client false
+player-place-instance-client false

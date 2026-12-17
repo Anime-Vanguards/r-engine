@@ -1,0 +1,26 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Workspace
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Camera
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+access-service true
+access-field true
+classname Workspace
+isa-worldroot true
+allow-third-party-sales boolean
+authority-mode true
+client-animator-throttling true
+insert-point Vector3
+retargeting true
+fall-height-enabled true
+fall-height-enabled-after-script-set true
+terrain-class Terrain
+terrain-parent true
+terrain-write-ok false
+terrain-unchanged true
+server-time-type number
+server-time-monotonic true
+server-time-monotonic-after-frame true
+pgs-is-enabled boolean
+current-camera-class Camera
+current-camera-set true
+previous-camera-destroyed true
+stored-camera-kept true

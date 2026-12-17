@@ -1,0 +1,28 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Highlight
+# source: docs https://create.roblox.com/docs/reference/engine/enums/HighlightDepthMode
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (FillTransparency's stated default, each property's documented type, the values the page shows read back)
+default-FillTransparency 0.00000
+type-DepthMode EnumItem
+type-Enabled boolean
+type-FillColor Color3
+type-FillTransparency number
+type-OutlineColor Color3
+type-OutlineTransparency number
+enum-DepthMode true
+set-Adornee true
+set-Adornee nil nil
+set-DepthMode Occluded Occluded
+set-DepthMode AlwaysOnTop AlwaysOnTop
+set-Enabled false false
+set-Enabled true true
+set-FillColor 255,100,50 255 100 50
+set-FillColor 0,255,125 0 255 125
+set-FillColor 75,150,255 75 150 255
+set-OutlineColor 255,100,50 255 100 50
+set-OutlineColor 0,255,125 0 255 125
+set-OutlineColor 75,150,255 75 150 255
+set-FillTransparency 0.5 0.50000
+set-FillTransparency 1 1.00000
+set-FillTransparency 0 0.00000
+set-OutlineTransparency 1 1.00000
+set-OutlineTransparency 0 0.00000

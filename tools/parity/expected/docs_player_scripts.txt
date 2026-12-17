@@ -1,0 +1,11 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/PlayerScripts
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+has-player-scripts true
+register-computer-camera ok 0
+register-computer-movement ok 0
+register-touch-camera ok 0
+register-touch-movement ok 0
+clear-computer-camera ok 0
+clear-computer-movement ok 0
+clear-touch-camera ok 0
+clear-touch-movement ok 0

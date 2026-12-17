@@ -1,0 +1,50 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/HumanoidDescription
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+mood-default 0
+static-facial-default false
+use-avatar-settings-default false
+booleans-write true true
+mood-write 10725833199
+body-type 0.25
+body-type-above 1
+body-type-below 0
+body-type-one 1
+proportion 0.25
+proportion-above 1
+proportion-below 0
+proportion-one 1
+depthscale 0.875 number
+headscale 1 number
+heightscale 1.125 number
+widthscale 1.25 number
+climbanimation 507766001
+fallanimation 507766002
+idleanimation 507766003
+jumpanimation 507766004
+runanimation 507766005
+swimanimation 507766006
+walkanimation 507766007
+face 507766008
+graphictshirt 507766009
+shirt 507766010
+pants 507766011
+head 507766012
+torso 507766013
+leftarm 507766014
+rightarm 507766015
+leftleg 507766016
+rightleg 507766017
+backaccessory 4819740796 string
+faceaccessory 4819740797 string
+frontaccessory 4819740798 string
+hairaccessory 4819740799 string
+hataccessory 4819740800 string
+neckaccessory 4819740801 string
+shouldersaccessory 4819740802 string
+waistaccessory 4819740803 string
+headcolor Color3 1 0.125 0
+torsocolor Color3 1 0.25 0
+leftarmcolor Color3 1 0.375 0
+rightarmcolor Color3 1 0.5 0
+leftlegcolor Color3 1 0.625 0
+rightlegcolor Color3 1 0.75 0

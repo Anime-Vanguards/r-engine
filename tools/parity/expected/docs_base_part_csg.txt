@@ -1,0 +1,27 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BasePart
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+union-ok true
+union-class UnionOperation true
+union-name Union
+union-parent nil
+union-color 1 0 0
+union-look 0.25 0.5 Mossy
+union-flags true false
+union-originals true true
+intersect-ok true
+intersect-class IntersectOperation true
+intersect-name Intersect
+intersect-parent nil
+intersect-color 1 0 0
+intersect-look 0.25 0.5 Mossy
+intersect-flags true false
+intersect-originals true true
+subtract-ok true
+subtract-class UnionOperation true
+subtract-name Union
+subtract-parent nil
+subtract-color 1 0 0
+subtract-look 0.25 0.5 Mossy
+subtract-flags true false
+subtract-originals true true
+subtract-empty-fails true

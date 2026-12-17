@@ -1,0 +1,70 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Terrain
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+classname Terrain
+isa-basepart true
+max-extents-type Region3int16
+max-extents-min -32000 -32000 -32000
+max-extents-max 32000 32000 32000
+max-extents-write-fails true
+water-color 0.05 0.33 0.36
+water-reflectance 1
+water-transparency 0.30000
+decoration boolean
+grass-length-write-ok true
+grass-length 0.5
+corner 4 8 12
+corner-negative -12 0 20
+center 6 10 14
+center-negative -10 2 22
+world-to-cell-type Vector3
+world-to-cell 1 0 -1
+world-to-cell-negative -1 -2 3
+read-size 2 1 1 / 2 1 1
+read-materials Grass Grass
+read-occupancies 1 1
+channels-size 2 1 1
+channels-material Grass
+channels-solid 1
+channels-liquid 0
+empty-cell Air 0
+replaced Sand Sand
+written Rock 1
+copy-class TerrainRegion
+pasted Sand
+edge-prefer-solid 60 100 0
+edge-prefer-empty 61 100 0
+inside 60 100 0 / 60 100 0 / 60 100 0
+cylinder-inside Rock
+cylinder-outside Air
+wedge-inside Rock
+wedge-outside Air
+read-too-large-fails true
+read-channels-too-large-fails true
+count-cells number true
+material-color-type Color3
+material-color-air-fails true
+material-color-water-fails true
+material-color-set 1 0 0
+slot-unset nil
+slot-get-negative-fails true
+slot-get-64-fails true
+slot-set Rock [] 1 0 0
+slot-2-ok true
+slot-63-ok true
+slot-set-0-fails true
+slot-set-1-fails true
+slot-set-64-fails true
+slot-set--1-fails true
+slot-set-Air-fails true
+slot-set-Water-fails true
+slot-set-Plastic-fails true
+slot-set-missing-variant-fails true
+slot-index-written 5 1
+slot-index-unset-fails true
+slot-index-64-fails true
+slot-index-and-material-fails true
+slot-reset nil
+slot-reset-0-fails true
+slot-reset-1-fails true
+slot-reset-64-fails true
+cleared-solid-cells 0

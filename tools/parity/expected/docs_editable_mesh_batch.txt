@@ -1,0 +1,38 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/EditableMesh
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is what the page states for the batch methods: input order, the alpha array for colours, the attributes each refuses, nil resetting normals, an invalid ID stopping a batch, BatchRemove's invalid and duplicate IDs)
+add-vertex 5 ids; 0 0 0 | 1 0 0 | 1 1 0 | 0 1 0 | 5 5 5
+get-values-second-vertex nil
+add-normal 1 0 0 | 0 1 0 / second nil
+add-uv 0.5 0.25 | 1 0 / second nil
+add-color 1 0 0 | 0 0 1 / alphas 1.00 | 0.50
+add-color-unmatched-throws true
+add-face 2 ids; v1 v2 v3 / v1 v3 v4
+get-values-empty 0
+get-values-mixed-throws true
+get-values-face-throws true
+face-attributes-vertex v1 v2 v3 / v1 v3 v4
+face-attributes-normal 2 faces, as GetFaceNormals true
+face-attributes-face-throws true
+vertex-attributes-face f1 f2 / f1 / none
+vertex-attributes-vertex-throws true
+vertex-face-attributes-uv true 3
+vertex-face-attributes-vertex-throws true
+vertex-face-attributes-face-throws true
+set-values-positions 0 2 0 | 7 8 9
+set-values-uvs 0 1 | 0.25 0.75
+set-values-colors 0 1 0 | 1 1 1 / alphas 1.00 | 0.50
+set-values-alphas 0 1 0 | 1 1 1 / alphas 0.25 | 0.00
+set-values-mixed-throws true
+set-values-unequal-throws true
+set-values-normals 1 0 0 | 1 0 0 | 1 0 0
+set-values-normals-reset 0 0 1 | 0 0 1 | 0 0 1
+set-values-invalid-stops 0 0 3 | 1 0 0
+set-face-attributes m1 m1 m1 / m2 m2 m2
+set-face-attributes-mixed-throws true
+set-face-attributes-unequal-throws true
+set-vertex-face-attributes t1 t2
+set-vertex-face-attributes-vertex-throws true
+set-vertex-face-attributes-face-throws true
+batch-remove h2 h3 / 5 vertices
+batch-remove-removed-id true h2 h3
+batch-remove-duplicates true h2

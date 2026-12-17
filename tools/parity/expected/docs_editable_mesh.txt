@@ -1,0 +1,59 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/EditableMesh
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AssetService
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is what the pages state: an empty new mesh, a new corner's default attributes and their reuse at shared vertices, the setters' effects, the per-face lists' order, what RemoveFace leaves and RemoveUnused takes, stable IDs)
+empty-counts 0 0 0 0 0
+fixed-size false
+fixed-size-write-throws true
+vertex-id-type number
+get-position 1 0 0
+vertices a b c d
+set-position 4 5 6
+id-debug-vertex-letter v
+id-debug-face-letter f
+face-vertices a b c
+faces f1
+new-corner-uvs 0 0 | 0 0 | 0 0
+new-corner-colors 1 1 1 | 1 1 1 | 1 1 1
+new-corner-normals 0 0 1 | 0 0 1 | 0 0 1
+counts-one-face 5 1 3 3 3
+face-lists-order true true true
+reuse-b true true true
+reuse-c true true true
+counts-two-faces 5 2 4 4 4
+vertex-faces-b f1 f2
+vertex-faces-a f1
+adjacent-faces-f1-has-f2 true
+adjacent-vertices-a true true false
+vertex-attribute-distinct-b 1 1 1
+faces-with-shared f1 f2 / f1 f2 / f1 f2
+vertices-with-shared b / b / b
+add-uv 0.5 0.25
+seam-uv true true true
+seam-uv-lists uv-b uv-new / f2 / b / f1
+set-uv 0.75 1
+add-normal 1 0 0
+seam-normal true n-b n-new / f2 / b
+set-normal 0 1 0
+reset-normal 0 0 1
+add-color 1 0 0 alpha 0.50
+seam-color true c-b c-new / f2 / b
+set-color 0 0 1 alpha 0.25
+set-face-uvs u1 u2 u3 / u3
+set-face-normals n-auto n-auto n-auto / 0 0 1
+set-face-colors k1 k2 k3 / 0 1 1
+destroy-results 0
+add-face-3 q1 q2 q3
+add-face-4 q1 q2 q3 q4
+add-face-2-throws true
+add-face-5-throws true
+faces-after-add-face sq t
+triangulate 3 faces of 3 3 3
+set-face-vertices-quad g1 g2 g4 g3 / fg / kept true
+set-face-vertices-triangle g1 g2 g3
+remove-face 3 0 3 3 3
+remove-unused-count 12
+after-remove-unused 0 0 0 0 0
+stable-remove-unused s4
+stable-vertices s1 s2 s3 s5
+clear 0 0 0 0 0 bones 0
+add-after-clear 1

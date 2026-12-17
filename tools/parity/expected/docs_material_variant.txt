@@ -1,0 +1,15 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/MaterialVariant
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/PhysicalProperties
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is what the pages state: each property's type or enum, values written and read back, BaseMaterial's plugin-only write)
+class MaterialVariant
+base-material-type true
+base-material-write-throws true
+alpha-mode-type true
+alpha-mode-set Transparency Overlay
+alpha-mode-wrong-enum-throws true
+material-pattern-type true
+material-pattern-set Organic Regular
+emissive-strength number 2.5
+emissive-tint Color3 1 0.5 0
+studs-per-tile number 4
+custom-physical-properties PhysicalProperties 1 0.5 0.25

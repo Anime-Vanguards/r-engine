@@ -1,0 +1,41 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Light
+# source: docs https://create.roblox.com/docs/reference/engine/classes/PointLight
+# source: docs https://create.roblox.com/docs/reference/engine/classes/SpotLight
+# source: docs https://create.roblox.com/docs/reference/engine/classes/SurfaceLight
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (Brightness's stated default, each Light property's documented type, values read back)
+PointLight-isa-Light true
+PointLight-default-Brightness 1.00000
+PointLight-type-Brightness number
+PointLight-type-Color Color3
+PointLight-type-Enabled boolean
+PointLight-type-Shadows boolean
+PointLight-set-Brightness 2.50000
+PointLight-set-Color 255 170 0
+PointLight-set-Enabled false false
+PointLight-set-Enabled true true
+PointLight-set-Shadows false false
+PointLight-set-Shadows true true
+SpotLight-isa-Light true
+SpotLight-default-Brightness 1.00000
+SpotLight-type-Brightness number
+SpotLight-type-Color Color3
+SpotLight-type-Enabled boolean
+SpotLight-type-Shadows boolean
+SpotLight-set-Brightness 2.50000
+SpotLight-set-Color 255 170 0
+SpotLight-set-Enabled false false
+SpotLight-set-Enabled true true
+SpotLight-set-Shadows false false
+SpotLight-set-Shadows true true
+SurfaceLight-isa-Light true
+SurfaceLight-default-Brightness 1.00000
+SurfaceLight-type-Brightness number
+SurfaceLight-type-Color Color3
+SurfaceLight-type-Enabled boolean
+SurfaceLight-type-Shadows boolean
+SurfaceLight-set-Brightness 2.50000
+SurfaceLight-set-Color 255 170 0
+SurfaceLight-set-Enabled false false
+SurfaceLight-set-Enabled true true
+SurfaceLight-set-Shadows false false
+SurfaceLight-set-Shadows true true

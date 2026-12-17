@@ -1,0 +1,10 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/TextChatService
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is a value the page states exactly)
+chat-translation-enabled boolean
+create-default-commands boolean
+create-default-text-channels boolean
+can-user-chat-absent false
+can-users-chat-absent false
+can-users-direct-chat-absent false
+bubble-displayed-count 1
+bubble-displayed-args true Instance TextChatMessage

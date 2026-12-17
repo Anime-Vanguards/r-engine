@@ -1,0 +1,54 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Trail
+# source: docs https://create.roblox.com/docs/reference/engine/enums/TextureMode
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (the defaults, ranges and clamp the page states, each property's documented type, the page's examples and enum items read back, TextureContent updating Texture, Clear's empty return)
+default-Brightness 1.00000
+default-Lifetime 2.00000
+default-MaxLength 0.00000
+type-Brightness number
+type-Color ColorSequence
+type-Enabled boolean
+type-FaceCamera boolean
+type-Lifetime number
+type-LightEmission number
+type-LightInfluence number
+type-MaxLength number
+type-MinLength number
+type-Texture string
+type-TextureContent Content
+type-TextureLength number
+type-TextureMode EnumItem
+type-Transparency NumberSequence
+type-WidthScale NumberSequence
+enum-TextureMode true
+set-Attachment0 true
+set-Attachment1 true
+set-Brightness 0 0.00000
+set-Brightness 2.5 2.50000
+set-Brightness 10000 10000.00000
+set-Color 0.00000:255,0,0 1.00000:0,0,255
+set-Enabled false false
+set-Enabled true true
+set-FaceCamera false false
+set-FaceCamera true true
+set-Lifetime 0.01 0.01000
+set-Lifetime 5 5.00000
+set-Lifetime 20 20.00000
+set-LightEmission 1 1.00000
+set-LightEmission 0 0.00000
+set-LightInfluence 0 0.00000
+set-LightInfluence 0.5 0.50000
+set-LightInfluence 1 1.00000
+set-LightInfluence 2 1.00000
+set-LightInfluence -1 0.00000
+set-MaxLength 10.00000
+set-MinLength 0.50000
+set-Texture rbxassetid://456
+set-TextureContent uri rbxassetid://123
+set-TextureContent texture rbxassetid://123
+set-TextureLength 2.00000
+set-TextureMode Wrap Wrap
+set-TextureMode Static Static
+set-TextureMode Stretch Stretch
+set-Transparency 0.00000:0.00000 1.00000:1.00000
+set-WidthScale 0.00000:0.50000 1.00000:0.50000
+clear-results 0

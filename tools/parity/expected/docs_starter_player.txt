@@ -1,0 +1,26 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/StarterPlayer
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+jump-height 7.20000
+jump-power 50
+max-slope-angle 89
+use-jump-power true
+walk-speed 16
+camera-mode Classic
+occlusion Zoom 0
+health-distance 100
+name-distance 100
+load-appearance true
+create-default-player-module true
+zoom-set 10 100
+zoom-max-below-min 10 10
+zoom-min-above-max 100 100
+computer-camera-enum true
+computer-movement-enum true
+touch-camera-enum true
+touch-movement-enum true
+character-controller-enum true
+auto-jump-type boolean
+break-joints-type boolean
+classic-death-type boolean
+mouse-lock-type boolean
+user-emotes-type boolean

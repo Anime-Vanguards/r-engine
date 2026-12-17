@@ -1,0 +1,11 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/EchoSoundEffect
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (defaults as each property states them; values inside each stated range)
+isa-soundeffect true
+Delay-default 1.00000
+DryLevel-default 0.00000
+Feedback-default 0.50000
+WetLevel-default 0.00000
+Delay 2 2.00000
+DryLevel -20 -20.00000
+Feedback 0.25 0.25000
+WetLevel -20 -20.00000

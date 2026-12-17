@@ -1,0 +1,29 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/SoundService
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+classname SoundService
+new-ok false
+distancefactor-default 3.33000
+dopplerscale-default 1.00000
+respectfiltering-default true
+listenertype-default Camera
+getlistener-default Camera nil
+getlistener-cframe CFrame true
+getlistener-objectposition ObjectPosition true
+getlistener-objectcframe ObjectCFrame true
+getlistener-camera Camera nil
+charsounds-enum true
+charsounds-write-refused true
+ambientreverb-enum true
+ambientreverb-set Hangar
+defaultlistener-enum true
+mixertime-type number
+mixertime-monotonic true
+playlocal-original-playing false
+acoustic-set true
+acoustic-unset false
+rolloffscale 2.00000
+distancefactor 10.00000
+dopplerscale 2.00000
+listenercframe 4.00000 5.00000 6.00000
+listenerobject true
+listenerobject-nil nil

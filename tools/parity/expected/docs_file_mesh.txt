@@ -1,0 +1,28 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/FileMesh
+# source: docs https://create.roblox.com/docs/reference/engine/classes/SpecialMesh
+# source: docs https://create.roblox.com/docs/reference/engine/datatypes/Content
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+file-classname FileMesh true
+special-isa true true
+types FileMesh string Content string Content
+mesh-id FileMesh rbxassetid://111 Uri rbxassetid://111
+mesh-content FileMesh Uri rbxassetid://222 rbxassetid://222
+mesh-content-none FileMesh None
+texture-id FileMesh rbxassetid://333 Uri rbxassetid://333
+texture-content FileMesh Uri rbxassetid://444 rbxassetid://444
+texture-content-none FileMesh None
+types SpecialMesh string Content string Content
+mesh-id SpecialMesh rbxassetid://111 Uri rbxassetid://111
+mesh-content SpecialMesh Uri rbxassetid://222 rbxassetid://222
+mesh-content-none SpecialMesh None
+texture-id SpecialMesh rbxassetid://333 Uri rbxassetid://333
+texture-content SpecialMesh Uri rbxassetid://444 rbxassetid://444
+texture-content-none SpecialMesh None
+mesh-type-type EnumItem true
+mesh-type Brick Brick
+mesh-type Cylinder Cylinder
+mesh-type FileMesh FileMesh
+mesh-type Head Head
+mesh-type Sphere Sphere
+mesh-type Wedge Wedge
+mesh-type Torso Torso

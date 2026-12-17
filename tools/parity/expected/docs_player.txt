@@ -1,0 +1,36 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Player
+# source: docs https://create.roblox.com/docs/reference/engine/classes/StarterPlayer
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+camera-max-from-starter true
+camera-min-from-starter true
+camera-mode Classic
+can-load-appearance-from-starter true
+appearance-id-is-user-id true
+occlusion Zoom
+occlusion-from-starter true
+computer-camera-from-starter true
+computer-movement-from-starter true
+touch-camera-from-starter true
+touch-movement-from-starter true
+mouse-lock-from-starter true
+health-distance 100
+name-distance 100
+zoom-set 10 100
+zoom-max-below-min 10 10
+zoom-min-above-max 100 100
+age-checked-enum true
+device-trust-enum true
+frustum-enum true
+presence-enum true
+subscription-type boolean
+verified-badge-type boolean
+user-type User
+age-checked-write-refused true
+subscription-write-refused true
+presence-write-refused true
+user-write-refused true
+device-trust-write-refused true
+mouse true
+is-verified-client-errors true
+add-focus ok 0
+remove-focus ok 0

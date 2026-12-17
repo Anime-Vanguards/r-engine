@@ -1,0 +1,8 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/PointLight
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Lighting
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (Range's documented type; the 120-stud maximum stated on Lighting's page)
+type-Range number
+set-Range 0 0.00000
+set-Range 8 8.00000
+set-Range 120 120.00000
+set-Range 500 120.00000

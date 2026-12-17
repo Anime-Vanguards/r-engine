@@ -1,0 +1,22 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/HumanoidDescription
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+add Salute=3360689775
+add-changed 1 Salute=3360689775
+add-same-name Salute=3360689775,4849487550
+add-same-name-changed 1 Salute=3360689775,4849487550
+add-repeat-changed 1
+emotes-type table
+set Agree=4849487550 Disagree=4849495710 Salute=3360689775
+set-changed 1 Agree=4849487550 Disagree=4849495710 Salute=3360689775
+remove Agree=4849487550 Salute=3360689775
+remove-changed 1 Agree=4849487550 Salute=3360689775
+remove-unknown ok
+remove-unknown-changed 0
+equipped 2 1:Salute 2:Agree
+equipped-changed 1 2 1:Salute 2:Agree
+equipped-tables 2 1:Agree 3:Salute
+equipped-tables-changed 1 2 1:Agree 3:Salute
+set-accessories-hat 4819740796
+get-accessories-rigid true true
+get-accessories-layered false true
+get-accessories-hat-type Hat

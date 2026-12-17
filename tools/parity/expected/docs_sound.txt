@@ -1,0 +1,46 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Sound
+# source: docs https://create.roblox.com/docs/reference/engine/classes/SoundGroup
+# source: docs https://create.roblox.com/docs/reference/engine/enums/RollOffMode
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+classname Sound
+volume-default 0.50000
+volume 3.5 3.50000
+volume 10 10.00000
+volume 0 0.00000
+volume 20 10.00000
+volume -1 0.00000
+isloaded false
+timelength 0
+loudness-in-range true
+write-isloaded-refused true
+write-timelength-refused true
+write-loudness-refused true
+rolloffmode-enum true
+rolloffmode Inverse Inverse
+rolloffmode Linear Linear
+rolloffmode LinearSquare LinearSquare
+rolloffmode InverseTapered InverseTapered
+looped true
+looped-off false
+playbackspeed 2.00000
+rolloff-distances 5.00000 200.00000
+regions-enabled true
+playbackregion 1.00000 4.00000
+loopregion 2.00000 3.00000
+playonremove true
+parented-to-group-soundgroup nil
+soundgroup-set true
+volume-in-group 0.50000
+soundgroup-cleared nil
+timeposition-new 0.00000
+timeposition-set 2.00000
+play true 2.00000
+pause false 2.00000
+resume true 2.00000
+stop false 0.00000
+events Played Paused Resumed Stopped
+events-soundid true
+playing-set true
+playing-unset false 3.00000
+playonremove-played 0
+destroyed-stopped 0

@@ -1,0 +1,13 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AudioDeviceOutput
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+classname AudioDeviceOutput
+inputs [Input]
+outputs []
+player-default nil
+player-set true
+player-cleared nil
+connected-wires 1 true
+wiring-events 2
+wiring 1 true Input true true
+wiring 2 false Input true true
+connected-wires-after 0

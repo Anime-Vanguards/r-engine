@@ -1,0 +1,13 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/ReverbSoundEffect
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (defaults as each property states them; values inside each stated range)
+isa-soundeffect true
+DecayTime-default 1.50000
+Density-default 1.00000
+Diffusion-default 1.00000
+DryLevel-default -6.00000
+WetLevel-default 0.00000
+DecayTime 3 3.00000
+Density 0.25 0.25000
+Diffusion 0.25 0.25000
+DryLevel -20 -20.00000
+WetLevel -20 -20.00000

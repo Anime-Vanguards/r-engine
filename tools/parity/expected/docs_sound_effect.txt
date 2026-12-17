@@ -1,0 +1,18 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/SoundEffect
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+new-soundeffect-ok false
+ChorusSoundEffect isa true enabled true priority 0
+CompressorSoundEffect isa true enabled true priority 0
+DistortionSoundEffect isa true enabled true priority 0
+EchoSoundEffect isa true enabled true priority 0
+EqualizerSoundEffect isa true enabled true priority 0
+FlangeSoundEffect isa true enabled true priority 0
+PitchShiftSoundEffect isa true enabled true priority 0
+ReverbSoundEffect isa true enabled true priority 0
+TremoloSoundEffect isa true enabled true priority 0
+enabled-set false
+enabled-reset true
+priority 5 5
+priority -3 -3
+priority 100 100
+effects-on-sound 2

@@ -1,0 +1,9 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/TremoloSoundEffect
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (defaults as each property states them; values inside each stated range)
+isa-soundeffect true
+Depth-default 1.00000
+Duty-default 0.50000
+Frequency-default 5.00000
+Depth 0.25 0.25000
+Duty 0.25 0.25000
+Frequency 3 3.00000

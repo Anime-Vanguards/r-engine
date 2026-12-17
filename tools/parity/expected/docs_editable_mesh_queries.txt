@@ -1,0 +1,23 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/EditableMesh
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is what the page states: the bounding box, closest and in-sphere vertices, a hit's face, point and barycentric weights over its 3 vertices, a merge keeping attribute IDs, the vertex and triangle limits)
+center 1 2 3
+size 2 4 6
+closest-vertex p2
+closest-vertex-origin p1
+within-sphere-small p1
+within-sphere-large p1 p2 p3
+within-sphere-none 0
+raycast-triangle ft 0.50000 0.50000 0.00000 | weights sum 1.00000 | rebuilt 0.50000 0.50000 0.00000 | t1 t2 t3
+closest-point-triangle ft 0.50000 0.50000 0.00000 | weights sum 1.00000 | rebuilt 0.50000 0.50000 0.00000 | t1 t2 t3
+raycast-quad fq 1.50000 0.50000 0.00000 | weights sum 1.00000 | rebuilt 1.50000 0.50000 0.00000 | 3 distinct quad vertices
+closest-point-quad fq 0.50000 1.50000 0.00000 | weights sum 1.00000 | rebuilt 0.50000 1.50000 0.00000 | 3 distinct quad vertices
+merge-before 6 vertices 6 uvs
+merge-map-type table
+merge-after 4 vertices 6 uvs 2 faces
+vertex-limit-fill 60000
+vertex-limit-next-throws true
+triangle-limit-fill 20000
+triangle-limit-next-throws true
+quad-at-19999-throws true
+triangle-at-19999-ok true
+faces-at-limit 20000

@@ -1,0 +1,23 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/PartOperation
+# source: docs https://create.roblox.com/docs/reference/engine/classes/UnionOperation
+# source: docs https://create.roblox.com/docs/reference/engine/classes/IntersectOperation
+# source: docs https://create.roblox.com/docs/reference/engine/classes/NegateOperation
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+union-classname UnionOperation
+union-isa true true true
+intersect-isa IntersectOperation true
+negate-isa NegateOperation true
+render-fidelity-default UnionOperation Automatic
+render-fidelity-default IntersectOperation Automatic
+render-fidelity-default NegateOperation Automatic
+render-fidelity-precise Precise
+render-fidelity-automatic Automatic
+smoothing-angle-type number
+smoothing-angle-set 45
+smoothing-angle-set-30 30
+triangle-count-type number
+triangle-count-integer true
+triangle-count-write-fails true
+use-part-color-type boolean
+use-part-color-set true
+use-part-color-reset false

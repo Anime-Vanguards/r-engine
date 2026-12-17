@@ -1,0 +1,12 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/MaterialService
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is what the page states: the override name set and read back per material, GetMaterialVariant matching name and BaseMaterial among MaterialService's descendants, nil otherwise)
+override-type string
+override-set-get ProbeGrass
+override-other-material-unchanged true
+override-set-again ProbeGrass2
+variant-unparented nil
+variant-child variant
+variant-wrong-name nil
+variant-wrong-material nil
+variant-descendant variant
+variant-removed nil
