@@ -80,6 +80,14 @@ impl Created {
 
     fn offset_box(&self) -> bool { self.min != -self.max }
 
+    /// The size of its points' box
+    pub(super) fn extent(&self) -> Vec3 { self.max - self.min }
+
+    /// Its triangles' corners
+    pub(super) fn triangles(&self) -> Vec<[Vec3; 3]> {
+        self.faces.iter().map(|face| face.map(|i| self.points[i])).collect()
+    }
+
     fn thin_axis(&self) -> Option<usize> {
         let extent = self.max - self.min;
         (0..3).find(|&i| extent[i] == 0.0 && extent[(i + 1) % 3] > 0.0 && extent[(i + 2) % 3] > 0.0)

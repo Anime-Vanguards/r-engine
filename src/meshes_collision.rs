@@ -374,7 +374,14 @@ impl Meshes {
 
     fn dimensions(&self, state: &State, part: InstanceId, source: &Source, size: Vec3) -> Option<(Vec3, Vec3)> {
         if !size.is_finite() { return None; }
-        let original = state.dom.raw_get(part, self.initial_size).and_then(frame::vector_of)?;
+        let original = match state.dom.raw_get(part, self.initial_size).and_then(frame::vector_of) {
+            Some(original) => original,
+            // (a union made in the session keeps no InitialSize: its triangles span its Size as made, so their box is its size then)
+            None => match &source.input {
+                Input::Created { shape, .. } => shape.extent(),
+                _ => return None,
+            },
+        };
         // A 0.001-high sheet's stored Hull has top Y 0.15 and a playing 0.747 ray hits Y 7.5.
         // With only Y zero in the file, the tetrahedron's ray doubles in height (1.1 to 2.2).
         // With all axes zero the Hull sheet hits Y 0.025: its saved bounds are 12 by 0.3 by 6.
@@ -585,6 +592,27 @@ pub(crate) fn fidelity_name(state: &State, part: InstanceId) -> Option<&'static 
 }
 
 pub(crate) fn created(engine: &Engine, state: &State, part: InstanceId, key: &str, mesh: &crate::meshes::Mesh, fidelity: NameId) {
+    created_from(engine, state, part, key, fidelity, || mesh.collision_triangles());
+}
+
+/// [`created`] of triangles in the part's own frame, spanning its Size, that no mesh asset holds (a solid-modelling result:
+/// world/csg.rs). Its key is the shape's own: a clone shares it.
+pub(crate) fn created_triangles(engine: &Engine, state: &State, part: InstanceId, key: &str, triangles: &[[Vec3; 3]], fidelity: NameId) {
+    created_from(engine, state, part, key, fidelity, || triangles.iter().copied());
+}
+
+/// A part's triangles when they were made in the session ([`created_triangles`], [`created`]), in its frame, and the size of
+/// their box: what a later solid-modelling operation on it starts from (a clone shares them)
+pub(crate) fn created_shape(state: &State, part: InstanceId) -> Option<(Vec<[Vec3; 3]>, Vec3)> {
+    let meshes = state.mesh_collision.as_ref()?;
+    let source = meshes.parts.borrow().get(part.index as usize).cloned().flatten()?;
+    match &source.input {
+        Input::Created { shape, .. } => Some((shape.triangles(), shape.extent())),
+        _ => None,
+    }
+}
+
+fn created_from<I: Iterator<Item = [Vec3; 3]>>(engine: &Engine, state: &State, part: InstanceId, key: &str, fidelity: NameId, triangles: impl FnOnce() -> I) {
     let Some(meshes) = &state.mesh_collision else { return };
     let name = state.dom.at(part).props().get(fidelity).and_then(crate::value::Value::as_enum)
         .map(|item| engine.reflection.enum_item_info(item).name.as_ref());
@@ -600,7 +628,7 @@ pub(crate) fn created(engine: &Engine, state: &State, part: InstanceId, key: &st
         let mut created = pool.borrow_mut();
         let slot = created.entry(key.clone()).or_default();
         slot.upgrade().unwrap_or_else(|| {
-            let source = Source::new(Input::Created { shape: Created::new(mesh.collision_triangles(), fidelity),
+            let source = Source::new(Input::Created { shape: Created::new(triangles(), fidelity),
                 key, pool: Rc::downgrade(pool) });
             *slot = Rc::downgrade(&source);
             source

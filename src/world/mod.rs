@@ -24,6 +24,7 @@ pub mod broadphase;
 pub mod camera;
 pub(crate) mod character_mood;
 pub(crate) mod character_sounds;
+pub(crate) mod csg;
 mod convex;
 mod camera_fov;
 pub(crate) mod camera_moves;

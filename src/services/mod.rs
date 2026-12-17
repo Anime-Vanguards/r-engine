@@ -1114,6 +1114,8 @@ pub fn install(engine: &Rc<Engine>) {
     settings::install(engine, &mut behaviors);
     crate::animation::install(engine, &mut behaviors);
     crate::meshes::install(engine, &mut behaviors);
+    // BasePart:UnionAsync, SubtractAsync and IntersectAsync: their solids
+    crate::world::csg::install(engine, &mut behaviors);
     input_actions::install(engine, &mut behaviors);
     crate::path2d::install(engine, &mut behaviors);
     // StyleSheets, StyleRules, StyleDerives and StyleQueries: their tables and lists (styles/mod.rs)
