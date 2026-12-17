@@ -298,7 +298,12 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 Rc::new(move |lua, engine, id, value| {
                     // (a value the property refuses reaches no filter)
                     convert::coerce(lua, engine, &info, &value)?;
-                    let value = filter.call::<LuaValue>((instance_value(lua, engine, id)?, value))?;
+                    let value = match filter.call::<LuaValue>((instance_value(lua, engine, id)?, value)) {
+                        Ok(value) => value,
+                        // (a filter that refuses the value raises its text, which the script sees as the property's own error)
+                        Err(LuaError::RuntimeError(message)) => return super::raise(message.split("\nstack traceback:").next().unwrap_or_default()),
+                        Err(error) => return Err(error.into()),
+                    };
                     if let Some(previous) = &previous {
                         return previous(lua, engine, id, value);
                     }
@@ -822,6 +827,22 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 texts.thread = thread;
                 texts.text = text.to_string_lossy();
             });
+            Ok(())
+        })?,
+    )?;
+    // SoundService:SetListener's choice (lua/services.luau), kept where a recording reads where it hears from (world/sound.rs Listener)
+    let e = engine.clone();
+    r.set(
+        "SoundListener",
+        super::lua_fn(lua, move |_, (kind, value): (String, LuaValue)| {
+            use crate::world::sound::Listener;
+            let listener = match kind.as_str() {
+                "CFrame" => crate::world::cframe_arg(&value).map(|cframe| Listener::CFrame(Box::new(cframe))),
+                "ObjectPosition" => super::instance_id(&value).map(Listener::ObjectPosition),
+                "ObjectCFrame" => super::instance_id(&value).map(Listener::ObjectCFrame),
+                _ => None,
+            };
+            e.state.borrow_mut().sounds.listener = listener.unwrap_or_default();
             Ok(())
         })?,
     )?;

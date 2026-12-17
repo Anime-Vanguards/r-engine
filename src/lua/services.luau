@@ -2563,15 +2563,19 @@ end)
 
 -- SoundService's listener: Camera until set; SetListener(type, value) takes a CFrame for CFrame, a BasePart or Model for the
 -- Object types ("SoundService:SetListener called with an incorrect argument." without one, "SoundService:SetListener value
--- given is not a valid CFrame when given Enum.ListenerType.CFrame" for anything else there), and GetListener answers it. They are
--- ListenerType, ListenerCFrame and ListenerObject (the reference: "Until full rollout, use SoundService:GetListener() and
--- SoundService:SetListener() instead"), which the engine hears from (world/sound.rs hear_from).
+-- given is not a valid CFrame when given Enum.ListenerType.CFrame" for anything else there), and GetListener answers it. The
+-- engine keeps the choice too (R.SoundListener: world/sound.rs Listener), where a recording reads where the listener is. (The
+-- mixer's clock, GetMixerTime, is the audio device's: not emulated.)
+-- ListenerType, ListenerCFrame and ListenerObject are another choice, which GetListener does not answer and SetListener does not
+-- write (Studio 0.751.630, the recording docs_input_play_3; their page: "This property may not yet be enabled for all creators. Until
+-- full rollout, use SoundService:GetListener() and SoundService:SetListener() instead"): they keep what a script writes, and
+-- GetListener's, "the current listener type used by Sounds", is where the world is heard from.
 Method("SoundService", "GetListener", function(Self)
-	local Type = Self.ListenerType
-	if Type == Enum.ListenerType.Camera then
-		return Type, nil
+	local Listener = Extra(Self).Listener
+	if not Listener then
+		return Enum.ListenerType.Camera, nil
 	end
-	return Type, if Type == Enum.ListenerType.CFrame then Self.ListenerCFrame else Self.ListenerObject
+	return Listener[1], Listener[2]
 end)
 Method("SoundService", "SetListener", function(Self, Type, ...)
 	Type = CastAll({ { "ListenerType" } }, Type)
@@ -2582,11 +2586,19 @@ Method("SoundService", "SetListener", function(Self, Type, ...)
 		elseif Type == Enum.ListenerType.CFrame and typeof(Value) ~= "CFrame" then
 			error("SoundService:SetListener value given is not a valid CFrame when given Enum.ListenerType.CFrame", 0)
 		end
+	else
+		Value = nil
 	end
-	if Type == Enum.ListenerType.CFrame or Type ~= Enum.ListenerType.Camera and typeof(Value) == "Instance" then
-		Self[if Type == Enum.ListenerType.CFrame then "ListenerCFrame" else "ListenerObject"] = Value
+	Extra(Self).Listener = { Type, Value }
+	R.SoundListener(Type.Name, Value)
+end)
+-- (ListenerObject "can only be set to Instances with a position, such as a BasePart or an Attachment": a Folder raises this in
+-- the same recording, a client's. A server keeps its answer until studio_sound_edges is recorded there.)
+ContentSetter("SoundService", "ListenerObject", function(_, Value)
+	if R.Side ~= "server" and typeof(Value) == "Instance" and not (Value:IsA("PVInstance") or Value:IsA("Attachment")) then
+		error("SoundService.ListenerObject value given does not have a location", 0)
 	end
-	Self.ListenerType = Type
+	return Value
 end)
 
 -- MaterialService: a material's base override is the material's name until SetBaseMaterialOverride names another (any text,
@@ -4980,6 +4992,13 @@ Method("StarterPlayer", "SetLoadCharacterLayeredClothing", function(Self, Mode)
 end)
 Method("StarterPlayer", "GetLoadCharacterLayeredClothing", function(Self)
 	return RawGet(Self, "LoadCharacterLayeredClothing") or Enum.LoadCharacterLayeredClothing.Default
+end)
+
+-- Mouse.Icon and UserInputService.MouseIcon: a write of the mouse's Icon is the service's MouseIcon too, and a write of the service's
+-- leaves the mouse's as it was (Studio 0.751.630, the recording docs_input_play_3)
+ContentSetter("Mouse", "Icon", function(_, Value)
+	game:GetService("UserInputService").MouseIcon = Value
+	return Value
 end)
 
 return true

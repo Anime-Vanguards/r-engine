@@ -692,12 +692,11 @@ Frames(2)
     assert_eq!(brief(&rows(&events)), ["play 1 S"], "the rows don't change");
 }
 
-/// SoundService's listener properties are the listener, as the reference states them
-/// (<https://create.roblox.com/docs/reference/engine/classes/SoundService>): ListenerCFrame with ListenerType CFrame, ListenerObject
-/// ("Instances with a position, such as a BasePart or an Attachment") with the Object types, nothing heard with it nil; SetListener and
-/// GetListener are the same choice.
+/// SoundService:SetListener says where the world is heard from, an Attachment too; ListenerType, ListenerCFrame and ListenerObject keep
+/// what is written and are no part of it: GetListener answers Camera after them, and they read Camera, the identity and nil after a
+/// SetListener (Studio 0.751.630, a play test's client: the recording docs_input_play_3). A Folder is no ListenerObject.
 #[test]
-fn the_listener_properties_say_where_the_world_hears_from() {
+fn set_listener_says_where_the_world_hears_from_and_the_listener_properties_do_not() {
     let (events, _) = record(
         "listener-properties",
         r#"
@@ -709,22 +708,32 @@ P.Parent = workspace
 local A = Instance.new("Attachment")
 A.Position = Vector3.new(0, 2, 0)
 A.Parent = P
-assert(Service.ListenerType == Enum.ListenerType.Camera)
-Service.ListenerCFrame = CFrame.new(3, 0, 0)
-Service.ListenerType = Enum.ListenerType.CFrame
 local S = New(TWO, "S", P)
 Frames(1)
 S:Play()
 Frames(2)
-Service.ListenerObject = A
-Service.ListenerType = Enum.ListenerType.ObjectCFrame
+Service:SetListener(Enum.ListenerType.CFrame, CFrame.new(3, 0, 0))
+assert(Service.ListenerType == Enum.ListenerType.Camera and Service.ListenerCFrame == CFrame.identity and Service.ListenerObject == nil)
 Frames(2)
+Service:SetListener(Enum.ListenerType.ObjectCFrame, A)
 local Kind, Object = Service:GetListener()
 assert(Kind == Enum.ListenerType.ObjectCFrame and Object == A)
+Frames(2)
+Service.ListenerCFrame = CFrame.new(4, 5, 6)
+Service.ListenerType = Enum.ListenerType.CFrame
+Service.ListenerObject = P
+Kind, Object = Service:GetListener()
+assert(Kind == Enum.ListenerType.ObjectCFrame and Object == A, "the properties are no part of GetListener")
+assert(Service.ListenerType == Enum.ListenerType.CFrame and Service.ListenerCFrame == CFrame.new(4, 5, 6) and Service.ListenerObject == P)
+local Ok, Message = pcall(function()
+    Service.ListenerObject = Instance.new("Folder")
+end)
+assert(not Ok and Message == "SoundService.ListenerObject value given does not have a location", Message)
 Service.ListenerObject = nil
 Frames(2)
-Service:SetListener(Enum.ListenerType.CFrame, CFrame.new(7, 1, 0))
-assert(Service.ListenerType == Enum.ListenerType.CFrame and Service.ListenerCFrame == CFrame.new(7, 1, 0))
+Service:SetListener(Enum.ListenerType.Camera)
+Kind, Object = Service:GetListener()
+assert(Kind == Enum.ListenerType.Camera and Object == nil)
 Frames(2)
 "#,
         0.3,
@@ -734,7 +743,7 @@ Frames(2)
         .iter()
         .map(|entry| entry["cframe"].as_array().map(|numbers| (numbers[0].as_f64().unwrap(), numbers[1].as_f64().unwrap())))
         .collect();
-    assert_eq!(at, [Some((3.0, 0.0)), Some((5.0, 2.0)), None, Some((7.0, 1.0))], "{listener:?}");
+    assert_eq!(at[1..], [Some((3.0, 0.0)), Some((5.0, 2.0)), at[0]], "{listener:?}");
 }
 
 /// The group gain is the SoundGroup's Volume times its parent groups'; a group's change writes a row for each voice it changes
