@@ -2309,6 +2309,12 @@ end
 			end
 			Humanoid.DisplayName = Player.DisplayName
 			Humanoid.AutoJumpEnabled = Player.AutoJumpEnabled
+			-- (CharacterBreakJointsOnDeath "determines the starting value of Humanoid.BreakJointsOnDeath for a player's
+			-- Player.Character. Note that StarterPlayer.AvatarJointUpgrade must be enabled": StarterPlayer.yaml. ClassicDeath does not
+			-- change it: a Studio server recorded through documented APIs spawns the same with it on and off, the recording docs_input_play_4)
+			if R.RawGet(StarterPlayer, "CharacterBreakJointsOnDeath") == false and R.JointUpgraded() then
+				Humanoid.BreakJointsOnDeath = false
+			end
 			if (Template ~= nil or UsedStarterHumanoid) and Humanoid:FindFirstChildOfClass("Animator") == nil then
 				Make("Animator", "Animator", Humanoid)
 			end

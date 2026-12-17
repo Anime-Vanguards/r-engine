@@ -1,0 +1,17 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Pose
+# source: docs https://create.roblox.com/docs/reference/engine/classes/PoseBase
+# source: docs https://create.roblox.com/docs/reference/engine/classes/NumberPose
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Animation
+# source: docs https://create.roblox.com/docs/reference/engine/enums/PoseEasingStyle
+# source: docs https://create.roblox.com/docs/reference/engine/enums/PoseEasingDirection
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is what the pages state for the clip the probe builds)
+pose-is-transform true
+c0-c1-unchanged true
+linear 2.50 5.00 7.50
+constant-snaps true
+constant-directions-differ true
+elastic-overshoots true
+cubic-in-is-out-reversed true true false
+cubic-in-out-middle true true
+number-pose 0.25 0.50
+animation-id 3 7 7
