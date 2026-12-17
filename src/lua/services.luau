@@ -3763,7 +3763,12 @@ end
 -- - DisplaySystemMessage(message, metadata) makes a TextChatMessage of the channel, unfiltered and unlocalized, with an id of its own;
 --   TextChatService's OnIncomingMessage runs first, then the channel's, each one's TextChatMessageProperties merged in; then both
 --   MessageReceived events get the result;
--- - DisplayBubble fires BubbleDisplayed with the part or character and the bubble's TextChatMessage.
+-- - DisplayBubble fires BubbleDisplayed with the part or character and the bubble's TextChatMessage;
+-- - SendAsync: SendingMessage and both OnIncomingMessage callbacks get the message as it is sent, its Status Sending; the server asks
+--   its ShouldDeliverCallback for each of the channel's users and sends it to those it answers truthy for, and to the sender
+--   "regardless"; then the callbacks run again and both MessageReceived events fire. A user with no TextSource in the channel, or one
+--   whose CanSend is false, gets InvalidTextChannelPermissions back; over 200 characters of metadata, a message of empty strings. No
+--   text is filtered. A run without a server sends the message to itself.
 do
 	local Registered = {}
 	Method("Chat", "RegisterChatCallback", function(_, Type, Callback)
@@ -3820,6 +3825,19 @@ do
 			end
 		end
 	end
+	-- A message "about to be displayed" in the chat window (while ChatWindowConfiguration.Enabled) and as its sender's bubble (while
+	-- BubbleChatConfiguration.Enabled): OnChatWindowAdded and OnBubbleAdded get it on a client, the properties they return being the
+	-- window's and the bubble's alone, which r-engine does not draw
+	local function Displayed(Message)
+		local TextChatService = game:GetService("TextChatService")
+		for Member, Class in { OnChatWindowAdded = "ChatWindowConfiguration", OnBubbleAdded = "BubbleChatConfiguration" } do
+			local Callback = R.GetCallback(TextChatService, Member)
+			local Configuration = TextChatService:FindFirstChildOfClass(Class)
+			if Callback and (Configuration == nil or Configuration.Enabled) and (Member == "OnChatWindowAdded" or Message.TextSource ~= nil) then
+				task.spawn(Callback, Message)
+			end
+		end
+	end
 	local function ClientOnly(Member)
 		if game:GetService("RunService"):IsServer() then
 			error(`{Member} can only be called from the client`, 0)
@@ -3832,14 +3850,123 @@ do
 		local Message = NewMessage(Text, Metadata, Self)
 		Decorate(TextChatService, Message)
 		Decorate(Self, Message)
+		Displayed(Message)
 		R.FireEvent(Self, "MessageReceived", Message)
 		R.FireEvent(TextChatService, "MessageReceived", Message)
 		return Message
 	end)
+
+	-- The messages this client sent and waits for: the sending thread by the message's id
+	local Waiting = {}
+	local function UserSource(Channel, UserId)
+		for _, Child in Channel:GetChildren() do
+			if Child.ClassName == "TextSource" and Child.UserId == UserId then
+				return Child
+			end
+		end
+		return nil
+	end
+	local function UserMessage(Channel, Id, Status, Text, Metadata, UserId, Sent)
+		local Message = NewMessage(Text, Metadata, Channel)
+		local Player = game:GetService("Players"):GetPlayerByUserId(UserId)
+		RawSet(Message, "MessageId", Id)
+		RawSet(Message, "Status", Status)
+		RawSet(Message, "Timestamp", DateTime.fromUnixTimestampMillis(Sent))
+		RawSet(Message, "PrefixText", if Player then Player.DisplayName else "")
+		RawSet(Message, "TextSource", UserSource(Channel, UserId))
+		return Message
+	end
+	local function Receive(Channel, Id, Status, Text, Metadata, UserId, Sent)
+		local TextChatService = game:GetService("TextChatService")
+		local Message = UserMessage(Channel, Id, Status, Text, Metadata, UserId, Sent)
+		if Status == Enum.TextChatMessageStatus.Success then
+			Decorate(TextChatService, Message)
+			Decorate(Channel, Message)
+			Displayed(Message)
+			R.FireEvent(Channel, "MessageReceived", Message)
+			R.FireEvent(TextChatService, "MessageReceived", Message)
+		end
+		local Thread = Waiting[Id]
+		if Thread then
+			Waiting[Id] = nil
+			task.spawn(Thread, Message)
+		end
+	end
+	-- What came of a client's message on the server: its Status, and the players it goes to
+	local function Judge(Channel, Player, Id, Text, Metadata, Sent)
+		local Source = UserSource(Channel, Player.UserId)
+		if not Source or not Source.CanSend then
+			return Enum.TextChatMessageStatus.InvalidTextChannelPermissions, { Player }
+		end
+		local Success = Enum.TextChatMessageStatus.Success
+		local Callback = R.GetCallback(Channel, "ShouldDeliverCallback")
+		local Message = if Callback then UserMessage(Channel, Id, Success, Text, Metadata, Player.UserId, Sent) else nil
+		local Receivers = {}
+		for _, Receiver in game:GetService("Players"):GetPlayers() do
+			local To = UserSource(Channel, Receiver.UserId)
+			if To then
+				local Delivered = Callback == nil
+				if Callback then
+					task.spawn(function()
+						Delivered = Callback(Message, To)
+					end)
+				end
+				if Delivered or Receiver == Player then
+					table.insert(Receivers, Receiver)
+				end
+			end
+		end
+		return Success, Receivers
+	end
+	-- (a chat message came over a loopback pair's link, loopback/remotes.rs: a client's to its server, after the player, or a
+	-- server's to a client)
+	R.ChatArrived = function(Channel, ...)
+		if not game:GetService("RunService"):IsServer() then
+			Receive(Channel, ...)
+			return
+		end
+		local Player, Id, Text, Metadata, Sent = ...
+		local Status, Receivers = Judge(Channel, Player, Id, Text, Metadata, Sent)
+		for _, Receiver in Receivers do
+			R.SendChat(Channel, Receiver, Id, Status, Text, Metadata, Player.UserId, Sent)
+		end
+	end
+	Method("TextChannel", "SendAsync", function(Self, ...)
+		local Text, Metadata = CastAll({ { "string" }, { "string", "" } }, ...)
+		ClientOnly("SendAsync")
+		if not coroutine.isyieldable() then
+			error("thread is not yieldable", 0)
+		end
+		local TextChatService = game:GetService("TextChatService")
+		local Id = game:GetService("HttpService"):GenerateGUID(false)
+		local UserId = game:GetService("Players").LocalPlayer.UserId
+		local Sent = DateTime.now().UnixTimestampMillis
+		if utf8.len(Metadata) == nil or utf8.len(Metadata) > 200 then
+			return UserMessage(Self, Id, Enum.TextChatMessageStatus.Unknown, "", "", UserId, Sent)
+		end
+		local Message = UserMessage(Self, Id, Enum.TextChatMessageStatus.Sending, Text, Metadata, UserId, Sent)
+		R.FireEvent(TextChatService, "SendingMessage", Message)
+		Decorate(TextChatService, Message)
+		Decorate(Self, Message)
+		Displayed(Message)
+		Waiting[Id] = coroutine.running()
+		if R.SendChat then
+			R.SendChat(Self, nil, Id, Text, Metadata, Sent)
+		else
+			Missing("TextChannel", "SendAsync (no server: the message comes back to its sender alone)")
+			task.defer(Receive, Self, Id, Enum.TextChatMessageStatus.Success, Text, Metadata, UserId, Sent)
+		end
+		return coroutine.yield()
+	end)
 	Method("TextChatService", "DisplayBubble", function(Self, ...)
 		local Target, Text = CastAll({ { "Object" }, { "string" } }, ...)
 		ClientOnly("DisplayBubble")
-		R.FireEvent(Self, "BubbleDisplayed", Target, NewMessage(Text, ""))
+		local Message = NewMessage(Text, "")
+		local Callback = R.GetCallback(Self, "OnBubbleAdded")
+		if Callback then
+			task.spawn(Callback, Message, Target)
+		end
+		R.FireEvent(Self, "BubbleDisplayed", Target, Message)
 		Missing("TextChatService", "DisplayBubble (the bubble is not drawn)")
 	end)
 end
@@ -4014,6 +4141,8 @@ do
 		local Source = Create("TextSource")
 		Source.Name = Player.Name
 		RawSet(Source, "UserId", UserId)
+		-- ("If false, user can only read messages": a user a script adds chats until a script takes that away)
+		RawSet(Source, "CanSend", true)
 		R.SetParent(Source, Channel)
 		return Source, true
 	end

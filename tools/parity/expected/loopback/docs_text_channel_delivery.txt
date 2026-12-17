@@ -1,0 +1,13 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/TextChannel
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+server: asked yes 2
+server: asked one 2
+server: asked word 2
+server: asked no 2
+server: asked none 2
+client1: sent yes Success
+client1: sent one Success
+client1: sent word Success
+client1: sent no Success
+client1: sent none Success
+client2: got yes one word

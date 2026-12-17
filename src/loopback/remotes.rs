@@ -82,6 +82,8 @@ pub struct Remotes {
     /// Cached NameId for OnServerEvent / OnClientEvent and OnServerInvoke / OnClientInvoke
     event_id: Cell<Option<NameId>>,
     callback_id: Cell<Option<NameId>>,
+    /// The TextChannel class: a message to one is a chat message ([`chat_arrived`])
+    text_channel: Cell<Option<crate::ClassId>>,
 }
 
 impl Remotes {
@@ -144,6 +146,7 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, side: Side) -> LuaResult<()> {
     if let Some(endpoint) = engine.loopback.borrow().as_ref() {
         endpoint.remotes.event_id.set(name(event_name(side)));
         endpoint.remotes.callback_id.set(name(callback_name(side)));
+        endpoint.remotes.text_channel.set(reflection.class_id("TextChannel"));
     }
     let classes: Vec<_> = ["RemoteEvent", "UnreliableRemoteEvent"].iter().filter_map(|class| reflection.class_id(class).map(|id| (*class == "UnreliableRemoteEvent", id))).collect();
     let mut behaviors = engine.behaviors.borrow_mut();
@@ -226,6 +229,33 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, side: Side) -> LuaResult<()> {
         }
     }
     engine.clear_member_cache();
+    install_chat(lua, engine)
+}
+
+/// services.luau's R.SendChat(channel, player, ...): a TextChannel's message over the link, a client's to its server (`player` nil) or
+/// a server's to `player`'s client, as a remote event's arguments go. [`chat_arrived`] takes it on the other side.
+fn install_chat(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
+    let e = engine.clone();
+    let send = crate::lua::lua_fn(lua, move |lua, args: LuaMultiValue| {
+        let channel = args.front().and_then(crate::lua::instance_id).ok_or_else(|| LuaError::runtime("SendChat: no channel"))?;
+        let to = args.get(1).and_then(crate::lua::instance_id).map_or(To::All, To::Player);
+        let message = wire::capture_iter(lua, &e, args.iter().skip(2), args.len()).map_err(|refused| LuaError::runtime(bindable::Refused::text(refused)))?;
+        let _ = send_event(&e, channel, message, false, to);
+        Ok(())
+    })?;
+    lua.named_registry_value::<LuaTable>(crate::lua::stubs::STUBS)?.raw_set("SendChat", send)
+}
+
+/// A TextChannel's message at the receive point (services.luau R.ChatArrived): on the server after the player who sent it
+fn chat_arrived(lua: &Lua, engine: &Rc<Engine>, channel: InstanceId, values: &[Value]) -> LuaResult<()> {
+    let arrived: LuaFunction = lua.named_registry_value::<LuaTable>(crate::lua::stubs::STUBS)?.raw_get("ChatArrived")?;
+    let mut arguments = LuaMultiValue::with_capacity(values.len() + 1);
+    arguments.push_back(instance_value(lua, engine, channel)?);
+    for value in values {
+        arguments.push_back(crate::lua::convert::to_lua(lua, engine, value)?);
+    }
+    let thread = lua.create_thread(arrived)?;
+    crate::scheduler::resume(lua, engine, &thread, arguments);
     Ok(())
 }
 
@@ -420,9 +450,7 @@ fn cached_callback(engine: &Engine, endpoint: &Endpoint) -> Option<NameId> {
 pub fn deliver_event(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, bridge: &Rc<Bridge>, remote: InstanceId, args: Box<[Wire]>) -> LuaResult<()> {
     let map = mapper(engine, endpoint, bridge);
     let Some(remote) = map(remote) else { return Ok(()) };
-    if engine.state.borrow().dom.get(remote).is_none() {
-        return Ok(());
-    }
+    let Some(class) = engine.state.borrow().dom.get(remote).map(|instance| instance.class) else { return Ok(()) };
     let mut values = Vec::with_capacity(args.len() + usize::from(endpoint.side == Side::Server));
     if endpoint.side == Side::Server {
         let player = bridge.player.get().map(|(server, _)| server);
@@ -431,6 +459,9 @@ pub fn deliver_event(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, br
     for arg in args.into_vec() {
         values.push(wire::delivered(lua, engine, arg, &map)?);
     }
+    if endpoint.remotes.text_channel.get() == Some(class) {
+        return chat_arrived(lua, engine, remote, &values);
+    }
     dispatch_event(engine, endpoint, remote, values)
 }
 
@@ -438,9 +469,7 @@ pub fn deliver_event(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, br
 pub(super) fn deliver_event_ref(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, bridge: &Rc<Bridge>, remote: InstanceId, args: &[Wire]) -> LuaResult<()> {
     let map = mapper(engine, endpoint, bridge);
     let Some(remote) = map(remote) else { return Ok(()) };
-    if engine.state.borrow().dom.get(remote).is_none() {
-        return Ok(());
-    }
+    let Some(class) = engine.state.borrow().dom.get(remote).map(|instance| instance.class) else { return Ok(()) };
     let mut values = Vec::with_capacity(args.len() + usize::from(endpoint.side == Side::Server));
     if endpoint.side == Side::Server {
         let player = bridge.player.get().map(|(server, _)| server);
@@ -448,6 +477,9 @@ pub(super) fn deliver_event_ref(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<En
     }
     for arg in args {
         values.push(wire::delivered_ref(lua, engine, arg, &map)?);
+    }
+    if endpoint.remotes.text_channel.get() == Some(class) {
+        return chat_arrived(lua, engine, remote, &values);
     }
     dispatch_event(engine, endpoint, remote, values)
 }

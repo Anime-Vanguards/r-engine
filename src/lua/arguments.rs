@@ -162,6 +162,7 @@ pub(crate) const CHECKED_EMULATED: &[(&str, &str)] = &[
     ("Terrain", "SetMaterialSlot"),
     ("TestService", "Check"), ("TestService", "Error"), ("TestService", "Message"), ("TestService", "Warn"),
     ("TextChannel", "AddUserAsync"),
+    ("TextChannel", "SendAsync"),
     ("TextChannel", "SetDirectChatRequester"),
     ("TextService", "GetTextSize"),
     ("TweenService", "GetValue"), ("TweenService", "SmoothDamp"),
