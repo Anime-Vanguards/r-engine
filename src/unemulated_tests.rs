@@ -102,7 +102,7 @@ fn an_unemulated_method_answers_a_value_of_its_type() {
 	Is("string ", game:GetService("ModerationService"):CreateReviewableContentKey("x"))
 	Is("table 0", Analyzer:GetSpectrum())
 	Is("table 0", Instance.new("Part"):GetTouchingParts())
-	Is("EnumItem Enum.VRTouchpadMode.Touch", game:GetService("VRService"):GetTouchpadMode(Enum.VRTouchpad.Left))
+	Is("EnumItem Enum.PredictionStatus.Authoritative", game:GetService("RunService"):GetPredictionStatus(workspace))
 	Is("Vector3 0, 0, 0", Humanoid:GetMoveVelocity())
 	Is("Vector2 0, 0", Instance.new("ScrollingFrame"):GetScrollVelocity())
 	Is("UDim2 {0, 0}, {0, 0}", Instance.new("UIDragDetector"):GetReferencePosition())
@@ -115,7 +115,7 @@ fn an_unemulated_method_answers_a_value_of_its_type() {
 	First.Parent = workspace
 	assert(Analyzer:GetSpectrum() ~= Analyzer:GetSpectrum())
 	-- a connection nothing fires
-	local Drag = Instance.new("DragDetector")
+	local Drag = Instance.new("UIDragDetector")
 	local One, Two = Drag:AddConstraintFunction(1, function() error("fired") end), Drag:AddConstraintFunction(1, function() end)
 	Is("RBXScriptConnection Connection", One)
 	assert(One ~= Two and One.Connected and Two.Connected)
@@ -140,7 +140,7 @@ end
     // (GetScrollVelocity answers: lua/services.luau)
     assert_eq!(counts.len(), 16, "{summary}");
     assert!(!counts.contains_key("ScrollingFrame.GetScrollVelocity"), "{summary}");
-    assert_eq!((counts["AudioAnalyzer.GetSpectrum"], counts["DragDetector.AddConstraintFunction"], counts["AvatarCreationService.LoadGeneratedAvatarAsync"]), (3, 2, 2));
+    assert_eq!((counts["AudioAnalyzer.GetSpectrum"], counts["UIDragDetector.AddConstraintFunction"], counts["AvatarCreationService.LoadGeneratedAvatarAsync"]), (3, 2, 2));
     assert_eq!(counts["AssetService.CreateTextureAsync"], 1);
 }
 

@@ -12,7 +12,9 @@
 //!   ray, to the bit; `Hit` is the same rotation at `o + d * distance` of the first part the ray meets within 10,000 studs, or at
 //!   `o + d * 10000`, to the bit; `Target` (`target`) is that part or nil, `TargetSurface` the face it was hit on, `Right` when
 //!   none was. Every part counts (CanQuery, CanCollide, CanTouch and Transparency do not matter), but TargetFilter and its
-//!   descendants. They follow the camera within the frame.
+//!   descendants, and the local player's character: "Note that the Character of the Players.LocalPlayer is ignored by the mouse
+//!   automatically" (Roblox's reference, Mouse.TargetFilter; what it costs a client is not measured, so it is not charged). They
+//!   follow the camera within the frame.
 //! - Reading Hit, Target or TargetSurface casts that ray: it costs the work clock what a client spends on it (cost.rs
 //!   MOUSE_RAY; Studio 0.747), sees only the parts the spatial index has taken in, and takes nothing into it
 //!   ([`pointed`]).
@@ -62,6 +64,9 @@ pub fn record(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
     for name in EVENTS {
         let signal = engine.state.borrow_mut().signals.create_labelled(Str::from(name), Str::from(format!("Mouse.{name}").as_str()));
         record.raw_set(name, signal_value(lua, engine, signal)?)?;
+        if let Some(id) = engine.reflection.name_id(name) {
+            engine.state.borrow_mut().collection.tools.mouse_events.push((id, signal));
+        }
     }
     Ok(record)
 }
@@ -148,6 +153,14 @@ fn pointed(engine: &Engine, target_filter: Option<NameId>, mouse: InstanceId, or
         Some(Value::Instance(skip)) => Some(skip),
         _ => None,
     };
+    let character = {
+        let state = engine.state.borrow();
+        let name = engine.reflection.name_id("Character");
+        match engine.world().local_player.zip(name).and_then(|(player, name)| state.dom.get(player)?.stored(name)) {
+            Some(Value::Instance(model)) => Some(*model),
+            _ => None,
+        }
+    };
     let world = query::refresh(engine);
     let reach = direction * REACH;
     let length = reach.length();
@@ -176,6 +189,9 @@ fn pointed(engine: &Engine, target_filter: Option<NameId>, mouse: InstanceId, or
     {
         let state = engine.state.borrow();
         for (solid, t, local) in &entered {
+            if character.is_some_and(|model| query::steps_up_to(&state, solid.part, model).0) {
+                continue;
+            }
             let distance = length * t;
             let under = skip.map(|skip| query::steps_up_to(&state, solid.part, skip));
             if let Some((_, steps)) = under {

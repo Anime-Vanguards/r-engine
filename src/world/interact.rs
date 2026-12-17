@@ -37,6 +37,7 @@
 use std::rc::Rc;
 
 use glam::Vec3;
+use mlua::prelude::*;
 
 use super::{camera, frame, query, world_cframe};
 use crate::{
@@ -82,6 +83,10 @@ struct Names {
     clicks: [NameId; 2],
     /// MouseClick's deprecated name
     old_click: Option<NameId>,
+    policy: Option<NameId>,
+    nobody: Option<EnumItemId>,
+    switch_keys: [Option<NameId>; 2],
+    backspace: Option<EnumItemId>,
     /// LeftControl and RightControl
     ctrl: [Option<EnumItemId>; 2],
     /// A prompt's events
@@ -121,6 +126,21 @@ struct Hold {
     key: Option<EnumItemId>,
 }
 
+/// What the mouse did to a dragged object, for services.luau's R.DragStep
+enum Act {
+    Start { detector: InstanceId, part: InstanceId, hit: Vec3 },
+    Move,
+    End,
+}
+
+/// An [`Act`] with the cursor's ray then and whether the modifier key was down
+struct DragAct {
+    act: Act,
+    ray: (Vec3, Vec3),
+    switched: bool,
+    touch: bool,
+}
+
 /// State.interact
 #[derive(Default)]
 pub struct Interact {
@@ -140,6 +160,11 @@ pub struct Interact {
     keys_down: Vec<EnumItemId>,
     /// Whether MouseButton1 went down with Ctrl held ([`tool_click`])
     ctrl_click: bool,
+    /// The DragDetector whose object the mouse drags, where the mouse last was, and the ray and modifier DragStep last got
+    dragging: Option<InstanceId>,
+    drag_at: (f32, f32),
+    drag_last: Option<((Vec3, Vec3), bool)>,
+    drag_acts: Vec<DragAct>,
 }
 
 /// Whether there may be a ClickDetector or a DragDetector: one read each
@@ -185,7 +210,7 @@ fn standing(engine: &Engine, state: &State, names: &Names) -> Option<Vec3> {
 }
 
 /// The first part of the Workspace a ray meets that `sees` lets through
-fn first_part(engine: &Engine, origin: Vec3, reach: Vec3, sees: impl Fn(&State, InstanceId) -> bool) -> Option<InstanceId> {
+fn first_part(engine: &Engine, origin: Vec3, reach: Vec3, sees: impl Fn(&State, InstanceId) -> bool) -> Option<(InstanceId, f32)> {
     if !origin.is_finite() || !reach.length().is_finite() || reach == Vec3::ZERO {
         return None;
     }
@@ -205,19 +230,28 @@ fn first_part(engine: &Engine, origin: Vec3, reach: Vec3, sees: impl Fn(&State, 
             best = Some((part, t));
         }
     }
-    best.map(|(part, _)| part)
+    best
 }
 
 /// The detector the mouse is on, within reach of the player's character: the deepest above the part under it
 fn detector_under(engine: &Engine, names: &Names) -> Option<InstanceId> {
+    detector_hit(engine, names).map(|(detector, ..)| detector)
+}
+
+/// [`detector_under`] with the part under the mouse and where the mouse's ray meets it
+fn detector_hit(engine: &Engine, names: &Names) -> Option<(InstanceId, InstanceId, Vec3)> {
     let (x, y) = engine.state.borrow().interact.mouse?;
     let (origin, direction) = camera::viewport_ray(engine, camera::current(engine)?, x, y, 0.0);
     // (the mouse sees every part, as its Target does: world/mouse.rs)
-    let part = first_part(engine, origin, direction * REACH, |_, _| true)?;
+    let (part, far) = first_part(engine, origin, direction * REACH, |_, _| true)?;
     let state = engine.state.borrow();
     let is_detector = |id: InstanceId| {
         let class = state.dom.at(id).class;
-        class == names.click_detector || Some(class) == names.drag_detector
+        // (a DragDetector: "if false, it does not" respond to user input, Enabled; "No players can interact with" it, Nobody)
+        class == names.click_detector
+            || Some(class) == names.drag_detector
+                && state.dom.boolean(id, names.enabled) != Some(false)
+                && !names.policy.is_some_and(|policy| names.nobody.is_some() && item(&state, id, policy) == names.nobody)
     };
     let mut at = Some(part);
     let detector = loop {
@@ -229,7 +263,91 @@ fn detector_under(engine: &Engine, names: &Names) -> Option<InstanceId> {
     };
     let reach = state.dom.number(detector, names.reach)?;
     let from = standing(engine, &state, names)?;
-    (f64::from(from.distance(position(&state, engine, part))) <= reach).then_some(detector)
+    (f64::from(from.distance(position(&state, engine, part))) <= reach).then_some((detector, part, origin + direction * REACH * far))
+}
+
+/// The cursor's ray where the drag's mouse is, and whether the modifier of `detector` is down
+fn drag_view(engine: &Engine, names: &Names, detector: InstanceId) -> Option<((Vec3, Vec3), bool)> {
+    let (x, y) = engine.state.borrow().interact.drag_at;
+    let ray = camera::viewport_ray(engine, camera::current(engine)?, x, y, 0.0);
+    let state = engine.state.borrow();
+    let switched = names.switch_keys.iter().flatten().filter_map(|&key| item(&state, detector, key)).any(|key| state.interact.keys_down.contains(&key));
+    Some((ray, switched))
+}
+
+/// Notes a drag's move when the cursor's ray or the modifier changed since the last one
+fn drag_moved(engine: &Engine, names: &Names) {
+    let Some(detector) = engine.state.borrow().interact.dragging else { return };
+    let Some(now) = drag_view(engine, names, detector) else { return };
+    let interact = &mut engine.state.borrow_mut().interact;
+    if interact.drag_last.replace(now) != Some(now) {
+        interact.drag_acts.push(DragAct { act: Act::Move, ray: now.0, switched: now.1, touch: interact.input == PromptInput::Touch });
+    }
+}
+
+fn drag_start(engine: &Engine, names: &Names) {
+    let Some((detector, part, hit)) = detector_hit(engine, names) else { return };
+    if Some(engine.state.borrow().dom.at(detector).class) != names.drag_detector {
+        return;
+    }
+    {
+        let interact = &mut engine.state.borrow_mut().interact;
+        let Some(at) = interact.mouse else { return };
+        (interact.drag_at, interact.dragging) = (at, Some(detector));
+    }
+    let Some(now) = drag_view(engine, names, detector) else { return };
+    let interact = &mut engine.state.borrow_mut().interact;
+    interact.drag_last = Some(now);
+    interact.drag_acts.push(DragAct { act: Act::Start { detector, part, hit }, ray: now.0, switched: now.1, touch: interact.input == PromptInput::Touch });
+}
+
+fn drag_end(engine: &Engine, names: &Names) {
+    drag_moved(engine, names);
+    let interact = &mut engine.state.borrow_mut().interact;
+    if interact.dragging.take().is_some() && let Some((ray, switched)) = interact.drag_last.take() {
+        interact.drag_acts.push(DragAct { act: Act::End, ray, switched, touch: interact.input == PromptInput::Touch });
+    }
+}
+
+/// Gives services.luau's R.DragStep what the mouse did since the last frame: it fires the events and moves the object
+fn drag_step(lua: &Lua, engine: &Rc<Engine>, names: &Names) -> LuaResult<()> {
+    drag_moved(engine, names);
+    let acts = std::mem::take(&mut engine.state.borrow_mut().interact.drag_acts);
+    if acts.is_empty() {
+        return Ok(());
+    }
+    let vector = |at: Vec3| LuaValue::Vector(mlua::Vector::new(at.x, at.y, at.z));
+    let list = lua.create_table_with_capacity(acts.len(), 0)?;
+    for DragAct { act, ray: (origin, direction), switched, touch } in acts {
+        let entry = lua.create_table()?;
+        entry.raw_set("Origin", vector(origin))?;
+        entry.raw_set("Direction", vector(direction))?;
+        entry.raw_set("Modified", switched)?;
+        entry.raw_set("Touch", touch)?;
+        match act {
+            Act::Start { detector, part, hit } => {
+                let alive = |id: InstanceId| engine.state.borrow().dom.get(id).is_some();
+                if !alive(detector) || !alive(part) {
+                    continue;
+                }
+                entry.raw_set("Kind", "start")?;
+                entry.raw_set("Detector", crate::lua::instance_value(lua, engine, detector)?)?;
+                entry.raw_set("Part", crate::lua::instance_value(lua, engine, part)?)?;
+                entry.raw_set("Hit", vector(hit))?;
+            }
+            Act::Move => entry.raw_set("Kind", "move")?,
+            Act::End => entry.raw_set("Kind", "end")?,
+        }
+        list.raw_push(entry)?;
+    }
+    let update: LuaFunction = lua.named_registry_value::<LuaTable>(crate::lua::stubs::STUBS)?.raw_get("DragStep")?;
+    let goes_on: bool = update.call(list)?;
+    if !goes_on {
+        // (a drag that was refused, or whose detector went away)
+        let interact = &mut engine.state.borrow_mut().interact;
+        (interact.dragging, interact.drag_last) = (None, None);
+    }
+    Ok(())
 }
 
 /// `event` of `detector` with the player, on a loopback client's server too
@@ -265,6 +383,9 @@ pub fn pointer(engine: &Engine, at: Option<(f32, f32)>) {
     let detectors = {
         let mut state = engine.state.borrow_mut();
         state.interact.mouse = at;
+        if let Some(at) = at {
+            state.interact.drag_at = at;
+        }
         has_detectors(&state, &names)
     };
     if detectors {
@@ -281,7 +402,13 @@ pub fn button(engine: &Engine, right: bool, down: bool, taken: bool) {
         let free = !taken && has_detectors(&engine.state.borrow(), &names);
         let under = if free { detector_under(engine, &names) } else { None };
         engine.state.borrow_mut().interact.pressed[slot] = under;
+        if under.is_some() && !right {
+            drag_start(engine, &names);
+        }
         return;
+    }
+    if !right {
+        drag_end(engine, &names);
     }
     let Some(pressed) = engine.state.borrow_mut().interact.pressed[slot].take() else { return };
     if taken || detector_under(engine, &names) != Some(pressed) {
@@ -342,6 +469,9 @@ pub fn key(engine: &Engine, code: EnumItemId, down: bool, taken: bool) {
     }
     if down && taken {
         return;
+    }
+    if down && Some(code) == names.backspace {
+        crate::services::tools::drop_tools(engine);
     }
     if down {
         let pressed: Vec<InstanceId> = {
@@ -549,11 +679,12 @@ fn fire_visibility(engine: &Engine, prompt: InstanceId, event: Option<NameId>, s
 
 /// A client's frame, after its Heartbeat handlers: what the mouse is on, the holds that lasted long enough, and the prompts that come
 /// and go. With no detector, prompt or hold: a few reads.
-fn step(engine: &Engine) {
-    let Some(names) = names_of(engine) else { return };
+fn step(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
+    let Some(names) = names_of(engine) else { return Ok(()) };
     if has_detectors(&engine.state.borrow(), &names) {
         hover(engine, &names);
     }
+    drag_step(lua, engine, &names)?;
     finish_holds(engine, &names);
     let idle = {
         let state = engine.state.borrow();
@@ -562,6 +693,7 @@ fn step(engine: &Engine) {
     if !idle {
         show(engine, &names);
     }
+    Ok(())
 }
 
 /// The holds that have lasted their prompt's HoldDuration trigger it
@@ -682,6 +814,10 @@ fn names(engine: &Engine) -> Option<Names> {
         hover: [name("MouseHoverEnter")?, name("MouseHoverLeave")?],
         clicks: [name("MouseClick")?, name("RightMouseClick")?],
         old_click: name("mouseClick"),
+        policy: name("PermissionPolicy"),
+        nobody: item("DragDetectorPermissionPolicy", "Nobody"),
+        switch_keys: [name("KeyboardModeSwitchKeyCode"), name("GamepadModeSwitchKeyCode")],
+        backspace: reflection.enum_item("KeyCode", "Backspace"),
         ctrl: ["LeftControl", "RightControl"].map(|text| item("KeyCode", text)),
         own: events("Triggered", "TriggerEnded")?,
         service: events("PromptTriggered", "PromptTriggerEnded")?,
@@ -729,15 +865,14 @@ pub(crate) fn install(engine: &Rc<Engine>) {
                     && interact.holds.is_empty()
                     && interact.shown.is_empty()
                     && interact.indicated.is_empty()
+                    && interact.dragging.is_none()
+                    && interact.drag_acts.is_empty()
             }),
             skipped: None,
         };
         state.sched.add_idle_hook(
             Phase::Heartbeat,
-            Rc::new(|_, engine, _| {
-                step(engine);
-                Ok(())
-            }),
+            Rc::new(|lua, engine, _| step(lua, engine)),
             idle,
         );
     }

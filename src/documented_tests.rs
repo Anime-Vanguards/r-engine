@@ -24,7 +24,8 @@ fn run(options: Options, source: &str, seconds: f64) -> Vec<String> {
 }
 
 /// [`run`] for a player with a mouse and a keyboard when `hands`: `Point(x, y)` moves the mouse, `Button(right, down, taken)` presses
-/// it or lets it go and `Key(name, down)` a key, as a host that replays input does (world/interact.rs).
+/// it or lets it go and `Key(name, down)` a key, as a host that replays input does (world/interact.rs); `Press(button, down)`,
+/// `Push(stick, x, y)` and `At(pointer, x, y)` give the InputActions a GuiButton, a thumbstick and a pointer.
 #[inline(never)]
 fn run_with_hands(options: Options, source: &str, seconds: f64, hands: bool) -> Vec<String> {
     let engine = Engine::new(options).expect("engine");
@@ -53,7 +54,29 @@ fn run_with_hands(options: Options, source: &str, seconds: f64, hands: bool) -> 
             interact::key(&at, at.reflection.enum_item("KeyCode", &name).expect("a KeyCode"), down, false);
             Ok(())
         });
-        for (name, function) in [("Point", point), ("Button", button), ("Key", key)] {
+        let record: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared").raw_get(super::world::mouse::RECORD).expect("the host's record");
+        let mouse = lua.create_function(move |_, (x, y): (f32, f32)| {
+            record.raw_set("X", x)?;
+            record.raw_set("Y", y)
+        });
+        use super::services::input_actions;
+        let at = engine.clone();
+        let press = lua.create_function(move |_, (button, down): (LuaValue, bool)| {
+            input_actions::deliver_button(&at, engine_lua::instance_id(&button).expect("a GuiButton"), down);
+            Ok(())
+        });
+        let code = |engine: &Engine, name: &str| engine.reflection.enum_item("KeyCode", name).expect("a KeyCode");
+        let at = engine.clone();
+        let push = lua.create_function(move |_, (stick, x, y): (String, f32, f32)| {
+            input_actions::deliver_stick(&at, code(&at, &stick), [x, y]);
+            Ok(())
+        });
+        let at = engine.clone();
+        let at_point = lua.create_function(move |_, (pointer, x, y): (String, f32, f32)| {
+            input_actions::deliver_position(&at, code(&at, &pointer), [x, y]);
+            Ok(())
+        });
+        for (name, function) in [("Point", point), ("Button", button), ("Key", key), ("Mouse", mouse), ("Press", press), ("Push", push), ("At", at_point)] {
             env.raw_set(name, function.unwrap()).unwrap();
         }
     }
@@ -732,4 +755,258 @@ fn terrain_fills_a_cylinder_and_an_empty_text_removes_a_locale() {
         1.0,
     );
     assert_eq!(missing, NOTHING);
+}
+
+#[test]
+fn the_mouse_looks_through_the_local_character() {
+    let source = [SCENE, r##"
+        local Wall = Block(workspace)
+        Wall.Size = Vector3.new(12, 12, 1)
+        local Pointer = Player:GetMouse()
+        Mouse(Middle.X, Middle.Y)
+        task.wait()
+        assert(Pointer.Target == Wall)
+        -- "Note that the Character of the Players.LocalPlayer is ignored by the mouse automatically."
+        Root.Size, Root.Position = Vector3.new(12, 12, 1), Vector3.new(0, 0, 6)
+        task.wait()
+        assert(Pointer.Target == Wall, tostring(Pointer.Target))
+        assert(math.abs(Pointer.Hit.Position.Z - 0.5) < 0.01, tostring(Pointer.Hit))
+        Player.Character = nil
+        assert(Pointer.Target == Root, tostring(Pointer.Target))
+        "##].concat();
+    assert_eq!(run_with_hands(client(), &source, 1.0, true), NOTHING);
+}
+
+#[test]
+fn backspace_drops_the_tools_that_may_be_dropped() {
+    let source = [SCENE, r##"
+        Instance.new("Humanoid", Character)
+        local Kept, Dropped = Instance.new("Tool"), Instance.new("Tool")
+        Kept.CanBeDropped = false
+        Kept.Parent, Dropped.Parent = Character, Character
+        Key("Backspace", true)
+        Key("Backspace", false)
+        -- "If true, when the backspace button is pressed, the tool will be parented to Workspace and removed from the player's
+        -- Backpack. If false, nothing will happen when backspace is pressed, and the tool will remain equipped."
+        assert(Dropped.Parent == workspace and Kept.Parent == Character)
+        "##].concat();
+    assert_eq!(run_with_hands(client(), &source, 1.0, true), NOTHING);
+}
+
+#[test]
+fn haptic_motors_and_touchpads_keep_what_a_client_sets() {
+    let missing = run(
+        client(),
+        r##"
+        local Haptics, VR = game:GetService("HapticService"), game:GetService("VRService")
+        local Pad, Large = Enum.UserInputType.Gamepad1, Enum.VibrationMotor.Large
+        -- "This will not return anything if HapticService:SetMotor() has not been called prior."
+        assert(Haptics:GetMotor(Pad, Large) == nil)
+        Haptics:SetMotor(Pad, Large, 0.5)
+        assert(Haptics:GetMotor(Pad, Large) == 0.5 and Haptics:GetMotor(Pad, Enum.VibrationMotor.Small) == nil)
+
+        local Seen = {}
+        VR.TouchpadModeChanged:Connect(function(Which, Mode) table.insert(Seen, Which.Name .. " " .. Mode.Name) end)
+        VR.NavigationRequested:Connect(function(At, From) table.insert(Seen, `{At.X} {From.Name}`) end)
+        VR:SetTouchpadMode(Enum.VRTouchpad.Left, Enum.VRTouchpadMode.ABXY)
+        VR:SetTouchpadMode(Enum.VRTouchpad.Left, Enum.VRTouchpadMode.ABXY)
+        assert(VR:GetTouchpadMode(Enum.VRTouchpad.Left) == Enum.VRTouchpadMode.ABXY)
+        assert(VR:GetTouchpadMode(Enum.VRTouchpad.Right) ~= Enum.VRTouchpadMode.ABXY)
+        VR:RequestNavigation(CFrame.new(3, 0, 0), Enum.UserCFrame.LeftHand)
+        task.wait()
+        -- "Fires if the VRTouchpadMode of a VRTouchpad is changed"; "It fires with a CFrame coordinate and the specified UserCFrame"
+        assert(table.concat(Seen, ",") == "Left ABXY,3 LeftHand", table.concat(Seen, ","))
+        "##,
+        1.0,
+    );
+    assert_eq!(missing, NOTHING);
+}
+
+#[test]
+fn an_r15_body_part_gives_its_joints_to_the_one_that_replaces_it() {
+    let missing = run(
+        client(),
+        r##"
+        local Model = Instance.new("Model", workspace)
+        local Humanoid = Instance.new("Humanoid", Model)
+        Humanoid.RigType = Enum.HumanoidRigType.R15
+        local function Part(Name, Parent)
+            local Made = Instance.new("Part")
+            Made.Name, Made.Anchored, Made.Parent = Name, true, Parent
+            return Made
+        end
+        local Shin, Old = Part("LeftLowerLeg", Model), Part("LeftFoot", Model)
+        Old.CFrame = CFrame.new(3, 4, 5)
+        local Ankle = Instance.new("Motor6D")
+        Ankle.Name, Ankle.Part0, Ankle.Part1, Ankle.Parent = "LeftAnkle", Shin, Old, Old
+        local Foot = Part("LeftFoot")
+        -- "returns false if the specified body part could not be found in the character"; "Unknown will fail"
+        assert(Humanoid:ReplaceBodyPartR15(Enum.BodyPartR15.RightFoot, Foot) == false)
+        assert(Humanoid:ReplaceBodyPartR15(Enum.BodyPartR15.Unknown, Foot) == false)
+        assert(Humanoid:ReplaceBodyPartR15(Enum.BodyPartR15.LeftFoot, Foot) == true)
+        assert(Foot.Parent == Model and Old.Parent == nil and Foot.Position == Vector3.new(3, 4, 5))
+        assert(Ankle.Part0 == Shin and Ankle.Part1 == Foot and Ankle.Parent == Foot)
+        "##,
+        0.1,
+    );
+    assert_eq!(missing, NOTHING);
+}
+
+#[test]
+fn a_rig_is_joined_from_its_attachments() {
+    let missing = run(
+        Options { physics: true, ..client() },
+        r##"
+        local Model = Instance.new("Model")
+        local Humanoid = Instance.new("Humanoid", Model)
+        Humanoid.RigType = Enum.HumanoidRigType.R15
+        local function Part(Name, Attachments)
+            local Made = Instance.new("Part")
+            Made.Name, Made.Anchored = Name, true
+            for Attachment, At in Attachments do
+                local Held = Instance.new("Attachment")
+                Held.Name, Held.CFrame, Held.Parent = Attachment, CFrame.new(0, At, 0), Made
+            end
+            Made.Parent = Model
+            return Made
+        end
+        Part("HumanoidRootPart", { RootRigAttachment = -0.5 })
+        Part("LowerTorso", { RootRigAttachment = 0.2, WaistRigAttachment = 0.4, Other = 1 })
+        Part("UpperTorso", { WaistRigAttachment = -0.8, Other = 2 })
+        Model.Parent = workspace
+        Humanoid:BuildRigFromAttachments()
+        Humanoid:BuildRigFromAttachments()
+        local Joints = {}
+        for _, Joint in Model:GetDescendants() do
+            if Joint:IsA("Motor6D") then
+                table.insert(Joints, `{Joint.Name} {Joint.Part0} {Joint.Part1} {string.format("%.1f", Joint.C0.Y - Joint.C1.Y)}`)
+            end
+        end
+        table.sort(Joints)
+        -- "Using those two attachments, a Motor6D joint is generated based on the parts associated with the two attachments and the
+        -- CFrame of the attachments."
+        local Got = table.concat(Joints, ";")
+        assert(Got == "Root HumanoidRootPart LowerTorso -0.7;Waist LowerTorso UpperTorso 1.2", Got)
+        "##,
+        0.1,
+    );
+    assert_eq!(missing, NOTHING);
+}
+
+#[test]
+fn an_emote_the_description_does_not_have_errors() {
+    let missing = run(
+        client(),
+        r##"
+        local Humanoid = Instance.new("Humanoid", Instance.new("Model", workspace))
+        -- "If the emote could not be played because the emoteName is not found in the HumanoidDescription, this method will give an error."
+        assert(not pcall(Humanoid.PlayEmoteAsync, Humanoid, "Salute"))
+        Instance.new("HumanoidDescription", Humanoid)
+        assert(not pcall(Humanoid.PlayEmoteAsync, Humanoid, "Salute"))
+        "##,
+        0.1,
+    );
+    assert_eq!(missing, NOTHING);
+}
+
+#[test]
+fn a_drag_moves_the_detectors_object_in_its_plane() {
+    let source = [SCENE, r##"
+        local Part = Block(workspace)
+        local Detector = Instance.new("DragDetector")
+        -- "2D motion in the plane perpendicular to the detector's Axis": here the plane that faces the camera
+        Detector.RunLocally, Detector.Axis = true, Vector3.zAxis
+        Detector.Parent = Part
+        Hear(Detector, { "DragStart", "DragContinue", "DragEnd" })
+        Point(Middle.X, Middle.Y)
+        Button(false, true, false)
+        Hears("DragStart")
+        Point(Middle.X + 20, Middle.Y)
+        Hears("DragContinue")
+        assert(Part.Position.X > 0.1 and math.abs(Part.Position.Z) < 0.01, tostring(Part.Position))
+        Button(false, false, false)
+        Hears("DragEnd")
+        -- "If true, the DragDetector responds to user input; if false, it does not."
+        Detector.Enabled = false
+        Button(false, true, false)
+        Point(Middle.X, Middle.Y)
+        Button(false, false, false)
+        Hears("")
+        "##].concat();
+    assert_eq!(run_with_hands(client(), &source, 5.0, true), NOTHING);
+}
+
+#[test]
+fn gui_buttons_thumbsticks_and_pointers_drive_input_actions() {
+    let source = r##"
+        local Storage = game:GetService("ReplicatedStorage")
+        local Button = Instance.new("TextButton")
+        local function Make(Type, Props)
+            local Context = Instance.new("InputContext")
+            local Action = Instance.new("InputAction")
+            Action.Type, Action.Parent = Enum.InputActionType[Type], Context
+            local Binding = Instance.new("InputBinding")
+            for Name, Value in Props do Binding[Name] = Value end
+            Binding.Parent, Context.Parent = Action, Storage
+            return Action, Binding, Context
+        end
+        -- InputBinding.UIButton: "Connects a GuiButton to a boolean action."
+        local Action, _, Context = Make("Bool", { UIButton = Button })
+        local Seen = {}
+        Action.Pressed:Connect(function() table.insert(Seen, "pressed") end)
+        Action.Released:Connect(function() table.insert(Seen, "released") end)
+        Press(Button, true)
+        assert(Action:GetState() == true)
+        Press(Button, false)
+        assert(Action:GetState() == false)
+        Context.Enabled = false
+        Press(Button, true)
+        assert(Action:GetState() == false)
+        Press(Button, false)
+        task.wait()
+        assert(table.concat(Seen, " ") == "pressed released", table.concat(Seen, " "))
+
+        -- A thumbstick's KeyCode gives a Direction2D action "Vector2 between (-1, -1) and (1, 1)".
+        local Stick = Make("Direction2D", { KeyCode = Enum.KeyCode.Thumbstick1 })
+        Push("Thumbstick1", 0.5, -1)
+        assert(Stick:GetState() == Vector2.new(0.5, -1), tostring(Stick:GetState()))
+        Push("Thumbstick2", 1, 1)
+        assert(Stick:GetState() == Vector2.new(0.5, -1))
+        Push("Thumbstick1", 0, 0)
+        assert(Stick:GetState() == Vector2.zero)
+
+        -- InputActionType.ViewportPosition: "the absolute pixel (X, Y) coordinates of a pointer input in the viewport"
+        local Pointer = Make("ViewportPosition", { KeyCode = Enum.KeyCode.MousePosition })
+        At("MousePosition", 320, 200)
+        assert(Pointer:GetState() == Vector2.new(320, 200), tostring(Pointer:GetState()))
+
+        -- InputAction.PreferredBinding: "matches the player's current input device using UserInputService.PreferredInput"
+        local Both, Keyboard = Make("Bool", { KeyCode = Enum.KeyCode.E })
+        Instance.new("InputBinding", Both).KeyCode = Enum.KeyCode.ButtonA
+        assert(Both.PreferredBinding == Keyboard)
+        assert(Stick.PreferredBinding == nil)
+        "##;
+    assert_eq!(run_with_hands(client(), source, 1.0, true), NOTHING);
+}
+
+#[test]
+fn a_ui_modifier_gates_its_binding() {
+    let source = r##"
+        local Button = Instance.new("TextButton")
+        local Context = Instance.new("InputContext", game:GetService("ReplicatedStorage"))
+        local Action = Instance.new("InputAction", Context)
+        local Binding = Instance.new("InputBinding")
+        Binding.KeyCode, Binding.UIModifier, Binding.Parent = Enum.KeyCode.Thumbstick1, Button, Action
+        Action.Type = Enum.InputActionType.Direction2D
+        -- "Specifies a GuiButton that must be pressed for the InputBinding to trigger the parent InputAction."
+        Push("Thumbstick1", 1, 0)
+        assert(Action:GetState() == Vector2.zero)
+        Press(Button, true)
+        Push("Thumbstick1", 0, 1)
+        assert(Action:GetState() == Vector2.yAxis)
+        -- r-engine's own reading: the modifier's release ends what it held, as a key modifier's does
+        Press(Button, false)
+        assert(Action:GetState() == Vector2.zero)
+        "##;
+    assert_eq!(run_with_hands(client(), source, 1.0, true), NOTHING);
 }

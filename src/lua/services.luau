@@ -4502,5 +4502,451 @@ end)
 Method("PluginManager", "CreatePlugin", function()
 	return Create("Plugin")
 end)
+-- DragDetectors (the DragDetector page, the DragDetectorDragStyle and DragDetectorResponseStyle enums, and the guide
+-- create.roblox.com/docs/ui/3D-drag-detectors). world/interact.rs says what the player's mouse does (R.DragStep: "start", "move", "end");
+-- here is what that moves:
+-- - The motion runs along Axis or in the plane perpendicular to it, "relative to the reference frame": the ReferenceInstance's pivot or
+--   WorldCFrame; with none, "in the direction of (or in the plane perpendicular to) the DragDetector.Axis property in world space".
+-- - "In any dimension, if [MaxDragTranslation] is greater than MinDragTranslation, translation will be clamped within that range", in
+--   the reference frame; without one "each drag of the object will reset its limits to its own current world space position".
+-- - The constraint functions take the "proposed motion" and return "modified or unmodified motion. Both the input and output are
+--   expressed relative to the reference frame", "called in order by priority, passing the results along in a chain".
+-- - ResponseStyle: "the position/orientation of an anchored object will be updated to exactly reflect the proposed motion", an unanchored
+--   one under Geometric "will be anchored at the start of the drag and restored to unanchored upon drag release", and under Custom
+--   "will not move at all, but DragFrame will still be updated".
+-- r-engine's own choices: limits apply before the constraint functions; a plane or an axis the cursor's ray runs along keeps the last
+-- motion; hitFrame is the point hit, unturned; DragContinue fires for a frame in which the cursor's ray or the modifier changed.
+-- Left open, so each reports itself: RotateTrackball, the forces that pull an unanchored object under Physical, and a drag a loopback
+-- client's server should answer (RunLocally off).
+do
+	local Kept = setmetatable({}, { __mode = "k" })
+	local function Of(Detector)
+		local Found = Kept[Detector]
+		if not Found then
+			Found = { Constraints = {} }
+			Kept[Detector] = Found
+		end
+		return Found
+	end
+
+	local function Reference(Detector)
+		local Instance_ = Detector.ReferenceInstance
+		if Instance_ and Instance_:IsA("PVInstance") then
+			return Instance_:GetPivot()
+		elseif Instance_ and Instance_:IsA("Attachment") then
+			return Instance_.WorldCFrame
+		end
+		return nil
+	end
+	Method("DragDetector", "GetReferenceFrame", function(Self)
+		local Parent = Self.Parent
+		return Reference(Self) or if Parent and Parent:IsA("PVInstance") then Parent:GetPivot() else CFrame.identity
+	end)
+	-- WorldAxis and WorldSecondaryAxis: "The Axis expressed in world space" and the SecondaryAxis; a write turns them back
+	for World, Own in { WorldAxis = "Axis", WorldSecondaryAxis = "SecondaryAxis" } do
+		local function Turn(Self)
+			local Frame = Reference(Self)
+			return if Frame then Frame.Rotation else CFrame.identity
+		end
+		Getter("DragDetector", World, function(Self)
+			return Turn(Self):VectorToWorldSpace(Self[Own])
+		end)
+		ContentSetter("DragDetector", World, function(Self, Value)
+			Self[Own] = Turn(Self):VectorToObjectSpace(Value)
+			return Value
+		end)
+	end
+	Method("DragDetector", "SetDragStyleFunction", function(Self, Function)
+		Of(Self).Style = Function
+	end)
+	Method("DragDetector", "SetPermissionPolicyFunction", function(Self, Function)
+		Of(Self).Permission = Function
+	end)
+	Method("DragDetector", "AddConstraintFunction", function(Self, Priority, Function)
+		-- (a connection of its own to a signal nothing fires: Disconnect takes the function out of the chain)
+		local Constraints = Of(Self).Constraints
+		local Connection = R.Connection()
+		local At = #Constraints + 1
+		while At > 1 and Constraints[At - 1].Priority > Priority do
+			At -= 1
+		end
+		table.insert(Constraints, At, { Priority = Priority, Function = Function, Connection = Connection })
+		return Connection
+	end)
+
+	local Drag = nil :: any
+
+	-- Where a ray meets the plane through `Point` with `Normal`; nil when it runs along it or away from it
+	local function OnPlane(Ray_, Point, Normal)
+		local Slope = Ray_.Direction:Dot(Normal)
+		if math.abs(Slope) < 1e-4 then
+			return nil
+		end
+		local Far = (Point - Ray_.Origin):Dot(Normal) / Slope
+		return if Far > 0 then Ray_.Origin + Ray_.Direction * Far else nil
+	end
+
+	-- How far along the line through `Point` towards the unit `Axis` the ray passes it closest
+	local function AlongLine(Ray_, Point, Axis)
+		local Between = Point - Ray_.Origin
+		local Cosine = Ray_.Direction:Dot(Axis)
+		local Apart = 1 - Cosine * Cosine
+		if Apart < 1e-6 then
+			return nil
+		end
+		return (Cosine * Ray_.Direction:Dot(Between) - Axis:Dot(Between)) / Apart
+	end
+
+	-- The drag starts over from where the object and the cursor are now
+	local function Anchor(Ray_, Grab, Modified)
+		local Detector = Drag.Detector
+		Drag.Grab = Grab
+		Drag.From = Drag.Object:GetPivot()
+		Drag.Axis = ((if Drag.Frame then Drag.Frame.Rotation else CFrame.identity) * Detector.Axis).Unit
+		Drag.Modified = Modified
+		Drag.Ray = Ray_
+	end
+
+	local function Style(Detector, Modified)
+		local Name = Detector.DragStyle.Name
+		if Name == "BestForDevice" then
+			Name = if Drag.Touch then "TranslatePlane" else "TranslatePlaneOrLine"
+		end
+		if Name == "TranslatePlaneOrLine" then
+			return if Modified then "TranslateLine" else "TranslatePlane"
+		elseif Name == "TranslateLineOrPlane" then
+			return if Modified then "TranslatePlane" else "TranslateLine"
+		end
+		return Name
+	end
+
+	local function Clamped(Detector, Motion)
+		local Low, High, At = Detector.MinDragTranslation, Detector.MaxDragTranslation, Motion.Position
+		local function Limit(Name)
+			return if High[Name] > Low[Name] then math.clamp(At[Name], Low[Name], High[Name]) else At[Name]
+		end
+		return CFrame.new(Limit("X"), Limit("Y"), Limit("Z")) * Motion.Rotation
+	end
+
+	-- The pivot the cursor's ray asks for, in the world; nil leaves the object where it is
+	local function Proposed(Detector, Ray_, View, Modified)
+		local Name, From, Grab, Axis = Style(Detector, Modified), Drag.From, Drag.Grab, Drag.Axis
+		if Name == "Scriptable" then
+			local Function = Of(Detector).Style
+			local Ok, Answer = pcall(Function or function() end, Ray_)
+			if not Ok then
+				R.ScriptError(Answer)
+			end
+			return if Ok and typeof(Answer) == "CFrame" then Answer else nil
+		elseif Name == "TranslateLine" then
+			local Far = AlongLine(Ray_, Grab, Axis)
+			return Far and From + Axis * Far
+		elseif Name == "TranslatePlane" then
+			local Hit = OnPlane(Ray_, Grab, Axis)
+			return Hit and From + (Hit - Grab)
+		elseif Name == "TranslateViewPlane" then
+			-- ("the plane is constantly updated, even while dragging, and will always face the camera's current view")
+			local At = Drag.At or Grab
+			local Hit = OnPlane(Ray_, At, View.LookVector)
+			Drag.At = Hit or At
+			return Hit and From + (Hit - Grab)
+		elseif Name == "RotateAxis" then
+			local Hit = OnPlane(Ray_, Grab, Axis)
+			local Centre = From.Position + Axis * (Grab - From.Position):Dot(Axis)
+			local Old, New = Grab - Centre, Hit and Hit - Centre
+			if not New or Old.Magnitude < 1e-3 or New.Magnitude < 1e-3 then
+				return nil
+			end
+			local Angle = math.atan2(Axis:Dot(Old:Cross(New)), Old:Dot(New))
+			local Low, High = math.rad(Detector.MinDragAngle), math.rad(Detector.MaxDragAngle)
+			if High > Low then
+				-- (the angle the object has turned about the axis from its reference frame, then kept to the limits)
+				local Turn, Angle0 = (if Drag.Frame then Drag.Frame:ToObjectSpace(From) else CFrame.identity), 0
+				local TurnAxis, TurnAngle = Turn:ToAxisAngle()
+				if Drag.Frame then
+					Angle0 = TurnAngle * math.sign(TurnAxis:Dot(Detector.Axis))
+				end
+				Angle = math.clamp(Angle0 + Angle, Low, High) - Angle0
+			end
+			return CFrame.fromAxisAngle(Axis, Angle) * From.Rotation + From.Position
+		end
+		Missing("DragDetector", `DragStyle ({Name})`)
+		return nil
+	end
+
+	local function Follow(Ray_, View, Modified)
+		local Detector, Object = Drag.Detector, Drag.Object
+		if Modified ~= Drag.Modified then
+			local Grab = OnPlane(Ray_, Drag.Grab + (Object:GetPivot().Position - Drag.From.Position), View.LookVector)
+			Anchor(Ray_, Grab or Drag.Grab, Modified)
+		end
+		local Want = Proposed(Detector, Ray_, View, Modified)
+		if not Want then
+			return
+		end
+		local Frame = Drag.Frame or Drag.Start
+		local Motion = Frame:ToObjectSpace(Want)
+		if Detector.DragStyle ~= Enum.DragDetectorDragStyle.Scriptable then
+			Motion = Clamped(Detector, Motion)
+		end
+		for _, Constraint in table.clone(Of(Detector).Constraints) do
+			if Constraint.Connection.Connected then
+				local Ok, Answer = pcall(Constraint.Function, Motion)
+				if not Ok then
+					R.ScriptError(Answer)
+				elseif typeof(Answer) == "CFrame" then
+					Motion = Answer
+				end
+			end
+		end
+		Detector.DragFrame = Motion
+		if Drag.Moves then
+			Object:PivotTo(Frame * Motion)
+		end
+	end
+
+	local function Allowed(Detector, Player, Part)
+		local Policy = Detector.PermissionPolicy
+		if Policy == Enum.DragDetectorPermissionPolicy.Nobody then
+			return false
+		elseif Policy == Enum.DragDetectorPermissionPolicy.Everybody then
+			return true
+		end
+		-- ("failure to register a function or returning an invalid result will prevent all players from dragging")
+		local Function = Of(Detector).Permission
+		if not Function then
+			return false
+		end
+		local Ok, Answer = pcall(Function, Player, Part)
+		if not Ok then
+			R.ScriptError(Answer)
+		end
+		return Ok and Answer == true
+	end
+
+	local function Finish(Player)
+		local Ended = Drag
+		Drag = nil
+		if Ended.Freed and Ended.Freed.Parent then
+			Ended.Freed.Anchored = false
+		end
+		if Ended.Detector.Parent then
+			R.FireEvent(Ended.Detector, "DragEnd", Player)
+		end
+	end
+
+	-- What the mouse did this frame: { Kind, Detector, Part, Ray, Hit, View, Modified, Touch } each
+	R.DragStep = function(Acts)
+		local Player = LocalPlayer()
+		for _, Act in Acts do
+			local Kind, Ray_, View, Modified = Act.Kind, Ray.new(Act.Origin, Act.Direction), workspace.CurrentCamera.CFrame, Act.Modified
+			if Kind == "start" then
+				local Detector = Act.Detector
+				local Object = Detector.Parent
+				if Drag or not (Object and Object:IsA("PVInstance")) or not Allowed(Detector, Player, Act.Part) then
+					continue
+				end
+				if not Detector.RunLocally and R.InLoopback() then
+					Missing("DragDetector", "RunLocally (a drag its server answers)")
+				end
+				Drag = { Detector = Detector, Object = Object, Frame = Reference(Detector), Start = Object:GetPivot(), Touch = Act.Touch } :: any
+				Anchor(Ray_, Act.Hit, Modified)
+				local Root = if Object:IsA("BasePart") then Object else Object.PrimaryPart or Object:FindFirstChildWhichIsA("BasePart", true)
+				local Custom = Detector.ResponseStyle == Enum.DragDetectorResponseStyle.Custom
+				local Fixed = Root ~= nil and Root:IsGrounded()
+				Drag.Moves = not Custom and (Fixed or Detector.ResponseStyle == Enum.DragDetectorResponseStyle.Geometric)
+				if not Custom and not Fixed then
+					if Drag.Moves and Root then
+						Root.Anchored = true
+						Drag.Freed = Root
+					else
+						Missing("DragDetector", "ResponseStyle (Physical on an unanchored object)")
+					end
+				end
+				Detector.DragFrame = (Drag.Frame or Drag.Start):ToObjectSpace(Drag.Start)
+				R.FireEvent(Detector, "DragStart", Player, Ray_, View, CFrame.new(Act.Hit), Act.Part, nil, Modified)
+			elseif Drag and not (Drag.Detector.Parent and Drag.Detector.Enabled) then
+				Finish(Player)
+			elseif Drag and Kind == "move" then
+				Follow(Ray_, View, Modified)
+				Drag.Ray = Ray_
+				R.FireEvent(Drag.Detector, "DragContinue", Player, Ray_, View, nil, Modified)
+			elseif Drag and Kind == "end" then
+				Finish(Player)
+			end
+		end
+		return Drag ~= nil
+	end
+
+	Method("DragDetector", "RestartDrag", function(Self)
+		if Drag and Drag.Detector == Self then
+			local Moved = Drag.Object:GetPivot().Position - Drag.From.Position
+			Drag.Frame = Reference(Self)
+			Anchor(Drag.Ray, Drag.Grab + Moved, Drag.Modified)
+		end
+	end)
+end
+
+
+-- HapticService:SetMotor "Sets the vibration intensity of the specified inputType and vibrationMotor", "Only uses the first value in the
+-- tuple, which should be a number"; GetMotor answers it, and "will not return anything if HapticService:SetMotor() has not been called
+-- prior"
+if R.Side == "client" then
+	local Motors = {}
+	Method("HapticService", "SetMotor", function(_, ...)
+		local Input, Motor = CastAll({ { "UserInputType" }, { "VibrationMotor" } }, ...)
+		local Set = Motors[Input.Value] or {}
+		Motors[Input.Value] = Set
+		Set[Motor.Value] = (select(3, ...))
+	end)
+	Method("HapticService", "GetMotor", function(_, ...)
+		local Input, Motor = CastAll({ { "UserInputType" }, { "VibrationMotor" } }, ...)
+		local Set = Motors[Input.Value]
+		if Set and Set[Motor.Value] ~= nil then
+			return Set[Motor.Value]
+		end
+		return
+	end)
+end
+
+-- VRService, on a client ("This method will only work when used in a LocalScript"): SetTouchpadMode "sets the mode of the specified
+-- VRTouchpad to the specified VRTouchpadMode", GetTouchpadMode answers it (the default, Touch, is the enum's first item: the reference
+-- names none), TouchpadModeChanged "Fires if the VRTouchpadMode of a VRTouchpad is changed" with both; RequestNavigation "requests
+-- navigation to the specified CFrame", which NavigationRequested hears "with a CFrame coordinate and the specified UserCFrame"
+if R.Side == "client" then
+	local Modes = {}
+	local function ModeOf(Pad)
+		return Modes[Pad.Value] or Enum.VRTouchpadMode.Touch
+	end
+	Method("VRService", "GetTouchpadMode", function(_, ...)
+		return ModeOf((CastAll({ { "VRTouchpad" } }, ...)))
+	end)
+	Method("VRService", "SetTouchpadMode", function(Self, ...)
+		local Pad, Mode = CastAll({ { "VRTouchpad" }, { "VRTouchpadMode" } }, ...)
+		if ModeOf(Pad) ~= Mode then
+			Modes[Pad.Value] = Mode
+			R.FireEvent(Self, "TouchpadModeChanged", Pad, Mode)
+		end
+	end)
+	Method("VRService", "RequestNavigation", function(Self, To, From)
+		R.FireEvent(Self, "NavigationRequested", To, From)
+	end)
+end
+
+-- Humanoid:PlayEmoteAsync: "If the emote could not be played because the emoteName is not found in the HumanoidDescription, this method
+-- will give an error" (its text is r-engine's own); PlayEmote, which it supersedes, errors so too. Playing one is not emulated: it
+-- reports itself.
+for _, Name in { "PlayEmoteAsync", "PlayEmote" } do
+	Method("Humanoid", Name, function(Self, Emote)
+		local Description = Self:FindFirstChildOfClass("HumanoidDescription")
+		if not (Description and Description:GetEmotes()[Emote]) then
+			error(`Humanoid:{Name}() failed because {Emote} is not an emote of the HumanoidDescription`, 0)
+		end
+		Missing("Humanoid", Name)
+		return false
+	end)
+end
+
+-- Humanoid:ReplaceBodyPartR15: "Dynamically replaces a R15/Rthro limb part in a Humanoid with a different part", "which will be parented
+-- to the character"; it "returns false if the specified body part could not be found in the character", "Unknown will fail", and "The
+-- name of the part passed in should match with the name of the BodyPartR15 Enum passed in". The joints of the old part go to the new
+-- one, at the new one's own rig attachments, and the old part is destroyed: r-engine's own choice where the reference is silent.
+Method("Humanoid", "ReplaceBodyPartR15", function(Self, BodyPart, Part)
+	local Model = Self.Parent
+	local Name = if BodyPart.Name == "RootPart" then "HumanoidRootPart" else BodyPart.Name
+	local Old = Model and Model:FindFirstChild(Name)
+	if RawGet(Self, "RigType") ~= Enum.HumanoidRigType.R15 or BodyPart == Enum.BodyPartR15.Unknown or Part.Name ~= Name
+		or not (Old and Old:IsA("BasePart")) or Old == Part
+	then
+		return false
+	end
+	for _, Scale in { "BodyDepthScale", "BodyHeightScale", "BodyWidthScale", "HeadScale" } do
+		local Value = Self:FindFirstChild(Scale)
+		if Value and Value:IsA("NumberValue") and Value.Value ~= 1 then
+			Missing("Humanoid", "ReplaceBodyPartR15 (scaling the new part)")
+			break
+		end
+	end
+	Part.CFrame = Old.CFrame
+	Part.Parent = Model
+	for _, Joint in Model:GetDescendants() do
+		if not Joint:IsA("JointInstance") then
+			continue
+		end
+		for Side, Offset in { Part0 = "C0", Part1 = "C1" } do
+			if (Joint :: any)[Side] == Old then
+				local At = Part:FindFirstChild(Joint.Name .. "RigAttachment")
+				if At and At:IsA("Attachment") then
+					(Joint :: any)[Offset] = At.CFrame
+				end
+				(Joint :: any)[Side] = Part
+			end
+		end
+		if Joint.Parent == Old then
+			Joint.Parent = Part
+		end
+	end
+	if Model.PrimaryPart == Old then
+		Model.PrimaryPart = Part
+	end
+	Old:Destroy()
+	return true
+end)
+
+-- Humanoid:BuildRigFromAttachments: "Starting from the humanoid's RootPart, this method collects all Attachments parented in the
+-- current part whose name ends with RigAttachment. It then searches for a matching attachment in the character that shares the same name
+-- as the attachment. Using those two attachments, a Motor6D joint is generated based on the parts associated with the two attachments
+-- and the CFrame of the attachments." Part0 is the part nearer the root; the joint has the attachments' name without RigAttachment and
+-- goes into Part1, as the parts of a default R15 character hold theirs. A pair that is joined already keeps its joint. The standing
+-- height is rigs.luau's.
+do
+	local Suffix = "RigAttachment"
+	local function Join(Model, Part, Seen)
+		Seen[Part] = true
+		for _, From in Part:GetChildren() do
+			if not From:IsA("Attachment") or From.Name:sub(-#Suffix) ~= Suffix then
+				continue
+			end
+			for _, Other in Model:GetChildren() do
+				local To = Other:IsA("BasePart") and not Seen[Other] and Other:FindFirstChild(From.Name)
+				if not (To and To:IsA("Attachment")) then
+					continue
+				end
+				local Joined = false
+				for _, Joint in Model:GetDescendants() do
+					if Joint:IsA("JointInstance") or Joint:IsA("Constraint") then
+						local A, B = nil, nil
+						if Joint:IsA("JointInstance") then
+							A, B = Joint.Part0, Joint.Part1
+						else
+							A, B = Joint.Attachment0 and Joint.Attachment0.Parent, Joint.Attachment1 and Joint.Attachment1.Parent
+						end
+						Joined = Joined or (A == Part and B == Other) or (A == Other and B == Part)
+					end
+				end
+				if not Joined then
+					local Joint = Instance.new("Motor6D")
+					Joint.Name = From.Name:sub(1, -#Suffix - 1)
+					Joint.C0, Joint.C1 = From.CFrame, To.CFrame
+					Joint.Part0, Joint.Part1 = Part, Other
+					Joint.Parent = Other
+				end
+				Join(Model, Other, Seen)
+			end
+		end
+	end
+	local Standing = R.HumanoidPhysics
+	Method("Humanoid", "BuildRigFromAttachments", function(Self)
+		local Root = Self.RootPart
+		if Self.Parent and Root then
+			Join(Self.Parent, Root, {})
+		end
+		if Standing then
+			R.Rigs().RebuildStandingHeight(Self)
+		else
+			Missing("Humanoid", "BuildRigFromAttachments")
+		end
+	end)
+end
 
 return true

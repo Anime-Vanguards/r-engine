@@ -131,6 +131,9 @@ pub(crate) struct Tools {
     held: Vec<Held>,
     /// The Mouse an Equipped event passes, made at the first
     mouse: Option<InstanceId>,
+    /// The signals the host fires the mouse's events on (world/mouse.rs record): a client's tools' mouse has them, as Player:GetMouse()'s
+    /// has ("it fires the Mouse.Button1Down event on the mouse sent to Tool.Equipped", Roblox's reference, BindActivate)
+    pub(crate) mouse_events: Vec<(NameId, crate::signal::SignalId)>,
     /// A server run (else a client's)
     server: bool,
     /// A loopback client's link to its server: the grips of its own tools go there, and the server's arrive as copies
@@ -889,6 +892,8 @@ fn mouse(state: &mut State, reflection: &Reflection, names: &Names) -> Option<In
     state.dom.at_mut(made).set_flag(crate::dom::flags::PARENT_LOCKED, true);
     state.dom.pin(made);
     state.collection.tools.mouse = Some(made);
+    let events = state.collection.tools.mouse_events.clone();
+    state.dom.at_mut(made).cold_mut().signals.get_or_insert_with(Box::default).events.extend(events);
     Some(made)
 }
 
@@ -1062,6 +1067,22 @@ pub(crate) fn unequip_tools(engine: &Engine, humanoid: InstanceId) {
         collect_held_tools(&state, &names, holder)
     };
     move_unequipped(engine, &inline, count, extra, backpack);
+}
+
+/// Backspace pressed by the local player: each equipped tool whose CanBeDropped is on goes to the Workspace (Roblox's reference,
+/// Tool.CanBeDropped: "If true, when the backspace button is pressed, the tool will be parented to Workspace and removed from the
+/// player's Backpack. If false, nothing will happen when backspace is pressed, and the tool will remain equipped")
+pub(crate) fn drop_tools(engine: &Engine) {
+    let dropped: Vec<InstanceId> = {
+        let state = engine.state.borrow();
+        let Some(names) = state.collection.tools.names else { return };
+        let Some(character) = own_character(&state, &names) else { return };
+        let may = |tool: InstanceId| names.can_be_dropped.is_none_or(|name| state.dom.boolean(tool, name) != Some(false));
+        state.dom.at(character).children.iter().copied().filter(|&child| is_tool(&state, &names, child) && may(child)).collect()
+    };
+    for tool in dropped {
+        let _ = crate::lua::instance::set_parent(engine, tool, Some(engine.world().workspace));
+    }
 }
 
 /// Humanoid:EquipTool: anything but a Tool is nothing; a Tool goes into the Humanoid's model after UnequipTools ([`unequip_tools`])

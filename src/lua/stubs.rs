@@ -453,6 +453,18 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             Ok(())
         })?,
     )?;
+    // a connection to a signal nothing fires: what DragDetector:AddConstraintFunction returns (services.luau)
+    let e = engine.clone();
+    r.set("Connection", super::lua_fn(lua, move |lua, ()| super::stand_ins::connection(lua, &e, super::types::new_signal(&e, "AddConstraintFunction")))?)?;
+    // an error of a script's function that the engine's Luau called
+    let e = engine.clone();
+    r.set(
+        "ScriptError",
+        super::lua_fn(lua, move |_, message: LuaValue| {
+            e.output("error", message.to_string()?, None);
+            Ok(())
+        })?,
+    )?;
     let e = engine.clone();
     r.set("InLoopback", super::lua_fn(lua, move |_, ()| Ok(e.loopback.borrow().is_some()))?)?;
     // (Player:RequestStreamAroundAsync's place, on a server: world/gravity.rs request_focus)

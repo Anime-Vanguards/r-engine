@@ -1444,6 +1444,8 @@ pub struct Engine {
     pub(crate) default_sounds: Cell<bool>,
     /// The gamepad a host has connected, when it knows its make: what GetStringForKeyCode calls its buttons (services::key_string)
     pub gamepad_brand: Cell<Option<services::GamepadBrand>>,
+    /// UserInputService.PreferredInput's item, as a host that follows the player's devices answers it (None: the profile's)
+    pub preferred_input: Cell<Option<&'static str>>,
     /// Raw pointer to the game VM's shared script-environment metatable (lua/modules.rs env_meta), so VM checks
     /// on game threads skip looking up `r-engine.vm` even when Actor VMs exist
     pub(crate) game_env_meta: Cell<*const std::ffi::c_void>,
@@ -1533,6 +1535,7 @@ impl Engine {
             player_animate: RefCell::new(None),
             default_sounds: Cell::new(false),
             gamepad_brand: Cell::new(None),
+            preferred_input: Cell::new(None),
             game_env_meta: Cell::new(std::ptr::null()),
         }))
     }

@@ -43,6 +43,9 @@
 //!   Heartbeat, and a notch the next frame keeps it. A Bool or Direction2D action bound to the wheel gets nothing; contexts,
 //!   priorities and Sink act as for a key; a modifier held does not stop a binding without one. Wheel input a GUI takes
 //!   (over a ScrollingFrame) reaches no action: a host does not deliver it.
+//! - From Roblox's reference, not measured: a GuiButton drives the Bool bindings whose UIButton it is and gates those whose
+//!   UIModifier it is ([`deliver_button`]); a thumbstick drives Direction2D ([`deliver_stick`]) and a pointer
+//!   ViewportPosition ([`deliver_position`]); PreferredBinding follows UserInputService.PreferredInput.
 
 use std::{
     cell::{OnceCell, RefCell},
@@ -53,7 +56,7 @@ use mlua::prelude::*;
 use rbx_dom_weak::types as dom;
 use rustc_hash::FxHashMap;
 
-use super::{Behaviors, method, values};
+use super::{Behaviors, getter, method, values};
 use crate::{
     ClassId, Engine, InstanceId, NameId, State,
     instance as core,
@@ -162,6 +165,8 @@ struct Names {
     sink: NameId,
     key_code: NameId,
     modifiers: [NameId; 2],
+    ui_button: NameId,
+    ui_modifier: NameId,
     /// Up, Down, Left, Right, Forward, Backward
     directions: [NameId; 6],
     scale: NameId,
@@ -182,6 +187,8 @@ struct Hold {
     action: InstanceId,
     binding: InstanceId,
     keys: Vec<EnumItemId>,
+    /// The GuiButton (its UIButton) that holds it instead of a key
+    button: Option<InstanceId>,
 }
 
 #[derive(Default)]
@@ -195,6 +202,8 @@ struct InputActions {
     order: RefCell<Vec<InstanceId>>,
     /// The keys and buttons down, as delivered
     down: RefCell<Vec<EnumItemId>>,
+    /// The GuiButtons pressed, as delivered ([`deliver_button`])
+    buttons: RefCell<Vec<InstanceId>>,
     /// The (action, binding) pairs the wheel set, and the frame it last turned in ([`deliver_wheel`])
     wheel: RefCell<Vec<(InstanceId, InstanceId)>>,
     wheel_frame: std::cell::Cell<Option<u64>>,
@@ -227,6 +236,8 @@ fn names(engine: &Engine) -> Option<Rc<Names>> {
                 sink: n("Sink")?,
                 key_code: n("KeyCode")?,
                 modifiers: [n("PrimaryModifier")?, n("SecondaryModifier")?],
+                ui_button: n("UIButton")?,
+                ui_modifier: n("UIModifier")?,
                 directions: [n("Up")?, n("Down")?, n("Left")?, n("Right")?, n("Forward")?, n("Backward")?],
                 scale: n("Scale")?,
                 vector2_scale: n("Vector2Scale")?,
@@ -415,6 +426,16 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         }));
     }
 
+    if let Some(preferred) = name("PreferredBinding") {
+        behaviors.add_getter(n.action, preferred, getter(|lua, engine, id| {
+            let names = names(engine).expect("installed");
+            match preferred_binding(engine, &names, id) {
+                Some(binding) => Ok(crate::lua::instance_value(lua, engine, binding)?),
+                None => Ok(LuaValue::Nil),
+            }
+        }));
+    }
+
     let input = extension(engine).clone();
     // (the wheel's actions go back at the first frame it did not turn in: deliver_wheel)
     let (wheel_input, still) = (input.clone(), input.clone());
@@ -441,7 +462,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     }));
     let watched = [
         n.enabled, n.priority, n.kind, n.key_code,
-        n.modifiers[0], n.modifiers[1],
+        n.modifiers[0], n.modifiers[1], n.ui_button, n.ui_modifier,
         n.directions[0], n.directions[1], n.directions[2], n.directions[3], n.directions[4], n.directions[5],
     ];
     let (change_input, change_names) = (input.clone(), n);
@@ -530,7 +551,7 @@ fn changed(state: &mut State, input: &InputActions, names: &Names, id: InstanceI
                 core::fire_event(state, id, names.state_changed, vec![kind.default_state().value()]);
             }
         }
-    } else if class == names.binding && (name == names.key_code || name == names.kind || names.modifiers.contains(&name) || names.directions.contains(&name)) {
+    } else if class == names.binding && (name == names.key_code || name == names.kind || name == names.ui_button || name == names.ui_modifier || names.modifiers.contains(&name) || names.directions.contains(&name)) {
         let held: Vec<InstanceId> = input.holds.borrow().iter().filter(|hold| hold.binding == id).map(|hold| hold.action).collect();
         for action in held {
             reset(state, input, names, action);
@@ -649,6 +670,181 @@ fn wheel_rest(engine: &Engine) {
     }
 }
 
+/// A binding's UIModifier is pressed, or it has none ("If nil, no modifier is required").
+fn ui_modifier_down(state: &State, input: &InputActions, names: &Names, binding: InstanceId) -> bool {
+    match state.dom.raw_get(binding, names.ui_modifier).and_then(Value::as_instance) {
+        Some(button) => input.buttons.borrow().contains(&button),
+        None => true,
+    }
+}
+
+/// `binding` holds `action` no more: the action goes back to its type's default.
+fn let_go(state: &mut State, input: &InputActions, names: &Names, action: InstanceId, binding: InstanceId) {
+    input.holds.borrow_mut().retain(|hold| hold.binding != binding);
+    let kind = kind_of(state, names, action);
+    set_state(state, input, names, action, kind, kind.default_state());
+}
+
+/// Gives `take` each Automatic binding device input reaches, in delivery order, with its action and the action's type, until a
+/// priority level that held a context with Sink on and a binding that took the input (`take` true) ends.
+fn walk(state: &mut State, input: &InputActions, names: &Names, mut take: impl FnMut(&mut State, InstanceId, Kind, InstanceId) -> bool) {
+    let groups = reachable(state, input, names);
+    let (mut level, mut sunk) = (None, false);
+    for (context, actions) in groups {
+        let priority = context.map_or(1000.0, |c| number(state, c, names.priority, 1000.0));
+        if level != Some(priority) {
+            if sunk {
+                break;
+            }
+            level = Some(priority);
+        }
+        if context.is_some_and(|c| !flag(state, c, names.enabled)) {
+            continue;
+        }
+        let sinks = context.is_some_and(|c| state.dom.boolean(c, names.sink).unwrap_or(false));
+        for action in actions {
+            if !flag(state, action, names.enabled) {
+                continue;
+            }
+            let kind = kind_of(state, names, action);
+            let bindings: Vec<InstanceId> = state.dom.children_of(action).iter().copied().filter(|&b| class_of(state, b) == Some(names.binding)).collect();
+            for binding in bindings {
+                if key(state, binding, names.kind) != Some(names.scriptable) && ui_modifier_down(state, input, names, binding) && take(state, action, kind, binding) {
+                    sunk |= sinks;
+                }
+            }
+        }
+    }
+}
+
+fn modifiers_down(state: &State, input: &InputActions, names: &Names, binding: InstanceId) -> bool {
+    names.modifiers.iter().all(|&m| key(state, binding, m).is_none_or(|modifier| modifier == names.no_key || input.down.borrow().contains(&modifier)))
+}
+
+/// `binding` holds `action` by `keys` or a GuiButton from now on.
+fn hold(input: &InputActions, action: InstanceId, binding: InstanceId, keys: Vec<EnumItemId>, button: Option<InstanceId>) {
+    let mut holds = input.holds.borrow_mut();
+    holds.retain(|hold| hold.binding != binding);
+    holds.push(Hold { action, binding, keys, button });
+}
+
+/// A GuiButton went down or up under the player's pointer. Its Bool actions ("GuiButton to connect to a boolean action": the
+/// bindings whose UIButton it is) are true while it is down, and the bindings whose UIModifier it is answer their input only
+/// while it is ("a GuiButton that must be pressed for the InputBinding to trigger the parent InputAction"). From Roblox's
+/// reference; contexts, priorities and Sink act as for a key. A host calls it as it calls [`deliver`].
+pub fn deliver_button(engine: &Engine, button: InstanceId, down: bool) {
+    let Some(names) = names(engine) else { return };
+    let input = extension(engine);
+    {
+        let mut buttons = input.buttons.borrow_mut();
+        buttons.retain(|&b| b != button);
+        if down {
+            buttons.push(button);
+        }
+    }
+    let mut state = engine.state.borrow_mut();
+    if state.dom.count_of_class(names.action) == 0 {
+        return;
+    }
+    if !down {
+        let held: Vec<(InstanceId, InstanceId, Option<InstanceId>)> = input.holds.borrow().iter().map(|hold| (hold.action, hold.binding, hold.button)).collect();
+        for (action, binding, by) in held {
+            let alive = state.dom.get(action).is_some() && state.dom.get(binding).is_some();
+            if alive && (by == Some(button) || state.dom.raw_get(binding, names.ui_modifier).and_then(Value::as_instance) == Some(button)) {
+                let_go(&mut state, input, &names, action, binding);
+            }
+        }
+        return;
+    }
+    walk(&mut state, input, &names, |state, action, kind, binding| {
+        let bound = state.dom.raw_get(binding, names.ui_button).and_then(Value::as_instance) == Some(button);
+        if !bound || kind != Kind::Bool || !modifiers_down(state, input, &names, binding) {
+            return false;
+        }
+        hold(input, action, binding, Vec::new(), Some(button));
+        set_state(state, input, &names, action, kind, ActionState::Bool(true));
+        true
+    });
+}
+
+/// A thumbstick (`stick`: Thumbstick1 or Thumbstick2) moved to `at`, each axis -1 to 1 and up positive: the Direction2D actions
+/// bound to it by KeyCode take "Vector2 between (-1, -1) and (1, 1)" (Roblox's guide, Input Action System), times Vector2Scale
+/// and Scale; at rest they go back to (0, 0). A host calls it as it calls [`deliver`].
+pub fn deliver_stick(engine: &Engine, stick: EnumItemId, at: [f32; 2]) {
+    let Some(names) = names(engine) else { return };
+    let input = extension(engine);
+    let mut state = engine.state.borrow_mut();
+    if state.dom.count_of_class(names.action) == 0 {
+        return;
+    }
+    if at == [0.0, 0.0] {
+        let held: Vec<(InstanceId, InstanceId)> = input.holds.borrow().iter().filter(|hold| hold.keys.contains(&stick)).map(|hold| (hold.action, hold.binding)).collect();
+        for (action, binding) in held {
+            if state.dom.get(action).is_some() && state.dom.get(binding).is_some() {
+                let_go(&mut state, input, &names, action, binding);
+            }
+        }
+        return;
+    }
+    walk(&mut state, input, &names, |state, action, kind, binding| {
+        if kind != Kind::Direction2D || key(state, binding, names.key_code) != Some(stick) || !modifiers_down(state, input, &names, binding) {
+            return false;
+        }
+        let each = match state.dom.raw_get(binding, names.vector2_scale) {
+            Some(Value::Vector2(s)) => [s.x, s.y],
+            _ => [1.0, 1.0],
+        };
+        let scale = number(state, binding, names.scale, 1.0);
+        hold(input, action, binding, vec![stick], None);
+        set_state(state, input, &names, action, kind, ActionState::Vector2([at[0] * each[0] * scale, at[1] * each[1] * scale]));
+        true
+    });
+}
+
+/// A pointer (`pointer`: MousePosition or TouchPosition) moved to `at`, in viewport pixels: the ViewportPosition actions bound to
+/// it by KeyCode take it ("the absolute pixel (X, Y) coordinates of a pointer input in the viewport", Roblox's reference,
+/// InputActionType) and keep it. A host calls it as it calls [`deliver`].
+pub fn deliver_position(engine: &Engine, pointer: EnumItemId, at: [f32; 2]) {
+    let Some(names) = names(engine) else { return };
+    let input = extension(engine);
+    let mut state = engine.state.borrow_mut();
+    if state.dom.count_of_class(names.action) == 0 {
+        return;
+    }
+    walk(&mut state, input, &names, |state, action, kind, binding| {
+        let takes = kind == Kind::ViewportPosition && key(state, binding, names.key_code) == Some(pointer) && modifiers_down(state, input, &names, binding);
+        if takes {
+            set_state(state, input, &names, action, kind, ActionState::Vector2(at));
+        }
+        takes
+    });
+}
+
+/// InputAction.PreferredBinding: "the InputBinding child that matches the player's current input device using
+/// UserInputService.PreferredInput", the first such child. A binding is the touch screen's with a UIButton or a touch KeyCode, the
+/// gamepad's with one of a gamepad's, else the keyboard and mouse's (r-engine's own reading: the reference has no more).
+fn preferred_binding(engine: &Engine, names: &Names, action: InstanceId) -> Option<InstanceId> {
+    let wanted = match engine.preferred_input.get() {
+        Some(item) => item.to_string(),
+        None => engine.options.profile.device.preferred_input().map_or("KeyboardAndMouse".to_string(), |item| item.to_string()),
+    };
+    let state = engine.state.borrow();
+    state.dom.children_of(action).iter().copied().find(|&binding| {
+        if class_of(&state, binding) != Some(names.binding) {
+            return false;
+        }
+        if state.dom.raw_get(binding, names.ui_button).and_then(Value::as_instance).is_some() {
+            return wanted == "Touch";
+        }
+        let code = std::iter::once(names.key_code).chain(names.directions).filter_map(|name| key(&state, binding, name)).find(|&code| code != names.no_key);
+        code.is_some_and(|code| {
+            let name = engine.reflection.enum_item_info(code).name.to_string();
+            let of = |starts: &[&str]| starts.iter().any(|start| name.starts_with(start));
+            wanted == if of(&["Button", "DPad", "Thumbstick"]) { "Gamepad" } else if of(&["Touch"]) { "Touch" } else { "KeyboardAndMouse" }
+        })
+    })
+}
+
 /// The value a composite binding's held directions give (`held`: the direction keys down), if its action's type has one.
 fn composite(state: &State, names: &Names, binding: InstanceId, kind: Kind, held: &[EnumItemId]) -> Option<ActionState> {
     let scale = number(state, binding, names.scale, 1.0);
@@ -751,7 +947,7 @@ fn press(state: &mut State, input: &InputActions, names: &Names, pressed: EnumIt
             let kind = kind_of(state, names, action);
             let bindings: Vec<InstanceId> = state.dom.children_of(action).iter().copied().filter(|&b| class_of(state, b) == Some(names.binding)).collect();
             for binding in bindings {
-                if key(state, binding, names.kind) == Some(names.scriptable) {
+                if key(state, binding, names.kind) == Some(names.scriptable) || !ui_modifier_down(state, input, names, binding) {
                     continue;
                 }
                 let key_code = key(state, binding, names.key_code).filter(|&k| k != names.no_key);
@@ -770,7 +966,7 @@ fn press(state: &mut State, input: &InputActions, names: &Names, pressed: EnumIt
                             Some(value) if code == pressed && modifiers_down => {
                                 let mut holds = input.holds.borrow_mut();
                                 holds.retain(|hold| hold.binding != binding);
-                                holds.push(Hold { action, binding, keys: vec![pressed] });
+                                holds.push(Hold { action, binding, keys: vec![pressed], button: None });
                                 drop(holds);
                                 set_state(state, input, names, action, kind, value);
                                 true
@@ -793,7 +989,7 @@ fn press(state: &mut State, input: &InputActions, names: &Names, pressed: EnumIt
                                         hold.keys.clone()
                                     }
                                     None => {
-                                        holds.push(Hold { action, binding, keys: vec![pressed] });
+                                        holds.push(Hold { action, binding, keys: vec![pressed], button: None });
                                         vec![pressed]
                                     }
                                 }
@@ -814,9 +1010,17 @@ fn press(state: &mut State, input: &InputActions, names: &Names, pressed: EnumIt
 }
 
 fn release(state: &mut State, input: &InputActions, names: &Names, released: EnumItemId) {
-    let holds: Vec<(InstanceId, InstanceId, Vec<EnumItemId>)> = input.holds.borrow().iter().map(|hold| (hold.action, hold.binding, hold.keys.clone())).collect();
-    for (action, binding, keys) in holds {
+    let holds: Vec<(InstanceId, InstanceId, Vec<EnumItemId>, bool)> =
+        input.holds.borrow().iter().map(|hold| (hold.action, hold.binding, hold.keys.clone(), hold.button.is_some())).collect();
+    for (action, binding, keys, by_button) in holds {
         if state.dom.get(action).is_none() || state.dom.get(binding).is_none() {
+            continue;
+        }
+        if by_button {
+            // (a GuiButton holds it: only its modifiers are keys)
+            if names.modifiers.iter().any(|&m| key(state, binding, m) == Some(released)) {
+                let_go(state, input, names, action, binding);
+            }
             continue;
         }
         let kind = kind_of(state, names, action);
