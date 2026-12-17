@@ -984,6 +984,11 @@ print('{who} back', Own())"
 /// main charges, and raises main's message. The numbers are main's (1cee0eef), measured with R_ENGINE_WORK_COUNTERS=1: re-measure them
 /// on main if main changes how the VM's library functions are charged. Before, a wrapper raised the argument errors from an engine
 /// function's frame, whose work is not charged: `getfenv(-1)` 200 times charged no string or allocation bytes (main: 24,400 and 86).
+/// The script keeps the position prefix of its first positioned message (`Where`). The VM makes that string for each positioned
+/// error and finds the last one while it is still in memory, so the first such case pays for it (`getfenv(-1) direct`: 2 strings,
+/// 177 bytes) and the later ones do not. Without the reference a collection between two of those cases freed it, and the next
+/// one paid again (58 bytes, a string and a library object more): which one moved with how much the engine's own Luau had
+/// allocated by then, as it did for `setfenv(f, 1) direct` when lua/services.luau grew.
 #[test]
 fn getfenv_and_setfenv_errors_charge_what_mains_do() {
     let root = scratch("fenv-errors");
@@ -1002,7 +1007,7 @@ local Cases = {
 	{ \"setfenv('x', {})\", setfenv, 'x', T },
 	{ 'setfenv(99, {})', setfenv, 99, T },
 }
-local Out = table.create(32)
+local Out, Where = table.create(32), nil
 for _, Case in Cases do
 	for _, Direct in { false, true } do
 		local Fn, A, B = Case[2], Case[3], Case[4]
@@ -1016,6 +1021,7 @@ for _, Case in Cases do
 		for _, Key in Keys do table.insert(Parts, Key .. '=' .. ((After[Key] or 0) - (Before[Key] or 0))) end
 		local _, Message = pcall(if Direct then Call else function() return Fn(A, B) end)
 		table.insert(Out, Case[1] .. (if Direct then ' direct ' else ' pcall ') .. table.concat(Parts, ' ') .. ' ' .. (if type(Message) == 'string' then Message else typeof(Message)))
+		Where = Where or if Direct and type(Message) == 'string' then string.match(Message, '^.-:%d+: ') else nil
 	end
 end
 for _, Line in Out do print(Line) end");
