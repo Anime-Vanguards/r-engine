@@ -1,0 +1,3 @@
+# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
+# captured: 2026-12-03
+InsertService.CreateMeshPartAsync | c0: Argument 3 missing or nil | n3: Argument 3 missing or nil | b3: Unable to cast string to RenderFidelity | n2: Argument 2 missing or nil | b2: Unable to cast string to CollisionFidelity | n1: Argument 1 missing or nil | b1: Unable to cast double to ContentId
