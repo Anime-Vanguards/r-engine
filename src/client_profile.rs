@@ -143,6 +143,9 @@ pub struct Device {
     pub camera: Option<(f64, f64)>,
     /// GuiService's topbar inset, in pixels (a GUI layer's, 58 in a client with Roblox's topbar). Unset: 0
     pub topbar_inset: Option<f64>,
+    /// The screen's cutouts (a phone's camera notch, its home bar), `[left, top, right, bottom]` in pixels of the viewport. What
+    /// they leave is the device safe area (Enum.ScreenInsets.DeviceSafeInsets). Unset: none
+    pub safe_insets: Option<[f64; 4]>,
     /// Player:GetNetworkPing(), in seconds. Unset: 0.05
     pub network_ping: Option<f64>,
 }
@@ -158,6 +161,25 @@ impl Device {
 
     pub fn topbar_inset(&self) -> f64 {
         self.topbar_inset.unwrap_or(0.0)
+    }
+
+    pub fn safe_insets(&self) -> [f64; 4] {
+        self.safe_insets.unwrap_or_default()
+    }
+
+    /// The device safe area's size: the screen but for its cutouts
+    pub fn safe_size(&self) -> (f64, f64) {
+        let (width, height) = self.viewport();
+        let [left, top, right, bottom] = self.safe_insets();
+        ((width - left - right).max(0.0), (height - top - bottom).max(0.0))
+    }
+
+    /// The core UI safe area's top-left corner on the screen, right of a cutout and below the top bar: where AbsolutePosition
+    /// and an InputObject's Position count from (Camera:ViewportPointToRay's docs: "GuiObject.AbsolutePosition uses the
+    /// CoreUISafeInsets viewport coordinate system")
+    pub fn core_corner(&self) -> (f64, f64) {
+        let [left, top, ..] = self.safe_insets();
+        (left, top + self.topbar_inset())
     }
 
     pub fn touch_enabled(&self) -> bool {
@@ -415,6 +437,16 @@ fn size(map: &Map<String, Json>, path: &str, key: &str) -> Result<Option<(f64, f
     Ok(Some(pair))
 }
 
+/// What a screen's edges lose: `[left, top, right, bottom]`, each 0 or more
+fn insets(map: &Map<String, Json>, path: &str, key: &str) -> Result<Option<[f64; 4]>, String> {
+    let Some(value) = map.get(key) else { return Ok(None) };
+    let sides: Vec<f64> = value.as_array().map(|items| items.iter().filter_map(Json::as_f64).filter(|side| *side >= 0.0 && side.is_finite()).collect()).unwrap_or_default();
+    match (<[f64; 4]>::try_from(sides), value.as_array().map(Vec::len)) {
+        (Ok(sides), Some(4)) => Ok(Some(sides)),
+        _ => Err(format!("{}: expected [left, top, right, bottom], each 0 or more, got {value}", at(path, key))),
+    }
+}
+
 /// An Enum item's name: `enum_name`'s item (checked against the reflection's enums)
 fn enum_item(map: &Map<String, Json>, path: &str, key: &str, enum_name: &str) -> Result<Option<String>, String> {
     let Some(name) = string(map, path, key)? else { return Ok(None) };
@@ -492,7 +524,7 @@ fn stored(value: &Json, name: &str, most: usize) -> Result<(), String> {
 
 pub const SECTIONS: [&str; 12] = ["identity", "device", "settings", "localization", "policy", "ownership", "social", "game", "data", "web", "joinData", "playerScripts"];
 const IDENTITY: [&str; 8] = ["name", "displayName", "userId", "accountAge", "membershipType", "hasVerifiedBadge", "verified", "followUserId"];
-const DEVICE: [&str; 9] = ["kind", "inputs", "preferredInput", "lastInputType", "tenFootInterface", "viewport", "camera", "topbarInset", "networkPing"];
+const DEVICE: [&str; 10] = ["kind", "inputs", "preferredInput", "lastInputType", "tenFootInterface", "viewport", "camera", "topbarInset", "safeInsets", "networkPing"];
 const INPUTS: [&str; 7] = ["keyboard", "mouse", "touch", "gamepad", "accelerometer", "gyroscope", "vr"];
 const SETTINGS: [&str; 5] = ["preferredTextSize", "preferredTransparency", "reducedMotion", "savedQualityLevel", "cameraYInverted"];
 const LOCALIZATION: [&str; 4] = ["localeId", "robloxLocaleId", "systemLocaleId", "countryRegion"];
@@ -590,6 +622,7 @@ impl ClientProfile {
                 viewport: size(map, path, "viewport")?,
                 camera: size(map, path, "camera")?,
                 topbar_inset: non_negative(map, path, "topbarInset", false)?,
+                safe_insets: insets(map, path, "safeInsets")?,
                 network_ping: non_negative(map, path, "networkPing", false)?,
             };
         }
@@ -893,6 +926,7 @@ impl ClientProfile {
         size(&mut map, "viewport", d.viewport);
         size(&mut map, "camera", d.camera);
         put(&mut map, "topbarInset", &d.topbar_inset);
+        put(&mut map, "safeInsets", &d.safe_insets);
         put(&mut map, "networkPing", &d.network_ping);
         section("device", map);
         let s = &self.settings;

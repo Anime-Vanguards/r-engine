@@ -48,6 +48,57 @@ fn run(options: Options, source: &str) -> Vec<String> {
     lines
 }
 
+/// The phone of GuiService:GetInsetArea's docs, whose ScreenInsets.None area is "-59, -58, 792, 334" (851 x 392, a 59 px cutout on
+/// the left, a 58 px top bar): every other area is in the device safe area, AbsolutePosition counts from the core UI safe area's
+/// corner, Camera.ViewportSize is the device safe area's, and ClipToDeviceSafeArea cuts what is hit unless ScreenInsets is None.
+#[test]
+fn a_screens_cutouts_are_left_out_of_its_safe_areas() {
+    let mut options = client();
+    options.profile.device.safe_insets = Some([59.0, 0.0, 40.0, 21.0]);
+    options.profile.device.viewport = Some((851.0, 392.0));
+    let lines = run(
+        options,
+        r#"
+            local function V(Value) return `{Value.X},{Value.Y}` end
+            local GuiService = game:GetService("GuiService")
+            local PlayerGui = game:GetService("Players").LocalPlayer:FindFirstChildOfClass("PlayerGui")
+            local Gui = Instance.new("ScreenGui")
+            Gui.Parent = PlayerGui
+            for _, Name in { "None", "DeviceSafeInsets", "CoreUISafeInsets", "TopbarSafeInsets" } do
+                Gui.ScreenInsets = Enum.ScreenInsets[Name]
+                print(`{Name} {V(Gui.AbsolutePosition)} {V(Gui.AbsoluteSize)} {GuiService:GetInsetArea(Enum.ScreenInsets[Name])}`)
+            end
+            local From, To = GuiService:GetGuiInset()
+            print(`{V(From)} {V(To)} {V(workspace.CurrentCamera.ViewportSize)} {GuiService.TopbarInset}`)
+            Gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+            local Wide = Instance.new("Frame")
+            Wide.Position, Wide.Size = UDim2.fromOffset(-50, 0), UDim2.fromOffset(100, 100)
+            Wide.Parent = Gui
+            task.wait()
+            task.wait()
+            local function Hits() return `{#PlayerGui:GetGuiObjectsAtPosition(-30, 50)} {#PlayerGui:GetGuiObjectsAtPosition(30, 50)}` end
+            local Seen = { V(Wide.AbsolutePosition), Hits() }
+            Gui.ClipToDeviceSafeArea = false
+            table.insert(Seen, Hits())
+            Gui.ClipToDeviceSafeArea = true
+            table.insert(Seen, Hits())
+            Gui.ScreenInsets = Enum.ScreenInsets.None
+            Wide.Position = UDim2.fromOffset(9, 58)
+            table.insert(Seen, Hits())
+            print(table.concat(Seen, " | "))
+        "#,
+    );
+    let expected = [
+        "None -59,-58 851,392 -59, -58, 792, 334",
+        "DeviceSafeInsets 0,-58 752,371 0, -58, 752, 313",
+        "CoreUISafeInsets 0,0 752,313 0, 0, 752, 313",
+        "TopbarSafeInsets 164,-58 588,58 164, -58, 752, 0",
+        "59,58 40,21 752,371 164, 0, 752, 58",
+        "-50,0 | 0 1 | 1 1 | 0 1 | 1 1",
+    ];
+    assert_eq!(lines, expected);
+}
+
 const DETACHED: &str = r#"
     local function V(Value) return `{Value.X},{Value.Y}` end
     local Gui = Instance.new("ScreenGui")

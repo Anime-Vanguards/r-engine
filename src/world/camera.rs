@@ -120,7 +120,8 @@ pub fn viewport_size(engine: &Engine, camera: InstanceId) -> (f32, f32) {
         // (the screen as it is now: a resized window's, [`resize_screen`])
         let profile = engine.profile();
         let device = &profile.device;
-        let (width, height) = device.camera.unwrap_or(device.viewport());
+        // ("the dimensions of the device safe area": Camera.ViewportSize's docs)
+        let (width, height) = device.camera.unwrap_or(device.safe_size());
         let (width, height) = (width.max(1.0), height.max(1.0));
         (width as f32, height as f32)
     } else {

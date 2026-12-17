@@ -762,16 +762,19 @@ impl<'a> Pass<'a> {
     /// (0, 0); measured in a playing client, Studio 0.744, with a 58 px inset: r-engine tools/parity/probes/ui_signals.luau).
     /// Layout records, drawing and hit tests stay in screen pixels; other layers' content is in its own canvas.
     fn set_absolute_position(&mut self, id: InstanceId, x: f64, y: f64) {
-        let mut y = y;
+        let (mut x, mut y) = (x, y);
+        // (the core UI safe area's corner: below the top bar, and right of and below a cutout)
+        let (left, top) = (self.l.safe_insets[0], self.l.safe_insets[1] + self.l.top_inset);
         // (a ScreenGui held by nothing is on no screen: no inset, `unheld`)
-        if self.l.top_inset != 0.0 && !self.loose {
+        if (left != 0.0 || top != 0.0) && !self.loose {
             let (layer, screen) = (self.l.ids.c.LayerCollector, self.l.ids.c.ScreenGui);
             let mut current = Some(id);
             while let Some(node) = current {
                 let class = self.class(node);
                 if self.reflection.class(class).is_a(layer) {
                     if class == screen {
-                        y -= self.l.top_inset;
+                        x -= left;
+                        y -= top;
                     }
                     break;
                 }
@@ -3879,16 +3882,19 @@ impl<'a> Pass<'a> {
                 // in a 0.747 client, r-object P9b and notes/interaction.md "Roblox's own GUI")
                 let band = self.l.topbar_start.filter(|_| insets.is_some_and(|item| item.is_some() && item == self.l.ids.topbar_safe_insets));
                 let inset = if below_topbar { self.l.top_inset } else { 0.0 };
+                // (every area but None's is in the device safe area: Enum.ScreenInsets' docs)
+                let whole = insets.is_some_and(|item| item.is_some() && item == self.l.ids.no_screen_insets);
+                let [left, top, across, down] = if whole { [0.0, 0.0, self.l.viewport_width, self.l.viewport_height] } else { self.l.safe_area() };
                 if let Some(start) = band {
-                    x = start;
-                    y = 0.0;
-                    width = (self.l.viewport_width - x).max(0.0);
+                    x = left + start;
+                    y = top;
+                    width = (across - start).max(0.0);
                     height = self.l.top_inset;
                 } else {
-                    x = 0.0;
-                    y = inset;
-                    width = self.l.viewport_width;
-                    height = self.l.viewport_height - inset;
+                    x = left;
+                    y = top + inset;
+                    width = across;
+                    height = down - inset;
                 }
             } else if class == c.DockWidgetPluginGui || class == c.PluginGui {
                 // `--plugin` dock widgets (story.rs install_plugin): docked over the whole viewport

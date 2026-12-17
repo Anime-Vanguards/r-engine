@@ -469,6 +469,8 @@ pub struct Layout {
     pub viewport_width: f64,
     pub viewport_height: f64,
     pub top_inset: f64,
+    /// The screen's cutouts, left, top, right and bottom (client_profile.rs `Device::safe_insets`)
+    pub safe_insets: [f64; 4],
     /// Where the top bar's band right of Roblox's buttons starts (GuiService.TopbarInset's Min.X: 164, 120 with chat off,
     /// 0 on a gamepad; services/mod.rs TopBar), None without Roblox's top bar: a TopbarSafeInsets ScreenGui is laid out in
     /// that band
@@ -592,6 +594,7 @@ impl Layout {
             viewport_width: if server { 800.0 } else { options.profile.device.viewport().0 },
             viewport_height: if server { 600.0 } else { options.profile.device.viewport().1 },
             top_inset: if server { 0.0 } else { options.profile.device.topbar_inset() },
+            safe_insets: if server { [0.0; 4] } else { options.profile.device.safe_insets() },
             topbar_start: if server { None } else { crate::services::topbar_band_start(options) },
             topbar_host: false,
             unheld_on_screen: false,
@@ -680,6 +683,26 @@ impl Layout {
     /// (101, 110); a Studio server, which has no inset, reads (100, 50) both times.
     pub(crate) fn kept_screen(&self, id: InstanceId) -> Option<[f64; 4]> {
         self.kept_screens.get(&id).copied()
+    }
+
+    /// The device safe area, `[x, y, width, height]` on the screen: what the screen's cutouts leave
+    pub fn safe_area(&self) -> [f64; 4] {
+        let [left, top, right, bottom] = self.safe_insets;
+        [left, top, (self.viewport_width - left - right).max(0.0), (self.viewport_height - top - bottom).max(0.0)]
+    }
+
+    /// What the ScreenGui `root` cuts its objects to: the device safe area with ClipToDeviceSafeArea, "ignored if you set
+    /// ScreenGui.ScreenInsets to None" (its docs). None on a screen without cutouts, whose safe area is all of it.
+    pub fn safe_clip(&self, state: &State, root: InstanceId) -> Option<[f64; 4]> {
+        let n = &self.ids.n;
+        if self.safe_insets == [0.0; 4]
+            || state.dom.at(root).class != self.ids.c.ScreenGui
+            || matches!(state.dom.raw_get(root, n.ClipToDeviceSafeArea), Some(crate::Value::Bool(false)))
+        {
+            return None;
+        }
+        let insets = state.dom.raw_get(root, n.ScreenInsets).and_then(crate::Value::as_enum);
+        (insets.is_none() || insets != self.ids.no_screen_insets).then(|| self.safe_area())
     }
 
     /// A ScreenGui's parent changed: taken out of the DataModel, it keeps the rect its last layout gave it

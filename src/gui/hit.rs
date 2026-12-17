@@ -211,6 +211,7 @@ pub(crate) fn install(engine: &Rc<Engine>) {
     if let Some(name) = engine.reflection.name_id("Visible") {
         names.push(name);
     }
+    names.extend(["ClipToDeviceSafeArea", "ScreenInsets"].into_iter().filter_map(|name| engine.reflection.name_id(name)));
     let names: &'static [NameId] = Box::leak(names.into_boxed_slice());
     let weak = Rc::downgrade(engine);
     engine.hooks.borrow_mut().watch(crate::Watch::names(names).without_part_motion(), Box::new(move |_, _, _| {
@@ -280,7 +281,10 @@ fn collect_root(engine: &Engine, state: &State, layout: &Layout, ids: &Ids, root
         pool: Vec::new(),
     };
     let start = out.len();
-    let clip = place.filter(|place| place.clips).map(|place| [0.0, 0.0, place.laid_out[0], place.laid_out[1]]);
+    let clip = match place {
+        Some(place) => place.clips.then(|| [0.0, 0.0, place.laid_out[0], place.laid_out[1]]),
+        None => layout.safe_clip(state, root),
+    };
     let mut tree = Item { entry: None, z: 0.0, sequence: 0, group: false, children: Vec::new() };
     collect.visit(root, &mut tree, out, None, clip, None, Inherit::default());
     if global {
@@ -705,8 +709,8 @@ pub fn objects_at(engine: &Engine, holder: InstanceId, x: f64, y: f64) -> Vec<In
         super::layout::ensure_uncharged(engine, holder);
     }
     // (whole pixels: a fraction rounds to the nearest, a half up; a BasePlayerGui's point below the top bar)
-    let inset = if collector || server { 0.0 } else { engine.profile().device.topbar_inset() };
-    let (x, y) = ((x + 0.5).floor(), (y + 0.5).floor() + inset);
+    let (left, top) = if collector || server { (0.0, 0.0) } else { engine.profile().device.core_corner() };
+    let (x, y) = ((x + 0.5).floor() + left, (y + 0.5).floor() + top);
     let mut order: Vec<Entry> = Vec::new();
     {
         let layout_guard = engine.layout().borrow();

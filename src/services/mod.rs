@@ -1941,7 +1941,7 @@ fn step_topbar(engine: &Rc<Engine>) -> Result<(), Flow> {
     // (the screen as it is now: a resized window's, world/camera.rs `resize_screen`)
     let profile = engine.profile();
     let device = &profile.device;
-    let rect = dom::Rect::new(dom::Vector2::new(start as f32, 0.0), dom::Vector2::new(device.viewport().0 as f32, device.topbar_inset() as f32));
+    let rect = dom::Rect::new(dom::Vector2::new(start as f32, 0.0), dom::Vector2::new(device.safe_size().0 as f32, device.topbar_inset() as f32));
     let gui = get_service(engine, engine.world().game, "GuiService")?;
     crate::lua::instance::set_property(engine, gui, inset_name, Value::Rect(rect));
     Ok(())
@@ -2096,9 +2096,11 @@ fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, opt
             behaviors.add_getter(gui, n, getter(|_, _, _| Ok(LuaValue::Boolean(true))));
             behaviors.add_setter(gui, n, Rc::new(|_, _, _, _| Ok(())));
         }
-        let inset = device.topbar_inset();
+        // ("from the top-left corner of the screen and the bottom-right corner of the screen respectively": a cutout's too)
+        let (left, top) = device.core_corner();
+        let [_, _, right, bottom] = device.safe_insets();
         if let Some(n) = name(reflection, "GetGuiInset") {
-            behaviors.add_method(gui, n, method(move |lua, _, _, _| Ok(values([vector2(lua, 0.0, inset)?, vector2(lua, 0.0, 0.0)?]))));
+            behaviors.add_method(gui, n, method(move |lua, _, _, _| Ok(values([vector2(lua, left, top)?, vector2(lua, right, bottom)?]))));
         }
         // (a console's client is a ten-foot interface: Roblox's GuiService documentation, not measured)
         let ten_foot = device.ten_foot_interface.unwrap_or(false);

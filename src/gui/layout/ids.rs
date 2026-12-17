@@ -281,6 +281,7 @@ names!(
     AbsolutePosition, AbsoluteSize, AbsoluteRotation, TextBounds, TextFits, AbsoluteContentSize,
     AbsoluteCellSize, AbsoluteCellCount, AbsoluteCanvasSize, AbsoluteWindowSize, Circular, ScrollWheelInputEnabled,
     Adornee, Face, SizingMode, PixelsPerStud, Style, AutoLocalize, TextDirection,
+    ClipToDeviceSafeArea,
 );
 
 macro_rules! classes {
@@ -326,6 +327,8 @@ pub struct Ids {
     /// Name id -> P::* flags
     name_flags: Vec<u8>,
     pub automatic_none: Option<EnumItemId>,
+    /// ScreenInsets.None: the whole screen, cutouts and all
+    pub no_screen_insets: Option<EnumItemId>,
     /// ScreenInsets.CoreUISafeInsets: the one ScreenGui inset that starts below the topbar
     /// (IgnoreGuiInset is a view of it, derived.rs)
     pub core_ui_safe_insets: Option<EnumItemId>,
@@ -424,6 +427,7 @@ impl Ids {
             enum_codes,
             name_flags,
             automatic_none: reflection.enum_item("AutomaticSize", "None"),
+            no_screen_insets: reflection.enum_item("ScreenInsets", "None"),
             core_ui_safe_insets: reflection.enum_item("ScreenInsets", "CoreUISafeInsets"),
             topbar_safe_insets: reflection.enum_item("ScreenInsets", "TopbarSafeInsets"),
             pixels_per_stud: reflection.enum_item("SurfaceGuiSizingMode", "PixelsPerStud"),

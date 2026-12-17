@@ -37,7 +37,7 @@ fn every_field_reads_back() {
         "device": {
             "kind": "phone",
             "inputs": { "keyboard": true, "mouse": false, "touch": true, "gamepad": false, "accelerometer": true, "gyroscope": true, "vr": false },
-            "preferredInput": "Touch", "lastInputType": "Touch", "tenFootInterface": false, "viewport": [844, 390], "camera": [844, 390], "topbarInset": 58, "networkPing": 0.12
+            "preferredInput": "Touch", "lastInputType": "Touch", "tenFootInterface": false, "viewport": [844, 390], "camera": [844, 390], "topbarInset": 58, "safeInsets": [59, 0, 59, 21], "networkPing": 0.12
         },
         "settings": { "preferredTextSize": "Large", "preferredTransparency": 0.5, "reducedMotion": true, "savedQualityLevel": "QualityLevel3", "cameraYInverted": true },
         "localization": { "localeId": "de-de", "robloxLocaleId": "de-de", "systemLocaleId": "de-de", "countryRegion": "DE" },
@@ -55,6 +55,7 @@ fn every_field_reads_back() {
     let read = profile(full.clone());
     let mut expected = full;
     expected["device"]["topbarInset"] = json!(58.0);
+    expected["device"]["safeInsets"] = json!([59.0, 0.0, 59.0, 21.0]);
     expected["game"]["streamingTargetRadius"] = json!(400.0);
     expected["device"]["viewport"] = json!([844.0, 390.0]);
     expected["device"]["camera"] = json!([844.0, 390.0]);
@@ -73,6 +74,9 @@ fn errors_name_the_field() {
     assert!(refused(json!({ "identty": {} })).starts_with("identty is not a client profile field (the fields there: identity, device,"));
     assert!(refused(json!({ "identity": { "userid": 1 } })).starts_with("identity.userid is not a client profile field"));
     assert_eq!(refused(json!({ "identity": { "userId": "x" } })), "identity.userId: expected a number, got \"x\"");
+    for wrong in [json!([1, 2, 3]), json!([1, 2, 3, -4]), json!([1, 2, 3, 4, "x"]), json!(5)] {
+        assert_eq!(refused(json!({ "device": { "safeInsets": wrong.clone() } })), format!("device.safeInsets: expected [left, top, right, bottom], each 0 or more, got {wrong}"));
+    }
     assert_eq!(refused(json!({ "identity": { "userId": 1.5 } })), "identity.userId: expected a whole number, got 1.5");
     assert_eq!(refused(json!({ "identity": { "accountAge": -1 } })), "identity.accountAge: expected 0 or more, got -1");
     assert_eq!(refused(json!({ "identity": { "name": "" } })), "identity.name: a player's name is not empty");

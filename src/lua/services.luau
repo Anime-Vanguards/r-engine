@@ -1197,7 +1197,7 @@ end)
 -- GuiService.TopbarInset: the top bar's band right of Roblox's buttons (R.TopbarStart: services/mod.rs TopBar)
 Getter("GuiService", "TopbarInset", function()
 	if Options.TopbarInset > 0 then
-		return Rect.new(R.TopbarStart(), 0, (R.Screen()), Options.TopbarInset)
+		return Rect.new(R.TopbarStart(), 0, (R.Screen()) - Options.SafeLeft - Options.SafeRight, Options.TopbarInset)
 	end
 	return Rect.new(0, 0, 0, 0)
 end)
@@ -3172,18 +3172,18 @@ end)
 -- TopbarSafeInsets the bar's band right of Roblox's buttons (TopbarInset.Min.X, -inset, width, 0); a client without a top bar answers
 -- the whole screen (0, 0, width, height) for each. The argument is an item, its name or its value; another value raises "Unable to cast
 -- string to ScreenInsets", none "Argument 1 missing or nil" (measured in Roblox 0.747 with its core scripts, rendered 1280 x 720
--- and 844 x 390 touch clients, and a client without them: tools/parity/probes/topbar_inset.luau).
+-- and 844 x 390 touch clients, and a client without them: tools/parity/probes/topbar_inset.luau). A cutout is in None's area only.
 InsetArea = function(Insets)
 	local Name = CastEnum("ScreenInsets", Insets, 1).Name
 	-- (the screen as it is now: a resized window's)
 	local Width, Height = R.Screen()
-	local Inset = Options.TopbarInset
-	if Inset <= 0 then
-		return Rect.new(0, 0, Width, Height)
-	elseif Name == "TopbarSafeInsets" then
-		return Rect.new(R.TopbarStart(), -Inset, Width, 0)
+	local Inset, Left, Top = Options.TopbarInset, Options.SafeLeft, Options.SafeTop
+	local Right, Bottom = Width - Left - Options.SafeRight, Height - Top - Options.SafeBottom - Inset
+	if Name == "None" then -- (a cutout too: "-59, -58, 792, 334" on the docs' phone)
+		return Rect.new(0 - Left, 0 - Top - Inset, Width - Left, Height - Top - Inset)
 	end
-	return Rect.new(0, if Name == "CoreUISafeInsets" then 0 else -Inset, Width, Height - Inset)
+	local Band = Name == "TopbarSafeInsets" and Inset > 0
+	return Rect.new(if Band then R.TopbarStart() else 0, if Name == "CoreUISafeInsets" then 0 else 0 - Inset, Right, if Band then 0 else Bottom)
 end
 
 -- CollectionService:CreateCollection(query, root): a CollectionHandle over a QueryDescendants query below root (the Workspace when

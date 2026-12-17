@@ -1381,6 +1381,9 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let options = lua.create_table()?;
     let device = &engine.options.profile.device;
     options.set("TopbarInset", device.topbar_inset())?;
+    for (side, inset) in ["SafeLeft", "SafeTop", "SafeRight", "SafeBottom"].into_iter().zip(device.safe_insets()) {
+        options.set(side, inset)?;
+    }
     options.set("ViewportWidth", device.viewport().0)?;
     options.set("ViewportHeight", device.viewport().1)?;
     r.set("Options", options)?;
