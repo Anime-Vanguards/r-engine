@@ -2849,25 +2849,7 @@ fn place_voices(inner: &mut Inner, state: &State, engine: &Engine) {
 /// [`world::sound::Listener`]; a Model's frame is its pivot), an entry where it changed, null while there is no listener. An object that
 /// was destroyed can't be read any more.
 fn listen(inner: &mut Inner, state: &State, engine: &Engine, camera: Affine3A) {
-    use world::{sound::Listener, sound_rules as rules};
-    let cframe_name = inner.spot_names.as_ref().map_or_else(|| world::cframe_name(engine), |names| names.cframe);
-    let object = |id: InstanceId| -> Option<rules::Frame> {
-        let instance = state.dom.get(id).filter(|instance| !instance.has(crate::dom::flags::DESTROYED))?;
-        if engine.reflection.is_a(instance.class, "BasePart") {
-            Some(rules::Frame::from(&frame::affine_of(state.dom.raw_get(id, cframe_name))))
-        } else if engine.reflection.is_a(instance.class, "Model") {
-            Some(rules::Frame::from(&world::model_pivot(state, engine, id)))
-        } else {
-            None
-        }
-    };
-    let listener = match &state.sounds.listener {
-        Listener::Camera => rules::Listener::Camera,
-        Listener::CFrame(cframe) => rules::Listener::CFrame(rules::Frame::from(&**cframe)),
-        Listener::ObjectPosition(id) => rules::Listener::ObjectPosition { target: object(*id) },
-        Listener::ObjectCFrame(id) => rules::Listener::ObjectCFrame { target: object(*id) },
-    };
-    let cframe = rules::listener_frame(&listener, rules::Frame::from(&camera)).map(Affine3A::from);
+    let cframe = world::sound::listener_cframe(state, engine, camera);
     if cframe.as_ref().is_some_and(|cframe| !finite_affine(cframe)) {
         return;
     }

@@ -692,6 +692,51 @@ Frames(2)
     assert_eq!(brief(&rows(&events)), ["play 1 S"], "the rows don't change");
 }
 
+/// SoundService's listener properties are the listener, as the reference states them
+/// (<https://create.roblox.com/docs/reference/engine/classes/SoundService>): ListenerCFrame with ListenerType CFrame, ListenerObject
+/// ("Instances with a position, such as a BasePart or an Attachment") with the Object types, nothing heard with it nil; SetListener and
+/// GetListener are the same choice.
+#[test]
+fn the_listener_properties_say_where_the_world_hears_from() {
+    let (events, _) = record(
+        "listener-properties",
+        r#"
+local Service = game:GetService("SoundService")
+local P = Instance.new("Part")
+P.Anchored = true
+P.Position = Vector3.new(5, 0, 0)
+P.Parent = workspace
+local A = Instance.new("Attachment")
+A.Position = Vector3.new(0, 2, 0)
+A.Parent = P
+assert(Service.ListenerType == Enum.ListenerType.Camera)
+Service.ListenerCFrame = CFrame.new(3, 0, 0)
+Service.ListenerType = Enum.ListenerType.CFrame
+local S = New(TWO, "S", P)
+Frames(1)
+S:Play()
+Frames(2)
+Service.ListenerObject = A
+Service.ListenerType = Enum.ListenerType.ObjectCFrame
+Frames(2)
+local Kind, Object = Service:GetListener()
+assert(Kind == Enum.ListenerType.ObjectCFrame and Object == A)
+Service.ListenerObject = nil
+Frames(2)
+Service:SetListener(Enum.ListenerType.CFrame, CFrame.new(7, 1, 0))
+assert(Service.ListenerType == Enum.ListenerType.CFrame and Service.ListenerCFrame == CFrame.new(7, 1, 0))
+Frames(2)
+"#,
+        0.3,
+    );
+    let listener = events["listener"].as_array().unwrap();
+    let at: Vec<Option<(f64, f64)>> = listener
+        .iter()
+        .map(|entry| entry["cframe"].as_array().map(|numbers| (numbers[0].as_f64().unwrap(), numbers[1].as_f64().unwrap())))
+        .collect();
+    assert_eq!(at, [Some((3.0, 0.0)), Some((5.0, 2.0)), None, Some((7.0, 1.0))], "{listener:?}");
+}
+
 /// The group gain is the SoundGroup's Volume times its parent groups'; a group's change writes a row for each voice it changes
 #[test]
 fn a_groups_volume_reaches_its_voices() {

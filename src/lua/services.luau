@@ -2563,15 +2563,15 @@ end)
 
 -- SoundService's listener: Camera until set; SetListener(type, value) takes a CFrame for CFrame, a BasePart or Model for the
 -- Object types ("SoundService:SetListener called with an incorrect argument." without one, "SoundService:SetListener value
--- given is not a valid CFrame when given Enum.ListenerType.CFrame" for anything else there), and GetListener answers it. The
--- engine keeps the choice too (R.SoundListener: world/sound.rs Listener), where a recording reads where the listener is. (The
--- mixer's clock, GetMixerTime, is the audio device's: not emulated.)
+-- given is not a valid CFrame when given Enum.ListenerType.CFrame" for anything else there), and GetListener answers it. They are
+-- ListenerType, ListenerCFrame and ListenerObject (the reference: "Until full rollout, use SoundService:GetListener() and
+-- SoundService:SetListener() instead"), which the engine hears from (world/sound.rs hear_from).
 Method("SoundService", "GetListener", function(Self)
-	local Listener = Extra(Self).Listener
-	if not Listener then
-		return Enum.ListenerType.Camera, nil
+	local Type = Self.ListenerType
+	if Type == Enum.ListenerType.Camera then
+		return Type, nil
 	end
-	return Listener[1], Listener[2]
+	return Type, if Type == Enum.ListenerType.CFrame then Self.ListenerCFrame else Self.ListenerObject
 end)
 Method("SoundService", "SetListener", function(Self, Type, ...)
 	Type = CastAll({ { "ListenerType" } }, Type)
@@ -2582,11 +2582,11 @@ Method("SoundService", "SetListener", function(Self, Type, ...)
 		elseif Type == Enum.ListenerType.CFrame and typeof(Value) ~= "CFrame" then
 			error("SoundService:SetListener value given is not a valid CFrame when given Enum.ListenerType.CFrame", 0)
 		end
-	else
-		Value = nil
 	end
-	Extra(Self).Listener = { Type, Value }
-	R.SoundListener(Type.Name, Value)
+	if Type == Enum.ListenerType.CFrame or Type ~= Enum.ListenerType.Camera and typeof(Value) == "Instance" then
+		Self[if Type == Enum.ListenerType.CFrame then "ListenerCFrame" else "ListenerObject"] = Value
+	end
+	Self.ListenerType = Type
 end)
 
 -- MaterialService: a material's base override is the material's name until SetBaseMaterialOverride names another (any text,

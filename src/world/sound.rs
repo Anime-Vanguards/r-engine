@@ -281,17 +281,61 @@ struct DefaultGetters {
     is_paused: Option<(NameId, WeakGetter)>,
 }
 
-/// Where SoundService hears from (lua/services.luau's SetListener tells it, `R.SoundListener`): the CurrentCamera until set.
-/// A recording reads the frame it gives each frame (record/mod.rs `listen`, by [`rules::listener_frame`]): `Camera` the
-/// CurrentCamera's CFrame, `CFrame` the one given, `ObjectPosition` the object's position turned as the camera is, `ObjectCFrame` the
-/// object's CFrame; a Model's is its pivot. (The CFrame boxed: State's layout as it was.)
+/// Where SoundService hears from: its ListenerType, ListenerCFrame and ListenerObject ([`hear_from`]; SetListener writes them,
+/// lua/services.luau), the CurrentCamera until set. [`listener_cframe`] gives its frame, which a recording reads each frame
+/// (record/mod.rs `listen`): `Camera` the CurrentCamera's CFrame, `CFrame` the one given, `ObjectPosition` the object's position
+/// turned as the camera is, `ObjectCFrame` the object's CFrame; a Model's is its pivot, an Attachment's its WorldCFrame; with no
+/// object nothing is heard. (The CFrame boxed: State's layout as it was.)
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum Listener {
     #[default]
     Camera,
     CFrame(Box<glam::Affine3A>),
-    ObjectPosition(InstanceId),
-    ObjectCFrame(InstanceId),
+    ObjectPosition(Option<InstanceId>),
+    ObjectCFrame(Option<InstanceId>),
+}
+
+/// Takes SoundService `service`'s listener properties ([`Listener`]). The reference: "ListenerCFrame: This property is only functional
+/// when ListenerType is set to ListenerType.CFrame. In that scenario, this property determines the world space position from which 3D
+/// Sounds are heard by the player", "ListenerObject: ... If it is set to `nil`, 3D Sounds will not be heard by the player"
+/// (<https://create.roblox.com/docs/reference/engine/classes/SoundService>).
+fn hear_from(state: &mut State, service: InstanceId, [kind, cframe, object]: [NameId; 3], kinds: &[Option<crate::reflection::EnumItemId>; 3]) {
+    let object = match state.dom.raw_get(service, object) {
+        Some(Value::Instance(object)) => Some(*object),
+        _ => None,
+    };
+    let at = match state.dom.raw_get(service, kind) {
+        Some(Value::EnumItem(item)) => kinds.iter().position(|kind| *kind == Some(*item)),
+        _ => None,
+    };
+    state.sounds.listener = match at {
+        Some(0) => Listener::CFrame(Box::new(super::frame::affine_of(state.dom.raw_get(service, cframe)))),
+        Some(1) => Listener::ObjectPosition(object),
+        Some(_) => Listener::ObjectCFrame(object),
+        None => Listener::Camera,
+    };
+}
+
+/// Where the world's Sounds are heard from now, `camera` the CurrentCamera's CFrame ([`Listener`]); None where nothing is heard.
+pub fn listener_cframe(state: &State, engine: &Engine, camera: glam::Affine3A) -> Option<glam::Affine3A> {
+    let object = |id: Option<InstanceId>| -> Option<rules::Frame> {
+        let id = id?;
+        let instance = state.dom.get(id).filter(|instance| !instance.has(crate::dom::flags::DESTROYED))?;
+        if engine.reflection.is_a(instance.class, "BasePart") || engine.reflection.is_a(instance.class, "Attachment") {
+            Some(rules::Frame::from(&super::world_cframe(state, engine, id)))
+        } else if engine.reflection.is_a(instance.class, "Model") {
+            Some(rules::Frame::from(&super::model_pivot(state, engine, id)))
+        } else {
+            None
+        }
+    };
+    let listener = match &state.sounds.listener {
+        Listener::Camera => rules::Listener::Camera,
+        Listener::CFrame(cframe) => rules::Listener::CFrame(rules::Frame::from(&**cframe)),
+        Listener::ObjectPosition(id) => rules::Listener::ObjectPosition { target: object(*id) },
+        Listener::ObjectCFrame(id) => rules::Listener::ObjectCFrame { target: object(*id) },
+    };
+    rules::listener_frame(&listener, rules::Frame::from(&camera)).map(glam::Affine3A::from)
 }
 
 /// The engine's Sounds (State.sounds).
@@ -1948,6 +1992,17 @@ pub(super) fn install(engine: &Rc<Engine>) {
         names.sound_id, names.playing, names.time_position, names.playback_speed,
         names.volume, names.looped, names.regions_enabled, names.playback_region, names.loop_region, names.sound_group,
     ];
+    if let (Some(service), Some(kind), Some(cframe), Some(object)) = (
+        reflection.class_id("SoundService"), reflection.name_id("ListenerType"), reflection.name_id("ListenerCFrame"), reflection.name_id("ListenerObject"),
+    ) {
+        let listening = [kind, cframe, object];
+        let kinds = ["CFrame", "ObjectPosition", "ObjectCFrame"].map(|item| reflection.enum_item("ListenerType", item));
+        hooks.add_non_motion_hook(&listening, Box::new(move |state, id, _| {
+            if state.dom.at(id).class == service {
+                hear_from(state, id, listening, &kinds);
+            }
+        }));
+    }
     let (n, weak) = (names.clone(), Rc::downgrade(engine));
     // A moving BasePart cannot be a Sound.
     hooks.add_non_motion_hook(&watched, Box::new(move |state, id, name| {
