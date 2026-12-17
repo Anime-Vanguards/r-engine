@@ -347,17 +347,44 @@ test("every job sets up the compile cache before it restores the two caches, and
 	}
 });
 
+// A job of the workflow: its text from its key to the next job's
+function jobText(name) {
+	const after = WORKFLOW.split(new RegExp(`^  ${name}:\\r?\\n`, "m"))[1];
+	assert(after, `a ${name} job`);
+	return after.split(/^  [\w-]+:\r?\n/m)[0];
+}
+
 test("the pages job publishes the built parity page from main alone, checks out nothing and may write only to Pages", () => {
-	const pages = WORKFLOW.split(/^  pages:\r?\n/m)[1];
-	assert(pages, "a pages job");
-	assert.match(pages, /\(github\.event_name == 'push' \|\| github\.event_name == 'workflow_dispatch'\) && github\.ref == 'refs\/heads\/main'/);
-	// (a rerun's Pages artifact must not share a name with the first attempt's)
-	assert.match(pages, /name: github-pages-\$\{\{ github\.run_attempt \}\}[\s\S]*artifact_name: github-pages-\$\{\{ github\.run_attempt \}\}/);
+	const [upload, pages, check] = ["pages-upload", "pages", "pages-check"].map(jobText);
+	for (const job of [upload, pages, check]) {
+		assert.match(job, /\(github\.event_name == 'push' \|\| github\.event_name == 'workflow_dispatch'\) && github\.ref == 'refs\/heads\/main'/);
+		// (a failed publish does not fail the workflow)
+		assert.match(job, /^    continue-on-error: true\r?\n/m);
+		assert.doesNotMatch(job, /actions\/checkout@/);
+	}
+	// (a rerun's Pages artifact must not share a name with the first attempt's, and the publish job takes the name the upload used)
+	assert.match(upload, /name: parity-page\r?\n/);
+	assert.match(upload, /outputs:\r?\n      artifact: github-pages-\$\{\{ github\.run_attempt \}\}\r?\n/);
+	assert.match(upload, /upload-pages-artifact@[\s\S]*name: github-pages-\$\{\{ github\.run_attempt \}\}/);
+	assert.match(pages, /artifact_name: \$\{\{ needs\.pages-upload\.outputs\.artifact \}\}/);
+	// deploy-pages looks for the artifact once, so the upload job ends only when a download by name has found it: its last
+	// try is neither conditional on success nor allowed to fail
+	const tries = upload.split(/^      - /m).filter(step => step.includes("download-artifact@") && step.includes("name: github-pages-${{ github.run_attempt }}"));
+	assert.equal(tries.length, 3);
+	assert.deepEqual(tries.map(step => step.includes("continue-on-error: true")), [true, true, false]);
+	assert.match(pages, /^    needs: pages-upload\r?\n/m);
+	// the publish job has the deploy action and nothing else, and it alone may write to Pages: the other two have no
+	// permission at all
 	assert.match(pages, /permissions:\r?\n      pages: write\r?\n      id-token: write\r?\n    environment:/);
-	assert.match(pages, /name: parity-page\r?\n/);
 	assert.doesNotMatch(pages, /actions\/checkout@|run:/);
-	// (and no other job may write to Pages)
+	assert.deepEqual(pages.match(/uses: [^@\s]+/g), ["uses: actions/deploy-pages"]);
 	assert.equal(WORKFLOW.split("pages: write").length, 2);
+	for (const job of [upload, check]) assert.match(job, /^    permissions: \{\}\r?\n/m);
+	// the check says so when the page was not published, and fails
+	assert.match(check, /^    needs: pages\r?\n/m);
+	assert.match(check, /PUBLISHED: \$\{\{ needs\.pages\.outputs\.url \}\}/);
+	assert.match(pages, /outputs:\r?\n      url: \$\{\{ steps\.deploy\.outputs\.page_url \}\}/);
+	assert.match(check, /::error title=The live parity page is out of date::/);
 });
 
 test("the source checks run once, in the standalone job, before any step that a failed download or restore could skip them with", () => {
