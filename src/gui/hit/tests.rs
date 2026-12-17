@@ -131,3 +131,49 @@ fn the_starter_guis_own_call_lists_its_screen_guis_on_a_client() {
     );
     assert_eq!(lines, ["[B,A] [B,A] []", "[Mine] [B,A] []"]);
 }
+
+/// BillboardGui.CurrentDistance and DistanceStep, from the docs: the studs from the camera to the BillboardGui, in whole steps
+/// where there is one, with a changed event only then
+#[test]
+fn a_billboard_gui_reads_its_distance_in_its_steps() {
+    let lines = run(
+        client(),
+        r#"
+        local Camera = workspace.CurrentCamera
+        Camera.CameraType = Enum.CameraType.Scriptable
+        Camera.CFrame = CFrame.lookAt(Vector3.new(0, 5, 22), Vector3.new(0, 5, 0))
+        local Block = Instance.new("Part")
+        Block.Anchored = true
+        Block.Size = Vector3.one
+        Block.Position = Vector3.new(0, 5, 0)
+        Block.Parent = workspace
+        local function Board(Step)
+            local Gui = Instance.new("BillboardGui")
+            Gui.Size = UDim2.fromOffset(50, 50)
+            Gui.DistanceStep = Step
+            Gui.Parent = Block
+            return Gui
+        end
+        local Still, Stepped = Board(0), Board(5)
+        task.wait()
+        task.wait()
+        local Changes = { 0, 0 }
+        for Index, Gui in { Still, Stepped } do
+            Gui:GetPropertyChangedSignal("CurrentDistance"):Connect(function()
+                Changes[Index] += 1
+            end)
+        end
+        print(Still.CurrentDistance, Stepped.CurrentDistance)
+        for _, Z in { 23, 31 } do
+            Camera.CFrame = CFrame.lookAt(Vector3.new(0, 5, Z), Vector3.new(0, 5, 0))
+            task.wait()
+            task.wait()
+            print(Still.CurrentDistance, Stepped.CurrentDistance, Changes[1], Changes[2])
+        end
+        Still.StudsOffset = Vector3.new(0, 0, 1)
+        print(Still.CurrentDistance, pcall(function() (Still :: any).CurrentDistance = 3 end))
+        "#,
+    );
+    assert_eq!(lines[..3], ["22 20", "23 20 0 0", "31 30 0 1"]);
+    assert!(lines[3].starts_with("30 false"), "{lines:?}");
+}

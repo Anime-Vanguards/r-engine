@@ -24,6 +24,10 @@ fn with_pass<R>(engine: &Engine, f: impl FnOnce(&mut Pass) -> R) -> Option<R> {
     let hooks = engine.hooks.borrow();
     let mut state = engine.state.borrow_mut();
     let text = engine.gui.text_layouter();
+    if layout.localization_writes != state.localization.writes {
+        layout.localization_writes = state.localization.writes;
+        layout.invalidate();
+    }
     let mut pass = Pass { l: layout, state: &mut state, hooks: &hooks, reflection: &engine.reflection, text: &*text, engine, loose: false };
     Some(f(&mut pass))
 }
@@ -498,6 +502,19 @@ fn read(lua: &Lua, engine: &Engine, id: InstanceId, name: NameId) -> LuaResult<L
     }
 }
 
+/// OpenTypeFeaturesError's getter: what is wrong with the object's OpenTypeFeatures, a styled one too (gui::features)
+fn features_error(features: NameId) -> GetterFn {
+    Rc::new(move |lua, engine, id| {
+        let state = engine.state.borrow();
+        let seen = engine.layout().borrow().as_ref().is_some_and(|layout| layout.styled.get());
+        let error = match crate::gui::styled::seen_get(&state, seen, id.into(), features) {
+            Some(Value::String(text)) => crate::gui::features::parse(&String::from_utf8_lossy(text.as_bytes())).err(),
+            _ => None,
+        };
+        Ok(LuaValue::String(lua.create_string(error.map(|error| error.message()).unwrap_or_default())?))
+    })
+}
+
 /// TextBounds's getter: [`lazy`], then a value the layout held back for this read (pass.rs `holds_text_bounds`) is the
 /// next read's.
 fn text_bounds(name: NameId) -> GetterFn {
@@ -623,6 +640,9 @@ fn install_members(engine: &Rc<Engine>) {
         }
         if let Some(name) = n("TextFits") {
             behaviors.add_getter(text_class, name, lazy(name));
+        }
+        if let (Some(features), Some(error)) = (n("OpenTypeFeatures"), n("OpenTypeFeaturesError")) {
+            behaviors.add_getter(text_class, error, features_error(features));
         }
     }
     if let Some(grid_style) = class("UIGridStyleLayout") {

@@ -235,7 +235,6 @@ const APPEARANCE: &[&str] = &[
     "ShowNativeInput",
     "SliceCenter",
     "SliceScale",
-    "Style",
     "TextColor",
     "TextColor3",
     "TextEditable",
@@ -281,6 +280,7 @@ names!(
     VerticalScrollBarPosition, CanvasPosition, ScreenInsets, Enabled, DisplayOrder, ClipsDescendants,
     AbsolutePosition, AbsoluteSize, AbsoluteRotation, TextBounds, TextFits, AbsoluteContentSize,
     AbsoluteCellSize, AbsoluteCellCount, AbsoluteCanvasSize, AbsoluteWindowSize, Circular, ScrollWheelInputEnabled,
+    Adornee, Face, SizingMode, PixelsPerStud, Style, AutoLocalize, TextDirection,
 );
 
 macro_rules! classes {
@@ -304,8 +304,12 @@ classes!(
     UIComponent, UIBase, CanvasGroup, PlayerGui, CoreGui, StarterGui, PluginGui,
     DockWidgetPluginGui, Players, UICorner, UIDragDetector, UIGradient, UIStroke, ImageLabel,
     ImageButton, ViewportFrame, UIShadow, GuiButton, StyleQuery, Path2D,
-    BillboardGui,
+    BillboardGui, BasePart, Frame, LocalizationTable,
 );
+
+/// The padding each FrameStyle gives a Frame on all sides, in pixels (create.roblox.com/docs/reference/engine/enums/FrameStyle;
+/// Custom "has no padding")
+const FRAME_PADDINGS: [(&str, f64); 6] = [("ChatBlue", 15.0), ("ChatGreen", 15.0), ("ChatRed", 15.0), ("RobloxSquare", 5.0), ("RobloxRound", 5.0), ("DropShadow", 8.0)];
 
 /// Everything the layout resolves once per engine.
 #[derive(Clone)]
@@ -327,6 +331,12 @@ pub struct Ids {
     pub core_ui_safe_insets: Option<EnumItemId>,
     /// ScreenInsets.TopbarSafeInsets: laid out in the top bar's band right of Roblox's buttons (Layout::topbar_start)
     pub topbar_safe_insets: Option<EnumItemId>,
+    /// SurfaceGuiSizingMode.PixelsPerStud: a SurfaceGui sized from its part's face
+    pub pixels_per_stud: Option<EnumItemId>,
+    /// NormalId.Left, Right, Top and Bottom (Front and Back are a part's X by its Y)
+    pub turned_faces: [Option<EnumItemId>; 4],
+    /// The FrameStyles with a padding on all sides, and how many pixels of it
+    pub frame_paddings: Vec<(EnumItemId, f64)>,
 }
 
 impl Ids {
@@ -416,6 +426,9 @@ impl Ids {
             automatic_none: reflection.enum_item("AutomaticSize", "None"),
             core_ui_safe_insets: reflection.enum_item("ScreenInsets", "CoreUISafeInsets"),
             topbar_safe_insets: reflection.enum_item("ScreenInsets", "TopbarSafeInsets"),
+            pixels_per_stud: reflection.enum_item("SurfaceGuiSizingMode", "PixelsPerStud"),
+            turned_faces: ["Left", "Right", "Top", "Bottom"].map(|face| reflection.enum_item("NormalId", face)),
+            frame_paddings: FRAME_PADDINGS.iter().filter_map(|&(style, pixels)| Some((reflection.enum_item("FrameStyle", style)?, pixels))).collect(),
         }
     }
 

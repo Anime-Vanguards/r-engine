@@ -310,6 +310,7 @@ pub(crate) struct StickyKey {
     pub rich: bool,
     pub line_height: Option<u64>,
     pub x_alignment: Option<u32>,
+    pub direction: Option<u32>,
     pub scale: u64,
     pub pixel_scale: u64,
     pub constraint: Option<(Option<u64>, Option<u64>)>,
@@ -325,6 +326,7 @@ pub(crate) struct StickyProbe<'s> {
     pub rich: bool,
     pub line_height: Option<u64>,
     pub x_alignment: Option<u32>,
+    pub direction: Option<u32>,
     pub scale: u64,
     pub pixel_scale: u64,
     pub constraint: Option<(Option<u64>, Option<u64>)>,
@@ -341,6 +343,7 @@ impl StickyProbe<'_> {
             && self.rich == key.rich
             && self.line_height == key.line_height
             && self.x_alignment == key.x_alignment
+            && self.direction == key.direction
             && self.scale == key.scale
             && self.pixel_scale == key.pixel_scale
             && self.constraint == key.constraint
@@ -356,6 +359,7 @@ impl StickyProbe<'_> {
             rich: self.rich,
             line_height: self.line_height,
             x_alignment: self.x_alignment,
+            direction: self.direction,
             scale: self.scale,
             pixel_scale: self.pixel_scale,
             constraint: self.constraint,
@@ -567,6 +571,13 @@ pub struct Layout {
     kept: FxHashMap<InstanceId, [f32; 4]>,
     /// The screen rect ScreenGuis taken out of the DataModel were last laid out in there ([`Layout::kept_screen`])
     kept_screens: FxHashMap<InstanceId, [f64; 4]>,
+    /// The SurfaceGuis sized from a part's face (SizingMode PixelsPerStud) and that part: a new Size of it lays them out again
+    faced: FxHashMap<InstanceId, InstanceId>,
+    /// What automatic localization reads, and the texts it gave at their last layout (an object that shows its Text has none)
+    pub(crate) automatic: Option<crate::services::localization::Automatic>,
+    pub(crate) localized: FxHashMap<InstanceId, crate::value::Str>,
+    /// `Localization::writes` at the last pass
+    pub(crate) localization_writes: u64,
 }
 
 impl Layout {
@@ -637,6 +648,10 @@ impl Layout {
             server_roots: Vec::new(),
             kept: FxHashMap::default(),
             kept_screens: FxHashMap::default(),
+            faced: FxHashMap::default(),
+            automatic: crate::services::localization::Automatic::new(reflection),
+            localized: Default::default(),
+            localization_writes: 0,
         }
     }
 
@@ -987,6 +1002,20 @@ impl Layout {
         if flags & P::COMPUTED != 0 {
             return;
         }
+        if name == n.Size && !self.faced.is_empty() {
+            self.resize_faces(state, id);
+        }
+        // (automatic localization: what a table holds and is in, and the objects it applies to)
+        if instance.class == c.LocalizationTable {
+            self.invalidate();
+            return;
+        }
+        if name == n.AutoLocalize {
+            if state.dom.tracked_count(c.LocalizationTable) > 0 {
+                self.mark_changed(state, id);
+            }
+            return;
+        }
         let class = reflection.class(instance.class);
         // (ZIndex orders what is drawn, not where it is laid out)
         if name == n.ZIndex && class.is_a(c.GuiObject) {
@@ -1015,8 +1044,30 @@ impl Layout {
         }
     }
 
+    /// Notes the part whose face sizes the SurfaceGui `root` (None: none does)
+    pub(crate) fn note_face(&mut self, root: InstanceId, part: Option<InstanceId>) {
+        match part {
+            Some(part) => _ = self.faced.insert(root, part),
+            None => _ = self.faced.remove(&root),
+        }
+    }
+
+    /// Marks the SurfaceGuis sized from a face of `part`, whose Size changed
+    fn resize_faces(&mut self, state: &State, part: InstanceId) {
+        let on_it: Vec<InstanceId> = self.faced.iter().filter(|&(_, &on)| on == part).map(|(&gui, _)| gui).collect();
+        for gui in on_it {
+            self.mark_changed(state, gui);
+        }
+    }
+
     /// Drops every piece of layout state of a freed instance.
     pub fn forget(&mut self, id: InstanceId) {
+        if !self.faced.is_empty() {
+            self.faced.retain(|&gui, &mut part| gui != id && part != id);
+        }
+        if !self.localized.is_empty() {
+            self.localized.remove(&id);
+        }
         if !self.server_roots.is_empty() {
             self.server_roots.retain(|&root| root != id);
         }
@@ -1074,10 +1125,19 @@ impl Layout {
                 self.dirty_sources.insert(old);
             }
         }
+        // (a LocalizationTable gives texts their translations by where it is)
+        if state.dom.get(id).is_some_and(|instance| instance.class == self.ids.c.LocalizationTable) {
+            self.invalidate();
+        }
         self.mark_changed_internal(state, id);
         if let Some(old) = old_parent {
             self.mark_changed_internal(state, old);
         }
+    }
+
+    /// The text automatic localization laid out for a text object in place of its Text (None: its Text)
+    pub fn localized(&self, id: InstanceId) -> Option<&crate::value::Str> {
+        self.localized.get(&id)
     }
 
     fn take_vec(&mut self) -> Vec<InstanceId> {

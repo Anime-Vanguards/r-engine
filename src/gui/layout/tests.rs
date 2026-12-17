@@ -1949,3 +1949,99 @@ fn an_always_inset_bar_adds_its_thickness_to_an_automatic_canvas() {
         assert(Scroll.AbsoluteCanvasSize.Y == 566 and Scroll.CanvasPosition.Y == 246, `canvas {Scroll.AbsoluteCanvasSize} at {Scroll.CanvasPosition}`)"#,
     );
 }
+
+/// The padding the docs give each FrameStyle: what a Frame holds is laid out inside it; a Frame's own size is as written
+#[test]
+fn a_frame_style_pads_what_is_in_the_frame() {
+    let lines = run(
+        r#"
+        return function(Target)
+            local Frame = Instance.new("Frame")
+            Frame.Position = UDim2.fromOffset(50, 40)
+            Frame.Size = UDim2.fromOffset(200, 100)
+            Frame.Parent = Target
+            local Child = Instance.new("Frame")
+            Child.Size = UDim2.fromScale(1, 1)
+            Child.Parent = Frame
+            for _, Style in { "Custom", "ChatBlue", "ChatGreen", "ChatRed", "RobloxSquare", "RobloxRound", "DropShadow" } do
+                Frame.Style = (Enum.FrameStyle :: any)[Style]
+                local At, Size = Child.AbsolutePosition - Frame.AbsolutePosition, Child.AbsoluteSize
+                print(Style, At.X, At.Y, Size.X, Size.Y, Frame.AbsoluteSize.X)
+            end
+        end
+        "#,
+        1.0,
+        0.1,
+    );
+    let padded = |style: &str, pixels: u32| format!("print: {style} {pixels} {pixels} {} {} 200", 200 - 2 * pixels, 100 - 2 * pixels);
+    let wanted = [("Custom", 0), ("ChatBlue", 15), ("ChatGreen", 15), ("ChatRed", 15), ("RobloxSquare", 5), ("RobloxRound", 5), ("DropShadow", 8)];
+    assert_eq!(lines, wanted.map(|(style, pixels)| padded(style, pixels)));
+}
+
+/// SurfaceGuiSizingMode.PixelsPerStud, from the docs: the face's size in studs by PixelsPerStud, again as the part, the face or
+/// the density changes; FixedSize (and a SurfaceGui on no part) is CanvasSize
+#[test]
+fn a_surface_gui_takes_its_size_from_its_face() {
+    let lines = run(
+        r#"
+        return function()
+            local Part = Instance.new("Part")
+            Part.Size = Vector3.new(4, 2, 6)
+            Part.Anchored = true
+            Part.Parent = workspace
+            local Gui = Instance.new("SurfaceGui")
+            Gui.CanvasSize = Vector2.new(300, 200)
+            Gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+            Gui.PixelsPerStud = 10
+            Gui.Adornee = Part
+            Gui.Parent = game:GetService("CoreGui")
+            local function Size(Step)
+                print(Step, Gui.AbsoluteSize.X, Gui.AbsoluteSize.Y)
+            end
+            for _, Face in { "Front", "Back", "Left", "Right", "Top", "Bottom" } do
+                Gui.Face = (Enum.NormalId :: any)[Face]
+                Size(Face)
+            end
+            Part.Size = Vector3.new(5, 2, 7)
+            Size("part resized")
+            Gui.PixelsPerStud = 20
+            Size("20 px a stud")
+            Gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+            Size("FixedSize")
+            Gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+            Gui.Adornee = nil
+            Size("on no part")
+        end
+        "#,
+        1.0,
+        0.1,
+    );
+    assert_eq!(
+        lines,
+        [
+            "print: Front 40 20", "print: Back 40 20", "print: Left 60 20", "print: Right 60 20", "print: Top 40 60", "print: Bottom 40 60",
+            "print: part resized 50 70", "print: 20 px a stud 100 140", "print: FixedSize 300 200", "print: on no part 300 200",
+        ]
+    );
+}
+
+/// "Note that Scale is clamped to a minimum of 0.001 to avoid degenerate gradients" (UIGradient.Scale); "ZIndex can only be
+/// negative" (UIShadow.ZIndex)
+#[test]
+fn a_gradients_scale_and_a_shadows_order_keep_their_documented_ranges() {
+    let lines = run(
+        r#"
+        return function()
+            local Gradient, Shadow = Instance.new("UIGradient"), Instance.new("UIShadow")
+            for _, Value in { 0, -2, 0.5, 3 } do
+                Gradient.Scale = Value
+                Shadow.ZIndex = -Value * 2
+                print(math.round(Gradient.Scale * 1e6) / 1e6, Shadow.ZIndex)
+            end
+        end
+        "#,
+        1.0,
+        0.1,
+    );
+    assert_eq!(lines, ["print: 0.001 -1", "print: 0.001 -1", "print: 0.5 -1", "print: 3 -6"]);
+}

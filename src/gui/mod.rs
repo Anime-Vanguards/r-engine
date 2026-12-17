@@ -13,6 +13,7 @@
 //! ([`set_laid_out`]).
 
 pub mod cache_counts;
+pub mod features;
 pub mod hit;
 pub mod layers;
 pub mod layout;

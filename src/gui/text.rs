@@ -40,6 +40,27 @@ impl Truncate {
     }
 }
 
+/// Enum.TextDirection: the base direction a text's paragraphs are ordered in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+pub enum TextDirection {
+    /// Each paragraph's first strong directional character decides
+    #[default]
+    Auto,
+    LeftToRight,
+    RightToLeft,
+}
+
+impl TextDirection {
+    /// The Enum.TextDirection item of this value (any other: Auto)
+    pub fn from_value(value: f64) -> TextDirection {
+        match value {
+            1.0 => TextDirection::LeftToRight,
+            2.0 => TextDirection::RightToLeft,
+            _ => TextDirection::Auto,
+        }
+    }
+}
+
 /// The text properties of a TextLabel / TextButton / TextBox the layout reads.
 #[derive(Clone, Copy, Debug)]
 pub struct TextObject<'a> {
@@ -57,6 +78,8 @@ pub struct TextObject<'a> {
     /// `LineHeight` (1 when unset).
     pub line_height: f64,
     pub truncate: Truncate,
+    /// `TextDirection`: the order the text is drawn in (its lines and their sizes do not depend on it)
+    pub direction: TextDirection,
     pub constraint: Option<SizeConstraint>,
     /// A TextBox laid out as plain text: wrap whitespace that does not fit starts the next line.
     pub box_wrap: bool,

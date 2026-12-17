@@ -590,3 +590,78 @@ fn localization_calls_cost_what_a_client_spends() {
     );
     assert_eq!(lines[0], "true true true true true", "{lines:?}");
 }
+
+/// Automatic localization, from the docs (GuiBase2d.AutoLocalize, RootLocalizationTable, TextLabel.LocalizedText,
+/// LocalizationService:GetTableEntries): a label shows the translation its nearest RootLocalizationTable has for its Text, then
+/// the tables that one is in, then LocalizationService's; AutoLocalize false on it or above it shows the Text. A TextBox shows
+/// what is typed.
+#[test]
+fn a_labels_text_is_localized_by_the_tables_above_it() {
+    let mut options = Options { mode: "play".into(), ..Options::default() };
+    options.profile.device.viewport = Some((800.0, 600.0));
+    let lines = printed_with(
+        options,
+        r#"
+        local PlayerGui = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+        local Own = game:GetService("Players").LocalPlayer.LocaleId
+        local Locale = if Own == "" then LS.RobloxLocaleId else Own
+        local function Table(Parent, Entries)
+            local L = Instance.new("LocalizationTable")
+            L.SourceLocaleId = "fr-fr"
+            local List = {}
+            for Source, Shown in Entries do
+                table.insert(List, { Key = Source, Source = Source, Values = { [Locale] = Shown } })
+            end
+            L:SetEntries(List)
+            L.Parent = Parent
+            return L
+        end
+        local Gui = Instance.new("ScreenGui")
+        local Box = Instance.new("Frame")
+        Box.Parent = Gui
+        local function Text(Class, Own)
+            local Object = Instance.new(Class)
+            Object.Text = Own
+            Object.Parent = Box
+            return Object
+        end
+        local A, B, C, Typed = Text("TextLabel", "one"), Text("TextButton", "two"), Text("TextLabel", "three"), Text("TextBox", "one")
+        Gui.Parent = PlayerGui
+        local function Seen(Step)
+            task.wait()
+            print(Step, A.LocalizedText, B.LocalizedText, C.LocalizedText, Typed.LocalizedText, A.Text)
+        end
+        Seen("no tables")
+        local Outer = Table(game:GetService("ReplicatedStorage"), { one = "outer one", two = "outer two" })
+        local Inner = Table(Outer, { one = "inner one" })
+        Seen("no root table")
+        Gui.RootLocalizationTable = Inner
+        Seen("root table")
+        local Service = Table(LS, { one = "service one", three = "service three" })
+        Seen("service table")
+        Box.AutoLocalize = false
+        Seen("AutoLocalize false above")
+        Box.AutoLocalize = true
+        B.AutoLocalize = false
+        Seen("AutoLocalize false on two")
+        Inner:SetEntries({})
+        Seen("inner table emptied")
+        Gui.RootLocalizationTable = nil
+        Service.Parent = nil
+        Seen("tables out")
+        "#,
+    );
+    assert_eq!(
+        lines,
+        [
+            "no tables one two three one one",
+            "no root table one two three one one",
+            "root table inner one outer two three one one",
+            "service table inner one outer two service three one one",
+            "AutoLocalize false above one two three one one",
+            "AutoLocalize false on two inner one two service three one one",
+            "inner table emptied outer one two service three one one",
+            "tables out one two three one one",
+        ]
+    );
+}

@@ -49,7 +49,9 @@ mod text_filter;
 #[cfg(test)]
 mod text_filter_tests;
 pub mod tween;
-mod video_frame;
+pub mod video_frame;
+#[cfg(test)]
+mod video_frame_tests;
 
 use std::{
     cell::{Cell, RefCell},
@@ -1088,7 +1090,7 @@ pub fn install(engine: &Rc<Engine>) {
 
     // TweenService, Instance:QueryDescendants, AnimationTracks
     tween::install(engine, &mut behaviors);
-    // VideoFrame:Play and Pause, Played and Paused
+    // VideoFrames: their video's load and playback
     video_frame::install(engine, &mut behaviors);
     reflection_service::install(engine, &mut behaviors);
     physics::install(engine, &mut behaviors);
@@ -2957,13 +2959,22 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
             let shown = crate::gui::rich_text::content_text(&engine.state.borrow(), &engine.reflection, id);
             Ok(LuaValue::String(lua.create_string(shown)?))
         }));
-        // (empty until the text object is in the DataModel: measured, 0.747, tools/parity/probes/readonly_properties.luau)
+        // (empty until the text object is in the DataModel: measured, 0.747, tools/parity/probes/readonly_properties.luau;
+        // there its Text as automatic localization shows it)
         if let Some(name) = n("LocalizedText") {
-            behaviors.add_getter(class, name, getter(|lua, engine, id| {
+            let automatic = localization::Automatic::new(&reflection);
+            behaviors.add_getter(class, name, getter(move |lua, engine, id| {
                 if !in_data_model(&engine.state.borrow(), id) {
                     return Ok(LuaValue::String(lua.create_string("")?));
                 }
-                let text = engine.state.borrow().dom.raw_get(id, K::Text as NameId).cloned().unwrap_or(Value::String(Str::default()));
+                let mut text = engine.state.borrow().dom.raw_get(id, K::Text as NameId).cloned().unwrap_or(Value::String(Str::default()));
+                let shown = match (&automatic, &text) {
+                    (Some(automatic), Value::String(own)) => automatic.localized(engine, &mut engine.state.borrow_mut(), id, own),
+                    _ => None,
+                };
+                if let Some(shown) = shown {
+                    text = Value::String(shown);
+                }
                 Ok(convert::to_lua(lua, engine, &text)?)
             }));
         }

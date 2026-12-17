@@ -245,6 +245,91 @@ enum Scope {
 pub struct Localization {
     tables: FxHashMap<InstanceId, Rc<Table>>,
     translators: FxHashMap<InstanceId, Scope>,
+    /// Goes up as a table's entries are written: the GUI layout lays its texts out again after it ([`Automatic`])
+    pub writes: u64,
+}
+
+/// The classes and members automatic localization reads, interned once
+#[derive(Clone, Copy)]
+pub struct Automatic {
+    names: Names,
+    gui: ClassId,
+    label: ClassId,
+    button: ClassId,
+    auto_localize: NameId,
+    root_table: NameId,
+}
+
+impl Automatic {
+    pub fn new(reflection: &Reflection) -> Option<Automatic> {
+        Some(Automatic {
+            names: Names::new(reflection)?,
+            gui: reflection.class_id("GuiBase2d")?,
+            label: reflection.class_id("TextLabel")?,
+            button: reflection.class_id("TextButton")?,
+            auto_localize: reflection.name_id("AutoLocalize")?,
+            root_table: reflection.name_id("RootLocalizationTable")?,
+        })
+    }
+
+    /// Whether the run has a LocalizationTable at all: without one (most runs) nothing is localized
+    #[inline]
+    pub fn possible(&self, state: &mut State) -> bool {
+        state.dom.count_of_class(self.names.table) > 0
+    }
+
+    /// What a TextLabel or TextButton shows for its `text`, None where that is the text itself. As
+    /// create.roblox.com/docs/reference/engine documents it: AutoLocalize must be true on the object and every GuiBase2d it is in
+    /// (GuiBase2d.RootLocalizationTable); the tables are those of LocalizationService:GetTableEntries, in its order: the
+    /// RootLocalizationTable of the nearest GuiBase2d that has one, from the object up, and the tables that one is in, then
+    /// LocalizationService's; and the locale is the local player's (TextLabel.LocalizedText; Roblox's where the player has none, a
+    /// choice of r-engine's). Which entry of a table answers is Translator:Translate's rule.
+    pub fn localized(&self, engine: &Engine, state: &mut State, id: InstanceId, text: &Str) -> Option<Str> {
+        if !self.possible(state) || text.as_bytes().is_empty() {
+            return None;
+        }
+        let (reflection, game) = (&engine.reflection, engine.world().game);
+        let player = engine.world().local_player?;
+        let class = state.dom.get(id)?.class;
+        if class != self.label && class != self.button {
+            return None;
+        }
+        let mut root = None;
+        let mut top = id;
+        loop {
+            let instance = state.dom.at(top);
+            if reflection.class(instance.class).is_a(self.gui) {
+                if matches!(state.dom.raw_get(top, self.auto_localize), Some(Value::Bool(false))) {
+                    return None;
+                }
+                if root.is_none() {
+                    root = match state.dom.raw_get(top, self.root_table) {
+                        Some(Value::Instance(table)) => Some(*table),
+                        _ => None,
+                    };
+                }
+            }
+            match instance.parent {
+                Some(parent) => top = parent,
+                None => break,
+            }
+        }
+        if top != game {
+            return None;
+        }
+        let mut tables = root.map_or_else(Vec::new, |table| tables_of(state, &self.names, Scope::Table(table), game));
+        tables.extend(tables_of(state, &self.names, Scope::Service, game));
+        if tables.is_empty() {
+            return None;
+        }
+        let mut wanted = string_of(state, player, self.names.locale_id);
+        if wanted.is_empty() {
+            wanted = engine.options.profile.localization.roblox_locale_id().as_bytes().to_vec();
+        }
+        let path = state.dom.full_name(reflection, id);
+        let shown = translate_text(state, &self.names, &tables, text.as_bytes(), path.as_bytes(), &locale(&wanted));
+        (shown != text.as_bytes()).then(|| Str::new(&shown))
+    }
 }
 
 /// The classes and members the rules read, interned once
@@ -861,6 +946,7 @@ impl Localization {
         let contents = Str::new(&contents_json(&entries));
         core::raw_set_silent(state, reflection, id, names.contents, Value::String(contents.clone()));
         state.localization.tables.insert(id, Rc::new(Table::new(contents, entries)));
+        state.localization.writes += 1;
     }
 }
 

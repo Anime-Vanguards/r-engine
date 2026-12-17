@@ -31,6 +31,8 @@ pub(super) struct Ids {
     ExtentsOffsetWorldSpace: NameId,
     MaxDistance: NameId,
     AlwaysOnTop: NameId,
+    CurrentDistance: NameId,
+    DistanceStep: NameId,
     FieldOfView: NameId,
     CFrame: NameId,
     PrimaryPart: NameId,
@@ -56,6 +58,8 @@ impl Ids {
             ExtentsOffsetWorldSpace: name("ExtentsOffsetWorldSpace")?,
             MaxDistance: name("MaxDistance")?,
             AlwaysOnTop: name("AlwaysOnTop")?,
+            CurrentDistance: name("CurrentDistance")?,
+            DistanceStep: name("DistanceStep")?,
             FieldOfView: name("FieldOfView")?,
             CFrame: name("CFrame")?,
             PrimaryPart: name("PrimaryPart")?,
@@ -183,6 +187,76 @@ fn cframe(state: &State, id: InstanceId, name: NameId) -> Option<Frame> {
     state.dom.raw_get(id, name).and_then(engine_world::cframe_of).map(Frame::of)
 }
 
+/// The current camera and its frame
+fn camera_frame(engine: &Engine, state: &State) -> Option<(InstanceId, Frame)> {
+    let camera = engine_world::camera::current(engine)?;
+    Some((camera, Frame::of(engine_world::frame::affine_of(state.dom.raw_get(camera, engine_world::cframe_name(engine))))))
+}
+
+/// The world position a BillboardGui is drawn at before a camera at `eye` (None on nothing it can be drawn on)
+fn position(engine: &Engine, state: &State, w: &Ids, eye: &Frame, root: InstanceId) -> Option<V3> {
+    let [right, up, back] = eye.axes;
+    let (frame, half) = anchor(engine, state, w, root)?;
+    let half_axes = [0, 1, 2].map(|axis| frame.axes[axis].scale(half.0[axis]));
+    let reach = |axis: V3| half_axes.iter().map(|half| axis.dot(*half).abs()).sum::<f32>();
+    // (StudsOffsetWorldSpace and ExtentsOffsetWorldSpace in the adornee's axes, StudsOffset and ExtentsOffset in the camera's,
+    // z towards it, ExtentsOffset in the adornee's reach along each)
+    let world_offset = frame.vector(vector(state, root, w.StudsOffsetWorldSpace).add(vector(state, root, w.ExtentsOffsetWorldSpace).mul(half)));
+    let offset = vector(state, root, w.StudsOffset).add(vector(state, root, w.ExtentsOffset).mul(V3([reach(right), reach(up), reach(back)])));
+    Some(frame.at.add(world_offset).add(right.scale(offset.0[0])).add(up.scale(offset.0[1])).add(back.scale(offset.0[2])))
+}
+
+/// BillboardGui.CurrentDistance: the studs from the camera to where the BillboardGui is, in whole DistanceSteps when that is
+/// above 0 (create.roblox.com/docs/reference/engine/classes/BillboardGui: it "increments and decrements" by them; which way it
+/// rounds is not said: down here). None without a camera or for a BillboardGui on nothing.
+fn distance(engine: &Engine, state: &State, w: &Ids, root: InstanceId) -> Option<f32> {
+    let (_, eye) = camera_frame(engine, state)?;
+    let studs = position(engine, state, w, &eye, root)?.sub(eye.at).length();
+    let step = step(state, w, root);
+    Some(if step > 0.0 { (studs / step).floor() * step } else { studs })
+}
+
+fn step(state: &State, w: &Ids, root: InstanceId) -> f32 {
+    state.dom.number(root, w.DistanceStep).unwrap_or(0.0) as f32
+}
+
+/// BillboardGui.CurrentDistance on a client, and its Changed after a frame that moved it by a DistanceStep ("A changed event does
+/// not fire for this property unless DistanceStep is more than 0")
+pub(super) fn install(engine: &Rc<Engine>, ids: &Rc<HitIds>) {
+    let Some(billboard) = ids.BillboardGui.filter(|_| ids.world.is_some()) else { return };
+    let of = ids.clone();
+    let getter: crate::services::GetterFn = Rc::new(move |_, engine, id| {
+        let w = of.world.as_ref().expect("checked at install");
+        Ok(mlua::Value::Number(f64::from(distance(engine, &engine.state.borrow(), w, id).unwrap_or(0.0))))
+    });
+    let name = ids.world.as_ref().expect("checked above").CurrentDistance;
+    engine.behaviors.borrow_mut().add_getter(billboard, name, getter);
+    let stepped = move |state: &State, w: &Ids| -> Vec<InstanceId> {
+        let Some(slots) = state.dom.tracked_slots(billboard) else { return Vec::new() };
+        slots.iter().filter_map(|&slot| state.dom.id_at_slot(slot)).filter(|&id| step(state, w, id) > 0.0).collect()
+    };
+    let (of, idle) = (ids.clone(), ids.clone());
+    let mut state = engine.state.borrow_mut();
+    state.dom.count_of_class(billboard);
+    state.sched.add_idle_hook(
+        crate::scheduler::Phase::Render,
+        Rc::new(move |_, engine, _| {
+            let w = of.world.as_ref().expect("checked at install");
+            // (measured first: `distance` reads the engine's state for itself, the camera's)
+            let distances: Vec<(InstanceId, f32)> = {
+                let state = engine.state.borrow();
+                stepped(&state, w).into_iter().map(|id| (id, distance(engine, &state, w, id).unwrap_or(0.0))).collect()
+            };
+            let mut state = engine.state.borrow_mut();
+            for (id, studs) in distances {
+                crate::instance::raw_set(&mut state, &engine.reflection, &engine.hooks.borrow(), id, w.CurrentDistance, Value::Number(f64::from(studs)));
+            }
+            Ok(())
+        }),
+        crate::scheduler::IdleHook { idle: Rc::new(move |engine| stepped(&engine.state.borrow(), idle.world.as_ref().expect("checked at install")).is_empty()), skipped: None },
+    );
+}
+
 /// Where each BillboardGui among `roots` (the displayed LayerCollectors) is on the screen, bottom first: the ones drawn in the
 /// world below the AlwaysOnTop ones, the farther below the nearer. None on a server or without a camera.
 pub(super) fn places(engine: &Engine, state: &State, layout: &Layout, ids: &HitIds, roots: &[InstanceId]) -> Vec<Place> {
@@ -190,8 +264,7 @@ pub(super) fn places(engine: &Engine, state: &State, layout: &Layout, ids: &HitI
     if engine.options.server() {
         return Vec::new();
     }
-    let Some(camera) = engine_world::camera::current(engine) else { return Vec::new() };
-    let eye = Frame::of(engine_world::frame::affine_of(state.dom.raw_get(camera, engine_world::cframe_name(engine))));
+    let Some((camera, eye)) = camera_frame(engine, state) else { return Vec::new() };
     let [right, up, back] = eye.axes;
     // (the radians a client holds: `degrees * pi / 180` in float32)
     let degrees = state.dom.number(camera, w.FieldOfView).unwrap_or(70.0) as f32;
@@ -210,14 +283,7 @@ pub(super) fn places(engine: &Engine, state: &State, layout: &Layout, ids: &HitI
             continue;
         }
         let Some(record) = layout.record(root).filter(|record| record.w > 0.0 && record.h > 0.0) else { continue };
-        let Some((frame, half)) = anchor(engine, state, w, root) else { continue };
-        let half_axes = [0, 1, 2].map(|axis| frame.axes[axis].scale(half.0[axis]));
-        let reach = |axis: V3| half_axes.iter().map(|half| axis.dot(*half).abs()).sum::<f32>();
-        // (StudsOffsetWorldSpace and ExtentsOffsetWorldSpace in the adornee's axes, StudsOffset and ExtentsOffset in the camera's,
-        // z towards it, ExtentsOffset in the adornee's reach along each)
-        let world_offset = frame.vector(vector(state, root, w.StudsOffsetWorldSpace).add(vector(state, root, w.ExtentsOffsetWorldSpace).mul(half)));
-        let offset = vector(state, root, w.StudsOffset).add(vector(state, root, w.ExtentsOffset).mul(V3([reach(right), reach(up), reach(back)])));
-        let position = frame.at.add(world_offset).add(right.scale(offset.0[0])).add(up.scale(offset.0[1])).add(back.scale(offset.0[2]));
+        let Some(position) = position(engine, state, w, &eye, root) else { continue };
         let relative = position.sub(eye.at);
         // (sized by its depth before the camera, not its distance)
         let depth = -relative.dot(back);

@@ -59,6 +59,7 @@ pub mod serve;
 pub mod services;
 pub mod signal;
 pub mod sound_length;
+pub mod video_info;
 pub mod styles;
 pub(crate) mod sort;
 pub mod text_measure;
@@ -1006,6 +1007,8 @@ pub struct State {
     pub spatial: world::broadphase::Spatial,
     /// Each LocalizationTable's entries as its contents last held them, and what each Translator reads (services/localization.rs)
     pub localization: services::localization::Localization,
+    /// The VideoFrames whose video is loaded (services/video_frame.rs)
+    pub videos: services::video_frame::Videos,
     /// A loopback run's server: what changed this frame in the replicated containers, with its remote messages in their
     /// places (loopback/replicate.rs; None in every other engine)
     pub loopback_log: Option<Vec<loopback::replicate::Change>>,
@@ -1485,6 +1488,7 @@ impl Engine {
                 terrain: Default::default(),
                 spatial: Default::default(),
                 localization: Default::default(),
+                videos: Default::default(),
                 loopback_log: None,
                 persistent_players: FxHashMap::default(),
                 quiet_write: false,

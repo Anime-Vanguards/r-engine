@@ -19,11 +19,11 @@ use crate::{
         cache_counts::{self, Cache},
         num::{clamp, f32r, lmax, lmin},
         styled::{self, Part, PartRef},
-        text::{SizeConstraint, TextLayouter, TextMeasure, TextObject, Truncate},
+        text::{SizeConstraint, TextDirection, TextLayouter, TextMeasure, TextObject, Truncate},
     },
     instance as core,
     styles,
-    value::Value,
+    value::{Str, Value},
 };
 
 const INF: f64 = f64::INFINITY;
@@ -415,6 +415,10 @@ fn text_object<'s>(
         _ => Truncate::None,
     };
     let rich = lays_out_rich(state, ids, reflection, seen, id) && state.focused_text_box != Some(id);
+    let direction = match get(n.TextDirection) {
+        Some(Value::EnumItem(item)) => TextDirection::from_value(reflection.enum_item_info(*item).value),
+        _ => TextDirection::Auto,
+    };
     TextObject {
         text: display_text(state, ids, reflection, seen, id),
         rich,
@@ -426,6 +430,7 @@ fn text_object<'s>(
         text_size: number(n.TextSize).unwrap_or(14.0),
         line_height: number(n.LineHeight).unwrap_or(1.0),
         truncate,
+        direction,
         constraint,
         // Measured (fixtures/text-probe-boxwrap.luau, 0.747 client): a TextBox wraps its plain text (its placeholder too)
         // keeping only the whitespace that fits on a line; rich text wraps as in a label
@@ -812,8 +817,28 @@ impl<'a> Pass<'a> {
 
     // Text
 
+    /// The text automatic localization shows for a text object's Text (None: the Text itself)
+    fn localized_text(&mut self, id: InstanceId) -> Option<Str> {
+        let automatic = self.l.automatic?;
+        if !automatic.possible(self.state) {
+            self.l.localized.remove(&id);
+            return None;
+        }
+        let text = match read(self.state, self.l.styled.get(), id, self.l.ids.n.Text) {
+            Some(Value::String(text)) => text.clone(),
+            _ => return None,
+        };
+        let shown = automatic.localized(self.engine, self.state, id, &text);
+        match &shown {
+            Some(shown) => _ = self.l.localized.insert(id, shown.clone()),
+            None => _ = self.l.localized.remove(&id),
+        }
+        shown
+    }
+
     /// LayoutText: lays out a text object's text for a content box of (width, height) local px.
     fn layout_text(&mut self, id: InstanceId, width: f64, height: f64, scale: f64, auto_width: bool) -> TextInfo {
+        let localized = self.localized_text(id);
         let dpi = self.l.pixel_scale;
         let n = self.l.ids.n;
         let constraint = self.first_part_of(id, self.l.ids.c.UITextSizeConstraint).map(|part| SizeConstraint {
@@ -821,6 +846,9 @@ impl<'a> Pass<'a> {
             max_text_size: self.num(part, n.MaxTextSize).unwrap_or(100.0),
         });
         let mut object = text_object(self.state, &self.l.ids, self.reflection, self.l.styled.get(), id, constraint);
+        if let Some(text) = &localized {
+            object.text = text.as_bytes();
+        }
         // (only TextScaled text has a billboard rule of its own: the root is looked up for it alone)
         object.billboard = object.scaled && self.in_billboard(id);
         Rc::new(self.text.layout_text(self.engine, &object, width, height, scale, dpi, auto_width))
@@ -834,7 +862,7 @@ impl<'a> Pass<'a> {
 
     /// TextMeasureKey, its text and family borrowed from the object: compared with a kept key as it is
     /// ([`StickyProbe::matches`]) and copied only to keep a new one ([`StickyProbe::into_key`])
-    fn text_measure_key(&self, id: InstanceId, scale: f64) -> StickyProbe<'_> {
+    fn text_measure_key<'k>(&'k self, id: InstanceId, scale: f64, localized: Option<&'k Str>) -> StickyProbe<'k> {
         let n = self.l.ids.n;
         let seen = self.l.styled.get();
         let (family, weight, italic) = font_of(self.state, &self.l.ids, self.reflection, seen, id);
@@ -842,7 +870,7 @@ impl<'a> Pass<'a> {
             (self.num(constraint, n.MinTextSize).map(number_key), self.num(constraint, n.MaxTextSize).map(number_key))
         });
         StickyProbe {
-            text: display_text(self.state, &self.l.ids, self.reflection, seen, id),
+            text: localized.map_or_else(|| display_text(self.state, &self.l.ids, self.reflection, seen, id), |text| text.as_bytes()),
             family,
             weight: number_key(weight),
             italic,
@@ -850,6 +878,10 @@ impl<'a> Pass<'a> {
             rich: lays_out_rich(self.state, &self.l.ids, self.reflection, seen, id),
             line_height: self.num(id, n.LineHeight).map(number_key),
             x_alignment: match self.get(id, n.TextXAlignment) {
+                Some(Value::EnumItem(item)) => Some(*item),
+                _ => None,
+            },
+            direction: match self.get(id, n.TextDirection) {
                 Some(Value::EnumItem(item)) => Some(*item),
                 _ => None,
             },
@@ -861,12 +893,19 @@ impl<'a> Pass<'a> {
 
     // Sizing
 
-    /// Measured: BorderMode Inset insets the content by BorderSizePixel, Middle by half of it.
+    /// Measured: BorderMode Inset insets the content by BorderSizePixel, Middle by half of it. A Frame of a FrameStyle other than
+    /// Custom has that style's padding instead: its look is the style's, not the border properties' (the docs' FrameStyle).
     fn border_inset(&self, id: InstanceId) -> f64 {
         if !self.is_a(id, self.l.ids.c.GuiObject) {
             return 0.0;
         }
         let n = self.l.ids.n;
+        if self.class(id) == self.l.ids.c.Frame
+            && let Some(Value::EnumItem(style)) = self.get(id, n.Style)
+            && let Some(&(_, pixels)) = self.l.ids.frame_paddings.iter().find(|(styled, _)| styled == style)
+        {
+            return pixels;
+        }
         let mode = self.code(id, n.BorderMode);
         if mode == E::EMPTY || mode == E::OUTLINE {
             return 0.0;
@@ -1364,7 +1403,8 @@ impl<'a> Pass<'a> {
                 let mut sticky_key = None;
                 let mut kept = None;
                 if auto_x && !self.is_true(id, n.TextWrapped) && !self.is_true(id, n.TextScaled) && self.code(id, n.TextTruncate) == E::NONE {
-                    let probe = self.text_measure_key(id, scale);
+                    let localized = self.localized_text(id);
+                    let probe = self.text_measure_key(id, scale, localized.as_ref());
                     match self.l.sticky.get(id) {
                         Some(sticky) if probe.matches(&sticky.key) => kept = Some((sticky.info.clone(), sticky.text_box)),
                         _ => sticky_key = Some(probe.into_key()),
@@ -3785,6 +3825,38 @@ impl<'a> Pass<'a> {
         Some([x_offset, y_offset].map(|offset| ((offset * dpi).round() / dpi).max(0.0)))
     }
 
+    /// The size of a SurfaceGui whose SizingMode is PixelsPerStud: the face it is on, in studs, times its PixelsPerStud
+    /// (create.roblox.com/docs/reference/engine/enums/SurfaceGuiSizingMode: "Renders with a variable size based on
+    /// SurfaceGui.PixelsPerStud and the SurfaceGui's size in studs"). The face is that of its Adornee, else of the part that holds
+    /// it. None for one with a fixed size or on no part: its CanvasSize.
+    fn face_pixels(&mut self, root: InstanceId) -> Option<(f64, f64)> {
+        let (n, c) = (self.l.ids.n, self.l.ids.c);
+        let sized = self.get(root, n.SizingMode).and_then(|mode| mode.as_enum()).is_some_and(|mode| Some(mode) == self.l.ids.pixels_per_stud);
+        let part = if sized {
+            let adornee = match self.get(root, n.Adornee) {
+                Some(Value::Instance(id)) => Some(*id),
+                _ => self.parent(root),
+            };
+            adornee.filter(|&id| self.state.dom.get(id).is_some_and(|held| self.reflection.class(held.class).is_a(c.BasePart)))
+        } else {
+            None
+        };
+        self.l.note_face(root, part);
+        let Some(Value::Vector3(size)) = self.get(part?, n.Size) else { return None };
+        let [x, y, z] = [size.x, size.y, size.z].map(f64::from);
+        let face = self.get(root, n.Face).and_then(|face| face.as_enum());
+        let [left, right, top, bottom] = self.l.ids.turned_faces;
+        let (width, height) = if face.is_some() && (face == left || face == right) {
+            (z, y)
+        } else if face.is_some() && (face == top || face == bottom) {
+            (x, z)
+        } else {
+            (x, y)
+        };
+        let density = self.num(root, n.PixelsPerStud).unwrap_or(50.0);
+        Some((width * density, height * density))
+    }
+
     pub(crate) fn layout_root(&mut self, root: InstanceId) {
         let stamp = self.l.stamps.get(root).copied().unwrap_or(0);
         let class = self.class(root);
@@ -3825,7 +3897,7 @@ impl<'a> Pass<'a> {
                 width = self.l.viewport_width;
                 height = self.l.viewport_height;
             } else if class == c.SurfaceGui {
-                let canvas = self.vec2(root, n.CanvasSize).unwrap_or((800.0, 600.0));
+                let canvas = self.face_pixels(root).or_else(|| self.vec2(root, n.CanvasSize)).unwrap_or((800.0, 600.0));
                 x = 0.0;
                 y = 0.0;
                 width = canvas.0;
