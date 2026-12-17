@@ -45,6 +45,42 @@ r-engine serve --warm --roots "game/shared;game/src" --assets-at ReplicatedStora
 
 **Lune scripts (`r-engine lune`):** `r-engine lune <script.luau> [--] [args...]` runs a standalone Lune script, outside r-engine's engine and with no harness: its `require` gives Lune's seven core libraries (`@lune/fs`, `@lune/luau`, `@lune/process`, `@lune/roblox`, `@lune/serde`, `@lune/stdio`, `@lune/task`), `process.args` holds the arguments after the script, and its files run in r-engine's Luau VM, compiled to native code where the machine supports it. `print` writes to stdout and `warn` to stderr. The command exits with the code the script passes to `process.exit`, else 0, or 1 when the script raises an error; with no arguments it prints its usage and exits 2. `r-engine lune --batch <jobs.json>` runs `{"workers": 4, "jobs": [{"id": "a", "script": "a.luau", "args": ["x"]}, ...]}` on `workers` threads (as many as the machine's processors when not given). Its jobs share compiled bytecode, the output of `git show <hash>:<path>`, and the files and folders read by relative paths inside the current folder until a job writes, copies, moves or removes something there. It prints one line, `{"results": [{"id", "code", "wallSeconds", "output"}, ...]}` in the jobs' order (`output`: what the job printed, stdout and stderr together; `"trace": true` on a job adds `trace`, its read set: `cacheable`, `files`, `dirs`, `stats`, `env`, `gitShows`), and exits 0 once every job has ended.
 
+### Isolated Lune tests
+
+`require("@r-engine/testing")` is available in both Lune modes. A project turns a Rojo sourcemap into
+a reusable template. Run `rojo sourcemap default.project.json -o sourcemap.json` in the project root first.
+
+```luau
+local testing = require("@r-engine/testing")
+local project = testing.project("sourcemap.json")
+local scene = project:mount()
+local timer = testing.clock()
+local env = { game = scene.game }
+timer.install(env)
+local elapsed
+env.task.delay(30, function() elapsed = env.time() end)
+timer.advance(30)
+assert(elapsed == 30)
+```
+
+- `testing.project(map, options?)` reads the map on first mount. Paths are relative to the working directory
+  or `options.root`. Use a new project after files change. Each `project:mount()` returns a fresh DataModel
+  (`game`), its top-level instances by name (`services`), and a mutable table from slash-separated script paths
+  to source files (`files`). Only the hierarchy in the map is built. To include authored properties and parts,
+  pass model paths, for example `project:mount({ "Workspace/Vehicle" })`. Each selected model replaces its
+  placeholder with the first root from the corresponding `.rbxm` or `.rbxmx` file.
+- `project:bytecode(file)` reads and compiles a file once per project, applying `options.transform(source, file)`
+  first if supplied. Load the result with `@lune/luau` in a fresh environment for each test. No instances,
+  environments or module results are shared between mounts.
+- `testing.clock()` starts at zero. `timer.install(env)` sets `task`, `wait`, `tick`, `time`, `elapsedTime` and
+  a private `os.clock` in that table. The host clock and other environments keep their own time. Use
+  `timer.task` and `timer.now()` directly or pass the environment to `luau.load`. Start yielding code with
+  `timer.task.spawn`. From the test, `timer.advance(seconds)` runs callbacks at their deadlines, including nested
+  timers, in submission order for ties. Errors propagate to the caller. `advance(0)` drains deferred work.
+  `advance()` and `task.wait()` use a 1/60 second frame. Use the real clock for performance tests.
+
+Standalone Lune can require the same [testing module](../src/lune_run/testing.luau) by relative path.
+
 ## Harnesses and `Context`
 
 A harness is a `ModuleScript` mounted at `ReplicatedStorage.RInterfaceFixtures.<name>` that returns either `function(Context)` or `{ Run = function(Context) ... end }`.

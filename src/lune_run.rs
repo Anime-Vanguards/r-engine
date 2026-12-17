@@ -2567,7 +2567,10 @@ fn make_require(lua: &Lua, rt: &Rc<LuneRuntime>, module_path: String) -> LuaResu
                 return Ok(hit);
             }
         }
-        let resolved = if target.starts_with("./") || target.starts_with("../") {
+        const TESTING: &str = "@r-engine/testing";
+        let resolved = if target == TESTING {
+            target
+        } else if target.starts_with("./") || target.starts_with("../") {
             resolve_relative_module(&rt, &parent_dir, &target)?
         } else if target == "@self" {
             resolve_relative_module(&rt, &self_dir, ".")?
@@ -2583,7 +2586,13 @@ fn make_require(lua: &Lua, rt: &Rc<LuneRuntime>, module_path: String) -> LuaResu
         if !rt.loading.borrow_mut().insert(resolved.clone()) {
             return Err(LuaError::runtime(format!("cyclic require of '{resolved}'")));
         }
-        let outcome = load_and_run_file(lua, &rt, &resolved, false);
+        // The testing library is opt-in. Use the same compiler, module cache
+        // and per-job environment as a file, without reading it from disk.
+        let outcome = if resolved == TESTING {
+            compile_chunk(lua, &rt, TESTING, include_str!("lune_run/testing.luau")).and_then(|chunk| chunk.call(()))
+        } else {
+            load_and_run_file(lua, &rt, &resolved, false)
+        };
         rt.loading.borrow_mut().remove(&resolved);
         let value = outcome?;
         let key = lua.create_registry_value(value.clone())?;
@@ -2597,14 +2606,17 @@ fn load_file_chunk(lua: &Lua, rt: &Rc<LuneRuntime>, file_path: &str) -> LuaResul
         .cached_read_file(file_path)
         .map_err(|e| LuaError::runtime(format!("cannot read '{file_path}': {e}")))?;
     rt.trace.borrow_mut().record_file_read_norm(&norm);
-    let source = String::from_utf8_lossy(&raw_bytes);
-    let child_require = make_require(lua, rt, norm.clone())?;
+    compile_chunk(lua, rt, &norm, &String::from_utf8_lossy(&raw_bytes))
+}
+
+fn compile_chunk(lua: &Lua, rt: &Rc<LuneRuntime>, norm: &str, source: &str) -> LuaResult<LuaFunction> {
+    let child_require = make_require(lua, rt, norm.to_owned())?;
 
     // Keep Luau safeenv + native JIT by binding `local require = ...` whenever getfenv/setfenv are absent.
     if !source.contains("getfenv") && !source.contains("setfenv") {
         let wrapped = format!(
             "local require=...;return function(...){}\nend",
-            sanitize_for_wrapper(&source)
+            sanitize_for_wrapper(source)
         );
         if let Ok(bc) = compile_cached(wrapped.as_bytes(), 2, 1, 0)
             && let Ok(factory) = lua
@@ -2989,6 +3001,18 @@ mod tests {
     fn sha1_matches_rfc3174() {
         assert_eq!(sha1_hex(b"abc"), "a9993e364706816aba3e25717850c26c9cd0d89d");
         assert_eq!(sha1_hex(b""), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
+    }
+
+    #[test]
+    fn lune_testing_project_and_clock() {
+        let dir = std::env::temp_dir().join(format!("r-engine-lune-testing-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let script = dir.join("testing_test.luau");
+        fs::write(&script, include_str!("lune_run/testing_test.luau")).unwrap();
+        let out = run_one(&script.to_string_lossy(), vec![dir.to_string_lossy().into_owned()], true, false, None);
+        let _ = fs::remove_dir_all(&dir);
+        assert_eq!(out.code, 0, "{}", out.output);
+        assert_eq!(out.output.trim(), "OK");
     }
 
     #[test]
