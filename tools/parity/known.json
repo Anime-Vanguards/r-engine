@@ -1115,6 +1115,10 @@
 		{
 			"line": "service Terrain.",
 			"why": "read-only property: Terrain's CurrentPhysicalProperties, ExtentsSize (2044 252 2044), IsSmooth, MaxExtents, ResizeIncrement, ResizeableFaces and SpecificGravity have values in a client; r-engine reads nil or 0"
+		},
+		{
+			"line": "service GuiService.ViewportDisplaySize EnumItem(Enum.DisplaySize.Small)",
+			"why": "a 0.747 client read Small on every screen; a Studio 0.751 play test's desktop client reads Medium (style_queries, style_devices), as the docs' DisplaySize has it (Medium: \"Most laptops and monitors\")"
 		}
 	],
 	"rigid_constraints": [
@@ -1793,42 +1797,6 @@
 		{
 			"line": "a waiting thread, fired at step 80: fired suspended,handler again,later suspended [Maximum re-entrancy depth (80) exceeded | Maximum re-entrancy depth (80) exceeded calling task.defer | Stack Begin | Script 'Players.Player.PlayerScripts.HarnessProbes.P052', Line 328 - function Next | Stack End | Maximum event re-entrancy depth exceeded for BindableEvent.Event when calling anonymous function]",
 			"why": "the re-entrancy error as the Output window has it: Studio's message carries the stack (Stack Begin, the harness's script path and line, Stack End), r-engine's the message alone; not a signal rule (C10)"
-		}
-	],
-	"style_devices": [
-		{
-			"line": "device Enum.PreferredInput.KeyboardAndMouse Enum.DisplaySize.Medium Enum.PreferredTextSize.Medium false",
-			"why": "Studio runs on a desktop (PreferredInput KeyboardAndMouse, mouse and keyboard, DisplaySize Medium for a 1920x1080 GUI); r-engine's capture device is a phone (Touch, Small). The style rules follow the device, as both show (C8)"
-		},
-		{
-			"line": "inputs touch false keyboard true mouse true gamepad false",
-			"why": "Studio runs on a desktop (PreferredInput KeyboardAndMouse, mouse and keyboard, DisplaySize Medium for a 1920x1080 GUI); r-engine's capture device is a phone (Touch, Small). The style rules follow the device, as both show (C8)"
-		},
-		{
-			"line": "active InputKeyboardAndMouse DisplayMedium TextMedium ReducedOff",
-			"why": "Studio runs on a desktop (PreferredInput KeyboardAndMouse, mouse and keyboard, DisplaySize Medium for a 1920x1080 GUI); r-engine's capture device is a phone (Touch, Small). The style rules follow the device, as both show (C8)"
-		},
-		{
-			"line": "styled LayoutOrder 1 ZIndex 2 Rotation 1 SelectionOrder 2",
-			"why": "Studio runs on a desktop (PreferredInput KeyboardAndMouse, mouse and keyboard, DisplaySize Medium for a 1920x1080 GUI); r-engine's capture device is a phone (Touch, Small). The style rules follow the device, as both show (C8)"
-		}
-	],
-	"style_queries": [
-		{
-			"line": "Wide display Small | active false | F L at the pass 0 0 | a frame later 0 0 active false",
-			"why": "Studio runs on a desktop (DisplaySize Medium for a 1920x1080 GUI); r-engine's capture device is a phone (Small), so the size queries are active on the other one, and a later case starts from the other state (whether its rule is in place at the pass or a frame later). The queries agree once the device does (C8)"
-		},
-		{
-			"line": "Wide display Medium | active true | F L at the pass 0 0 | a frame later 0.75 0 active true",
-			"why": "Studio runs on a desktop (DisplaySize Medium for a 1920x1080 GUI); r-engine's capture device is a phone (Small), so the size queries are active on the other one, and a later case starts from the other state (whether its rule is in place at the pass or a frame later). The queries agree once the device does (C8)"
-		},
-		{
-			"line": "Wide text Medium | active true | F L at the pass 0.75 0 | a frame later 0.75 0 active true",
-			"why": "Studio runs on a desktop (DisplaySize Medium for a 1920x1080 GUI); r-engine's capture device is a phone (Small), so the size queries are active on the other one, and a later case starts from the other state (whether its rule is in place at the pass or a frame later). The queries agree once the device does (C8)"
-		},
-		{
-			"line": "device Enum.PreferredInput.KeyboardAndMouse Enum.PreferredTextSize.Medium false Enum.DisplaySize.Medium",
-			"why": "Studio runs on a desktop (DisplaySize Medium for a 1920x1080 GUI); r-engine's capture device is a phone (Small), so the size queries are active on the other one, and a later case starts from the other state (whether its rule is in place at the pass or a frame later). The queries agree once the device does (C8)"
 		}
 	],
 	"gui_layout_text": [

@@ -2227,6 +2227,10 @@ fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, opt
         if let (Some(item), Some(n)) = (device.preferred_input().map(str::to_string), name(reflection, "PreferredInput")) {
             behaviors.add_getter(input, n, getter(move |lua, engine, _| Ok(enum_item(lua, engine, "PreferredInput", &item)?)));
         }
+        if !options.server() && !options.edit_mode() && let (Some(gui), Some(n)) = (class(reflection, "GuiService"), name(reflection, "ViewportDisplaySize")) {
+            let item = device.viewport_display_size();
+            behaviors.add_getter(gui, n, getter(move |lua, engine, _| Ok(enum_item(lua, engine, "DisplaySize", item)?)));
+        }
         if let Some(n) = name(reflection, "GetMouseLocation") {
             // (where the mouse is comes from a GUI layer, which replaces this: a stand-in without one)
             behaviors.add_method(input, n, stand_in("UserInputService", "GetMouseLocation", |lua| vector2(lua, -1000.0, -1000.0)));

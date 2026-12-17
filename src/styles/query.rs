@@ -30,8 +30,8 @@ use crate::{
     value::{Str, Value},
 };
 
-/// The device facts a query compares (the run's client profile, else the properties' defaults: a headless client's and a server's
-/// KeyboardAndMouse, Medium, false, Small)
+/// The device facts a query compares (the run's client profile, else the properties' defaults: a server's KeyboardAndMouse, Medium,
+/// false, Small; a playing desktop client's display is Medium, client_profile.rs viewport_display_size)
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Device {
     pub input: Option<EnumItemId>,
@@ -62,7 +62,10 @@ pub(crate) const BUILTINS: [(&str, &str, &str); 12] = [
 
 impl Device {
     /// The run's (its client profile's, as services/mod.rs's getters answer)
-    pub fn of(profile: &crate::client_profile::ClientProfile, state: &mut State, reflection: &Reflection) -> Self {
+    pub fn of(engine: &crate::Engine, state: &mut State) -> Self {
+        let profile = engine.profile();
+        let reflection = &engine.reflection;
+        let playing = !engine.options.server() && !engine.options.edit_mode();
         let mut default = |class: &str, name: &str| -> Option<Value> {
             let class = reflection.class_id(class)?;
             let name = reflection.name_id(name)?;
@@ -78,7 +81,7 @@ impl Device {
             input: item("PreferredInput", profile.device.preferred_input()).or(input),
             text_size: item("PreferredTextSize", profile.settings.preferred_text_size.as_deref()).or(text_size),
             reduced_motion: profile.settings.reduced_motion.or(reduced).unwrap_or(false),
-            display,
+            display: item("DisplaySize", playing.then(|| profile.device.viewport_display_size())).or(display),
             builtins: 0,
         };
         for (at, &(_, enum_name, item_name)) in BUILTINS.iter().enumerate() {

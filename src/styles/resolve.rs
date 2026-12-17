@@ -2220,7 +2220,7 @@ fn run_pass_ready(engine: &Rc<Engine>, state_only: bool) {
         if will_run {
             // (the device's facts before any match: a built-in `@Name` reads them, query.rs BUILTINS)
             if state.styles.queries.device.is_none() {
-                state.styles.queries.device = Some(super::query::Device::of(&engine.profile(), state, &engine.reflection));
+                state.styles.queries.device = Some(super::query::Device::of(engine, state));
             }
             run(&mut cx, state, &mut pass);
         }
@@ -2232,7 +2232,7 @@ fn run_pass_ready(engine: &Rc<Engine>, state_only: bool) {
         if !state_only && !state.styles.queries.calm() {
             let mut queries = std::mem::take(&mut state.styles.queries);
             if queries.device.is_none() {
-                queries.device = Some(super::query::Device::of(&engine.profile(), state, &engine.reflection));
+                queries.device = Some(super::query::Device::of(engine, state));
             }
             let (restyle, set) = super::query::check(state, &engine.reflection, &names, game, server, &mut queries);
             state.styles.queries = queries;

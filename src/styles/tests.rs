@@ -728,8 +728,9 @@ fn a_query_is_active_with_no_link() {
 }
 
 /// A device's queries (measured in Roblox 0.747 clients with `--device-input` keyboard and mouse, touch and gamepad on 1920 x
-/// 1080, 844 x 390 and 1180 x 820 screens; tools/parity/probes/style_devices.luau the phone): PreferredInput's query of the
-/// device's input holds, and ViewportDisplaySize reads Small on every screen (Studio's display-size API is off), Medium text
+/// 1080, 844 x 390 and 1180 x 820 screens): PreferredInput's query of the device's input holds, and ViewportDisplaySize's of its
+/// display (Medium for a desktop, measured in a 0.751 play test, tools/parity/probes/style_devices.luau; Small for a tablet or
+/// phone and Large for a TV, the docs' DisplaySize; a gamepad's taken as one on a TV, our own), Medium text
 #[test]
 fn a_devices_queries_hold_its_preferred_input() {
     use crate::client_profile::DeviceKind;
@@ -767,10 +768,10 @@ fn a_devices_queries_hold_its_preferred_input() {
         engine_lua::start(&lua, &engine).expect("start");
         run_in(&lua, &engine, source, 0.2)
     };
-    assert_eq!(active(DeviceKind::Desktop), ["print: KeyboardAndMouse Small Medium"]);
+    assert_eq!(active(DeviceKind::Desktop), ["print: KeyboardAndMouse Medium Medium"]);
     assert_eq!(active(DeviceKind::Touch), ["print: Touch Small Medium"]);
     assert_eq!(active(DeviceKind::Phone), ["print: Touch Small Medium"]);
-    assert_eq!(active(DeviceKind::Gamepad), ["print: Gamepad Small Medium"]);
+    assert_eq!(active(DeviceKind::Gamepad), ["print: Gamepad Large Medium"]);
 }
 
 /// The pass's host time for 5,000 instances restyled through one token (`cargo test --release -- --ignored --nocapture
@@ -1504,8 +1505,8 @@ fn built_in_queries_match_without_a_style_query() {
         run_in(&lua, &engine, source, 0.2)
     };
     assert_eq!(styled(DeviceKind::Touch), ["print: 5 0 7 0 4"]);
-    assert_eq!(styled(DeviceKind::Desktop), ["print: 9 0 7 0 4"]);
-    assert_eq!(styled(DeviceKind::Gamepad), ["print: 0 0.5 7 0 4"]);
+    assert_eq!(styled(DeviceKind::Desktop), ["print: 9 0 1 0 4"]);
+    assert_eq!(styled(DeviceKind::Gamepad), ["print: 0 0.5 1 1 4"]);
 }
 
 /// StyleRule.Selector's `::` row: "Multiple instances can be created for StyleQuery and UIStroke by aliasing the instance with a

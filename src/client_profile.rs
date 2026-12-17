@@ -207,6 +207,17 @@ impl Device {
         })
     }
 
+    /// GuiService.ViewportDisplaySize's item on a playing client: "Small — Most tablet/mobile/handheld devices", "Medium — Most
+    /// laptops and monitors", "Large — Most TVs or larger" (GuiService.yaml), a gamepad's client taken as one on a TV (own). A Studio
+    /// 0.751 play test's desktop client reads Medium and its server Small (tools/parity/probes/style_queries.luau).
+    pub fn viewport_display_size(&self) -> &'static str {
+        match self.kind() {
+            DeviceKind::Touch | DeviceKind::Phone => "Small",
+            DeviceKind::Desktop => "Medium",
+            DeviceKind::Gamepad => "Large",
+        }
+    }
+
     /// GetLastInputType's item in a run of `edit` mode or not
     pub fn last_input_type(&self, edit: bool) -> &str {
         if let Some(item) = &self.last_input_type {
