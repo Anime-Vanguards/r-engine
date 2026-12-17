@@ -1442,6 +1442,36 @@ fn ik_chains_pins_parameters_and_locked_members() {
     );
 }
 
+/// Animator:ApplyJointVelocities (creator-docs, Animator): a motor whose parts are still one assembly is passed over; once it is out
+/// of the DataModel, Part1 takes the joint's motion as the playing track gives it at its time and speed (a swing of 1 rad a second
+/// about X, 0.5 studs from the shoulder: our own formula, animation/mod.rs apply_joint_velocity), twice as fast at Speed 2.
+#[test]
+fn apply_joint_velocities_moves_part1_by_the_playing_tracks() {
+    check(
+        r#"
+        local Model, Animator, Shoulder, Arm = Rig()
+        local Track = Animator:LoadAnimation(Sequence({ {0, 0}, {1, 1} }, true))
+        Track:Play(0)
+        task.wait(0.3)
+        Animator:ApplyJointVelocities({ Shoulder })
+        assert(Arm.AssemblyAngularVelocity == Vector3.zero and Arm.AssemblyLinearVelocity == Vector3.zero, "joined: passed over")
+        Shoulder.Parent = nil
+        Animator:ApplyJointVelocities({ Shoulder })
+        local Spin, Velocity = Arm.AssemblyAngularVelocity, Arm.AssemblyLinearVelocity
+        -- (about 1 rad/s: the pose between the two keyframes does not turn at quite a constant rate, 1.011 at 0.3 s)
+        assert((Spin - Vector3.new(1, 0, 0)).Magnitude < 3e-2, tostring(Spin))
+        assert(near(Velocity.Magnitude, 0.5, 2e-2) and math.abs(Velocity.X) < 1e-3, tostring(Velocity))
+        Track:AdjustSpeed(2)
+        Animator:ApplyJointVelocities({ Shoulder })
+        assert((Arm.AssemblyAngularVelocity - Vector3.new(2, 0, 0)).Magnitude < 6e-2, tostring(Arm.AssemblyAngularVelocity))
+        Track:AdjustSpeed(0)
+        Animator:ApplyJointVelocities({ Shoulder })
+        assert(Arm.AssemblyAngularVelocity.Magnitude < 1e-3, tostring(Arm.AssemblyAngularVelocity))
+        "#,
+        1.0,
+    );
+}
+
 /// TimePosition written reads at once as the step will take it, and a Transform a script writes fires no Changed (measured on a
 /// 0.747 playing client and server: animation_writes.luau).
 #[test]

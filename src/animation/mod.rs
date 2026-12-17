@@ -321,6 +321,10 @@ struct Names {
     transform: NameId,
     part0: NameId,
     part1: NameId,
+    c0: NameId,
+    c1: NameId,
+    assembly_linear: NameId,
+    assembly_angular: NameId,
     scale: NameId,
     did_loop: NameId,
     ended: NameId,
@@ -372,6 +376,10 @@ impl Names {
             transform: n("Transform")?,
             part0: n("Part0")?,
             part1: n("Part1")?,
+            c0: n("C0")?,
+            c1: n("C1")?,
+            assembly_linear: n("AssemblyLinearVelocity")?,
+            assembly_angular: n("AssemblyAngularVelocity")?,
             scale: n("Scale")?,
             did_loop: n("DidLoop")?,
             ended: n("Ended")?,
@@ -2058,11 +2066,7 @@ fn rig_of(state: &State, reflection: &Reflection, names: &Names, animator: Insta
     RIG_BUILDS.with(|builds| builds.set(builds.get() + 1));
     let owner = state.dom.get(animator)?.parent?;
     let model = state.dom.get(owner)?.parent?;
-    let scale = if reflection.class(state.dom.at(model).class).is_a(names.model) {
-        state.dom.number(model, names.scale).filter(|scale| *scale > 0.0).unwrap_or(1.0) as f32
-    } else {
-        1.0
-    };
+    let scale = model_scale(state, reflection, names, model);
     let mut rig = Rig {
         id: NEXT_RIG_ID.fetch_add(1, Ordering::Relaxed),
         motors: FxHashMap::default(),
@@ -2141,6 +2145,122 @@ fn rig_of(state: &State, reflection: &Reflection, names: &Names, animator: Insta
         rig.named.entry(name).or_default().push(slot);
     }
     Some(rig)
+}
+
+/// The Scale a rig's poses move by: its Model's (a positive one), else 1.
+fn model_scale(state: &State, reflection: &Reflection, names: &Names, model: InstanceId) -> f32 {
+    if reflection.class(state.dom.at(model).class).is_a(names.model) {
+        state.dom.number(model, names.scale).filter(|scale| *scale > 0.0).unwrap_or(1.0) as f32
+    } else {
+        1.0
+    }
+}
+
+/// How far either side of a joint's present pose [`apply_joint_velocity`] samples it, in seconds of play at Speed 1 (our own
+/// choice: one 240 Hz physics step).
+const JOINT_VELOCITY_SPAN: f64 = 1.0 / 240.0;
+
+/// The Transform `animator`'s tracks give the joint from a part named `part0` to one named `part1` (a KeyframeSequence's Pose by
+/// both names, a CurveAnimation's by `part1`'s), each track's time moved on by `ahead` seconds at its Speed (wrapped into a looped
+/// clip, held in another), blended as the step blends them ([`pose_multi`]) at the tracks' current weights; the identity when no
+/// track poses the joint. Nothing is written, and nothing allocated for up to four tracks.
+#[allow(clippy::too_many_arguments)]
+fn joint_pose_ahead(animations: &Animations, state: &State, reflection: &Reflection, names: &Names, animator: InstanceId, part0: &[u8], part1: &[u8], ahead: f64, scale: f32) -> Affine3A {
+    let mut layers = SmallLayers::new();
+    let mut turning = SmallLayers::new();
+    let mut still = false;
+    for id in &animations.active {
+        let Some(track) = animations.tracks.get(id) else { continue };
+        if track.animator != animator || track.pending.is_some()
+            || !matches!(track.weight.partial_cmp(&POSING_WEIGHT), Some(std::cmp::Ordering::Greater | std::cmp::Ordering::Equal)) {
+            continue;
+        }
+        let Some(clip) = track.clip.as_ref() else { continue };
+        let looped = state.dom.boolean(*id, names.looped).unwrap_or(false);
+        let priority = state.dom.raw_get(*id, names.priority).and_then(Value::as_enum).map_or(clip::PRIORITY_ACTION, |item| reflection.enum_item_info(item).value as u32);
+        let rank = priority_rank(priority);
+        let length = clip.length as f64;
+        let time = track.time + track.speed * ahead;
+        let time = if !time.is_finite() || length <= 0.0 {
+            time
+        } else if looped {
+            time.rem_euclid(length)
+        } else {
+            time.clamp(0.0, length)
+        } as f32;
+        if !time.is_finite() {
+            continue;
+        }
+        let bracket = clip.bracket(time);
+        for joint in &clip.joints {
+            if joint.name.as_bytes() != part1 || (!clip.curve && joint.parent.as_bytes() != part0) {
+                continue;
+            }
+            let (q, t) = clip::sample_bracketed(&joint.keys, time, clip.even, bracket, false);
+            layers.push((rank, track.weight, q, t));
+            if joint.rotation {
+                turning.push((rank, track.weight, q, t));
+            } else {
+                still = true;
+            }
+        }
+    }
+    if layers.len == 0 {
+        return Affine3A::IDENTITY;
+    }
+    let (mut rotation, translation) = blend(layers.as_mut_slice());
+    // (a joint track that does not turn leaves the rotation to the tracks that do, as pose_multi blends it)
+    if still {
+        rotation = blend(turning.as_mut_slice()).0;
+    }
+    Affine3A::from_rotation_translation(rotation, (translation * scale).into())
+}
+
+/// Animator:ApplyJointVelocities for one of its motors. Creator-docs (Animator): "Given the current set of AnimationTracks playing
+/// and their current times and play speeds, this method computes relative velocities between the parts and applies them to
+/// Motor6D.Part1"; it "doesn't apply velocities for a given joint if both of the joint's parts are currently part of the same
+/// assembly", and "The given Motor6Ds are not required to be descendants of the DataModel."
+///
+/// The formula is our own design (the page gives none). Part1 sits where Part0's frame puts it through the joint,
+/// `Part0.CFrame * C0 * Transform * C1:Inverse()`, Transform being the pose the animator's tracks give the joint
+/// ([`joint_pose_ahead`]). Sampled [`JOINT_VELOCITY_SPAN`] before and after the tracks' present times (each moving at its Speed),
+/// Part0 held where it is, the central difference gives the joint's relative motion: the velocity of the centre of mass of Part1's
+/// assembly and the turn of Part1, in world axes. Part1's assembly then takes Part0's assembly's motion at that centre (the velocity
+/// GetVelocityAtPosition reads there, and Part0's spin) plus the relative motion, written as a script writes
+/// AssemblyAngularVelocity and then AssemblyLinearVelocity. A motor without both parts, or whose parts are one part or in one
+/// assembly, is passed over.
+pub(super) fn apply_joint_velocity(lua: &Lua, engine: &Rc<Engine>, animator: InstanceId, motor: InstanceId) -> Result<(), Flow> {
+    let Some((shared, names)) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()) else { return Ok(()) };
+    let reflection = &engine.reflection;
+    let (part0, part1, pose0, pose1, before, after) = {
+        let mut state = engine.state.borrow_mut();
+        let part = |state: &State, name: NameId| state.dom.raw_get(motor, name).and_then(Value::as_instance).filter(|&part| state.dom.get(part).is_some());
+        let (Some(part0), Some(part1)) = (part(&state, names.part0), part(&state, names.part1)) else { return Ok(()) };
+        if part0 == part1 || crate::world::joints::assembly_parts(&mut state, reflection, part1).contains(&part0) {
+            return Ok(());
+        }
+        let state = &*state;
+        let cframe = |id: InstanceId, name: NameId| crate::world::frame::affine_of(state.dom.raw_get(id, name));
+        let cframe_name = crate::world::cframe_name(engine);
+        let (c0, c1) = (cframe(motor, names.c0), cframe(motor, names.c1));
+        let scale = state.dom.parent_of(animator).and_then(|owner| state.dom.parent_of(owner)).map_or(1.0, |model| model_scale(state, reflection, &names, model));
+        let (name0, name1) = (&state.dom.at(part0).name, &state.dom.at(part1).name);
+        let animations = shared.borrow();
+        let pose = |ahead: f64| c0 * joint_pose_ahead(&animations, state, reflection, &names, animator, name0.as_bytes(), name1.as_bytes(), ahead, scale) * c1.inverse();
+        (part0, part1, cframe(part0, cframe_name), cframe(part1, cframe_name), pose(-JOINT_VELOCITY_SPAN), pose(JOINT_VELOCITY_SPAN))
+    };
+    let centre = crate::world::gravity::assembly_centre(engine, part1).unwrap_or(glam::Vec3::from(pose1.translation));
+    let span = (2.0 * JOINT_VELOCITY_SPAN) as f32;
+    // (the centre in Part1's frame, carried through the joint's two poses in Part0's frame)
+    let local = pose1.inverse().transform_point3(centre);
+    let moved = pose0.matrix3.mul_vec3((after.transform_point3(local) - before.transform_point3(local)) / span);
+    let turn = Quat::from_mat3a(&(after.matrix3 * before.matrix3.transpose()));
+    let (axis, angle) = (if turn.w < 0.0 { -turn } else { turn }).to_axis_angle();
+    let spun = pose0.matrix3.mul_vec3(axis * (angle / span));
+    let (at_centre, spin) = crate::world::gravity::assembly_motion_at(lua, engine, part0, centre)?;
+    crate::lua::instance::set_property(engine, part1, names.assembly_angular, crate::world::frame::vector_value(spin + spun));
+    crate::lua::instance::set_property(engine, part1, names.assembly_linear, crate::world::frame::vector_value(at_centre + moved));
+    Ok(())
 }
 
 /// Bounded thread-local 2-way set-associative cache sharing decoded clip samples and single-track poses across

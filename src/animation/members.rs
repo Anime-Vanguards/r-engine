@@ -551,14 +551,14 @@ fn install_ik(behaviors: &mut Behaviors, engine: &Rc<Engine>) {
 
 /// Animator:ApplyJointVelocities(motors) and RegisterEvaluationParallelCallback(callback): their checks, measured on a 0.747
 /// playing client. The motors must be an array ("motors must be an array." for any other value, a table with holes or keys
-/// too) of Motor6Ds ("Value at index 2 was not an instance.", "Value at index 1 was not a Motor6D."); then nothing happens that a
-/// script sees (it sets the joints' velocities for the physics, not emulated). The callback is cast to a function ("Unable to
+/// too) of Motor6Ds ("Value at index 2 was not an instance.", "Value at index 1 was not a Motor6D."); then each motor's Part1 takes
+/// the velocities the playing tracks give the joint, as the creator-docs page describes (super::apply_joint_velocity). The callback is cast to a function ("Unable to
 /// cast string to Function"), then "RegisterEvaluationParallelCallback is not enabled!".
 fn install_animator_members(behaviors: &mut Behaviors, engine: &Rc<Engine>) {
     let reflection = engine.reflection.clone();
     let (Some(animator), Some(motor)) = (reflection.class_id("Animator"), reflection.class_id("Motor6D")) else { return };
     if let Some(name) = reflection.name_id("ApplyJointVelocities") {
-        behaviors.add_method(animator, name, method(move |_, engine, _, args| {
+        behaviors.add_method(animator, name, method(move |lua, engine, id, args| {
             let table = match args.get(1) {
                 LuaValue::Nil => return raise("Argument 1 missing or nil"),
                 LuaValue::Table(table) => table,
@@ -574,6 +574,13 @@ fn install_animator_members(behaviors: &mut Behaviors, engine: &Rc<Engine>) {
                     None => return raise(format!("Value at index {index} was not an instance.")),
                     Some(id) if engine.state.borrow().dom.at(id).class != motor => return raise(format!("Value at index {index} was not a Motor6D.")),
                     Some(_) => {}
+                }
+            }
+            // (each motor in the order given, the table read again so nothing is collected: super::apply_joint_velocity)
+            for index in 1..=length {
+                let value: LuaValue = table.raw_get(index)?;
+                if let Some(motor) = crate::lua::instance_id(&value) {
+                    super::apply_joint_velocity(lua, engine, id, motor)?;
                 }
             }
             Ok(none())
