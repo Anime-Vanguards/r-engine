@@ -4541,13 +4541,23 @@ do
 			return Value
 		end)
 	end
+	-- (a function argument as a client casts it: tools/parity/probes/argument_checks_members.luau)
+	local function Callback(Value, Index)
+		if Value == nil then
+			error(`Argument {Index} missing or nil`, 0)
+		elseif type(Value) ~= "function" then
+			error(`Unable to cast {CastName(Value)} to Function`, 0)
+		end
+		return Value
+	end
 	Method("DragDetector", "SetDragStyleFunction", function(Self, Function)
-		Of(Self).Style = Function
+		Of(Self).Style = Callback(Function, 1)
 	end)
 	Method("DragDetector", "SetPermissionPolicyFunction", function(Self, Function)
-		Of(Self).Permission = Function
+		Of(Self).Permission = Callback(Function, 1)
 	end)
 	Method("DragDetector", "AddConstraintFunction", function(Self, Priority, Function)
+		Callback(Function, 2)
 		-- (a connection of its own to a signal nothing fires: Disconnect takes the function out of the chain)
 		local Constraints = Of(Self).Constraints
 		local Connection = R.Connection()
@@ -4816,6 +4826,10 @@ if R.Side == "client" then
 		end
 	end)
 	Method("VRService", "RequestNavigation", function(Self, To, From)
+		From = CastEnum("UserCFrame", From, 2)
+		if To == nil then
+			error("Argument 1 missing or nil", 0)
+		end
 		R.FireEvent(Self, "NavigationRequested", To, From)
 	end)
 end
@@ -4825,6 +4839,7 @@ end
 -- reports itself.
 for _, Name in { "PlayEmoteAsync", "PlayEmote" } do
 	Method("Humanoid", Name, function(Self, Emote)
+		Emote = StringParam.Read(Emote, 1)
 		local Description = Self:FindFirstChildOfClass("HumanoidDescription")
 		if not (Description and Description:GetEmotes()[Emote]) then
 			error(`Humanoid:{Name}() failed because {Emote} is not an emote of the HumanoidDescription`, 0)
@@ -4839,6 +4854,11 @@ end
 -- name of the part passed in should match with the name of the BodyPartR15 Enum passed in". The joints of the old part go to the new
 -- one, at the new one's own rig attachments, and the old part is destroyed: r-engine's own choice where the reference is silent.
 Method("Humanoid", "ReplaceBodyPartR15", function(Self, BodyPart, Part)
+	if Part == nil then
+		error("Argument 2 missing or nil", 0)
+	end
+	Cast.Object(Part)
+	BodyPart = CastEnum("BodyPartR15", BodyPart, 1)
 	local Model = Self.Parent
 	local Name = if BodyPart.Name == "RootPart" then "HumanoidRootPart" else BodyPart.Name
 	local Old = Model and Model:FindFirstChild(Name)
