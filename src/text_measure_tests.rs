@@ -181,4 +181,5 @@ fn cloud_family_ids_are_read_as_a_client_reads_them() {
     assert_eq!(load("SemiBold", "Normal"), "rbxassetid://12187606624 Bold Normal");
     assert_eq!(load("ExtraBold", "Normal"), "rbxassetid://12187606624 Bold Normal");
     assert_eq!(load("SemiBold", "Italic"), "rbxassetid://12187606624 Bold Italic");
+    assert_eq!(load("Light", "Italic"), "rbxassetid://12187606624 Regular Italic");
 }

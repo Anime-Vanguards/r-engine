@@ -8299,6 +8299,30 @@ fn text_service_returns_a_vector2_without_a_text_layer() {
     assert!(output.contains(&"print: measured".to_string()), "{output:?}");
 }
 
+/// GetTextSize measures Enum.Font.SourceSansItalic upright, as SourceSans, while its Font.fromEnum face measures italic (recording
+/// parity-server/text_source_sans_italic/2026-12-17-103609-428192, Studio 0.751, 3 sessions).
+#[test]
+fn get_text_size_measures_source_sans_italic_upright() {
+    let (lua, engine) = start_client();
+    let output = run(
+        &lua,
+        &engine,
+        r#"
+        local TextService = game:GetService("TextService")
+        local Text = "The quick brown fox jumps over the lazy dog"
+        local Upright = TextService:GetTextSize(Text, 20, Enum.Font.SourceSans, Vector2.new(1e6, 1e6))
+        assert(TextService:GetTextSize(Text, 20, Enum.Font.SourceSansItalic, Vector2.new(1e6, 1e6)) == Upright)
+        local Params = Instance.new("GetTextBoundsParams")
+        Params.Text = Text
+        Params.Font = Font.fromEnum(Enum.Font.SourceSansItalic)
+        Params.Size = 20
+        assert(TextService:GetTextBoundsAsync(Params) ~= Upright, tostring(Upright))
+        print("upright")
+        "#,
+    );
+    assert!(output.contains(&"print: upright".to_string()), "{output:?}");
+}
+
 /// A client's engine (the launch's pixel scale 1.5, which a Studio client's text measures at).
 fn start_client() -> (Lua, Rc<Engine>) {
     start_with(Options { pixel_scale: 1.5, ..Options::default() })

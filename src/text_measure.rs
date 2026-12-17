@@ -260,11 +260,12 @@ fn face_named(named: &str, weight: &str, style: &str) -> Face {
 
 /// The faces of the cloud families whose faces a Studio recording shows, by asset id: a face of its own loads on its first call
 /// (from a metamethod it raises "thread is not yieldable"), and a face the family lacks measures as and loads the one [`picked`]
-/// gives. Only what the recording shows is listed (recording parity-server/text_bounds_cloud/2026-12-17-102228-f44496, Studio
-/// 0.751: in all three sessions PT Serif's Thin and Medium from a metamethod reuse its loaded Regular and ExtraBold its loaded
-/// Bold; in the session that started cold, SemiBold before Bold loads and SemiBold Italic after it each raise, so Bold Italic
-/// is a face of its own). A cloud family not listed loads each weight and style asked for as its own face.
-const CLOUD_FACES: &[(&str, &[&str])] = &[("12187606624", &["Regular Normal", "Bold Normal", "Bold Italic"])];
+/// gives. Only what a recording shows is listed: PT Serif's four faces by their widths (recording
+/// parity-server/text_cloud_faces/2026-12-17-103851-b664c2, Studio 0.751, 3 sessions: Thin to Medium measure as Regular and
+/// SemiBold to Heavy as Bold, in each style, and the Italic faces measure apart from the Normal ones), and its missing weights
+/// reusing the faces it has loaded from a metamethod (parity-server/text_bounds_cloud/2026-12-17-102228-f44496). A cloud family
+/// not listed loads each weight and style asked for as its own face.
+const CLOUD_FACES: &[(&str, &[&str])] = &[("12187606624", &["Regular Normal", "Regular Italic", "Bold Normal", "Bold Italic"])];
 
 /// The face a client measures and loads for a weight and style: the face asked for, else the family's Bold from SemiBold up or its
 /// Regular below, in the style asked, else in the other (SourceSansPro ExtraBold is its Bold though the family has Black).
@@ -518,9 +519,13 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     behaviors.add_method(class, name, strings(FIRST, method(|lua, engine, _, args| {
         let text = args.string(1).map(|text| text.to_string_lossy()).unwrap_or_default();
         let size = args.number(2).unwrap_or(14.0);
+        // (SourceSansItalic measured upright, as SourceSans: Studio's GetTextSize does, while its Font.fromEnum face measures
+        // italic; recording parity-server/text_source_sans_italic/2026-12-17-103609-428192, Studio 0.751, 3 sessions)
+        let source_sans = engine.reflection.enum_item("Font", "SourceSans").unwrap_or(0);
         let font = match convert::from_lua(args.get(3)) {
+            Value::EnumItem(item) if Some(item) == engine.reflection.enum_item("Font", "SourceSansItalic") => crate::lua::types::font_from_enum(engine, source_sans),
             Value::EnumItem(item) => crate::lua::types::font_from_enum(engine, item),
-            _ => crate::lua::types::font_from_enum(engine, engine.reflection.enum_item("Font", "SourceSans").unwrap_or(0)),
+            _ => crate::lua::types::font_from_enum(engine, source_sans),
         };
         let limit = match convert::from_lua(args.get(4)) {
             Value::Vector2(frame) if frame.x > 0.0 => frame.x as f64,
