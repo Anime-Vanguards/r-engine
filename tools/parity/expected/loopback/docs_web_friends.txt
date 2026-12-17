@@ -1,0 +1,13 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Player
+# source: docs https://create.roblox.com/docs/reference/engine/classes/UserService
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+client: friend true true false
+client: online 900000002 FakeFriendHere true 4 910000002
+client: online 900000003 FakeFriendWeb true 0 nil
+client: online 900000004 FakeFriendAway true 4 910000009
+client: at most 2 1
+client: in universe 900000002 910000002 made-up-job
+client: played 900000002 900000005
+client: info 900000002 FakeFriendHere Here
+client: info 900000003 FakeFriendWeb FakeFriendWeb
+client: infos 2 0

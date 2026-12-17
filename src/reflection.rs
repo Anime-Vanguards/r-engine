@@ -687,6 +687,7 @@ const BEHAVIOR_ONLY_NAMES: &[&str] = &[
     "LoadCharacterWithHumanoidDescriptionAsync",
     "RequestStreamAroundAsync", "Kick", "Move", "AddReplicationFocus", "RemoveReplicationFocus",
     "IsFriendsWithAsync", "GetFriendsOnlineAsync", "GetFriendsInServerAsync", "GetFriendsInUniverseAsync",
+    "GetFriendsWhoPlayedAsync",
 ];
 
 /// The methods a class has only through the engine's behaviours: a script calls them, and neither the dump nor rbx-dom

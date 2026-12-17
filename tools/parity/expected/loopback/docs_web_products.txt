@@ -1,0 +1,19 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/MarketplaceService
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AssetService
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+server: asset Made Up Hat 990000001 5
+server: product Made Up Potion 990000001 25
+server: pass Made Up Pass
+server: no such asset false
+server: no such pass false
+server: audio string 990000011 Made Up Song, string 990000012 Made Up Sound
+server: audio string 990000012 Made Up Sound, string 990000011 Made Up Song
+server: 30 and 31 ids true false
+client: asset Made Up Hat 990000001 5
+client: product Made Up Potion 990000001 25
+client: pass Made Up Pass
+client: no such asset false
+client: no such pass false
+client: audio string 990000011 Made Up Song, string 990000012 Made Up Sound
+client: audio string 990000012 Made Up Sound, string 990000011 Made Up Song
+client: 30 and 31 ids true false

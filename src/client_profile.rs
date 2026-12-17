@@ -471,6 +471,12 @@ fn enum_item(map: &Map<String, Json>, path: &str, key: &str, enum_name: &str) ->
     Ok(Some(name))
 }
 
+/// Whether `text` is a date as DateTime.fromIsoDate reads one, to the second: "2026-01-02T03:04:05Z"
+fn is_iso_date(text: &str) -> bool {
+    text.len() == 20
+        && text.bytes().zip("0000-00-00T00:00:00Z".bytes()).all(|(byte, shape)| if shape == b'0' { byte.is_ascii_digit() } else { byte == shape })
+}
+
 /// A locale id ("en-us"): letters, digits, `-` and `_`, 2 to 35 of them
 fn locale(map: &Map<String, Json>, path: &str, key: &str) -> Result<Option<String>, String> {
     let Some(text) = string(map, path, key)? else { return Ok(None) };
@@ -542,14 +548,18 @@ const DEVICE: [&str; 10] = ["kind", "inputs", "preferredInput", "lastInputType",
 const INPUTS: [&str; 7] = ["keyboard", "mouse", "touch", "gamepad", "accelerometer", "gyroscope", "vr"];
 const SETTINGS: [&str; 5] = ["preferredTextSize", "preferredTransparency", "reducedMotion", "savedQualityLevel", "cameraYInverted"];
 const LOCALIZATION: [&str; 4] = ["localeId", "robloxLocaleId", "systemLocaleId", "countryRegion"];
-const OWNERSHIP: [&str; 5] = ["gamePasses", "assets", "bundles", "badges", "subscriptions"];
+const OWNERSHIP: [&str; 6] = ["gamePasses", "assets", "bundles", "badges", "badgeDates", "subscriptions"];
 const SOCIAL: [&str; 3] = ["groups", "friends", "blocked"];
-const GROUP: [&str; 5] = ["id", "rank", "role", "name", "isPrimary"];
-const FRIEND: [&str; 6] = ["userId", "name", "displayName", "online", "presence", "universeId"];
+const GROUP: [&str; 6] = ["id", "rank", "role", "name", "isPrimary", "roles"];
+const ROLE: [&str; 4] = ["id", "name", "rank", "public"];
+const FRIEND: [&str; 7] = ["userId", "name", "displayName", "online", "presence", "universeId", "played"];
 const GAME: [&str; 9] = ["placeId", "gameId", "creatorId", "creatorType", "jobId", "placeVersion", "privateServerId", "privateServerOwnerId", "streamingTargetRadius"];
 const DATA: [&str; 4] = ["dataStores", "orderedDataStores", "globalDataStore", "memoryStores"];
 const MEMORY: [&str; 3] = ["hashMaps", "sortedMaps", "queues"];
-const WEB: [&str; 3] = ["groups", "avatars", "config"];
+const WEB: [&str; 9] = ["groups", "avatars", "config", "allies", "enemies", "products", "badges", "events", "audio"];
+const EVENT: [&str; 12] = [
+    "Id", "Title", "Subtitle", "Description", "DisplayTitle", "DisplaySubtitle", "DisplayDescription", "ThumbnailIds", "StartTime", "EndTime", "Status", "UserRsvpStatus",
+];
 const JOIN_DATA: [&str; 5] = ["SourcePlaceId", "SourceGameId", "Members", "TeleportData", "LaunchData"];
 
 /// Every field of the format, as `section.field` (and `section.field.sub` inside device.inputs, social and data): what the
@@ -572,6 +582,7 @@ pub fn fields() -> Vec<String> {
     }
     list.extend(INPUTS.iter().map(|name| format!("device.inputs.{name}")));
     list.extend(GROUP.iter().map(|name| format!("social.groups.{name}")));
+    list.extend(EVENT.iter().map(|name| format!("web.events.{name}")));
     list.extend(FRIEND.iter().map(|name| format!("social.friends.{name}")));
     list.extend(MEMORY.iter().map(|name| format!("data.memoryStores.{name}")));
     list
@@ -698,6 +709,12 @@ impl ClientProfile {
                         Json::Array(items) if items.iter().all(|id| id.as_str().is_some_and(|id| !id.is_empty())) => {}
                         other => return Err(format!("{name}: expected a list of subscription ids (\"EXP-...\") or \"all\", got {}", kind_of(other))),
                     }
+                } else if key == "badgeDates" {
+                    for (id, date) in object(item, &name)? {
+                        if !date.as_str().is_some_and(is_iso_date) {
+                            return Err(format!("{name}.{id}: expected an ISO 8601 date (\"2026-01-02T03:04:05Z\"), got {date}"));
+                        }
+                    }
                 } else {
                     ids_or_all(item, &name)?;
                 }
@@ -725,6 +742,18 @@ impl ClientProfile {
                     }
                     string(group, &path, "name")?;
                     boolean(group, &path, "isPrimary")?;
+                    if let Some(roles) = group.get("roles") {
+                        let list = roles.as_array().ok_or_else(|| format!("{path}.roles: expected a list, got {}", kind_of(roles)))?;
+                        for (index, role) in list.iter().enumerate() {
+                            let path = format!("{path}.roles[{index}]");
+                            let role = object(role, &path)?;
+                            known(role, &path, &ROLE)?;
+                            if integer(role, &path, "id")?.is_none() || string(role, &path, "name")?.is_none() || integer(role, &path, "rank")?.is_none() {
+                                return Err(format!("{path}: a role needs its id, name and rank"));
+                            }
+                            boolean(role, &path, "public")?;
+                        }
+                    }
                 }
             }
             if let Some(friends) = map.get("friends") {
@@ -742,6 +771,7 @@ impl ClientProfile {
                     string(friend, &path, "displayName")?;
                     boolean(friend, &path, "online")?;
                     integer(friend, &path, "universeId")?;
+                    boolean(friend, &path, "played")?;
                     if let Some(presence) = friend.get("presence") {
                         object(presence, &format!("{path}.presence"))?;
                     }
@@ -844,7 +874,7 @@ impl ClientProfile {
             let map = object(value, "web")?;
             known(map, "web", &WEB)?;
             // (group infos and avatars by their whole-number ids, each an object of the values the web answers)
-            for section in ["groups", "avatars"] {
+            for section in ["groups", "avatars", "badges", "audio"] {
                 if let Some(entries) = map.get(section) {
                     let path = format!("web.{section}");
                     for (key, entry) in object(entries, &path)? {
@@ -857,6 +887,45 @@ impl ClientProfile {
             }
             if let Some(config) = map.get("config") {
                 object(config, "web.config")?;
+            }
+            for section in ["allies", "enemies"] {
+                if let Some(entries) = map.get(section) {
+                    for (key, list) in object(entries, &format!("web.{section}"))? {
+                        if !list.as_array().is_some_and(|ids| ids.iter().all(|id| id.as_f64().is_some_and(|id| id.fract() == 0.0 && id >= 0.0))) {
+                            return Err(format!("web.{section}.{key}: expected a list of group ids (whole numbers), got {}", kind_of(list)));
+                        }
+                    }
+                }
+            }
+            // (an item's info by the InfoType it is asked with, then by id)
+            if let Some(products) = map.get("products") {
+                for (kind, entries) in object(products, "web.products")? {
+                    let path = format!("web.products.{kind}");
+                    if !["Asset", "Product", "GamePass", "Subscription", "Bundle"].contains(&kind.as_str()) {
+                        return Err(format!("{path}: expected an InfoType (Asset, Product, GamePass, Subscription, Bundle)"));
+                    }
+                    for (key, entry) in object(entries, &path)? {
+                        object(entry, &format!("{path}.{key}"))?;
+                    }
+                }
+            }
+            if let Some(events) = map.get("events") {
+                let list = events.as_array().ok_or_else(|| format!("web.events: expected a list, got {}", kind_of(events)))?;
+                for (index, event) in list.iter().enumerate() {
+                    let path = format!("web.events[{index}]");
+                    let event = object(event, &path)?;
+                    known(event, &path, &EVENT)?;
+                    if string(event, &path, "Id")?.is_none() {
+                        return Err(format!("{path}.Id: an event needs its id"));
+                    }
+                    for time in ["StartTime", "EndTime"] {
+                        if !string(event, &path, time)?.as_deref().is_some_and(is_iso_date) {
+                            return Err(format!("{path}.{time}: expected an ISO 8601 date (\"2026-01-02T03:04:05Z\")"));
+                        }
+                    }
+                    enum_item(event, &path, "Status", "ExperienceEventStatus")?;
+                    enum_item(event, &path, "UserRsvpStatus", "RsvpStatus")?;
+                }
             }
             profile.web = Some(Arc::new(map.clone()));
         }

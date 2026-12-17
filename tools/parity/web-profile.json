@@ -1,0 +1,66 @@
+{
+	"identity": { "name": "MadeUpPlayer", "displayName": "Made Up", "userId": 900000001 },
+	"game": { "placeId": 910000001, "gameId": 920000001 },
+	"ownership": {
+		"gamePasses": [930000001],
+		"assets": [940000001],
+		"bundles": [950000001],
+		"badges": [960000001, 960000002],
+		"badgeDates": { "960000001": "2021-02-03T04:05:06Z", "960000002": "2022-03-04T05:06:07Z" },
+		"subscriptions": ["EXP-900000001"]
+	},
+	"social": {
+		"groups": [
+			{
+				"id": 970000001,
+				"rank": 200,
+				"role": "Builder",
+				"name": "Made Up Builders",
+				"isPrimary": true,
+				"roles": [
+					{ "id": 980000003, "name": "Hidden Keeper", "rank": 250, "public": false },
+					{ "id": 980000002, "name": "Builder", "rank": 200 },
+					{ "id": 980000001, "name": "Tester", "rank": 100 }
+				]
+			},
+			{ "id": 970000002, "rank": 1, "role": "Guestbook", "name": "Made Up Readers" }
+		],
+		"friends": [
+			{ "userId": 900000002, "name": "FakeFriendHere", "displayName": "Here", "online": true, "universeId": 920000001, "played": true, "presence": { "PlaceId": 910000002, "GameId": "made-up-job", "LocationType": 4 } },
+			{ "userId": 900000003, "name": "FakeFriendWeb", "online": true, "presence": { "LocationType": 0, "PlaceId": 910000003 } },
+			{ "userId": 900000004, "name": "FakeFriendAway", "displayName": "Away", "online": true, "universeId": 920000009, "presence": { "PlaceId": 910000009, "GameId": "another-job", "LocationType": 4 } },
+			{ "userId": 900000005, "name": "FakeFriendOffline", "online": false, "played": true }
+		]
+	},
+	"web": {
+		"groups": {
+			"970000001": { "Name": "Made Up Builders", "Owner": { "Name": "FakeOwner", "Id": 900000009 }, "Description": "Not a real group", "Roles": [{ "Name": "Tester", "Rank": 100 }, { "Name": "Builder", "Rank": 200 }] },
+			"970000003": { "Name": "Made Up Allies", "Owner": { "Name": "FakeAlly", "Id": 900000008 }, "Description": "Not a real group", "Roles": [{ "Name": "Member", "Rank": 1 }] },
+			"970000004": { "Name": "Made Up Rivals", "Description": "A group nobody owns", "Roles": [{ "Name": "Member", "Rank": 1 }] }
+		},
+		"allies": { "970000001": [970000003] },
+		"enemies": { "970000001": [970000004, 970000003] },
+		"badges": {
+			"960000003": { "Name": "Made Up Badge", "Description": "", "IconImageId": 0, "IsEnabled": true },
+			"960000004": { "Name": "Switched Off Badge", "Description": "", "IconImageId": 0, "IsEnabled": false }
+		},
+		"products": {
+			"Asset": { "990000001": { "Name": "Made Up Hat", "PriceInRobux": 5 } },
+			"Product": { "990000001": { "Name": "Made Up Potion", "PriceInRobux": 25 } },
+			"GamePass": { "990000002": { "Name": "Made Up Pass", "PriceInRobux": 100 } }
+		},
+		"events": [
+			{ "Id": "9100000000000000001", "Title": "Later", "StartTime": "2098-05-06T07:08:09Z", "EndTime": "2098-05-07T00:00:00Z" },
+			{ "Id": "9100000000000000002", "Title": "Sooner", "StartTime": "2097-01-02T03:04:05Z", "EndTime": "2097-01-03T00:00:00Z", "UserRsvpStatus": "Going" },
+			{ "Id": "9100000000000000003", "Title": "Running", "StartTime": "2020-01-01T00:00:00Z", "EndTime": "2099-01-01T00:00:00Z" },
+			{ "Id": "9100000000000000004", "Title": "Over", "StartTime": "2020-01-01T00:00:00Z", "EndTime": "2020-01-02T00:00:00Z" },
+			{ "Id": "9100000000000000005", "Title": "Called off", "StartTime": "2097-01-01T00:00:00Z", "EndTime": "2097-01-02T00:00:00Z", "Status": "Cancelled" },
+			{ "Id": "9100000000000000006", "Title": "Moderated", "StartTime": "2097-01-01T00:00:00Z", "EndTime": "2097-01-02T00:00:00Z", "Status": "Moderated" },
+			{ "Id": "9100000000000000007", "Title": "Unpublished", "StartTime": "2097-01-01T00:00:00Z", "EndTime": "2097-01-02T00:00:00Z", "Status": "Unpublished" }
+		],
+		"audio": {
+			"990000011": { "Title": "Made Up Song", "Artist": "Nobody", "Duration": 12.5 },
+			"990000012": { "Title": "Made Up Sound", "Artist": "Nobody Else", "Duration": 1 }
+		}
+	}
+}

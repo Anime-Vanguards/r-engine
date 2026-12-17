@@ -1,0 +1,25 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/MarketplaceService
+# source: docs https://create.roblox.com/docs/reference/engine/classes/BadgeService
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+server: pass true false
+server: asset true false
+server: bundle true false
+server: subscription EXP-900000001 true boolean
+server: subscription EXP-900000002 false boolean
+server: badge true false
+server: awarded 960000001 DateTime 2021-02-03T04:05:06Z
+server: awarded 960000002 DateTime 2022-03-04T05:06:07Z
+server: none owned 0
+server: 101 badges false
+server: award true now has it true
+server: award again false
+server: award owned false
+server: award disabled false false
+server: award to nobody here false
+client: pass true false
+client: asset true false
+client: bundle true false
+client: subscription EXP-900000001 true boolean
+client: subscription EXP-900000002 false boolean
+client: badge true false
+client: client award false

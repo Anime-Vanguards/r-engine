@@ -1,0 +1,32 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/GroupService
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Player
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Pages
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+server: member of 970000001 Made Up Builders true
+server: member of 970000002 Made Up Readers false
+server: in group true true false
+server: roles true 2 Builder:200 Tester:100
+server: no member's roles false 0 none
+server: rank and role 200 Builder
+server: no member's 0 Guest
+server: owner FakeOwner nil
+server: GetAlliesAsync 970000003 Made Up Allies as GetGroupInfoAsync true
+server: GetAlliesAsync 1 true
+server: GetEnemiesAsync 970000003 Made Up Allies as GetGroupInfoAsync true
+server: GetEnemiesAsync 970000004 Made Up Rivals as GetGroupInfoAsync true
+server: GetEnemiesAsync 2 true
+server: no allies 0
+client: member of 970000001 Made Up Builders true
+client: member of 970000002 Made Up Readers false
+client: in group true true false
+client: roles true 2 Builder:200 Tester:100
+client: no member's roles false 0 none
+client: rank and role 200 Builder
+client: no member's 0 Guest
+client: owner FakeOwner nil
+client: GetAlliesAsync 970000003 Made Up Allies as GetGroupInfoAsync true
+client: GetAlliesAsync 1 true
+client: GetEnemiesAsync 970000003 Made Up Allies as GetGroupInfoAsync true
+client: GetEnemiesAsync 970000004 Made Up Rivals as GetGroupInfoAsync true
+client: GetEnemiesAsync 2 true
+client: no allies 0

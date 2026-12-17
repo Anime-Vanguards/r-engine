@@ -457,6 +457,10 @@ fn loopback_probe_job(scratch: &Path, empty: &Path, name: &str, probe: &str, ser
     if clients > 1 {
         args.extend(["--client-profile".to_string(), loopback_roster(clients)]);
     }
+    // ("web": made-up answers of Roblox's web, run.mjs WEB_PROFILE)
+    if probe.lines().any(|line| line.starts_with("-- parity:") && line.split_whitespace().any(|word| word == "web")) {
+        args.extend(["--client-profile".to_string(), parity_dir().join("web-profile.json").to_string_lossy().into_owned()]);
+    }
     if loopback_physics(probe) {
         args.extend(["--physics".to_string(), "on".to_string()]);
     }

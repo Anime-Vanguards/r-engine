@@ -186,8 +186,17 @@ for Name, Kind in { PlayerOwnsAsset = "assets", PlayerOwnsBundle = "bundles" } d
 		return Stub(Self, Player, Id, ...)
 	end)
 end
+-- (a badge awarded in this run, AwardBadgeAsync below, is the player's from then on: Awarded[UserId][BadgeId], when)
+local Awarded = {}
+local function OwnsBadge(Profile, BadgeId)
+	local Given = Profile and Awarded[Profile.UserId]
+	if Given and Given[tonumber(BadgeId)] then
+		return true
+	end
+	return Owned("badges", Profile, BadgeId)
+end
 Wrap("BadgeService", "UserHasBadgeAsync", function(Stub, Self, UserId, BadgeId, ...)
-	local Owns = Owned("badges", ProfileOfUser(UserId), BadgeId)
+	local Owns = OwnsBadge(ProfileOfUser(UserId), BadgeId)
 	if Owns ~= nil then
 		return Owns
 	end
@@ -226,6 +235,12 @@ R.ProfileMethods = function()
 		subscriptions = if Gives("subscriptions") then true else nil,
 		badges = if Gives("badges") then true else nil,
 	}
+	if Gives("bundles") and not Added.PlayerOwnsBundleAsync then
+		Added.PlayerOwnsBundleAsync = true
+		Answering("MarketplaceService", "PlayerOwnsBundleAsync", "bundles", function(_, Player, BundleId)
+			return Owned("bundles", ProfileOf(Player), BundleId) == true
+		end)
+	end
 	if Ownership.assets ~= nil and not Added.PlayerOwnsAssetAsync then
 		Added.PlayerOwnsAssetAsync = true
 		Answering("MarketplaceService", "PlayerOwnsAssetAsync", "assets", function(_, Player, AssetId)
@@ -247,24 +262,81 @@ R.ProfileMethods = function()
 			local Profile = ProfileOfUser(UserId)
 			local Has = {}
 			for _, BadgeId in BadgeIds or {} do
-				if Owned("badges", Profile, BadgeId) then
+				if OwnsBadge(Profile, BadgeId) then
 					table.insert(Has, BadgeId)
 				end
 			end
 			return Has
 		end)
+		-- (each badge of BadgeIds the user has with "The date and time the badge was awarded to the user": one awarded in this run
+		-- its own, one the profile lists its `badgeDates`, the Unix epoch where that has none; "Maximum length of 100", the error's
+		-- words ours)
+		Answering("BadgeService", "GetUserBadgesAsync", "badges", function(_, UserId, BadgeIds)
+			local Profile = ProfileOfUser(UserId)
+			local Has = {}
+			if #(BadgeIds or {}) > 100 then
+				error("BadgeService:GetUserBadgesAsync() takes at most 100 badge ids", 0)
+			end
+			for _, BadgeId in BadgeIds or {} do
+				if OwnsBadge(Profile, BadgeId) then
+					local Given = (Awarded[Profile.UserId] or {})[tonumber(BadgeId)]
+					local Listed = Field(Profile, "ownership", "badgeDates")
+					local Text = Listed and Listed[tostring(BadgeId)]
+					table.insert(Has, { BadgeId = BadgeId, AwardedDate = Given or (if Text then DateTime.fromIsoDate(Text) else DateTime.fromUnixTimestamp(0)) })
+				end
+			end
+			return Has
+		end)
+		-- (Roblox's documentation: "The player must be presently connected to the experience", "must not already have the badge",
+		-- and "The badge must be enabled", its `web.badges` info's IsEnabled; true where it was awarded. A client's call is
+		-- the stand-in's: lua/sides.rs)
+		for _, Name in if game:GetService("RunService"):IsServer() then { "AwardBadge", "AwardBadgeAsync" } else {} do
+			Answering("BadgeService", Name, "badges", function(_, UserId, BadgeId)
+				local Profile = ProfileOfUser(UserId)
+				local Badges = R.Profile and R.Profile.web and R.Profile.web.badges
+				local Info = Badges and Badges[tostring(BadgeId)]
+				if not Profile or not game:GetService("Players"):GetPlayerByUserId(Profile.UserId) or OwnsBadge(Profile, BadgeId) or (Info and Info.IsEnabled == false) then
+					return false
+				end
+				Awarded[Profile.UserId] = Awarded[Profile.UserId] or {}
+				Awarded[Profile.UserId][tonumber(BadgeId)] = DateTime.now()
+				return true
+			end)
+		end
+	end
+	if R.WebMethods then
+		R.WebMethods(Added)
 	end
 end
 R.ProfileMethods()
 
 -- Social: the player's groups (rank and role), friends and their pages, its group list
-local function Group(Player, Id)
-	for _, Found in Field(ProfileOf(Player), "social", "groups") or {} do
+local function GroupOf(Profile, Id)
+	for _, Found in Field(Profile, "social", "groups") or {} do
 		if string.format("%.0f", Found.id) == Id then
 			return Found
 		end
 	end
 	return nil
+end
+-- (a group's `roles`, the highest first, its public ones alone, as GetRolesInGroupAsync lists them; its `rank` and `role` where it
+-- has none. GetRankInGroupAsync and GetRoleInGroupAsync "return only the member's highest public role")
+local function PublicRoles(Found)
+	if not Found.roles then
+		return { { Name = Found.role, Rank = Found.rank } }
+	end
+	local Roles = {}
+	for _, Role in Found.roles do
+		if Role.public ~= false then
+			table.insert(Roles, { Id = Role.id, Name = Role.name, Rank = Role.rank })
+		end
+	end
+	return Roles
+end
+local function Group(Player, Id)
+	local Found = GroupOf(ProfileOf(Player), Id)
+	local Highest = Found and Found.roles and PublicRoles(Found)[1]
+	return if Highest then { rank = Highest.Rank, role = Highest.Name } else Found
 end
 for Name, Answer in { IsInGroup = true, IsInGroupAsync = true, GetRankInGroup = "rank", GetRankInGroupAsync = "rank", GetRoleInGroup = "role", GetRoleInGroupAsync = "role" } do
 	Wrap("Player", Name, function(Stub, Self, GroupId, ...)
@@ -305,6 +377,10 @@ for _, Name in { "GetFriendsOnline", "GetFriendsOnlineAsync" } do
 				for Key, Value in Found.presence or {} do
 					Entry[Key] = Value
 				end
+				-- ("`PlaceId` won't be present when `LocationType` is `0` (mobile website)")
+				if Entry.LocationType == 0 then
+					Entry.PlaceId = nil
+				end
 				table.insert(Online, Entry)
 			end
 		end
@@ -344,6 +420,20 @@ Wrap("Player", "GetFriendsInUniverseAsync", function(Stub, Self, ...)
 	end
 	return InUniverse
 end)
+-- (the user ids of the friends who have `played` the game, Roblox's documentation)
+Wrap("Player", "GetFriendsWhoPlayedAsync", function(Stub, Self, ...)
+	local Friends = Field(ProfileOf(Self), "social", "friends")
+	if not Friends then
+		return Stub(Self, ...)
+	end
+	local Played = {}
+	for _, Found in Friends do
+		if Found.played then
+			table.insert(Played, Found.userId)
+		end
+	end
+	return Played
+end)
 -- (FriendPages entries: Id, Username, DisplayName, IsOnline, Roblox's documentation)
 Wrap("Players", "GetFriendsAsync", function(Stub, Self, UserId, ...)
 	local Friends = Field(ProfileOfUser(UserId), "social", "friends")
@@ -368,7 +458,16 @@ Wrap("GroupService", "GetGroupsAsync", function(Stub, Self, UserId, ...)
 	end
 	return List
 end)
-
+-- (IsMember and Roles, "ordered from the highest role to the lowest role. Only public roles are included", empty for a user who is
+-- no member: Roblox's documentation)
+Wrap("GroupService", "GetRolesInGroupAsync", function(Stub, Self, UserId, GroupId, ...)
+	local Profile = ProfileOfUser(UserId)
+	if not Field(Profile, "social", "groups") then
+		return Stub(Self, UserId, GroupId, ...)
+	end
+	local Found = GroupOf(Profile, (R.Int64Argument(GroupId, 2)))
+	return { IsMember = Found ~= nil, Roles = if Found then PublicRoles(Found) else {} }
+end)
 
 -- The profile's `web` (client_profile.rs): what Roblox's web answers the client and its server. A request it has no entry for goes
 -- to the stub, which fails as a client that cannot reach the web fails (services.luau R.NoWeb); one it answers takes as long as a
@@ -441,6 +540,161 @@ Wrap("GroupService", "GetGroupInfoAsync", function(Stub, Self, GroupId, ...)
 	Copy.Id = GroupId
 	return Copy
 end)
+-- (an item's info by its InfoType and id, an asset's when no type is given: "If an item with the given ID does not exist, this
+-- method throws an error"; AssetId is "The asset ID if" the InfoType is Asset and ProductId "The product ID if" it is Product. The
+-- error's words are ours)
+for _, Name in { "GetProductInfo", "GetProductInfoAsync" } do
+	Wrap("MarketplaceService", Name, function(Stub, Self, Id, InfoType, ...)
+		local Products = Web("products")
+		if Products == nil then
+			return Stub(Self, Id, InfoType, ...)
+		end
+		task.wait(WEB_SECONDS)
+		local Kind = if typeof(InfoType) == "EnumItem" then InfoType.Name else tostring(InfoType or "Asset")
+		local Info = Products[Kind] and Products[Kind][tostring(Id)]
+		if Info == nil then
+			error(`MarketplaceService:{Name}() failed: no {Kind} has the id {Id}`, 0)
+		end
+		local Copy = Copied(Info)
+		if Kind == "Asset" then
+			Copy.AssetId = Id
+		elseif Kind == "Product" then
+			Copy.ProductId = Id
+		end
+		return Copy
+	end)
+end
+Wrap("BadgeService", "GetBadgeInfoAsync", function(Stub, Self, BadgeId, ...)
+	local Badges = Web("badges")
+	local Info = Badges and Badges[tostring(BadgeId)]
+	if Info == nil then
+		return Stub(Self, BadgeId, ...)
+	end
+	task.wait(WEB_SECONDS)
+	return Copied(Info)
+end)
+
+-- An experience event of the profile's `web.events` as Roblox's documentation lists its fields: its times as the dictionaries
+-- DateTime:ToUniversalTime makes, HasStarted and HasEnded by the clock, a Display text the plain one where it has none
+local function EventStarts(Event)
+	return DateTime.fromIsoDate(Event.StartTime).UnixTimestampMillis
+end
+local function EventEnds(Event)
+	return DateTime.fromIsoDate(Event.EndTime).UnixTimestampMillis
+end
+local function EventInfo(Event)
+	local Now = DateTime.now().UnixTimestampMillis
+	return {
+		Id = Event.Id,
+		Title = Event.Title or "",
+		Subtitle = Event.Subtitle or "",
+		Description = Event.Description or "",
+		DisplayTitle = Event.DisplayTitle or Event.Title or "",
+		DisplaySubtitle = Event.DisplaySubtitle or Event.Subtitle or "",
+		DisplayDescription = Event.DisplayDescription or Event.Description or "",
+		ThumbnailIds = Copied(Event.ThumbnailIds or {}),
+		StartTime = DateTime.fromIsoDate(Event.StartTime):ToUniversalTime(),
+		EndTime = DateTime.fromIsoDate(Event.EndTime):ToUniversalTime(),
+		HasStarted = EventStarts(Event) <= Now,
+		HasEnded = EventEnds(Event) <= Now,
+		Status = R.GetEnumItem("ExperienceEventStatus", Event.Status or "Active"),
+		UserRsvpStatus = if Event.UserRsvpStatus then R.GetEnumItem("RsvpStatus", Event.UserRsvpStatus) else nil,
+	}
+end
+local function EventOf(EventId)
+	for _, Event in Web("events") or {} do
+		if Event.Id == EventId then
+			return Event
+		end
+	end
+	return nil
+end
+Wrap("SocialService", "GetUpcomingExperienceEventsAsync", function(Stub, Self, ...)
+	local Events = Web("events")
+	if Events == nil then
+		return Stub(Self, ...)
+	end
+	task.wait(WEB_SECONDS)
+	-- ("only events that are currently active or have not yet ended, excluding cancelled, moderated, or unpublished events", "the
+	-- soonest start time appears first")
+	local Now = DateTime.now().UnixTimestampMillis
+	local Upcoming = {}
+	for _, Event in Events do
+		if (Event.Status or "Active") == "Active" and EventEnds(Event) > Now then
+			table.insert(Upcoming, Event)
+		end
+	end
+	table.sort(Upcoming, function(A, B)
+		return EventStarts(A) < EventStarts(B)
+	end)
+	for Index, Event in Upcoming do
+		Upcoming[Index] = EventInfo(Event)
+	end
+	return Upcoming
+end)
+
+-- Members no stub has that the profile's `web` answers: each is added once a profile gives its entry, and is unemulated without it
+R.WebMethods = function(Added)
+	local function Answer(Class, Member, Name, Function)
+		if Web(Name) == nil or Added[Member] then
+			return
+		end
+		Added[Member] = true
+		local Unemulated = R.Unemulated(Class, Member)
+		Method(Class, Member, function(...)
+			if Web(Name) == nil then
+				return Unemulated(...)
+			end
+			task.wait(WEB_SECONDS)
+			return Function(...)
+		end)
+	end
+	-- (pages of group infos "mirroring the format of those returned by GroupService:GetGroupInfoAsync()": `web.allies` and
+	-- `web.enemies` list ids of `web.groups`)
+	for Member, Name in { GetAlliesAsync = "allies", GetEnemiesAsync = "enemies" } do
+		Answer("GroupService", Member, Name, function(_, GroupId)
+			local Infos = {}
+			for _, Id in Web(Name)[tostring(GroupId)] or {} do
+				local Info = Copied((Web("groups") or {})[tostring(Id)] or {})
+				Info.Id = Id
+				table.insert(Infos, Info)
+			end
+			return ListPages(Infos, 50)
+		end)
+	end
+	-- ("If the event cannot be found, belongs to a different experience, or the response is malformed, this method returns `nil`")
+	Answer("SocialService", "GetExperienceEventAsync", "events", function(_, EventId)
+		local Event = EventOf(EventId)
+		return if Event then EventInfo(Event) else nil
+	end)
+	-- ("If the event has already started, this method will return an error"; "If the player has not RSVP'd to the event, this will
+	-- return RsvpStatus.None"; the errors' words are ours)
+	Answer("SocialService", "GetEventRsvpStatusAsync", "events", function(_, EventId)
+		local Event = EventOf(EventId)
+		if Event == nil then
+			error(`SocialService:GetEventRsvpStatusAsync() failed: no event of this experience has the id {EventId}`, 0)
+		elseif EventStarts(Event) <= DateTime.now().UnixTimestampMillis then
+			error(`SocialService:GetEventRsvpStatusAsync() failed: event {EventId} has already started`, 0)
+		end
+		return R.GetEnumItem("RsvpStatus", Event.UserRsvpStatus or "None")
+	end)
+	-- ("Array of dictionary tables in the same order as the request", "Max batch size is 30", AssetId a string; an id the web does
+	-- not know keeps its place with its AssetId alone: ours)
+	Answer("AssetService", "GetAudioMetadataAsync", "audio", function(_, Ids)
+		if #Ids > 30 then
+			error("AssetService:GetAudioMetadataAsync() takes at most 30 ids", 0)
+		end
+		local List = {}
+		for _, Id in Ids do
+			local Key = string.match(tostring(Id), "%d+") or ""
+			local Info = Copied(Web("audio")[Key] or {})
+			Info.AssetId = Key
+			table.insert(List, Info)
+		end
+		return List
+	end)
+end
+R.ProfileMethods()
 
 -- (the experience's config as the web gives a server: a ConfigSnapshot of the profile's `web.config`, typeof "Object", whose
 -- GetValue answers a key's value or nil, Error None and Outdated false; nothing updates it, so UpdateAvailable and a key's

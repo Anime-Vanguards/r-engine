@@ -1,0 +1,10 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/SocialService
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+client: upcoming Running true false Enum.ExperienceEventStatus.Active
+client: upcoming Sooner false false Enum.ExperienceEventStatus.Active
+client: upcoming Later false false Enum.ExperienceEventStatus.Active
+client: event string true 2097 1 2 3 4 5 0
+client: ended true Enum.ExperienceEventStatus.Cancelled
+client: unknown nil
+client: rsvp Enum.RsvpStatus.Going Enum.RsvpStatus.None
+client: rsvp started false

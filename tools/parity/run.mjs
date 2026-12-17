@@ -50,6 +50,8 @@ const JOINTS_OFF = path.join(HERE, "places", "joints-off.project.json");
 // the capture makes the real session's)
 const TERRAIN_COLORS = path.join(HERE, "places", "terrain-colors.project.json");
 const BASEPLATE = path.join(HERE, "places", "baseplate.project.json");
+// What a "-- parity: loopback web" probe's client and server get for Roblox's web: a made-up player, groups, badges and events
+const WEB_PROFILE = path.join(HERE, "web-profile.json");
 
 // The asset ids tools/parity/animations stands in for (its `<id>.rbxmx` files)
 export function standInIds() {
@@ -154,6 +156,13 @@ export function loopbackSeconds(name) {
 export function loopbackPhysics(name) {
 	const probe = fs.readFileSync(path.join(PROBES_LOOPBACK, `${name}.luau`), "utf8");
 	return /--\s*parity:[^\r\n]*\bphysics=on\b/.test(probe);
+}
+
+// Whether a paired probe runs with a client profile of made-up answers from Roblox's web (web-profile.json: its own ids and names):
+// "-- parity: loopback web"
+export function loopbackWeb(name) {
+	const probe = fs.readFileSync(path.join(PROBES_LOOPBACK, `${name}.luau`), "utf8");
+	return /^--\s*parity:[^\r\n]*\sweb(?:\s|$)/m.test(probe);
 }
 
 // A roster of `clients` real clients as the real session has them: users 1 to n, each named Player
@@ -287,7 +296,7 @@ export function rEngineRunLoopback(name, scratch) {
 	const clients = loopbackClients(name);
 	const done = clients > 1 ? `if P.client == 1 then __LoopbackRealPrint("@done") end` : `__LoopbackRealPrint("@done")`;
 	const text = `return {\n\tServer = function(Context)\n${loopbackText(name, "server")}\nend,\n\tClient = function(Context)\n${loopbackText(name, "client")}\n${done}\nend,\n}\n`;
-	const roster = clients > 1 ? ["--client-profile", loopbackRoster(clients)] : [];
+	const roster = clients > 1 ? ["--client-profile", loopbackRoster(clients)] : loopbackWeb(name) ? ["--client-profile", WEB_PROFILE] : [];
 	const physics = loopbackPhysics(name) ? ["--physics", "on"] : [];
 	// The tools and spawn captures have a supporting floor with its top at Y = 0.
 	let place;

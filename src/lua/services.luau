@@ -154,7 +154,7 @@ local function UserInfo(UserId)
 	if UserInfoIds[UserId] then
 		return { Id = UserId, Username = KnownUserNames[UserId], DisplayName = KnownUserNames[UserId], HasVerifiedBadge = VerifiedUserIds[UserId] == true }
 	end
-	if KnownUserNames[UserId] or UnknownUserIds[UserId] then
+	if KnownUserNames[UserId] or UnknownUserIds[UserId] or (type(UserId) == "number" and UserId < 0) then -- (none for "negative numbers": UserService's docs)
 		return nil
 	end
 	Missing("UserService", "GetUserInfosByUserIdsAsync") return { Id = UserId, Username = `User{UserId}`, DisplayName = `User{UserId}`, HasVerifiedBadge = false } -- (an account's name is the web's: a stand-in)
@@ -4363,4 +4363,9 @@ do
 	end)
 end
 
+-- (whom the web counts as having played is a profile's to say, profile.luau: "If no friends have played this game, the method returns
+-- an empty array", Roblox's documentation)
+Method("Player", "GetFriendsWhoPlayedAsync", function()
+	Missing("Player", "GetFriendsWhoPlayedAsync") return {}
+end)
 return true
