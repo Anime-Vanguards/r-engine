@@ -1165,6 +1165,16 @@ impl ModelPlan {
         self.roots().map(|index| self.bytes(self.nodes[index as usize].name))
     }
 
+    /// The class of the plan's first root; None for a plan of none.
+    pub fn root_class(&self) -> Option<ClassId> {
+        self.roots().next().map(|index| self.nodes[index as usize].class)
+    }
+
+    /// Whether the plan's first root gives property `name`.
+    pub fn root_gives(&self, name: NameId) -> bool {
+        self.roots().next().is_some_and(|index| self.props[self.nodes[index as usize].props.range()].iter().any(|prop| prop.name == name))
+    }
+
     /// The instances the plan makes.
     pub fn len(&self) -> usize {
         self.nodes.len()

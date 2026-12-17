@@ -668,3 +668,103 @@ fn a_rojo_property_rbx_binary_cannot_write_is_left_out() {
     let lines: Vec<String> = lines.iter().map(|line| line.replace(&*root.to_string_lossy(), "<root>")).collect();
     assert_eq!(lines, ["print: decals 0.5 0.25 Model"], "{lines:#?}");
 }
+
+/// A service whose `$path` is a model file is that model's top instance, as `rojo build` 7.8.0 builds it (snapshot_project_node
+/// takes the class, properties and children of the file's snapshot): a `.model.json` or `.rbxmx` whose top instance is of the
+/// service's class gives the service its values and children, the node's `$properties` over them and its child nodes beside
+/// them; a Folder model gives the service its children (Rojo gives a Folder the service's class); a `$className` beside such a
+/// `$path` is reported, as Rojo refuses the pair
+#[test]
+fn a_services_path_to_a_model_file_gives_the_service_its_contents() {
+    let root = scratch("service-model");
+    let game = root.join("game");
+    write(
+        &game,
+        &[
+            (
+                "default.project.json",
+                r#"{
+	"name": "World",
+	"tree": {
+		"$className": "DataModel",
+		"Workspace": { "$path": "world/Workspace.model.json", "$properties": { "Gravity": 80 }, "Spawn": { "$className": "SpawnLocation" } },
+		"ServerStorage": { "$path": "world/ServerStorage.rbxmx" },
+		"ReplicatedStorage": { "$path": "world/Shared.model.json" },
+		"Teams": { "$className": "Teams", "$path": "world/Teams.model.json" }
+	}
+}"#,
+            ),
+            (
+                "world/Workspace.model.json",
+                r#"{ "className": "Workspace", "properties": { "Gravity": 50, "FallenPartsDestroyHeight": -100 }, "attributes": { "Biome": "desert" },
+                     "children": [{ "name": "Floor", "className": "Part", "properties": { "Anchored": true } }] }"#,
+            ),
+            (
+                "world/ServerStorage.rbxmx",
+                r#"<roblox version="4"><Item class="ServerStorage" referent="RBX0"><Properties><string name="Name">ServerStorage</string></Properties><Item class="StringValue" referent="RBX1"><Properties><string name="Name">Note</string><string name="Value">hi</string></Properties></Item></Item></roblox>"#,
+            ),
+            ("world/Shared.model.json", r#"{ "className": "Folder", "children": [{ "name": "Remote", "className": "RemoteEvent" }] }"#),
+            ("world/Teams.model.json", r#"{ "className": "Teams", "children": [{ "name": "Red", "className": "Team" }] }"#),
+        ],
+    );
+    write(
+        &root,
+        &[(
+            "Harness.luau",
+            "return function(Context)\n\
+             print('workspace', workspace.Gravity, workspace.FallenPartsDestroyHeight, workspace:GetAttribute('Biome'), workspace.Floor.ClassName, workspace.Floor.Anchored, workspace.Spawn.ClassName)\n\
+             print('storage', game:GetService('ServerStorage').Note.Value)\n\
+             print('shared', game:GetService('ReplicatedStorage').ClassName, game:GetService('ReplicatedStorage').Remote.ClassName)\n\
+             print('teams', game:GetService('Teams').Red.ClassName)\n\
+             end",
+        )],
+    );
+    let harness = root.join("Harness.luau").to_string_lossy().into_owned();
+    let project = game.join("default.project.json").to_string_lossy().into_owned();
+    let (summary, lines) = run_words(&["--harness", &harness, "--rojo", &project, "--seconds", "0.1"]);
+    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(summary["status"], "ok", "{lines:?}");
+    for wanted in [
+        "print: workspace 80 -100 desert Part true SpawnLocation",
+        "print: storage hi",
+        "print: shared ReplicatedStorage RemoteEvent",
+        "print: teams Team",
+    ] {
+        assert!(lines.iter().any(|line| line == wanted), "{wanted}: {lines:?}");
+    }
+    let warnings: Vec<&String> = lines.iter().filter(|line| line.starts_with("warn:")).collect();
+    assert!(warnings.len() == 1 && warnings[0].contains(r#"Teams has "$className": "Teams" and a $path to "#) && warnings[0].contains("Rojo refuses the build"), "{lines:?}");
+}
+
+/// What Rojo builds as something other than the service, when a service's `$path` is a file, is refused, saying so: a script (an
+/// instance of its class named after the service), a model whose top instance is another class's (a Model named Workspace), a
+/// `.rbxmx` with two top instances (Rojo refuses it); a `.model.json` of white space leaves the service as it is
+#[test]
+fn a_services_path_to_another_file_is_refused() {
+    let root = scratch("service-file");
+    write(
+        &root,
+        &[
+            ("Main.server.luau", "print('main')"),
+            ("Model.model.json", r#"{ "className": "Model" }"#),
+            (
+                "Two.rbxmx",
+                r#"<roblox version="4"><Item class="Workspace" referent="RBX0"><Properties><string name="Name">A</string></Properties></Item><Item class="Workspace" referent="RBX1"><Properties><string name="Name">B</string></Properties></Item></roblox>"#,
+            ),
+            ("Empty.model.json", " \n"),
+        ],
+    );
+    let engine = crate::Engine::new(crate::Options::default()).unwrap();
+    let lua = mlua::Lua::new();
+    crate::lua::start(&lua, &engine).unwrap();
+    let mount = |file: &str| crate::project::mount_at(&engine, &crate::project::Mount::parse(&format!("Workspace={}", root.join(file).to_string_lossy()), false).unwrap());
+    let script = mount("Main.server.luau").unwrap_err();
+    let model = mount("Model.model.json").unwrap_err();
+    let two = mount("Two.rbxmx").unwrap_err();
+    let empty = mount("Empty.model.json");
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(script.contains("only a model file (.model.json, .rbxm, .rbxmx) whose top instance is a Workspace can stand for a service"), "{script}");
+    assert!(model.contains("the model's top instance is a Model, not a Workspace; Rojo builds a Model named Workspace, not the service"), "{model}");
+    assert!(two.contains("Rojo currently only supports model files with one top-level instance (this one has 2)"), "{two}");
+    assert!(empty.is_ok(), "{empty:?}");
+}

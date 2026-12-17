@@ -3254,6 +3254,20 @@ fn apply_meta(engine: &Engine, target: InstanceId, meta: json_model::Meta, path:
     engine.warn(format!("{path}: {problem}; not applied"));
 }
 
+/// A project's own LightingStyle and PrioritizeLightingQuality, given to `target` when it is Lighting (`gives`: whether the values
+/// given hold the property), are the run's on both sides, whatever its place file's become ([`migrate_place_lighting`])
+fn lighting_given(state: &mut State, reflection: &Reflection, target: InstanceId, gives: impl Fn(&str) -> bool) {
+    if &*reflection.class(state.dom.at(target).class).name != "Lighting" {
+        return;
+    }
+    if gives("LightingStyle") {
+        state.project.migrated_lighting.soft = None;
+    }
+    if gives("PrioritizeLightingQuality") {
+        state.project.migrated_lighting.prioritize_quality = None;
+    }
+}
+
 /// rbx_binary's `problem` writing a lone instance named `name` (json_model's written), naming `target`, the instance it stands
 /// for, by its full name, as `rojo build` 7.7.0 names it ("on instance ReplicatedStorage.Part", not "Part")
 fn written_where(engine: &Engine, target: InstanceId, name: &str, problem: String) -> String {
@@ -3272,17 +3286,8 @@ fn merge_values(engine: &Engine, target: InstanceId, dom: &WeakDom) {
     });
     let mut state = engine.state.borrow_mut();
     plan.merge_root_into(&mut state, &engine.reflection, target, given);
-    // (a project's own LightingStyle and PrioritizeLightingQuality are the run's on both sides, whatever its place file's become)
-    if let Some(root) = dom.root().children().first().and_then(|&root| dom.get_by_ref(root))
-        && &*engine.reflection.class(state.dom.at(target).class).name == "Lighting"
-    {
-        let gives = |property: &str| root.properties.contains_key(&rbx_dom_weak::ustr(property));
-        if gives("LightingStyle") {
-            state.project.migrated_lighting.soft = None;
-        }
-        if gives("PrioritizeLightingQuality") {
-            state.project.migrated_lighting.prioritize_quality = None;
-        }
+    if let Some(root) = dom.root().children().first().and_then(|&root| dom.get_by_ref(root)) {
+        lighting_given(&mut state, &engine.reflection, target, |property| root.properties.contains_key(&rbx_dom_weak::ustr(property)));
     }
     // (a Source given so is the module's, over the file it came from: a JSON module that has one is a script)
     let instance = state.dom.at_mut(target);
@@ -3937,10 +3942,7 @@ pub fn mount_at(engine: &Engine, spec: &Mount) -> Result<MountCounts, String> {
                 });
                 keep_listing(engine, node);
                 Some(mounted)
-            } else {
-                let Some(last) = last else {
-                    return Err(format!("{service_name}={path}: a file cannot be mounted as a service"));
-                };
+            } else if let Some(last) = last {
                 let file_name = Path::new(&path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 if ends_with_ignore_ascii_case(&file_name, ".rbx") {
                     // a Roblox archive mounted on its own, as a model file is (a Rojo tree holds none: Rojo does not
@@ -3949,6 +3951,17 @@ pub fn mount_at(engine: &Engine, spec: &Mount) -> Result<MountCounts, String> {
                 } else {
                     mount_file(engine, &path, &file_name, Some(last), parent, &mut mount, None, None)
                 }
+            } else {
+                let made = mount_service_model(engine, &path, service, service_name)?;
+                // (a `$className` beside the `$path` to a model that is no Folder: Rojo refuses the build, for the service's own
+                // class too; take_node_class below reports any other class, but passes over a service's)
+                if let (Some(made), Some(class)) = (made, &spec.node.class)
+                    && Some(made) != reflection.k(KClass::Folder)
+                    && reflection.class_by_name(&class.class_name).is_some_and(|c| c.service)
+                {
+                    engine.warn(class_refused(&class.file, service_name, &class.class_name, &path, service_name));
+                }
+                Some(service)
             }
         }
     };
@@ -3976,6 +3989,44 @@ pub fn mount_at(engine: &Engine, spec: &Mount) -> Result<MountCounts, String> {
         }
     }
     Ok(mount)
+}
+
+/// Service `service` given the model file at `path` (`.model.json`, `.rbxm` or `.rbxmx`) that a `$path` of its Rojo project node
+/// names, as `rojo build` 7.8.0 builds such a node (snapshot_project_node takes the class, properties and children of the file's
+/// snapshot): the values of the file's one top instance over the service's, and its children made below the service after the
+/// service's own (a reference to the top instance reads nil, as a place file's service root's does). The top instance is of the
+/// service's class, or a Folder, which Rojo gives the service's class. The top instance's class when the file gave the service
+/// something: a `.model.json` of white space gives nothing (Rojo: the service as it is), and one that doesn't decode is reported
+/// and gives nothing, as one in a directory is. Err when Rojo builds something other than the service there: any other file, or a
+/// model whose top instance is of another class, is an instance of that class named after the service (the file's class wins
+/// over the service's name), and a `.rbxm` / `.rbxmx` without exactly one top instance Rojo refuses.
+fn mount_service_model(engine: &Engine, path: &str, service: InstanceId, service_name: &str) -> Result<Option<ClassId>, String> {
+    let file_name = Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    if !(file_name.ends_with(".model.json") || file_name.ends_with(".rbxm") || file_name.ends_with(".rbxmx")) {
+        return Err(format!("{service_name}={path}: only a model file (.model.json, .rbxm, .rbxmx) whose top instance is a {service_name} can stand for a service; Rojo builds what this file makes, named {service_name}, not the service"));
+    }
+    let Some(plan) = mounted_plan(engine, path) else { return Ok(None) };
+    if plan.root_count() != 1 {
+        return Err(format!("{service_name}={path}: Rojo currently only supports model files with one top-level instance (this one has {})", plan.root_count()));
+    }
+    let reflection = &engine.reflection;
+    let class = engine.state.borrow().dom.at(service).class;
+    let made = plan.root_class();
+    if let Some(made) = made.filter(|&made| made != class && Some(made) != reflection.k(KClass::Folder)) {
+        let made = &reflection.class(made).name;
+        return Err(format!("{service_name}={path}: the model's top instance is a {made}, not a {service_name}; Rojo builds a {made} named {service_name}, not the service"));
+    }
+    crate::lua::instance::materialize(engine, service);
+    {
+        let mut state = engine.state.borrow_mut();
+        plan.merge_root_into(&mut state, reflection, service, plan::Given::default());
+        lighting_given(&mut state, reflection, service, |property| reflection.name_id(property).is_some_and(|name| plan.root_gives(name)));
+    }
+    plan.instantiate_root_children(engine, service);
+    if let Some(id) = model_json_id(path).filter(|_| file_name.ends_with(".model.json")) {
+        note_rojo_id(&mut engine.state.borrow_mut(), service, &id);
+    }
+    Ok(made)
 }
 
 /// The contents of directory `path` mounted as the children of `instance`, as a mounted root's
