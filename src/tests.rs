@@ -15659,7 +15659,8 @@ fn editable_image_refuses_the_blends_studio_does_not_play_yet() {
 /// pixel by pixel gave, for every option they take: each combine type (and a name where an item is wanted), both sampling
 /// modes, a pivot or none, turned, scaled, flipped (a negative scale), partly and wholly off the image, and an image drawn into
 /// itself. Each group's digest folds the target's bytes after every draw of it; the digests are that loop's, kept from the
-/// commit before the draws moved to Rust (images.rs draw_transformed).
+/// commit before the draws moved to Rust, but for the turned and scaled draws', which images.rs draw_transformed now works in
+/// float32 as a Studio 0.751 play test's pixels show (tools/parity/probes/editable_image_draw.luau).
 #[test]
 fn editable_image_draws_keep_their_pixels() {
     let (lua, engine) = start();
@@ -15739,6 +15740,9 @@ fn editable_image_draws_keep_their_pixels() {
                 for _, Position in { Vector2.zero, Vector2.new(-4, -2), Vector2.new(14.7, 12.2), Vector2.new(3.5, 5.9), Vector2.new(-20, 0) } do
                     Target:DrawImage(Position, Source, CombineOf(Name))
                     Fold(`image {Name}`)
+                    if Position.X < 0 or Position.Y < 0 then
+                        continue -- (a rectangle may not start there: editable_image_draw.luau rect-outside)
+                    end
                     Target:DrawRectangle(Position, Vector2.new(9.6, 4.2), Color3.new(0.9, 0.35, 0.1), 0.4, CombineOf(Name))
                     Fold(`rectangle {Name}`)
                     Target:DrawRectangle(Position, Vector2.new(30, 30), Color3.new(0.2, 0.7, 1), 1.25, CombineOf(Name))
@@ -15767,28 +15771,28 @@ fn editable_image_draws_keep_their_pixels() {
         "image Overwrite=1135678816",
         "image Subtract=1736961973",
         "image name=3617544449",
-        "rectangle Add=2839443309",
-        "rectangle AlphaBlend=1035032287",
-        "rectangle BlendSourceOver=2706517492",
-        "rectangle Multiply=1793615859",
-        "rectangle Overwrite=3677603437",
-        "rectangle Subtract=2168553562",
-        "rectangle name=2706517492",
-        "transformed Add=2322750026",
+        "rectangle Add=1779902999",
+        "rectangle AlphaBlend=3370088591",
+        "rectangle BlendSourceOver=161513463",
+        "rectangle Multiply=1728680677",
+        "rectangle Overwrite=1297680785",
+        "rectangle Subtract=1166151763",
+        "rectangle name=161513463",
+        "transformed Add=2248866831",
         "transformed Add itself=3296789610",
-        "transformed AlphaBlend=74721276",
+        "transformed AlphaBlend=1354437009",
         "transformed AlphaBlend itself=2509181715",
-        "transformed BlendSourceOver=2570190486",
+        "transformed BlendSourceOver=489472191",
         "transformed BlendSourceOver itself=3401244472",
-        "transformed Multiply=3256059564",
+        "transformed Multiply=3989751040",
         "transformed Multiply itself=304041207",
-        "transformed Overwrite=1589967747",
+        "transformed Overwrite=2588893107",
         "transformed Overwrite itself=2000901318",
-        "transformed Subtract=3296888576",
+        "transformed Subtract=2656067056",
         "transformed Subtract itself=1114034376",
-        "transformed default=74721276",
+        "transformed default=1354437009",
         "transformed default itself=2509181715",
-        "transformed name=74721276",
+        "transformed name=1354437009",
         "transformed name itself=2509181715",
     ];
     assert_eq!(got, want, "{output:?}");

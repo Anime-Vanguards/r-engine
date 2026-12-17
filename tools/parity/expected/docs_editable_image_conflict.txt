@@ -6,6 +6,3 @@
 # written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is a value the pages state: defaults, the buffer layout and length, what each combine and alpha mode keeps, the pivot rule)
 rect-lock-alpha-call true
 rect-lock-color-call true
-rect-defaults ff0000ff
-draw-image-defaults 000000ff
-circle-defaults 0000ffff

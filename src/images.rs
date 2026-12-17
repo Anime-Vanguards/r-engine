@@ -210,6 +210,13 @@ impl<'a> Source<'a> {
         let offset = (y * self.width + x) * 4;
         [0, 1, 2, 3].map(|i| f64::from(rgba[offset + i]) / 255.0)
     }
+
+    /// The same pixel's bytes
+    fn bytes(&self, target: &[u8], x: usize, y: usize) -> [f32; 4] {
+        let rgba = self.rgba.unwrap_or(target);
+        let offset = (y * self.width + x) * 4;
+        [0, 1, 2, 3].map(|i| f32::from(rgba[offset + i]))
+    }
 }
 
 /// One pixel of a draw combined into the target (its channels in 0-1, single precision as `combine_as` takes them)
@@ -258,18 +265,28 @@ pub struct Transform {
 }
 
 /// DrawImageTransformed: each pixel of the area whose centre maps back inside the image combined with its sample there,
-/// row by row. The arithmetic is the Luau's that drew it pixel by pixel before, operation for operation in double precision
-/// (the sample a byte, rounded, before it is combined: measured), so the bytes are that loop's.
+/// row by row: the affine matrix of the transform (pivot to the origin, scale, turn, to the position), inverted by its
+/// cofactors, and the bilinear mix, all in single precision, the sample a byte, rounded, before it is combined. That gives
+/// all 88 rows a Studio 0.751 session recorded (tools/parity/probes/editable_image_draw.luau, the `t-` lines).
 pub fn draw_transformed(target: &mut [u8], area: Area, kind: CombineType, source: Source, t: &Transform) {
-    let (width, height) = (source.width as f64, source.height as f64);
+    let (width, height) = (source.width as f32, source.height as f32);
     // (math.clamp to the image, of a whole number)
-    let column = |u: f64| u.clamp(0.0, width - 1.0) as usize;
-    let row = |v: f64| v.clamp(0.0, height - 1.0) as usize;
+    let column = |u: f32| u.clamp(0.0, width - 1.0) as usize;
+    let row = |v: f32| v.clamp(0.0, height - 1.0) as usize;
+    let [cos, sin] = [t.cos, t.sin].map(|value| value as f32);
+    let [sx, sy] = t.scale.map(|value| value as f32);
+    let [px, py] = t.position.map(|value| value as f32);
+    let [pivot_x, pivot_y] = t.pivot.map(|value| value as f32);
+    let (m00, m01, m10, m11) = (cos * sx, -sin * sy, sin * sx, cos * sy);
+    let (tx, ty) = (px - (m00 * pivot_x + m01 * pivot_y), py - (m10 * pivot_x + m11 * pivot_y));
+    let over = 1.0 / (m00 * m11 - m01 * m10);
+    let across = [m11 * over, -m01 * over, (m01 * ty - tx * m11) * over];
+    let down = [-m10 * over, m00 * over, (tx * m10 - m00 * ty) * over];
     for y in area.y1..area.y2 {
         for x in area.x1..area.x2 {
-            let (dx, dy) = (x as f64 + 0.5 - t.position[0], y as f64 + 0.5 - t.position[1]);
-            let u = (dx * t.cos + dy * t.sin) / t.scale[0] + t.pivot[0];
-            let v = (-dx * t.sin + dy * t.cos) / t.scale[1] + t.pivot[1];
+            let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
+            let u = across[0] * cx + across[1] * cy + across[2];
+            let v = down[0] * cx + down[1] * cy + down[2];
             // (NaN only from an infinite scale, which the Luau read past the image with and raised on: left)
             if u < 0.0 || v < 0.0 || u >= width || v >= height || u.is_nan() || v.is_nan() {
                 continue;
@@ -280,11 +297,11 @@ pub fn draw_transformed(target: &mut [u8], area: Area, kind: CombineType, source
                 let (fu, fv) = (u - 0.5, v - 0.5);
                 let (iu, iv) = (fu.floor(), fv.floor());
                 let (tu, tv) = (fu - iu, fv - iv);
-                let p = source.texel(target, column(iu), row(iv));
-                let q = source.texel(target, column(iu + 1.0), row(iv));
-                let r = source.texel(target, column(iu), row(iv + 1.0));
-                let s = source.texel(target, column(iu + 1.0), row(iv + 1.0));
-                [0, 1, 2, 3].map(|i| (((p[i] * (1.0 - tu) + q[i] * tu) * (1.0 - tv) + (r[i] * (1.0 - tu) + s[i] * tu) * tv) * 255.0 + 0.5).floor() / 255.0)
+                let p = source.bytes(target, column(iu), row(iv));
+                let q = source.bytes(target, column(iu + 1.0), row(iv));
+                let r = source.bytes(target, column(iu), row(iv + 1.0));
+                let s = source.bytes(target, column(iu + 1.0), row(iv + 1.0));
+                [0, 1, 2, 3].map(|i| f64::from((((p[i] * (1.0 - tu) + q[i] * tu) * (1.0 - tv) + (r[i] * (1.0 - tu) + s[i] * tu) * tv) + 0.5).floor()) / 255.0)
             };
             put(target, area.offset(x, y), kind, colour, false);
         }

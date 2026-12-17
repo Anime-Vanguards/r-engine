@@ -589,7 +589,7 @@ end
 -- A colour channel and an opacity (1 - transparency) as the draw methods take them, in 0-1 (measured in a 0.747 client: `x * 256` cut toward zero and kept under 256, a negative one wrapping as a byte: a transparency of 1.5 draws at half); an argument a client requires
 local function Channel(Value) local Scaled = Value * 256 Scaled = if Scaled < 0 then math.ceil(Scaled) else math.floor(Scaled) return (math.min(Scaled, 255) % 256) / 255 end
 local function Opacity(Transparency) return Channel(1 - (Transparency or 0)) end
-local function Required(Value, Index) if Value == nil then error(`Argument {Index} missing or nil`, 0) end return Value end
+local function CombineOr(CombineType, Default) return if CombineType == nil then Enum.ImageCombineType[Default] else CombineType end
 
 -- The columns X1 to X2 - 1 and rows Y1 to Y2 - 1 a W0 by H0 draw at X0, Y0 covers inside the image, and the image's width; nil when it covers none.
 -- The draw combines each of those pixels as a client combines them (images.rs combine), in one call to Rust (R.DrawColour, R.DrawImage,
@@ -626,10 +626,14 @@ local function CheckBlend(Name, CombineType, AlphaType)
 	end
 end
 
--- (measured in a 0.747 client: DrawRectangle, DrawCircle and DrawLine require their combine type, DrawImage its combine type and its image)
+-- (the reference's defaults: transparency 0, combineType Overwrite for a shape and AlphaBlend for DrawImage; a Studio 0.751 recording draws without them too, editable_image_draw.luau)
 Method("EditableImage", "DrawRectangle", function(Self, Position, Size, Color, Transparency, CombineType, AlphaBlendType)
-	Required(CombineType, 5)
+	CombineType = CombineOr(CombineType, "Overwrite")
 	CheckBlend("DrawRectangle", CombineType, AlphaBlendType)
+	-- ("Unlike other drawing methods, this cannot be outside the canvas bounds": the words of a Studio 0.751 play test, editable_image_draw.luau)
+	if Position.X < 0 or Position.Y < 0 then
+		error("EditableImage:DrawRectangle expects position.X and position.Y to be greater than or equal to 0", 0)
+	end
 	local R_, G, B, A = Channel(Color.R), Channel(Color.G), Channel(Color.B), Opacity(Transparency)
 	local X1, Y1, X2, Y2, Width = Clip(Self, math.floor(Position.X), math.floor(Position.Y), math.floor(Size.X), math.floor(Size.Y))
 	if X1 then
@@ -639,7 +643,7 @@ Method("EditableImage", "DrawRectangle", function(Self, Position, Size, Color, T
 end)
 
 Method("EditableImage", "DrawImage", function(Self, Position, Image, CombineType, AlphaBlendType)
-	Required(CombineType, 3)
+	CombineType = CombineOr(CombineType, "AlphaBlend")
 	if typeof(Image) ~= "Instance" or not Image:IsA("EditableImage") then error("EditableImage:DrawImage expects non nil srcImage", 0) end
 	CheckBlend("DrawImage", CombineType, AlphaBlendType)
 	local Width, Height = ImageSize(Image)
@@ -805,7 +809,7 @@ end)
 -- DrawCircle (measured in a 0.747 client, 8 circles: the centre the pixel it lies in, the radius rounded, under 1 "EditableImage:DrawCircle expects radius must be > 0"; a pixel at distance d from the centre pixel covered smoothstep(radius - d) clamped to 0-1, all of it
 -- inside when not smoothed, d^2 at most radius^2)
 Method("EditableImage", "DrawCircle", function(Self, Center, Radius, Color, Transparency, CombineType, AntiAliasing, AlphaBlendType)
-	Required(CombineType, 5)
+	CombineType = CombineOr(CombineType, "Overwrite")
 	Radius = math.floor(Radius + 0.5)
 	if Radius <= 0 then error("EditableImage:DrawCircle expects radius must be > 0", 0) end
 	CheckBlend("DrawCircle", CombineType, AlphaBlendType)
@@ -823,7 +827,7 @@ end)
 
 -- DrawLine: from the pixel each end lies in (an end under 0 "EditableImage:DrawLine expects p1 to be greater than or equal to 0, 0"); smoothed, Xiaolin Wu's line (measured in a 0.747 client, 15 lines: each end's pixels at half, a pixel plotted twice combined twice); not smoothed, one pixel a step along its longer axis, the nearest
 Method("EditableImage", "DrawLine", function(Self, P1, P2, Color, Transparency, CombineType, AntiAliasing, AlphaBlendType)
-	Required(CombineType, 5)
+	CombineType = CombineOr(CombineType, "Overwrite")
 	CheckBlend("DrawLine", CombineType, AlphaBlendType)
 	for Index, Point in { P1, P2 } do if Point.X < 0 or Point.Y < 0 then error(`EditableImage:DrawLine expects p{Index} to be greater than or equal to 0, 0`, 0) end end
 	local Colour, Kind = { Channel(Color.R), Channel(Color.G), Channel(Color.B), Opacity(Transparency) }, KindOf(CombineType)
@@ -854,7 +858,7 @@ Method("EditableImage", "DrawLine", function(Self, P1, P2, Color, Transparency, 
 end)
 
 -- DrawImageTransformed(position, scale, rotation, image, options): the image scaled, turned by `rotation` degrees about its PivotPoint (default its centre) and placed with that pivot at `position`, sampled
--- bilinearly (SamplingMode Pixelated: the nearest pixel), combined by options.CombineType (default AlphaBlend), as Roblox's EditableImage reference describes it (measured in a 0.747 client: the same pixels but for a few a level apart, the sample's float rounding; no image "EditableImage:DrawImageTransformed expects non-nil srcImage")
+-- bilinearly (SamplingMode Pixelated: the nearest pixel), combined by options.CombineType (default AlphaBlend), as Roblox's EditableImage reference describes it (the Studio 0.751 recording of editable_image_draw.luau byte for byte; no image "EditableImage:DrawImageTransformed expects non-nil srcImage")
 Method("EditableImage", "DrawImageTransformed", function(Self, Position, Scale, Rotation, Image, Options)
 	Options = Options or {}
 	if typeof(Image) ~= "Instance" or not Image:IsA("EditableImage") then error("EditableImage:DrawImageTransformed expects non-nil srcImage", 0) end

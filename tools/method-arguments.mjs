@@ -50,6 +50,8 @@ const OPTIONAL = {
 // The same of methods the simulation could not answer for, or no session reached: optional in Roblox's creator docs (a "?" or a
 // default; github.com/Roblox/creator-docs 47ec857, 2026-11-25)
 const OPTIONAL_DOCS = {
+	// (a Studio 0.751 recording draws without them too: tools/parity/probes/editable_image_draw.luau)
+	"EditableImage.DrawCircle": [4, 5], "EditableImage.DrawImage": [3], "EditableImage.DrawLine": [4, 5], "EditableImage.DrawRectangle": [4, 5],
 	"GlobalDataStore.GetAsync": [2], "GlobalDataStore.IncrementAsync": [4], "GlobalDataStore.SetAsync": [4],
 };
 
