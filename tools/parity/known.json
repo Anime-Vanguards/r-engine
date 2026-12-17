@@ -1860,43 +1860,43 @@
 	"gui_layout_text": [
 		{
 			"line": "plain SourceSans bounds 77 18 fits true",
-			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+			"why": "expected file is Studio 0.747; awaiting 0.751 recording (parked: needs a view)"
 		},
 		{
 			"line": "plain Arial bounds 88 18 fits true",
-			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+			"why": "expected file is Studio 0.747; awaiting 0.751 recording (parked: needs a view)"
 		},
 		{
 			"line": "plain FredokaOne bounds 89 18 fits true",
-			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+			"why": "expected file is Studio 0.747; awaiting 0.751 recording (parked: needs a view)"
 		},
 		{
 			"line": "wrapped SourceSans bounds 139 60 fits true",
-			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+			"why": "expected file is Studio 0.747; awaiting 0.751 recording (parked: needs a view)"
 		},
 		{
 			"line": "wrapped Gotham bounds 148 60 fits true",
-			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+			"why": "expected file is Studio 0.747; awaiting 0.751 recording (parked: needs a view)"
 		},
 		{
 			"line": "line height bounds 33 64 fits true",
-			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+			"why": "expected file is Studio 0.747; awaiting 0.751 recording (parked: needs a view)"
 		},
 		{
 			"line": "uiscale bounds 138 24 fits true",
-			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+			"why": "expected file is Studio 0.747; awaiting 0.751 recording (parked: needs a view)"
 		},
 		{
 			"line": "auto x bounds 97 18 fits true",
-			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+			"why": "expected file is Studio 0.747; awaiting 0.751 recording (parked: needs a view)"
 		},
 		{
 			"line": "auto x size 97 30",
-			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+			"why": "expected file is Studio 0.747; awaiting 0.751 recording (parked: needs a view)"
 		},
 		{
 			"line": "card 162 78 162 78",
-			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
+			"why": "expected file is Studio 0.747; awaiting 0.751 recording (parked: needs a view)"
 		}
 	],
 	"docs_base_script": [
