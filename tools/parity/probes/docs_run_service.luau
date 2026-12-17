@@ -5,8 +5,9 @@
 -- priorities (lower first) and UnbindFromRenderStep (stops the binding; an unknown name raises no error)
 -- members: RunService:IsClient, RunService:IsServer, RunService:IsRunning, RunService:IsRunMode
 -- members: RunService:IsResimulating, RunService.PreAnimation, RunService.PreSimulation
--- members: RunService.PostSimulation, RunService.Heartbeat, RunService.Stepped, RunService:BindToRenderStep
+-- members: RunService.PostSimulation, RunService.Heartbeat, RunService:BindToRenderStep
 -- members: RunService:UnbindFromRenderStep
+-- not counted (only type, existence, no-error or a read-back): RunService.Stepped
 local RunService = game:GetService("RunService")
 P.sync()
 

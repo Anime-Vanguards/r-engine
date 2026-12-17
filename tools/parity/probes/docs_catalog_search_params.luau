@@ -2,11 +2,12 @@
 -- Relevance, AllTime, no category, all sales types, no bundle types, off-sale items left out, all creator types,
 -- creator ID 0, limit 30), the page's example setting the keyword, prices and bundle types, and the BundleTypes and
 -- AssetTypes tables it returns being read-only
--- members: CatalogSearchParams.new, CatalogSearchParams.SearchKeyword, CatalogSearchParams.MinPrice
+-- members: CatalogSearchParams.new, CatalogSearchParams.MinPrice
 -- members: CatalogSearchParams.MaxPrice, CatalogSearchParams.SortType, CatalogSearchParams.SortAggregation
 -- members: CatalogSearchParams.CategoryFilter, CatalogSearchParams.SalesTypeFilter, CatalogSearchParams.BundleTypes
--- members: CatalogSearchParams.AssetTypes, CatalogSearchParams.IncludeOffSale, CatalogSearchParams.CreatorName
+-- members: CatalogSearchParams.AssetTypes, CatalogSearchParams.IncludeOffSale
 -- members: CatalogSearchParams.CreatorType, CatalogSearchParams.CreatorId, CatalogSearchParams.Limit
+-- not counted (only type, existence, no-error or a read-back): CatalogSearchParams.SearchKeyword, CatalogSearchParams.CreatorName
 local Params = CatalogSearchParams.new()
 print("new-type " .. typeof(Params))
 -- the page's stated defaults

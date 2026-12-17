@@ -2,10 +2,10 @@
 -- Tolerance clamped to [0, 0.05], every member writable on the same object, AddToFilter adding an instance or an
 -- array to FilterDescendantsInstances, and the include and exclude lists deciding Workspace:GetPartBoundsInBox
 -- (IncludeInstances nil includes everything, {} nothing, exclusion wins over inclusion)
--- members: OverlapParams.new, OverlapParams.MaxParts, OverlapParams.Tolerance, OverlapParams.CollisionGroup
--- members: OverlapParams.RespectCanCollide, OverlapParams.BruteForceAllSlow, OverlapParams.FilterType
--- members: OverlapParams.FilterDescendantsInstances, OverlapParams:AddToFilter
+-- members: OverlapParams.new, OverlapParams.MaxParts, OverlapParams.Tolerance
+-- members: OverlapParams:AddToFilter
 -- members: OverlapParams.IncludeInstances, OverlapParams.ExcludeInstances
+-- not counted (only type, existence, no-error or a read-back): OverlapParams.CollisionGroup, OverlapParams.RespectCanCollide, OverlapParams.BruteForceAllSlow, OverlapParams.FilterType, OverlapParams.FilterDescendantsInstances
 local Workspace = game:GetService("Workspace")
 
 local Params = OverlapParams.new()

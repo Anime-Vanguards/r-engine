@@ -2,7 +2,8 @@
 -- holds a reference to another instance;
 -- Value read back as stored, and Changed firing with the new value (one argument of the documented type, not a property
 -- name) and only when Value changes
--- members: ObjectValue.Value, ObjectValue.Changed
+-- members: ObjectValue.Changed
+-- not counted (only type, existence, no-error or a read-back): ObjectValue.Value
 local Value = Instance.new("ObjectValue")
 print("classname " .. Value.ClassName)
 print("isa-valuebase " .. tostring(Value:IsA("ValueBase")))

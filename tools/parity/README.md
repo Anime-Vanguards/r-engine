@@ -84,7 +84,9 @@ A probe names the documented members it tests on `-- members:` lines (comma-sepa
 writes them: `Vector3.new`, `Instance:Clone`, `Vector3 + Vector3`, `task.wait`, `print`). The page's documented members groups
 count each member there (`members.mjs` writes the list from Roblox's creator-docs reference), matching only when a probe that
 names it matches; a member no probe names is untested. Name only what the probe checks the result of, never a member it
-calls to do its job, and only names the list has (the page's tests fail on any other).
+calls to do its job, and only names the list has (the page's tests fail on any other). A line that checks only a member's type,
+that it exists, that a call does not error, or that a value written reads back proves nothing the page states: such a member goes
+on a `-- not counted` line instead, which the page ignores. Ask: if r-engine got this member wrong, would a line catch it?
 
 Every other expected file (captured before 2026-12-16 in simulated headless clients and servers, or by hand with no recording
 kept) and every client or paired probe with no expected file is shown as unmeasured, a miss, until Studio records it. The

@@ -2,12 +2,13 @@
 -- and default interpolation (Cubic for float and rotation keys, Constant for value keys), tangents left unset (nil)
 -- on float and value keys, RightTangent settable only on a cubic key (a runtime error otherwise) and cleared when the
 -- interpolation leaves Cubic, and LeftTangent settable on a key of any interpolation
--- members: FloatCurveKey.new, FloatCurveKey.Time, FloatCurveKey.Value, FloatCurveKey.Interpolation
+-- members: FloatCurveKey.new, FloatCurveKey.Interpolation
 -- members: FloatCurveKey.LeftTangent, FloatCurveKey.RightTangent
--- members: RotationCurveKey.new, RotationCurveKey.Time, RotationCurveKey.Value, RotationCurveKey.Interpolation
+-- members: RotationCurveKey.new, RotationCurveKey.Interpolation
 -- members: RotationCurveKey.LeftTangent, RotationCurveKey.RightTangent
--- members: ValueCurveKey.new, ValueCurveKey.Time, ValueCurveKey.Value, ValueCurveKey.Interpolation
+-- members: ValueCurveKey.new, ValueCurveKey.Interpolation
 -- members: ValueCurveKey.LeftTangent, ValueCurveKey.RightTangent
+-- not counted (only type, existence, no-error or a read-back): FloatCurveKey.Time, FloatCurveKey.Value, RotationCurveKey.Time, RotationCurveKey.Value, ValueCurveKey.Time, ValueCurveKey.Value
 local function Tangents(Key)
 	return tostring(Key.LeftTangent) .. " " .. tostring(Key.RightTangent)
 end

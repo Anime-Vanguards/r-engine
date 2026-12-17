@@ -2,10 +2,10 @@
 -- the same object, AddToFilter adding an instance or an array to FilterDescendantsInstances, and the include and
 -- exclude lists deciding a Workspace:Raycast (IncludeInstances nil includes everything, {} nothing, exclusion wins
 -- over inclusion)
--- members: RaycastParams.new, RaycastParams.Margin, RaycastParams.SizeGradient, RaycastParams.IgnoreWater
--- members: RaycastParams.CollisionGroup, RaycastParams.RespectCanCollide, RaycastParams.BruteForceAllSlow
--- members: RaycastParams.FilterType, RaycastParams.FilterDescendantsInstances, RaycastParams:AddToFilter
+-- members: RaycastParams.new, RaycastParams.Margin, RaycastParams.SizeGradient
+-- members: RaycastParams:AddToFilter
 -- members: RaycastParams.IncludeInstances, RaycastParams.ExcludeInstances
+-- not counted (only type, existence, no-error or a read-back): RaycastParams.IgnoreWater, RaycastParams.CollisionGroup, RaycastParams.RespectCanCollide, RaycastParams.BruteForceAllSlow, RaycastParams.FilterType, RaycastParams.FilterDescendantsInstances
 local Workspace = game:GetService("Workspace")
 
 local Params = RaycastParams.new()

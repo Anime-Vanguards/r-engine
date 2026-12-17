@@ -5,8 +5,9 @@
 -- rawset past their metamethods; a missing require-by-string path; select's counts and negative indices; setmetatable's
 -- result, removal and lock; tonumber's bases and the strings it refuses; tostring's __tostring; type's ten names; unpack's
 -- defaults, ranges and limit; xpcall's handler, its results and the stack it sees
--- members: _G, _VERSION, assert, error, gcinfo, getmetatable, ipairs, newproxy, next, pairs, pcall, rawequal, rawget
+-- members: assert, error, getmetatable, ipairs, newproxy, next, pairs, pcall, rawequal, rawget
 -- members: rawlen, rawset, require, select, setmetatable, tonumber, tostring, type, unpack, xpcall
+-- not counted (only type, existence, no-error or a read-back): _G, _VERSION, gcinfo
 local function Values(...)
 	local Parts = table.pack(...)
 	for Index = 1, Parts.n do

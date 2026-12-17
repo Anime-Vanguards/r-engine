@@ -2,7 +2,8 @@
 -- Enabled and Disabled are opposites, RunContext reads back what is set, Script.Source "causes errors" when a Script or
 -- LocalScript accesses it, LocalScript inherits from Script, and Script, LocalScript and ModuleScript are
 -- LuaSourceContainers. The scripts are made but never parented where they would run.
--- members: BaseScript.Enabled, BaseScript.Disabled, BaseScript.RunContext, Script.Source
+-- members: BaseScript.Enabled, BaseScript.Disabled, Script.Source
+-- not counted (only type, existence, no-error or a read-back): BaseScript.RunContext
 
 local Script = Instance.new("Script")
 -- Enabled is "the similar but opposite" Disabled

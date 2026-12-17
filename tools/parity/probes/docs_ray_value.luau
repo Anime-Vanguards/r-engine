@@ -2,7 +2,8 @@
 -- holds a single Ray (the page's example: from (0, 50, 0) facing +X);
 -- Value read back as stored, and Changed firing with the new value (one argument of the documented type, not a property
 -- name) and only when Value changes
--- members: RayValue.Value, RayValue.Changed
+-- members: RayValue.Changed
+-- not counted (only type, existence, no-error or a read-back): RayValue.Value
 local Value = Instance.new("RayValue")
 print("classname " .. Value.ClassName)
 print("isa-valuebase " .. tostring(Value:IsA("ValueBase")))

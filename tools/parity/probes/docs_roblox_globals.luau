@@ -3,7 +3,8 @@
 -- PluginManager and settings functions, UserSettings() the UserSettings object, tick and time numbers (time counting up in
 -- a running game), typeof naming Roblox types, and warn returning nothing and writing its arguments joined by spaces as a
 -- warning
--- members: Enum, game, plugin, shared, workspace, PluginManager, settings, tick, time, typeof, UserSettings, warn
+-- members: game, plugin, workspace, time, typeof, warn
+-- not counted (only type, existence, no-error or a read-back): Enum, shared, PluginManager, settings, tick, UserSettings
 P.sync()
 
 -- Enum: the Enums data type

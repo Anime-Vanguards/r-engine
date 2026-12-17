@@ -3,7 +3,8 @@
 -- (12 February 2024, 14:14:35 PST), the fields' documented ranges for the current time, the specifiers whose text is the
 -- same in every time zone at that moment, each specifier agreeing with the "*t" table's field, "%%"; os.difftime as
 -- t2 - t1; os.time an integer, a table read as UTC, and os.date's table taken back
--- members: os.clock, os.date, os.difftime, os.time
+-- members: os.date, os.difftime, os.time
+-- not counted (only type, existence, no-error or a read-back): os.clock
 local function Integer(Value)
 	return type(Value) == "number" and math.floor(Value) == Value
 end

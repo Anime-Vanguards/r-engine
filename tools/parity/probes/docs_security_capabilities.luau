@@ -2,8 +2,9 @@
 -- item (or every item of another set), Add and Remove returning new sets (duplicates not added twice, absent items
 -- ignored, the original unchanged), both taking a set too, and fromCurrent returning a set. Each line runs on its
 -- own, printing "error" if its calls raise one.
--- members: SecurityCapabilities.new, SecurityCapabilities.fromCurrent, SecurityCapabilities:Contains
+-- members: SecurityCapabilities.new, SecurityCapabilities:Contains
 -- members: SecurityCapabilities:Add, SecurityCapabilities:Remove
+-- not counted (only type, existence, no-error or a read-back): SecurityCapabilities.fromCurrent
 local Cap = Enum.SecurityCapability
 local function Line(Label, Function)
 	local Ok, Value = pcall(Function)
