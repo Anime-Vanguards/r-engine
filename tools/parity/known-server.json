@@ -1451,14 +1451,6 @@
 			"why": "the expected file is a Studio 0.747 recording; r-engine measures text by the 0.751 rule worked out from the font files and the 0.751 recordings (text_fit 238 of 238 lines as a client and as a server, and the ui-text fonts-sizes board), which reads some sizes a few px apart from these 0.747 lines; open as TEXT-METRICS-751 until this probe is recorded in 0.751 (STUDIO-HARNESS round 3)"
 		},
 		{
-			"line": "face BuilderSans.json Heavy Normal measures as Enum.Font.BuilderSansBold",
-			"why": "which face a family file's weight or style measures as (SourceSansPro Thin and Medium, FredokaOne Bold, BuilderSans, BuilderMono, LegacyArimo, Font.fromEnum of SourceSansItalic): r-engine takes the faces a family has from the public docs and the open font files, and a face with no open file (Builder) measures as SourceSans and is reported; the 0.747 lines came with face lists r-engine no longer has; open as TEXT-FACES until the round 3 text_family_faces and text_glyphs recordings"
-		},
-		{
-			"line": "face BuilderSans.json SemiBold Normal measures as no Enum.Font face",
-			"why": "which face a family file's weight or style measures as (SourceSansPro Thin and Medium, FredokaOne Bold, BuilderSans, BuilderMono, LegacyArimo, Font.fromEnum of SourceSansItalic): r-engine takes the faces a family has from the public docs and the open font files, and a face with no open file (Builder) measures as SourceSans and is reported; the 0.747 lines came with face lists r-engine no longer has; open as TEXT-FACES until the round 3 text_family_faces and text_glyphs recordings"
-		},
-		{
 			"line": "FredokaOne Bold: 94 20",
 			"why": "which face a family file's weight or style measures as (SourceSansPro Thin and Medium, FredokaOne Bold, BuilderSans, BuilderMono, LegacyArimo, Font.fromEnum of SourceSansItalic): r-engine takes the faces a family has from the public docs and the open font files, and a face with no open file (Builder) measures as SourceSans and is reported; the 0.747 lines came with face lists r-engine no longer has; open as TEXT-FACES until the round 3 text_family_faces and text_glyphs recordings"
 		},
@@ -1791,8 +1783,8 @@
 			"why": "BuilderMono: the Builder families have no open font file, so r-engine has no table for them yet and measures them in SourceSans Pro Regular; their widths are being measured from Studio recordings (Builder metrics only for drawing UI meant for Roblox); open as TEXT-METRICS-751 (Builder)"
 		},
 		{
-			"line": "BuilderSans ",
-			"why": "BuilderSans: the Builder families have no open font file, so r-engine has no table for them yet and measures them in SourceSans Pro Regular; their widths are being measured from Studio recordings (Builder metrics only for drawing UI meant for Roblox); open as TEXT-METRICS-751 (Builder)"
+			"line": "BuilderSans ExtraBold Normal ",
+			"why": "BuilderSans ExtraBold at size 48 measures 572 where Studio measures 573: the BuilderSans tables of data/builder-sans.json are solved from Studio recordings at size 100, where each recorded width only bounds a line to half a pixel; no table those recordings allow reaches it (572.45 px at most); open as TEXT-METRICS-751 (Builder)"
 		},
 		{
 			"line": "ComicNeueAngular ",
@@ -2169,6 +2161,24 @@
 		{
 			"line": "the CFrame's ZVector then: 0.1806 -0.0014 -0.2025, written 0.7174 -0.2713 0.6417",
 			"why": "after PrimaryAxis and SecondaryAxis are written, Studio 0.751's CFrame reads a ZVector that is not a unit vector; r-engine keeps the frame orthonormal. Open: ALIGN-AXES-CFRAME"
+		}
+	],
+	"text_fit_faces": [
+		{
+			"line": "BuilderSans random ",
+			"why": "BuilderSans random lines 1 px narrower or wider, or a line more or fewer in frames a few px wide: the BuilderSans tables of data/builder-sans.json are solved from Studio recordings at size 100, where each recorded width only bounds a line to half a pixel; a pair that measures a pixel off moves a break in a narrow frame; open as TEXT-METRICS-751 (Builder)"
+		},
+		{
+			"line": "BuilderSans rule \"The quick brown fox jumps over the lazy dog and keeps running\" 14 12 ",
+			"why": "BuilderSans in a 12 px frame at size 14 breaks into one line more than Studio: the BuilderSans tables of data/builder-sans.json are solved from Studio recordings at size 100, where each recorded width only bounds a line to half a pixel; a pair that measures a pixel off moves a break; open as TEXT-METRICS-751 (Builder)"
+		},
+		{
+			"line": "Roboto rule \"affluent\" ",
+			"why": "Roboto \"affluent\" at size 20 measures 61 where Studio measures 60: r-engine reads the open Roboto file, whose ffl ligature or kerns measure a pixel wider than the face Studio 0.751 has; open as TEXT-METRICS-751 (font versions)"
+		},
+		{
+			"line": "Roboto rule \"Office\" ",
+			"why": "Roboto \"Office\" at size 48 measures 110 where Studio measures 108: r-engine reads the open Roboto file, whose ffi ligature or kerns measure 2 px wider than the face Studio 0.751 has; open as TEXT-METRICS-751 (font versions)"
 		}
 	]
 }

@@ -16,7 +16,7 @@ fn text_size(face: Sized, text: &str, size: f64, frame: f64, dpi: f64) -> (f64, 
 
 /// FredokaOne as an unmodified Studio 0.751 measures it with GetTextSize (recordings parity/text_fit/2026-12-16-183054-323ef2, a
 /// play test's client at device scale 1.5, and parity-server/text_fit/2026-12-16-183314-c14da4, its server at 1): text at
-/// sizes 1-3, ligatures, the marks before the first letter, words wider than the frame, trailing spaces and long random lines.
+/// sizes 1-3, ligatures, the kern into the first letter, words wider than the frame, trailing spaces and long random lines.
 /// The client's answers are smaller than the server's at small sizes: it lays the text out at floor(size x 1.5) device px.
 /// `(text, size, frame, width, height)`.
 #[test]
@@ -54,6 +54,45 @@ fn fredoka_one_measures_as_a_studio_client_and_server_do() {
     ];
     for (text, size, frame, width, height) in server {
         assert_eq!(text_size(face, text, size, frame, 1.0), (width, height), "server {text:?} {size} {frame}");
+    }
+}
+
+/// BuilderSans as a Studio 0.751 server measures it with GetTextSize, from the tables of data/builder-sans.json: each weight's
+/// face at sizes 20 and 48 (recording parity-server/text_family_faces/2026-12-17-103609-ff0bdd), and Regular's ligatures, the kern
+/// into the first letter and wrapping (parity-server/text_fit_faces/2026-12-17-142426-a9f251). ExtraBold at 48 is the one miss:
+/// Studio measures 573, the tables 572.45 px, as near as the size-100 recordings let them come. `(text, size, frame, width, height)`.
+#[test]
+fn builder_sans_measures_as_a_studio_server_does() {
+    let text = "Hamburgevons 0123, AW To.ji!";
+    let faces = [
+        ("Thin", 208.0, 486.0),
+        ("Light", 213.0, 497.0),
+        ("Regular", 222.0, 519.0),
+        ("Medium", 227.0, 530.0),
+        ("SemiBold", 232.0, 541.0),
+        ("Bold", 237.0, 552.0),
+        ("ExtraBold", 245.0, 572.0),
+    ];
+    for (weight, at20, at48) in faces {
+        let face = sized("BuilderSans", weight, "Normal");
+        assert_eq!(text_size(face, text, 20.0, 0.0, 1.0), (at20, 20.0), "{weight} 20");
+        assert_eq!(text_size(face, text, 48.0, 0.0, 1.0), (at48, 48.0), "{weight} 48");
+    }
+    let face = sized("BuilderSans", "Regular", "Normal");
+    let lines = [
+        ("Hello", 3.0, 0.0, 7.0, 3.0),
+        ("The quick brown fox jumps over the lazy dog", 3.0, 40.0, 38.0, 6.0),
+        ("lll", 20.0, 12.0, 11.0, 20.0),
+        ("fft", 48.0, 0.0, 41.0, 48.0),
+        ("ttt", 20.0, 15.0, 12.0, 40.0),
+        ("fl", 48.0, 30.0, 23.0, 48.0),
+        (".T", 20.0, 0.0, 12.0, 20.0),
+        ("a.T", 20.0, 0.0, 20.0, 20.0),
+        ("a .T", 20.0, 0.0, 24.0, 20.0),
+        (".T .T", 20.0, 0.0, 27.0, 20.0),
+    ];
+    for (text, size, frame, width, height) in lines {
+        assert_eq!(text_size(face, text, size, frame, 1.0), (width, height), "{text:?} {size} {frame}");
     }
 }
 
@@ -110,8 +149,8 @@ type Label = (&'static str, &'static str, &'static str, [(i32, i32); 34], [(i32,
 const SWEEP_SIZES: [f64; 34] = [1.0, 2.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 36.0, 40.0, 44.0, 48.0, 56.0, 64.0, 72.0, 80.0, 90.0, 100.0];
 
 /// Every family file the Font datatype's reference lists is one a client has; a face its family lacks measures as the one a client
-/// picks (SourceSansPro ExtraBold is its Bold though the family has Black); a family with no open font file to read measures as
-/// SourceSans and says so (not exact); a family that is no file raises "Temp read failed.".
+/// picks (SourceSansPro ExtraBold is its Bold though the family has Black); BuilderSans has recorded tables; a family with no open
+/// font file to read nor recorded tables measures as SourceSans and says so (not exact); a family that is no file raises "Temp read failed.".
 #[test]
 fn family_files_measure_with_the_faces_they_have() {
     for name in ["AccanthisADFStd", "BuilderSans", "FredokaOne", "Montserrat", "SourceSansPro", "Zekton", "Arial", "GothamSSm", "LegacyArial"] {
@@ -121,7 +160,8 @@ fn family_files_measure_with_the_faces_they_have() {
     assert_eq!(sized("SourceSansPro", "ExtraBold", "Normal"), bold);
     assert_ne!(sized("SourceSansPro", "Heavy", "Normal"), bold);
     assert_eq!(sized("FredokaOne", "Bold", "Italic"), sized("FredokaOne", "Regular", "Normal"));
-    for name in ["BuilderSans", "Zekton", "Guru"] {
+    assert!(face_named(&family("BuilderSans"), "Regular", "Normal").exact);
+    for name in ["BuilderMono", "Zekton", "Guru"] {
         let face = face_named(&family(name), "Regular", "Normal");
         assert!(!face.exact, "{name}");
         assert_eq!(face.sized.ok(), Some(Sized { table: fonts().source_sans, size: 1.0 }), "{name}");

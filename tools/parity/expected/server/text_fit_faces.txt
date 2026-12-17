@@ -1,0 +1,2322 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 2320 of 2320 lines all 3 sessions print alike; recording parity-server/text_fit_faces/2026-12-17-142426-a9f251
+# captured: 2026-12-17
+SourceSans loaded true
+SourceSans rule "Hello" 1 0 4 1
+SourceSans rule "Hello" 2 0 5 2
+SourceSans rule "Hello" 3 0 7 3
+SourceSans rule "All" 3 0 3 3
+SourceSans rule "Sett" 3 0 5 3
+SourceSans rule "The quick brown fox jumps over the lazy dog" 1 0 29 1
+SourceSans rule "The quick brown fox jumps over the lazy dog" 3 40 36 6
+SourceSans rule "ll" 20 9 9 20
+SourceSans rule "lll" 20 0 13 20
+SourceSans rule "lll" 20 12 9 40
+SourceSans rule "Alll" 20 0 22 20
+SourceSans rule "affluent" 20 0 54 20
+SourceSans rule "Office" 48 0 94 48
+SourceSans rule "fft" 48 0 34 48
+SourceSans rule "ttt" 20 15 11 40
+SourceSans rule "jj" 14 1 3 42
+SourceSans rule "fi" 20 11 9 20
+SourceSans rule "fl" 48 30 21 48
+SourceSans rule ".T" 20 0 13 20
+SourceSans rule "a.T" 20 0 20 20
+SourceSans rule "..T" 20 0 17 20
+SourceSans rule "1.T" 20 0 21 20
+SourceSans rule "a1.T" 20 0 28 20
+SourceSans rule " .T" 20 0 16 20
+SourceSans rule "a .T" 20 0 23 20
+SourceSans rule "\x0A.T" 20 0 13 40
+SourceSans rule "a\x0A.T" 20 0 12 40
+SourceSans rule ".T .T" 20 0 28 20
+SourceSans rule ""A" 48 0 38 48
+SourceSans rule "'J" 48 0 28 48
+SourceSans rule ",T" 48 0 31 48
+SourceSans rule ".V" 48 0 30 48
+SourceSans rule "(.T" 48 0 42 48
+SourceSans rule "Hello" 20 11 11 80
+SourceSans rule "Hello" 20 16 14 60
+SourceSans rule "Hello" 20 21 19 40
+SourceSans rule "Hello" 20 28 28 40
+SourceSans rule "Hello" 20 33 28 40
+SourceSans rule "T.T" 20 10 10 40
+SourceSans rule "T.T" 20 11 10 40
+SourceSans rule "Wa." 20 14 13 40
+SourceSans rule "Wa." 20 16 13 40
+SourceSans rule "ToT" 20 18 16 40
+SourceSans rule "WWWWW" 20 1 14 120
+SourceSans rule "WWWWW" 20 16 14 100
+SourceSans rule "WWWWW" 20 17 14 100
+SourceSans rule "iiiiiiiiii" 20 3 5 220
+SourceSans rule "e" 20 9 8 20
+SourceSans rule "oH" 20 11 11 40
+SourceSans rule "Ho" 20 11 11 40
+SourceSans rule "Hello\x0AHello" 20 11 11 160
+SourceSans rule "a b" 20 9 9 40
+SourceSans rule "a b" 20 10 9 40
+SourceSans rule "a b" 20 14 9 40
+SourceSans rule "W i" 20 3 16 60
+SourceSans rule "W i" 20 4 16 60
+SourceSans rule "Hello " 20 9 11 100
+SourceSans rule "Hello " 20 10 11 100
+SourceSans rule "Hello " 20 22 21 40
+SourceSans rule "Hello " 20 25 23 40
+SourceSans rule " " 20 1 3 20
+SourceSans rule "  " 14 3 5 14
+SourceSans rule "  Hello  " 20 12 12 100
+SourceSans rule "  Hello  " 20 20 19 60
+SourceSans rule "  Hello  " 20 30 27 60
+SourceSans rule "ab cd" 20 8 10 80
+SourceSans rule "ab cd" 20 9 10 80
+SourceSans rule "a  b" 20 9 9 40
+SourceSans rule "      W" 20 20 13 40
+SourceSans rule "The quick brown fox jumps over the lazy dog and keeps running" 14 1 10 714
+SourceSans rule "The quick brown fox jumps over the lazy dog and keeps running" 14 12 12 462
+SourceSans random 1 16 119 110 48
+SourceSans random 2 100 1253 1099 200
+SourceSans random 3 2 9 8 10
+SourceSans random 4 48 104 99 384
+SourceSans random 5 40 269 197 80
+SourceSans random 6 6 56 46 6
+SourceSans random 7 72 190 171 144
+SourceSans random 8 24 9 10 312
+SourceSans random 9 13 4 8 195
+SourceSans random 10 5 8 8 45
+SourceSans random 11 40 292 285 80
+SourceSans random 12 6 8 8 24
+SourceSans random 13 40 188 125 120
+SourceSans random 14 1 2 2 9
+SourceSans random 15 18 95 93 36
+SourceSans random 16 40 153 149 200
+SourceSans random 17 5 5 5 80
+SourceSans random 18 1 3 3 1
+SourceSans random 19 40 19 28 760
+SourceSans random 20 18 283 188 36
+SourceSans random 21 72 35 42 1368
+SourceSans random 22 12 7 6 24
+SourceSans random 23 5 1 4 265
+SourceSans random 24 100 1153 968 100
+SourceSans random 25 18 247 223 18
+SourceSans random 26 14 5 9 504
+SourceSans random 27 6 26 26 24
+SourceSans random 28 3 31 29 3
+SourceSans random 29 36 486 475 36
+SourceSans random 30 8 1 6 120
+SourceSans random 31 64 9 27 448
+SourceSans random 32 28 125 109 140
+SourceSans random 33 24 7 17 552
+SourceSans random 34 32 146 138 64
+SourceSans random 35 72 197 191 576
+SourceSans random 36 20 21 21 100
+SourceSans random 37 1 1 2 16
+SourceSans random 38 100 104 82 300
+SourceSans random 39 36 52 50 288
+SourceSans random 40 12 2 10 156
+SourceSans random 41 6 33 30 30
+SourceSans random 42 56 13 42 1680
+SourceSans random 43 4 26 25 4
+SourceSans random 44 13 256 205 13
+SourceSans random 45 64 263 230 128
+SourceSans random 46 22 81 68 66
+SourceSans random 47 14 11 11 364
+SourceSans random 48 36 207 183 72
+SourceSans random 49 16 21 21 80
+SourceSans random 50 4 36 33 8
+SourceSans random 51 6 19 19 24
+SourceSans random 52 100 438 418 300
+SourceSans random 53 8 46 36 40
+SourceSans random 54 4 43 27 8
+SourceSans random 55 14 19 18 112
+SourceSans random 56 24 33 31 48
+SourceSans random 57 48 729 645 48
+SourceSans random 58 10 66 64 20
+SourceSans random 59 24 112 112 48
+SourceSans random 60 4 71 64 8
+SourceSans random 61 100 6 44 300
+SourceSans random 62 72 1039 883 144
+SourceSans random 63 10 58 41 40
+SourceSans random 64 32 317 298 64
+SourceSans random 65 64 811 775 128
+SourceSans random 66 56 60 59 560
+SourceSans random 67 24 18 18 168
+SourceSans random 68 20 78 74 80
+SourceSans random 69 20 83 62 40
+SourceSans random 70 24 34 34 120
+SourceSans random 71 72 83 75 144
+SourceSans random 72 20 60 59 40
+SourceSans random 73 12 2 10 48
+SourceSans random 74 40 708 645 80
+SourceSans random 75 24 55 52 144
+SourceSans random 76 22 23 23 198
+SourceSans random 77 56 345 213 168
+SourceSans random 78 8 2 6 128
+SourceSans random 79 40 24 27 1240
+SourceSans random 80 48 253 221 96
+SourceSans random 81 64 222 213 192
+SourceSans random 82 13 59 52 39
+SourceSans random 83 16 1 12 304
+SourceSans random 84 20 172 172 20
+SourceSans random 85 72 431 379 432
+SourceSans random 86 100 465 392 200
+SourceSans random 87 56 19 30 1232
+SourceSans random 88 28 251 220 56
+SourceSans random 89 48 17 45 1920
+SourceSans random 90 6 21 17 6
+SourceSans random 91 56 655 584 112
+SourceSans random 92 13 56 51 26
+SourceSans random 93 56 469 462 56
+SourceSans random 94 72 7 46 432
+SourceSans random 95 28 263 230 56
+SourceSans random 96 48 433 402 96
+SourceSans random 97 13 111 102 13
+SourceSans random 98 2 15 11 4
+SourceSans random 99 5 65 48 10
+SourceSans random 100 36 122 107 72
+SourceSans random 101 13 134 115 26
+SourceSans random 102 22 17 17 264
+SourceSans random 103 5 4 4 60
+SourceSans random 104 13 131 122 26
+SourceSans random 105 13 60 51 52
+SourceSans random 106 6 56 46 6
+SourceSans random 107 72 190 171 144
+SourceSans random 108 24 9 10 312
+SourceSans random 109 13 4 8 195
+SourceSans random 110 5 8 8 45
+SourceSans random 111 40 292 285 80
+SourceSans random 112 6 8 8 24
+SourceSans random 113 40 188 125 120
+SourceSans random 114 1 2 2 9
+SourceSans random 115 18 95 93 36
+SourceSans random 116 40 153 149 200
+SourceSans random 117 5 5 5 80
+SourceSans random 118 1 3 3 1
+SourceSans random 119 40 19 28 760
+SourceSans random 120 18 283 188 36
+SourceSans random 121 72 35 42 1368
+SourceSans random 122 12 7 6 24
+SourceSans random 123 5 1 4 265
+SourceSans random 124 100 1153 968 100
+SourceSans random 125 18 247 223 18
+SourceSans random 126 14 5 9 504
+SourceSans random 127 6 26 26 24
+SourceSans random 128 3 31 29 3
+SourceSans random 129 36 486 475 36
+SourceSans random 130 8 1 6 120
+SourceSans random 131 64 9 27 448
+SourceSans random 132 28 125 109 140
+SourceSans random 133 24 7 17 552
+SourceSans random 134 32 146 138 64
+SourceSans random 135 72 197 191 576
+SourceSans random 136 20 21 21 100
+SourceSans random 137 1 1 2 16
+SourceSans random 138 100 104 82 300
+SourceSans random 139 36 52 50 288
+SourceSans random 140 12 2 10 156
+SourceSans random 141 6 33 30 30
+SourceSans random 142 56 13 42 1680
+SourceSans random 143 4 26 25 4
+SourceSans random 144 13 256 205 13
+SourceSans random 145 64 263 230 128
+SourceSans random 146 22 81 68 66
+SourceSans random 147 14 11 11 364
+SourceSans random 148 36 207 183 72
+SourceSans random 149 16 21 21 80
+SourceSans random 150 4 36 33 8
+SourceSans random 151 6 19 19 24
+SourceSans random 152 100 438 418 300
+SourceSans random 153 8 46 36 40
+SourceSans random 154 4 43 27 8
+SourceSans random 155 14 19 18 112
+SourceSans random 156 24 33 31 48
+SourceSans random 157 48 729 645 48
+SourceSans random 158 10 66 64 20
+SourceSans random 159 24 112 112 48
+SourceSans random 160 4 71 64 8
+SourceSansBold loaded true
+SourceSansBold rule "Hello" 1 0 4 1
+SourceSansBold rule "Hello" 2 0 6 2
+SourceSansBold rule "Hello" 3 0 7 3
+SourceSansBold rule "All" 3 0 4 3
+SourceSansBold rule "Sett" 3 0 6 3
+SourceSansBold rule "The quick brown fox jumps over the lazy dog" 1 0 31 1
+SourceSansBold rule "The quick brown fox jumps over the lazy dog" 3 40 38 6
+SourceSansBold rule "ll" 20 9 5 40
+SourceSansBold rule "lll" 20 0 14 20
+SourceSansBold rule "lll" 20 12 10 40
+SourceSansBold rule "Alll" 20 0 24 20
+SourceSansBold rule "affluent" 20 0 59 20
+SourceSansBold rule "Office" 48 0 100 48
+SourceSansBold rule "fft" 48 0 39 48
+SourceSansBold rule "ttt" 20 15 12 40
+SourceSansBold rule "jj" 14 1 4 42
+SourceSansBold rule "fi" 20 11 10 20
+SourceSansBold rule "fl" 48 30 24 48
+SourceSansBold rule ".T" 20 0 14 20
+SourceSansBold rule "a.T" 20 0 21 20
+SourceSansBold rule "..T" 20 0 19 20
+SourceSansBold rule "1.T" 20 0 23 20
+SourceSansBold rule "a1.T" 20 0 30 20
+SourceSansBold rule " .T" 20 0 18 20
+SourceSansBold rule "a .T" 20 0 25 20
+SourceSansBold rule "\x0A.T" 20 0 14 40
+SourceSansBold rule "a\x0A.T" 20 0 12 40
+SourceSansBold rule ".T .T" 20 0 30 20
+SourceSansBold rule ""A" 48 0 43 48
+SourceSansBold rule "'J" 48 0 32 48
+SourceSansBold rule ",T" 48 0 33 48
+SourceSansBold rule ".V" 48 0 33 48
+SourceSansBold rule "(.T" 48 0 47 48
+SourceSansBold rule "Hello" 20 11 11 80
+SourceSansBold rule "Hello" 20 16 14 60
+SourceSansBold rule "Hello" 20 21 20 40
+SourceSansBold rule "Hello" 20 28 25 40
+SourceSansBold rule "Hello" 20 33 29 40
+SourceSansBold rule "T.T" 20 10 9 60
+SourceSansBold rule "T.T" 20 11 11 40
+SourceSansBold rule "Wa." 20 14 14 40
+SourceSansBold rule "Wa." 20 16 14 40
+SourceSansBold rule "ToT" 20 18 16 40
+SourceSansBold rule "WWWWW" 20 1 14 120
+SourceSansBold rule "WWWWW" 20 16 14 100
+SourceSansBold rule "WWWWW" 20 17 14 100
+SourceSansBold rule "iiiiiiiiii" 20 3 5 220
+SourceSansBold rule "e" 20 9 9 20
+SourceSansBold rule "oH" 20 11 12 40
+SourceSansBold rule "Ho" 20 11 11 40
+SourceSansBold rule "Hello\x0AHello" 20 11 11 160
+SourceSansBold rule "a b" 20 9 12 40
+SourceSansBold rule "a b" 20 10 10 40
+SourceSansBold rule "a b" 20 14 10 40
+SourceSansBold rule "W i" 20 3 17 60
+SourceSansBold rule "W i" 20 4 17 60
+SourceSansBold rule "Hello " 20 9 13 100
+SourceSansBold rule "Hello " 20 10 11 100
+SourceSansBold rule "Hello " 20 22 22 40
+SourceSansBold rule "Hello " 20 25 25 40
+SourceSansBold rule " " 20 1 3 20
+SourceSansBold rule "  " 14 3 5 14
+SourceSansBold rule "  Hello  " 20 12 11 100
+SourceSansBold rule "  Hello  " 20 20 20 60
+SourceSansBold rule "  Hello  " 20 30 29 60
+SourceSansBold rule "ab cd" 20 8 10 100
+SourceSansBold rule "ab cd" 20 9 10 80
+SourceSansBold rule "a  b" 20 9 15 40
+SourceSansBold rule "      W" 20 20 14 40
+SourceSansBold rule "The quick brown fox jumps over the lazy dog and keeps running" 14 1 10 714
+SourceSansBold rule "The quick brown fox jumps over the lazy dog and keeps running" 14 12 12 490
+SourceSansBold random 1 16 119 118 48
+SourceSansBold random 2 100 1253 1175 200
+SourceSansBold random 3 2 9 8 10
+SourceSansBold random 4 48 104 104 432
+SourceSansBold random 5 40 269 212 80
+SourceSansBold random 6 6 56 48 6
+SourceSansBold random 7 72 190 182 144
+SourceSansBold random 8 24 9 11 312
+SourceSansBold random 9 13 4 8 195
+SourceSansBold random 10 5 8 8 45
+SourceSansBold random 11 40 292 176 120
+SourceSansBold random 12 6 8 8 24
+SourceSansBold random 13 40 188 135 120
+SourceSansBold random 14 1 2 2 10
+SourceSansBold random 15 18 95 71 54
+SourceSansBold random 16 40 153 139 240
+SourceSansBold random 17 5 5 5 85
+SourceSansBold random 18 1 3 3 2
+SourceSansBold random 19 40 19 28 840
+SourceSansBold random 20 18 283 199 36
+SourceSansBold random 21 72 35 45 1440
+SourceSansBold random 22 12 7 7 24
+SourceSansBold random 23 5 1 4 265
+SourceSansBold random 24 100 1153 1031 100
+SourceSansBold random 25 18 247 239 18
+SourceSansBold random 26 14 5 9 532
+SourceSansBold random 27 6 26 24 36
+SourceSansBold random 28 3 31 30 3
+SourceSansBold random 29 36 486 397 72
+SourceSansBold random 30 8 1 6 120
+SourceSansBold random 31 64 9 28 448
+SourceSansBold random 32 28 125 117 140
+SourceSansBold random 33 24 7 17 552
+SourceSansBold random 34 32 146 135 96
+SourceSansBold random 35 72 197 192 576
+SourceSansBold random 36 20 21 19 140
+SourceSansBold random 37 1 1 1 19
+SourceSansBold random 38 100 104 87 300
+SourceSansBold random 39 36 52 52 288
+SourceSansBold random 40 12 2 10 156
+SourceSansBold random 41 6 33 32 30
+SourceSansBold random 42 56 13 43 1680
+SourceSansBold random 43 4 26 26 4
+SourceSansBold random 44 13 256 220 13
+SourceSansBold random 45 64 263 246 128
+SourceSansBold random 46 22 81 70 66
+SourceSansBold random 47 14 11 11 364
+SourceSansBold random 48 36 207 197 72
+SourceSansBold random 49 16 21 21 96
+SourceSansBold random 50 4 36 36 8
+SourceSansBold random 51 6 19 19 30
+SourceSansBold random 52 100 438 368 400
+SourceSansBold random 53 8 46 38 40
+SourceSansBold random 54 4 43 28 8
+SourceSansBold random 55 14 19 19 112
+SourceSansBold random 56 24 33 33 48
+SourceSansBold random 57 48 729 681 48
+SourceSansBold random 58 10 66 60 20
+SourceSansBold random 59 24 112 96 48
+SourceSansBold random 60 4 71 68 8
+SourceSansBold random 61 100 6 44 300
+SourceSansBold random 62 72 1039 932 144
+SourceSansBold random 63 10 58 45 40
+SourceSansBold random 64 32 317 315 64
+SourceSansBold random 65 64 811 591 128
+SourceSansBold random 66 56 60 58 728
+SourceSansBold random 67 24 18 17 192
+SourceSansBold random 68 20 78 77 100
+SourceSansBold random 69 20 83 66 40
+SourceSansBold random 70 24 34 33 144
+SourceSansBold random 71 72 83 80 144
+SourceSansBold random 72 20 60 59 40
+SourceSansBold random 73 12 2 11 48
+SourceSansBold random 74 40 708 682 80
+SourceSansBold random 75 24 55 52 144
+SourceSansBold random 76 22 23 23 220
+SourceSansBold random 77 56 345 228 168
+SourceSansBold random 78 8 2 6 136
+SourceSansBold random 79 40 24 28 1280
+SourceSansBold random 80 48 253 236 96
+SourceSansBold random 81 64 222 206 192
+SourceSansBold random 82 13 59 55 39
+SourceSansBold random 83 16 1 13 304
+SourceSansBold random 84 20 172 134 40
+SourceSansBold random 85 72 431 397 432
+SourceSansBold random 86 100 465 410 200
+SourceSansBold random 87 56 19 31 1232
+SourceSansBold random 88 28 251 237 56
+SourceSansBold random 89 48 17 45 1920
+SourceSansBold random 90 6 21 18 6
+SourceSansBold random 91 56 655 619 112
+SourceSansBold random 92 13 56 54 26
+SourceSansBold random 93 56 469 456 112
+SourceSansBold random 94 72 7 47 432
+SourceSansBold random 95 28 263 245 56
+SourceSansBold random 96 48 433 427 96
+SourceSansBold random 97 13 111 108 13
+SourceSansBold random 98 2 15 12 4
+SourceSansBold random 99 5 65 51 10
+SourceSansBold random 100 36 122 115 72
+SourceSansBold random 101 13 134 122 26
+SourceSansBold random 102 22 17 15 286
+SourceSansBold random 103 5 4 4 60
+SourceSansBold random 104 13 131 131 26
+SourceSansBold random 105 13 60 54 52
+SourceSansBold random 106 6 56 48 6
+SourceSansBold random 107 72 190 182 144
+SourceSansBold random 108 24 9 11 312
+SourceSansBold random 109 13 4 8 195
+SourceSansBold random 110 5 8 8 45
+SourceSansBold random 111 40 292 176 120
+SourceSansBold random 112 6 8 8 24
+SourceSansBold random 113 40 188 135 120
+SourceSansBold random 114 1 2 2 10
+SourceSansBold random 115 18 95 71 54
+SourceSansBold random 116 40 153 139 240
+SourceSansBold random 117 5 5 5 85
+SourceSansBold random 118 1 3 3 2
+SourceSansBold random 119 40 19 28 840
+SourceSansBold random 120 18 283 199 36
+SourceSansBold random 121 72 35 45 1440
+SourceSansBold random 122 12 7 7 24
+SourceSansBold random 123 5 1 4 265
+SourceSansBold random 124 100 1153 1031 100
+SourceSansBold random 125 18 247 239 18
+SourceSansBold random 126 14 5 9 532
+SourceSansBold random 127 6 26 24 36
+SourceSansBold random 128 3 31 30 3
+SourceSansBold random 129 36 486 397 72
+SourceSansBold random 130 8 1 6 120
+SourceSansBold random 131 64 9 28 448
+SourceSansBold random 132 28 125 117 140
+SourceSansBold random 133 24 7 17 552
+SourceSansBold random 134 32 146 135 96
+SourceSansBold random 135 72 197 192 576
+SourceSansBold random 136 20 21 19 140
+SourceSansBold random 137 1 1 1 19
+SourceSansBold random 138 100 104 87 300
+SourceSansBold random 139 36 52 52 288
+SourceSansBold random 140 12 2 10 156
+SourceSansBold random 141 6 33 32 30
+SourceSansBold random 142 56 13 43 1680
+SourceSansBold random 143 4 26 26 4
+SourceSansBold random 144 13 256 220 13
+SourceSansBold random 145 64 263 246 128
+SourceSansBold random 146 22 81 70 66
+SourceSansBold random 147 14 11 11 364
+SourceSansBold random 148 36 207 197 72
+SourceSansBold random 149 16 21 21 96
+SourceSansBold random 150 4 36 36 8
+SourceSansBold random 151 6 19 19 30
+SourceSansBold random 152 100 438 368 400
+SourceSansBold random 153 8 46 38 40
+SourceSansBold random 154 4 43 28 8
+SourceSansBold random 155 14 19 19 112
+SourceSansBold random 156 24 33 33 48
+SourceSansBold random 157 48 729 681 48
+SourceSansBold random 158 10 66 60 20
+SourceSansBold random 159 24 112 96 48
+SourceSansBold random 160 4 71 68 8
+Gotham loaded true
+Gotham rule "Hello" 1 0 4 1
+Gotham rule "Hello" 2 0 6 2
+Gotham rule "Hello" 3 0 8 3
+Gotham rule "All" 3 0 4 3
+Gotham rule "Sett" 3 0 7 3
+Gotham rule "The quick brown fox jumps over the lazy dog" 1 0 37 1
+Gotham rule "The quick brown fox jumps over the lazy dog" 3 40 39 6
+Gotham rule "ll" 20 9 9 20
+Gotham rule "lll" 20 0 14 20
+Gotham rule "lll" 20 12 9 40
+Gotham rule "Alll" 20 0 26 20
+Gotham rule "affluent" 20 0 67 20
+Gotham rule "Office" 48 0 118 48
+Gotham rule "fft" 48 0 44 48
+Gotham rule "ttt" 20 15 14 40
+Gotham rule "jj" 14 1 4 42
+Gotham rule "fi" 20 11 10 20
+Gotham rule "fl" 48 30 24 48
+Gotham rule ".T" 20 0 14 20
+Gotham rule "a.T" 20 0 23 20
+Gotham rule "..T" 20 0 17 20
+Gotham rule "1.T" 20 0 20 20
+Gotham rule "a1.T" 20 0 29 20
+Gotham rule " .T" 20 0 18 20
+Gotham rule "a .T" 20 0 28 20
+Gotham rule "\x0A.T" 20 0 14 40
+Gotham rule "a\x0A.T" 20 0 13 40
+Gotham rule ".T .T" 20 0 31 20
+Gotham rule ""A" 48 0 44 48
+Gotham rule "'J" 48 0 28 48
+Gotham rule ",T" 48 0 32 48
+Gotham rule ".V" 48 0 37 48
+Gotham rule "(.T" 48 0 45 48
+Gotham rule "Hello" 20 11 14 100
+Gotham rule "Hello" 20 16 15 60
+Gotham rule "Hello" 20 21 20 60
+Gotham rule "Hello" 20 28 24 40
+Gotham rule "Hello" 20 33 29 40
+Gotham rule "T.T" 20 10 10 60
+Gotham rule "T.T" 20 11 10 60
+Gotham rule "Wa." 20 14 18 60
+Gotham rule "Wa." 20 16 18 60
+Gotham rule "ToT" 20 18 18 40
+Gotham rule "WWWWW" 20 1 20 120
+Gotham rule "WWWWW" 20 16 20 120
+Gotham rule "WWWWW" 20 17 20 120
+Gotham rule "iiiiiiiiii" 20 3 5 220
+Gotham rule "e" 20 9 10 40
+Gotham rule "oH" 20 11 14 40
+Gotham rule "Ho" 20 11 14 60
+Gotham rule "Hello\x0AHello" 20 11 14 200
+Gotham rule "a b" 20 9 15 60
+Gotham rule "a b" 20 10 15 40
+Gotham rule "a b" 20 14 11 40
+Gotham rule "W i" 20 3 24 60
+Gotham rule "W i" 20 4 19 60
+Gotham rule "Hello " 20 9 15 120
+Gotham rule "Hello " 20 10 14 100
+Gotham rule "Hello " 20 22 20 60
+Gotham rule "Hello " 20 25 25 40
+Gotham rule " " 20 1 5 20
+Gotham rule "  " 14 3 6 14
+Gotham rule "  Hello  " 20 12 14 100
+Gotham rule "  Hello  " 20 20 20 80
+Gotham rule "  Hello  " 20 30 29 60
+Gotham rule "ab cd" 20 8 16 100
+Gotham rule "ab cd" 20 9 16 100
+Gotham rule "a  b" 20 9 19 60
+Gotham rule "      W" 20 20 19 40
+Gotham rule "The quick brown fox jumps over the lazy dog and keeps running" 14 1 13 714
+Gotham rule "The quick brown fox jumps over the lazy dog and keeps running" 14 12 13 602
+Gotham random 1 16 119 109 64
+Gotham random 2 100 1253 1005 200
+Gotham random 3 2 9 8 12
+Gotham random 4 48 104 103 432
+Gotham random 5 40 269 241 80
+Gotham random 6 6 56 33 12
+Gotham random 7 72 190 188 144
+Gotham random 8 24 9 14 312
+Gotham random 9 13 4 10 195
+Gotham random 10 5 8 8 45
+Gotham random 11 40 292 193 120
+Gotham random 12 6 8 7 30
+Gotham random 13 40 188 155 120
+Gotham random 14 1 2 2 11
+Gotham random 15 18 95 88 54
+Gotham random 16 40 153 145 240
+Gotham random 17 5 5 5 110
+Gotham random 18 1 3 3 2
+Gotham random 19 40 19 36 800
+Gotham random 20 18 283 234 36
+Gotham random 21 72 35 53 1512
+Gotham random 22 12 7 5 36
+Gotham random 23 5 1 5 260
+Gotham random 24 100 1153 757 200
+Gotham random 25 18 247 246 36
+Gotham random 26 14 5 12 518
+Gotham random 27 6 26 26 42
+Gotham random 28 3 31 19 6
+Gotham random 29 36 486 472 72
+Gotham random 30 8 1 8 120
+Gotham random 31 64 9 36 448
+Gotham random 32 28 125 125 140
+Gotham random 33 24 7 22 552
+Gotham random 34 32 146 131 96
+Gotham random 35 72 197 185 648
+Gotham random 36 20 21 21 160
+Gotham random 37 1 1 2 21
+Gotham random 38 100 104 103 300
+Gotham random 39 36 52 51 360
+Gotham random 40 12 2 14 168
+Gotham random 41 6 33 33 42
+Gotham random 42 56 13 53 1736
+Gotham random 43 4 26 18 8
+Gotham random 44 13 256 256 13
+Gotham random 45 64 263 247 192
+Gotham random 46 22 81 70 88
+Gotham random 47 14 11 11 392
+Gotham random 48 36 207 171 144
+Gotham random 49 16 21 21 112
+Gotham random 50 4 36 24 12
+Gotham random 51 6 19 19 30
+Gotham random 52 100 438 429 400
+Gotham random 53 8 46 44 40
+Gotham random 54 4 43 34 8
+Gotham random 55 14 19 19 140
+Gotham random 56 24 33 33 48
+Gotham random 57 48 729 663 96
+Gotham random 58 10 66 62 20
+Gotham random 59 24 112 104 48
+Gotham random 60 4 71 55 8
+Gotham random 61 100 6 52 300
+Gotham random 62 72 1039 856 216
+Gotham random 63 10 58 52 40
+Gotham random 64 32 317 293 96
+Gotham random 65 64 811 671 128
+Gotham random 66 56 60 58 784
+Gotham random 67 24 18 17 216
+Gotham random 68 20 78 68 120
+Gotham random 69 20 83 79 40
+Gotham random 70 24 34 30 168
+Gotham random 71 72 83 81 144
+Gotham random 72 20 60 60 40
+Gotham random 73 12 2 14 48
+Gotham random 74 40 708 634 80
+Gotham random 75 24 55 54 168
+Gotham random 76 22 23 23 286
+Gotham random 77 56 345 265 168
+Gotham random 78 8 2 6 152
+Gotham random 79 40 24 36 1360
+Gotham random 80 48 253 230 144
+Gotham random 81 64 222 221 192
+Gotham random 82 13 59 53 52
+Gotham random 83 16 1 17 304
+Gotham random 84 20 172 150 40
+Gotham random 85 72 431 425 432
+Gotham random 86 100 465 428 300
+Gotham random 87 56 19 39 1120
+Gotham random 88 28 251 212 84
+Gotham random 89 48 17 59 1872
+Gotham random 90 6 21 21 6
+Gotham random 91 56 655 519 112
+Gotham random 92 13 56 55 26
+Gotham random 93 56 469 384 112
+Gotham random 94 72 7 67 432
+Gotham random 95 28 263 237 84
+Gotham random 96 48 433 395 96
+Gotham random 97 13 111 64 26
+Gotham random 98 2 15 13 4
+Gotham random 99 5 65 59 10
+Gotham random 100 36 122 113 108
+Gotham random 101 13 134 113 39
+Gotham random 102 22 17 24 286
+Gotham random 103 5 4 4 65
+Gotham random 104 13 131 105 39
+Gotham random 105 13 60 57 52
+Gotham random 106 6 56 33 12
+Gotham random 107 72 190 188 144
+Gotham random 108 24 9 14 312
+Gotham random 109 13 4 10 195
+Gotham random 110 5 8 8 45
+Gotham random 111 40 292 193 120
+Gotham random 112 6 8 7 30
+Gotham random 113 40 188 155 120
+Gotham random 114 1 2 2 11
+Gotham random 115 18 95 88 54
+Gotham random 116 40 153 145 240
+Gotham random 117 5 5 5 110
+Gotham random 118 1 3 3 2
+Gotham random 119 40 19 36 800
+Gotham random 120 18 283 234 36
+Gotham random 121 72 35 53 1512
+Gotham random 122 12 7 5 36
+Gotham random 123 5 1 5 260
+Gotham random 124 100 1153 757 200
+Gotham random 125 18 247 246 36
+Gotham random 126 14 5 12 518
+Gotham random 127 6 26 26 42
+Gotham random 128 3 31 19 6
+Gotham random 129 36 486 472 72
+Gotham random 130 8 1 8 120
+Gotham random 131 64 9 36 448
+Gotham random 132 28 125 125 140
+Gotham random 133 24 7 22 552
+Gotham random 134 32 146 131 96
+Gotham random 135 72 197 185 648
+Gotham random 136 20 21 21 160
+Gotham random 137 1 1 2 21
+Gotham random 138 100 104 103 300
+Gotham random 139 36 52 51 360
+Gotham random 140 12 2 14 168
+Gotham random 141 6 33 33 42
+Gotham random 142 56 13 53 1736
+Gotham random 143 4 26 18 8
+Gotham random 144 13 256 256 13
+Gotham random 145 64 263 247 192
+Gotham random 146 22 81 70 88
+Gotham random 147 14 11 11 392
+Gotham random 148 36 207 171 144
+Gotham random 149 16 21 21 112
+Gotham random 150 4 36 24 12
+Gotham random 151 6 19 19 30
+Gotham random 152 100 438 429 400
+Gotham random 153 8 46 44 40
+Gotham random 154 4 43 34 8
+Gotham random 155 14 19 19 140
+Gotham random 156 24 33 33 48
+Gotham random 157 48 729 663 96
+Gotham random 158 10 66 62 20
+Gotham random 159 24 112 104 48
+Gotham random 160 4 71 55 8
+GothamBold loaded true
+GothamBold rule "Hello" 1 0 4 1
+GothamBold rule "Hello" 2 0 7 2
+GothamBold rule "Hello" 3 0 9 3
+GothamBold rule "All" 3 0 4 3
+GothamBold rule "Sett" 3 0 7 3
+GothamBold rule "The quick brown fox jumps over the lazy dog" 1 0 39 1
+GothamBold rule "The quick brown fox jumps over the lazy dog" 3 40 35 9
+GothamBold rule "ll" 20 9 5 40
+GothamBold rule "lll" 20 0 16 20
+GothamBold rule "lll" 20 12 10 40
+GothamBold rule "Alll" 20 0 29 20
+GothamBold rule "affluent" 20 0 71 20
+GothamBold rule "Office" 48 0 126 48
+GothamBold rule "fft" 48 0 49 48
+GothamBold rule "ttt" 20 15 15 40
+GothamBold rule "jj" 14 1 4 42
+GothamBold rule "fi" 20 11 12 40
+GothamBold rule "fl" 48 30 28 48
+GothamBold rule ".T" 20 0 15 20
+GothamBold rule "a.T" 20 0 25 20
+GothamBold rule "..T" 20 0 20 20
+GothamBold rule "1.T" 20 0 22 20
+GothamBold rule "a1.T" 20 0 32 20
+GothamBold rule " .T" 20 0 20 20
+GothamBold rule "a .T" 20 0 30 20
+GothamBold rule "\x0A.T" 20 0 15 40
+GothamBold rule "a\x0A.T" 20 0 14 40
+GothamBold rule ".T .T" 20 0 35 20
+GothamBold rule ""A" 48 0 48 48
+GothamBold rule "'J" 48 0 31 48
+GothamBold rule ",T" 48 0 35 48
+GothamBold rule ".V" 48 0 41 48
+GothamBold rule "(.T" 48 0 50 48
+GothamBold rule "Hello" 20 11 14 100
+GothamBold rule "Hello" 20 16 16 60
+GothamBold rule "Hello" 20 21 21 60
+GothamBold rule "Hello" 20 28 25 40
+GothamBold rule "Hello" 20 33 30 40
+GothamBold rule "T.T" 20 10 11 60
+GothamBold rule "T.T" 20 11 11 60
+GothamBold rule "Wa." 20 14 19 80
+GothamBold rule "Wa." 20 16 19 60
+GothamBold rule "ToT" 20 18 10 60
+GothamBold rule "WWWWW" 20 1 20 120
+GothamBold rule "WWWWW" 20 16 20 120
+GothamBold rule "WWWWW" 20 17 20 120
+GothamBold rule "iiiiiiiiii" 20 3 6 220
+GothamBold rule "e" 20 9 11 40
+GothamBold rule "oH" 20 11 14 40
+GothamBold rule "Ho" 20 11 14 60
+GothamBold rule "Hello\x0AHello" 20 11 14 200
+GothamBold rule "a b" 20 9 16 60
+GothamBold rule "a b" 20 10 16 60
+GothamBold rule "a b" 20 14 11 40
+GothamBold rule "W i" 20 3 25 60
+GothamBold rule "W i" 20 4 25 60
+GothamBold rule "Hello " 20 9 16 120
+GothamBold rule "Hello " 20 10 16 100
+GothamBold rule "Hello " 20 22 21 60
+GothamBold rule "Hello " 20 25 25 40
+GothamBold rule " " 20 1 5 20
+GothamBold rule "  " 14 3 7 14
+GothamBold rule "  Hello  " 20 12 14 100
+GothamBold rule "  Hello  " 20 20 16 80
+GothamBold rule "  Hello  " 20 30 30 60
+GothamBold rule "ab cd" 20 8 16 100
+GothamBold rule "ab cd" 20 9 16 100
+GothamBold rule "a  b" 20 9 20 60
+GothamBold rule "      W" 20 20 20 40
+GothamBold rule "The quick brown fox jumps over the lazy dog and keeps running" 14 1 13 714
+GothamBold rule "The quick brown fox jumps over the lazy dog and keeps running" 14 12 13 630
+GothamBold random 1 16 119 116 64
+GothamBold random 2 100 1253 1070 200
+GothamBold random 3 2 9 8 12
+GothamBold random 4 48 104 102 480
+GothamBold random 5 40 269 257 80
+GothamBold random 6 6 56 35 12
+GothamBold random 7 72 190 183 216
+GothamBold random 8 24 9 14 312
+GothamBold random 9 13 4 11 195
+GothamBold random 10 5 8 8 55
+GothamBold random 11 40 292 209 120
+GothamBold random 12 6 8 8 30
+GothamBold random 13 40 188 164 120
+GothamBold random 14 1 2 2 13
+GothamBold random 15 18 95 92 54
+GothamBold random 16 40 153 151 240
+GothamBold random 17 5 5 6 115
+GothamBold random 18 1 3 3 2
+GothamBold random 19 40 19 37 800
+GothamBold random 20 18 283 248 36
+GothamBold random 21 72 35 56 1512
+GothamBold random 22 12 7 5 36
+GothamBold random 23 5 1 6 260
+GothamBold random 24 100 1153 799 200
+GothamBold random 25 18 247 167 36
+GothamBold random 26 14 5 12 518
+GothamBold random 27 6 26 26 48
+GothamBold random 28 3 31 19 6
+GothamBold random 29 36 486 420 72
+GothamBold random 30 8 1 8 120
+GothamBold random 31 64 9 36 448
+GothamBold random 32 28 125 119 196
+GothamBold random 33 24 7 23 552
+GothamBold random 34 32 146 139 96
+GothamBold random 35 72 197 191 648
+GothamBold random 36 20 21 21 180
+GothamBold random 37 1 1 2 20
+GothamBold random 38 100 104 65 400
+GothamBold random 39 36 52 43 396
+GothamBold random 40 12 2 14 168
+GothamBold random 41 6 33 32 36
+GothamBold random 42 56 13 57 1736
+GothamBold random 43 4 26 20 8
+GothamBold random 44 13 256 206 26
+GothamBold random 45 64 263 250 192
+GothamBold random 46 22 81 75 88
+GothamBold random 47 14 11 11 434
+GothamBold random 48 36 207 184 144
+GothamBold random 49 16 21 19 128
+GothamBold random 50 4 36 26 12
+GothamBold random 51 6 19 18 30
+GothamBold random 52 100 438 404 400
+GothamBold random 53 8 46 46 48
+GothamBold random 54 4 43 36 8
+GothamBold random 55 14 19 18 140
+GothamBold random 56 24 33 28 72
+GothamBold random 57 48 729 696 96
+GothamBold random 58 10 66 60 30
+GothamBold random 59 24 112 111 48
+GothamBold random 60 4 71 59 8
+GothamBold random 61 100 6 54 300
+GothamBold random 62 72 1039 906 216
+GothamBold random 63 10 58 54 40
+GothamBold random 64 32 317 311 96
+GothamBold random 65 64 811 718 128
+GothamBold random 66 56 60 60 784
+GothamBold random 67 24 18 18 216
+GothamBold random 68 20 78 72 120
+GothamBold random 69 20 83 82 40
+GothamBold random 70 24 34 32 168
+GothamBold random 71 72 83 83 144
+GothamBold random 72 20 60 50 40
+GothamBold random 73 12 2 14 48
+GothamBold random 74 40 708 663 80
+GothamBold random 75 24 55 55 168
+GothamBold random 76 22 23 20 352
+GothamBold random 77 56 345 280 168
+GothamBold random 78 8 2 7 152
+GothamBold random 79 40 24 37 1400
+GothamBold random 80 48 253 240 144
+GothamBold random 81 64 222 220 192
+GothamBold random 82 13 59 57 52
+GothamBold random 83 16 1 18 304
+GothamBold random 84 20 172 160 40
+GothamBold random 85 72 431 395 504
+GothamBold random 86 100 465 441 300
+GothamBold random 87 56 19 40 1120
+GothamBold random 88 28 251 225 84
+GothamBold random 89 48 17 61 1872
+GothamBold random 90 6 21 14 12
+GothamBold random 91 56 655 545 112
+GothamBold random 92 13 56 49 39
+GothamBold random 93 56 469 405 112
+GothamBold random 94 72 7 69 432
+GothamBold random 95 28 263 250 84
+GothamBold random 96 48 433 420 96
+GothamBold random 97 13 111 67 26
+GothamBold random 98 2 15 14 4
+GothamBold random 99 5 65 63 10
+GothamBold random 100 36 122 118 108
+GothamBold random 101 13 134 118 39
+GothamBold random 102 22 17 24 308
+GothamBold random 103 5 4 5 75
+GothamBold random 104 13 131 111 39
+GothamBold random 105 13 60 54 65
+GothamBold random 106 6 56 35 12
+GothamBold random 107 72 190 183 216
+GothamBold random 108 24 9 14 312
+GothamBold random 109 13 4 11 195
+GothamBold random 110 5 8 8 55
+GothamBold random 111 40 292 209 120
+GothamBold random 112 6 8 8 30
+GothamBold random 113 40 188 164 120
+GothamBold random 114 1 2 2 13
+GothamBold random 115 18 95 92 54
+GothamBold random 116 40 153 151 240
+GothamBold random 117 5 5 6 115
+GothamBold random 118 1 3 3 2
+GothamBold random 119 40 19 37 800
+GothamBold random 120 18 283 248 36
+GothamBold random 121 72 35 56 1512
+GothamBold random 122 12 7 5 36
+GothamBold random 123 5 1 6 260
+GothamBold random 124 100 1153 799 200
+GothamBold random 125 18 247 167 36
+GothamBold random 126 14 5 12 518
+GothamBold random 127 6 26 26 48
+GothamBold random 128 3 31 19 6
+GothamBold random 129 36 486 420 72
+GothamBold random 130 8 1 8 120
+GothamBold random 131 64 9 36 448
+GothamBold random 132 28 125 119 196
+GothamBold random 133 24 7 23 552
+GothamBold random 134 32 146 139 96
+GothamBold random 135 72 197 191 648
+GothamBold random 136 20 21 21 180
+GothamBold random 137 1 1 2 20
+GothamBold random 138 100 104 65 400
+GothamBold random 139 36 52 43 396
+GothamBold random 140 12 2 14 168
+GothamBold random 141 6 33 32 36
+GothamBold random 142 56 13 57 1736
+GothamBold random 143 4 26 20 8
+GothamBold random 144 13 256 206 26
+GothamBold random 145 64 263 250 192
+GothamBold random 146 22 81 75 88
+GothamBold random 147 14 11 11 434
+GothamBold random 148 36 207 184 144
+GothamBold random 149 16 21 19 128
+GothamBold random 150 4 36 26 12
+GothamBold random 151 6 19 18 30
+GothamBold random 152 100 438 404 400
+GothamBold random 153 8 46 46 48
+GothamBold random 154 4 43 36 8
+GothamBold random 155 14 19 18 140
+GothamBold random 156 24 33 28 72
+GothamBold random 157 48 729 696 96
+GothamBold random 158 10 66 60 30
+GothamBold random 159 24 112 111 48
+GothamBold random 160 4 71 59 8
+Arial loaded true
+Arial rule "Hello" 1 0 4 1
+Arial rule "Hello" 2 0 6 2
+Arial rule "Hello" 3 0 8 3
+Arial rule "All" 3 0 4 3
+Arial rule "Sett" 3 0 6 3
+Arial rule "The quick brown fox jumps over the lazy dog" 1 0 34 1
+Arial rule "The quick brown fox jumps over the lazy dog" 3 40 37 6
+Arial rule "ll" 20 9 8 20
+Arial rule "lll" 20 0 12 20
+Arial rule "lll" 20 12 12 20
+Arial rule "Alll" 20 0 24 20
+Arial rule "affluent" 20 0 60 20
+Arial rule "Office" 48 0 111 48
+Arial rule "fft" 48 0 35 48
+Arial rule "ttt" 20 15 15 20
+Arial rule "jj" 14 1 3 42
+Arial rule "fi" 20 11 9 20
+Arial rule "fl" 48 30 21 48
+Arial rule ".T" 20 0 16 20
+Arial rule "a.T" 20 0 26 20
+Arial rule "..T" 20 0 21 20
+Arial rule "1.T" 20 0 26 20
+Arial rule "a1.T" 20 0 37 20
+Arial rule " .T" 20 0 21 20
+Arial rule "a .T" 20 0 31 20
+Arial rule "\x0A.T" 20 0 16 40
+Arial rule "a\x0A.T" 20 0 16 40
+Arial rule ".T .T" 20 0 37 20
+Arial rule ""A" 48 0 44 48
+Arial rule "'J" 48 0 29 48
+Arial rule ",T" 48 0 38 48
+Arial rule ".V" 48 0 40 48
+Arial rule "(.T" 48 0 52 48
+Arial rule "Hello" 20 11 13 100
+Arial rule "Hello" 20 16 15 60
+Arial rule "Hello" 20 21 18 60
+Arial rule "Hello" 20 28 27 40
+Arial rule "Hello" 20 33 31 40
+Arial rule "T.T" 20 10 11 60
+Arial rule "T.T" 20 11 11 60
+Arial rule "Wa." 20 14 17 80
+Arial rule "Wa." 20 16 17 60
+Arial rule "ToT" 20 18 11 60
+Arial rule "WWWWW" 20 1 18 120
+Arial rule "WWWWW" 20 16 18 120
+Arial rule "WWWWW" 20 17 18 100
+Arial rule "iiiiiiiiii" 20 3 5 220
+Arial rule "e" 20 9 10 40
+Arial rule "oH" 20 11 13 40
+Arial rule "Ho" 20 11 13 60
+Arial rule "Hello\x0AHello" 20 11 13 200
+Arial rule "a b" 20 9 15 60
+Arial rule "a b" 20 10 10 40
+Arial rule "a b" 20 14 10 40
+Arial rule "W i" 20 3 22 60
+Arial rule "W i" 20 4 17 60
+Arial rule "Hello " 20 9 16 100
+Arial rule "Hello " 20 10 16 100
+Arial rule "Hello " 20 22 18 60
+Arial rule "Hello " 20 25 24 40
+Arial rule " " 20 1 5 20
+Arial rule "  " 14 3 7 14
+Arial rule "  Hello  " 20 12 13 100
+Arial rule "  Hello  " 20 20 20 80
+Arial rule "  Hello  " 20 30 28 60
+Arial rule "ab cd" 20 8 15 100
+Arial rule "ab cd" 20 9 15 100
+Arial rule "a  b" 20 9 20 60
+Arial rule "      W" 20 20 18 40
+Arial rule "The quick brown fox jumps over the lazy dog and keeps running" 14 1 11 714
+Arial rule "The quick brown fox jumps over the lazy dog and keeps running" 14 12 12 574
+Arial random 1 16 119 103 64
+Arial random 2 100 1253 995 200
+Arial random 3 2 9 9 12
+Arial random 4 48 104 104 432
+Arial random 5 40 269 242 80
+Arial random 6 6 56 33 12
+Arial random 7 72 190 180 144
+Arial random 8 24 9 14 288
+Arial random 9 13 4 10 195
+Arial random 10 5 8 8 45
+Arial random 11 40 292 187 120
+Arial random 12 6 8 8 30
+Arial random 13 40 188 159 120
+Arial random 14 1 2 2 12
+Arial random 15 18 95 89 54
+Arial random 16 40 153 146 240
+Arial random 17 5 5 5 105
+Arial random 18 1 3 3 2
+Arial random 19 40 19 36 760
+Arial random 20 18 283 235 36
+Arial random 21 72 35 50 1440
+Arial random 22 12 7 6 24
+Arial random 23 5 1 6 265
+Arial random 24 100 1153 764 200
+Arial random 25 18 247 161 36
+Arial random 26 14 5 12 560
+Arial random 27 6 26 25 36
+Arial random 28 3 31 19 6
+Arial random 29 36 486 445 72
+Arial random 30 8 1 7 120
+Arial random 31 64 9 32 448
+Arial random 32 28 125 119 168
+Arial random 33 24 7 23 552
+Arial random 34 32 146 135 96
+Arial random 35 72 197 187 576
+Arial random 36 20 21 19 160
+Arial random 37 1 1 2 19
+Arial random 38 100 104 102 300
+Arial random 39 36 52 48 396
+Arial random 40 12 2 13 168
+Arial random 41 6 33 33 36
+Arial random 42 56 13 55 1736
+Arial random 43 4 26 19 8
+Arial random 44 13 256 251 13
+Arial random 45 64 263 245 192
+Arial random 46 22 81 67 88
+Arial random 47 14 11 11 378
+Arial random 48 36 207 207 108
+Arial random 49 16 21 19 112
+Arial random 50 4 36 24 12
+Arial random 51 6 19 18 30
+Arial random 52 100 438 425 400
+Arial random 53 8 46 45 40
+Arial random 54 4 43 33 8
+Arial random 55 14 19 17 140
+Arial random 56 24 33 28 72
+Arial random 57 48 729 651 96
+Arial random 58 10 66 59 20
+Arial random 59 24 112 105 48
+Arial random 60 4 71 54 8
+Arial random 61 100 6 51 300
+Arial random 62 72 1039 846 216
+Arial random 63 10 58 50 40
+Arial random 64 32 317 298 96
+Arial random 65 64 811 673 128
+Arial random 66 56 60 56 784
+Arial random 67 24 18 19 240
+Arial random 68 20 78 78 120
+Arial random 69 20 83 77 40
+Arial random 70 24 34 33 168
+Arial random 71 72 83 71 144
+Arial random 72 20 60 49 40
+Arial random 73 12 2 14 48
+Arial random 74 40 708 627 80
+Arial random 75 24 55 53 168
+Arial random 76 22 23 23 286
+Arial random 77 56 345 255 168
+Arial random 78 8 2 7 152
+Arial random 79 40 24 32 1280
+Arial random 80 48 253 207 144
+Arial random 81 64 222 211 192
+Arial random 82 13 59 51 52
+Arial random 83 16 1 18 304
+Arial random 84 20 172 152 40
+Arial random 85 72 431 426 432
+Arial random 86 100 465 412 300
+Arial random 87 56 19 39 1232
+Arial random 88 28 251 204 84
+Arial random 89 48 17 59 1968
+Arial random 90 6 21 13 12
+Arial random 91 56 655 501 112
+Arial random 92 13 56 52 26
+Arial random 93 56 469 376 112
+Arial random 94 72 7 60 432
+Arial random 95 28 263 228 84
+Arial random 96 48 433 394 96
+Arial random 97 13 111 61 26
+Arial random 98 2 15 13 4
+Arial random 99 5 65 58 10
+Arial random 100 36 122 100 108
+Arial random 101 13 134 107 39
+Arial random 102 22 17 25 286
+Arial random 103 5 4 4 60
+Arial random 104 13 131 130 26
+Arial random 105 13 60 58 52
+Arial random 106 6 56 33 12
+Arial random 107 72 190 180 144
+Arial random 108 24 9 14 288
+Arial random 109 13 4 10 195
+Arial random 110 5 8 8 45
+Arial random 111 40 292 187 120
+Arial random 112 6 8 8 30
+Arial random 113 40 188 159 120
+Arial random 114 1 2 2 12
+Arial random 115 18 95 89 54
+Arial random 116 40 153 146 240
+Arial random 117 5 5 5 105
+Arial random 118 1 3 3 2
+Arial random 119 40 19 36 760
+Arial random 120 18 283 235 36
+Arial random 121 72 35 50 1440
+Arial random 122 12 7 6 24
+Arial random 123 5 1 6 265
+Arial random 124 100 1153 764 200
+Arial random 125 18 247 161 36
+Arial random 126 14 5 12 560
+Arial random 127 6 26 25 36
+Arial random 128 3 31 19 6
+Arial random 129 36 486 445 72
+Arial random 130 8 1 7 120
+Arial random 131 64 9 32 448
+Arial random 132 28 125 119 168
+Arial random 133 24 7 23 552
+Arial random 134 32 146 135 96
+Arial random 135 72 197 187 576
+Arial random 136 20 21 19 160
+Arial random 137 1 1 2 19
+Arial random 138 100 104 102 300
+Arial random 139 36 52 48 396
+Arial random 140 12 2 13 168
+Arial random 141 6 33 33 36
+Arial random 142 56 13 55 1736
+Arial random 143 4 26 19 8
+Arial random 144 13 256 251 13
+Arial random 145 64 263 245 192
+Arial random 146 22 81 67 88
+Arial random 147 14 11 11 378
+Arial random 148 36 207 207 108
+Arial random 149 16 21 19 112
+Arial random 150 4 36 24 12
+Arial random 151 6 19 18 30
+Arial random 152 100 438 425 400
+Arial random 153 8 46 45 40
+Arial random 154 4 43 33 8
+Arial random 155 14 19 17 140
+Arial random 156 24 33 28 72
+Arial random 157 48 729 651 96
+Arial random 158 10 66 59 20
+Arial random 159 24 112 105 48
+Arial random 160 4 71 54 8
+Roboto loaded true
+Roboto rule "Hello" 1 0 4 1
+Roboto rule "Hello" 2 0 6 2
+Roboto rule "Hello" 3 0 8 3
+Roboto rule "All" 3 0 4 3
+Roboto rule "Sett" 3 0 6 3
+Roboto rule "The quick brown fox jumps over the lazy dog" 1 0 34 1
+Roboto rule "The quick brown fox jumps over the lazy dog" 3 40 36 6
+Roboto rule "ll" 20 9 9 20
+Roboto rule "lll" 20 0 13 20
+Roboto rule "lll" 20 12 9 40
+Roboto rule "Alll" 20 0 25 20
+Roboto rule "affluent" 20 0 60 20
+Roboto rule "Office" 48 0 108 48
+Roboto rule "fft" 48 0 43 48
+Roboto rule "ttt" 20 15 12 40
+Roboto rule "jj" 14 1 3 42
+Roboto rule "fi" 20 11 10 20
+Roboto rule "fl" 48 30 24 48
+Roboto rule ".T" 20 0 15 20
+Roboto rule "a.T" 20 0 25 20
+Roboto rule "..T" 20 0 20 20
+Roboto rule "1.T" 20 0 25 20
+Roboto rule "a1.T" 20 0 35 20
+Roboto rule " .T" 20 0 20 20
+Roboto rule "a .T" 20 0 30 20
+Roboto rule "\x0A.T" 20 0 15 40
+Roboto rule "a\x0A.T" 20 0 15 40
+Roboto rule ".T .T" 20 0 35 20
+Roboto rule ""A" 48 0 41 48
+Roboto rule "'J" 48 0 30 48
+Roboto rule ",T" 48 0 33 48
+Roboto rule ".V" 48 0 38 48
+Roboto rule "(.T" 48 0 50 48
+Roboto rule "Hello" 20 11 13 100
+Roboto rule "Hello" 20 16 14 60
+Roboto rule "Hello" 20 21 18 60
+Roboto rule "Hello" 20 28 27 40
+Roboto rule "Hello" 20 33 31 40
+Roboto rule "T.T" 20 10 11 60
+Roboto rule "T.T" 20 11 11 60
+Roboto rule "Wa." 20 14 16 60
+Roboto rule "Wa." 20 16 16 40
+Roboto rule "ToT" 20 18 11 60
+Roboto rule "WWWWW" 20 1 16 120
+Roboto rule "WWWWW" 20 16 16 100
+Roboto rule "WWWWW" 20 17 16 100
+Roboto rule "iiiiiiiiii" 20 3 5 220
+Roboto rule "e" 20 9 10 40
+Roboto rule "oH" 20 11 13 40
+Roboto rule "Ho" 20 11 13 60
+Roboto rule "Hello\x0AHello" 20 11 13 200
+Roboto rule "a b" 20 9 14 60
+Roboto rule "a b" 20 10 10 40
+Roboto rule "a b" 20 14 10 40
+Roboto rule "W i" 20 3 20 60
+Roboto rule "W i" 20 4 20 60
+Roboto rule "Hello " 20 9 15 100
+Roboto rule "Hello " 20 10 13 100
+Roboto rule "Hello " 20 22 22 40
+Roboto rule "Hello " 20 25 24 40
+Roboto rule " " 20 1 4 20
+Roboto rule "  " 14 3 6 14
+Roboto rule "  Hello  " 20 12 13 100
+Roboto rule "  Hello  " 20 20 19 80
+Roboto rule "  Hello  " 20 30 27 60
+Roboto rule "ab cd" 20 8 14 100
+Roboto rule "ab cd" 20 9 14 100
+Roboto rule "a  b" 20 9 19 60
+Roboto rule "      W" 20 20 16 40
+Roboto rule "The quick brown fox jumps over the lazy dog and keeps running" 14 1 11 714
+Roboto rule "The quick brown fox jumps over the lazy dog and keeps running" 14 12 12 574
+Roboto random 1 16 119 99 64
+Roboto random 2 100 1253 973 200
+Roboto random 3 2 9 9 10
+Roboto random 4 48 104 103 432
+Roboto random 5 40 269 231 80
+Roboto random 6 6 56 55 6
+Roboto random 7 72 190 165 144
+Roboto random 8 24 9 14 288
+Roboto random 9 13 4 9 195
+Roboto random 10 5 8 8 45
+Roboto random 11 40 292 179 120
+Roboto random 12 6 8 8 30
+Roboto random 13 40 188 148 120
+Roboto random 14 1 2 2 11
+Roboto random 15 18 95 82 54
+Roboto random 16 40 153 139 240
+Roboto random 17 5 5 5 100
+Roboto random 18 1 3 3 2
+Roboto random 19 40 19 34 760
+Roboto random 20 18 283 222 36
+Roboto random 21 72 35 47 1512
+Roboto random 22 12 7 7 24
+Roboto random 23 5 1 5 260
+Roboto random 24 100 1153 1134 100
+Roboto random 25 18 247 234 36
+Roboto random 26 14 5 11 518
+Roboto random 27 6 26 25 36
+Roboto random 28 3 31 30 6
+Roboto random 29 36 486 428 72
+Roboto random 30 8 1 7 120
+Roboto random 31 64 9 31 448
+Roboto random 32 28 125 124 140
+Roboto random 33 24 7 20 552
+Roboto random 34 32 146 144 96
+Roboto random 35 72 197 180 576
+Roboto random 36 20 21 21 140
+Roboto random 37 1 1 2 18
+Roboto random 38 100 104 103 300
+Roboto random 39 36 52 52 324
+Roboto random 40 12 2 13 168
+Roboto random 41 6 33 33 36
+Roboto random 42 56 13 52 1736
+Roboto random 43 4 26 18 8
+Roboto random 44 13 256 241 13
+Roboto random 45 64 263 238 192
+Roboto random 46 22 81 66 88
+Roboto random 47 14 11 11 392
+Roboto random 48 36 207 205 108
+Roboto random 49 16 21 21 96
+Roboto random 50 4 36 22 12
+Roboto random 51 6 19 19 30
+Roboto random 52 100 438 408 400
+Roboto random 53 8 46 44 40
+Roboto random 54 4 43 32 8
+Roboto random 55 14 19 19 126
+Roboto random 56 24 33 31 48
+Roboto random 57 48 729 722 48
+Roboto random 58 10 66 60 20
+Roboto random 59 24 112 107 48
+Roboto random 60 4 71 53 8
+Roboto random 61 100 6 49 300
+Roboto random 62 72 1039 1021 144
+Roboto random 63 10 58 47 40
+Roboto random 64 32 317 279 96
+Roboto random 65 64 811 659 128
+Roboto random 66 56 60 57 784
+Roboto random 67 24 18 16 216
+Roboto random 68 20 78 75 120
+Roboto random 69 20 83 71 40
+Roboto random 70 24 34 30 168
+Roboto random 71 72 83 70 144
+Roboto random 72 20 60 58 40
+Roboto random 73 12 2 12 48
+Roboto random 74 40 708 597 80
+Roboto random 75 24 55 50 168
+Roboto random 76 22 23 22 286
+Roboto random 77 56 345 245 168
+Roboto random 78 8 2 5 144
+Roboto random 79 40 24 31 1280
+Roboto random 80 48 253 208 144
+Roboto random 81 64 222 211 192
+Roboto random 82 13 59 51 52
+Roboto random 83 16 1 16 304
+Roboto random 84 20 172 147 40
+Roboto random 85 72 431 414 432
+Roboto random 86 100 465 458 200
+Roboto random 87 56 19 33 1120
+Roboto random 88 28 251 193 84
+Roboto random 89 48 17 55 1872
+Roboto random 90 6 21 21 6
+Roboto random 91 56 655 474 112
+Roboto random 92 13 56 50 26
+Roboto random 93 56 469 361 112
+Roboto random 94 72 7 55 432
+Roboto random 95 28 263 226 84
+Roboto random 96 48 433 385 96
+Roboto random 97 13 111 60 26
+Roboto random 98 2 15 12 4
+Roboto random 99 5 65 57 10
+Roboto random 100 36 122 103 108
+Roboto random 101 13 134 134 26
+Roboto random 102 22 17 17 286
+Roboto random 103 5 4 4 65
+Roboto random 104 13 131 129 26
+Roboto random 105 13 60 60 52
+Roboto random 106 6 56 55 6
+Roboto random 107 72 190 165 144
+Roboto random 108 24 9 14 288
+Roboto random 109 13 4 9 195
+Roboto random 110 5 8 8 45
+Roboto random 111 40 292 179 120
+Roboto random 112 6 8 8 30
+Roboto random 113 40 188 148 120
+Roboto random 114 1 2 2 11
+Roboto random 115 18 95 82 54
+Roboto random 116 40 153 139 240
+Roboto random 117 5 5 5 100
+Roboto random 118 1 3 3 2
+Roboto random 119 40 19 34 760
+Roboto random 120 18 283 222 36
+Roboto random 121 72 35 47 1512
+Roboto random 122 12 7 7 24
+Roboto random 123 5 1 5 260
+Roboto random 124 100 1153 1134 100
+Roboto random 125 18 247 234 36
+Roboto random 126 14 5 11 518
+Roboto random 127 6 26 25 36
+Roboto random 128 3 31 30 6
+Roboto random 129 36 486 428 72
+Roboto random 130 8 1 7 120
+Roboto random 131 64 9 31 448
+Roboto random 132 28 125 124 140
+Roboto random 133 24 7 20 552
+Roboto random 134 32 146 144 96
+Roboto random 135 72 197 180 576
+Roboto random 136 20 21 21 140
+Roboto random 137 1 1 2 18
+Roboto random 138 100 104 103 300
+Roboto random 139 36 52 52 324
+Roboto random 140 12 2 13 168
+Roboto random 141 6 33 33 36
+Roboto random 142 56 13 52 1736
+Roboto random 143 4 26 18 8
+Roboto random 144 13 256 241 13
+Roboto random 145 64 263 238 192
+Roboto random 146 22 81 66 88
+Roboto random 147 14 11 11 392
+Roboto random 148 36 207 205 108
+Roboto random 149 16 21 21 96
+Roboto random 150 4 36 22 12
+Roboto random 151 6 19 19 30
+Roboto random 152 100 438 408 400
+Roboto random 153 8 46 44 40
+Roboto random 154 4 43 32 8
+Roboto random 155 14 19 19 126
+Roboto random 156 24 33 31 48
+Roboto random 157 48 729 722 48
+Roboto random 158 10 66 60 20
+Roboto random 159 24 112 107 48
+Roboto random 160 4 71 53 8
+Nunito loaded true
+Nunito rule "Hello" 1 0 3 1
+Nunito rule "Hello" 2 0 5 2
+Nunito rule "Hello" 3 0 7 3
+Nunito rule "All" 3 0 4 3
+Nunito rule "Sett" 3 0 5 3
+Nunito rule "The quick brown fox jumps over the lazy dog" 1 0 29 1
+Nunito rule "The quick brown fox jumps over the lazy dog" 3 40 35 6
+Nunito rule "ll" 20 9 7 20
+Nunito rule "lll" 20 0 11 20
+Nunito rule "lll" 20 12 11 20
+Nunito rule "Alll" 20 0 22 20
+Nunito rule "affluent" 20 0 53 20
+Nunito rule "Office" 48 0 95 48
+Nunito rule "fft" 48 0 35 48
+Nunito rule "ttt" 20 15 11 40
+Nunito rule "jj" 14 1 3 42
+Nunito rule "fi" 20 11 9 20
+Nunito rule "fl" 48 30 20 48
+Nunito rule ".T" 20 0 13 20
+Nunito rule "a.T" 20 0 20 20
+Nunito rule "..T" 20 0 16 20
+Nunito rule "1.T" 20 0 22 20
+Nunito rule "a1.T" 20 0 29 20
+Nunito rule " .T" 20 0 17 20
+Nunito rule "a .T" 20 0 24 20
+Nunito rule "\x0A.T" 20 0 13 40
+Nunito rule "a\x0A.T" 20 0 12 40
+Nunito rule ".T .T" 20 0 29 20
+Nunito rule ""A" 48 0 41 48
+Nunito rule "'J" 48 0 20 48
+Nunito rule ",T" 48 0 30 48
+Nunito rule ".V" 48 0 33 48
+Nunito rule "(.T" 48 0 41 48
+Nunito rule "Hello" 20 11 12 100
+Nunito rule "Hello" 20 16 15 60
+Nunito rule "Hello" 20 21 20 40
+Nunito rule "Hello" 20 28 27 40
+Nunito rule "Hello" 20 33 27 40
+Nunito rule "T.T" 20 10 9 60
+Nunito rule "T.T" 20 11 11 40
+Nunito rule "Wa." 20 14 16 60
+Nunito rule "Wa." 20 16 16 40
+Nunito rule "ToT" 20 18 15 40
+Nunito rule "WWWWW" 20 1 17 120
+Nunito rule "WWWWW" 20 16 17 120
+Nunito rule "WWWWW" 20 17 17 100
+Nunito rule "iiiiiiiiii" 20 3 4 220
+Nunito rule "e" 20 9 8 20
+Nunito rule "oH" 20 11 11 40
+Nunito rule "Ho" 20 11 12 60
+Nunito rule "Hello\x0AHello" 20 11 12 200
+Nunito rule "a b" 20 9 9 40
+Nunito rule "a b" 20 10 9 40
+Nunito rule "a b" 20 14 9 40
+Nunito rule "W i" 20 3 21 60
+Nunito rule "W i" 20 4 17 60
+Nunito rule "Hello " 20 9 12 100
+Nunito rule "Hello " 20 10 12 100
+Nunito rule "Hello " 20 22 20 40
+Nunito rule "Hello " 20 25 23 40
+Nunito rule " " 20 1 4 20
+Nunito rule "  " 14 3 6 14
+Nunito rule "  Hello  " 20 12 12 80
+Nunito rule "  Hello  " 20 20 20 60
+Nunito rule "  Hello  " 20 30 27 60
+Nunito rule "ab cd" 20 8 9 80
+Nunito rule "ab cd" 20 9 9 80
+Nunito rule "a  b" 20 9 9 40
+Nunito rule "      W" 20 20 17 40
+Nunito rule "The quick brown fox jumps over the lazy dog and keeps running" 14 1 10 714
+Nunito rule "The quick brown fox jumps over the lazy dog and keeps running" 14 12 12 434
+Nunito random 1 16 119 110 48
+Nunito random 2 100 1253 1107 200
+Nunito random 3 2 9 8 10
+Nunito random 4 48 104 101 432
+Nunito random 5 40 269 203 80
+Nunito random 6 6 56 49 6
+Nunito random 7 72 190 178 144
+Nunito random 8 24 9 12 288
+Nunito random 9 13 4 8 195
+Nunito random 10 5 8 8 50
+Nunito random 11 40 292 160 120
+Nunito random 12 6 8 8 24
+Nunito random 13 40 188 133 120
+Nunito random 14 1 2 2 10
+Nunito random 15 18 95 74 54
+Nunito random 16 40 153 141 240
+Nunito random 17 5 5 5 85
+Nunito random 18 1 3 3 1
+Nunito random 19 40 19 31 720
+Nunito random 20 18 283 197 36
+Nunito random 21 72 35 45 1368
+Nunito random 22 12 7 6 24
+Nunito random 23 5 1 5 255
+Nunito random 24 100 1153 971 100
+Nunito random 25 18 247 238 18
+Nunito random 26 14 5 9 504
+Nunito random 27 6 26 26 24
+Nunito random 28 3 31 31 3
+Nunito random 29 36 486 479 36
+Nunito random 30 8 1 7 120
+Nunito random 31 64 9 29 448
+Nunito random 32 28 125 111 140
+Nunito random 33 24 7 19 552
+Nunito random 34 32 146 141 64
+Nunito random 35 72 197 189 576
+Nunito random 36 20 21 20 120
+Nunito random 37 1 1 2 16
+Nunito random 38 100 104 80 300
+Nunito random 39 36 52 51 288
+Nunito random 40 12 2 11 168
+Nunito random 41 6 33 31 30
+Nunito random 42 56 13 47 1736
+Nunito random 43 4 26 24 4
+Nunito random 44 13 256 211 13
+Nunito random 45 64 263 230 128
+Nunito random 46 22 81 72 66
+Nunito random 47 14 11 11 350
+Nunito random 48 36 207 183 72
+Nunito random 49 16 21 21 96
+Nunito random 50 4 36 34 8
+Nunito random 51 6 19 19 24
+Nunito random 52 100 438 359 400
+Nunito random 53 8 46 36 40
+Nunito random 54 4 43 27 8
+Nunito random 55 14 19 19 98
+Nunito random 56 24 33 33 48
+Nunito random 57 48 729 669 48
+Nunito random 58 10 66 66 20
+Nunito random 59 24 112 96 48
+Nunito random 60 4 71 65 8
+Nunito random 61 100 6 41 300
+Nunito random 62 72 1039 907 144
+Nunito random 63 10 58 43 40
+Nunito random 64 32 317 253 96
+Nunito random 65 64 811 800 128
+Nunito random 66 56 60 60 616
+Nunito random 67 24 18 18 168
+Nunito random 68 20 78 78 100
+Nunito random 69 20 83 69 40
+Nunito random 70 24 34 32 120
+Nunito random 71 72 83 74 144
+Nunito random 72 20 60 60 40
+Nunito random 73 12 2 11 48
+Nunito random 74 40 708 671 80
+Nunito random 75 24 55 54 144
+Nunito random 76 22 23 23 220
+Nunito random 77 56 345 216 168
+Nunito random 78 8 2 6 144
+Nunito random 79 40 24 31 1280
+Nunito random 80 48 253 226 96
+Nunito random 81 64 222 215 192
+Nunito random 82 13 59 52 39
+Nunito random 83 16 1 15 304
+Nunito random 84 20 172 128 40
+Nunito random 85 72 431 401 432
+Nunito random 86 100 465 398 200
+Nunito random 87 56 19 32 1120
+Nunito random 88 28 251 240 56
+Nunito random 89 48 17 48 1824
+Nunito random 90 6 21 18 6
+Nunito random 91 56 655 606 112
+Nunito random 92 13 56 52 26
+Nunito random 93 56 469 449 112
+Nunito random 94 72 7 58 432
+Nunito random 95 28 263 241 56
+Nunito random 96 48 433 419 96
+Nunito random 97 13 111 110 13
+Nunito random 98 2 15 11 4
+Nunito random 99 5 65 49 10
+Nunito random 100 36 122 110 72
+Nunito random 101 13 134 118 26
+Nunito random 102 22 17 20 264
+Nunito random 103 5 4 4 60
+Nunito random 104 13 131 121 26
+Nunito random 105 13 60 54 52
+Nunito random 106 6 56 49 6
+Nunito random 107 72 190 178 144
+Nunito random 108 24 9 12 288
+Nunito random 109 13 4 8 195
+Nunito random 110 5 8 8 50
+Nunito random 111 40 292 160 120
+Nunito random 112 6 8 8 24
+Nunito random 113 40 188 133 120
+Nunito random 114 1 2 2 10
+Nunito random 115 18 95 74 54
+Nunito random 116 40 153 141 240
+Nunito random 117 5 5 5 85
+Nunito random 118 1 3 3 1
+Nunito random 119 40 19 31 720
+Nunito random 120 18 283 197 36
+Nunito random 121 72 35 45 1368
+Nunito random 122 12 7 6 24
+Nunito random 123 5 1 5 255
+Nunito random 124 100 1153 971 100
+Nunito random 125 18 247 238 18
+Nunito random 126 14 5 9 504
+Nunito random 127 6 26 26 24
+Nunito random 128 3 31 31 3
+Nunito random 129 36 486 479 36
+Nunito random 130 8 1 7 120
+Nunito random 131 64 9 29 448
+Nunito random 132 28 125 111 140
+Nunito random 133 24 7 19 552
+Nunito random 134 32 146 141 64
+Nunito random 135 72 197 189 576
+Nunito random 136 20 21 20 120
+Nunito random 137 1 1 2 16
+Nunito random 138 100 104 80 300
+Nunito random 139 36 52 51 288
+Nunito random 140 12 2 11 168
+Nunito random 141 6 33 31 30
+Nunito random 142 56 13 47 1736
+Nunito random 143 4 26 24 4
+Nunito random 144 13 256 211 13
+Nunito random 145 64 263 230 128
+Nunito random 146 22 81 72 66
+Nunito random 147 14 11 11 350
+Nunito random 148 36 207 183 72
+Nunito random 149 16 21 21 96
+Nunito random 150 4 36 34 8
+Nunito random 151 6 19 19 24
+Nunito random 152 100 438 359 400
+Nunito random 153 8 46 36 40
+Nunito random 154 4 43 27 8
+Nunito random 155 14 19 19 98
+Nunito random 156 24 33 33 48
+Nunito random 157 48 729 669 48
+Nunito random 158 10 66 66 20
+Nunito random 159 24 112 96 48
+Nunito random 160 4 71 65 8
+Oswald loaded true
+Oswald rule "Hello" 1 0 3 1
+Oswald rule "Hello" 2 0 4 2
+Oswald rule "Hello" 3 0 5 3
+Oswald rule "All" 3 0 3 3
+Oswald rule "Sett" 3 0 4 3
+Oswald rule "The quick brown fox jumps over the lazy dog" 1 0 22 1
+Oswald rule "The quick brown fox jumps over the lazy dog" 3 40 39 6
+Oswald rule "ll" 20 9 7 20
+Oswald rule "lll" 20 0 10 20
+Oswald rule "lll" 20 12 10 20
+Oswald rule "Alll" 20 0 17 20
+Oswald rule "affluent" 20 0 40 20
+Oswald rule "Office" 48 0 70 48
+Oswald rule "fft" 48 0 28 48
+Oswald rule "ttt" 20 15 13 20
+Oswald rule "jj" 14 1 3 42
+Oswald rule "fi" 20 11 7 20
+Oswald rule "fl" 48 30 17 48
+Oswald rule ".T" 20 0 9 20
+Oswald rule "a.T" 20 0 15 20
+Oswald rule "..T" 20 0 11 20
+Oswald rule "1.T" 20 0 14 20
+Oswald rule "a1.T" 20 0 20 20
+Oswald rule " .T" 20 0 12 20
+Oswald rule "a .T" 20 0 18 20
+Oswald rule "\x0A.T" 20 0 9 40
+Oswald rule "a\x0A.T" 20 0 9 40
+Oswald rule ".T .T" 20 0 20 20
+Oswald rule ""A" 48 0 25 48
+Oswald rule "'J" 48 0 14 48
+Oswald rule ",T" 48 0 20 48
+Oswald rule ".V" 48 0 23 48
+Oswald rule "(.T" 48 0 30 48
+Oswald rule "Hello" 20 11 9 60
+Oswald rule "Hello" 20 16 14 40
+Oswald rule "Hello" 20 21 20 40
+Oswald rule "Hello" 20 28 26 20
+Oswald rule "Hello" 20 33 26 20
+Oswald rule "T.T" 20 10 9 40
+Oswald rule "T.T" 20 11 9 40
+Oswald rule "Wa." 20 14 10 40
+Oswald rule "Wa." 20 16 16 40
+Oswald rule "ToT" 20 18 18 20
+Oswald rule "WWWWW" 20 1 11 120
+Oswald rule "WWWWW" 20 16 11 100
+Oswald rule "WWWWW" 20 17 11 100
+Oswald rule "iiiiiiiiii" 20 3 4 200
+Oswald rule "e" 20 9 6 20
+Oswald rule "oH" 20 11 8 40
+Oswald rule "Ho" 20 11 8 40
+Oswald rule "Hello\x0AHello" 20 11 10 120
+Oswald rule "a b" 20 9 7 40
+Oswald rule "a b" 20 10 7 40
+Oswald rule "a b" 20 14 7 40
+Oswald rule "W i" 20 3 10 60
+Oswald rule "W i" 20 4 10 60
+Oswald rule "Hello " 20 9 9 60
+Oswald rule "Hello " 20 10 9 60
+Oswald rule "Hello " 20 22 20 40
+Oswald rule "Hello " 20 25 20 40
+Oswald rule " " 20 1 3 20
+Oswald rule "  " 14 3 5 14
+Oswald rule "  Hello  " 20 12 10 80
+Oswald rule "  Hello  " 20 20 20 60
+Oswald rule "  Hello  " 20 30 26 40
+Oswald rule "ab cd" 20 8 7 80
+Oswald rule "ab cd" 20 9 7 80
+Oswald rule "a  b" 20 9 6 40
+Oswald rule "      W" 20 20 10 40
+Oswald rule "The quick brown fox jumps over the lazy dog and keeps running" 14 1 7 714
+Oswald rule "The quick brown fox jumps over the lazy dog and keeps running" 14 12 12 350
+Oswald random 1 16 119 82 48
+Oswald random 2 100 1253 1207 100
+Oswald random 3 2 9 8 6
+Oswald random 4 48 104 99 288
+Oswald random 5 40 269 253 40
+Oswald random 6 6 56 36 6
+Oswald random 7 72 190 128 144
+Oswald random 8 24 9 9 264
+Oswald random 9 13 4 6 195
+Oswald random 10 5 8 8 25
+Oswald random 11 40 292 214 80
+Oswald random 12 6 8 8 18
+Oswald random 13 40 188 157 80
+Oswald random 14 1 2 2 8
+Oswald random 15 18 95 72 36
+Oswald random 16 40 153 141 120
+Oswald random 17 5 5 5 60
+Oswald random 18 1 3 2 1
+Oswald random 19 40 19 19 640
+Oswald random 20 18 283 220 18
+Oswald random 21 72 35 35 1296
+Oswald random 22 12 7 5 24
+Oswald random 23 5 1 3 255
+Oswald random 24 100 1153 728 100
+Oswald random 25 18 247 177 18
+Oswald random 26 14 5 6 448
+Oswald random 27 6 26 21 24
+Oswald random 28 3 31 22 3
+Oswald random 29 36 486 354 36
+Oswald random 30 8 1 4 120
+Oswald random 31 64 9 23 448
+Oswald random 32 28 125 124 84
+Oswald random 33 24 7 11 528
+Oswald random 34 32 146 112 32
+Oswald random 35 72 197 194 360
+Oswald random 36 20 21 20 100
+Oswald random 37 1 1 1 14
+Oswald random 38 100 104 90 200
+Oswald random 39 36 52 52 216
+Oswald random 40 12 2 8 168
+Oswald random 41 6 33 24 24
+Oswald random 42 56 13 34 1680
+Oswald random 43 4 26 19 4
+Oswald random 44 13 256 158 13
+Oswald random 45 64 263 174 128
+Oswald random 46 22 81 52 66
+Oswald random 47 14 11 11 266
+Oswald random 48 36 207 190 72
+Oswald random 49 16 21 21 64
+Oswald random 50 4 36 25 8
+Oswald random 51 6 19 19 18
+Oswald random 52 100 438 391 300
+Oswald random 53 8 46 38 32
+Oswald random 54 4 43 34 4
+Oswald random 55 14 19 19 84
+Oswald random 56 24 33 27 24
+Oswald random 57 48 729 489 48
+Oswald random 58 10 66 62 10
+Oswald random 59 24 112 87 48
+Oswald random 60 4 71 60 4
+Oswald random 61 100 6 31 300
+Oswald random 62 72 1039 664 144
+Oswald random 63 10 58 58 30
+Oswald random 64 32 317 220 64
+Oswald random 65 64 811 654 64
+Oswald random 66 56 60 60 448
+Oswald random 67 24 18 17 120
+Oswald random 68 20 78 58 80
+Oswald random 69 20 83 46 40
+Oswald random 70 24 34 34 120
+Oswald random 71 72 83 80 72
+Oswald random 72 20 60 51 20
+Oswald random 73 12 2 8 48
+Oswald random 74 40 708 578 40
+Oswald random 75 24 55 53 120
+Oswald random 76 22 23 23 132
+Oswald random 77 56 345 317 112
+Oswald random 78 8 2 6 136
+Oswald random 79 40 24 24 1040
+Oswald random 80 48 253 200 48
+Oswald random 81 64 222 213 128
+Oswald random 82 13 59 56 26
+Oswald random 83 16 1 11 304
+Oswald random 84 20 172 136 20
+Oswald random 85 72 431 416 288
+Oswald random 86 100 465 286 200
+Oswald random 87 56 19 23 1008
+Oswald random 88 28 251 195 56
+Oswald random 89 48 17 26 1728
+Oswald random 90 6 21 13 6
+Oswald random 91 56 655 580 56
+Oswald random 92 13 56 37 26
+Oswald random 93 56 469 348 56
+Oswald random 94 72 7 36 432
+Oswald random 95 28 263 236 56
+Oswald random 96 48 433 365 48
+Oswald random 97 13 111 79 13
+Oswald random 98 2 15 8 4
+Oswald random 99 5 65 57 5
+Oswald random 100 36 122 81 72
+Oswald random 101 13 134 114 26
+Oswald random 102 22 17 16 220
+Oswald random 103 5 4 4 40
+Oswald random 104 13 131 123 26
+Oswald random 105 13 60 54 39
+Oswald random 106 6 56 36 6
+Oswald random 107 72 190 128 144
+Oswald random 108 24 9 9 264
+Oswald random 109 13 4 6 195
+Oswald random 110 5 8 8 25
+Oswald random 111 40 292 214 80
+Oswald random 112 6 8 8 18
+Oswald random 113 40 188 157 80
+Oswald random 114 1 2 2 8
+Oswald random 115 18 95 72 36
+Oswald random 116 40 153 141 120
+Oswald random 117 5 5 5 60
+Oswald random 118 1 3 2 1
+Oswald random 119 40 19 19 640
+Oswald random 120 18 283 220 18
+Oswald random 121 72 35 35 1296
+Oswald random 122 12 7 5 24
+Oswald random 123 5 1 3 255
+Oswald random 124 100 1153 728 100
+Oswald random 125 18 247 177 18
+Oswald random 126 14 5 6 448
+Oswald random 127 6 26 21 24
+Oswald random 128 3 31 22 3
+Oswald random 129 36 486 354 36
+Oswald random 130 8 1 4 120
+Oswald random 131 64 9 23 448
+Oswald random 132 28 125 124 84
+Oswald random 133 24 7 11 528
+Oswald random 134 32 146 112 32
+Oswald random 135 72 197 194 360
+Oswald random 136 20 21 20 100
+Oswald random 137 1 1 1 14
+Oswald random 138 100 104 90 200
+Oswald random 139 36 52 52 216
+Oswald random 140 12 2 8 168
+Oswald random 141 6 33 24 24
+Oswald random 142 56 13 34 1680
+Oswald random 143 4 26 19 4
+Oswald random 144 13 256 158 13
+Oswald random 145 64 263 174 128
+Oswald random 146 22 81 52 66
+Oswald random 147 14 11 11 266
+Oswald random 148 36 207 190 72
+Oswald random 149 16 21 21 64
+Oswald random 150 4 36 25 8
+Oswald random 151 6 19 19 18
+Oswald random 152 100 438 391 300
+Oswald random 153 8 46 38 32
+Oswald random 154 4 43 34 4
+Oswald random 155 14 19 19 84
+Oswald random 156 24 33 27 24
+Oswald random 157 48 729 489 48
+Oswald random 158 10 66 62 10
+Oswald random 159 24 112 87 48
+Oswald random 160 4 71 60 4
+Merriweather loaded true
+Merriweather rule "Hello" 1 0 4 1
+Merriweather rule "Hello" 2 0 6 2
+Merriweather rule "Hello" 3 0 8 3
+Merriweather rule "All" 3 0 4 3
+Merriweather rule "Sett" 3 0 6 3
+Merriweather rule "The quick brown fox jumps over the lazy dog" 1 0 35 1
+Merriweather rule "The quick brown fox jumps over the lazy dog" 3 40 37 6
+Merriweather rule "ll" 20 9 6 40
+Merriweather rule "lll" 20 0 17 20
+Merriweather rule "lll" 20 12 11 40
+Merriweather rule "Alll" 20 0 28 20
+Merriweather rule "affluent" 20 0 66 20
+Merriweather rule "Office" 48 0 114 48
+Merriweather rule "fft" 48 0 47 48
+Merriweather rule "ttt" 20 15 14 40
+Merriweather rule "jj" 14 1 4 42
+Merriweather rule "fi" 20 11 12 40
+Merriweather rule "fl" 48 30 29 48
+Merriweather rule ".T" 20 0 16 20
+Merriweather rule "a.T" 20 0 25 20
+Merriweather rule "..T" 20 0 20 20
+Merriweather rule "1.T" 20 0 23 20
+Merriweather rule "a1.T" 20 0 33 20
+Merriweather rule " .T" 20 0 20 20
+Merriweather rule "a .T" 20 0 29 20
+Merriweather rule "\x0A.T" 20 0 16 40
+Merriweather rule "a\x0A.T" 20 0 16 40
+Merriweather rule ".T .T" 20 0 36 20
+Merriweather rule ""A" 48 0 51 48
+Merriweather rule "'J" 48 0 29 48
+Merriweather rule ",T" 48 0 40 48
+Merriweather rule ".V" 48 0 36 48
+Merriweather rule "(.T" 48 0 54 48
+Merriweather rule "Hello" 20 11 14 100
+Merriweather rule "Hello" 20 16 16 60
+Merriweather rule "Hello" 20 21 20 60
+Merriweather rule "Hello" 20 28 28 40
+Merriweather rule "Hello" 20 33 28 40
+Merriweather rule "T.T" 20 10 12 80
+Merriweather rule "T.T" 20 11 12 80
+Merriweather rule "Wa." 20 14 17 60
+Merriweather rule "Wa." 20 16 17 60
+Merriweather rule "ToT" 20 18 12 60
+Merriweather rule "WWWWW" 20 1 17 120
+Merriweather rule "WWWWW" 20 16 17 120
+Merriweather rule "WWWWW" 20 17 17 100
+Merriweather rule "iiiiiiiiii" 20 3 6 220
+Merriweather rule "e" 20 9 9 20
+Merriweather rule "oH" 20 11 14 40
+Merriweather rule "Ho" 20 11 14 60
+Merriweather rule "Hello\x0AHello" 20 11 14 200
+Merriweather rule "a b" 20 9 13 40
+Merriweather rule "a b" 20 10 10 40
+Merriweather rule "a b" 20 14 10 40
+Merriweather rule "W i" 20 3 21 60
+Merriweather rule "W i" 20 4 21 60
+Merriweather rule "Hello " 20 9 14 120
+Merriweather rule "Hello " 20 10 14 120
+Merriweather rule "Hello " 20 22 20 60
+Merriweather rule "Hello " 20 25 25 40
+Merriweather rule " " 20 1 4 20
+Merriweather rule "  " 14 3 6 14
+Merriweather rule "  Hello  " 20 12 14 100
+Merriweather rule "  Hello  " 20 20 20 80
+Merriweather rule "  Hello  " 20 30 28 60
+Merriweather rule "ab cd" 20 8 14 100
+Merriweather rule "ab cd" 20 9 11 80
+Merriweather rule "a  b" 20 9 17 40
+Merriweather rule "      W" 20 20 16 40
+Merriweather rule "The quick brown fox jumps over the lazy dog and keeps running" 14 1 12 714
+Merriweather rule "The quick brown fox jumps over the lazy dog and keeps running" 14 12 12 602
+Merriweather random 1 16 119 119 64
+Merriweather random 2 100 1253 1053 200
+Merriweather random 3 2 9 9 12
+Merriweather random 4 48 104 103 432
+Merriweather random 5 40 269 250 80
+Merriweather random 6 6 56 33 12
+Merriweather random 7 72 190 180 216
+Merriweather random 8 24 9 14 312
+Merriweather random 9 13 4 9 195
+Merriweather random 10 5 8 8 50
+Merriweather random 11 40 292 214 120
+Merriweather random 12 6 8 7 36
+Merriweather random 13 40 188 153 120
+Merriweather random 14 1 2 2 13
+Merriweather random 15 18 95 86 54
+Merriweather random 16 40 153 142 240
+Merriweather random 17 5 5 5 105
+Merriweather random 18 1 3 3 2
+Merriweather random 19 40 19 35 800
+Merriweather random 20 18 283 238 36
+Merriweather random 21 72 35 49 1512
+Merriweather random 22 12 7 6 36
+Merriweather random 23 5 1 5 260
+Merriweather random 24 100 1153 745 200
+Merriweather random 25 18 247 166 36
+Merriweather random 26 14 5 11 504
+Merriweather random 27 6 26 26 48
+Merriweather random 28 3 31 19 6
+Merriweather random 29 36 486 460 72
+Merriweather random 30 8 1 7 120
+Merriweather random 31 64 9 34 448
+Merriweather random 32 28 125 125 140
+Merriweather random 33 24 7 20 552
+Merriweather random 34 32 146 144 96
+Merriweather random 35 72 197 186 648
+Merriweather random 36 20 21 21 160
+Merriweather random 37 1 1 2 20
+Merriweather random 38 100 104 86 300
+Merriweather random 39 36 52 45 396
+Merriweather random 40 12 2 12 168
+Merriweather random 41 6 33 33 42
+Merriweather random 42 56 13 49 1680
+Merriweather random 43 4 26 19 8
+Merriweather random 44 13 256 195 26
+Merriweather random 45 64 263 255 192
+Merriweather random 46 22 81 73 88
+Merriweather random 47 14 11 11 434
+Merriweather random 48 36 207 186 144
+Merriweather random 49 16 21 20 112
+Merriweather random 50 4 36 24 12
+Merriweather random 51 6 19 18 30
+Merriweather random 52 100 438 427 400
+Merriweather random 53 8 46 45 48
+Merriweather random 54 4 43 32 8
+Merriweather random 55 14 19 17 140
+Merriweather random 56 24 33 30 48
+Merriweather random 57 48 729 667 96
+Merriweather random 58 10 66 65 20
+Merriweather random 59 24 112 106 48
+Merriweather random 60 4 71 55 8
+Merriweather random 61 100 6 52 300
+Merriweather random 62 72 1039 881 216
+Merriweather random 63 10 58 52 40
+Merriweather random 64 32 317 288 96
+Merriweather random 65 64 811 677 128
+Merriweather random 66 56 60 59 784
+Merriweather random 67 24 18 21 240
+Merriweather random 68 20 78 69 120
+Merriweather random 69 20 83 80 40
+Merriweather random 70 24 34 34 168
+Merriweather random 71 72 83 73 144
+Merriweather random 72 20 60 49 40
+Merriweather random 73 12 2 12 48
+Merriweather random 74 40 708 633 80
+Merriweather random 75 24 55 55 168
+Merriweather random 76 22 23 23 330
+Merriweather random 77 56 345 270 168
+Merriweather random 78 8 2 7 144
+Merriweather random 79 40 24 33 1400
+Merriweather random 80 48 253 224 144
+Merriweather random 81 64 222 222 256
+Merriweather random 82 13 59 53 52
+Merriweather random 83 16 1 15 304
+Merriweather random 84 20 172 151 40
+Merriweather random 85 72 431 423 432
+Merriweather random 86 100 465 414 300
+Merriweather random 87 56 19 34 1120
+Merriweather random 88 28 251 207 84
+Merriweather random 89 48 17 51 1824
+Merriweather random 90 6 21 21 6
+Merriweather random 91 56 655 506 112
+Merriweather random 92 13 56 53 26
+Merriweather random 93 56 469 377 112
+Merriweather random 94 72 7 58 432
+Merriweather random 95 28 263 246 84
+Merriweather random 96 48 433 397 96
+Merriweather random 97 13 111 63 26
+Merriweather random 98 2 15 14 4
+Merriweather random 99 5 65 61 10
+Merriweather random 100 36 122 114 108
+Merriweather random 101 13 134 112 39
+Merriweather random 102 22 17 21 308
+Merriweather random 103 5 4 4 75
+Merriweather random 104 13 131 107 39
+Merriweather random 105 13 60 53 65
+Merriweather random 106 6 56 33 12
+Merriweather random 107 72 190 180 216
+Merriweather random 108 24 9 14 312
+Merriweather random 109 13 4 9 195
+Merriweather random 110 5 8 8 50
+Merriweather random 111 40 292 214 120
+Merriweather random 112 6 8 7 36
+Merriweather random 113 40 188 153 120
+Merriweather random 114 1 2 2 13
+Merriweather random 115 18 95 86 54
+Merriweather random 116 40 153 142 240
+Merriweather random 117 5 5 5 105
+Merriweather random 118 1 3 3 2
+Merriweather random 119 40 19 35 800
+Merriweather random 120 18 283 238 36
+Merriweather random 121 72 35 49 1512
+Merriweather random 122 12 7 6 36
+Merriweather random 123 5 1 5 260
+Merriweather random 124 100 1153 745 200
+Merriweather random 125 18 247 166 36
+Merriweather random 126 14 5 11 504
+Merriweather random 127 6 26 26 48
+Merriweather random 128 3 31 19 6
+Merriweather random 129 36 486 460 72
+Merriweather random 130 8 1 7 120
+Merriweather random 131 64 9 34 448
+Merriweather random 132 28 125 125 140
+Merriweather random 133 24 7 20 552
+Merriweather random 134 32 146 144 96
+Merriweather random 135 72 197 186 648
+Merriweather random 136 20 21 21 160
+Merriweather random 137 1 1 2 20
+Merriweather random 138 100 104 86 300
+Merriweather random 139 36 52 45 396
+Merriweather random 140 12 2 12 168
+Merriweather random 141 6 33 33 42
+Merriweather random 142 56 13 49 1680
+Merriweather random 143 4 26 19 8
+Merriweather random 144 13 256 195 26
+Merriweather random 145 64 263 255 192
+Merriweather random 146 22 81 73 88
+Merriweather random 147 14 11 11 434
+Merriweather random 148 36 207 186 144
+Merriweather random 149 16 21 20 112
+Merriweather random 150 4 36 24 12
+Merriweather random 151 6 19 18 30
+Merriweather random 152 100 438 427 400
+Merriweather random 153 8 46 45 48
+Merriweather random 154 4 43 32 8
+Merriweather random 155 14 19 17 140
+Merriweather random 156 24 33 30 48
+Merriweather random 157 48 729 667 96
+Merriweather random 158 10 66 65 20
+Merriweather random 159 24 112 106 48
+Merriweather random 160 4 71 55 8
+BuilderSans loaded true
+BuilderSans rule "Hello" 1 0 4 1
+BuilderSans rule "Hello" 2 0 5 2
+BuilderSans rule "Hello" 3 0 7 3
+BuilderSans rule "All" 3 0 3 3
+BuilderSans rule "Sett" 3 0 6 3
+BuilderSans rule "The quick brown fox jumps over the lazy dog" 1 0 32 1
+BuilderSans rule "The quick brown fox jumps over the lazy dog" 3 40 38 6
+BuilderSans rule "ll" 20 9 7 20
+BuilderSans rule "lll" 20 0 11 20
+BuilderSans rule "lll" 20 12 11 20
+BuilderSans rule "Alll" 20 0 22 20
+BuilderSans rule "affluent" 20 0 59 20
+BuilderSans rule "Office" 48 0 106 48
+BuilderSans rule "fft" 48 0 41 48
+BuilderSans rule "ttt" 20 15 12 40
+BuilderSans rule "jj" 14 1 3 42
+BuilderSans rule "fi" 20 11 10 20
+BuilderSans rule "fl" 48 30 23 48
+BuilderSans rule ".T" 20 0 12 20
+BuilderSans rule "a.T" 20 0 20 20
+BuilderSans rule "..T" 20 0 16 20
+BuilderSans rule "1.T" 20 0 19 20
+BuilderSans rule "a1.T" 20 0 26 20
+BuilderSans rule " .T" 20 0 16 20
+BuilderSans rule "a .T" 20 0 24 20
+BuilderSans rule "\x0A.T" 20 0 12 40
+BuilderSans rule "a\x0A.T" 20 0 11 40
+BuilderSans rule ".T .T" 20 0 27 20
+BuilderSans rule ""A" 48 0 40 48
+BuilderSans rule "'J" 48 0 27 48
+BuilderSans rule ",T" 48 0 29 48
+BuilderSans rule ".V" 48 0 34 48
+BuilderSans rule "(.T" 48 0 41 48
+BuilderSans rule "Hello" 20 11 12 100
+BuilderSans rule "Hello" 20 16 16 60
+BuilderSans rule "Hello" 20 21 21 40
+BuilderSans rule "Hello" 20 28 28 40
+BuilderSans rule "Hello" 20 33 28 40
+BuilderSans rule "T.T" 20 10 9 40
+BuilderSans rule "T.T" 20 11 9 40
+BuilderSans rule "Wa." 20 14 14 40
+BuilderSans rule "Wa." 20 16 14 40
+BuilderSans rule "ToT" 20 18 16 40
+BuilderSans rule "WWWWW" 20 1 15 120
+BuilderSans rule "WWWWW" 20 16 15 100
+BuilderSans rule "WWWWW" 20 17 15 100
+BuilderSans rule "iiiiiiiiii" 20 3 4 220
+BuilderSans rule "e" 20 9 9 20
+BuilderSans rule "oH" 20 11 11 40
+BuilderSans rule "Ho" 20 11 12 60
+BuilderSans rule "Hello\x0AHello" 20 11 12 200
+BuilderSans rule "a b" 20 9 13 40
+BuilderSans rule "a b" 20 10 10 40
+BuilderSans rule "a b" 20 14 10 40
+BuilderSans rule "W i" 20 3 14 60
+BuilderSans rule "W i" 20 4 14 60
+BuilderSans rule "Hello " 20 9 14 100
+BuilderSans rule "Hello " 20 10 12 100
+BuilderSans rule "Hello " 20 22 21 40
+BuilderSans rule "Hello " 20 25 25 40
+BuilderSans rule " " 20 1 5 20
+BuilderSans rule "  " 14 3 6 14
+BuilderSans rule "  Hello  " 20 12 12 100
+BuilderSans rule "  Hello  " 20 20 19 80
+BuilderSans rule "  Hello  " 20 30 28 60
+BuilderSans rule "ab cd" 20 8 14 100
+BuilderSans rule "ab cd" 20 9 10 80
+BuilderSans rule "a  b" 20 9 18 40
+BuilderSans rule "      W" 20 20 14 40
+BuilderSans rule "The quick brown fox jumps over the lazy dog and keeps running" 14 1 10 714
+BuilderSans rule "The quick brown fox jumps over the lazy dog and keeps running" 14 12 12 490
+BuilderSans random 1 16 119 111 48
+BuilderSans random 2 100 1253 1175 200
+BuilderSans random 3 2 9 8 10
+BuilderSans random 4 48 104 103 432
+BuilderSans random 5 40 269 214 80
+BuilderSans random 6 6 56 51 6
+BuilderSans random 7 72 190 184 144
+BuilderSans random 8 24 9 12 288
+BuilderSans random 9 13 4 9 195
+BuilderSans random 10 5 8 8 50
+BuilderSans random 11 40 292 171 120
+BuilderSans random 12 6 8 8 24
+BuilderSans random 13 40 188 134 120
+BuilderSans random 14 1 2 2 10
+BuilderSans random 15 18 95 73 54
+BuilderSans random 16 40 153 149 240
+BuilderSans random 17 5 5 5 90
+BuilderSans random 18 1 3 3 1
+BuilderSans random 19 40 19 31 720
+BuilderSans random 20 18 283 203 36
+BuilderSans random 21 72 35 42 1368
+BuilderSans random 22 12 7 4 36
+BuilderSans random 23 5 1 5 260
+BuilderSans random 24 100 1153 1024 100
+BuilderSans random 25 18 247 242 18
+BuilderSans random 26 14 5 10 504
+BuilderSans random 27 6 26 26 30
+BuilderSans random 28 3 31 28 6
+BuilderSans random 29 36 486 401 72
+BuilderSans random 30 8 1 6 120
+BuilderSans random 31 64 9 30 448
+BuilderSans random 32 28 125 116 140
+BuilderSans random 33 24 7 20 552
+BuilderSans random 34 32 146 143 64
+BuilderSans random 35 72 197 197 576
+BuilderSans random 36 20 21 20 120
+BuilderSans random 37 1 1 2 18
+BuilderSans random 38 100 104 88 300
+BuilderSans random 39 36 52 51 324
+BuilderSans random 40 12 2 11 168
+BuilderSans random 41 6 33 32 30
+BuilderSans random 42 56 13 51 1680
+BuilderSans random 43 4 26 26 4
+BuilderSans random 44 13 256 221 13
+BuilderSans random 45 64 263 246 128
+BuilderSans random 46 22 81 77 66
+BuilderSans random 47 14 11 11 364
+BuilderSans random 48 36 207 194 72
+BuilderSans random 49 16 21 21 96
+BuilderSans random 50 4 36 34 8
+BuilderSans random 51 6 19 17 30
+BuilderSans random 52 100 438 367 400
+BuilderSans random 53 8 46 37 40
+BuilderSans random 54 4 43 30 8
+BuilderSans random 55 14 19 19 112
+BuilderSans random 56 24 33 28 48
+BuilderSans random 57 48 729 686 48
+BuilderSans random 58 10 66 61 20
+BuilderSans random 59 24 112 99 48
+BuilderSans random 60 4 71 67 8
+BuilderSans random 61 100 6 46 300
+BuilderSans random 62 72 1039 945 144
+BuilderSans random 63 10 58 45 40
+BuilderSans random 64 32 317 246 96
+BuilderSans random 65 64 811 587 128
+BuilderSans random 66 56 60 60 672
+BuilderSans random 67 24 18 18 192
+BuilderSans random 68 20 78 72 100
+BuilderSans random 69 20 83 65 40
+BuilderSans random 70 24 34 29 168
+BuilderSans random 71 72 83 80 144
+BuilderSans random 72 20 60 54 40
+BuilderSans random 73 12 2 11 48
+BuilderSans random 74 40 708 687 80
+BuilderSans random 75 24 55 51 168
+BuilderSans random 76 22 23 23 220
+BuilderSans random 77 56 345 230 168
+BuilderSans random 78 8 2 6 136
+BuilderSans random 79 40 24 29 1280
+BuilderSans random 80 48 253 240 96
+BuilderSans random 81 64 222 211 256
+BuilderSans random 82 13 59 54 39
+BuilderSans random 83 16 1 17 288
+BuilderSans random 84 20 172 130 40
+BuilderSans random 85 72 431 402 432
+BuilderSans random 86 100 465 421 200
+BuilderSans random 87 56 19 33 1120
+BuilderSans random 88 28 251 233 56
+BuilderSans random 89 48 17 54 1824
+BuilderSans random 90 6 21 19 6
+BuilderSans random 91 56 655 637 112
+BuilderSans random 92 13 56 55 26
+BuilderSans random 93 56 469 466 112
+BuilderSans random 94 72 7 49 432
+BuilderSans random 95 28 263 253 56
+BuilderSans random 96 48 433 431 96
+BuilderSans random 97 13 111 55 26
+BuilderSans random 98 2 15 11 4
+BuilderSans random 99 5 65 53 10
+BuilderSans random 100 36 122 117 72
+BuilderSans random 101 13 134 122 26
+BuilderSans random 102 22 17 17 286
+BuilderSans random 103 5 4 4 60
+BuilderSans random 104 13 131 127 26
+BuilderSans random 105 13 60 56 52
+BuilderSans random 106 6 56 51 6
+BuilderSans random 107 72 190 184 144
+BuilderSans random 108 24 9 12 288
+BuilderSans random 109 13 4 9 195
+BuilderSans random 110 5 8 8 50
+BuilderSans random 111 40 292 171 120
+BuilderSans random 112 6 8 8 24
+BuilderSans random 113 40 188 134 120
+BuilderSans random 114 1 2 2 10
+BuilderSans random 115 18 95 73 54
+BuilderSans random 116 40 153 149 240
+BuilderSans random 117 5 5 5 90
+BuilderSans random 118 1 3 3 1
+BuilderSans random 119 40 19 31 720
+BuilderSans random 120 18 283 203 36
+BuilderSans random 121 72 35 42 1368
+BuilderSans random 122 12 7 4 36
+BuilderSans random 123 5 1 5 260
+BuilderSans random 124 100 1153 1024 100
+BuilderSans random 125 18 247 242 18
+BuilderSans random 126 14 5 10 504
+BuilderSans random 127 6 26 26 30
+BuilderSans random 128 3 31 28 6
+BuilderSans random 129 36 486 401 72
+BuilderSans random 130 8 1 6 120
+BuilderSans random 131 64 9 30 448
+BuilderSans random 132 28 125 116 140
+BuilderSans random 133 24 7 20 552
+BuilderSans random 134 32 146 143 64
+BuilderSans random 135 72 197 197 576
+BuilderSans random 136 20 21 20 120
+BuilderSans random 137 1 1 2 18
+BuilderSans random 138 100 104 88 300
+BuilderSans random 139 36 52 51 324
+BuilderSans random 140 12 2 11 168
+BuilderSans random 141 6 33 32 30
+BuilderSans random 142 56 13 51 1680
+BuilderSans random 143 4 26 26 4
+BuilderSans random 144 13 256 221 13
+BuilderSans random 145 64 263 246 128
+BuilderSans random 146 22 81 77 66
+BuilderSans random 147 14 11 11 364
+BuilderSans random 148 36 207 194 72
+BuilderSans random 149 16 21 21 96
+BuilderSans random 150 4 36 34 8
+BuilderSans random 151 6 19 17 30
+BuilderSans random 152 100 438 367 400
+BuilderSans random 153 8 46 37 40
+BuilderSans random 154 4 43 30 8
+BuilderSans random 155 14 19 19 112
+BuilderSans random 156 24 33 28 48
+BuilderSans random 157 48 729 686 48
+BuilderSans random 158 10 66 61 20
+BuilderSans random 159 24 112 99 48
+BuilderSans random 160 4 71 67 8

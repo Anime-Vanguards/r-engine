@@ -3,8 +3,9 @@
 //!
 //! The numbers come from the open font files of the families Roblox Studio names (data/text-fonts.json, which
 //! tools/text-fonts/build.py reads from each family's own public project, pinned in tools/text-fonts/sources.json): each
-//! face's advances, ligatures and pair adjustments in font units, and its hhea ascender, descender and line gap. No font
-//! file is in the repository.
+//! face's advances, ligatures and pair adjustments in font units, and its hhea ascender, descender and line gap. Builder Sans
+//! has no open font file: its tables (data/builder-sans.json, the same shape) are solved by tools/text-fonts/builder_sans.py
+//! from Studio recordings of its widths, and are only for drawing UI meant for Roblox. No font file is in the repository.
 //!
 //! The layout rule, as an unmodified Studio 0.751 measures (the recordings parity/text_fit, parity-server/text_fit and the
 //! ui-text board's fonts-sizes and size-sweep):
@@ -14,16 +15,17 @@
 //! - A glyph advances by its font-unit advance at that scale and its pair adjustment at the shaper's scale, in 26.6 fixed point.
 //!   One pen runs through the whole text, newlines too, and each glyph stands at the pen rounded half up, so a line is as wide as
 //!   the rounded pen at its end minus the rounded pen at its start.
-//! - The marks `"` `'` `,` `.` before the text's first letter are not kerned with the glyph after them.
+//! - The characters before the text's first letter are a run of their own: the kern into the first letter is not applied
+//!   ([`first_letter`]).
 //! - Lines break greedily ([`measure`]) against the frame's width in device px; a line is `floor(S x DPI)` px tall.
 //! - The answer is in GUI units, the device px divided by the device scale, rounded up to whole units (gui::text::text_bounds).
 //!
 //! A family file is one of those the Font datatype's reference names (and the ones Font.fromEnum gives: data/font-enums.json,
 //! and LegacyArimo). A family file has the faces its font project has, or the ones a Studio server measures it with where it
 //! lists fewer (recording parity-server/text_family_faces), and a face it lacks measures as the face a client picks
-//! ([`picked`]). A family with no open font file to read (Builder
-//! Sans, Builder Extended, Builder Mono, Guru, Highway Gothic, Roman Antique, Zekton, Press Start 2P, Comic Neue Angular,
-//! Accanthis ADF Std) and a cloud family (`rbxassetid://`) measure as SourceSans and are reported missing. A family file a
+//! ([`picked`]). A family with no open font file to read nor recorded tables (Builder
+//! Extended, Builder Mono, Guru, Highway Gothic, Roman Antique, Zekton, Press Start 2P, Comic Neue Angular, Accanthis ADF
+//! Std) and a cloud family (`rbxassetid://`) measure as SourceSans and are reported missing. A family file a
 //! client lacks raises "Temp read failed." once its load is done, and an `rbxassetid://` that is no asset id "Request asset was
 //! not found". A client loads a face on its first call, which yields (the faces it starts with do not).
 
@@ -53,6 +55,14 @@ struct File {
     aliases: HashMap<String, Alias>,
     /// the faces a family file lists where its font project has more ("Regular Normal", ...)
     #[serde(default)]
+    family_faces: HashMap<String, Vec<String>>,
+    faces: HashMap<String, FaceData>,
+}
+
+/// data/builder-sans.json: faces solved from Studio recordings (tools/text-fonts/builder_sans.py), merged into data/text-fonts.json's
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Measured {
     family_faces: HashMap<String, Vec<String>>,
     faces: HashMap<String, FaceData>,
 }
@@ -156,7 +166,10 @@ struct Fonts {
 fn fonts() -> &'static Fonts {
     static FONTS: OnceLock<Fonts> = OnceLock::new();
     FONTS.get_or_init(|| {
-        let file: File = serde_json::from_slice(include_bytes!("../data/text-fonts.json")).expect("data/text-fonts.json");
+        let mut file: File = serde_json::from_slice(include_bytes!("../data/text-fonts.json")).expect("data/text-fonts.json");
+        let measured: Measured = serde_json::from_slice(include_bytes!("../data/builder-sans.json")).expect("data/builder-sans.json");
+        file.family_faces.extend(measured.family_faces);
+        file.faces.extend(measured.faces);
         let mut tables = Vec::new();
         let mut own: HashMap<String, [Option<usize>; 18]> = HashMap::new();
         let mut faces: Vec<(String, FaceData)> = file.faces.into_iter().collect();
@@ -369,10 +382,14 @@ fn loaded(engine: &Engine, load: &str) -> bool {
     !faces.0.borrow_mut().insert(load.to_string())
 }
 
-/// The marks that kern with the glyph after them only once a letter came before them in the text: before the text's first letter
-/// they are not kerned (".T" alone, after a space or a digit or at a paragraph's start is unkerned; "a.T", "a .T", "a1.T" and
-/// "a\n.T" kern: recording parity/text_fit).
-const MARKS: [char; 4] = ['"', '\'', ',', '.'];
+/// Whether the kern between `left` and the cluster starting with `right` is the one into the text's first letter, which is not
+/// applied: the characters before the first letter are shaped as a run of their own (".T" alone, after a space, a digit or at a
+/// paragraph's start is unkerned; "a.T", "a .T", "a1.T" and "a\n.T" kern: recording parity/text_fit; '"A', "'J", ",T", "(.T"
+/// in Builder Sans, while ".." and "(." before a letter kern: text_runs_builder_sans_regular). `lettered`: whether a letter came
+/// before `left`.
+fn first_letter(lettered: bool, left: char, right: char) -> bool {
+    !lettered && !left.is_alphabetic() && right.is_alphabetic()
+}
 
 /// The device px a face at `size` is set at: floor(size x DPI), LegacyArial's at 1.5 times the size, at least 1
 pub fn pixels(face: Sized, size: f64, dpi: f64) -> f64 {
@@ -387,7 +404,7 @@ pub fn line_height(face: Sized, size: f64, dpi: f64) -> f64 {
 
 /// Lays `paragraph` out on one line: `pens` gets each cluster's rounded pen position (whole device px) and then the line's end
 /// (one more than the clusters), `spaces` whether each cluster is a space or a tab. `pen` is the text's 26.6 pen, which runs on
-/// from paragraph to paragraph; `lettered` whether a letter came before ([`MARKS`]).
+/// from paragraph to paragraph; `lettered` whether a letter came before ([`first_letter`]).
 #[allow(clippy::too_many_arguments)]
 fn shape(table: &Table, scales: (i64, i64), fallback: (&Table, i64), paragraph: &[char], pen: &mut i64, lettered: &mut bool, pens: &mut Vec<i64>, spaces: &mut Vec<bool>) {
     pens.clear();
@@ -416,7 +433,7 @@ fn shape(table: &Table, scales: (i64, i64), fallback: (&Table, i64), paragraph: 
             None => (character as u32, advance(character), 1),
         };
         if let Some((left, first)) = before
-            && (*lettered || !MARKS.contains(&first))
+            && !first_letter(*lettered, first, character)
             && let Some(&kern) = table.kerns.get(&(left, cluster))
         {
             *pen += (kern * shaper_scale).div_euclid(table.units_per_em);
