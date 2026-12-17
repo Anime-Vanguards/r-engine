@@ -2043,10 +2043,12 @@ pub(crate) fn object_arg(engine: &Engine, args: &Args, index: usize) -> Result<O
     }
 }
 
-/// The attribute datatypes SetAttribute accepts (by typeof).
+/// The attribute datatypes SetAttribute accepts (by typeof; a TweenInfo on any instance, measured in Studio 0.751, a client and a
+/// server alike: tools/parity/probes/attribute_tween_info.luau).
 const ATTRIBUTE_TYPES: &[&str] = &[
     "string", "boolean", "number", "UDim", "UDim2", "BrickColor", "Color3", "Vector2", "Vector3", "CFrame", "EnumItem",
     "NumberSequence", "ColorSequence", "NumberRange", "Rect", "Font", "Instance",
+    "TweenInfo",
 ];
 
 /// An attribute's value as a script reads it: an Instance as a new InstanceHandle (types.rs), the handle of none an attribute
@@ -2512,7 +2514,12 @@ fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         let converted = match handle {
             Some(Some(target)) => Value::Instance(target),
             Some(None) => Value::NoInstance,
-            None => convert::from_lua(value),
+            // (a TweenInfo is kept as its fields, a value of no VM: a read gives a new one, an equal one set again changes nothing,
+            // and it crosses to clients and into clones as the other datatypes do)
+            None => match super::types::tween_info_of(value) {
+                Some(info) => Value::TweenInfo(std::rc::Rc::new(info)),
+                None => convert::from_lua(value),
+            },
         };
         set_attribute(engine, id, name, converted);
         Ok(none())

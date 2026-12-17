@@ -266,6 +266,7 @@ export const NETWORKING = [
 	] },
 	{ name: 'Replication', probes: [
 		'loopback/replicated_properties', 'loopback/replicated_values', 'loopback/replicated_attributes',
+		'loopback/replicated_attribute_tween_info',
 		'loopback/replicated_services', 'loopback/replication_order', 'loopback/replication_batching',
 		'loopback/replication_hierarchy', 'loopback/replication_same_frame_moves', 'loopback/replication_reentry_tree',
 		'loopback/replication_client_moved', 'loopback/replicated_model_moves', 'loopback/seat_replication',
@@ -278,6 +279,7 @@ export const NETWORKING = [
 	{ name: 'Encoding', probes: [
 		'json', 'json_more', 'json_numbers', 'json_limits', 'encoding', 'buffer_vector_f32', 'buffer_vector_time',
 		'instance_attributes',
+		'attribute_tween_info',
 	] },
 	// (probes whose every line Roblox's documentation decides: `# source: docs` expected files)
 	{ name: 'Documented behaviour', probes: [

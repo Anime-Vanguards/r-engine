@@ -110,6 +110,18 @@ impl ContentValue {
     }
 }
 
+/// A `TweenInfo` an attribute holds (Instance:SetAttribute takes one: the styling guide keeps transition timings as TweenInfo
+/// attributes of a token StyleSheet). Two are the same when every field is: an equal TweenInfo set again changes nothing.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TweenInfoValue {
+    pub time: f64,
+    pub easing_style: EnumItemId,
+    pub easing_direction: EnumItemId,
+    pub repeat_count: f64,
+    pub reverses: bool,
+    pub delay_time: f64,
+}
+
 /// A stored property / attribute value.
 #[derive(Clone, Debug)]
 pub enum Value {
@@ -133,6 +145,8 @@ pub enum Value {
     ColorSequence(Rc<dom::ColorSequence>),
     Font(Rc<FontValue>),
     Content(Rc<ContentValue>),
+    /// A TweenInfo, as an attribute holds it (boxed: it is 40 bytes)
+    TweenInfo(Rc<TweenInfoValue>),
     /// Other rbx-dom datatypes (CFrame, BrickColor, Ray, Faces, ...), shown as Lune userdata
     Dom(Rc<Variant>),
     /// Any other script value (tables, functions, threads, other userdata); boxed, so a Value is 24
@@ -283,6 +297,7 @@ impl Value {
             (Value::ColorSequence(a), Value::ColorSequence(b)) => a == b,
             (Value::Font(a), Value::Font(b)) => a == b,
             (Value::Content(a), Value::Content(b)) => a == b,
+            (Value::TweenInfo(a), Value::TweenInfo(b)) => a == b,
             (Value::Dom(a), Value::Dom(b)) => a == b,
             (Value::Lua(a), Value::Lua(b)) => a == b,
             _ => false,

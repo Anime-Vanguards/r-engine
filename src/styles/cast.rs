@@ -145,6 +145,7 @@ fn type_name(value: &Value) -> &'static str {
             Variant::CFrame(_) => "CFrame",
             _ => "Variant",
         },
+        Value::TweenInfo(_) => "Variant",
         Value::Lua(_) => "Variant",
     }
 }

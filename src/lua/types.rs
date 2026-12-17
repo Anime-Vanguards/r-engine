@@ -20,7 +20,7 @@ use crate::{
     reflection::{EnumId, EnumItemId},
     scheduler,
     signal::{ConnectionId, SignalId},
-    value::{ContentValue, FontValue, Str},
+    value::{ContentValue, FontValue, Str, TweenInfoValue},
 };
 
 pub struct LEnumItem(pub EnumItemId);
@@ -140,6 +140,36 @@ impl LTweenInfo {
     pub fn repeats(&self) -> f64 {
         number_of(&self.repeat_count)
     }
+
+    /// The TweenInfo as an attribute keeps it
+    pub fn value(&self) -> TweenInfoValue {
+        TweenInfoValue {
+            time: self.time(),
+            easing_style: self.easing_style,
+            easing_direction: self.easing_direction,
+            repeat_count: self.repeats(),
+            reverses: self.reverses,
+            delay_time: self.delay(),
+        }
+    }
+
+    /// A TweenInfo an attribute keeps, as a script reads it
+    pub fn of_value(value: &TweenInfoValue) -> Self {
+        LTweenInfo {
+            time: LuaValue::Number(value.time),
+            easing_style: value.easing_style,
+            easing_direction: value.easing_direction,
+            repeat_count: LuaValue::Number(value.repeat_count),
+            reverses: value.reverses,
+            delay_time: LuaValue::Number(value.delay_time),
+        }
+    }
+}
+
+/// The fields of a script's TweenInfo, or None for any other value
+pub(crate) fn tween_info_of(value: &LuaValue) -> Option<TweenInfoValue> {
+    let LuaValue::UserData(userdata) = value else { return None };
+    userdata.borrow::<LTweenInfo>().ok().map(|info| info.value())
 }
 
 fn number_of(value: &LuaValue) -> f64 {

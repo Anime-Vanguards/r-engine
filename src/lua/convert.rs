@@ -52,6 +52,8 @@ pub fn to_lua(lua: &Lua, engine: &Engine, value: &Value) -> LuaResult<LuaValue> 
         }
         Value::Font(font) => LuaValue::UserData(lua.create_any_userdata(LFont(std::cell::RefCell::new((**font).clone())))?),
         Value::Content(content) => LuaValue::UserData(lua.create_any_userdata(LContent::new(lua, (**content).clone()))?),
+        // (a new TweenInfo at each read, as a Font is)
+        Value::TweenInfo(info) => LuaValue::UserData(super::types::tween_info_value(lua, super::types::LTweenInfo::of_value(info))?),
         Value::Dom(variant) => dom_to_lua(lua, variant)?,
         Value::Lua(value) => {
             // (check TypeId once instead of failing borrow::<Copied>() with a LuaError on every Delivered / FromVm userdata)

@@ -1,0 +1,30 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/attribute_tween_info/2026-12-17-060610-16b9e7
+# captured: 2026-12-17
+StyleSheet set ok 
+StyleSheet get TweenInfo TweenInfo(Time:0.25 DelayTime:0.5 RepeatCount:2 Reverses:True EasingDirection:InOut EasingStyle:Quad)
+StyleSheet fields 0.25 Enum.EasingStyle.Quad Enum.EasingDirection.InOut 2 true 0.5
+StyleSheet given back false true two reads false
+StyleSheet list TweenInfo TweenInfo(Time:0.25 DelayTime:0.5 RepeatCount:2 Reverses:True EasingDirection:InOut EasingStyle:Quad) false true
+StyleSheet fired Tween 1
+StyleSheet equal again 1 1
+StyleSheet same again 1 1
+StyleSheet changed 2 2 TweenInfo(Time:1 DelayTime:0 RepeatCount:0 Reverses:False EasingDirection:Out EasingStyle:Quad)
+StyleSheet clone TweenInfo(Time:1 DelayTime:0 RepeatCount:0 Reverses:False EasingDirection:Out EasingStyle:Quad) false true
+StyleSheet removed nil 3 3
+Folder set ok 
+Folder get TweenInfo TweenInfo(Time:0.25 DelayTime:0.5 RepeatCount:2 Reverses:True EasingDirection:InOut EasingStyle:Quad)
+Folder fields 0.25 Enum.EasingStyle.Quad Enum.EasingDirection.InOut 2 true 0.5
+Folder given back false true two reads false
+Folder list TweenInfo TweenInfo(Time:0.25 DelayTime:0.5 RepeatCount:2 Reverses:True EasingDirection:InOut EasingStyle:Quad) false true
+Folder fired Tween 1
+Folder equal again 1 1
+Folder same again 1 1
+Folder changed 2 2 TweenInfo(Time:1 DelayTime:0 RepeatCount:0 Reverses:False EasingDirection:Out EasingStyle:Quad)
+Folder clone TweenInfo(Time:1 DelayTime:0 RepeatCount:0 Reverses:False EasingDirection:Out EasingStyle:Quad) false true
+Folder removed nil 3 3
+value eighths ok  0.375 Enum.EasingStyle.Linear Enum.EasingDirection.Out 0 false 0.125 true
+value forever ok  inf Enum.EasingStyle.Elastic Enum.EasingDirection.In -1 true 0 true
+value default ok  1 Enum.EasingStyle.Quad Enum.EasingDirection.Out 0 false 0 true
+listed A=number B=TweenInfo V=TweenInfo
+bad name error Attribute name contains illegal character ' ' ("has space")
+tween table error Array is not a supported attribute type

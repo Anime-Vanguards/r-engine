@@ -14,7 +14,7 @@ use super::{bridge::{Msg, Node}, wire::{Key, Wire}};
 use crate::{
     InstanceId,
     reflection::EnumItemId,
-    value::{ContentValue, FontValue, Str, Value},
+    value::{ContentValue, FontValue, Str, TweenInfoValue, Value},
 };
 
 /// A [`Str`] another thread can own
@@ -52,6 +52,7 @@ pub(crate) enum SValue {
     ColorSequence(Arc<dom::ColorSequence>),
     Font { family: SStr, weight: EnumItemId, style: EnumItemId },
     Content(SContent),
+    TweenInfo(TweenInfoValue),
     Dom(Arc<Variant>),
 }
 
@@ -90,6 +91,7 @@ impl SValue {
                 ContentValue::Object(id) => SContent::Object(*id),
                 ContentValue::Opaque(serial, file) => SContent::Opaque(*serial, SStr::of(file)),
             }),
+            Value::TweenInfo(v) => SValue::TweenInfo((**v).clone()),
             Value::Dom(v) => SValue::Dom(Arc::new((**v).clone())),
         }
     }
@@ -120,6 +122,7 @@ impl SValue {
                 SContent::Object(id) => ContentValue::Object(*id),
                 SContent::Opaque(serial, file) => ContentValue::Opaque(*serial, file.made()),
             })),
+            SValue::TweenInfo(v) => Value::TweenInfo(Rc::new(v.clone())),
             SValue::Dom(v) => Value::Dom(Rc::new((**v).clone())),
         }
     }

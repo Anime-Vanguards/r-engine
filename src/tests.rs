@@ -1162,6 +1162,49 @@ fn an_attribute_holds_an_instance_as_a_handle() {
     );
 }
 
+/// An attribute can hold a TweenInfo, on a StyleSheet (the styling guide's token sheets keep transitions so) and on any other
+/// instance (measured in Studio 0.751, a play test's client and server: tools/parity/probes/attribute_tween_info.luau): a read
+/// gives a new TweenInfo equal to the one set, GetAttributes lists one, an equal TweenInfo set again is no change, and a clone
+/// keeps it.
+#[test]
+fn an_attribute_holds_a_tween_info() {
+    let (lua, engine) = start();
+    run(
+        &lua,
+        &engine,
+        r#"
+        for _, ClassName in { "StyleSheet", "Folder" } do
+            local Holder = Instance.new(ClassName)
+            local Info = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, 2, true, 0.5)
+            local Changes = 0
+            Holder.AttributeChanged:Connect(function() Changes += 1 end)
+            print(pcall(Holder.SetAttribute, Holder, "Tween", Info))
+            local Read = Holder:GetAttribute("Tween")
+            print(typeof(Read), tostring(Read), rawequal(Read, Info), Read == Info, rawequal(Holder:GetAttribute("Tween"), Read))
+            print(typeof(Holder:GetAttributes().Tween), Holder:GetAttributes().Tween == Info)
+            Holder:SetAttribute("Tween", TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, 2, true, 0.5))
+            Holder:SetAttribute("Tween", Info)
+            task.wait()
+            print(Changes)
+            Holder:SetAttribute("Tween", TweenInfo.new(1))
+            task.wait()
+            print(Changes, Holder:Clone():GetAttribute("Tween") == TweenInfo.new(1))
+        end
+        print(pcall(workspace.SetAttribute, workspace, "T", { TweenInfo.new() }))
+        "#,
+    );
+    let one = [
+        "print: true".to_string(),
+        "print: TweenInfo Time:0.25 DelayTime:0.5 RepeatCount:2 Reverses:True EasingDirection:InOut EasingStyle:Quad false true false".to_string(),
+        "print: TweenInfo true".to_string(),
+        "print: 1".to_string(),
+        "print: 2 true".to_string(),
+    ];
+    let mut expected = [one.clone(), one].concat();
+    expected.push("print: false Array is not a supported attribute type".to_string());
+    assert_eq!(lines(&engine), expected);
+}
+
 /// The InstanceHandle datatype as a playing client has it (Studio 0.748, a client and a server alike:
 /// tools/parity/probes/instance_handle.luau; lua/types.rs LInstanceHandle): a frozen `InstanceHandle` library holding `new`,
 /// which takes an Instance or nil and refuses anything else without a position; `Get`, a new function at each read; a handle of

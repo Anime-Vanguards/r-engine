@@ -1,0 +1,14 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, 3 sessions agree; recording parity-loopback/replicated_attribute_tween_info/2026-12-17-060753-f1defd
+# captured: 2026-12-17
+server: server rewrites heard Eighths Forever
+client: joined Plain TweenInfo 0.25 Quad InOut 2 true 0.5 equal
+client: joined Eighths TweenInfo 0.375 Linear Out 0 false 0.125 equal
+client: joined Forever TweenInfo inf Elastic In -1 false 0 equal
+client: existing Plain TweenInfo 0.25 Quad InOut 2 true 0.5 equal
+client: existing Eighths TweenInfo 0.375 Linear Out 0 false 0.125 equal
+client: existing Forever TweenInfo inf Elastic In -1 false 0 equal
+client: existing heard Eighths Forever Plain
+client: rewrites heard Eighths Forever
+client: rewritten Plain TweenInfo 0.25 Quad InOut 2 true 0.5
+client: rewritten Eighths TweenInfo 2 Quad Out 0 false 0
+client: rewritten Forever nil
