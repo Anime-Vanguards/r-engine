@@ -98,7 +98,8 @@ function unpack(column, n) {
 	return result;
 }
 
-function checkedSides(s, raw, build = studio) {
+// (recorded: a Studio recording, whose cadence recordedFixture has checked step by step instead of the slow-frame rule)
+function checkedSides(s, raw, build = studio, recorded = false) {
 	if (raw.studio !== build || raw.hash !== s.hash || raw.preludeHash !== preludeHash) throw new Error("capture and checkout keys differ");
 	if ((raw.clock && !["frame", "normal", "normal-fallback"].includes(raw.clock)) ||
 		(raw.mode && !["trace", "timing"].includes(raw.mode)) || (raw.mode === "timing" && raw.clock && raw.clock !== "normal"))
@@ -114,13 +115,13 @@ function checkedSides(s, raw, build = studio) {
 			if (raw.mode !== "trace" || !raw.clockId || Math.abs(birth.witness.dt - clock.dt[0]) > 1e-7)
 				throw new Error("Birth witness differs from the original motion clock.");
 		}
-		if (raw.mode === "trace" && (raw.clock === "frame" ? clock.dt.some(dt => !isFrameDelta(dt)) : clock.slow))
+		if (raw.mode === "trace" && !recorded && (raw.clock === "frame" ? clock.dt.some(dt => !isFrameDelta(dt)) : clock.slow))
 			throw new Error("incomplete or slow shared PostSimulation cadence");
 		return [side, trace, clock];
 	});
 }
 
-export function fixture(s, captures, horizontalClock = true, build = studio) {
+export function fixture(s, captures, horizontalClock = true, build = studio, recorded = false) {
 	if (captures.length < 2) throw new Error("at least two takes are required");
 	if (new Set(captures.map(raw => raw.clock === "frame")).size > 1) throw new Error("a truth pair must use the same Studio clock");
 	const versions = new Set(captures.flatMap(raw => Object.keys(raw.sides).map(side => raw.birth?.[side]?.version ?? 0)));
@@ -151,7 +152,7 @@ export function fixture(s, captures, horizontalClock = true, build = studio) {
 		return byTrace.get(key);
 	}
 	const takes = captures.map(raw => {
-		return Object.fromEntries(checkedSides(s, raw, build).map(([side, t, clock]) => {
+		return Object.fromEntries(checkedSides(s, raw, build, recorded).map(([side, t, clock]) => {
 			const timing = t.timing && { ...t.timing };
 			if (timing) timing.series = t.samples.map(([frame, seconds, dt]) => [frame, Math.round(seconds * 1e9), dt]);
 			if (timing && s.cohorts?.length) timing.observations = Object.fromEntries(t.notes);
@@ -212,6 +213,15 @@ export function recordedFixture(s, captures, { recording, sha256, studio: build 
 	// frames do not reach each 1/60 s mark, which would leave the scorer a shorter span than the scene's; without the steps
 	// it can compare only PH0.)
 	const sides = s.context === "loopback" ? ["server", "client"] : [s.context];
+	// (and each take carries the birth witness, birth-witness.luau run with simulatedFrames: a Studio server steps a scene's
+	// new parts for up to three 1/240 s steps before PH1, a different number each take, and in a frame of several steps its
+	// readings can run ahead of the steps reported. The witness's free body measures both, so the scorer replays r-engine at
+	// the same start and places each frame at its measured time. It needs the trace mode, a clock id and the play test's
+	// session, as fixture() checks.)
+	for (const [i, raw] of captures.entries()) {
+		if (raw.mode !== "trace" || !raw.clockId || !raw.nativeSession || !sides.every(side => raw.birth?.[side]?.version === 2))
+			throw new Error(`${s.name}: take ${i + 1} has no birth witness (birth.<side> version 2, mode "trace", clockId, nativeSession)`);
+	}
 	for (const [i, raw] of captures.entries()) for (const side of sides) {
 		const { dt, step } = raw.cadence?.[side] ?? {};
 		if (![dt, step].every(list => Array.isArray(list) && list.length === s.frames))
@@ -224,7 +234,7 @@ export function recordedFixture(s, captures, { recording, sha256, studio: build 
 			if (total < (f + 1) / 60 - 1 / 480) throw new Error(`${s.name}: take ${i + 1}'s ${side} PH${f + 1} ended at ${total} s of simulated time, before ${f + 1}/60 s`);
 		}
 	}
-	const truth = { ...fixture(s, captures, true, build), recording, recordingSha256: sha256 };
+	const truth = { ...fixture(s, captures, true, build, true), recording, recordingSha256: sha256 };
 	if (!isRecorded(truth)) throw new Error(`${s.name}: the recorded fixture is incomplete`);
 	return truth;
 }
@@ -574,7 +584,19 @@ function originalSeries(record, truth, side, index) {
 	if (matches.includes(saved) && matches.every(v => isDeepStrictEqual(v.timing.series, saved.timing.series))) return saved.timing.series;
 }
 
+// A take's clock. In a Studio recording a frame its witness cannot count (its gravity impulse and travel disagree) takes the
+// frame's reported steps (cadence dt) in 1/240 s quanta instead, as r-engine's side does (run.mjs score).
 function motionClock(s, truth, side, index, cache) {
+	const clock = witnessedMotionClock(s, truth, side, index, cache);
+	if (!isRecorded(truth) || !clock.ticks || !clock.dt) return clock;
+	const ticks = clock.ticks.map((n, i) => {
+		const quanta = Math.round(clock.dt[i] * 240);
+		return n ?? (quanta > 0 && Math.abs(clock.dt[i] * 240 - quanta) < 1e-4 ? quanta : null);
+	});
+	return { ...clock, ticks };
+}
+
+function witnessedMotionClock(s, truth, side, index, cache) {
 	const record = truth.takes[index][side];
 	if (record.stepClock) {
 		const { column, held, unknown, reasons } = record.stepClock;

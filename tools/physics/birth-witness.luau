@@ -1,5 +1,8 @@
 -- The horizontal and vertical clocks belong to the same unforced assembly.
-local function startBirthWitness(PH, frames, birthOnly, replayHeight, writeBodies, independentClock)
+-- simulatedFrames: the scene runs with prelude.luau's onFrame, which counts PH frames in simulated time (a Studio recording).
+-- A frame then spans every PostSimulation step until the steps since PH0 reach frame / 60 s: each reading is replaced until
+-- the frame's last step, and its dt is the sum of the frame's steps. Without it a frame is one step, as r-engine runs.
+local function startBirthWitness(PH, frames, birthOnly, replayHeight, writeBodies, independentClock, simulatedFrames)
 	local rs = game:GetService("RunService")
 	local function gameTime()
 		return string.format("%.17g", workspace.DistributedGameTime)
@@ -83,6 +86,7 @@ local function startBirthWitness(PH, frames, birthOnly, replayHeight, writeBodie
 	local elapsedPosts, preGravity = 0, nil
 	local setupTimes = {}
 	local samples = table.create(frames)
+	local sampledFrame, frameDt, total = 0, 0, 0
 	local pre, post
 	local function close()
 		if not part then return end
@@ -115,13 +119,22 @@ local function startBirthWitness(PH, frames, birthOnly, replayHeight, writeBodie
 		if observed.ph0 and preGravity ~= nil then
 			local frame = PH.frame()
 			if frame < 1 or frame > frames then return end
+			local ended = true
+			if simulatedFrames then
+				if frame ~= sampledFrame then sampledFrame, frameDt = frame, 0 end
+				frameDt += dt
+				total += dt
+				dt = frameDt
+				-- (prelude.luau's rule, on the same steps: the frame ends once they reach frame / 60 s)
+				ended = total >= frame / 60 - 1 / 480
+			end
 			samples[frame] = sampleRow(part, dt)
 			if controlSamples then controlSamples[frame] = sampleRow(reference, dt) end
 			if frame == 1 then
 				observed.ph1, observed.preGravity, observed.dt = state(), preGravity, dt
-				if birthOnly then close() return end
+				if birthOnly and ended then close() return end
 			end
-			if frame == frames then
+			if frame == frames and ended then
 				observed.samples = table.concat(samples, " ")
 				if controlSamples then observed.controlReadings.samples = table.concat(controlSamples, " ") end
 				pre:Disconnect()

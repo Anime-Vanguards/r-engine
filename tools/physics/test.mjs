@@ -1642,12 +1642,22 @@ test("a board waits for an exclusive timing session running or next in the queue
 test("takes a Studio play test recorded make a fixture that names its recording and scores whatever the pin", () => {
 	const build = "0.751.630.7511057";
 	const steps = (dt, wall = 1 / 60, step = dt) => ({ server: { dt: Array(s.frames).fill(dt), wall: Array(s.frames).fill(wall), step: Array(s.frames).fill(step) } });
-	const take = x => ({ studio: build, hash: s.hash, preludeHash, sides: { server: lines([row(0), row(1, x), row(2, x)]) }, cadence: steps(1 / 60) });
+	// (the birth witness's free body over the scene's two frames, four 1/240 s steps each, as r-engine's run records it)
+	const witness = { version: 2, sampleFormat: 2, signal: "Heartbeat", setupPosts: 0, preGravity: 196.19999694824219, dt: 0.01666666753590107,
+		sceneDgt: "0.016666666666666666",
+		born: { p: [0, 412.79998779296875, 16384], v: [15, 0, 0], g: 196.19999694824219, distributedGameTime: "0.016666666666666666" },
+		ph0: { p: [0, 412.79998779296875, 16384], v: [15, 0, 0], g: 196.19999694824219, distributedGameTime: "0.016666666666666666" },
+		ph1: { p: [0.25, 412.76593017578125, 16384], v: [15, -3.2700002193450928, 0], g: 196.19999694824219, distributedGameTime: "0.033333333333333333" },
+		samples: "0.25,412.76593017578125,16384,15,-3.2700002193450928,0,196.19999694824219,196.19999694824219,0.01666666753590107,0.033333333333333333,1 " +
+			"0.5,412.65692138671875,16384,15,-6.5400004386901855,0,196.19999694824219,196.19999694824219,0.01666666753590107,0.050000000000000003,1" };
+	const take = x => ({ studio: build, hash: s.hash, preludeHash, sides: { server: lines([row(0), row(1, x), row(2, x)]) }, cadence: steps(1 / 60),
+		mode: "trace", clockId: "clock" + x, nativeSession: "session" + x, birth: { server: witness } });
 	const recording = { recording: "physics/test/cube/2026-12-18-101500-a1b2c3", sha256: "ab".repeat(32), studio: build };
 	const truth = recordedFixture(s, [take(1), take(2)], recording);
 	assert.equal(truth.studio, build);
 	assert.equal(truth.recording, recording.recording);
 	assert.equal(truth.recordingSha256, recording.sha256);
+	assert.deepEqual([truth.takes[0].server.birth.ticks, Boolean(truth.takes[0].server.stepClock)], [4, true]);
 	assert.ok(isRecorded(truth));
 	// (the stored file keeps both fields and expands to the same truth)
 	assert.deepStrictEqual(expandFixture(JSON.parse(serializeFixture(truth))), truth);
@@ -1675,12 +1685,16 @@ test("takes a Studio play test recorded make a fixture that names its recording 
 	// step that ends one frame late and the next early still covers every mark; a step over 1/30 s, frames that fall short
 	// of a 1/60 s mark, or no cadence at all is refused)
 	assert.ok(isRecorded(recordedFixture(s, [take(1), { ...take(2), cadence: steps(1 / 60, 0.0042, 1 / 240) }], recording)));
-	assert.ok(isRecorded(recordedFixture(s, [take(1), { ...take(2), cadence: { server: { dt: [1 / 30, 1 / 240], wall: [0, 0.03], step: [1 / 30, 1 / 240] } } }], recording)));
+	// (the cadence rule takes it; the witness, recorded at 1/60 s, then names the mismatch)
+	assert.throws(() => recordedFixture(s, [take(1), { ...take(2), cadence: { server: { dt: [1 / 30, 1 / 240], wall: [0, 0.03], step: [1 / 30, 1 / 240] } } }], recording), /Birth witness differs/);
 	assert.ok(isRecorded(recordedFixture(s, [take(1), { ...take(2), cadence: steps(1 / 60, 0.86) }], recording)));
 	assert.throws(() => recordedFixture(s, [take(1), { ...take(2), cadence: { server: { dt: [1 / 60, 1 / 15], wall: [0, 0.07], step: [1 / 60, 1 / 15] } } }], recording), /take 2's server PH2 took a 0\.0666\d* s step, over 1\/30 s/);
 	assert.throws(() => recordedFixture(s, [take(1), { ...take(2), cadence: steps(1 / 240, 0.0042) }], recording), /PH1 ended at 0\.00416\d* s of simulated time, before 1\/60 s/);
 	assert.throws(() => recordedFixture(s, [take(1), { ...take(2), cadence: steps(1 / 60, 1 / 60, 1 / 30) }], recording), /less than its/);
 	assert.throws(() => recordedFixture(s, [take(1), { ...take(2), cadence: undefined }], recording), /take 2 has no server cadence \(dt, wall and step\) for its 2 PH frames/);
+	// (a recording needs the birth witness on every take)
+	for (const missing of [{ birth: undefined }, { mode: undefined }, { clockId: undefined }, { nativeSession: undefined }, { birth: { server: { ...witness, version: 1 } } }])
+		assert.throws(() => recordedFixture(s, [take(1), { ...take(2), ...missing }], recording), /take 2 has no birth witness/);
 	assert.equal(isRecorded({ ...truth, recordingSha256: undefined }), false);
 	assert.deepEqual(importArgs(["seed/ball-drop", "--recording", recording.recording, "--sha256", recording.sha256, "--studio", build, "a.json", "b.json"]),
 		{ scene: "seed/ball-drop", recording: recording.recording, sha256: recording.sha256, studio: build, takes: ["a.json", "b.json"] });

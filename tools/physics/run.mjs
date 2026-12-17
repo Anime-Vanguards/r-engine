@@ -9,7 +9,7 @@ import { zstdDecompressSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { runBatch } from "../parity/run.mjs";
 import { here, scenarios, scenariosAsync, scenariosDirect, rEngineRun, studio, solver, digest } from "./scenario.mjs";
-import { truthPath, atomic, budget, bytes, bytesAsync, cacheDirectory, compactCorpus, decode, prefetchTruths, protectFixture, readPrefetchedTimingTruth, readPrefetchedTruth, readTimingTruth, recordedTimings, referenceLocation, restoreStoredCapture, timingTakes } from "./truth.mjs";
+import { truthPath, atomic, budget, bytes, bytesAsync, cacheDirectory, compactCorpus, decode, isRecorded, prefetchTruths, protectFixture, readPrefetchedTimingTruth, readPrefetchedTruth, readTimingTruth, recordedTimings, referenceLocation, restoreStoredCapture, timingTakes } from "./truth.mjs";
 import { partialMotionSummary } from "./partial-motion.mjs";
 import { explainedRegressions, regressionLines, regressions, regressionThresholds } from "./regressions.mjs";
 import { measuredPhysicalClock } from "./body-history.mjs";
@@ -844,6 +844,7 @@ async function prepareTruthsAsync(items, keepFullTruthSet, prefetchedAlready = n
 				ok: true,
 				decodedBySide,
 				takesCount: truth.takes.length,
+				recorded: isRecorded(truth),
 				scoringClass: truth.scoringClass,
 				clocks,
 				reference: referenceLocation(truth),
@@ -859,12 +860,13 @@ async function prepareTruthsAsync(items, keepFullTruthSet, prefetchedAlready = n
 
 function score(s, ran, preparedEntry, prefetched, replays, requestedPhase) {
 	if (ran.errors.length) throw new Error([...ran.errors, ...ran.messages.filter(m => /error/i.test(m)).slice(0, 3)].join("\n"));
-	let decodedBySide, takesCount, clocks, reference, truth = null;
+	let decodedBySide, takesCount, clocks, reference, recorded, truth = null;
 	if (preparedEntry) {
 		if (!preparedEntry.ok) throw preparedEntry.error;
-		({ decodedBySide, takesCount, clocks, reference, truth } = preparedEntry);
+		({ decodedBySide, takesCount, clocks, reference, recorded, truth } = preparedEntry);
 	} else {
 		truth = readPrefetchedTruth(s, prefetched);
+		recorded = isRecorded(truth);
 		decodedBySide = {};
 		const rawCache = cacheDirectory(), memo = clockMemo(s, prefetched?.get(s.name), rawCache);
 		for (const side of s.context === "loopback" ? ["server", "client"] : [s.context]) decodedBySide[side] = decode(s, truth, side, rawCache, memo);
@@ -889,6 +891,12 @@ function score(s, ran, preparedEntry, prefetched, replays, requestedPhase) {
 			const witness = run.witnesses?.[side];
 			if (witness?.samples && roleClocks.some(c => c.physicalSteps)) {
 				const clock = measuredPhysicalClock(witness,s.frames);
+				// (against a Studio recording, r-engine's own steps are its clock: its witness body can leave free motion,
+				// such as a frame whose gravity impulse and travel disagree, where r-engine's 1/240 s quanta are still known)
+				if (recorded) clock.ticks = clock.ticks.map((n, i) => {
+					const quanta = Math.round(clock.dt[i] * 240);
+					return n ?? (quanta > 0 && Math.abs(clock.dt[i] * 240 - quanta) < 1e-4 ? quanta : null);
+				});
 				trace.motionClock = { source:"measured fine steps", ticks:clock.ticks, integrations:clock.integrations, horizontalFrames:clock.horizontalOnly, independent:clock.independent, dt:clock.dt, reasons:clock.reasons };
 			}
 			return trace;
