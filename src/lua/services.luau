@@ -1022,9 +1022,9 @@ end)
 Method("Player", "RequestStreamAroundAsync", function(Self, Position) if R.Side == "server" and typeof(Position) == "Vector3" and workspace.StreamingEnabled then R.StreamAround(Self, Position) task.wait() task.wait() task.wait() end end)
 -- Player:Kick on a client: its own player's connection closes at once and the client goes on alone (loopback/mod.rs kicked_itself); another player is refused, and a message that is no string warns (measured: tools/parity/probes/loopback/own_kick.luau). A server's is server.luau's; an edit run's reports itself.
 Method("Player", "Kick", function(Self, Message) if R.Side ~= "client" then Missing("Player", "Kick") return end if not R.IsLocalPlayer(Self) then error("Cannot kick a non-local Player from a LocalScript", 0) end if Message ~= nil then StringParam.Read(Message, 1) end R.CloseConnection() end)
-Method("Player", "DistanceFromCharacter", function()
-	return 0
-end)
+-- (DistanceFromCharacter is at this file's end, after the casts it uses:
+-- the lines here keep their place, since warning traces name them)
+--
 Method("Player", "GetJoinData", function()
 	return {}
 end)
@@ -3543,81 +3543,161 @@ Method("DataModel", "GetMessage", function()
 	return ""
 end)
 
--- ProximityPrompt:InputHoldBegin and InputHoldEnd, a custom prompt's button pressed and let go by the client's player (the ProximityPrompt
--- and ProximityPromptService pages, and the guide create.roblox.com/docs/ui/proximity-prompts):
--- - "If this property [HoldDuration] has a value of 0, the proximity prompt's action triggers immediately", else "after a specified amount
---   of time holding the button": Triggered(player), the service's PromptTriggered(prompt, player).
--- - PromptButtonHoldBegan and PromptButtonHoldEnded fire "when a player begins" and "ends holding down the button on a prompt with a
---   non-zero HoldDuration".
--- - TriggerEnded and the service's PromptTriggerEnded fire "when the player stops holding down the key/button while triggering a prompt".
--- Left open, so it reports itself: a press of a prompt that is not enabled or not in the Workspace, a second press during one, a prompt
--- that stops being usable while it is held, and what a loopback client's server hears. Prompts are not shown here: PromptShown,
--- PromptHidden and the indicators don't fire, and no key triggers a prompt.
+-- (ProximityPrompt:InputHoldBegin and InputHoldEnd are world/interact.rs's, with the prompts a key presses)
+
+-- The methods from here to the notifications do what Roblox's API reference says of them (creator-docs 998990ac, quoted); their casts
+-- are those a client makes (tools/parity/probes/argument_checks_members.luau).
+-- Player:DistanceFromCharacter: "the distance between the character's head and the given Vector3 point, or 0 if the player has no
+-- Character" (0 as well for a character without a head, which it leaves open)
+Method("Player", "DistanceFromCharacter", function(Self, ...)
+	local Point = CastAll({ { "Vector3" } }, ...)
+	local Character = RawGet(Self, "Character")
+	local Head = Character and Character:FindFirstChild("Head")
+	return if Head and Head:IsA("BasePart") then (Head.Position - Point).Magnitude else 0
+end)
+
+-- Humanoid:GetLimb: "It works for both R15 and R6 rigs" and "will throw an error if the part's parent is not set to the humanoid's
+-- parent" (its text is r-engine's own); Enum.Limb: "Torso ... includes UpperTorso and LowerTorso for R15 rigs", an arm its UpperArm,
+-- LowerArm and Hand, a leg its UpperLeg, LowerLeg and Foot, Unknown "if a part is not a limb". Humanoid:GetBodyPartR15: "what
+-- BodyPartR15 a Part is, or BodyPartR15.Unknown if the part is not an R15 body part". A part is the limb its name says.
 do
-	local Holds = setmetatable({}, { __mode = "k" })
-	local function Fire(Prompt, Name, ServiceName)
-		local Player = LocalPlayer()
-		R.FireEvent(Prompt, Name, Player)
-		local Service = game:FindService("ProximityPromptService")
-		if Service then
-			R.FireEvent(Service, ServiceName, Prompt, Player)
+	local Limbs = { Head = "Head", Torso = "Torso", UpperTorso = "Torso", LowerTorso = "Torso" }
+	local BodyParts = { Head = "Head", UpperTorso = "UpperTorso", LowerTorso = "LowerTorso", HumanoidRootPart = "RootPart" }
+	for _, Side in { "Left", "Right" } do
+		for Limb, Pieces in { Arm = { "UpperArm", "LowerArm", "Hand" }, Leg = { "UpperLeg", "LowerLeg", "Foot" } } do
+			Limbs[`{Side} {Limb}`] = Side .. Limb
+			for _, Piece in Pieces do
+				Limbs[Side .. Piece] = Side .. Limb
+				BodyParts[Side .. Piece] = Side .. Piece
+			end
 		end
 	end
-	local function Usable(Prompt)
-		local Service = game:FindService("ProximityPromptService")
-		return Prompt.Enabled and Prompt:IsDescendantOf(workspace) and not (Service and not Service.Enabled)
-	end
-	local function Trigger(Prompt, Hold)
-		if not Usable(Prompt) then
-			Missing("ProximityPrompt", "InputHoldBegin (a prompt that went away while held)")
-			return
+	Method("Humanoid", "GetLimb", function(Self, Part)
+		if Part.Parent ~= Self.Parent then
+			error("Humanoid:GetLimb() failed because the part's parent is not the humanoid's parent", 0)
 		end
-		Hold.Triggered = true
-		Fire(Prompt, "Triggered", "PromptTriggered")
-	end
-	Method("ProximityPrompt", "InputHoldBegin", function(Self)
-		if R.Side ~= "client" or not LocalPlayer() then
-			Missing("ProximityPrompt", "InputHoldBegin")
-			return
-		elseif not Usable(Self) then
-			Missing("ProximityPrompt", "InputHoldBegin (a prompt that is not enabled in the Workspace)")
-			return
-		elseif Holds[Self] then
-			Missing("ProximityPrompt", "InputHoldBegin (a prompt that is held already)")
-			return
-		elseif R.InLoopback() then
-			Missing("ProximityPrompt", "InputHoldBegin (the server's events)")
+		return EnumItem("Limb", Part:IsA("BasePart") and Limbs[Part.Name] or "Unknown")
+	end)
+	Method("Humanoid", "GetBodyPartR15", function(Self, Part)
+		local Known = RawGet(Self, "RigType") == Enum.HumanoidRigType.R15 and Part.Parent == Self.Parent and Part:IsA("BasePart")
+		return EnumItem("BodyPartR15", Known and BodyParts[Part.Name] or "Unknown")
+	end)
+end
+
+-- Camera.CameraSubject "cannot be set to nil. Attempting to do so will revert it to its previous value."
+ContentSetter("Camera", "CameraSubject", function(Self, Value)
+	return if Value == nil then RawGet(Self, "CameraSubject") else Value
+end)
+
+-- UserInputService:SetNavigationGamepad "sets whether the specified gamepad can move the GuiObject navigator", IsNavigationGamepad
+-- says so, and GetNavigationGamepads lists those "that are connected and enabled for GuiObject navigation"
+do
+	local Navigating = {}
+	Method("UserInputService", "SetNavigationGamepad", function(_, ...)
+		local Gamepad, Enabled = CastAll({ { "UserInputType" }, { "bool" } }, ...)
+		Navigating[Gamepad.Value] = if Enabled then true else nil
+	end)
+	Method("UserInputService", "IsNavigationGamepad", function(_, ...)
+		return Navigating[CastAll({ { "UserInputType" } }, ...).Value] == true
+	end)
+	Method("UserInputService", "GetNavigationGamepads", function(Self)
+		local Found = {}
+		for _, Gamepad in Self:GetConnectedGamepads() do
+			if Navigating[Gamepad.Value] then
+				table.insert(Found, Gamepad)
+			end
 		end
-		local Hold = { Duration = Self.HoldDuration, Triggered = false }
-		Holds[Self] = Hold
-		if Hold.Duration > 0 then
-			Fire(Self, "PromptButtonHoldBegan", "PromptButtonHoldBegan")
-			task.delay(Hold.Duration, function()
-				if Holds[Self] == Hold then
-					Trigger(Self, Hold)
+		return Found
+	end)
+end
+
+-- GamepadService's cursor: EnableGamepadCursor "enables the gamepad cursor if it's currently disabled", DisableGamepadCursor disables
+-- it, and GamepadCursorEnabled "maintains the state of the gamepad virtual cursor". Anything but a GuiObject, and one that is in no
+-- BasePlayerGui, "errors", and a GuiObject that can't be seen is taken "with warning" (the texts are r-engine's own). The cursor
+-- itself is not drawn.
+Method("GamepadService", "EnableGamepadCursor", function(Self, Object)
+	if Object ~= nil then
+		if not Object:IsA("GuiObject") then
+			error("GamepadService:EnableGamepadCursor() failed because the argument is not a GuiObject", 0)
+		elseif not Object:FindFirstAncestorWhichIsA("BasePlayerGui") then
+			error("GamepadService:EnableGamepadCursor() failed because the GuiObject is not in a BasePlayerGui", 0)
+		end
+		local Seen, At = true, Object
+		while Seen and At do
+			if At:IsA("GuiObject") then
+				Seen = At.Visible
+			elseif At:IsA("ScreenGui") then
+				Seen = At.Enabled
+				break
+			elseif At:IsA("BillboardGui") or At:IsA("SurfaceGui") then
+				Seen = false
+			end
+			At = At.Parent
+		end
+		if not Seen then
+			warn("GamepadService:EnableGamepadCursor() was given a GuiObject that is not visible on the screen: the cursor starts at its default position")
+		end
+	end
+	Missing("GamepadService", "EnableGamepadCursor (the cursor is not drawn)")
+	RawSet(Self, "GamepadCursorEnabled", true)
+end)
+Method("GamepadService", "DisableGamepadCursor", function(Self)
+	RawSet(Self, "GamepadCursorEnabled", false)
+end)
+
+-- HapticEffect's waveform: GetWaveformKeys "only works when Type is HapticEffectType.Custom. Any other type throws HapticEffect.Type is
+-- not Custom. A custom effect with no keys set returns an empty array", the keys "sorted by time", and "each call returns a new array"
+Method("HapticEffect", "SetWaveformKeys", function(Self, ...)
+	local Keys = table.clone((CastAll({ { "Array" } }, ...)))
+	for _, Key in Keys do
+		if typeof(Key) ~= "FloatCurveKey" then
+			error("HapticEffect:SetWaveformKeys() expects an array of FloatCurveKeys", 0)
+		end
+	end
+	local Places = {}
+	for Index, Key in Keys do
+		Places[Key] = Index
+	end
+	table.sort(Keys, function(A, B)
+		return if A.Time == B.Time then Places[A] < Places[B] else A.Time < B.Time
+	end)
+	Extra(Self).Waveform = Keys
+end)
+Method("HapticEffect", "GetWaveformKeys", function(Self)
+	if RawGet(Self, "Type") ~= Enum.HapticEffectType.Custom then
+		error("HapticEffect.Type is not Custom", 0)
+	end
+	return table.clone(Extra(Self).Waveform or {})
+end)
+
+-- TeleportOptions.ForcePublicServer "is mutually exclusive: setting it next to ReservedServerId, VipServerId, ReservedServerAccessCode,
+-- ShouldReserveServer, or ServerInstanceId causes an error" (the text is r-engine's own, after the one TeleportAsync raises)
+do
+	local Fields = { "ReservedServerId", "VipServerId", "ReservedServerAccessCode", "ShouldReserveServer", "ServerInstanceId" }
+	local function Set(Value)
+		return Value ~= nil and Value ~= false and Value ~= ""
+	end
+	local function Refuse()
+		error("Can only specify one of ForcePublicServer, ReservedServerId, VipServerId, ReservedServerAccessCode, ShouldReserveServer, or ServerInstanceId.", 0)
+	end
+	ContentSetter("TeleportOptions", "ForcePublicServer", function(Self, Value)
+		if Value then
+			for _, Field in Fields do
+				if Set(RawGet(Self, Field)) then
+					Refuse()
 				end
-			end)
-		else
-			Trigger(Self, Hold)
+			end
 		end
+		return Value
 	end)
-	Method("ProximityPrompt", "InputHoldEnd", function(Self)
-		if R.Side ~= "client" or not LocalPlayer() then
-			Missing("ProximityPrompt", "InputHoldEnd")
-			return
-		end
-		local Hold = Holds[Self]
-		if not Hold then
-			return
-		end
-		Holds[Self] = nil
-		if Hold.Duration > 0 then
-			Fire(Self, "PromptButtonHoldEnded", "PromptButtonHoldEnded")
-		end
-		if Hold.Triggered then
-			Fire(Self, "TriggerEnded", "PromptTriggerEnded")
-		end
-	end)
+	for _, Field in Fields do
+		ContentSetter("TeleportOptions", Field, function(Self, Value)
+			if Set(Value) and RawGet(Self, "ForcePublicServer") then
+				Refuse()
+			end
+			return Value
+		end)
+	end
 end
 
 -- GuiService:SendNotification and DismissNotification (Roblox's documentation, creator-docs 922ac3d7): SendNotification "returns a

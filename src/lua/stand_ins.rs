@@ -347,8 +347,9 @@ mod tests {
                 assert_eq!(typed, right, "{class}.{method} returns {engine_type}");
                 answered += usize::from(right != "nil");
             }
-            // (the audio graph's 100-odd methods have behaviours since parity E15)
-            assert!(answered > 200, "{answered}");
+            // (enough of them that the loop above checked something; the count falls as methods get behaviours: the audio graph's
+            // 100-odd with parity E15, Humanoid, gamepad and haptic ones after it)
+            assert!(answered > 150, "{answered}");
         }
     }
 }

@@ -19,8 +19,14 @@ fn server() -> Options {
 
 /// Runs `source` as a script of a fresh engine, then the clock `seconds` on and the script to its end: what reported itself as not
 /// emulated. A script error fails the test.
-#[inline(never)]
 fn run(options: Options, source: &str, seconds: f64) -> Vec<String> {
+    run_with_hands(options, source, seconds, false)
+}
+
+/// [`run`] for a player with a mouse and a keyboard when `hands`: `Point(x, y)` moves the mouse, `Button(right, down, taken)` presses
+/// it or lets it go and `Key(name, down)` a key, as a host that replays input does (world/interact.rs).
+#[inline(never)]
+fn run_with_hands(options: Options, source: &str, seconds: f64, hands: bool) -> Vec<String> {
     let engine = Engine::new(options).expect("engine");
     let lua = Lua::new();
     engine_lua::start(&lua, &engine).expect("start");
@@ -30,6 +36,27 @@ fn run(options: Options, source: &str, seconds: f64) -> Vec<String> {
         super::instance::create_named(&mut state, &engine.reflection, class, "Test")
     };
     let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
+    if hands {
+        use super::world::interact;
+        let at = engine.clone();
+        let point = lua.create_function(move |_, (x, y): (f32, f32)| {
+            interact::pointer(&at, Some((x, y)));
+            Ok(())
+        });
+        let at = engine.clone();
+        let button = lua.create_function(move |_, (right, down, taken): (bool, bool, bool)| {
+            interact::button(&at, right, down, taken);
+            Ok(())
+        });
+        let at = engine.clone();
+        let key = lua.create_function(move |_, (name, down): (String, bool)| {
+            interact::key(&at, at.reflection.enum_item("KeyCode", &name).expect("a KeyCode"), down, false);
+            Ok(())
+        });
+        for (name, function) in [("Point", point), ("Button", button), ("Key", key)] {
+            env.raw_set(name, function.unwrap()).unwrap();
+        }
+    }
     let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
     let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
     if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
@@ -314,4 +341,160 @@ fn presses_the_reference_leaves_open_report_themselves() {
         missing,
         ["a prompt that is not enabled in the Workspace", "a prompt that is held already", "a prompt that went away while held"].map(|open| format!("ProximityPrompt.InputHoldBegin ({open}) is not emulated"))
     );
+}
+
+/// A character at (6, 0, 6) and a scriptable camera 20 studs in front of the origin, looking at it
+const SCENE: &str = r##"
+        local Player = game:GetService("Players").LocalPlayer
+        local Camera = workspace.CurrentCamera
+        Camera.CameraType = Enum.CameraType.Scriptable
+        Camera.CFrame = CFrame.lookAt(Vector3.new(0, 0, 20), Vector3.zero)
+        local Middle = Camera.ViewportSize / 2
+        local Character = Instance.new("Model")
+        local Root = Instance.new("Part")
+        Root.Name, Root.Anchored, Root.CanQuery = "HumanoidRootPart", true, false
+        Root.Position = Vector3.new(6, 0, 6)
+        Root.Parent = Character
+        Character.PrimaryPart = Root
+        Character.Parent = workspace
+        Player.Character = Character
+        local function Block(Parent)
+            local Part = Instance.new("Part")
+            Part.Anchored, Part.Size, Part.Position = true, Vector3.new(4, 4, 1), Vector3.zero
+            Part.Parent = Parent
+            return Part
+        end
+        local Heard = {}
+        local function Hear(Object, Names, Tag)
+            for _, Name in Names do
+                Object[Name]:Connect(function() table.insert(Heard, (Tag or "") .. Name) end)
+            end
+        end
+        local function Hears(Expected)
+            for _ = 1, 4 do task.wait() end
+            local Got = table.concat(Heard, " ")
+            if Got ~= Expected then error(`"{Got}", not "{Expected}"`, 2) end
+            table.clear(Heard)
+        end
+"##;
+
+#[test]
+fn a_click_detector_hears_the_mouse_over_its_parent() {
+    let source = [SCENE, r##"
+        local Model = Instance.new("Model", workspace)
+        local Part = Block(Model)
+        local Events = { "MouseHoverEnter", "MouseHoverLeave", "MouseClick", "RightMouseClick" }
+        local Outer, Inner = Instance.new("ClickDetector", Model), Instance.new("ClickDetector")
+        Hear(Outer, Events, "Outer.")
+        Hear(Inner, Events, "Inner.")
+        local function Click(Right, Taken)
+            Button(Right, true, Taken)
+            Button(Right, false, false)
+        end
+        -- "They work when parented to BasePart, Model, or Folder objects."
+        Point(Middle.X, Middle.Y)
+        Hears("Outer.MouseHoverEnter")
+        Click(false, false)
+        Hears("Outer.MouseClick")
+        Click(true, false)
+        Hears("Outer.RightMouseClick")
+        -- "the action bound with ContextActionService will take priority over the click detector's events"
+        Click(false, true)
+        Hears("")
+        -- "If multiple ClickDetectors may detect user input, only the deepest will fire events."
+        Inner.Parent = Part
+        Hears("Outer.MouseHoverLeave Inner.MouseHoverEnter")
+        Click(false, false)
+        Hears("Inner.MouseClick")
+        Inner:Destroy()
+        for _ = 1, 4 do task.wait() end
+        table.clear(Heard)
+        -- "the player's Character must be within the MaxActivationDistance of the detector"
+        Outer.MaxActivationDistance = 5
+        Hears("Outer.MouseHoverLeave")
+        Click(false, false)
+        Hears("")
+        Outer.MaxActivationDistance = 32
+        Hears("Outer.MouseHoverEnter")
+        Point(1, 1)
+        Hears("Outer.MouseHoverLeave")
+        Click(false, false)
+        Hears("")
+        "##].concat();
+    assert_eq!(run_with_hands(client(), &source, 5.0, true), NOTHING);
+}
+
+#[test]
+fn a_prompt_shows_to_a_near_character_and_takes_its_key() {
+    let source = [SCENE, r##"
+        local Prompt = Instance.new("ProximityPrompt")
+        Prompt.Style = Enum.ProximityPromptStyle.Custom
+        Prompt.MaxActivationDistance = 10
+        Hear(Prompt, { "PromptShown", "PromptHidden", "Triggered", "TriggerEnded" })
+        Prompt.Parent = Block(workspace)
+        Hears("PromptShown")
+        Key("F", true)
+        Key("F", false)
+        Hears("")
+        Key("E", true)
+        Hears("Triggered")
+        Key("E", false)
+        Hears("TriggerEnded")
+        -- "this prompt will only be shown if there is a clear path from the camera to the object"
+        local Wall = Block(workspace)
+        Wall.Position = Vector3.new(0, 0, 10)
+        Hears("PromptHidden")
+        Key("E", true)
+        Key("E", false)
+        Hears("")
+        Prompt.RequiresLineOfSight = false
+        Hears("PromptShown")
+        -- "the maximum distance a Player's character can be from the ProximityPrompt for the prompt to appear"
+        Root.Position = Vector3.new(40, 0, 0)
+        Hears("PromptHidden")
+        "##].concat();
+    assert_eq!(run_with_hands(client(), &source, 5.0, true), NOTHING);
+}
+
+#[test]
+fn humanoid_limbs_follow_the_rig() {
+    let missing = run(
+        client(),
+        r##"
+        local Model = Instance.new("Model", workspace)
+        local Humanoid = Instance.new("Humanoid", Model)
+        local function Part(Name)
+            local P = Instance.new("Part", Model)
+            P.Name = Name
+            return P
+        end
+        assert(Humanoid:GetLimb(Part("Left Arm")) == Enum.Limb.LeftArm)
+        assert(Humanoid:GetLimb(Part("Head")) == Enum.Limb.Head)
+        assert(Humanoid:GetLimb(Part("Something")) == Enum.Limb.Unknown)
+        assert(not pcall(Humanoid.GetLimb, Humanoid, Instance.new("Part", workspace)))
+        "##,
+        0.1,
+    );
+    assert_eq!(missing, NOTHING);
+}
+
+#[test]
+fn number_properties_keep_to_their_documented_range() {
+    let missing = run(
+        client(),
+        r##"
+        local function Clamps(Object, Name, Low, High)
+            Object[Name] = High + 1000
+            assert(Object[Name] == High, Name)
+            Object[Name] = Low - 1000
+            assert(Object[Name] == Low, Name)
+        end
+        Clamps(Instance.new("Humanoid"), "MaxSlopeAngle", 0, 89)
+        Clamps(game:GetService("ProximityPromptService"), "MaxIndicatorsVisible", 0, 64)
+        Clamps(game:GetService("UserInputService"), "MouseDeltaSensitivity", 0, 10)
+        Clamps(game:GetService("StarterPlayer"), "CharacterJumpPower", 0, 1000)
+        "##,
+        0.1,
+    );
+    assert_eq!(missing, NOTHING);
 }

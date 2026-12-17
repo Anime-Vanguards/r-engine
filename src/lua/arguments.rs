@@ -110,6 +110,8 @@ pub(crate) const CHECKED_EMULATED: &[(&str, &str)] = &[
     ("EditableMesh", "SetUV"), ("EditableMesh", "SetVertexBoneWeights"), ("EditableMesh", "SetVertexBones"), ("EditableMesh", "SetVertexFaceColor"),
     ("EditableMesh", "SetVertexFaceNormal"), ("EditableMesh", "SetVertexFaceUV"),
     ("EncodingService", "CompressBuffer"), ("EncodingService", "DecompressBuffer"), ("EncodingService", "GetDecompressedBufferSize"),
+    // (tools/parity/probes/argument_checks_members.luau)
+    ("GamepadService", "EnableGamepadCursor"),
     ("GeneratedFolder", "SetPrimaryPart"),
     ("GuiService", "DismissNotification"),
     ("GuiService", "SendNotification"),
@@ -124,6 +126,8 @@ pub(crate) const CHECKED_EMULATED: &[(&str, &str)] = &[
     ("Humanoid", "ApplyDescriptionAsync"),
     ("Humanoid", "ApplyDescriptionReset"),
     ("Humanoid", "ApplyDescriptionResetAsync"),
+    // (tools/parity/probes/argument_checks_members.luau)
+    ("Humanoid", "GetBodyPartR15"), ("Humanoid", "GetLimb"),
     ("Humanoid", "LoadAnimation"), ("Humanoid", "Move"),
     ("InsertService", "CreateMeshPartAsync"),
     ("LayerCollector", "GetGuiObjectsAtPosition"),

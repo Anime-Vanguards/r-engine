@@ -314,6 +314,12 @@ impl Limits {
             // (documented, not measured: "clamped to a minimum of 0.001 to avoid degenerate gradients")
             ("UIGradient", "Scale") => Limits::Range(0.001_f32 as f64, f64::INFINITY),
             ("UIAspectRatioConstraint", "AspectRatio") => Limits::Positive,
+            // (documented: "constrained to values between 0° and 89°", "clamped to the range [0, 64]", "a maximum value of 10 and a
+            // minimum value of 0", "minimum of 0, and maximum of 1000")
+            ("Humanoid", "MaxSlopeAngle") => Limits::Range(0.0, 89.0),
+            ("ProximityPromptService", "MaxIndicatorsVisible") => Limits::Range(0.0, 64.0),
+            ("UserInputService", "MouseDeltaSensitivity") => Limits::Range(0.0, 10.0),
+            ("StarterPlayer", "CharacterJumpPower") => Limits::Range(0.0, 1000.0),
             _ => Limits::None,
         }
     }
@@ -771,7 +777,7 @@ const DOCUMENTED_DEFAULTS: &[(&str, &str, DocumentedDefault)] = &[
     ("TextBox", "InputSink", DocumentedDefault::Item("InputSink", "None")),
 ];
 
-fn default_supplement() -> [(&'static str, &'static str, Variant); 30] {
+fn default_supplement() -> [(&'static str, &'static str, Variant); 32] {
     use rbx_dom_weak::types::{Content, NumberRange, NumberSequence, NumberSequenceKeypoint};
     let first = || Variant::Enum(rbx_dom_weak::types::Enum::from_u32(0));
     let constant = |value| Variant::NumberSequence(NumberSequence { keypoints: vec![NumberSequenceKeypoint::new(0.0, value, 0.0), NumberSequenceKeypoint::new(1.0, value, 0.0)] });
@@ -808,6 +814,9 @@ fn default_supplement() -> [(&'static str, &'static str, Variant); 30] {
         ("ParticleEmitter", "WarpScrollSpeedX", constant(0.0)),
         ("ParticleEmitter", "WarpScrollSpeedY", constant(0.0)),
         ("ParticleEmitter", "AlphaErosion", constant(0.0)),
+        // (Roblox's API reference: "The default value is Enum.VirtualCursorMode.Default", "It defaults to false")
+        ("StarterGui", "VirtualCursorMode", first()),
+        ("TeleportOptions", "ForcePublicServer", Variant::Bool(false)),
     ]
 }
 
@@ -926,6 +935,8 @@ const PROPERTY_SUPPLEMENT: &[(&str, &str, &str, &str, bool, bool)] = &[
     ("ParticleEmitter", "WarpScrollSpeedX", "NumberSequence", "NumberSequence", true, true),
     ("ParticleEmitter", "WarpScrollSpeedY", "NumberSequence", "NumberSequence", true, true),
     ("ParticleEmitter", "AlphaErosion", "NumberSequence", "NumberSequence", true, true),
+    // (Roblox's API reference lists it; the dump is older. Mutually exclusive with the routing fields: lua/services.luau)
+    ("TeleportOptions", "ForcePublicServer", "boolean", "bool", true, true),
 ];
 
 /// Of [`PROPERTY_SUPPLEMENT`], the read-only ones (no Write permit: "Unable to assign property DeviceTrustLevel. Property is read

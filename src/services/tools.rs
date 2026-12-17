@@ -732,6 +732,18 @@ pub(crate) fn from_client(engine: &Engine, bridge: &crate::loopback::Bridge, too
                 core::fire_event(&mut state, tool, event, Vec::new());
             }
         }
+        ToolAct::Interact(event) => {
+            let Some(target) = bridge.ids.borrow().view(crate::loopback::Side::Server).to_server.get(tool) else { return };
+            let Some((player, _)) = bridge.player.get() else { return };
+            crate::world::interact::from_client(engine, target, player, event);
+        }
+    }
+}
+
+/// A loopback client's player made `event` of a ClickDetector or a ProximityPrompt: its server's fires it too (world/interact.rs)
+pub(crate) fn send_interaction(state: &State, target: InstanceId, event: NameId) {
+    if let Some(link) = state.collection.tools.link.as_ref() {
+        link.send(crate::loopback::Side::Client, Msg::Tool { tool: target, act: ToolAct::Interact(event) });
     }
 }
 
@@ -966,6 +978,10 @@ pub(crate) fn activate(engine: &Engine, tool: InstanceId, event: &str) -> bool {
 /// MouseButton1 pressed (`begin`) or released for the local player's tool (context_actions::deliver): Activated, unless the tool is
 /// ManualActivationOnly, or Deactivated, as [`activate`] fires them (an enabled, equipped tool; a loopback client's server hears it)
 pub(crate) fn clicked(engine: &Engine, tool: InstanceId, begin: bool) {
+    // (a click with Ctrl held activates no tool)
+    if !crate::world::interact::tool_click(engine, begin) {
+        return;
+    }
     if begin {
         let state = engine.state.borrow();
         let manual = state.collection.tools.names.and_then(|names| names.manual_activation_only);

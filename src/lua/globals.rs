@@ -1229,6 +1229,10 @@ pub fn set_identity(state: &mut crate::State, reflection: &crate::Reflection, pl
     let identity = &profile.identity;
     core::raw_set_silent(state, reflection, player, K::DisplayName as NameId, Value::String(Str::from(identity.display_name())));
     core::raw_set_silent(state, reflection, player, K::UserId as NameId, Value::Number(identity.user_id()));
+    // (Player.CharacterAppearanceId: "By default, this property is the UserId")
+    if let Some(appearance) = reflection.name_id("CharacterAppearanceId") {
+        core::raw_set_silent(state, reflection, player, appearance, Value::Number(identity.user_id()));
+    }
     let mut set = |name: &str, value: Value| {
         if let Some(name) = reflection.name_id(name) {
             core::raw_set_silent(state, reflection, player, name, value);

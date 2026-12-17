@@ -2252,11 +2252,60 @@ fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, opt
                     LuaValue::UserData(ud) => ud.borrow::<super::lua::types::LEnumItem>().ok().map(|i| i.0),
                     _ => None,
                 };
-                let text = item.map(|i| engine.reflection.enum_item_info(i).name.to_string()).unwrap_or_default();
-                Ok(values([string_value(lua, &text)?]))
+                let abbreviated = match args.get(2) {
+                    LuaValue::UserData(ud) => ud.borrow::<super::lua::types::LEnumItem>().is_ok_and(|format| &*engine.reflection.enum_item_info(format.0).name == "Abbreviated"),
+                    LuaValue::String(format) => &*format.as_bytes() == b"Abbreviated",
+                    LuaValue::Number(format) => *format as i64 == 1,
+                    _ => false,
+                };
+                let name = item.map(|i| &*engine.reflection.enum_item_info(i).name).unwrap_or_default();
+                Ok(values([string_value(lua, key_string(name, abbreviated, engine.gamepad_brand.get()))?]))
             }));
         }
     }
+}
+
+/// A connected gamepad whose buttons UserInputService:GetStringForKeyCode names (a host that has one sets [`Engine::gamepad_brand`])
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GamepadBrand {
+    Xbox,
+    PlayStation,
+}
+
+/// UserInputService:GetStringForKeyCode (its page of Roblox's API reference) for a KeyCode's name: "a string representing a key the
+/// user should press in order to input a given KeyCode", on a QWERTY keyboard of the US layout (Equals is "=", At is "2", since "@ is
+/// typed with Shift 2"); a key that types nothing, and one of the numeric keypad, keep the KeyCode's name ("LeftControl").
+/// `abbreviated`: "LCtrl" for LeftControl, "Bksp" for Backspace and "Esc" for Escape; "if no abbreviation exists for the given key
+/// code, the default string is returned" (the page names those three). A gamepad's buttons by the connected `gamepad`'s table there;
+/// ButtonSelect is "ButtonTouchpad and ButtonShare" on a PlayStation's, the first here.
+pub fn key_string(name: &str, abbreviated: bool, gamepad: Option<GamepadBrand>) -> &str {
+    /// (the KeyCode, the key of the US layout that types it, with Shift for a symbol that needs it)
+    const KEYS: &[(&str, &str)] = &[
+        ("QuotedDouble", "'"), ("Hash", "3"), ("Dollar", "4"), ("Percent", "5"), ("Ampersand", "7"), ("Quote", "'"), ("LeftParenthesis", "9"),
+        ("RightParenthesis", "0"), ("Asterisk", "8"), ("Plus", "="), ("Comma", ","), ("Minus", "-"), ("Period", "."), ("Slash", "/"),
+        ("Zero", "0"), ("One", "1"), ("Two", "2"), ("Three", "3"), ("Four", "4"), ("Five", "5"), ("Six", "6"), ("Seven", "7"), ("Eight", "8"),
+        ("Nine", "9"), ("Colon", ";"), ("Semicolon", ";"), ("LessThan", ","), ("Equals", "="), ("GreaterThan", "."), ("Question", "/"),
+        ("At", "2"), ("LeftBracket", "["), ("BackSlash", "\\"), ("RightBracket", "]"), ("Caret", "6"), ("Underscore", "-"), ("Backquote", "`"),
+        ("LeftCurly", "["), ("Pipe", "\\"), ("RightCurly", "]"), ("Tilde", "`"),
+    ];
+    const SHORT: &[(&str, &str)] = &[("LeftControl", "LCtrl"), ("Backspace", "Bksp"), ("Escape", "Esc")];
+    /// (the KeyCode, a PlayStation's, an Xbox's)
+    const BUTTONS: &[(&str, &str, &str)] = &[
+        ("ButtonA", "ButtonCross", "ButtonA"), ("ButtonB", "ButtonCircle", "ButtonB"), ("ButtonX", "ButtonSquare", "ButtonX"),
+        ("ButtonY", "ButtonTriangle", "ButtonY"), ("ButtonL1", "ButtonL1", "ButtonLB"), ("ButtonL2", "ButtonL2", "ButtonLT"),
+        ("ButtonL3", "ButtonL3", "ButtonLS"), ("ButtonR1", "ButtonR1", "ButtonRB"), ("ButtonR2", "ButtonR2", "ButtonRT"),
+        ("ButtonR3", "ButtonR3", "ButtonRS"), ("ButtonStart", "ButtonOptions", "ButtonStart"), ("ButtonSelect", "ButtonTouchpad", "ButtonSelect"),
+    ];
+    let of = |table: &[(&str, &'static str)]| table.iter().find(|(key, _)| *key == name).map(|&(_, text)| text);
+    if let Some(short) = of(SHORT).filter(|_| abbreviated) {
+        return short;
+    }
+    if let Some(brand) = gamepad
+        && let Some(&(_, playstation, xbox)) = BUTTONS.iter().find(|(key, ..)| *key == name)
+    {
+        return if brand == GamepadBrand::Xbox { xbox } else { playstation };
+    }
+    of(KEYS).unwrap_or(name)
 }
 
 /// The settings GetCore reads on a client (Roblox's StarterGui documentation; VRRotationIntensity only with VR on, which no
@@ -3145,6 +3194,21 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
             let value = match convert::coerce(lua, engine, &info, &value)? {
                 Value::Number(number) => Value::Number(number.clamp(low, high)),
                 other => other,
+            };
+            set_property(engine, id, name, value);
+            Ok(())
+        }));
+    }
+    // InputBinding.PressedThreshold "must be greater than or equal to ReleasedThreshold or else it will be clamped to" it, and
+    // ReleasedThreshold "must be less than or equal to PressedThreshold or else it will be clamped to" it (their pages)
+    for (member, other, at_least) in [("PressedThreshold", "ReleasedThreshold", true), ("ReleasedThreshold", "PressedThreshold", false)] {
+        let (Some(binding), Some(name), Some(other)) = (class(&reflection, "InputBinding"), n(member), n(other)) else { continue };
+        behaviors.add_setter(binding, name, Rc::new(move |lua, engine, id, value| {
+            let Some(info) = engine.reflection.class_property(binding, name).cloned() else { return Ok(()) };
+            let limit = engine.state.borrow().dom.number(id, other);
+            let value = match (convert::coerce(lua, engine, &info, &value)?, limit) {
+                (Value::Number(number), Some(limit)) => Value::Number(if at_least { number.max(limit) } else { number.min(limit) }),
+                (value, _) => value,
             };
             set_property(engine, id, name, value);
             Ok(())

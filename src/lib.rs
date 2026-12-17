@@ -997,6 +997,8 @@ pub struct State {
     pub humanoids: world::humanoid::Humanoids,
     /// Sounds' loads and playback (world/sound.rs)
     pub sounds: world::sound::Sounds,
+    /// What a client's player has under its mouse and in its hands: ClickDetectors and ProximityPrompts (world/interact.rs)
+    pub interact: world::interact::Interact,
     /// WireframeHandleAdornments' lines and texts (world/wireframe.rs)
     pub wireframes: world::wireframe::Wireframes,
     /// A client's own character's mood track (world/character_mood.rs; none until its Character changes)
@@ -1436,6 +1438,8 @@ pub struct Engine {
     /// This run's server put Roblox's default RbxCharacterSounds in (player_scripts.rs): its clients' character sounds are r-engine's
     /// own (world/character_sounds.rs), which count it as Roblox's and not the place's
     pub(crate) default_sounds: Cell<bool>,
+    /// The gamepad a host has connected, when it knows its make: what GetStringForKeyCode calls its buttons (services::key_string)
+    pub gamepad_brand: Cell<Option<services::GamepadBrand>>,
     /// Raw pointer to the game VM's shared script-environment metatable (lua/modules.rs env_meta), so VM checks
     /// on game threads skip looking up `r-engine.vm` even when Actor VMs exist
     pub(crate) game_env_meta: Cell<*const std::ffi::c_void>,
@@ -1483,6 +1487,7 @@ impl Engine {
                 cameras: Default::default(),
                 humanoids: Default::default(),
                 sounds: Default::default(),
+                interact: Default::default(),
                 wireframes: Default::default(),
                 mood: None,
                 terrain: Default::default(),
@@ -1523,6 +1528,7 @@ impl Engine {
             has_parallel_pending: Cell::new(false),
             player_animate: RefCell::new(None),
             default_sounds: Cell::new(false),
+            gamepad_brand: Cell::new(None),
             game_env_meta: Cell::new(std::ptr::null()),
         }))
     }

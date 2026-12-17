@@ -86,6 +86,9 @@ pub enum ToolAct {
     Equip { humanoid: InstanceId },
     /// Tool:Activate (true) or Deactivate: the server's tool fires Activated or Deactivated
     Activate(bool),
+    /// No tool: an event of the ClickDetector or ProximityPrompt `tool` that the client's player made, which the server's fires too
+    /// with its player (world/interact.rs)
+    Interact(NameId),
 }
 
 const _: () = assert!(std::mem::size_of::<Msg>() <= 64);

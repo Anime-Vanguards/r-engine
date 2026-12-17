@@ -32,6 +32,7 @@ pub mod frame;
 pub mod gravity;
 pub mod grid;
 pub mod humanoid;
+pub mod interact;
 pub mod joints;
 pub(crate) mod model_bounds;
 pub mod mouse;
@@ -491,6 +492,23 @@ fn set_cframe(engine: &Engine, id: InstanceId, transform: &Affine3A) {
     core::raw_set(&mut state, &engine.reflection, &hooks, id, cframe_name(engine), frame::cframe_value(transform));
 }
 
+/// Tool.GripPos, GripRight and GripUp, views of its Grip (the Tool page of Roblox's API reference: "All of these properties are stored in
+/// a single CFrame in the Tool.Grip property", GripRight its R00, R10, R20, GripUp its R01, R11, R21). The page gives GripForward as
+/// "the R02, R12, and R22 values"; r-engine still reads it as -R02, -R12, -R22, to agree with its own older default of 0, 0, -1 for an
+/// identity Grip. That default is no Studio fact: the sign is a known difference from the page until Studio is recorded. A change fires
+/// Grip's events alone (tools/parity/probes/loopback/character_client_tools.luau, "property writes").
+fn grip_view(engine: &Rc<Engine>, view: &str, read: fn(&Affine3A) -> Vec3, write: fn(&mut Affine3A, Vec3)) {
+    let Some(grip) = name(engine, "Grip") else { return };
+    let read: ReadFn = Rc::new(move |value| frame::vector_value(read(&frame::affine_of(value))));
+    let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
+        let Some(value) = frame::vector_of(&value) else { return };
+        let mut next = frame::affine_of(state.dom.raw_get(id, grip));
+        write(&mut next, value);
+        core::raw_set(state, reflection, hooks, id, grip, frame::cframe_value(&next));
+    });
+    derived::add_view(engine, "Tool", view, "Grip", ViewEvents::None, read, write);
+}
+
 /// A view of a CFrame property: `read` turns the transform into the view's value, `write` the
 /// assigned value and the current transform into the new one. `alone`: writing it moves a part
 /// without its assembly (BasePart Position / Orientation / Rotation, joints.rs).
@@ -658,6 +676,10 @@ pub fn install(engine: &Rc<Engine>) {
     world_member(engine, "WorldAxis", read_axis, Some(write_axis));
     world_member(engine, "WorldSecondaryAxis", read_secondary_axis, Some(write_secondary_axis));
     bone_member(engine, "TransformedCFrame", transformed_cframe);
+    grip_view(engine, "GripPos", frame::translation, |grip, at| *grip = frame::with_translation(grip, at));
+    grip_view(engine, "GripRight", |grip| Vec3::from(grip.matrix3.x_axis), |grip, axis| grip.matrix3.x_axis = axis.into());
+    grip_view(engine, "GripUp", |grip| Vec3::from(grip.matrix3.y_axis), |grip, axis| grip.matrix3.y_axis = axis.into());
+    grip_view(engine, "GripForward", |grip| -Vec3::from(grip.matrix3.z_axis), |grip, axis| grip.matrix3.z_axis = (-axis).into());
     bone_member(engine, "TransformedWorldCFrame", transformed_world_cframe);
 
     let reflection = engine.reflection.clone();
@@ -806,6 +828,7 @@ pub fn install(engine: &Rc<Engine>) {
     terrain_colors::install(engine);
     camera::install(engine);
     mouse::install(engine);
+    interact::install(engine);
     keep_homes(engine);
     joints::install(engine);
     gravity::install(engine);
