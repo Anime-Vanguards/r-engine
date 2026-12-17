@@ -90,12 +90,16 @@ enum Kind {
     Direction2D,
     Direction3D,
     ViewportPosition,
-    /// Studio 0.751's item after ViewportPosition: its state reads false until set (recording parity/input_actions,
-    /// 2026-12-16); what Fire and bindings do with it is not recorded yet, so Fire refuses every value and no binding drives it
+    /// Studio 0.751's item after ViewportPosition, which the reference does not list. Studio treats it as a Bool: its state reads
+    /// false until set, Fire takes a boolean (Pressed, then StateChanged) and refuses a CFrame, a Vector3 and a number with a
+    /// Bool's error (recording parity/input_actions, 2026-12-17). The reference says otherwise of every type (InputAction:Fire:
+    /// "This method will only accept a `state` parameter that matches the InputAction.Type"), so a Studio that takes CFrames here
+    /// shows up as a difference from that recording. What a device binding does with one is not recorded: none drives it.
     CFrame,
 }
 
 impl Kind {
+    /// The type as Fire's error names it
     fn name(self) -> &'static str {
         match self {
             Kind::Bool => "Bool",
@@ -103,7 +107,7 @@ impl Kind {
             Kind::Direction2D => "Direction2D",
             Kind::Direction3D => "Direction3D",
             Kind::ViewportPosition => "ViewportPosition",
-            Kind::CFrame => "CFrame",
+            Kind::CFrame => "Bool",
         }
     }
 
@@ -121,17 +125,16 @@ impl Kind {
     /// What Fire takes, by name (its error) and as a state.
     fn expects(self) -> &'static str {
         match self {
-            Kind::Bool => "bool",
+            Kind::Bool | Kind::CFrame => "bool",
             Kind::Direction1D => "number",
             Kind::Direction2D | Kind::ViewportPosition => "Vector2",
             Kind::Direction3D => "Vector3",
-            Kind::CFrame => "CFrame",
         }
     }
 
     fn read(self, value: &LuaValue) -> Option<ActionState> {
         match (self, value) {
-            (Kind::Bool, LuaValue::Boolean(on)) => Some(ActionState::Bool(*on)),
+            (Kind::Bool | Kind::CFrame, LuaValue::Boolean(on)) => Some(ActionState::Bool(*on)),
             (Kind::Direction1D, LuaValue::Number(n)) => Some(ActionState::Number(*n as f32)),
             (Kind::Direction1D, LuaValue::Integer(n)) => Some(ActionState::Number(*n as f32)),
             (Kind::Direction2D | Kind::ViewportPosition, value) => match convert::from_lua(value) {

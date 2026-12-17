@@ -16397,6 +16397,36 @@ fn input_action_type_cframe_reads_false() {
     assert!(output.iter().any(|l| l == line), "{output:?}");
 }
 
+/// Studio 0.751 fires an InputActionType.CFrame action as a Bool: a boolean sets it with Pressed, then StateChanged; a CFrame, a
+/// Vector3 and a number fail with a Bool's error and change nothing (recording parity/input_actions, 2026-12-17).
+#[test]
+fn input_action_type_cframe_fires_as_a_bool() {
+    let (lua, engine) = start();
+    run(&lua, &engine, r#"
+        local Context = Instance.new("InputContext")
+        local Action = Instance.new("InputAction")
+        Action.Type = Enum.InputActionType.CFrame
+        Action.Parent = Context
+        Context.Parent = workspace
+        shared.Seen = {}
+        Action.Pressed:Connect(function() table.insert(shared.Seen, "Pressed") end)
+        Action.StateChanged:Connect(function(State) table.insert(shared.Seen, "StateChanged " .. tostring(State)) end)
+        shared.Errors = {}
+        for _, State in { CFrame.new(1, 2, 3), Vector3.new(1, 2, 3), 1 } do
+            local Ok, Message = pcall(Action.Fire, Action, State)
+            assert(not Ok and Action:GetState() == false)
+            table.insert(shared.Errors, Message)
+        end
+        Action:Fire(true)
+        assert(Action:GetState() == true)
+    "#);
+    let output = run(&lua, &engine, r#"print("seen", table.concat(shared.Seen, ",")) print("errors", table.concat(shared.Errors, "|"))"#);
+    let error = "Action:Fire() on InputActionType.Bool should be called with a bool state";
+    for line in ["print: seen Pressed,StateChanged true".to_string(), format!("print: errors {error}|{error}|{error}")] {
+        assert!(output.contains(&line), "{output:?}");
+    }
+}
+
 /// A host's device input reaches bound actions through services::input_actions::deliver as a 0.747 client delivers keys
 /// and buttons (measured with a client's own key and mouse input): a key's binding presses a Bool and gives a
 /// Direction1D its Scale; modifiers must be down first and their release releases; composites sum and clamp; a sinking
