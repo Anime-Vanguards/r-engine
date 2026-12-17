@@ -63,7 +63,7 @@ fn fredoka_one_measures_as_a_studio_client_and_server_do() {
 /// fredoka_one_measures_as_a_studio_client_and_server_do. `(Enum.Font, family file, weight, "Mg" bounds, " " bounds)`.
 #[test]
 fn labels_measure_as_a_studio_client_measures_them() {
-    let labels: [(&str, &str, &str, [(i32, i32); 34], [(i32, i32); 34]); 3] = [
+    let labels: [Label; 3] = [
         ("SourceSans", "SourceSansPro", "Regular", [
             (2, 1), (3, 2), (6, 5), (7, 6), (8, 7), (9, 8), (10, 9), (11, 10), (12, 11), (13, 12), (14, 13), (15, 14), (16, 15),
             (16, 16), (17, 17), (18, 18), (19, 19), (20, 20), (22, 22), (24, 24), (26, 26), (28, 28), (30, 30), (32, 32),
@@ -101,6 +101,10 @@ fn labels_measure_as_a_studio_client_measures_them() {
         }
     }
 }
+
+/// A label row of [`labels_measure_as_a_studio_client_measures_them`]: Enum.Font, family file, weight, and the "Mg" and " "
+/// bounds at each of [`SWEEP_SIZES`]
+type Label = (&'static str, &'static str, &'static str, [(i32, i32); 34], [(i32, i32); 34]);
 
 /// The TextSizes the ui-text size-sweep board measures at
 const SWEEP_SIZES: [f64; 34] = [1.0, 2.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 36.0, 40.0, 44.0, 48.0, 56.0, 64.0, 72.0, 80.0, 90.0, 100.0];
