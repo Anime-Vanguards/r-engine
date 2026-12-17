@@ -3143,8 +3143,8 @@ print("OK")
             "AudioSortType", "AvatarEffectType", "AvatarSettingsTouchAndQueryDetectionMode", "ExperienceRatingResult",
             "FeatureChannelEncoding", "FeatureMatchingSource", "FeatureNormalization", "FeatureSelectionMode", "FollowTwistBoneAxisMode",
             "GameDownloadPhase", "GameDownloadResult", "GameDownloadStartResult", "GuiNavigationDirection", "MetadataFieldType",
-            "OrthographicMode", "ParticleEmitter2DEmissionMode", "PlayerDeviceTrustDecision", "PlayerDeviceTrustLevel", "ProjectionType",
-            "ReplicationMode", "RobuxTransferEligibility", "SerializationFormat", "TestCaseStatus", "TestRunStatus", "UIBlurStrength",
+            "OrthographicMode", "ParticleEmitter2DEmissionMode", "PlayerDeviceTrustDecision", "PlayerDeviceTrustLevel", "PlayerPresence",
+            "ProjectionType", "ReplicationMode", "RobuxTransferEligibility", "SerializationFormat", "TestCaseStatus", "TestRunStatus", "UIBlurStrength",
             "VRPresentationMode",
             // items
             "AnimationValueNodeType.FeatureMatching", "AppShellActionType.CampaignPageLoaded", "AppShellActionType.TapCampaignPageTab",

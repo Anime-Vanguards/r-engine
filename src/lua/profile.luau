@@ -97,11 +97,10 @@ end
 -- Identity: the player's verified state, and its name and its friends' (the profile's player by its UserId, on a server as on
 -- its client, where the local player is the same)
 Wrap("Player", "IsVerified", function(Stub, Self, ...)
+	-- (the stub first: a client's call raises)
+	local Answer = Stub(Self, ...)
 	local Verified = Field(ProfileOf(Self), "identity", "verified")
-	if Verified ~= nil then
-		return Verified
-	end
-	return Stub(Self, ...)
+	return if Verified ~= nil then Verified else Answer
 end)
 Wrap("Players", "GetNameFromUserIdAsync", function(Stub, Self, UserId, ...)
 	local Profile = ProfileOfUser(UserId)

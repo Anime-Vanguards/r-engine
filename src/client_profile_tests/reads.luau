@@ -51,6 +51,6 @@ return function(Context)
 	print("names", Players:GetNameFromUserIdAsync(P.UserId), Try(Players.GetNameFromUserIdAsync, Players, 2), Players:GetUserIdFromNameAsync(P.Name), Players:GetUserIdFromNameAsync("Bo"))
 	Json("infos", function() return game:GetService("UserService"):GetUserInfosByUserIdsAsync({ P.UserId, 2 }) end)
 	Json("blocked", function() return game:GetService("StarterGui"):GetCore("GetBlockedUserIds") end)
-	print("player calls", P:IsVerified(), P:GetNetworkPing())
+	print("player calls", Try(P.IsVerified, P), P:GetNetworkPing())
 	print("@done")
 end
