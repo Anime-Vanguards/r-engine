@@ -1434,23 +1434,23 @@
 		},
 		{
 			"line": "PT Serif Regular: 39 20",
-			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+			"why": "PT Serif, a cloud family: r-engine downloads no font and has no open file for it, so it measures it as SourceSans and reports it missing (37 20 here, 38 to 41 in Studio); its missing weights reuse the faces it has loaded, as recording parity-server/text_bounds_cloud/2026-12-17-102228-f44496 shows (Studio 0.751), so each line differs only in its width; open as TEXT-CLOUD"
 		},
 		{
 			"line": "PT Serif Thin from a metamethod: ok 39 20",
-			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+			"why": "PT Serif, a cloud family: r-engine downloads no font and has no open file for it, so it measures it as SourceSans and reports it missing (37 20 here, 38 to 41 in Studio); its missing weights reuse the faces it has loaded, as recording parity-server/text_bounds_cloud/2026-12-17-102228-f44496 shows (Studio 0.751), so each line differs only in its width; open as TEXT-CLOUD"
 		},
 		{
 			"line": "PT Serif Medium from a metamethod: ok 39 20",
-			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+			"why": "PT Serif, a cloud family: r-engine downloads no font and has no open file for it, so it measures it as SourceSans and reports it missing (37 20 here, 38 to 41 in Studio); its missing weights reuse the faces it has loaded, as recording parity-server/text_bounds_cloud/2026-12-17-102228-f44496 shows (Studio 0.751), so each line differs only in its width; open as TEXT-CLOUD"
 		},
 		{
 			"line": "PT Serif Bold: 40 20",
-			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+			"why": "PT Serif, a cloud family: r-engine downloads no font and has no open file for it, so it measures it as SourceSans and reports it missing (37 20 here, 38 to 41 in Studio); its missing weights reuse the faces it has loaded, as recording parity-server/text_bounds_cloud/2026-12-17-102228-f44496 shows (Studio 0.751), so each line differs only in its width; open as TEXT-CLOUD"
 		},
 		{
 			"line": "PT Serif ExtraBold from a metamethod: ok 40 20",
-			"why": "a cloud family (rbxassetid:// or an asset URL): r-engine downloads no font and has no open file for it, so it measures it as SourceSans, loads each weight on its own and reports it missing; a client measures and loads the family's own faces; open as TEXT-CLOUD"
+			"why": "PT Serif, a cloud family: r-engine downloads no font and has no open file for it, so it measures it as SourceSans and reports it missing (37 20 here, 38 to 41 in Studio); its missing weights reuse the faces it has loaded, as recording parity-server/text_bounds_cloud/2026-12-17-102228-f44496 shows (Studio 0.751), so each line differs only in its width; open as TEXT-CLOUD"
 		},
 		{
 			"line": "cloud 11702779409 Bold Normal \"Hello world, Level 12\" 141 20",

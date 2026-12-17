@@ -174,4 +174,11 @@ fn cloud_family_ids_are_read_as_a_client_reads_them() {
     let face = face_named("rbxassetid://12187607287", "Bold", "Normal");
     assert!(!face.exact);
     assert_eq!(face.load, "rbxassetid://12187607287 Bold Normal");
+    // (a cloud family whose faces a recording lists loads the face it picks for one it lacks: PT Serif's)
+    let load = |weight: &str, style: &str| face_named("rbxassetid://12187606624", weight, style).load;
+    assert_eq!(load("Thin", "Normal"), "rbxassetid://12187606624 Regular Normal");
+    assert_eq!(load("Medium", "Normal"), "rbxassetid://12187606624 Regular Normal");
+    assert_eq!(load("SemiBold", "Normal"), "rbxassetid://12187606624 Bold Normal");
+    assert_eq!(load("ExtraBold", "Normal"), "rbxassetid://12187606624 Bold Normal");
+    assert_eq!(load("SemiBold", "Italic"), "rbxassetid://12187606624 Bold Italic");
 }

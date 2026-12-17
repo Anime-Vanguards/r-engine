@@ -227,7 +227,18 @@ fn face_named(named: &str, weight: &str, style: &str) -> Face {
     let own = || format!("{named} {weight} {style}");
     match cloud_id(named) {
         // (a cloud family: no font file of its own here)
-        Some(CloudId::Asset(load)) => return Face { sized: Ok(source_sans), exact: false, load: format!("{load} {weight} {style}") },
+        Some(CloudId::Asset(load)) => {
+            // (a weight or style the family lacks loads the face it picks, when a recording lists the family's faces)
+            let asked = format!("{weight} {style}");
+            let face = match CLOUD_FACES.iter().find(|(id, _)| load.strip_prefix("rbxassetid://") == Some(*id)) {
+                Some((_, faces)) => {
+                    let have: Vec<String> = faces.iter().map(|face| face.to_string()).collect();
+                    picked(&have, weight, style).map_or(asked, str::to_string)
+                }
+                None => asked,
+            };
+            return Face { sized: Ok(source_sans), exact: false, load: format!("{load} {face}") };
+        }
         // (the family's load fails: every face of it raises at once after its first call)
         Some(CloudId::NotFound(load)) => return Face { sized: Err("Request asset was not found"), exact: true, load },
         Some(CloudId::Unread) => return Face { sized: Ok(source_sans), exact: false, load: own() },
@@ -246,6 +257,14 @@ fn face_named(named: &str, weight: &str, style: &str) -> Face {
         None => Face { sized: Ok(source_sans), exact: false, load: own() },
     }
 }
+
+/// The faces of the cloud families whose faces a Studio recording shows, by asset id: a face of its own loads on its first call
+/// (from a metamethod it raises "thread is not yieldable"), and a face the family lacks measures as and loads the one [`picked`]
+/// gives. Only what the recording shows is listed (recording parity-server/text_bounds_cloud/2026-12-17-102228-f44496, Studio
+/// 0.751: in all three sessions PT Serif's Thin and Medium from a metamethod reuse its loaded Regular and ExtraBold its loaded
+/// Bold; in the session that started cold, SemiBold before Bold loads and SemiBold Italic after it each raise, so Bold Italic
+/// is a face of its own). A cloud family not listed loads each weight and style asked for as its own face.
+const CLOUD_FACES: &[(&str, &[&str])] = &[("12187606624", &["Regular Normal", "Bold Normal", "Bold Italic"])];
 
 /// The face a client measures and loads for a weight and style: the face asked for, else the family's Bold from SemiBold up or its
 /// Regular below, in the style asked, else in the other (SourceSansPro ExtraBold is its Bold though the family has Black).
