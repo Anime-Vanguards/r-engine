@@ -768,6 +768,17 @@ Wrap("ConfigService", "GetConfigAsync", function(Stub, Self, ...)
 	return ConfigSnapshot(Values)
 end)
 
+-- A client whose player arrived by a teleport: TeleportService.LocalPlayerArrivedFromTeleport "fires when the Players.LocalPlayer
+-- enters the place following a teleport", with the loading screen it brought (none here) and the teleport's data. A frame in, once
+-- the scripts of ReplicatedFirst, which its page says connect it, have run.
+if R.Side ~= "server" and R.Profile and R.Profile.joinData and (R.Profile.joinData.SourcePlaceId or R.Profile.joinData.TeleportData) then
+	task.spawn(function()
+		task.wait()
+		local Join = R.Profile and R.Profile.joinData
+		R.FireEvent(game:GetService("TeleportService"), "LocalPlayerArrivedFromTeleport", nil, Join and Copied(Join.TeleportData))
+	end)
+end
+
 -- Join data: what the profile's player arrived with (joinData), as a teleport carries it. Its server's Player:GetJoinData
 -- answers a copy at each call, unless a harness gave the player join data of its own (Context.SetJoinData); its client's
 -- TeleportService:GetLocalPlayerTeleportData a copy of its TeleportData.

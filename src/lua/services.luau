@@ -4969,4 +4969,17 @@ do
 	end)
 end
 
+-- StarterPlayer.LoadCharacterLayeredClothing, which a script cannot name: "Writes" and "Reads StarterPlayer.LoadCharacterLayeredClothing"
+-- (Roblox's reference, StarterPlayer)
+Method("StarterPlayer", "SetLoadCharacterLayeredClothing", function(Self, Mode)
+	local Item = if typeof(Mode) == "EnumItem" then Mode else R.GetEnumItem("LoadCharacterLayeredClothing", Mode)
+	if not Item or Item.EnumType ~= Enum.LoadCharacterLayeredClothing then
+		error("Unable to cast value to LoadCharacterLayeredClothing", 0)
+	end
+	RawSet(Self, "LoadCharacterLayeredClothing", Item)
+end)
+Method("StarterPlayer", "GetLoadCharacterLayeredClothing", function(Self)
+	return RawGet(Self, "LoadCharacterLayeredClothing") or Enum.LoadCharacterLayeredClothing.Default
+end)
+
 return true

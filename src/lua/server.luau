@@ -2234,6 +2234,14 @@ end
 		end
 	end
 
+	-- The characters whose appearance is still to come: Player:HasAppearanceLoaded "returns whether or not the appearance of the player's
+	-- Character has loaded"
+	local Undressed = setmetatable({}, { __mode = "k" })
+	Method("Player", "HasAppearanceLoaded", function(Self)
+		local Character = Self.Character
+		return Character ~= nil and not Undressed[Character]
+	end)
+
 	-- A load (Kind: "LoadCharacter", "LoadCharacterAsync", a description's, or the engine's own: "join" for a joining player's, "auto"
 	-- for a dead one's)
 	local function Load(Player, Kind, Description)
@@ -2369,6 +2377,9 @@ end
 				Mute(false)
 			end)
 		end
+		if Avatar and R6 then
+			Undressed[Model] = true
+		end
 		R.SpawnCharacter(Player, Model, Avatar ~= nil and not R6)
 		Mute(false)
 		if Avatar and R6 then
@@ -2378,6 +2389,7 @@ end
 					Mute(true)
 					Rigs.Dress(Model, Humanoid, Avatar, true)
 					Mute(false)
+					Undressed[Model] = nil
 					R.FireEvent(Player, "CharacterAppearanceLoaded", Model)
 				end
 			end)
