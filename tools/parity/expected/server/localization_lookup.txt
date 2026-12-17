@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-25
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/localization_lookup/2026-12-17-211249-6c7008
+# captured: 2026-12-17
 GetTranslator 'es-es' ok Translator<Instance> "es-es" nil:nil "Translator"
 GetTranslator 'en-us' ok Translator<Instance> "en-us" nil:nil "Translator"
 GetTranslator 'fr-fr' ok Translator<Instance> "fr-fr" nil:nil "Translator"
@@ -247,7 +247,7 @@ src EN-US Translate ok "Src text" "Us text"
 src fr en-us ok {[1]=boolean:false,[2]="Key OnlySource not found for locale en-us"} {[1]=boolean:false,[2]="Key NoSource not found for locale en-us"} {[1]=boolean:true,[2]="Us text"}
 src fr fr-fr ok {[1]=boolean:true,[2]="Src text"} {[1]=boolean:true,[2]="Fr"} {[1]=boolean:true,[2]="Src2"}
 src fr es-es ok {[1]=boolean:false,[2]="Key OnlySource not found for locale es-es"} {[1]=boolean:false,[2]="Key NoSource not found for locale es-es"} {[1]=boolean:false,[2]="Key WithUs not found for locale es-es"}
-ctx game ok "aaa" "yo zzz" "ka plain"
+ctx game ok "workspace" "yo zzz" "ka plain"
 ctx Workspace ok "workspace" "yo zzz" "ka plain"
 ctx Workspace.Gui ok "aaa" "yo zzz" "ka plain"
 ctx Workspace.Gui.Label ok "gui label" "yo label" "ka plain"

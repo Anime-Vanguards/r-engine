@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-01
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/humanoid_limbs/2026-12-17-210123-56ec38
+# captured: 2026-12-17
 limbs loose torso nil left nil right nil root nil 
 limbs rootless torso nil left nil right nil root nil 
 limbs r6 torso HumanoidRootPart/Part@Rig left Left Leg/Part@Rig right Right Leg/Part@Rig root HumanoidRootPart/Part@Rig 

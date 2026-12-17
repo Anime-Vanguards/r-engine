@@ -1,4 +1,3 @@
-# source: docs https://create.roblox.com/docs/reference/engine/datatypes/ValueCurveKey
-# source: docs https://create.roblox.com/docs/reference/engine/classes/ValueCurve
-# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
-value first 0.5 4, at 0.5 4, at 2 10
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/docs_value_curve_key_conflict/2026-12-17-210122-70922c
+# captured: 2026-12-17
+value first 0 nil, at 0.5 nil, at 2 nil

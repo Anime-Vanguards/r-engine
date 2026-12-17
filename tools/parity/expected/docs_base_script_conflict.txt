@@ -1,8 +1,4 @@
-# source: docs https://create.roblox.com/docs/reference/engine/classes/BaseScript
-# source: docs https://create.roblox.com/docs/reference/engine/classes/Script
-# source: docs https://create.roblox.com/docs/reference/engine/classes/LocalScript
-# source: docs https://create.roblox.com/docs/reference/engine/classes/ModuleScript
-# source: docs https://create.roblox.com/docs/reference/engine/classes/LuaSourceContainer
-# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
-run-context ok Client
-run-context-server ok Server
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/docs_base_script_conflict/2026-12-17-212433-f23dfd
+# captured: 2026-12-17
+run-context error The current thread cannot write 'RunContext' (lacking capability PluginOrOpenCloud)
+run-context-server error The current thread cannot write 'RunContext' (lacking capability PluginOrOpenCloud)

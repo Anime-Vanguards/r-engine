@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-25
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/localization_entries/2026-12-17-210124-88067d
+# captured: 2026-12-17
 defaults en-us en-us LocalizationTable nil:nil
 GetEntries empty ok {}
 GetContents empty ok "[]"

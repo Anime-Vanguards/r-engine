@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-23
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/ignore_list_holes/2026-12-17-210124-d636b1
+# captured: 2026-12-17
 cutoff hole 3 ok 0
 obscuring hole 3 ok 0
 cutoff holes first 11 ok 0

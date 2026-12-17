@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/datatype_edges/2026-12-17-212635-f99bc5
+# captured: 2026-12-17
 numbersequence ordered ok 0,0.5,1
 colorsequence ordered ok 0,0.5,1
 numbersequence unordered error NumberSequence: all keypoints must be ordered by time

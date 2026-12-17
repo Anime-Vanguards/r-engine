@@ -785,12 +785,28 @@
 	],
 	"memory_category": [
 		{
-			"line": "get-",
-			"why": "a thread's memory category starts as its script's Name: the capture's server Script is named ParityProbe and its client job has no script (`=` and its chunk name), where r-engine runs the probe as a script named after it (lines after a reset or a start read show it)"
+			"line": "get-start ok P045",
+			"why": "a thread's memory category starts as its script's Name, and the recording's script is named by its place in the batch (P045 on the client, P040 on the server); r-engine's is named after the probe. The probe has to print the name apart before these lines can match"
 		},
 		{
-			"line": "set",
-			"why": "a thread's memory category starts as its script's Name: the capture's server Script is named ParityProbe and its client job has no script (`=` and its chunk name), where r-engine runs the probe as a script named after it (lines after a reset or a start read show it)"
+			"line": "set ok P045",
+			"why": "a thread's memory category starts as its script's Name, and the recording's script is named by its place in the batch (P045 on the client, P040 on the server); r-engine's is named after the probe. The probe has to print the name apart before these lines can match"
+		},
+		{
+			"line": "get-after-reset ok P045",
+			"why": "a thread's memory category starts as its script's Name, and the recording's script is named by its place in the batch (P045 on the client, P040 on the server); r-engine's is named after the probe. The probe has to print the name apart before these lines can match"
+		},
+		{
+			"line": "set-none error missing argument #1 to 'setmemorycategory' (string expected) get ok P045",
+			"why": "a thread's memory category starts as its script's Name, and the recording's script is named by its place in the batch (P045 on the client, P040 on the server); r-engine's is named after the probe. The probe has to print the name apart before these lines can match"
+		},
+		{
+			"line": "set-nil error invalid argument #1 to 'setmemorycategory' (string expected, got nil) get ok P045",
+			"why": "a thread's memory category starts as its script's Name, and the recording's script is named by its place in the batch (P045 on the client, P040 on the server); r-engine's is named after the probe. The probe has to print the name apart before these lines can match"
+		},
+		{
+			"line": "set-number ok P045 get ok 5",
+			"why": "a thread's memory category starts as its script's Name, and the recording's script is named by its place in the batch (P045 on the client, P040 on the server); r-engine's is named after the probe. The probe has to print the name apart before these lines can match"
 		}
 	],
 	"parallel_yield_refused": [
@@ -1697,8 +1713,8 @@
 			"why": "a running engine's unit of a Move direction is one or two bits off a float32 unit (1/sqrt of the squared length times each component) in about 1 direction of 25, (1, 1, 0) among them; no rsqrt or double form tried matches more; open as MOVE-UNIT-LAST-BIT"
 		},
 		{
-			"line": "step walktopoint the same ",
-			"why": "a WalkToPoint written the point it already holds leaves MoveDirection none in a client (as a new point and MoveTo do); r-engine's write that changes nothing reaches no hook of the Humanoid's, and a setter for it doubled a WalkToPoint write's cost: open as WALKTOPOINT-SAME-MOVEDIRECTION"
+			"line": "step walktopoint the same |  | f0 MoveDirection=0 0 0, f0 MoveDirection=0 0 0 | 0 0 0",
+			"why": "a WalkToPoint written with the value it has: Studio 0.751 reads MoveDirection 0 0 0 that frame, twice; r-engine 1 0 0 (recording 2026-12-17)"
 		}
 	],
 	"style_api_edges": [
@@ -1747,12 +1763,6 @@
 		{
 			"line": "focused true ",
 			"why": "TextBox:IsFocused() after CaptureFocus: a client (and its server) reads true, r-engine's core false (focus is an input layer's: r-interface's TextBox input); the ContentText the line checks matches"
-		}
-	],
-	"luau_749": [
-		{
-			"line": "while-local",
-			"why": "r-engine runs upstream Luau's flag defaults, and `while local` is behind one that is off"
 		}
 	],
 	"deferred_flush": [
@@ -1911,48 +1921,8 @@
 	],
 	"docs_animation_track_conflict": [
 		{
-			"line": "weight-target-new 1.00000",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
 			"line": "did-loop true",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests fires no DidLoop where a step lands exactly on the clip's end, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_animator_conflict": [
-		{
-			"line": "load-outside-workspace error",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "track-by-id true",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_base_part_conflict": [
-		{
-			"line": "resizeablefaces-truss-count 2",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_base_script_conflict": [
-		{
-			"line": "run-context ok Client",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "run-context-server ok Server",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_camera_conflict": [
-		{
-			"line": "projection-type-set Orthographic",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "orthographic-size-set 20",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+			"why": "Studio 0.751 prints what the docs state (recording 2026-12-17); r-engine prints false and is not fixed yet"
 		}
 	],
 	"docs_camera_diagonal_fov_conflict": [
@@ -1969,470 +1939,14 @@
 			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests (src/world/camera_fov.rs) gives another DiagonalFieldOfView, so r-engine stays as it is until Studio is recorded"
 		}
 	],
-	"docs_chat_defaults_conflict": [
-		{
-			"line": "channels true Folder: RBXGeneral TextChannel, RBXSystem TextChannel",
-			"why": "the docs state this value (expected file names the page); an older measurement of a starting place shows none of these folders, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "commands true Folder",
-			"why": "the docs state this value (expected file names the page); an older measurement of a starting place shows none of these folders, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "RBXClearCommand TextChatCommand",
-			"why": "the docs state this value (expected file names the page); an older measurement of a starting place shows none of these folders, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "RBXConsoleCommand TextChatCommand",
-			"why": "the docs state this value (expected file names the page); an older measurement of a starting place shows none of these folders, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "RBXEmoteCommand TextChatCommand",
-			"why": "the docs state this value (expected file names the page); an older measurement of a starting place shows none of these folders, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "RBXHelpCommand TextChatCommand",
-			"why": "the docs state this value (expected file names the page); an older measurement of a starting place shows none of these folders, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "RBXMuteCommand TextChatCommand",
-			"why": "the docs state this value (expected file names the page); an older measurement of a starting place shows none of these folders, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "RBXTeamCommand TextChatCommand",
-			"why": "the docs state this value (expected file names the page); an older measurement of a starting place shows none of these folders, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "RBXUnmuteCommand TextChatCommand",
-			"why": "the docs state this value (expected file names the page); an older measurement of a starting place shows none of these folders, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "RBXVersionCommand TextChatCommand",
-			"why": "the docs state this value (expected file names the page); an older measurement of a starting place shows none of these folders, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "RBXWhisperCommand TextChatCommand",
-			"why": "the docs state this value (expected file names the page); an older measurement of a starting place shows none of these folders, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_collection_conflict": [
-		{
-			"line": "type Collection",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_compressor_sound_effect_conflict": [
-		{
-			"line": "Threshold-default 0.00000",
-			"why": "the docs state this value (expected file names the page); r-engine's older default is -40, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_content_conflict": [
-		{
-			"line": "from-asset-id-zero None nil nil",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "from-object Object nil object",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "from-object-same true",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_content_provider_conflict": [
-		{
-			"line": "register-encrypted-asset 1",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "register-default-key 1",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "unregister-default-key 1",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_date_time_conflict": [
-		{
-			"line": "iso-round-trip true",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_decal_conflict": [
-		{
-			"line": "map-set EmissiveMaskContent Uri rbxassetid://55",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "map-set NormalMapContent Uri rbxassetid://55",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "map-set RoughnessMapContent Uri rbxassetid://55",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "map-set MetalnessMapContent Uri rbxassetid://55",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_distortion_sound_effect_conflict": [
-		{
-			"line": "Level-default 0.50000",
-			"why": "the docs state this value (expected file names the page); r-engine's older default is 0.75, so r-engine stays as it is until Studio is recorded"
-		}
-	],
 	"docs_editable_image_conflict": [
 		{
 			"line": "rect-lock-alpha-call true",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+			"why": "Studio 0.751 prints what the docs state (recording 2026-12-17); r-engine prints false and is not fixed yet"
 		},
 		{
 			"line": "rect-lock-color-call true",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_equalizer_sound_effect_conflict": [
-		{
-			"line": "LowGain-default 0.00000",
-			"why": "the docs state this value (expected file names the page); r-engine's older defaults are -20 and -10, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "MidGain-default 0.00000",
-			"why": "the docs state this value (expected file names the page); r-engine's older defaults are -20 and -10, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_float_curve_conflict": [
-		{
-			"line": "insert-first true 1",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "insert-before true 1",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "insert-between true 2",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "insert-replace false 2",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "indices-on-key 2 2",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "indices-first-key 1 1",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "indices-before 1 1",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "indices-after 3 3",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_highlight_conflict": [
-		{
-			"line": "default-FillTransparency 0.00000",
-			"why": "the docs state this value (expected file names the page); r-engine's older default is 0.5, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_humanoid_description_conflict": [
-		{
-			"line": "body-type-above 1",
-			"why": "the docs state this value (expected file names the page); an older measurement (description_scales) keeps 2 and -1 as written, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "body-type-below 0",
-			"why": "the docs state this value (expected file names the page); an older measurement (description_scales) keeps 2 and -1 as written, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "proportion-above 1",
-			"why": "the docs state this value (expected file names the page); an older measurement (description_scales) keeps 2 and -1 as written, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "proportion-below 0",
-			"why": "the docs state this value (expected file names the page); an older measurement (description_scales) keeps 2 and -1 as written, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_lighting_conflict": [
-		{
-			"line": "default-Ambient 0 0 0",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "default-OutdoorAmbient 127 127 127",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "default-ShadowSoftness 0.20000",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "default-GlobalShadows true",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "set-LightingStyle Soft",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "set-LightingStyle Realistic",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "set-PrioritizeLightingQuality true true",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "set-PrioritizeLightingQuality false false",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_localization_player_translator_conflict": [
-		{
-			"line": "for-player Translator player's locale true Own Ana",
-			"why": "the docs state this value (expected file names the page); an older measurement gives another Translator, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_localization_table_conflict": [
-		{
-			"line": "example-create 2 K2|Src2||made by example|{}",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_lua_globals_conflict": [
-		{
-			"line": "pairs-returns true true nil",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_marker_curve_conflict": [
-		{
-			"line": "insert-first true 1",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "insert-before true 1",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "insert-between true 2",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "insert-modify false 2",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "insert-control error",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_mesh_part_conflict": [
-		{
-			"line": "render-fidelity Precise Precise",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "render-fidelity Performance Performance",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "apply-mesh-render-fidelity Precise",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_overlap_params_conflict": [
-		{
-			"line": "tolerance-clamp-high 0.05000",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "tolerance-clamp-low 0.00000",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_part_operation_conflict": [
-		{
-			"line": "render-fidelity-precise Precise",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "smoothing-angle-set 45",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "smoothing-angle-set-30 30",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_pose_conflict": [
-		{
-			"line": "subposes-with-other 2",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "subposes-children true",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_pv_instance_conflict": [
-		{
-			"line": "changed-position 0",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "changed-orientation 0",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_rotation_curve_conflict": [
-		{
-			"line": "value-empty true",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "value-empty-later true",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "insert-first true 1",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "insert-before true 1",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "insert-between true 2",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "insert-replace false 2",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "indices-on-key 3 3",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "indices-before 1 1",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "indices-after 3 3",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "setkeys-count 2",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "setkeys-times 1 4",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "remove-default 1 4",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "remove-past-end 1 0",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_service_provider_conflict": [
-		{
-			"line": "find-not-a-service-ok false",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_sound_service_conflict": [
-		{
-			"line": "respectfiltering-default true",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "defaultlistener-enum true",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_starter_player_conflict": [
-		{
-			"line": "create-default-player-module true",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_string_conflict": [
-		{
-			"line": "sub-default-i ok hello",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_terrain_conflict": [
-		{
-			"line": "grass-length-write-ok true",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "grass-length 0.5",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_tool_conflict": [
-		{
-			"line": "grip-components pos 1 2 3 right 0 0 -1 up 0 1 0 forward 1 0 0",
-			"why": "the docs state this value (expected file names the page); r-engine's older default GripForward has the opposite sign, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_truss_part_conflict": [
-		{
-			"line": "size-odd x-y 2 2 even-n true within-max true",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_utf8_conflict": [
-		{
-			"line": "charpattern true",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_value_curve_key_conflict": [
-		{
-			"line": "value first 0.5 4, at 0.5 4, at 2 10",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_vector2int16_conflict": [
-		{
-			"line": "new-round-down-negative -3 -1",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "div-round-down 3 -4",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "div-round-down-2 -3 -3",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_vector3int16_conflict": [
-		{
-			"line": "new-round-down-negative -3 -1 -8",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "div-round-down 3 -4 -3",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+			"why": "Studio 0.751 prints what the docs state (recording 2026-12-17); r-engine prints false and is not fixed yet"
 		}
 	],
 	"docs_log_service_conflict": [
@@ -2445,44 +1959,6 @@
 		{
 			"line": "play-at not yet true, then true",
 			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_run_service_bindings_conflict": [
-		{
-			"line": "BindToAnimation-default sixty a second true, its step true",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "BindToSimulation-default sixty a second true, its step true",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_dock_widget_info_conflict": [
-		{
-			"line": "all DockWidgetPluginGuiInfo InitialEnabled true, InitialEnabledShouldOverrideRestore false, FloatingXSize 200, FloatingYSize 300, MinWidth 150, MinHeight 120",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "override DockWidgetPluginGuiInfo InitialEnabled false, InitialEnabledShouldOverrideRestore true, FloatingXSize 640, FloatingYSize 480, MinWidth 320, MinHeight 240",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "some DockWidgetPluginGuiInfo InitialEnabled true, InitialEnabledShouldOverrideRestore true, FloatingXSize 250, FloatingYSize 0, MinWidth 0, MinHeight 0",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "none DockWidgetPluginGuiInfo InitialEnabled false, InitialEnabledShouldOverrideRestore false, FloatingXSize 0, FloatingYSize 0, MinWidth 0, MinHeight 0",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
-		}
-	],
-	"docs_audio_position_conflict": [
-		{
-			"line": "emitter by a part 1",
-			"why": "docs: with PositionType Instance the PositionInstance places it; a 0.747 client changed nothing for PositionType Instance (audio_attenuation.luau), so r-engine keeps its parent's place. Wanted: a Studio recording"
-		},
-		{
-			"line": "listener by a part 1",
-			"why": "docs: with PositionType Instance the PositionInstance places it; a 0.747 client changed nothing for PositionType Instance (audio_attenuation.luau), so r-engine keeps its parent's place. Wanted: a Studio recording"
 		}
 	],
 	"docs_climb_controller_balance": [
@@ -2631,6 +2107,38 @@
 		{
 			"line": "Enum.UserInputType.Keyboard 268 | ",
 			"why": "how many of the listed inputs a Keyboard binding covers: 268 in Studio 0.751, 259 in r-engine; which nine differ is not worked out (recording 2026-12-17)"
+		}
+	],
+	"datatype_edges_more": [
+		{
+			"line": "lookat up-tiny ok 1 2 3 -0.857492924 -0.291042745 -0.424264073 0 0.824621141 -0.565685451 0.51449573 -0.485071272 -0.707106829 | along ok 1 2 3 -0.857492924 -0.291042745 -0.424264073 0 0.824621141 -0.565685451 0.51449573 -0.485071272 -0.707106829",
+			"why": "CFrame.lookAt and lookAlong with an up vector too short to normalize in float32 still give a rotation in Studio 0.751; r-engine's reads nan (recording 2026-12-17)"
+		}
+	],
+	"global_settings": [
+		{
+			"line": "user-other SerializationService error Not allowed to add that under settings | find ok nil",
+			"why": "Studio 0.751 refuses SerializationService under UserSettings ('Not allowed to add that under settings'); r-engine answers nil (recording 2026-12-17)"
+		}
+	],
+	"instance_new_refusals": [
+		{
+			"line": "AnimationPlayer ok AnimationPlayer nil",
+			"why": "Studio 0.751 lets a game script make an AnimationPlayer; r-engine refuses it for lacking RobloxScript (recording 2026-12-17)"
+		}
+	],
+	"localization_lookup": [
+		{
+			"line": "Player.LocaleId ok \"en-us\"",
+			"why": "a Studio play test's player has a LocaleId (en-us here, the signed-in account's), so its translator finds the keys; r-engine's player has none (recording 2026-12-17)"
+		},
+		{
+			"line": "player translator ok \"en-us\" \"=SharedA\" \"=Hello\"",
+			"why": "a Studio play test's player has a LocaleId (en-us here, the signed-in account's), so its translator finds the keys; r-engine's player has none (recording 2026-12-17)"
+		},
+		{
+			"line": "player ok \"en-us\" \"=Asrc1\" \"Asrc1\"",
+			"why": "a Studio play test's player has a LocaleId (en-us here, the signed-in account's), so its translator finds the keys; r-engine's player has none (recording 2026-12-17)"
 		}
 	]
 }

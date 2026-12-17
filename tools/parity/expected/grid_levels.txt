@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-24
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/grid_levels/2026-12-17-210123-10e1d7
+# captured: 2026-12-17
 markers: K16 K1 K32 K128 K64 K256 K512 K1024 K2048
 cubes: K16 K1 c1 c8 c16 c20.5 K32 c21 c32 c56 K128 K64 c60 c128 K256 c144 c280 K512 c300 c512 K1024 c600 c1024 K2048 c1200 c2048
 rods and plates: K16 K1 rod128 plate36 K32 rod200 rod1024 plate40 plate128 K128 K64 rod2048 plate200 plate400 K256 plate512 plate1024 K512 plate2048 K1024 K2048

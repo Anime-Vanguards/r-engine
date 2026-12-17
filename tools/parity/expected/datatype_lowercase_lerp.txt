@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-25
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/datatype_lowercase_lerp/2026-12-17-212433-325677
+# captured: 2026-12-17
 lib-color3 ok nil nil function [C]|-1|toHSV|0|true nil
 lib-others ok nil nil nil nil nil
 read Color3 [C]|-1|lerp|0|true [C]|-1|Lerp|0|true same=false

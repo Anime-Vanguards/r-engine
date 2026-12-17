@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.748.0.7481526, a playing client of a Studio Play session (script identity 2; Workspace.SignalBehavior Deferred; run through rodeo)
-# captured: 2026-11-25
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/mesh_extents/2026-12-17-210125-7b2c2f
+# captured: 2026-12-17
 2112x520x2112 error Mesh extents size too large. Maximum is (2048, 2048, 2048).
 2048x520x2048 ok 2048 520 2048
 2112 on X error Mesh extents size too large. Maximum is (2048, 2048, 2048).

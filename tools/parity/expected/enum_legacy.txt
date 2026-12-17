@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-17
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/enum_legacy/2026-12-17-210122-8c628b
+# captured: 2026-12-17
 legacy AccessoryType [TeeShirt] ok TShirt 9 Enum.AccessoryType.TShirt false
 legacy AssetType [TeeShirt] ok TShirt 2 Enum.AssetType.TShirt false
 legacy AssetType [TeeShirtAccessory] ok TShirtAccessory 64 Enum.AssetType.TShirtAccessory false

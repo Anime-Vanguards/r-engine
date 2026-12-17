@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/memory_category/2026-12-17-210124-b39680
+# captured: 2026-12-17
 debug dumpcodesize,dumpheap,dumprefs,getmemorycategory,info,loadmodule,profilebegin,profileend,resetmemorycategory,setmemorycategory,traceback,tracerefs
 type setmemorycategory function
 type resetmemorycategory function
@@ -7,15 +7,15 @@ type getmemorycategory function
 type dumpcodesize function
 type profilebegin function
 type profileend function
-get-start ok =<chunk>
-set ok =<chunk>
+get-start ok P045
+set ok P045
 get-after-set ok abc
 set-again ok abc
 reset ok 
-get-after-reset ok def
-set-none error missing argument #1 to 'setmemorycategory' (string expected) get ok def
-set-nil error invalid argument #1 to 'setmemorycategory' (string expected, got nil) get ok def
-set-number ok def get ok 5
+get-after-reset ok P045
+set-none error missing argument #1 to 'setmemorycategory' (string expected) get ok P045
+set-nil error invalid argument #1 to 'setmemorycategory' (string expected, got nil) get ok P045
+set-number ok P045 get ok 5
 set-table error invalid argument #1 to 'setmemorycategory' (string expected, got table) get ok 5
 set-true error invalid argument #1 to 'setmemorycategory' (string expected, got boolean) get ok 5
 set-empty ok 5 get ok 

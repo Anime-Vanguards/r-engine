@@ -1,6 +1,6 @@
-# source: docs https://create.roblox.com/docs/reference/engine/datatypes/DockWidgetPluginGuiInfo
-# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
-all DockWidgetPluginGuiInfo InitialEnabled true, InitialEnabledShouldOverrideRestore false, FloatingXSize 200, FloatingYSize 300, MinWidth 150, MinHeight 120
-override DockWidgetPluginGuiInfo InitialEnabled false, InitialEnabledShouldOverrideRestore true, FloatingXSize 640, FloatingYSize 480, MinWidth 320, MinHeight 240
-some DockWidgetPluginGuiInfo InitialEnabled true, InitialEnabledShouldOverrideRestore true, FloatingXSize 250, FloatingYSize 0, MinWidth 0, MinHeight 0
-none DockWidgetPluginGuiInfo InitialEnabled false, InitialEnabledShouldOverrideRestore false, FloatingXSize 0, FloatingYSize 0, MinWidth 0, MinHeight 0
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/docs_dock_widget_info_conflict/2026-12-17-212434-11c3da
+# captured: 2026-12-17
+all DockWidgetPluginGuiInfo InitialEnabled error, InitialEnabledShouldOverrideRestore error, FloatingXSize error, FloatingYSize error, MinWidth error, MinHeight error
+override DockWidgetPluginGuiInfo InitialEnabled error, InitialEnabledShouldOverrideRestore error, FloatingXSize error, FloatingYSize error, MinWidth error, MinHeight error
+some DockWidgetPluginGuiInfo InitialEnabled error, InitialEnabledShouldOverrideRestore error, FloatingXSize error, FloatingYSize error, MinWidth error, MinHeight error
+none DockWidgetPluginGuiInfo InitialEnabled error, InitialEnabledShouldOverrideRestore error, FloatingXSize error, FloatingYSize error, MinWidth error, MinHeight error

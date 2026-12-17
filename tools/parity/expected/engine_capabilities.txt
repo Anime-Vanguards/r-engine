@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-19
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/engine_capabilities/2026-12-17-210122-0bf2af
+# captured: 2026-12-17
 DefineFastFlag read ok function | call error The current thread cannot call 'DefineFastFlag' (lacking capability RobloxScript) | no-args error The current thread cannot call 'DefineFastFlag' (lacking capability RobloxScript) | tables error The current thread cannot call 'DefineFastFlag' (lacking capability RobloxScript) | caught ok false string
 DefineFastInt read ok function | call error The current thread cannot call 'DefineFastInt' (lacking capability RobloxScript) | no-args error The current thread cannot call 'DefineFastInt' (lacking capability RobloxScript) | tables error The current thread cannot call 'DefineFastInt' (lacking capability RobloxScript) | caught ok false string
 DefineFastString read ok function | call error The current thread cannot call 'DefineFastString' (lacking capability RobloxScript) | no-args error The current thread cannot call 'DefineFastString' (lacking capability RobloxScript) | tables error The current thread cannot call 'DefineFastString' (lacking capability RobloxScript) | caught ok false string

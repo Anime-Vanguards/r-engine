@@ -1,13 +1,13 @@
-# source: docs https://create.roblox.com/docs/reference/engine/classes/TextChatService
-# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
-channels true Folder: RBXGeneral TextChannel, RBXSystem TextChannel
-commands true Folder
-RBXClearCommand TextChatCommand
-RBXConsoleCommand TextChatCommand
-RBXEmoteCommand TextChatCommand
-RBXHelpCommand TextChatCommand
-RBXMuteCommand TextChatCommand
-RBXTeamCommand TextChatCommand
-RBXUnmuteCommand TextChatCommand
-RBXVersionCommand TextChatCommand
-RBXWhisperCommand TextChatCommand
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/docs_chat_defaults_conflict/2026-12-17-212433-3bd0fb
+# captured: 2026-12-17
+channels error @18: attempt to index nil with 'WaitForChild'
+commands error @24: attempt to index nil with 'ClassName'
+RBXClearCommand error @28: attempt to index nil with 'WaitForChild'
+RBXConsoleCommand error @28: attempt to index nil with 'WaitForChild'
+RBXEmoteCommand error @28: attempt to index nil with 'WaitForChild'
+RBXHelpCommand error @28: attempt to index nil with 'WaitForChild'
+RBXMuteCommand error @28: attempt to index nil with 'WaitForChild'
+RBXTeamCommand error @28: attempt to index nil with 'WaitForChild'
+RBXUnmuteCommand error @28: attempt to index nil with 'WaitForChild'
+RBXVersionCommand error @28: attempt to index nil with 'WaitForChild'
+RBXWhisperCommand error @28: attempt to index nil with 'WaitForChild'

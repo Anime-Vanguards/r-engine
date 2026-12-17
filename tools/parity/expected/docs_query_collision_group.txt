@@ -1,0 +1,3 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/docs_query_collision_group/2026-12-17-212435-0e99cc
+# captured: 2026-12-17
+probe-error This API can only be used on the server!

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/model_pivot_part/2026-12-17-210125-d66a64
+# captured: 2026-12-17
 pivot-part grow-0.0001 P1
 pivot-part grow-y-0.0001 P1
 pivot-part shrink-0.0001 P1

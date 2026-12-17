@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-24
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/grid_limits/2026-12-17-210123-d6812b
+# captured: 2026-12-17
 far bound x+, 2^26 -256 -64 -16 -8 -4 0 +8 +16 +64: FFFF-F---
 far bound x-, 2^26 -256 -64 -16 -8 -4 0 +8 +16 +64: FFFF-F---
 far bound y+, 2^26 -256 -64 -16 -8 -4 0 +8 +16 +64: FFFF-F---

@@ -1,16 +1,12 @@
-# source: docs https://create.roblox.com/docs/reference/engine/classes/RotationCurve
-# source: docs https://create.roblox.com/docs/reference/engine/enums/KeyInterpolationMode
-# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
-value-empty true
-value-empty-later true
-insert-first true 1
-insert-before true 1
-insert-between true 2
-insert-replace false 2
-indices-on-key 3 3
-indices-before 1 1
-indices-after 3 3
-setkeys-count 2
-setkeys-times 1 4
-remove-default 1 4
-remove-past-end 1 0
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/docs_rotation_curve_conflict/2026-12-17-212435-35bf9e
+# captured: 2026-12-17
+value-empty false
+value-empty-later false
+insert-first true 0
+insert-before true 0
+insert-between true 1
+insert-replace false 1
+indices-on-key 2 3
+indices-before 1 2
+indices-after 2 3
+probe-error Variant cast failed

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-27
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/euler_lock/2026-12-17-210122-9547c0
+# captured: 2026-12-17
 k1 xyz XYZ 0 1.57079637 0 ; XZY 0 1.57045102 -0 ; YXZ -0 1.57045102 0 ; YZX -0 1.57045102 0 ; ZXY 0 1.57045102 -0 ; ZYX 0 1.57079637 -0 ; ori -0 1.57045102 0 ; xyz 0 1.57079637 0
 k1 yxz XYZ 1.57045102 0 -0 ; XZY 1.57045102 0 -0 ; YXZ 1.57079637 0 0 ; YZX 1.57045102 -0 0 ; ZXY 1.57079637 0 0 ; ZYX 1.57045102 -0 0 ; ori 1.57079637 0 0 ; xyz 1.57045102 0 -0
 k1 -xyz XYZ -0 -1.57079637 0 ; XZY 0 -1.57045102 -0 ; YXZ -0 -1.57045102 0 ; YZX -0 -1.57045102 0 ; ZXY 0 -1.57045102 -0 ; ZYX 0 -1.57079637 -0 ; ori -0 -1.57045102 0 ; xyz -0 -1.57079637 0

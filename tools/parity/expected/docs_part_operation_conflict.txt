@@ -1,8 +1,5 @@
-# source: docs https://create.roblox.com/docs/reference/engine/classes/PartOperation
-# source: docs https://create.roblox.com/docs/reference/engine/classes/UnionOperation
-# source: docs https://create.roblox.com/docs/reference/engine/classes/IntersectOperation
-# source: docs https://create.roblox.com/docs/reference/engine/classes/NegateOperation
-# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
-render-fidelity-precise Precise
-smoothing-angle-set 45
-smoothing-angle-set-30 30
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/docs_part_operation_conflict/2026-12-17-212435-a7dda2
+# captured: 2026-12-17
+render-fidelity-precise Automatic
+smoothing-angle-set 0
+smoothing-angle-set-30 0

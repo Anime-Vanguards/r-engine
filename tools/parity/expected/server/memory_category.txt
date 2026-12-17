@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/memory_category/2026-12-17-211250-c925c4
+# captured: 2026-12-17
 debug dumpcodesize,dumpheap,dumprefs,getmemorycategory,info,loadmodule,profilebegin,profileend,resetmemorycategory,setmemorycategory,traceback,tracerefs
 type setmemorycategory function
 type resetmemorycategory function
@@ -7,15 +7,15 @@ type getmemorycategory function
 type dumpcodesize function
 type profilebegin function
 type profileend function
-get-start ok ParityProbe
-set ok ParityProbe
+get-start ok P040
+set ok P040
 get-after-set ok abc
 set-again ok abc
 reset ok 
-get-after-reset ok ParityProbe
-set-none error missing argument #1 to 'setmemorycategory' (string expected) get ok ParityProbe
-set-nil error invalid argument #1 to 'setmemorycategory' (string expected, got nil) get ok ParityProbe
-set-number ok ParityProbe get ok 5
+get-after-reset ok P040
+set-none error missing argument #1 to 'setmemorycategory' (string expected) get ok P040
+set-nil error invalid argument #1 to 'setmemorycategory' (string expected, got nil) get ok P040
+set-number ok P040 get ok 5
 set-table error invalid argument #1 to 'setmemorycategory' (string expected, got table) get ok 5
 set-true error invalid argument #1 to 'setmemorycategory' (string expected, got boolean) get ok 5
 set-empty ok 5 get ok 

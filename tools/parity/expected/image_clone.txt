@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-28
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/image_clone/2026-12-17-210124-8e6cb1
+# captured: 2026-12-17
 clone label ok Enum.ContentSourceType.Object uri=nil object=EditableImage true string= written=Enum.ContentSourceType.Object uri=nil object=EditableImage copy-string=Enum.ContentSourceType.Uri uri=rbxassetid://5 object=nil original=Enum.ContentSourceType.Object uri=nil object=EditableImage
 clone after destroy ok Enum.ContentSourceType.Object uri=nil object=EditableImage | string=
 clone nested ok Enum.ContentSourceType.Object uri=nil object=EditableImage | true | Enum.ContentSourceType.None uri=nil object=nil

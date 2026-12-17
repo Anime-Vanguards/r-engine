@@ -1,4 +1,4 @@
-# source: docs https://create.roblox.com/docs/reference/engine/datatypes/Vector3int16
-# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
-new-round-down-negative -3 -1 -8
-div-round-down 3 -4 -3
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/docs_vector3int16_conflict/2026-12-17-210122-983924
+# captured: 2026-12-17
+new-round-down-negative -2 0 -7
+div-round-down 3 -3 -2

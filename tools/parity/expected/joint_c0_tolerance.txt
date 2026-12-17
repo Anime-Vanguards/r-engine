@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/joint_c0_tolerance/2026-12-17-210124-3e1e21
+# captured: 2026-12-17
 column 9.9999999999999995e-08 c0 kept part kept
 column 1.4999999999999999e-07 c0 kept part kept
 column 1.9999999999999999e-07 c0 kept part kept

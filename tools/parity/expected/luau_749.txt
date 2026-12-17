@@ -1,15 +1,5 @@
-# engine: Roblox Studio 0.749.0.7491426, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-05
-while-local 2 1 0
-while-local-number number 0
-while-local-number number 1
-while-local-zero 2
-while-local-false false
-while-local-inner inner
-while-local-outer outer
-while-local-captures a b c
-while-local-continue a c
-while-local-break 2
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/luau_749/2026-12-17-210124-d09ec3
+# captured: 2026-12-17
 create-fill 3 {1=x,2=x,3=x}
 create-empty 0 {}
 create-zero 0 {}

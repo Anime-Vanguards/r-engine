@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/long_frame/2026-12-17-210124-6496d6
+# captured: 2026-12-17
 Heartbeat: the clock after the work true, the server's with it true, the game's time within the frame true
 Heartbeat: a clock went back false, a Heartbeat as long as the work true, the longest simulation step 1/15 s true, no step past it true, the Heartbeats add up true
 Heartbeat: the game's time fell behind true, DistributedGameTime with it true

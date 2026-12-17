@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/humanoid_states/2026-12-17-210124-914aed
+# captured: 2026-12-17
 argument none | ok 0 | error Argument 2 missing or nil | error Argument 1 missing or nil true true
 argument nil | ok 0 | error Argument 1 missing or nil | error Argument 1 missing or nil true true
 argument item | ok 0 | ok 0 | ok false false true

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-25
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/localization_lookup/2026-12-17-210124-d22fcf
+# captured: 2026-12-17
 GetTranslator 'es-es' ok Translator<Instance> "es-es" nil:nil "Translator"
 GetTranslator 'en-us' ok Translator<Instance> "en-us" nil:nil "Translator"
 GetTranslator 'fr-fr' ok Translator<Instance> "fr-fr" nil:nil "Translator"
@@ -271,8 +271,8 @@ FormatByKey keyless ok "!Key  not found for locale es-es" "!Key Hello not found 
 GetTableEntries ok "1:1 2:3 3:2 4:8 5:0"
 GetTableEntries arg ok 5 5
 GetTableEntries number ERR "Unable to cast value to Object"
-Player.LocaleId ok ""
-player translator ok "" "!Key Shared not found for locale " "=Hello"
+Player.LocaleId ok "en-us"
+player translator ok "en-us" "=SharedA" "=Hello"
 player async ERR "Publishing the game is required to use GetTranslatorForPlayerAsync API."
 RobloxLocaleId write ERR "Unable to assign property RobloxLocaleId. Property is read only"
 SystemLocaleId write ERR "Unable to assign property SystemLocaleId. Property is read only"
@@ -309,7 +309,7 @@ GetTableEntries number ERR "Unable to cast value to Object"
 GetTableEntries none ok 5
 GetCountryRegionForPlayerAsync workspace ERR "Instance was not a player"
 GetCountryRegionForPlayerAsync number ERR "Unable to cast value to Object"
-player ok "" "!Key A1 not found for locale " "Asrc1"
+player ok "en-us" "=Asrc1" "Asrc1"
 source locales ok "=UsValue" "!Key Bare not found for locale en-us" "=BareSource" "!Key Us1 not found for locale en-us" "=Ussrc1"
 translate source locale ok "BareSource" "BareSource" "UsValue"
 "es-es" es=v-es-es lang=v-es both=v-es two=v-es-mx pt!Key pt not found for locale es-es zh!Key zh not found for locale es-es src!Key src not found for locale es-es srcempty!Key srcempty not found for locale es-es emptyval!Key emptyval not found for locale es-es

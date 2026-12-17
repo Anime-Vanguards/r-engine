@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-13
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/humanoid_descriptions/2026-12-17-210123-c91b9b
+# captured: 2026-12-17
 server false
 loose applied HumanoidDescription HumanoidDescription nil HeightScale=1 WidthScale=1 DepthScale=1 HeadScale=1 BodyTypeScale=0.300000012 ProportionScale=1 HeadColor=0 0 0 TorsoColor=0 0 0 LeftArmColor=0 0 0 RightArmColor=0 0 0 LeftLegColor=0 0 0 RightLegColor=0 0 0
 loose again same false

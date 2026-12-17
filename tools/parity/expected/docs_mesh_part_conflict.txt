@@ -1,8 +1,6 @@
-# source: docs https://create.roblox.com/docs/reference/engine/classes/MeshPart
-# source: docs https://create.roblox.com/docs/reference/engine/enums/RenderFidelity
-# source: docs https://create.roblox.com/docs/reference/engine/datatypes/Content
-# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
-render-fidelity Precise Precise
-render-fidelity Performance Performance
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/docs_mesh_part_conflict/2026-12-17-212434-f7b240
+# captured: 2026-12-17
+render-fidelity Precise Automatic
+render-fidelity Performance Automatic
 render-fidelity Automatic Automatic
-apply-mesh-render-fidelity Precise
+apply-mesh-render-fidelity Automatic

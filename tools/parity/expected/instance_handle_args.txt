@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/instance_handle_args/2026-12-17-210124-18b356
+# captured: 2026-12-17
 new handle-part error @34: invalid argument #2 to 'new' (Instance expected, got InstanceHandle)
 ancestor handle-part error Unable to cast value to Object
 descendant handle-part error Unable to cast value to Object

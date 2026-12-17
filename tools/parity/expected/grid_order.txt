@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-24
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/grid_order/2026-12-17-210123-74e4ab
+# captured: 2026-12-17
 cells along x: anchored, unanchored, anchored, unanchored: a1 u2 a3 u4
 one cell, made a1 u2 a3 u4: u2 u4 a1 a3
 nothing: a1 a2 a3 a4 a5

@@ -1,6 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-28
-AnimationPlayer error The current thread cannot create 'AnimationPlayer' (lacking capability RobloxScript)
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/instance_new_refusals/2026-12-17-210124-87cd0d
+# captured: 2026-12-17
+AnimationPlayer ok AnimationPlayer nil
 AuroraScript error This type can not be instantiated
 AvatarAbilityRules error The current thread cannot create 'AvatarAbilityRules' (lacking capability RobloxScript)
 Breakpoint error The current thread cannot create 'Breakpoint' (lacking capability RobloxScript)

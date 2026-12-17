@@ -1,6 +1,4 @@
-# source: docs https://create.roblox.com/docs/reference/engine/classes/Animator
-# source: docs https://create.roblox.com/docs/reference/engine/classes/Animation
-# source: docs https://create.roblox.com/docs/reference/engine/classes/KeyframeSequenceProvider
-# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
-load-outside-workspace error
-track-by-id true
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/docs_animator_conflict/2026-12-17-212433-93ad17
+# captured: 2026-12-17
+load-outside-workspace ok
+track-by-id false

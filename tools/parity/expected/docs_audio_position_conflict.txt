@@ -1,11 +1,10 @@
-# source: docs https://create.roblox.com/docs/reference/engine/classes/AudioEmitter
-# source: docs https://create.roblox.com/docs/reference/engine/classes/AudioListener
-# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/docs_audio_position_conflict/2026-12-17-212433-12947c
+# captured: 2026-12-17
 emitter by its parent 0
 emitter by nil 0
 emitter by a folder 0
-emitter by a part 1
+emitter by a part 0
 listener by its parent 0
 listener by nil 0
 listener by a folder 0
-listener by a part 1
+listener by a part 0
