@@ -1908,5 +1908,15 @@
 			"line": "box 1 stud from D, Tolerance 1 []",
 			"why": "the reference says GetPartBoundsInBox and GetPartBoundsInRadius test parts' bounding boxes, and OverlapParams.Tolerance is clamped to 0 to 0.05; r-engine tests a ball's own shape and raises on a Tolerance of 1"
 		}
+	],
+	"docs_audio_position_conflict": [
+		{
+			"line": "emitter by a part 1",
+			"why": "docs: with PositionType Instance the PositionInstance places it; a 0.747 client changed nothing for PositionType Instance (audio_attenuation.luau), so r-engine keeps its parent's place. Wanted: a Studio recording"
+		},
+		{
+			"line": "listener by a part 1",
+			"why": "docs: with PositionType Instance the PositionInstance places it; a 0.747 client changed nothing for PositionType Instance (audio_attenuation.luau), so r-engine keeps its parent's place. Wanted: a Studio recording"
+		}
 	]
 }

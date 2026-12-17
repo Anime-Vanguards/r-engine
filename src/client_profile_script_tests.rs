@@ -597,9 +597,9 @@ fn engine_luau_trace_lines_stay_where_they_were() {
     assert_eq!(
         traces,
         [
-            "r-interface.services:32 function Read\nr-interface.services:1147 function RegistryName\nr-interface.services:1175\nReplicatedStorage.RInterfaceFixtures.Traces:3\nr-interface.record:1\nr-interface.prelude:680 function CallBody\n",
-            "r-interface.services:32 function Read\nr-interface.services:1147 function RegistryName\nr-interface.services:1192\nReplicatedStorage.RInterfaceFixtures.Traces:4\nr-interface.record:1\nr-interface.prelude:680 function CallBody\n",
-            "r-interface.services:32 function Read\nr-interface.services:1455 function LogLine\nr-interface.services:1509\nr-interface.services:45\nReplicatedStorage.RInterfaceFixtures.Traces:7\nReplicatedStorage.RInterfaceFixtures.Traces:6\nr-interface.record:1\nr-interface.prelude:680 function CallBody\n",
+            "r-interface.services:32 function Read\nr-interface.services:1284 function RegistryName\nr-interface.services:1312\nReplicatedStorage.RInterfaceFixtures.Traces:3\nr-interface.record:1\nr-interface.prelude:680 function CallBody\n",
+            "r-interface.services:32 function Read\nr-interface.services:1284 function RegistryName\nr-interface.services:1329\nReplicatedStorage.RInterfaceFixtures.Traces:4\nr-interface.record:1\nr-interface.prelude:680 function CallBody\n",
+            "r-interface.services:32 function Read\nr-interface.services:1592 function LogLine\nr-interface.services:1646\nr-interface.services:45\nReplicatedStorage.RInterfaceFixtures.Traces:7\nReplicatedStorage.RInterfaceFixtures.Traces:6\nr-interface.record:1\nr-interface.prelude:680 function CallBody\n",
         ]
     );
 }

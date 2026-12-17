@@ -1,0 +1,14 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AnimationClipProvider
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+made changed image:Walk
+listed true
+frames a=0.50 b=0.25 c=1.00
+frame at 0.4 0
+frame at 0.6 1
+frame at 0.8 2
+frame at 1.7 2
+second changed image:Run+Walk
+overridden changed image:Run+Walk
+frames c=2.00 a=1.00
+other clip c=0.10
+clips Run Walk

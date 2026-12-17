@@ -4415,6 +4415,84 @@ do
 		Change(Self, Kept)
 	end)
 end
+-- The clips a script makes of an animated image's frames (AnimationClipProvider), as Roblox's documentation states them: by the content's
+-- URI, each clip by its name, "only on the client or server that created it". The clips an asset itself has are the web's: a
+-- content no clip was made of reports itself
+do
+	local Made, Signals = {}, {}
+	local function Key(Content)
+		return if typeof(Content) == "Content" then (Content.Uri or Content.Object or "") else tostring(Content)
+	end
+	local function Names(Content)
+		local List = {}
+		for _, Clip in Made[Key(Content)] or {} do
+			table.insert(List, Clip.Name)
+		end
+		return List
+	end
+	local function Clip(Content, Name, Member)
+		for _, Found in Made[Key(Content)] or {} do
+			if Found.Name == Name then
+				return Found
+			end
+		end
+		Missing("AnimationClipProvider", Member)
+		return nil
+	end
+	local function Frames(List)
+		local Copy = {}
+		for Index, Frame in List do
+			Copy[Index] = { FrameName = Frame.FrameName, Duration = Frame.Duration }
+		end
+		return Copy
+	end
+	Method("AnimationClipProvider", "AddAnimatedImageClipAsync", function(_, Content, Name, List)
+		local Id = Key(Content)
+		Made[Id] = Made[Id] or {}
+		local Kept
+		for _, Found in Made[Id] do
+			if Found.Name == Name then
+				Kept = Found
+			end
+		end
+		if Kept then
+			Kept.Frames = Frames(List)
+		else
+			table.insert(Made[Id], { Name = Name, Frames = Frames(List) })
+		end
+		if Signals[Id] then
+			R.FireSignal(Signals[Id], Names(Content))
+		end
+	end)
+	Method("AnimationClipProvider", "GetAnimatedImageClipsAsync", function(_, Content)
+		if not Made[Key(Content)] then
+			Missing("AnimationClipProvider", "GetAnimatedImageClipsAsync")
+		end
+		return Names(Content)
+	end)
+	Method("AnimationClipProvider", "GetAnimatedImageClipFramesAsync", function(_, Content, Name)
+		local Found = Clip(Content, Name, "GetAnimatedImageClipFramesAsync")
+		return if Found then Frames(Found.Frames) else {}
+	end)
+	Method("AnimationClipProvider", "GetAnimatedImageClipsChangedSignal", function(_, Content)
+		local Id = Key(Content)
+		Signals[Id] = Signals[Id] or R.NewSignal("AnimatedImageClipsChanged")
+		return Signals[Id]
+	end)
+	-- (the frame a time falls in, from 1; a time past the end keeps the last: the docs say neither)
+	Method("AnimationClipProvider", "GetAnimatedImageFrameIndexAtTimeAsync", function(_, Content, Name, Time)
+		local Found = Clip(Content, Name, "GetAnimatedImageFrameIndexAtTimeAsync")
+		local List = if Found then Found.Frames else {}
+		local Ends = 0
+		for Index, Frame in List do
+			Ends += Frame.Duration
+			if Time < Ends then
+				return Index
+			end
+		end
+		return math.max(#List, 1)
+	end)
+end
 -- (whom the web counts as having played is a profile's to say, profile.luau: "If no friends have played this game, the method returns
 -- an empty array", Roblox's documentation)
 Method("Player", "GetFriendsWhoPlayedAsync", function()

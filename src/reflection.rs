@@ -699,6 +699,10 @@ const BEHAVIOR_METHODS: &[(&str, &[&str])] = &[
     ("NetworkServer", &["EncryptStringForPlayerId"]),
     ("AssetService", &["GetComposedDecalLayers"]),
     ("PluginManager", &["CreatePlugin"]),
+    ("AnimationClipProvider", &[
+        "AddAnimatedImageClipAsync", "GetAnimatedImageClipFramesAsync", "GetAnimatedImageClipsAsync",
+        "GetAnimatedImageClipsChangedSignal", "GetAnimatedImageFrameIndexAtTimeAsync",
+    ]),
 ];
 
 /// The properties a script reads (and writes) only through the engine's behaviours: (class, name, script type, engine type,
