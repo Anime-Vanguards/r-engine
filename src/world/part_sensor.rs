@@ -2,7 +2,9 @@
 //! BasePart based on Humanoid floor and ladder detection logic". A ControllerManager works its sensor's outputs out from where the
 //! parts are before each step ([`refresh`]). For a script that reads one they are only worked out again when the sensor's own
 //! inputs changed since the last time ([`on_read`]). With UpdateType Manual "the output properties will never change. Instead, you
-//! can write your own scripts to set the output properties as you like".
+//! can write your own scripts to set the output properties as you like". UpdateType is not one of those inputs: a sensor that was
+//! worked out before it went Manual keeps what a script wrote once it is OnRead again, and one that never was looks then
+//! (recordings parity-server/docs_sensor_update_type/2026-12-17-111012-60e89f and physics-probes/eng-phys/sensor_reads/2026-12-17-094229-780965).
 //!
 //! A floor sensor casts its parent part's footprint down the world, at most SearchDistance from its bottom. A ladder sensor
 //! casts rays along its parent's forward vector and senses a TrussPart, or rungs with openings under them ([`rungs`]). The reference
@@ -328,11 +330,6 @@ pub(super) fn install(engine: &Rc<Engine>) -> Option<Rc<Names>> {
         }
     }
     engine.state.borrow_mut().dom.count_of_class(sensor);
-    // (outputs a script wrote while UpdateType was Manual are worked out anew once it is OnRead again)
-    let forgets = names.clone();
-    engine.hooks.borrow_mut().add_non_motion_hook(&[names.update], Box::new(move |state, id, _| {
-        if state.dom.get(id).is_some_and(|object| object.class == sensor) { forgets.worked.borrow_mut().remove(&id); }
-    }));
     // "Fires when one of the sensor's output properties changes value."
     let changed = names.changed;
     engine.hooks.borrow_mut().add_non_motion_hook(&names.outputs(), Box::new(move |state, id, _| {

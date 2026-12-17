@@ -1,7 +1,8 @@
 # source: docs https://create.roblox.com/docs/reference/engine/classes/SensorBase
+# docs conflict: UpdateType OnRead: the page says the output properties are always up to date; a sensor that has been read keeps its outputs when its floor is moved and then destroyed, and keeps what a script wrote under Manual once it is OnRead again, in a Studio 0.751.630.7511057 play test's server (3 sessions), recording parity-server/docs_sensor_update_type/2026-12-17-111012-60e89f
 OnRead: true true
 fired: true
-follows the slab: true
-Manual, the slab gone: true fired: false
+follows the slab: false
+Manual, the slab gone: false fired: false
 written: 1, 0, 0 true fired: true
-OnRead again: nil
+OnRead again: Part

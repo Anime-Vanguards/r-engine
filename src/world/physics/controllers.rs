@@ -792,6 +792,18 @@ mod tests {
             assert(manual.SensedPart == nil)
             manual.UpdateType = Enum.SensorUpdateType.OnRead
             assert(manual.SensedPart ~= nil, "back on OnRead it did not look")
+            -- (recording parity-server/docs_sensor_update_type/2026-12-17-111012-60e89f: one that was read before it went Manual
+            -- keeps what a script wrote once it is OnRead again)
+            local written, holder = sensor(160)
+            local slab = floor(160)
+            assert(written.SensedPart == slab)
+            written.UpdateType = Enum.SensorUpdateType.Manual
+            slab:Destroy()
+            step(2)
+            written.SensedPart = holder
+            step(2)
+            written.UpdateType = Enum.SensorUpdateType.OnRead
+            assert(written.SensedPart == holder, "back on OnRead it looked again")
         "#);
     }
 

@@ -1913,16 +1913,6 @@
 			"why": "a Floor sensor's shape under the front of its parent: Studio 0.751 finds posts there that r-engine's box scaled by 0.95 does not, and the reverse. Open: FLOOR-SENSOR-FRONT"
 		}
 	],
-	"docs_sensor_update_type": [
-		{
-			"line": "follows the slab: true",
-			"why": "r-engine keeps a sensor's outputs when only the parts around it move, as Studio 0.751 does in recording physics-probes/eng-phys/sensor_reads/2026-12-17-094229-780965; this case's own recording (3 sessions) is queued with STUDIO-HARNESS as engphys-18. Open: SENSOR-UPDATE-TYPE"
-		},
-		{
-			"line": "Manual, the slab gone: true fired: false",
-			"why": "r-engine keeps a sensor's outputs when only the parts around it move, as Studio 0.751 does in recording physics-probes/eng-phys/sensor_reads/2026-12-17-094229-780965; this case's own recording (3 sessions) is queued with STUDIO-HARNESS as engphys-18. Open: SENSOR-UPDATE-TYPE"
-		}
-	],
 	"studio_physics_sensor_floor_front": [
 		{
 			"line": "a root 2, 2, 1, posts 2 under its centre from -2.4 to 2.4 along X at -0.7 along Z: ......................xxxxx......................",
