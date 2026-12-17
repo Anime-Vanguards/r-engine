@@ -1,0 +1,92 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 90 of 90 lines all 3 sessions print alike; recording parity-server/text_legacy_wrap/2026-12-17-141315-1fa631
+# captured: 2026-12-17
+Legacy 14 "the lazy dog" wide: unwrapped 103 21 wrapped 103 21
+Legacy 14 "jumps over" wide: unwrapped 94 21 wrapped 94 21
+Legacy 14 "The quick brown fox jumps over the lazy dog" wide: unwrapped 378 21 wrapped 378 21
+Legacy 14 "The quick|brown fox" wide: unwrapped 83 42 wrapped 83 42
+Legacy 14 "the lazy dog|The" wide: unwrapped 103 42 wrapped 103 42
+Legacy 14 pangram width 60: wrapped 52 189 GetTextSize 52 189
+Legacy 14 pangram width 80: wrapped 71 147 GetTextSize 71 147
+Legacy 14 pangram width 100: wrapped 94 105 GetTextSize 94 105
+Legacy 14 pangram width 112: wrapped 103 84 GetTextSize 103 84
+Legacy 14 pangram width 120: wrapped 103 84 GetTextSize 103 84
+Legacy 14 pangram width 140: wrapped 140 63 GetTextSize 140 63
+Legacy 14 pangram width 160: wrapped 156 63 GetTextSize 156 63
+Legacy 14 pangram width 200: wrapped 171 63 GetTextSize 171 63
+Legacy 14 pangram width 260: wrapped 227 42 GetTextSize 227 42
+Legacy 14 pangram width 320: wrapped 302 42 GetTextSize 302 42
+Legacy 18 "the lazy dog" wide: unwrapped 131 27 wrapped 131 27
+Legacy 18 "jumps over" wide: unwrapped 119 27 wrapped 119 27
+Legacy 18 "The quick brown fox jumps over the lazy dog" wide: unwrapped 482 27 wrapped 482 27
+Legacy 18 "The quick|brown fox" wide: unwrapped 106 54 wrapped 106 54
+Legacy 18 "the lazy dog|The" wide: unwrapped 131 54 wrapped 131 54
+Legacy 18 pangram width 60: wrapped 57 270 GetTextSize 57 270
+Legacy 18 pangram width 80: wrapped 67 243 GetTextSize 67 243
+Legacy 18 pangram width 100: wrapped 91 189 GetTextSize 91 189
+Legacy 18 pangram width 112: wrapped 106 135 GetTextSize 106 135
+Legacy 18 pangram width 120: wrapped 119 135 GetTextSize 119 135
+Legacy 18 pangram width 140: wrapped 131 108 GetTextSize 131 108
+Legacy 18 pangram width 160: wrapped 159 108 GetTextSize 159 108
+Legacy 18 pangram width 200: wrapped 199 81 GetTextSize 199 81
+Legacy 18 pangram width 260: wrapped 257 54 GetTextSize 257 54
+Legacy 18 pangram width 320: wrapped 290 54 GetTextSize 290 54
+Legacy 24 "the lazy dog" wide: unwrapped 173 36 wrapped 173 36
+Legacy 24 "jumps over" wide: unwrapped 157 36 wrapped 157 36
+Legacy 24 "The quick brown fox jumps over the lazy dog" wide: unwrapped 637 36 wrapped 637 36
+Legacy 24 "The quick|brown fox" wide: unwrapped 140 72 wrapped 140 72
+Legacy 24 "the lazy dog|The" wide: unwrapped 173 72 wrapped 173 72
+Legacy 24 pangram width 60: wrapped 59 468 GetTextSize 59 468
+Legacy 24 pangram width 80: wrapped 75 360 GetTextSize 75 360
+Legacy 24 pangram width 100: wrapped 88 324 GetTextSize 88 324
+Legacy 24 pangram width 112: wrapped 111 288 GetTextSize 111 288
+Legacy 24 pangram width 120: wrapped 120 252 GetTextSize 120 252
+Legacy 24 pangram width 140: wrapped 140 180 GetTextSize 140 180
+Legacy 24 pangram width 160: wrapped 157 180 GetTextSize 157 180
+Legacy 24 pangram width 200: wrapped 174 144 GetTextSize 174 144
+Legacy 24 pangram width 260: wrapped 236 108 GetTextSize 236 108
+Legacy 24 pangram width 320: wrapped 288 108 GetTextSize 288 108
+Arial 21 "the lazy dog" wide: unwrapped 103 21 wrapped 103 21
+Arial 21 "jumps over" wide: unwrapped 94 21 wrapped 94 21
+Arial 21 "The quick brown fox jumps over the lazy dog" wide: unwrapped 378 21 wrapped 378 21
+Arial 21 "The quick|brown fox" wide: unwrapped 83 42 wrapped 83 42
+Arial 21 "the lazy dog|The" wide: unwrapped 103 42 wrapped 103 42
+Arial 21 pangram width 60: wrapped 52 189 GetTextSize 52 189
+Arial 21 pangram width 80: wrapped 71 147 GetTextSize 71 147
+Arial 21 pangram width 100: wrapped 94 105 GetTextSize 94 105
+Arial 21 pangram width 112: wrapped 103 84 GetTextSize 103 84
+Arial 21 pangram width 120: wrapped 103 84 GetTextSize 103 84
+Arial 21 pangram width 140: wrapped 140 63 GetTextSize 140 63
+Arial 21 pangram width 160: wrapped 156 63 GetTextSize 156 63
+Arial 21 pangram width 200: wrapped 171 63 GetTextSize 171 63
+Arial 21 pangram width 260: wrapped 227 42 GetTextSize 227 42
+Arial 21 pangram width 320: wrapped 302 42 GetTextSize 302 42
+Arial 27 "the lazy dog" wide: unwrapped 131 27 wrapped 131 27
+Arial 27 "jumps over" wide: unwrapped 119 27 wrapped 119 27
+Arial 27 "The quick brown fox jumps over the lazy dog" wide: unwrapped 482 27 wrapped 482 27
+Arial 27 "The quick|brown fox" wide: unwrapped 106 54 wrapped 106 54
+Arial 27 "the lazy dog|The" wide: unwrapped 131 54 wrapped 131 54
+Arial 27 pangram width 60: wrapped 57 270 GetTextSize 57 270
+Arial 27 pangram width 80: wrapped 67 243 GetTextSize 67 243
+Arial 27 pangram width 100: wrapped 91 189 GetTextSize 91 189
+Arial 27 pangram width 112: wrapped 106 135 GetTextSize 106 135
+Arial 27 pangram width 120: wrapped 119 135 GetTextSize 119 135
+Arial 27 pangram width 140: wrapped 131 108 GetTextSize 131 108
+Arial 27 pangram width 160: wrapped 159 108 GetTextSize 159 108
+Arial 27 pangram width 200: wrapped 199 81 GetTextSize 199 81
+Arial 27 pangram width 260: wrapped 257 54 GetTextSize 257 54
+Arial 27 pangram width 320: wrapped 290 54 GetTextSize 290 54
+Arial 36 "the lazy dog" wide: unwrapped 173 36 wrapped 173 36
+Arial 36 "jumps over" wide: unwrapped 157 36 wrapped 157 36
+Arial 36 "The quick brown fox jumps over the lazy dog" wide: unwrapped 637 36 wrapped 637 36
+Arial 36 "The quick|brown fox" wide: unwrapped 140 72 wrapped 140 72
+Arial 36 "the lazy dog|The" wide: unwrapped 173 72 wrapped 173 72
+Arial 36 pangram width 60: wrapped 59 468 GetTextSize 59 468
+Arial 36 pangram width 80: wrapped 75 360 GetTextSize 75 360
+Arial 36 pangram width 100: wrapped 88 324 GetTextSize 88 324
+Arial 36 pangram width 112: wrapped 111 288 GetTextSize 111 288
+Arial 36 pangram width 120: wrapped 120 252 GetTextSize 120 252
+Arial 36 pangram width 140: wrapped 140 180 GetTextSize 140 180
+Arial 36 pangram width 160: wrapped 157 180 GetTextSize 157 180
+Arial 36 pangram width 200: wrapped 174 144 GetTextSize 174 144
+Arial 36 pangram width 260: wrapped 236 108 GetTextSize 236 108
+Arial 36 pangram width 320: wrapped 288 108 GetTextSize 288 108

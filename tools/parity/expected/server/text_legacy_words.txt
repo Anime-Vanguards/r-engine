@@ -1,0 +1,38 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 36 of 36 lines all 3 sessions print alike; recording parity-server/text_legacy_words/2026-12-17-130326-98eb82
+# captured: 2026-12-17
+size 14 "The": label 33 21 GetTextSize 33 21
+size 14 "quick": label 45 21 GetTextSize 45 21
+size 14 "brown": label 52 21 GetTextSize 52 21
+size 14 "fox": label 26 21 GetTextSize 26 21
+size 14 "jumps": label 51 21 GetTextSize 51 21
+size 14 "over": label 37 21 GetTextSize 37 21
+size 14 "the": label 27 21 GetTextSize 27 21
+size 14 "lazy": label 34 21 GetTextSize 34 21
+size 14 "dog": label 32 21 GetTextSize 32 21
+size 14 " ": label 5 21 GetTextSize 5 21
+size 14 "a b": label 27 21 GetTextSize 27 21
+size 14 "The quick brown fox jumps over the lazy dog": label 378 21 GetTextSize 378 21
+size 18 "The": label 42 27 GetTextSize 42 27
+size 18 "quick": label 57 27 GetTextSize 57 27
+size 18 "brown": label 66 27 GetTextSize 66 27
+size 18 "fox": label 32 27 GetTextSize 32 27
+size 18 "jumps": label 65 27 GetTextSize 65 27
+size 18 "over": label 47 27 GetTextSize 47 27
+size 18 "the": label 34 27 GetTextSize 34 27
+size 18 "lazy": label 43 27 GetTextSize 43 27
+size 18 "dog": label 41 27 GetTextSize 41 27
+size 18 " ": label 7 27 GetTextSize 7 27
+size 18 "a b": label 34 27 GetTextSize 34 27
+size 18 "The quick brown fox jumps over the lazy dog": label 482 27 GetTextSize 482 27
+size 24 "The": label 55 36 GetTextSize 55 36
+size 24 "quick": label 75 36 GetTextSize 75 36
+size 24 "brown": label 88 36 GetTextSize 88 36
+size 24 "fox": label 43 36 GetTextSize 43 36
+size 24 "jumps": label 86 36 GetTextSize 86 36
+size 24 "over": label 63 36 GetTextSize 63 36
+size 24 "the": label 45 36 GetTextSize 45 36
+size 24 "lazy": label 57 36 GetTextSize 57 36
+size 24 "dog": label 54 36 GetTextSize 54 36
+size 24 " ": label 9 36 GetTextSize 9 36
+size 24 "a b": label 45 36 GetTextSize 45 36
+size 24 "The quick brown fox jumps over the lazy dog": label 637 36 GetTextSize 637 36
