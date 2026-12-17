@@ -1979,20 +1979,6 @@
 			"why": "Studio 0.751 lets the spinning block pass LimitAngle1 at Attachment1 (the case's docs conflict names the recording); r-engine holds it at the limit, as the reference says. Open: LEFT.md of the physics lane, ROD-LIMIT1"
 		}
 	],
-	"localization_lookup": [
-		{
-			"line": "Player.LocaleId ok ",
-			"why": "expected file is the Studio 0.747 capture; the probe's Studio 0.751 recording parity/localization_lookup/2026-12-17-022213-f4e79d (two takes equal) has this line with en-us, as r-engine prints it; the entry that brings the 0.751 expected file removes this"
-		},
-		{
-			"line": "player translator ok ",
-			"why": "expected file is the Studio 0.747 capture; the probe's Studio 0.751 recording parity/localization_lookup/2026-12-17-022213-f4e79d (two takes equal) has this line with en-us, as r-engine prints it; the entry that brings the 0.751 expected file removes this"
-		},
-		{
-			"line": "player ok \"\" \"!Key A1 ",
-			"why": "expected file is the Studio 0.747 capture; the probe's Studio 0.751 recording parity/localization_lookup/2026-12-17-022213-f4e79d (two takes equal) has this line with en-us, as r-engine prints it; the entry that brings the 0.751 expected file removes this"
-		}
-	],
 	"animation_writes": [
 		{
 			"line": "parent nil name Idle length at load 4.30000019",
@@ -2143,12 +2129,12 @@
 	],
 	"docs_run_service_bindings_conflict": [
 		{
-			"line": "BindToAnimation-default sixty a second true, its step true",
-			"why": "the docs state this value (expected file names the page); r-engine prints otherwise. A Studio 0.751 recording printed r-engine's lines, but whether a callback runs sixty times a second follows the recording PC's frame rate, so it does not decide this: the probe is to print what no frame rate changes"
+			"line": "BindToAnimation-frequency default as often as Hz60 true, Hz15 a quarter as often true, steps default true Hz60 true Hz15 true",
+			"why": "the docs state this value (expected file names the page): a binding with no frequency runs as often as one at Enum.StepFrequency.Hz60 and its deltaTime is 1/60 s; r-engine's default binding runs at 30 Hz"
 		},
 		{
-			"line": "BindToSimulation-default sixty a second true, its step true",
-			"why": "the docs state this value (expected file names the page); r-engine prints otherwise. A Studio 0.751 recording printed r-engine's lines, but whether a callback runs sixty times a second follows the recording PC's frame rate, so it does not decide this: the probe is to print what no frame rate changes"
+			"line": "BindToSimulation-frequency default as often as Hz60 true, Hz15 a quarter as often true, steps default true Hz60 true Hz15 true",
+			"why": "the docs state this value (expected file names the page): a binding with no frequency runs as often as one at Enum.StepFrequency.Hz60 and its deltaTime is 1/60 s; r-engine's default binding runs at 30 Hz"
 		}
 	],
 	"studio_players_client_writes": [
