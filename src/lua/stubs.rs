@@ -1236,6 +1236,11 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.set("FetchStatus", super::lua_fn(lua, move |_, uri: String| Ok(crate::services::content_provider::status(&e, &uri)))?)?;
     let e = engine.clone();
     r.set("FetchQueueSize", super::lua_fn(lua, move |_, ()| Ok(crate::services::content_provider::queue_size(&e)))?)?;
+    // BasePart:BindToCollisionSummaries' signal for a part: what the engine fires each frame with the part's contact summaries
+    let e = engine.clone();
+    r.set("CollisionSummaries", super::lua_fn(lua, move |lua, part: LuaValue| {
+        signal_value(lua, &e, crate::world::physics::summaries::signal(&e, instance_of(&part)?))
+    })?)?;
     let e = engine.clone();
     r.set("FetchStatusSignal", super::lua_fn(lua, move |lua, key: String| {
         signal_value(lua, &e, crate::services::content_provider::signal(&e, &key))

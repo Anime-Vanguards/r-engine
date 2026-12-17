@@ -4110,14 +4110,14 @@ do
 		end)
 	end
 
-	-- BasePart:BindToCollisionSummaries "Throws an error if callback is nil, or if the part is not a descendant of Workspace", and
-	-- "Destroying the part disconnects its subscriptions". The summaries themselves are not made: each call reports it
-	Method("BasePart", "BindToCollisionSummaries", function(Self)
+	-- BasePart:BindToCollisionSummaries "Throws an error if callback is nil, or if the part is not a descendant of Workspace".
+	-- The callback connects to the part's summary signal, which the engine fires once per frame after the simulation steps with
+	-- the frame's array (world/physics/summaries.rs); disconnecting it, or destroying the part, ends the subscription
+	Method("BasePart", "BindToCollisionSummaries", function(Self, Callback)
 		if not Self:IsDescendantOf(workspace) then
 			error("BindToCollisionSummaries needs a part in the Workspace", 0)
 		end
-		Missing("BasePart", "BindToCollisionSummaries")
-		return Self:GetPropertyChangedSignal("Archivable"):Connect(function() end)
+		return R.CollisionSummaries(Self):Connect(Callback)
 	end)
 
 	-- AssetService:CreateDecalAsync: "at least one must be provided"; "Asset IDs, URI-based content, and Content.none are not

@@ -1757,8 +1757,10 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                 }
             });
             crate::world::broadphase::index_parts(engine);
+            // BindToCollisionSummaries: "Once per frame, after the simulation has stepped" (Roblox's BasePart reference)
+            let summaries = engine.options.physics && crate::world::physics::summaries::deliver(lua, engine)?;
             // Both the touch and removal phase probes in Studio 0.747 delivered callbacks before PostSimulation.
-            if physics_signals {
+            if physics_signals || summaries {
                 super::scheduler::flush_deferred(lua, engine)?;
                 super::lua::actors::parallel_point(lua, engine)?;
             }

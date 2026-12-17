@@ -8269,6 +8269,60 @@ fn rigid_physics_script_impulse_reaches_friction_on_the_first_frame() {
     "#, 1.0);
 }
 
+/// BasePart:BindToCollisionSummaries as Roblox's BasePart reference states it: one array per frame after the step, the subscribed
+/// part as Part0, a unit normal flipped for the other side's own subscription, none for CanCollide false, none after Disconnect
+/// or Destroy
+#[test]
+fn collision_summaries_report_each_subscribed_side_of_a_landing() {
+    check_with(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, ..Options::default() }, r#"
+        local floor = Instance.new("Part")
+        floor.Size, floor.Position, floor.Anchored, floor.Parent = Vector3.new(40, 2, 40), Vector3.new(0, 0, 0), true, workspace
+        local block = Instance.new("Part")
+        block.Size, block.Position, block.Parent = Vector3.new(2, 2, 2), Vector3.new(0, 6, 0), workspace
+        local ghost = Instance.new("Part")
+        ghost.Size, ghost.Position, ghost.CanCollide, ghost.Parent = Vector3.new(2, 2, 2), Vector3.new(10, 6, 0), false, workspace
+        local mine, floors, ghosts, calls = nil, nil, 0, 0
+        local frame = 0
+        local step = game:GetService("RunService").PostSimulation
+        step:Connect(function() frame += 1 end)
+        local framesSeen = {}
+        local connection = block:BindToCollisionSummaries(function(summaries)
+            calls += 1
+            assert(not framesSeen[frame], "two calls in one frame")
+            framesSeen[frame] = true
+            mine = mine or summaries
+        end)
+        local floorConnection = floor:BindToCollisionSummaries(function(summaries) floors = floors or summaries end)
+        ghost:BindToCollisionSummaries(function() ghosts += 1 end)
+        assert(not pcall(function() Instance.new("Part"):BindToCollisionSummaries(function() end) end), "outside the Workspace")
+        for _ = 1, 120 do
+            if mine and floors then break end
+            step:Wait()
+        end
+        assert(mine and floors, "no summaries")
+        local first = mine[1]
+        assert(first.Part0 == block and first.Part1 == floor, "parts")
+        assert(math.abs(first.Normal.Magnitude - 1) < 1e-3, "unit normal")
+        assert(first.RelativeVelocity.Y > 1, "the floor approaches: " .. tostring(first.RelativeVelocity))
+        assert(math.abs(first.Point.Y - 1) < 1, "point " .. tostring(first.Point))
+        assert(type(first.Area) == "number" and first.Area > 0 and type(first.Time) == "number", "area and time")
+        local other = floors[1]
+        assert(other.Part0 == floor and other.Part1 == block, "the floor's own view")
+        assert((other.Normal + first.Normal).Magnitude < 1e-3, "flipped normal")
+        assert((other.RelativeVelocity + first.RelativeVelocity).Magnitude < 1e-3, "flipped velocity")
+        connection:Disconnect()
+        floorConnection:Disconnect()
+        local before = calls
+        for _ = 1, 10 do step:Wait() end
+        assert(calls == before, "called after Disconnect")
+        assert(ghosts == 0, "CanCollide false reported")
+        local live = block:BindToCollisionSummaries(function() end)
+        assert(live.Connected, "connected")
+        block:Destroy()
+        assert(not live.Connected, "Destroy disconnects")
+    "#, 4.0);
+}
+
 #[test]
 fn rigid_physics_world_starts_follow_a_distant_assembly_and_preserve_endpoint_cadence() {
     use super::physics::rows::{self, Row, Source, Step};

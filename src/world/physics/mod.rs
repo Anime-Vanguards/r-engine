@@ -21,6 +21,7 @@ mod sleep;
 mod solver;
 mod fallen;
 mod stiffness;
+pub(crate) mod summaries;
 
 use std::rc::Rc;
 use std::time::Instant;
@@ -192,6 +193,8 @@ pub(crate) struct Physics {
     islands: Islands,
     contacts: Contacts,
     events: events::Events,
+    /// BindToCollisionSummaries' subscriptions and the frame's patches (summaries.rs)
+    summaries: summaries::Summaries,
     solver: Solver,
     fallen: fallen::FallenParts,
     sources: rows::Sources,
@@ -257,7 +260,9 @@ pub(super) fn install(engine: &Rc<Engine>, sensor: Option<Rc<super::part_sensor:
         placed: Vec::new(),
         hierarchy_scratch: Vec::new(), reframed: Vec::new(), driven_bodies: Vec::new(), prepared: 0, awake_parts: 0, gravity: 196.2, clock,
         bodies: Bodies::default(), aero: Vec::new(), broad: Broad::default(), sleep: Sleep::default(), sleep_changed: true,
-        islands: Islands::default(), contacts: Contacts::default(), events: events::Events::new(r), solver: Solver::default(),
+        islands: Islands::default(), contacts: Contacts::default(), events: events::Events::new(r),
+        summaries: summaries::Summaries::default(),
+        solver: Solver::default(),
         sources: rows::Sources::default(), foci: Vec::new(), spheres: Vec::new(),
         fallen: fallen::FallenParts::new(r),
         mass_parts: Vec::new(), timings: crate::env_track::var_os(crate::env_track::Key::R_ENGINE_PHYSICS_TIMING).filter(|v| v == "1").map(|_| Vec::with_capacity(1024)),
@@ -374,6 +379,7 @@ pub(super) fn install(engine: &Rc<Engine>, sensor: Option<Rc<super::part_sensor:
     hooks.instance_freed.push(Box::new(move |state, id| {
         if let Some(scene) = &mut state.physics {
             scene.events.freed(&state.dom, id);
+            scene.summaries.freed(id);
             scene.fallen.stepped.remove(&id);
             scene.fallen.departed.remove(&id);
             if exclusion == Some(state.dom.at(id).class) { scene.exclusions_changed = true; }
@@ -1671,6 +1677,11 @@ impl Physics {
                 if !self.broad.touch_pairs.is_empty() {
                     let sample = if substep == 0 { events::TouchSample::Start } else { events::TouchSample::Step };
                     self.events.sample(b, &self.broad, state.sched.frame, sample, Some(tick));
+                }
+                // (the patches subscribed parts are in, before this substep's contact solve: summaries.rs)
+                if self.summaries.recording() {
+                    let time = state.sched.time() - (steps - 1 - substep) as f64 * f64::from(h);
+                    self.summaries.record(b, &self.contacts, &self.sleep, tick, time);
                 }
                 humanoid::walk::tick::solve(state, b, &mut self.sources.rows, tick, |b, rows| {
                     self.solver.step(b, &mut self.contacts, &mut self.islands, rows, &self.sources.point_starts, tick);
