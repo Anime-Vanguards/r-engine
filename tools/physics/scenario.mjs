@@ -17,9 +17,9 @@ const source = file => normalize(fs.readFileSync(file, "utf8"));
 const prelude = source(path.join(here, "prelude.luau"));
 const stepWitness = source(path.join(here, "birth-witness.luau"));
 export const preludeHash = digest(prelude);
-// The prelude before a PH frame was 1/60 s of simulated time, when it was one PostSimulation firing. Under one 1/60 s step a
-// frame (r-engine's, and the forced frame clock of the takes captured before 2026-12-16) it ran every frame as this one does,
-// so a fixture or cohort file captured under it still scores; a Studio recording (truth.mjs isRecorded) must use this prelude.
+// The prelude before a recording counted PH frames in simulated time (onFrame). Without onFrame this one runs every frame as
+// it did, so a fixture or cohort file captured under it still scores; a Studio recording (truth.mjs isRecorded) must use this
+// prelude.
 export const frameClockPreludeHash = "330c40ad4dccfa55badc377f968c08febbd0907d433b1976f07dc4a288e9cf24";
 
 export function cohortRanges(value, firstFrame, frames) {
