@@ -2025,23 +2025,21 @@ fn a_surface_gui_takes_its_size_from_its_face() {
     );
 }
 
-/// "Note that Scale is clamped to a minimum of 0.001 to avoid degenerate gradients" (UIGradient.Scale); "ZIndex can only be
-/// negative" (UIShadow.ZIndex)
+/// "Note that Scale is clamped to a minimum of 0.001 to avoid degenerate gradients" (UIGradient.Scale)
 #[test]
-fn a_gradients_scale_and_a_shadows_order_keep_their_documented_ranges() {
+fn a_gradients_scale_keeps_its_documented_minimum() {
     let lines = run(
         r#"
         return function()
-            local Gradient, Shadow = Instance.new("UIGradient"), Instance.new("UIShadow")
+            local Gradient = Instance.new("UIGradient")
             for _, Value in { 0, -2, 0.5, 3 } do
                 Gradient.Scale = Value
-                Shadow.ZIndex = -Value * 2
-                print(math.round(Gradient.Scale * 1e6) / 1e6, Shadow.ZIndex)
+                print(math.round(Gradient.Scale * 1e6) / 1e6)
             end
         end
         "#,
         1.0,
         0.1,
     );
-    assert_eq!(lines, ["print: 0.001 -1", "print: 0.001 -1", "print: 0.5 -1", "print: 3 -6"]);
+    assert_eq!(lines, ["print: 0.001", "print: 0.001", "print: 0.5", "print: 3"]);
 }

@@ -311,10 +311,8 @@ impl Limits {
             ("UIGridLayout", "FillDirectionMaxCells") => Limits::Range(0.0, f64::INFINITY),
             ("UIPageLayout", "TweenTime") => Limits::Range(0.01, f64::INFINITY),
             ("UIScale", "Scale") => Limits::Range(1e-7_f32 as f64, 1000.0),
-            // (documented, not measured: "clamped to a minimum of 0.001 to avoid degenerate gradients"; "ZIndex can only be
-            // negative", so a larger one is kept at the highest there is)
+            // (documented, not measured: "clamped to a minimum of 0.001 to avoid degenerate gradients")
             ("UIGradient", "Scale") => Limits::Range(0.001_f32 as f64, f64::INFINITY),
-            ("UIShadow", "ZIndex") => Limits::Range(f64::NEG_INFINITY, -1.0),
             ("UIAspectRatioConstraint", "AspectRatio") => Limits::Positive,
             _ => Limits::None,
         }

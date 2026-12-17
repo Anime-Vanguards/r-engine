@@ -185,9 +185,6 @@ fn ids(engine: &Engine) -> Option<Rc<Ids>> {
 /// (gui::install, a server's too)
 pub(crate) fn install(engine: &Rc<Engine>) {
     let Some(ids) = ids(engine) else { return };
-    if !engine.options.server() {
-        world::install(engine, &ids);
-    }
     if let Some(name) = engine.reflection.name_id("GetGuiObjectsAtPosition") {
         // (the arguments are cast as a client casts them first: lua/arguments.rs CHECKED_EMULATED)
         let method: crate::services::MethodFn = Rc::new(|lua, engine, id, args| {
