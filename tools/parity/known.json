@@ -2456,15 +2456,15 @@
 	"localization_lookup": [
 		{
 			"line": "Player.LocaleId ok ",
-			"why": "Player.LocaleId is the client's locale and never empty in a Studio play test (0.751.630, the recording parity/docs_input_play_2/2026-12-17-062057-1ceb38), and r-engine answers en-us where a profile names none; this capture is of a headless 0.747 client that has none"
+			"why": "expected file is the Studio 0.747 capture; the probe's Studio 0.751 recording parity/localization_lookup/2026-12-17-022213-f4e79d (two takes equal) has this line with en-us, as r-engine prints it; the entry that brings the 0.751 expected file removes this"
 		},
 		{
 			"line": "player translator ok ",
-			"why": "Player.LocaleId is the client's locale and never empty in a Studio play test (0.751.630, the recording parity/docs_input_play_2/2026-12-17-062057-1ceb38), and r-engine answers en-us where a profile names none; this capture is of a headless 0.747 client that has none"
+			"why": "expected file is the Studio 0.747 capture; the probe's Studio 0.751 recording parity/localization_lookup/2026-12-17-022213-f4e79d (two takes equal) has this line with en-us, as r-engine prints it; the entry that brings the 0.751 expected file removes this"
 		},
 		{
 			"line": "player ok \"\" \"!Key A1 ",
-			"why": "Player.LocaleId is the client's locale and never empty in a Studio play test (0.751.630, the recording parity/docs_input_play_2/2026-12-17-062057-1ceb38), and r-engine answers en-us where a profile names none; this capture is of a headless 0.747 client that has none"
+			"why": "expected file is the Studio 0.747 capture; the probe's Studio 0.751 recording parity/localization_lookup/2026-12-17-022213-f4e79d (two takes equal) has this line with en-us, as r-engine prints it; the entry that brings the 0.751 expected file removes this"
 		}
 	]
 }
