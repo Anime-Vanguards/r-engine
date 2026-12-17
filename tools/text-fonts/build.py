@@ -211,6 +211,7 @@ def main():
         'about': 'Text metrics read from open font files by tools/text-fonts/build.py (sources: tools/text-fonts/sources.json). Font units.',
         'familyFiles': sources['familyFiles'],
         'aliases': {name: {key: value for key, value in alias.items() if key != 'source'} for name, alias in sources['aliases'].items()},
+        'familyFaces': {name: entry['faces'] for name, entry in sources['familyFaces'].items()},
         'faces': dict(sorted(faces.items())),
     }
     with open(OUT, 'w', encoding='utf-8', newline='\n') as file:

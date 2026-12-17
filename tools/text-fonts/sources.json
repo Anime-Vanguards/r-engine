@@ -25,6 +25,7 @@
 		"Jura",
 		"Kalam",
 		"LegacyArial",
+		"LegacyArimo",
 		"LuckiestGuy",
 		"Merriweather",
 		"Michroma",
@@ -45,7 +46,7 @@
 		"Ubuntu",
 		"Zekton"
 	],
-	"familyFilesSource": "The 40 families the Font datatype reference lists (Roblox/creator-docs@77814f23 content/en-us/reference/engine/datatypes/Font.yaml), and the ones Font.fromEnum gives for Arial, Gotham and Legacy (data/font-enums.json; Arial.json in recording parity/style_values)",
+	"familyFilesSource": "The 40 families the Font datatype reference lists (Roblox/creator-docs@77814f23 content/en-us/reference/engine/datatypes/Font.yaml), and the ones Font.fromEnum gives for Arial, Gotham and Legacy (data/font-enums.json; Arial.json in recording parity/style_values); LegacyArimo.json, which a client has too (recording parity-server/text_family_faces)",
 	"aliases": {
 		"Arial": {
 			"family": "Arimo",
@@ -59,6 +60,52 @@
 			"family": "Arimo",
 			"size": 1.5,
 			"source": "recording ui-text/fonts-sizes: Legacy measures as Arimo at 1.5 times the TextSize"
+		},
+		"LegacyArimo": {
+			"family": "Arimo",
+			"source": "recording parity-server/text_family_faces: LegacyArimo measures as Arimo Regular and Bold"
+		}
+	},
+	"familyFaces": {
+		"Inconsolata": {
+			"faces": [
+				"Regular Normal"
+			],
+			"source": "recording parity-server/text_family_faces (Studio 0.751): every weight and style of the family answers as one of these faces"
+		},
+		"LegacyArial": {
+			"faces": [
+				"Regular Normal",
+				"Bold Normal"
+			],
+			"source": "recording parity-server/text_family_faces (Studio 0.751): every weight and style of the family answers as one of these faces"
+		},
+		"LegacyArimo": {
+			"faces": [
+				"Regular Normal",
+				"Bold Normal"
+			],
+			"source": "recording parity-server/text_family_faces (Studio 0.751): every weight and style of the family answers as one of these faces"
+		},
+		"RobotoCondensed": {
+			"faces": [
+				"Light Italic",
+				"Light Normal",
+				"Regular Italic",
+				"Regular Normal",
+				"Bold Italic",
+				"Bold Normal"
+			],
+			"source": "recording parity-server/text_family_faces (Studio 0.751): every weight and style of the family answers as one of these faces"
+		},
+		"RobotoMono": {
+			"faces": [
+				"Regular Italic",
+				"Regular Normal",
+				"Bold Italic",
+				"Bold Normal"
+			],
+			"source": "recording parity-server/text_family_faces (Studio 0.751): every weight and style of the family answers as one of these faces"
 		}
 	},
 	"families": [

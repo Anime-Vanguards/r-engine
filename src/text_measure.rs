@@ -18,8 +18,10 @@
 //! - Lines break greedily ([`measure`]) against the frame's width in device px; a line is `floor(S x DPI)` px tall.
 //! - The answer is in GUI units, the device px divided by the device scale, rounded up to whole units (gui::text::text_bounds).
 //!
-//! A family file is one of those the Font datatype's reference names (and the ones Font.fromEnum gives: data/font-enums.json).
-//! A face a family lacks measures as the face a client picks ([`picked`]). A family with no open font file to read (Builder
+//! A family file is one of those the Font datatype's reference names (and the ones Font.fromEnum gives: data/font-enums.json,
+//! and LegacyArimo). A family file has the faces its font project has, or the ones a Studio server measures it with where it
+//! lists fewer (recording parity-server/text_family_faces), and a face it lacks measures as the face a client picks
+//! ([`picked`]). A family with no open font file to read (Builder
 //! Sans, Builder Extended, Builder Mono, Guru, Highway Gothic, Roman Antique, Zekton, Press Start 2P, Comic Neue Angular,
 //! Accanthis ADF Std) and a cloud family (`rbxassetid://`) measure as SourceSans and are reported missing. A family file a
 //! client lacks raises "Temp read failed." once its load is done, and an `rbxassetid://` that is no asset id "Request asset was
@@ -49,6 +51,9 @@ use crate::{
 struct File {
     family_files: Vec<String>,
     aliases: HashMap<String, Alias>,
+    /// the faces a family file lists where its font project has more ("Regular Normal", ...)
+    #[serde(default)]
+    family_faces: HashMap<String, Vec<String>>,
     faces: HashMap<String, FaceData>,
 }
 
@@ -166,10 +171,18 @@ fn fonts() -> &'static Fonts {
         let path = |name: &str| format!("rbxasset://fonts/families/{name}.json");
         let mut families = HashMap::new();
         for name in &file.family_files {
-            let (slots, size) = match file.aliases.get(name) {
+            let (mut slots, size) = match file.aliases.get(name) {
                 Some(alias) => (own.get(&alias.family).copied().unwrap_or_default(), alias.size.unwrap_or(1.0)),
                 None => (own.get(name).copied().unwrap_or_default(), 1.0),
             };
+            if let Some(listed) = file.family_faces.get(name) {
+                let kept: Vec<usize> = listed.iter().filter_map(|face| face.split_once(' ').and_then(|(weight, style)| slot(weight, style))).collect();
+                for (index, table) in slots.iter_mut().enumerate() {
+                    if !kept.contains(&index) {
+                        *table = None;
+                    }
+                }
+            }
             families.insert(path(name), Family { slots, size });
         }
         let source_sans = own.get("SourceSansPro").and_then(|slots| slots[slot("Regular", "Normal").unwrap_or(0)]).expect("SourceSansPro Regular in data/text-fonts.json");
