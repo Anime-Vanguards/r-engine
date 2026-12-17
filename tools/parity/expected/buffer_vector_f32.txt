@@ -1,9 +1,9 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-20
-vector-f32-native false
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 2880x840 at device scale 1), two sessions agree; recording parity/buffer_vector_f32/2026-12-17-065025-3414fb
+# captured: 2026-12-17
+vector-f32-native true
 read-x3 ok 1 1.5 -2.25 0.333333343 | ok 1 -2.25 0.333333343 1.00000002e+30 | ok 1 1.00000002e+30 -0 7
 read-x2 ok 1 1.5 -2.25 0 | ok 1 0.333333343 1.00000002e+30 0 | ok 1 -0 7 0
-read-unaligned ok 1 0 -1.36468614e-12 -3123882.5 | ok 1 2.52437386e-29 -3.03172418e-13 0
+read-unaligned ok 1 5.85451288e-39 -1.36468614e-12 -3123882.5 | ok 1 2.52437386e-29 -3.03172418e-13 0
 read-x3-bounds last ok 1 1.00000002e+30 -0 7 | past error buffer access out of bounds | end error buffer access out of bounds | negative error buffer access out of bounds
 read-x2-bounds last ok 1 -0 7 0 | past error buffer access out of bounds | end error buffer access out of bounds | negative error buffer access out of bounds
 read-short x3 error buffer access out of bounds | ok 1 0 0 0 | x2 error buffer access out of bounds | ok 1 0 0 0
@@ -12,7 +12,7 @@ read-offset fraction ok 1 -2.25 0.333333343 1.00000002e+30 | nan error buffer ac
 read-offset 2^31 error buffer access out of bounds | 2^32 error buffer access out of bounds | 2^32+4 error buffer access out of bounds | -2^31 error buffer access out of bounds | 2^31-4 error buffer access out of bounds | 1e300 error buffer access out of bounds
 read-offset-string ok 1 -2.25 0.333333343 1.00000002e+30 | ok 1 0.333333343 1.00000002e+30 0
 read-extra-arguments ok 1 1.5 -2.25 0.333333343 | ok 1 1.5 -2.25 0
-read-special ok 1 inf -inf nan | ok 1 0 -0 3.40282347e+38 | ok 1 0 -0 0
+read-special ok 1 inf -inf nan | ok 1 1.40129846e-45 -0 3.40282347e+38 | ok 1 1.40129846e-45 -0 0
 read-x2-zero-z 0 0
 read-type vector Vector3 Vector3 true
 read-select 1 1
@@ -29,4 +29,10 @@ write-subnormal ok 0 000000000000008000000000 | ok 0000000000000000
 write-results 0 0
 round-trip ok 1 0.100000001 -123456.789 16777216 | ok 1 -123456.789 16777216 0 | 0.100000001 -123456.789 16777216
 sweep 4307.5286865234375 errors 494
-arguments (the functions are not in this engine)
+arguments-read none error missing argument #1 to 'F' (buffer expected) | no offset error missing argument #2 to 'F' (number expected) | nil offset error invalid argument #2 to 'F' (number expected, got nil) | table offset error invalid argument #2 to 'F' (number expected, got table) | text offset error invalid argument #2 to 'F' (number expected, got string)
+arguments-read-buffer string error invalid argument #1 to 'F' (buffer expected, got string) | nil error invalid argument #1 to 'F' (buffer expected, got nil) | table error invalid argument #1 to 'F' (buffer expected, got table)
+arguments-write none error missing argument #1 to 'F' (buffer expected) | no value error missing argument #3 to 'F' (vector expected) | nil value error invalid argument #3 to 'F' (vector expected, got nil) | no offset error missing argument #2 to 'F' (number expected)
+arguments-write-value number error invalid argument #3 to 'F' (vector expected, got number) | string error invalid argument #3 to 'F' (vector expected, got string) | table error invalid argument #3 to 'F' (vector expected, got table) | Vector2 error invalid argument #3 to 'F' (vector expected, got Vector2) | CFrame error invalid argument #3 to 'F' (vector expected, got CFrame) | three numbers error invalid argument #3 to 'F' (vector expected, got number)
+arguments-order bad value out of bounds error invalid argument #3 to 'F' (vector expected, got number) | bad offset bad value error invalid argument #2 to 'F' (number expected, got table) | bad buffer bad offset error invalid argument #1 to 'F' (buffer expected, got number)
+arguments-write-untouched 00000000000000000000000000000000
+arguments-offset-negative-fraction ok 1 1.5 -2.25 0.333333343 | ok 1 1.5

@@ -9,8 +9,6 @@
 #include <endian.h>
 #endif
 
-LUAU_FASTFLAGVARIABLE(LuauBufferVectorLibrary)
-
 #include <string.h>
 
 // while C API returns 'size_t' for binary compatibility in case of future extensions,
@@ -447,8 +445,7 @@ int luaopen_buffer(lua_State* L)
     luaL_register(L, LUA_BUFFERLIBNAME, bufferlib);
 
     // register into the buffer table left on the stack by the call above
-    if (FFlag::LuauBufferVectorLibrary)
-        luaL_register(L, NULL, buffervectorlib);
+    luaL_register(L, NULL, buffervectorlib);
 
     return 1;
 }

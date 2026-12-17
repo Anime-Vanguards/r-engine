@@ -26,9 +26,8 @@ fn table_find_fast_path() -> Result<()> {
     Ok(())
 }
 
-/// Luau 0.747 with upstream's flag defaults: the buffer.readvectorf32x* and
-/// writevectorf32x* functions are behind flags that are off, so they do not exist and a call raises as any
-/// missing function's does (the client's own capture: tools/parity/expected/buffer_vector_f32.txt); the integer type and
+/// The buffer library has readvectorf32x2/x3 and writevectorf32x2/x3 and no x4 ones, as Roblox's reference lists them and a Studio
+/// 0.751 play test has them (tools/parity/expected/server/docs_buffer_vector.txt); the integer type and
 /// library are gone, and mlua's default libraries open none; mlua reads every value type by 0.747's tags
 /// (patches/mlua-sys.patch: 0.747 moved each tag after LUA_TNUMBER down by one). Interpreted, and in native code when the
 /// CPU supports it.
@@ -42,16 +41,17 @@ fn release_747_library_and_type_tags_follow_the_client() -> Result<()> {
                 r#"
                 local Names = {}
                 for _, Name in { "readvectorf32x2", "readvectorf32x3", "readvectorf32x4", "writevectorf32x2", "writevectorf32x3", "writevectorf32x4" } do
-                    table.insert(Names, Name .. "=" .. tostring(buffer[Name]))
+                    table.insert(Names, Name .. "=" .. type(buffer[Name]))
                 end
-                local Ok, Message = pcall(function() return buffer.readvectorf32x3(buffer.create(12), 0) end)
-                local Called = Ok and "ok" or (string.find(Message, "attempt to call a nil value", 1, true) and "missing" or Message)
+                local Held = buffer.create(12)
+                buffer.writevectorf32x3(Held, 0, vector.create(1, 2.5, -3))
+                local Called = tostring(buffer.readvectorf32x3(Held, 0) == vector.create(1, 2.5, -3))
                 return table.concat(Names, " ") .. " | " .. Called .. " | integer=" .. tostring(integer)
             "#,
             )
             .set_name("release_747")
             .eval()?;
-        assert_eq!(report, "readvectorf32x2=nil readvectorf32x3=nil readvectorf32x4=nil writevectorf32x2=nil writevectorf32x3=nil writevectorf32x4=nil | missing | integer=nil");
+        assert_eq!(report, "readvectorf32x2=function readvectorf32x3=function readvectorf32x4=nil writevectorf32x2=function writevectorf32x3=function writevectorf32x4=nil | true | integer=nil");
         let values: mlua::MultiValue = lua.load("return nil, true, 1.5, vector.create(1, 2, 3), 'text', {}, print, coroutine.create(print), buffer.create(2)").eval()?;
         let kinds: Vec<&str> = values.iter().map(|value| value.type_name()).collect();
         assert_eq!(kinds, ["nil", "boolean", "number", "vector", "string", "table", "function", "thread", "buffer"]);

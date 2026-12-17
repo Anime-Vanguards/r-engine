@@ -2197,32 +2197,6 @@
 			"why": "the docs state this value (expected file names the page); the page's color table names number 361 \"Medium brown\"; r-engine calls it \"Dirt brown\" (studio_cframe_color_edges records the name)"
 		}
 	],
-	"docs_buffer_vector": [
-		{
-			"line": "vector3-floats 1 2.5 -3",
-			"why": "the docs state this value (expected file names the page); buffer.readvectorf32x2/x3 and writevectorf32x2/x3 are documented; r-engine has none of them (the probe stops at its first call)"
-		},
-		{
-			"line": "vector3-read 1 2.5 -3",
-			"why": "the docs state this value (expected file names the page); buffer.readvectorf32x2/x3 and writevectorf32x2/x3 are documented; r-engine has none of them (the probe stops at its first call)"
-		},
-		{
-			"line": "vector2-floats 4 -0.5 untouched 4294967295",
-			"why": "the docs state this value (expected file names the page); buffer.readvectorf32x2/x3 and writevectorf32x2/x3 are documented; r-engine has none of them (the probe stops at its first call)"
-		},
-		{
-			"line": "vector2-read 4 -0.5 0",
-			"why": "the docs state this value (expected file names the page); buffer.readvectorf32x2/x3 and writevectorf32x2/x3 are documented; r-engine has none of them (the probe stops at its first call)"
-		},
-		{
-			"line": "vector-f32 0.10000000149011612",
-			"why": "the docs state this value (expected file names the page); buffer.readvectorf32x2/x3 and writevectorf32x2/x3 are documented; r-engine has none of them (the probe stops at its first call)"
-		},
-		{
-			"line": "vector-bounds true true false",
-			"why": "the docs state this value (expected file names the page); buffer.readvectorf32x2/x3 and writevectorf32x2/x3 are documented; r-engine has none of them (the probe stops at its first call)"
-		}
-	],
 	"docs_catalog_search_params": [
 		{
 			"line": "bundle-types-read-only true 2",
