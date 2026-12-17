@@ -4031,6 +4031,62 @@ fn rojo_emit_legacy_scripts_mounts_as_rojo_builds_it() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A Rojo project node's `$className` beside a `$path` to a directory Rojo makes a Folder of is the node's class, unreported, as
+/// `rojo build` 7.7.1 takes it (snapshot_project_node refuses the pair only when the `$path`'s own snapshot is no Folder): also
+/// at StarterPlayer.StarterPlayerScripts, a name Rojo gives a class of its own, and at StarterCharacterScripts, which the
+/// engine's StarterPlayer already holds. A `$path` to a directory its init script makes a ModuleScript is still refused.
+#[test]
+fn a_rojo_class_name_beside_a_path_to_a_plain_directory_is_taken_unreported() {
+    let dir = std::env::temp_dir().join(format!("r-engine-class-beside-path-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let files: &[(&str, &str)] = &[
+        (
+            "default.project.json",
+            r#"{ "name": "P", "tree": { "$className": "DataModel",
+                "StarterPlayer": { "$className": "StarterPlayer",
+                    "StarterPlayerScripts": { "$className": "StarterPlayerScripts", "$path": "client" },
+                    "StarterCharacterScripts": { "$className": "StarterCharacterScripts", "$path": "character" } },
+                "ReplicatedStorage": { "$className": "ReplicatedStorage",
+                    "Box": { "$className": "Configuration", "$path": "box" },
+                    "Kit": { "$className": "Model", "$path": "kit" } } } }"#,
+        ),
+        ("client/a.luau", "return 'a'"),
+        ("character/b.luau", "return 'b'"),
+        ("box/c.luau", "return 'c'"),
+        ("kit/init.luau", "return 'kit'"),
+    ];
+    for (relative, text) in files {
+        let file = dir.join(relative);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    }
+    let tree = crate::rojo::Tree::read(&dir.join("default.project.json"), None).unwrap();
+    let (lua, engine) = start();
+    for mount in &tree.mounts {
+        super::project::mount_at(&engine, mount).unwrap();
+    }
+    let output = run(&lua, &engine, r#"
+        local StarterPlayer = game:GetService("StarterPlayer")
+        local RS = game:GetService("ReplicatedStorage")
+        for _, instance in { StarterPlayer.StarterPlayerScripts.a, StarterPlayer.StarterCharacterScripts.b, RS.Box.c, RS.Kit } do
+            print(`{instance.Parent.ClassName} {instance.Parent.Name}: {instance.ClassName} {instance.Name}`)
+        end
+    "#);
+    drop(lua);
+    engine.teardown();
+    let _ = std::fs::remove_dir_all(&dir);
+    let warned: Vec<&String> = output.iter().filter(|line| line.starts_with("warn") || line.starts_with("error")).collect();
+    assert_eq!(warned.len(), 1, "{output:#?}");
+    assert!(warned[0].contains("Kit has \"$className\": \"Model\" and a $path to ") && warned[0].contains("kit, which is a ModuleScript"), "{output:#?}");
+    let printed: Vec<&str> = output.iter().filter_map(|line| line.strip_prefix("print: ")).collect();
+    assert_eq!(printed, [
+        "StarterPlayerScripts StarterPlayerScripts: ModuleScript a",
+        "StarterCharacterScripts StarterCharacterScripts: ModuleScript b",
+        "Configuration Box: ModuleScript c",
+        "ReplicatedStorage ReplicatedStorage: ModuleScript Kit",
+    ]);
+}
+
 /// A nested project whose `emitLegacyScripts` is no boolean (Rojo refuses the build) is reported: a folder's own
 /// default.project.json mounts the folder as it is, a project file beside other files mounts nothing
 #[test]

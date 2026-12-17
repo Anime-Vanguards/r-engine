@@ -73,6 +73,11 @@ pub struct ProjectState {
     /// The Folders the mount made for directories that name no class of their own (no init script, no init.meta.json
     /// className): [`use_studio_hierarchy`] gives each the class the place's hierarchy has at its path
     implicit_dirs: Vec<InstanceId>,
+    /// The mounted directories Rojo makes a Folder of (no init script, no init.csv, no init.meta.json className but Folder) whose
+    /// instance is of another class: the class a place gives StarterPlayerScripts, StarterCharacterScripts or Terrain, or an
+    /// instance of its name the engine already had. A project node's `$className` beside a `$path` to one is taken
+    /// ([`take_node_class`]), as `rojo build` takes it over the Folder.
+    folder_dirs: FxHashSet<InstanceId>,
     /// Mounted files' stamps from the project's listing ([`ScanNode::stamps`])
     pub stamps: FxHashMap<String, crate::files::Stamp>,
     /// Plans imported lazily ([`ModelPlan::instantiate_lazy`])
@@ -3055,7 +3060,10 @@ fn take_node_class(engine: &Engine, found: InstanceId, class_name: &str) -> Resu
     let Some(class) = reflection.class_id(class_name).filter(|&class| !reflection.class(class).service) else { return Ok(()) };
     let mut state = engine.state.borrow_mut();
     let made_class = state.dom.at(found).class;
-    if Some(made_class) != reflection.k(KClass::Folder) {
+    // (a directory Rojo makes a Folder of whose instance has another class, a place's StarterPlayerScripts say, is a Folder
+    // here: `rojo build` 7.7.1 takes the node's class over it, and refuses only a `$path` whose own snapshot is no Folder)
+    let folder_dir = state.project.folder_dirs.remove(&found);
+    if Some(made_class) != reflection.k(KClass::Folder) && !folder_dir {
         return Err(reflection.class(made_class).name.to_string());
     }
     state.dom.set_class(reflection, found, class);
@@ -3163,6 +3171,11 @@ fn mount_plain_directory_as(
         // (a directory that says no class of its own takes the place's, once its hierarchy is known: use_studio_hierarchy)
         if implicit {
             state.project.implicit_dirs.push(child);
+        }
+        let folder = reflection.k(KClass::Folder);
+        let rojo_folder = !made_by_file && meta_class.is_none_or(|(_, id)| Some(id) == folder);
+        if rojo_folder && Some(state.dom.at(child).class) != folder {
+            state.project.folder_dirs.insert(child);
         }
         child
     };
