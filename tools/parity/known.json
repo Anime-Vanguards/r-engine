@@ -2140,5 +2140,15 @@
 			"line": "player ok \"en-us\" \"=Asrc1\" \"Asrc1\"",
 			"why": "a Studio play test's player has a LocaleId (en-us here, the signed-in account's), so its translator finds the keys; r-engine's player has none (recording 2026-12-17)"
 		}
+	],
+	"docs_run_service_bindings_conflict": [
+		{
+			"line": "BindToAnimation-default sixty a second true, its step true",
+			"why": "the docs state this value (expected file names the page); r-engine prints otherwise. A Studio 0.751 recording printed r-engine's lines, but whether a callback runs sixty times a second follows the recording PC's frame rate, so it does not decide this: the probe is to print what no frame rate changes"
+		},
+		{
+			"line": "BindToSimulation-default sixty a second true, its step true",
+			"why": "the docs state this value (expected file names the page); r-engine prints otherwise. A Studio 0.751 recording printed r-engine's lines, but whether a callback runs sixty times a second follows the recording PC's frame rate, so it does not decide this: the probe is to print what no frame rate changes"
+		}
 	]
 }
