@@ -30,7 +30,6 @@ play-weight-target 1.00000
 playing-tracks 1
 weight-current 1.00000
 marker-value spark
-did-loop true
 still-playing true
 adjust-speed-zero 0.00000
 time-position 0.20000

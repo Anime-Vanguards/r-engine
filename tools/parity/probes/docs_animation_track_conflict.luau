@@ -1,7 +1,7 @@
--- What Roblox's reference states of a new track's WeightTarget (expected/docs_animation_track_conflict.txt names the
--- page), kept apart from docs_animation_track.luau: an older measurement kept by r-engine's tests disagrees, so
--- r-engine stays as it is until Studio is recorded.
--- members: AnimationTrack.WeightTarget
+-- What Roblox's reference states of a new track's WeightTarget, and of DidLoop where steps land exactly on the clip's end
+-- (expected/docs_animation_track_conflict.txt names the page), kept apart from docs_animation_track.luau: an older measurement
+-- kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded.
+-- members: AnimationTrack.WeightTarget, AnimationTrack.DidLoop
 local KeyframeSequenceProvider = game:GetService("KeyframeSequenceProvider")
 local function F5(Value)
 	return string.format("%.5f", Value)
@@ -53,3 +53,14 @@ local Track = Animator:LoadAnimation(Animation)
 
 -- WeightTarget "has a default value of 1"
 print("weight-target-new " .. F5(Track.WeightTarget))
+
+-- DidLoop "fires whenever a looped AnimationTrack completes a loop, on the next update" (0.25 s is 15 frames at 60 a second)
+local Loops = 0
+Track.DidLoop:Connect(function()
+	Loops += 1
+end)
+Track:Play()
+task.wait(0.7)
+print("did-loop " .. tostring(Loops > 0))
+Track:Stop(0)
+Model:Destroy()

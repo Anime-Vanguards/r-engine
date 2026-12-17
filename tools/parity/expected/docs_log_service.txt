@@ -5,7 +5,6 @@ info-braces "Value = {result}: 42" MessageInfo
 output "Player Alice joined" MessageOutput context Alice
 warn "Memory usage at 95%" MessageWarning
 log "Event click" MessageInfo context click
-warn-global "DocsPlainWarning" MessageWarning context-nil true
 error-ok false table
 error-fields Failed: timeout / timeout / Failed: timeout / template true stack true
 error-message "Failed: timeout" MessageError

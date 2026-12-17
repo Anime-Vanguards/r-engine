@@ -4,16 +4,16 @@
 -- defaults to 1, Length is the last keyframe's time once loaded, Looped and Priority default to the clip's, Play's
 -- defaults (weight 1, speed 1) and arguments, AdjustSpeed and AdjustWeight (defaults 1), TimePosition set while
 -- playing at speed 0, GetTimeOfKeyframe's earliest keyframe and its error for an unknown name, the marker signal
--- passing the marker's Value, DidLoop on a looped track, Stop moving WeightTarget to 0 and clearing IsPlaying,
+-- passing the marker's Value, Stop moving WeightTarget to 0 and clearing IsPlaying,
 -- Stopped then Ended once the fade is over, the track leaving GetPlayingAnimationTracks, and the animation-graph
 -- parameter methods on a clip that isn't a graph
--- (a new track's WeightTarget: docs_animation_track_conflict.luau)
+-- (a new track's WeightTarget, and DidLoop: docs_animation_track_conflict.luau)
 -- members: AnimationTrack.Animation, AnimationTrack.IsPlaying, AnimationTrack.Length, AnimationTrack.Looped
 -- members: AnimationTrack.Priority, AnimationTrack.Speed, AnimationTrack.TimePosition, AnimationTrack.WeightCurrent
 -- members: AnimationTrack:AdjustSpeed, AnimationTrack:AdjustWeight
 -- members: AnimationTrack:GetMarkerReachedSignal, AnimationTrack:GetParameter, AnimationTrack:GetParameterDefaults
 -- members: AnimationTrack:GetTimeOfKeyframe, AnimationTrack:Play, AnimationTrack:SetParameter, AnimationTrack:Stop
--- members: AnimationTrack.DidLoop, AnimationTrack.Ended, AnimationTrack.Stopped, Animator:GetPlayingAnimationTracks
+-- members: AnimationTrack.Ended, AnimationTrack.Stopped, Animator:GetPlayingAnimationTracks
 local KeyframeSequenceProvider = game:GetService("KeyframeSequenceProvider")
 local function F5(Value)
 	return string.format("%.5f", Value)
@@ -121,10 +121,6 @@ local MarkerValue = nil
 Signal:Connect(function(Value)
 	MarkerValue = MarkerValue or Value
 end)
-local Loops = 0
-Track.DidLoop:Connect(function()
-	Loops += 1
-end)
 local Events = {}
 Track.Stopped:Connect(function()
 	table.insert(Events, "stopped")
@@ -143,7 +139,6 @@ task.wait(0.7)
 -- the weight reaches the target once the 0.1 s fade is over
 print("weight-current " .. F5(Track.WeightCurrent))
 print("marker-value " .. tostring(MarkerValue))
-print("did-loop " .. tostring(Loops > 0))
 print("still-playing " .. tostring(Track.IsPlaying))
 
 -- "freeze the animation at a desired point by setting speed to 0"

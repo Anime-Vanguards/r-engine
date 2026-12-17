@@ -1933,12 +1933,6 @@
 			"why": "expected file is Studio 0.747; awaiting 0.751 recording (parked: needs a view)"
 		}
 	],
-	"docs_log_service": [
-		{
-			"line": "warn-global \"DocsPlainWarning\" MessageWarning context-nil true",
-			"why": "the docs state this value (expected file names the page); warn's MessageOut context is nil, GetLogHistory entries carry their context, ClearOutput clears the history, the history keeps at most 512 entries, GetLogger refuses control characters; r-engine differs on each"
-		}
-	],
 	"docs_assembly_constraint_ranges": [
 		{
 			"line": "BallSocketConstraint Restitution in range after 5: true after -5: true",
@@ -2037,12 +2031,6 @@
 		{
 			"line": "box 1 stud from D, Tolerance 1 []",
 			"why": "the reference says GetPartBoundsInBox and GetPartBoundsInRadius test parts' bounding boxes, and OverlapParams.Tolerance is clamped to 0 to 0.05; r-engine tests a ball's own shape and raises on a Tolerance of 1"
-		}
-	],
-	"docs_animation_track": [
-		{
-			"line": "did-loop true",
-			"why": "the docs state this value (expected file names the page); AnimationTrack.WeightTarget defaults to 1, SetParameter turns infinity into 0, the weight moves toward its target, and the marker signal, DidLoop and Ended fire; r-engine differs on each"
 		}
 	],
 	"docs_base_part_csg": [
@@ -2159,6 +2147,10 @@
 		{
 			"line": "weight-target-new 1.00000",
 			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+		},
+		{
+			"line": "did-loop true",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests fires no DidLoop where a step lands exactly on the clip's end, so r-engine stays as it is until Studio is recorded"
 		}
 	],
 	"docs_animator_conflict": [
@@ -2687,6 +2679,12 @@
 		{
 			"line": "div-round-down 3 -4 -3",
 			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests disagrees, so r-engine stays as it is until Studio is recorded"
+		}
+	],
+	"docs_log_service_conflict": [
+		{
+			"line": "warn-global \"DocsPlainWarning\" MessageWarning context-nil true",
+			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests (logservice_methods) gives an empty table, so r-engine stays as it is until Studio is recorded"
 		}
 	]
 }

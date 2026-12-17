@@ -1,10 +1,11 @@
 -- LogService as Roblox's reference states it (expected/docs_log_service.txt names the page): the examples' rendered text for
 -- Output, Info, Warn, Log and Error ({key} placeholders filled, {{ and }} as literal braces), each one's MessageType and
--- context on MessageOut, warn's nil context, Error's thrown table (message, template, context, stack, tostring), Log
+-- context on MessageOut (a plain warning's: docs_log_service_conflict.luau), Error's thrown table (message, template, context,
+-- stack, tostring), Log
 -- throwing at MessageError, GetLogHistory's entries and the context it stores (an instance as its full path, a function as
 -- "<function>", numeric keys as strings), ClearOutput emptying the history, the history's 512-entry cap, and GetLogger
 -- (the same logger per name, Name and FullPath equal to it, errors for an empty name, a "." or a control character)
--- members: LogService:Output, LogService:Info, LogService:Warn, LogService:Error, LogService:Log, LogService.MessageOut
+-- members: LogService:Output, LogService:Info, LogService:Warn, LogService:Error, LogService:Log
 -- members: LogService:GetLogHistory, LogService:ClearOutput, LogService:GetLogger
 local LogService = game:GetService("LogService")
 P.sync()
@@ -39,10 +40,8 @@ print("warn " .. (Last("Memory usage")))
 LogService:Log(Enum.MessageType.MessageInfo, "Event {action}", { action = "click" })
 Text, Context = Last("Event ")
 print("log " .. Text .. " context " .. tostring(Context and Context.action))
--- MessageOut's context "is nil" for a message logged without one
+-- (a plain warning, for the history below)
 warn("DocsPlainWarning")
-Text, Context = Last("DocsPlainWarning")
-print("warn-global " .. Text .. " context-nil " .. tostring(Context == nil))
 
 -- Error "always throws": "ok is false", err.message == "Failed: timeout", err.context == {reason = "timeout"},
 -- tostring(err) == "Failed: timeout"; "a table with message, template, context, and stack fields"
