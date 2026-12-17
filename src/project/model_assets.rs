@@ -2107,6 +2107,12 @@ fn named_worker(name: &str) -> Option<Result<PathBuf, String>> {
     })
 }
 
+/// A standalone run without a worker has only its local cache in offline mode. Keep a worker lookup
+/// failure as an error if one was explicitly configured.
+pub(crate) fn offline_cache_only() -> bool {
+    crate::is_standalone_binary() && named_worker("R_ENGINE_ASSET_WORKER").is_none()
+}
+
 /// The named standalone worker, resolved by [`resolve_executable`], or the lookup failure passed by the client.
 fn standalone_worker() -> Result<PathBuf, String> {
     // Looked up once, so every start and every forwarded variable agrees with the first answer, which is the client's

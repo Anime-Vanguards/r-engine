@@ -1161,27 +1161,44 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             },
         })?,
     )?;
-    // ContentProvider:PreloadAsync's animations: the seconds until the ones it asks for arrive, and by the index of each
-    // item that is or holds Animations, `{ { AnimationId, Loads }, ... }` for those that have an id
+    // The same status and signal for preloads and requests made directly by an Animator.
+    let e = engine.clone();
+    r.set("FetchStatus", super::lua_fn(lua, move |_, uri: String| Ok(crate::services::content_provider::status(&e, &uri)))?)?;
+    let e = engine.clone();
+    r.set("FetchQueueSize", super::lua_fn(lua, move |_, ()| Ok(crate::services::content_provider::queue_size(&e)))?)?;
+    let e = engine.clone();
+    r.set("FetchStatusSignal", super::lua_fn(lua, move |lua, key: String| {
+        signal_value(lua, &e, crate::services::content_provider::signal(&e, &key))
+    })?)?;
+    let e = engine.clone();
+    r.set("FinishPreload", super::lua_fn(lua, move |_, (uri, loads): (String, bool)| {
+        crate::services::content_provider::finish(&e, &uri, loads);
+        Ok(())
+    })?)?;
+    // ContentProvider waits for the longest fetch and reports each item's assets in tree order.
     let e = engine.clone();
     r.set(
-        "PreloadAnimations",
+        "PreloadAssets",
         super::lua_fn(lua, move |lua, (items, again): (LuaTable, Option<bool>)| {
             let mut ids = Vec::new();
             for (index, item) in items.sequence_values::<LuaValue>().enumerate() {
-                if let Ok(id) = instance_of(&item?) {
-                    ids.push((index + 1, id));
+                let item = item?;
+                if let Ok(id) = instance_of(&item) {
+                    ids.push((index + 1, crate::animation::PreloadItem::Instance(id)));
+                } else if let LuaValue::String(uri) = item {
+                    ids.push((index + 1, crate::animation::PreloadItem::Uri(uri.to_string_lossy())));
                 }
             }
-            let (wait, reports) = crate::animation::preload(&e, &ids.iter().map(|&(_, id)| id).collect::<Vec<_>>(), again.unwrap_or(true));
+            let (indices, items): (Vec<_>, Vec<_>) = ids.into_iter().unzip();
+            let (wait, reports) = crate::animation::preload_items(&e, &items, again.unwrap_or(true));
             let found = lua.create_table()?;
-            for ((index, _), report) in ids.iter().zip(reports) {
+            for (index, report) in indices.into_iter().zip(reports) {
                 let Some(report) = report else { continue };
                 let list = lua.create_table()?;
                 for (uri, loads) in report {
                     list.raw_push(lua.create_sequence_from([LuaValue::String(lua.create_string(&uri)?), LuaValue::Boolean(loads)])?)?;
                 }
-                found.raw_set(*index, list)?;
+                found.raw_set(index, list)?;
             }
             Ok((wait, found))
         })?,

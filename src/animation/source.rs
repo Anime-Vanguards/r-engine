@@ -32,6 +32,8 @@ use std::{
     sync::{Arc, Condvar, Mutex},
 };
 
+mod models;
+
 use rbx_dom_weak::WeakDom;
 use rustc_hash::FxHashMap;
 
@@ -47,7 +49,7 @@ use crate::{
 /// How an engine loads keyframes ([`enable`]).
 #[derive(Clone, Debug, Default)]
 pub struct Loading {
-    /// Directories of pre-fetched animations, `<id>.rbxm` / `<id>.rbxmx` / `<id>.rbx` (searched in order)
+    /// Directories of pre-fetched animations, model libraries and JSON maps (searched in order)
     pub directories: Vec<PathBuf>,
     /// Download what the directories and the cache lack (through the asset worker)
     pub download: bool,
@@ -56,6 +58,7 @@ pub struct Loading {
 #[derive(Default)]
 pub(crate) struct Loader {
     loading: Option<Loading>,
+    bindings: FxHashMap<PathBuf, Result<Arc<models::Bindings>, String>>,
     /// The ids of clips registered in this engine (RegisterKeyframeSequence, RegisterAnimationClip)
     pub registered: FxHashMap<String, InstanceId>,
     pub next_registered: u64,
@@ -101,6 +104,7 @@ pub fn enable(engine: &Engine, loading: Loading) {
 pub(crate) fn enable_cold(engine: &Engine, loading: Loading) {
     let mut slot = loader(engine).borrow_mut();
     slot.loading = Some(loading);
+    slot.bindings.clear();
     slot.resolved_files.clear();
 }
 
@@ -410,6 +414,8 @@ enum Found {
     Nothing,
     /// A clip registered in this engine
     Registered(InstanceId),
+    /// An exact clip from a model holding one or more animations.
+    Saved(Arc<models::Saved>),
     /// A model file (downloaded when it had to be)
     File(PathBuf),
     /// The model file of this name is on its way (a live engine: crate::fetches)
@@ -447,23 +453,17 @@ fn locate_unnoted(engine: &Engine, uri: &str, again: bool) -> Result<Found, Stri
     let id = content_id::animation(uri)?;
     let Some(loading) = slot.borrow().loading.clone() else { return Ok(Found::Nothing) };
     let Some(id) = id else { return Err(format!("{uri}: names no asset")) };
-    for directory in &loading.directories {
-        for extension in ["rbxm", "rbxmx", "rbx"] {
-            let file = directory.join(format!("{id}.{extension}"));
-            files::note(&file);
-            if files::is_file(&file) {
-                return Ok(Found::File(file));
-            }
-        }
+    if let Some(found) = local_clip(engine, &loading, id)? {
+        return Ok(found);
     }
     let cache = crate::state_dir(&engine.options.repo).join("animations");
     let cached = cache.join(format!("{id}.rbxm"));
     files::note(&cached);
-    if !loading.download || engine.options.offline && reads_without_clip(uri) {
+    if !loading.download || engine.options.offline && (reads_without_clip(uri) || cache_only(engine)) {
         if files::is_file(&cached) {
             return Ok(Found::File(cached));
         }
-        return Err(format!("{uri}: not in {} or the --animations directories", cache.display()));
+        return Err(format!("{uri}: not in {} or the --animations sources", cache.display()));
     }
     let wanted = Wanted { uri, asset: AssetRef::latest(id), cached: &cached, cache: &cache, again, fresh: false };
     Ok(match crate::fetches::have(engine, &wanted, || Some(prepare_clip(engine)))? {
@@ -474,6 +474,53 @@ fn locate_unnoted(engine: &Engine, uri: &str, again: bool) -> Result<Found, Stri
             Found::Fetching(crate::fetches::file_name(&cached))
         }
     })
+}
+
+fn cache_only(engine: &Engine) -> bool {
+    if engine.asset_download().is_some() {
+        return false;
+    }
+    #[cfg(feature = "bundles")]
+    { crate::project::model_assets::offline_cache_only() }
+    #[cfg(not(feature = "bundles"))]
+    { true }
+}
+
+/// A bare ContentId has no class. Only send it to the animation decoder when we have a local clip for it.
+pub(crate) fn known_animation(engine: &Engine, uri: &str) -> bool {
+    if is_registered(engine, uri) {
+        return true;
+    }
+    let Ok(Some(id)) = content_id::animation(uri) else { return false };
+    let Some(loading) = loader(engine).borrow().loading.clone() else { return false };
+    if !matches!(local_clip(engine, &loading, id), Ok(None)) {
+        return true;
+    }
+    let cached = crate::state_dir(&engine.options.repo).join("animations").join(format!("{id}.rbxm"));
+    files::note(&cached);
+    files::is_file(&cached)
+}
+
+fn local_clip(engine: &Engine, loading: &Loading, id: u64) -> Result<Option<Found>, String> {
+    for directory in &loading.directories {
+        if directory.extension().is_some_and(|ext| ["rbxm", "rbxmx", "rbx", "json"].iter().any(|known| ext == *known)) && !directory.is_dir() {
+            if let Some(saved) = models::find(engine, directory, id)? {
+                return Ok(Some(Found::Saved(saved)));
+            }
+            continue;
+        }
+        for extension in ["rbxm", "rbxmx", "rbx"] {
+            let file = directory.join(format!("{id}.{extension}"));
+            files::note(&file);
+            if files::is_file(&file) {
+                return Ok(Some(Found::File(file)));
+            }
+        }
+        if let Some(file) = models::cached(directory, id) {
+            return Ok(Some(Found::File(file)));
+        }
+    }
+    Ok(None)
 }
 
 /// Why a file that is on its way cannot be read yet, for a caller that did not wait for it
@@ -610,6 +657,7 @@ pub(crate) fn resolve(engine: &Engine, uri: &str, again: bool) -> Result<Plays, 
     }
     match locate(engine, uri, again)? {
         Found::Nothing => Ok(Plays::Nothing),
+        Found::Saved(saved) => Ok(Plays::Clip(saved.clip.clone())),
         Found::Fetching(file) => Ok(Plays::Fetching(file)),
         Found::Registered(registered) => {
             let state = engine.state.borrow();
@@ -732,7 +780,14 @@ pub fn sequence(engine: &Engine, uri: &str) -> Result<InstanceId, String> {
     if let Some(copy) = earlier_copy(engine, uri, true) {
         return Ok(copy);
     }
-    sequence_made(engine, uri).map(|copy| keep_copy(engine, uri, true, copy))
+    provider_result(engine, uri, true, sequence_made(engine, uri))
+}
+
+fn provider_result(engine: &Engine, uri: &str, sequences: bool, result: Result<InstanceId, String>) -> Result<InstanceId, String> {
+    if !is_registered(engine, uri) && !uri.is_empty() {
+        crate::services::content_provider::finish(engine, uri, result.is_ok());
+    }
+    result.map(|copy| keep_copy(engine, uri, sequences, copy))
 }
 
 fn sequence_made(engine: &Engine, uri: &str) -> Result<InstanceId, String> {
@@ -764,6 +819,10 @@ fn sequence_made(engine: &Engine, uri: &str) -> Result<InstanceId, String> {
                 None => copy_of_registered(engine, uri, registered, true).ok_or_else(|| format!("{uri}: its registered KeyframeSequence was not kept")),
             }
         }
+        Found::Saved(saved) => {
+            let made = saved.sequence.instantiate(engine, None).first().copied();
+            made.map(|copy| bare_root(engine, copy)).ok_or_else(|| format!("{uri}: no KeyframeSequence could be made of it"))
+        }
         Found::File(file) => {
             let plan = sequence_from_file(engine, &file)?;
             let made = plan.instantiate(engine, None).first().copied();
@@ -784,7 +843,7 @@ pub fn animation_clip(engine: &Engine, uri: &str) -> Result<InstanceId, String> 
     if let Some(copy) = earlier_copy(engine, uri, false) {
         return Ok(copy);
     }
-    animation_clip_made(engine, uri).map(|copy| keep_copy(engine, uri, false, copy))
+    provider_result(engine, uri, false, animation_clip_made(engine, uri))
 }
 
 fn animation_clip_made(engine: &Engine, uri: &str) -> Result<InstanceId, String> {
@@ -793,6 +852,7 @@ fn animation_clip_made(engine: &Engine, uri: &str) -> Result<InstanceId, String>
         Found::Nothing if uri.is_empty() => Err(content_id::null_id()),
         Found::Nothing => Err(format!("{uri}: this engine loads no animation files")),
         Found::Registered(registered) if uri.trim().starts_with("active://") => Ok(registered),
+        Found::Saved(saved) => saved.original.instantiate(engine, None).first().copied().ok_or_else(|| format!("{uri}: no AnimationClip could be made of it")),
         Found::Registered(registered) => copy_of_registered(engine, uri, registered, false).ok_or_else(|| format!("{uri}: its registered clip was not kept")),
         Found::File(file) => {
             let plan = animation_clip_from_file(engine, &file)?;
@@ -822,19 +882,18 @@ pub(crate) fn arrival(engine: &Engine, uri: &str) -> f64 {
     *loader(engine).borrow_mut().fetches.entry(key).or_insert(now + crate::cost::ANIMATION_FETCH)
 }
 
-/// What ContentProvider:PreloadAsync makes of the AnimationId `uri`: whether it names an asset to fetch (a file
-/// found: a registered sequence is the engine's own, and nothing found loads nothing), and whether it reports it loaded
-/// (AssetFetchStatus Success: an id that resolves, or any a client can read in an engine that loads no files).
+/// What ContentProvider:PreloadAsync makes of the AnimationId `uri`: whether the first fetch takes time, and whether
+/// the clip loaded. Use the same decoder and cache as the Animator: a file that cannot play is not a successful load.
 /// Measured in Studio 0.747's client (2026-11-24): an id the Animator cannot read fails, so does one that names no
 /// asset or one not found, and so does `rbxassetid://N#x`, whose track still loads.
 /// `again`: as [`locate`]'s. None while it is on its way (a live engine).
 pub(crate) fn preloaded(engine: &Engine, uri: &str, again: bool) -> Option<(bool, bool)> {
-    let found = locate_unnoted(engine, uri, again);
-    if matches!(found, Ok(Found::Fetching(_))) {
-        return None;
-    }
-    let fetched = !uri.trim().is_empty() && !is_registered(engine, uri) && matches!(found, Ok(Found::File(_)));
-    Some((fetched, !uri.contains('#') && found.is_ok()))
+    let fetched = match resolve(engine, uri, again) {
+        Ok(Plays::Fetching(_)) => return None,
+        Ok(Plays::Clip(_)) => !is_registered(engine, uri),
+        Ok(Plays::Nothing) | Err(_) => return Some((false, false)),
+    };
+    Some((fetched, !uri.contains('#')))
 }
 
 /// Whether the AnimationId `uri` names a file that is on its way (the `...Async` members wait for it). `again`: as [`locate`]'s.

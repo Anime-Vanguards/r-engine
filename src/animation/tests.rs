@@ -763,6 +763,132 @@ fn sequences_load_from_mounted_files_and_missing_ids_warn_once() {
 }
 
 #[test]
+fn local_models_and_shared_cache_supply_the_exact_selected_clip() {
+    use rbx_dom_weak::{InstanceBuilder, WeakDom, types::Variant};
+    let directory = std::env::temp_dir().join(format!("r-engine-animation-library-{}", std::process::id()));
+    let shard = directory.join("12");
+    std::fs::create_dir_all(&shard).unwrap();
+    let bytes = shard.join("12f0aa457981bc73b8cd8a9992864138.bin");
+    let metadata = bytes.with_extension("json");
+    write_sequence(&bytes);
+    let length = std::fs::metadata(&bytes).unwrap().len();
+    let sidecar = |id, size| std::fs::write(&metadata, format!(r#"{{"uri":"rbxassetid://{id}","size":{size},"kind":"rbxm"}}"#)).unwrap();
+    let file = directory.join("library.rbxm");
+    let map = directory.join("bindings.json");
+    let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
+    let timed = |name: &str, time| InstanceBuilder::new("KeyframeSequence").with_name(name)
+        .with_child(InstanceBuilder::new("Keyframe").with_property("Time", Variant::Float32(time)));
+    let root = dom.insert(dom.root_ref(), InstanceBuilder::new("Folder").with_name("Moves")
+        .with_child(timed("Unused", 1.0))
+        .with_child(timed("Pick", 2.0))
+        .with_child(InstanceBuilder::new("Animation").with_property("AnimationId", Variant::ContentId("rbxassetid://4848".into()))
+            .with_child(timed("Linked", 3.0))));
+    let mut data = Vec::new();
+    rbx_binary::to_writer(&mut data, &dom, &[root]).unwrap();
+    std::fs::write(&file, data).unwrap();
+    std::fs::write(&map, r#"{"4747":{"file":"library.rbxm","path":["Moves","Pick"]},"4949":{"file":"library.rbxm","path":["Moves","Wrong"]}}"#).unwrap();
+    let (lua, engine) = start("play");
+    enable(&engine, Loading { directories: vec![map, file, directory.clone()], download: false });
+    let shared = || super::source::resolve(&engine, "rbxassetid://4646", false);
+    sidecar(999, length);
+    assert!(shared().is_err(), "different id");
+    sidecar(4646, length + 1);
+    assert!(shared().is_err(), "truncated file");
+    sidecar(4646, length);
+    run(
+        &lua,
+        &engine,
+        r#"
+        local _, Animator = Rig()
+        local Provider = game:GetService("ContentProvider")
+        for _, Case in { {4646, 0.8, "Swing"}, {4747, 2, "Pick"}, {4848, 3, "Linked"} } do
+            local A = Instance.new("Animation")
+            A.AnimationId = "rbxassetid://" .. Case[1]
+            Provider:PreloadAsync({ A })
+            assert(near(Animator:LoadAnimation(A).Length, Case[2]), A.AnimationId)
+            local Clip = game:GetService("AnimationClipProvider"):GetAnimationClipAsync(A.AnimationId)
+            local Sequence = game:GetService("KeyframeSequenceProvider"):GetKeyframeSequenceAsync(A.AnimationId)
+            assert(Clip.Name == Case[3] and Sequence.Name == "KeyframeSequence", Clip.Name .. "/" .. Sequence.Name)
+            local Last = 0
+            for _, Key in Sequence:GetKeyframes() do Last = math.max(Last, Key.Time) end
+            assert(near(Last, Case[2]), A.AnimationId)
+        end
+        local Wrong = Instance.new("Animation")
+        Wrong.AnimationId = "rbxassetid://4949"
+        Provider:PreloadAsync({ Wrong })
+        assert(Provider:GetAssetFetchStatus(Wrong.AnimationId) == Enum.AssetFetchStatus.Failure)
+        "#,
+        5.0,
+    );
+    let _ = std::fs::remove_dir_all(&directory);
+}
+
+#[test]
+fn preload_and_playback_share_asset_status() {
+    let directory = std::env::temp_dir().join(format!("r-engine-fetch-status-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    write_sequence(&directory.join("3434.rbxm"));
+    write_sequence(&directory.join("3535.rbxm"));
+    std::fs::write(directory.join("3636.rbxm"), b"not a clip").unwrap();
+    let (lua, engine) = start("play");
+    enable(&engine, Loading { directories: vec![directory.clone()], download: false });
+    run(
+        &lua,
+        &engine,
+        r#"
+        local _, Animator = Rig()
+        local Provider = game:GetService("ContentProvider")
+        local Status = Enum.AssetFetchStatus
+        local function Animation(Id)
+            local A = Instance.new("Animation")
+            A.AnimationId = "rbxassetid://" .. Id
+            return A
+        end
+        local A = Animation(3434)
+        local Events = {}
+        local Changed = Provider:GetAssetFetchStatusChangedSignal(A.AnimationId)
+        assert(Changed == Provider:GetAssetFetchStatusChangedSignal(A.AnimationId))
+        Changed:Connect(function(After) table.insert(Events, After.Name) end)
+        assert(Provider:GetAssetFetchStatus(A.AnimationId) == Status.None)
+        local Track = Animator:LoadAnimation(A)
+        assert(Provider:GetAssetFetchStatus(A.AnimationId) == Status.Loading)
+        assert(Provider.RequestQueueSize == 1)
+        task.wait(0.6)
+        assert(Provider.RequestQueueSize == 0)
+        assert(near(Track.Length, 0.8) and Provider:GetAssetFetchStatus(A.AnimationId) == Status.Success)
+        Provider:PreloadAsync({ A })
+        task.wait()
+        assert(table.concat(Events, ",") == "Loading,Success", table.concat(Events, ","))
+
+        local B = Animation(3535)
+        Provider:PreloadAsync({ B.AnimationId })
+        assert(Provider:GetAssetFetchStatus(B.AnimationId) == Status.Success)
+        assert(near(Animator:LoadAnimation(B).Length, 0.8), "a preloaded URI should be ready")
+        local Folder = Instance.new("Folder")
+        local Broken, Missing = Animation(3636), Animation(3737)
+        Broken.Parent, Missing.Parent = Folder, Folder
+        local Sound = Instance.new("Sound")
+        Sound.SoundId = "rbxasset://sounds/uuhhh.mp3"
+        Sound.Parent = Folder
+        local Silent = Instance.new("Sound")
+        Silent.SoundId = "rbxassetid://3838"
+        Silent.Parent = Folder
+        local Results = {}
+        Provider:PreloadAsync({ Folder, "rbxassetid://3939" }, function(Id, Final)
+            assert(Provider:GetAssetFetchStatus(Id) == Final)
+            Results[Id] = Final
+        end)
+        assert(Results[Sound.SoundId] == Status.Success and Results[Silent.SoundId] == Status.Failure)
+        assert(Results[Broken.AnimationId] == Status.Failure and Results[Missing.AnimationId] == Status.Failure)
+        assert(Results["rbxassetid://3939"] == Status.Failure)
+        assert(Animator:LoadAnimation(Broken).Length == 0)
+        "#,
+        3.0,
+    );
+    let _ = std::fs::remove_dir_all(&directory);
+}
+
+#[test]
 fn an_asset_arrives_after_its_first_fetch() {
     let directory = std::env::temp_dir().join(format!("r-engine-animation-fetch-{}", std::process::id()));
     std::fs::create_dir_all(&directory).unwrap();
@@ -876,7 +1002,7 @@ fn pinned_animation_ids_load_the_assets_latest_version() {
             table.insert(Seen, `{Id} {Status.Name}`)
         end)
         local Text = table.concat(Seen, ", ")
-        assert(Text == "rbxassetid://4848&version=2 Success, 4848 Failure, rbxassetid://4848#x Failure, rbxassetid://7 Failure, Part Success", Text)
+        assert(Text == "rbxassetid://4848&version=2 Success, 4848 Failure, rbxassetid://4848#x Failure, rbxassetid://7 Failure", Text)
         "#,
         3.0,
     );

@@ -1041,35 +1041,35 @@ end)
 -- (HttpService JSON and requests are Rust: services/mod.rs)
 
 local ContentIdArg -- ContentProvider (ContentIdArg, a method's ContentId argument, is defined at this file's end: it moves no line)
--- (it waits for the animation assets it asks for: animation/mod.rs preload. Its callback gets each Animation's id and
--- whether it loads, for an item that is or holds Animations, measured; any other item, whose content is not looked at,
--- its text and Success)
+-- Preload each Animation and Sound among the items and their descendants, and direct content ids.
+-- Poll live downloads before waiting out any first-fetch latency. Publish the final status even without
+-- a callback, before the callback can query it.
 Method("ContentProvider", "PreloadAsync", function(_, Items, Callback)
-	local Wait, Animations = R.PreloadAnimations(Items) while Wait == nil and coroutine.isyieldable() do task.wait() Wait, Animations = R.PreloadAnimations(Items, false) end Wait = Wait or 0 -- (a live engine's downloads: fetches.rs)
-	if Wait > 0 then
+	local Wait, Assets = R.PreloadAssets(Items)
+	while Wait == nil and coroutine.isyieldable() do
+		task.wait()
+		Wait, Assets = R.PreloadAssets(Items, false)
+	end
+	if Wait and Wait > 0 then
 		task.wait(Wait)
 	elseif coroutine.isyieldable() and (function() for _, Item in Items do if type(Item) == "string" then return true end end return false end)() then
 		task.wait() -- (a content id is fetched: a frame here, not measured. With nothing to load, an empty list or instances, a 0.747 client and
 	end -- server return at once, where the thread can yield or not: no frame passes, a task.defer before has not run; yield_refused.luau)
-	if Callback then
-		for Index, Item in Items do
-			local Held = Animations[Index]
-			if Held then
-				for _, Entry in Held do
-					Callback(Entry[1], EnumItem("AssetFetchStatus", if Entry[2] then "Success" else "Failure"))
-				end
-			else
-				local Id = if type(Item) == "string" then Item else tostring(Item)
-				Callback(Id, EnumItem("AssetFetchStatus", "Success"))
-			end
+	for Index in Items do
+		local Held = Assets[Index]
+		if not Held then continue end
+		for _, Entry in Held do
+			R.FinishPreload(Entry[1], Entry[2])
+			local Final = if Entry[2] then "Success" else "Failure"
+			if Callback then Callback(Entry[1], EnumItem("AssetFetchStatus", Final)) end
 		end
 	end
 end)
 Getter("ContentProvider", "RequestQueueSize", function()
-	return 0
+	return R.FetchQueueSize()
 end)
-Method("ContentProvider", "GetAssetFetchStatus", function(_, ContentId) -- (r-engine fetches no asset: every id reads None, as one a client never fetched does)
-	return ContentIdArg(ContentId) and EnumItem("AssetFetchStatus", "None")
+Method("ContentProvider", "GetAssetFetchStatus", function(_, ContentId)
+	return EnumItem("AssetFetchStatus", R.FetchStatus(ContentIdArg(ContentId)))
 end)
 
 -- KeyframeSequenceProvider:GetKeyframeSequenceAsync: after a yield, a copy of the KeyframeSequence the id names,
@@ -1605,10 +1605,10 @@ ContentIdArg = function(Value, Index)
 	error(`Unable to cast {Kind} to ContentId`, 0)
 end
 
--- (one signal for each id, never fired: R.FetchStatusSignal at the end of this file)
+-- (one signal for each id: R.ContentSignal at the end of this file)
 Method("ContentProvider", "GetAssetFetchStatusChangedSignal", function(_, ContentId)
 	ContentIdArg(ContentId)
-	return R.FetchStatusSignal(ContentId)
+	return R.ContentSignal(ContentId)
 end)
 -- InsertService:CreateMeshPartAsync loads a mesh asset (not emulated) once its id is read
 Method("InsertService", "CreateMeshPartAsync", function(_, MeshId)
@@ -2208,22 +2208,22 @@ for _, Name in { "RegisterEncryptedAsset", "RegisterSessionEncryptedAsset" } do
 	end)
 end
 -- GetAssetFetchStatusChangedSignal: one signal for each id, named "<id>AssetFetchStatusChanged" with rbxassetid:// left off
--- (an rbxthumb:// id gains "&filters=" as a client writes it); an http(s) URL is no content id. r-engine fetches no asset, so the
--- status of every id stays None and the signal never fires (a client fires it when a fetch it makes ends).
-local FetchSignals = {}
-R.FetchStatusSignal = function(Id)
-	local Key = string.gsub(Id, "^rbxassetid://", "")
+-- (an rbxthumb:// id gains "&filters=" as a client writes it); an http(s) URL is no content id.
+-- The request owns its signal (services/content_provider.rs). The status argument is documented at
+-- https://create.roblox.com/docs/reference/engine/classes/ContentProvider#GetAssetFetchStatusChangedSignal
+R.ContentSignal = function(Id)
+	local Key = Id
+	if string.find(Key, "^rbxassetid://") then
+		Key = string.sub(Key, #"rbxassetid://" + 1)
+	end
+
 	if string.find(Id, "^https?://") then
 		error(`ContentProvider:GetAssetFetchStatusChangedSignal: {Id} is not a valid content id`, 0)
 	elseif string.find(Key, "^rbxthumb://") and not string.find(Key, "filters=", 1, true) then
 		Key ..= "&filters="
 	end
-	local Signal = FetchSignals[Key]
-	if not Signal then
-		Signal = R.NewSignal(Key .. "AssetFetchStatusChanged")
-		FetchSignals[Key] = Signal
-	end
-	return Signal
+
+	return R.FetchStatusSignal(Key)
 end
 
 -- CollectionService: GetCollection (deprecated for GetTagged) answers an empty list, and GetCollections an instance's

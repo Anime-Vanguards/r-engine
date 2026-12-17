@@ -22,6 +22,7 @@ pub mod input_actions;
 pub mod json;
 pub mod localization;
 pub mod context_actions;
+pub(crate) mod content_provider;
 pub(crate) mod core_settings;
 #[cfg(test)]
 mod core_settings_tests;

@@ -487,9 +487,13 @@ A `Sound` loads its `SoundId` while it is in the DataModel and plays on r-engine
 
 `Animator:LoadAnimation` (also via `Humanoid` and `AnimationController`) plays both `KeyframeSequence` and `CurveAnimation` clips, writing blended transforms to `Motor6D`, `AnimationConstraint` and `Bone` `Transform` properties every play-mode frame; in a loopback run a server's tracks, and a client's on its own character, play on the other side as a play session's do, each side posing its own rigs ([engine.md](engine.md) "Animation").
 
-- **Asset lookup:** `--animations <dir>` (`<id>.rbxm`/`.rbxmx`/`.rbx`) → `<state dir>/animations` cache →
+- **Asset lookup:** `--animations <source>` (repeatable, in order) → `<state dir>/animations` cache →
   external asset worker (`asset` command).
   Missing IDs warn once and load with `Length = 0`.
+  - A directory holds `<id>.rbxm`, `<id>.rbxmx` or `<id>.rbx` files. It can also be a read-only shared asset cache. A sharded `.bin` is used only if its `.json` sidecar matches the canonical URI, model kind and byte count.
+  - A model file can supply several clips. Assign an `AssetId` attribute to a KeyframeSequence or CurveAnimation, or place the clip directly under an Animation with the matching AnimationId. Duplicate matches within the file fail.
+  - For clips with no id, pass a JSON file such as `{"42":{"file":"Moves.rbxm","path":["Moves","Jump"]}}`. Paths name the model root through the exact clip. Relative filenames start at the JSON file's directory. A missing or ambiguous path fails instead of playing the first clip.
+  - Only explicitly supplied models are indexed. In offline runs, put the sources on the runner or provide a cache-backed worker. A standalone binary has no access to a different machine's caches.
 - **Async load latency:** First request for an animation asset resolves **0.45 s** later (matching Studio; `Length = 0` until loaded). Later loads of it, and assets awaited via `ContentProvider:PreloadAsync`, load immediately.
 - `KeyframeSequenceProvider:GetKeyframeSequenceAsync` returns a `KeyframeSequence` copy (converting `CurveAnimation` just like Studio; errors if missing). `AnimationClipProvider:GetAnimationClipAsync` returns the clip copy. Registered clips return as registered.
 - Roblox's default `Animate` script runs in a loopback run that has Roblox's default player scripts (`playerScripts`, "Client profile"): a character's default `Animate` gets Roblox's code from the Studio install, the client runs it, and its animations load through the asset lookup above. In any other run, or with no Studio install found, that `Animate` holds its animation values and no code.

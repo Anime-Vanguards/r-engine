@@ -56,7 +56,7 @@ use crate::{
     ClassId, Engine, InstanceId, NameId, Reflection, ScriptError, State,
     instance as core,
     lua::{Args, Flow, instance_value, none, signal_value, values},
-    services::{Behaviors, FIRST, method, strings},
+    services::{Behaviors, FIRST, content_provider::{self, Status}, method, strings},
     signal::SignalId,
     value::{Str, Value},
 };
@@ -458,16 +458,40 @@ pub type Preloaded = Option<Vec<(String, bool)>>;
 /// (2026-11-24) it calls back once per Animation that has an id, with that id and Success or Failure,
 /// and not for the Folder holding them or an Animation without one.
 pub fn preload(engine: &Rc<Engine>, items: &[InstanceId], again: bool) -> (Option<f64>, Vec<Preloaded>) {
+    preload_items(engine, &items.iter().map(|&id| PreloadItem::Instance(id)).collect::<Vec<_>>(), again)
+}
+
+pub(crate) enum PreloadItem {
+    Instance(InstanceId),
+    Uri(String),
+}
+
+enum Asset {
+    Animation(String),
+    Sound(Str),
+    Uri(String),
+}
+
+pub(crate) fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) -> (Option<f64>, Vec<Preloaded>) {
     let Some((_, names)) = extension(engine).state.borrow().clone() else { return (Some(0.0), vec![None; items.len()]) };
-    let uris: Vec<Option<Vec<String>>> = {
+    let uris = {
         let state = engine.state.borrow();
         let mut uris = Vec::new();
-        for &item in items {
+        for item in items {
+            let item = match item {
+                PreloadItem::Instance(id) => *id,
+                PreloadItem::Uri(uri) => {
+                    uris.push(Some(vec![Asset::Uri(uri.clone())]));
+                    continue;
+                }
+            };
             let mut held = Vec::new();
             if state.dom.get(item).is_some() {
                 for id in std::iter::once(item).chain(state.dom.descendants(item)) {
                     if state.dom.at(id).class == names.animation_class {
-                        held.push(animation_uri(&state, &names, id));
+                        held.push(Asset::Animation(animation_uri(&state, &names, id)));
+                    } else if let Some(uri) = crate::world::sound::preload_uri(&state, id) {
+                        held.push(Asset::Sound(uri));
                     }
                 }
             }
@@ -485,19 +509,33 @@ pub fn preload(engine: &Rc<Engine>, items: &[InstanceId], again: bool) -> (Optio
             continue;
         };
         let mut report = Vec::new();
-        for uri in held {
+        for asset in held {
+            let uri = match &asset {
+                Asset::Animation(uri) | Asset::Uri(uri) => uri.as_str(),
+                Asset::Sound(uri) => &uri.to_str_lossy(),
+            };
             if uri.is_empty() {
                 continue;
             }
             // (every one is asked for before the first is waited for)
-            let Some((fetched, loads)) = source::preloaded(engine, &uri, again) else {
+            let result = match &asset {
+                Asset::Sound(sound) => crate::world::sound::length_of(engine, sound).map(|result| (false, result.is_ok())),
+                Asset::Uri(uri) if !source::known_animation(engine, uri) => content_provider::preload_uri(engine, uri, again).map(|loads| (false, loads)),
+                _ => source::preloaded(engine, uri, again),
+            };
+            let Some((fetched, loads)) = result else {
+                content_provider::set(engine, &mut engine.state.borrow_mut(), uri, Status::Loading);
                 fetching = true;
                 continue;
             };
             if fetched {
-                wait = wait.max(source::arrival(engine, &uri) - now);
+                let remaining = source::arrival(engine, uri) - now;
+                if remaining > 0.0 {
+                    content_provider::set(engine, &mut engine.state.borrow_mut(), uri, Status::Loading);
+                    wait = wait.max(remaining);
+                }
             }
-            report.push((uri, loads));
+            report.push((uri.to_owned(), loads));
         }
         reports.push(Some(report));
     }
@@ -586,7 +624,10 @@ fn load_track(engine: &Rc<Engine>, shared: &Shared, names: &Names, animator: Ins
     }
     let mut animations = shared.borrow_mut();
     if pending.is_some() {
+        content_provider::set(engine, &mut engine.state.borrow_mut(), &uri, Status::Loading);
         animations.pending.push(track);
+    } else if clip.is_some() && !registered {
+        content_provider::finish(engine, &uri, true);
     }
     if let Some(live) = live {
         animations.live.entry(live).or_default().push(track);
@@ -1507,7 +1548,7 @@ fn fade_step(track: &mut Track, delta: f64) {
 /// them; a playing one starts from its TimePosition and its fade from weight 0 (measured).
 fn arrive(engine: &Rc<Engine>, shared: &Shared, names: &Names) {
     let now = engine.state.borrow().sched.now;
-    let arrived: Vec<(InstanceId, Arc<Clip>, bool, bool)> = {
+    let arrived = {
         let mut guard = shared.borrow_mut();
         let animations = &mut *guard;
         let mut arrived = Vec::new();
@@ -1524,14 +1565,15 @@ fn arrive(engine: &Rc<Engine>, shared: &Shared, names: &Names) {
             if track.playing {
                 track.weight = 0.0;
             }
-            arrived.push((*id, clip, track.set_looped, track.set_priority));
+            arrived.push((*id, clip, track.set_looped, track.set_priority, track.asset.clone()));
             false
         });
         arrived
     };
     let reflection = &engine.reflection;
     let mut state = engine.state.borrow_mut();
-    for (id, clip, set_looped, set_priority) in arrived {
+    for (id, clip, set_looped, set_priority, uri) in arrived {
+        content_provider::set(engine, &mut state, &uri.to_str_lossy(), Status::Success);
         if state.dom.get(id).is_none() {
             continue;
         }
@@ -1546,6 +1588,7 @@ fn arrive(engine: &Rc<Engine>, shared: &Shared, names: &Names) {
 }
 
 fn warn_unloaded(engine: &Engine, uri: &str, error: &str) {
+    content_provider::finish(engine, uri, false);
     if !source::reads_without_clip(uri) && source::first_failure(engine, uri) {
         engine.warn(format!("Failed to load animation {uri}: {error} (its tracks play without keyframes)"));
     }

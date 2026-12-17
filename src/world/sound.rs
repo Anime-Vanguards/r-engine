@@ -796,6 +796,12 @@ fn has_sound_id(state: &State, names: &Names, id: InstanceId) -> bool {
     matches!(state.dom.at(id).stored(names.sound_id), Some(Value::String(text)) if !text.as_bytes().is_empty())
 }
 
+/// ContentProvider reads the same SoundId as the player, even before a sound is parented.
+pub(crate) fn preload_uri(state: &State, id: InstanceId) -> Option<Str> {
+    let names = state.sounds.names.as_deref()?;
+    is_sound(state, names, id).then(|| sound_id(state, names, id))
+}
+
 fn sound_id(state: &State, names: &Names, id: InstanceId) -> Str {
     match state.dom.at(id).stored(names.sound_id) {
         Some(Value::String(text)) => text.clone(),
