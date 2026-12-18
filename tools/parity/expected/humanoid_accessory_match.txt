@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-13
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/humanoid_accessory_match/2026-12-18-053142-f9d621
+# captured: 2026-12-18
 server false
 hat-hair/hat-hair joints 0
 hat-hair/hat-hair handle 1 1 1 collide true original none children 2

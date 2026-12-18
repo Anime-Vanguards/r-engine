@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/context_action_args/2026-12-18-053142-67d39e
+# captured: 2026-12-18
 BindAction() | false (1) Argument 3 missing or nil
 BindAction 1 args | false (1) Argument 3 missing or nil
 BindAction 2 args | false (1) Argument 3 missing or nil

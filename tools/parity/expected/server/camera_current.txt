@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 39 of 40 lines all 3 sessions print alike; recording parity-server/camera_current/2026-12-18-054359-453d28
+# captured: 2026-12-18
 start Start<Workspace> Camera
 new in the workspace script: wrote ok: current New<Workspace> start Start<nil> | heartbeat: current New<Workspace> | heartbeat: Workspace Changed CurrentCamera New | heartbeat: Workspace CurrentCamera signal New | heartbeat: Workspace ChildRemoved Start | heartbeat: Start Parent nil
 new in the workspace after: current New<Workspace> cameras New<Workspace>
@@ -10,7 +10,6 @@ the current camera again script: wrote ok: current Start<Workspace> start Start<
 the current camera again after: current Start<Workspace> cameras Start<Workspace> New<Workspace>
 a camera in no parent script: wrote ok: current Loose<nil> start Start<nil> | heartbeat: current Loose<nil> | heartbeat: Workspace Changed CurrentCamera Loose | heartbeat: Workspace CurrentCamera signal Loose | heartbeat: Workspace ChildRemoved Start | heartbeat: Start Parent nil | heartbeat: Workspace ChildRemoved New | heartbeat: New Parent nil | postSimulation: made Camera Camera 0 20 20 1 0 -0 -0 0.707106829 0.707106829 0 -0.707106829 0.707106829 focus 0 0 -5 1 0 0 0 1 0 0 0 1 fov 70 | postSimulation: Workspace ChildAdded Made1 | postSimulation: Workspace Changed CurrentCamera Made1 | postSimulation: Workspace CurrentCamera signal Made1 | heartbeat: current Made1<Workspace>
 a camera in no parent after: current Made1<Workspace> cameras Made1<Workspace>
-a camera in ReplicatedStorage script: wrote ok: current Rep<ReplicatedStorage> start Start<nil> | heartbeat: current Rep<ReplicatedStorage> | heartbeat: Workspace Changed CurrentCamera Rep | heartbeat: Workspace CurrentCamera signal Rep | heartbeat: Workspace ChildRemoved Made1 | heartbeat: Made1 Parent nil | postSimulation: made Camera Camera 0 20 20 1 0 -0 -0 0.707106829 0.707106829 0 -0.707106829 0.707106829 focus 0 0 -5 1 0 0 0 1 0 0 0 1 fov 70 | postSimulation: Workspace ChildAdded Made2 | postSimulation: Workspace Changed CurrentCamera Made2 | postSimulation: Workspace CurrentCamera signal Made2 | heartbeat: current Made2<Workspace>
 a camera in ReplicatedStorage after: current Made2<Workspace> cameras Made2<Workspace>
 a camera in a Folder script: wrote ok: current Nested<Folder> start Start<nil> | heartbeat: current Nested<Folder> | heartbeat: Workspace Changed CurrentCamera Nested | heartbeat: Workspace CurrentCamera signal Nested | heartbeat: Workspace ChildRemoved Made2 | heartbeat: Made2 Parent nil | heartbeat: Workspace ChildRemoved Side | heartbeat: Side Parent nil
 a camera in a Folder after: current Nested<Folder> cameras Nested<Folder> Nested2<Folder>

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-01
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/description_scales/2026-12-18-053142-8be629
+# captured: 2026-12-18
 default values BodyTypeScale=0.300000012 BodyProportionScale=1 BodyWidthScale=1 BodyHeightScale=1 BodyDepthScale=1 HeadScale=1
 default hip 2.19242311
 default HumanoidRootPart size 2 2 1 colour 0.639215708 0.635294139 0.647058845 RootRigAttachment=0 -1 0 original=2 2 1 RootAttachment=0 0 0

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-03
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/changed_contest/2026-12-18-053141-a8727e
+# captured: 2026-12-18
 property-signal: runs 1022 frames 0=2 1=1020
 property-signal order: show:false hide:true show:false hide:true show:false hide:true show:false hide:true show:false hide:true show:false hide:true show:false hide:true show:false hide:true show:false hide:true show:false hide:true show:false hide:true show:false hide:true
 property-signal logged: []

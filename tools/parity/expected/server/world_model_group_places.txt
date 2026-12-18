@@ -1,7 +1,7 @@
-# engine: Roblox Studio 0.748.0.7481526, the server of a Studio Play session of one server and one client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-23
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/world_model_group_places/2026-12-18-053622-e5659d
+# captured: 2026-12-18
 side server
-start ok 1
+start ok 2
 place-nil register ok 
 place-nil register-bad error Collision group requires a valid name.
 place-nil set ok 
@@ -75,8 +75,8 @@ parts-model-collidable ok  | 1 2 -1 |
 parts-workspace-register ok true | 1 2 -1 | 
 parts-use-true ok  | -1 -1 1 | 
 parts-use-true-model-register ok  | -1 -1 1 | 
-parts-use-true-workspace-unregister ok  | -1 -1 1 | 
-parts-use-true-workspace-register ok  | -1 -1 1 | 
+parts-use-true-workspace-unregister ok  | -1 -1 -1 | Pw
+parts-use-true-workspace-register ok  | -1 -1 1 | Pw
 parts-use-false ok  | 1 2 -1 | 
 parts-name-write ok  | 1 2 2 | Pb
 parts-name-write-back ok  | 1 2 -1 | Pw
@@ -85,4 +85,4 @@ parts-nested-outer-register ok 1 | 1 2 -1 |
 parts-moved-to-workspace ok -1 | 1 -1 -1 | Pb
 parts-moved-back ok 2 | 1 2 -1 | Pb
 parts-model-out ok  | -1 2 -1 | Pa
-end Default=-1
+end Default=-1,9223372036854775808=-1

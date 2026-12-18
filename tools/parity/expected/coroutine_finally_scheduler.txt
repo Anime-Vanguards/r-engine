@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-13
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/coroutine_finally_scheduler/2026-12-18-053142-6b4c21
+# captured: 2026-12-18
 spawn-error: body; finally (error,@75: spawn-error-a) not-logged; spawned; status dead; close ok (false,@75: spawn-error-a); status-after dead; close-again ok (true) [@75: spawn-error-a | @75: spawn-error-a]
 spawn-error-plain: finally (error,spawn-error-b) not-logged; spawned; status dead; close ok (false,spawn-error-b); status-after dead; close-again ok (true) [spawn-error-b | spawn-error-b]
 spawn-error-no-callback: status dead; close ok (false,@89: plain-error); status-after dead; close-again ok (true) [@89: plain-error]

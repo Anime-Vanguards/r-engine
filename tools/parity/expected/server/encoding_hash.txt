@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-24
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/encoding_hash/2026-12-18-053620-b1f8d9
+# captured: 2026-12-18
 algorithms Blake2b=0 Blake3=1 Md5=2 Sha1=3 Sha256=4
 buffer Blake2b pattern0 ok buffer[32] 0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8
 buffer Blake2b pattern1 ok buffer[32] 03170a2e7597b7b7e3d84c05391d139a62b157e78786d8c082f29dcf4c111314

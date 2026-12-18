@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-27
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/reflection_members/2026-12-18-053621-94db11
+# captured: 2026-12-18
 props Instance 11 Archivable@Instance,Capabilities@Instance,IsInSandbox@Instance,Name@Instance,Parent@Instance,PredictionMode@Instance,Sandboxed@Instance,archivable@Instance,numExpectedDirectChildren@Instance,ClassName@Object,className@Object
 events Instance 10 AncestryChanged@Instance,AttributeChanged@Instance,ChildAdded@Instance,ChildRemoved@Instance,DescendantAdded@Instance,DescendantRemoving@Instance,Destroying@Instance,StyledPropertiesChanged@Instance,childAdded@Instance,Changed@Object
 props Folder 13 ExplorerIconContent@Folder,IconTint@Folder,Archivable@Instance,Capabilities@Instance,IsInSandbox@Instance,Name@Instance,Parent@Instance,PredictionMode@Instance,Sandboxed@Instance,archivable@Instance,numExpectedDirectChildren@Instance,ClassName@Object,className@Object
@@ -8,10 +8,10 @@ events BoolValue 11 Changed@BoolValue,changed@BoolValue,AncestryChanged@Instance
 methods Workspace 119 Workspace Model ApplyRecommendedStreamingSettings isA
 count Part 94 77 16
 count Model 26 65 10
-count Workspace 75 119 13
-count Humanoid 66 86 39
-count Player 56 133 48
-count Players 21 78 28
+count Workspace 74 119 13
+count Humanoid 67 88 39
+count Player 57 134 51
+count Players 21 79 29
 count Sound 41 52 22
 count Decal 33 42 10
 count Frame 60 48 29
@@ -35,14 +35,14 @@ prop Workspace.Gravity F{Display=F{Category="Behavior"},Name="Gravity",Owner="Wo
 prop Debris.MaxItems F{Display=F{Category="Data"},Name="MaxItems",Owner="Debris",Permits=F{Read=SC<Basic>,Write=SC<Unassigned>},Serialized=boolean:true,Type=F{EngineType="int",ScriptType="number"}}
 prop Player.UserId F{Display=F{Category="Data"},Name="UserId",Owner="Player",Permits=F{Read=SC<Players>,Write=SC<>},Serialized=boolean:false,Type=F{EngineType="int64",ScriptType="number"}}
 prop HttpService.HttpEnabled F{Display=F{Category="Data"},Name="HttpEnabled",Owner="HttpService",Permits=F{Read=SC<Network>},Serialized=boolean:true,Type=F{EngineType="bool",ScriptType="boolean"}}
-method Part:FindFirstChild F{Display=F{},Name="FindFirstChild",Owner="Instance",Parameters=F{F{Name="name",Type=F{EngineType="string",ScriptType="string"}},F{DefaultValue=boolean:false,Name="recursive",Type=F{EngineType="bool",ScriptType="boolean"}}},Permits=F{Call=SC<>,CallParallel=SC<>},ReturnType=F{EngineType="Instance",InstanceType="Instance",ScriptType="Instance"}}
-method Part:WaitForChild F{Display=F{},Name="WaitForChild",Owner="Instance",Parameters=F{F{Name="childName",Type=F{EngineType="string",ScriptType="string"}},F{Name="timeOut",Type=F{EngineType="double",ScriptType="number"}}},Permits=F{Call=SC<>},ReturnType=F{EngineType="Instance",InstanceType="Instance",ScriptType="Instance"}}
-method Part:Destroy F{Display=F{},Name="Destroy",Owner="Instance",Parameters=F{},Permits=F{Call=SC<>},ReturnType=F{EngineType="Void"}}
-method Humanoid:LoadAnimation F{Display=F{DeprecationMessage="Use `LoadAnimation` instead."},Name="LoadAnimation",Owner="Humanoid",Parameters=F{F{Name="animation",Type=F{EngineType="Instance",InstanceType="Animation",ScriptType="Instance"}}},Permits=F{Call=SC<Animation>},ReturnType=F{EngineType="Instance",InstanceType="AnimationTrack",ScriptType="Instance"}}
-method Player:Kick F{Display=F{},Name="Kick",Owner="Player",Parameters=F{F{DefaultValue="",Name="message",Type=F{EngineType="string",ScriptType="string"}}},Permits=F{Call=SC<Players | Consequences>},ReturnType=F{EngineType="Void"}}
-method Selection:Get F{Display=F{},Name="Get",Owner="Selection",Parameters=F{},Permits=F{},ReturnType=F{EngineType="Instances",InstanceType="Instance",ScriptType="Instances"}}
-method HttpService:JSONEncode F{Display=F{},Name="JSONEncode",Owner="HttpService",Parameters=F{F{Name="input",Type=F{EngineType="Variant"}}},Permits=F{Call=SC<>,CallParallel=SC<>},ReturnType=F{EngineType="string",ScriptType="string"}}
-method Workspace:GetPartBoundsInBox F{Display=F{},Name="GetPartBoundsInBox",Owner="WorldRoot",Parameters=F{F{Name="cframe",Type=F{EngineType="CoordinateFrame",ScriptType="CFrame"}},F{Name="size",Type=F{EngineType="Vector3",ScriptType="Vector3"}},F{DefaultValue=OverlapParams:OverlapParams{MaxParts=0, Tolerance=0, BruteForceAllSlow=false, RespectCanCollide=false, CollisionGroup=Default, FilterDescendantsInstances={}},Name="overlapParams",Type=F{EngineType="OverlapParams",ScriptType="OverlapParams"}}},Permits=F{Call=SC<>,CallParallel=SC<>},ReturnType=F{EngineType="Instances",InstanceType="BasePart",ScriptType="Instances"}}
+method Part:FindFirstChild F{Display=F{},Name="FindFirstChild",Owner="Instance",Parameters=F{F{Name="name",Type=F{EngineType="string",ScriptType="string"}},F{DefaultValue=boolean:false,Name="recursive",Type=F{EngineType="bool",ScriptType="boolean"}}},Permits=F{Call=SC<>,CallParallel=SC<>},ReleaseState="Stable",ReturnType=F{EngineType="Instance",InstanceType="Instance",ScriptType="Instance"}}
+method Part:WaitForChild F{Display=F{},Name="WaitForChild",Owner="Instance",Parameters=F{F{Name="childName",Type=F{EngineType="string",ScriptType="string"}},F{Name="timeOut",Type=F{EngineType="double",ScriptType="number"}}},Permits=F{Call=SC<>},ReleaseState="Stable",ReturnType=F{EngineType="Instance",InstanceType="Instance",ScriptType="Instance"}}
+method Part:Destroy F{Display=F{},Name="Destroy",Owner="Instance",Parameters=F{},Permits=F{Call=SC<>},ReleaseState="Stable",ReturnType=F{EngineType="Void"}}
+method Humanoid:LoadAnimation F{Display=F{DeprecationMessage="Use `LoadAnimation` instead."},Name="LoadAnimation",Owner="Humanoid",Parameters=F{F{Name="animation",Type=F{EngineType="Instance",InstanceType="Animation",ScriptType="Instance"}}},Permits=F{Call=SC<Animation>},ReleaseState="Stable",ReturnType=F{EngineType="Instance",InstanceType="AnimationTrack",ScriptType="Instance"}}
+method Player:Kick F{Display=F{},Name="Kick",Owner="Player",Parameters=F{F{DefaultValue="",Name="message",Type=F{EngineType="string",ScriptType="string"}}},Permits=F{Call=SC<Players | Consequences>},ReleaseState="Stable",ReturnType=F{EngineType="Void"}}
+method Selection:Get F{Display=F{},Name="Get",Owner="Selection",Parameters=F{},Permits=F{},ReleaseState="Stable",ReturnType=F{EngineType="Instances",InstanceType="Instance",ScriptType="Instances"}}
+method HttpService:JSONEncode F{Display=F{},Name="JSONEncode",Owner="HttpService",Parameters=F{F{Name="input",Type=F{EngineType="Variant"}}},Permits=F{Call=SC<>,CallParallel=SC<>},ReleaseState="Stable",ReturnType=F{EngineType="string",ScriptType="string"}}
+method Workspace:GetPartBoundsInBox F{Display=F{},Name="GetPartBoundsInBox",Owner="WorldRoot",Parameters=F{F{Name="cframe",Type=F{EngineType="CoordinateFrame",ScriptType="CFrame"}},F{Name="size",Type=F{EngineType="Vector3",ScriptType="Vector3"}},F{DefaultValue=OverlapParams:OverlapParams{MaxParts=0, Tolerance=0, BruteForceAllSlow=false, RespectCanCollide=false, CollisionGroup=Default, FilterDescendantsInstances={}},Name="overlapParams",Type=F{EngineType="OverlapParams",ScriptType="OverlapParams"}}},Permits=F{Call=SC<>,CallParallel=SC<>},ReleaseState="Stable",ReturnType=F{EngineType="Instances",InstanceType="BasePart",ScriptType="Instances"}}
 event Part.Touched F{Display=F{},Name="Touched",Owner="BasePart",Parameters=F{F{Name="otherPart",Type=F{EngineType="Instance",InstanceType="BasePart",ScriptType="Instance"}}},Permits=F{Listen=SC<>}}
 event Part.Changed F{Display=F{},Name="Changed",Owner="Object",Parameters=F{F{Name="property",Type=F{EngineType="Property",ScriptType="Property"}}},Permits=F{Listen=SC<>}}
 event Part.childAdded F{Display=F{DeprecationMessage="Use `ChildAdded` instead."},Name="childAdded",Owner="Instance",Parameters=F{F{Name="child",Type=F{EngineType="Instance",InstanceType="Instance",ScriptType="Instance"}}},Permits=F{Listen=SC<>}}
@@ -65,19 +65,19 @@ field error ReflectionMemberFilter's Security field is expected to be type Secur
 self error Expected ':' not '.' calling member function GetPropertiesOfClass error Expected ':' not '.' calling member function GetPropertiesOfClass error Expected ':' not '.' calling member function GetMethodsOfClass
 class filter error ReflectionClassFilter's Security field is expected to be type SecurityCapabilities error ReflectionClassFilter's IsA field is expected to be type string ok nil error Unable to cast double to Dictionary error ReflectionClassFilter's IsA field is expected to be type string error ReflectionClassFilter's IsA field is expected to be type string error ReflectionClassFilter's IsA field is expected to be type string
 warnings 2 argument #1 expects a string, but boolean was passed | argument #1 expects a string, but table was passed
-security none 157 Part:-nil/ok nil Workspace:c53/ok #119 Player:-nil/ok nil CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-13/ok #53 NetworkClient:-nil/ok nil
-security basic 249 Part:c92/ok #77 Workspace:c64/ok #119 Player:-nil/ok nil CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-13/ok #53 NetworkClient:-nil/ok nil
-security current 660 Part:c94/ok #77 Workspace:c75/ok #119 Player:-56/ok #133 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-24/ok #53 NetworkClient:-11/ok #44
-security current-Basic 538 Part:-nil/ok nil Workspace:c64/ok #119 Player:-56/ok #133 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-24/ok #53 NetworkClient:-11/ok #44
-security current+Plugin 693 Part:c95/ok #77 Workspace:c76/ok #119 Player:-57/ok #133 CoreGui:c13/ok #47 Studio:-128/ok #43 UserGameSettings:-25/ok #53 NetworkClient:c12/ok #44
-security current+WritePlayer 661 Part:c94/ok #77 Workspace:c75/ok #119 Player:c56/ok #133 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-24/ok #53 NetworkClient:-11/ok #44
-security current+RobloxScript 844 Part:c97/ok #77 Workspace:c80/ok #119 Player:-72/ok #133 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-85/ok #53 NetworkClient:-13/ok #44
-security unassigned 157 Part:-nil/ok nil Workspace:c53/ok #119 Player:-nil/ok nil CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-13/ok #53 NetworkClient:-nil/ok nil
-security all 941 Part:c110/ok #77 Workspace:c120/ok #119 Player:c96/ok #133 CoreGui:c25/ok #47 Studio:-229/ok #43 UserGameSettings:-99/ok #53 NetworkClient:c23/ok #44
+security none 160 Part:-nil/ok nil Workspace:c52/ok #119 Player:-nil/ok nil CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-13/ok #53 NetworkClient:-nil/ok nil
+security basic 252 Part:c92/ok #77 Workspace:c63/ok #119 Player:-nil/ok nil CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-13/ok #53 NetworkClient:-nil/ok nil
+security current 666 Part:c94/ok #77 Workspace:c74/ok #119 Player:-57/ok #134 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-24/ok #53 NetworkClient:-11/ok #44
+security current-Basic 544 Part:-nil/ok nil Workspace:c63/ok #119 Player:-57/ok #134 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-24/ok #53 NetworkClient:-11/ok #44
+security current+Plugin 701 Part:c95/ok #77 Workspace:c75/ok #119 Player:-58/ok #134 CoreGui:c13/ok #47 Studio:-128/ok #43 UserGameSettings:-25/ok #53 NetworkClient:c12/ok #44
+security current+WritePlayer 667 Part:c94/ok #77 Workspace:c74/ok #119 Player:c57/ok #134 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-24/ok #53 NetworkClient:-11/ok #44
+security current+RobloxScript 860 Part:c97/ok #77 Workspace:c79/ok #119 Player:-73/ok #134 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-85/ok #53 NetworkClient:-13/ok #44
+security unassigned 160 Part:-nil/ok nil Workspace:c52/ok #119 Player:-nil/ok nil CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-13/ok #53 NetworkClient:-nil/ok nil
+security all 966 Part:c110/ok #77 Workspace:c120/ok #119 Player:c98/ok #134 CoreGui:c25/ok #47 Studio:-235/ok #43 UserGameSettings:-99/ok #53 NetworkClient:c23/ok #44
 permits New=WritePlayer | Players | GetService=Plugin | Network | Call=Plugin | Basic |  | Read=;Write=PluginOrOpenCloud
 hidden F{Display=F{Category="Data"},Name="RobloxLocked",Owner="Instance",Permits=F{Read=SC<Plugin>,Write=SC<Plugin>},Serialized=boolean:false,Type=F{EngineType="bool",ScriptType="boolean"}} F{Display=F{Category="Data"},Name="Attributes",Owner="Instance",Permits=F{},Serialized=boolean:false,Type=F{EngineType="string",ScriptType="string"}}
-all classes 941 F{Display=F{Category="General"},Name="CoreGui",Permits=F{GetService=SC<Plugin | UI>},Superclass="BasePlayerGui"} F{Name="Player",Permits=F{New=SC<WritePlayer | Players>},Superclass="Instance"}
+all classes 966 F{Display=F{Category="General"},Name="CoreGui",Permits=F{GetService=SC<Plugin | UI>},Superclass="BasePlayerGui"} F{Name="Player",Permits=F{New=SC<WritePlayer | Players>},Superclass="Instance"}
 permits held Basic  SecurityCapabilities nil
-subclasses HSRDataContentProvider,MeshContentProvider,SlimContentProvider,SolidModelContentProvider,WrapContentProvider 614 32 true true
-view default classes 660 1510b30b properties 671 d0f5770c methods 671 8dc18a50 events 671 c1671a7d
-view all classes 941 f92740aa properties 954 cd75f847 methods 954 20737742 events 954 082d05a0
+subclasses HSRDataContentProvider,MeshContentProvider,SlimContentProvider,SolidModelContentProvider,WrapContentProvider 635 35 true true
+view default classes 666 c01bee7a properties 677 e98c38ae methods 677 ba8ff477 events 677 9cd5e10f
+view all classes 966 fd976e14 properties 979 a608ac1b methods 979 784b4402 events 979 227ffcc8

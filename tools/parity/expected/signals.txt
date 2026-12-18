@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-14
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/signals/2026-12-18-053143-62d035
+# captured: 2026-12-18
 bindable-order after-fire,h5,h4,h3,h2,h1
 property-order after-write,c4,c3,c2,c1,p4,p3,p2,p1
 once-connected-before true
@@ -71,6 +71,6 @@ connect-nonfunction ok Connection
 connect-nil ok Connection
 connect-nil-fire connected false logged 4 Attempt to connect failed: Passed value is not a function | Attempt to connect failed: Passed value is not a function | Attempt to connect failed: Passed value is not a function | Attempt to connect failed: Passed value is not a function
 connect-nil-handlers function-handler
-bad-property-signal error NotAProperty is not a valid property name.
+bad-property-signal error Expected ':' not '.' calling member function GetPropertyChangedSignal
 signal-equal true true
 handler-error second-handler-still-runs

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-10
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/logger_members/2026-12-18-053621-1891ba
+# captured: 2026-12-18
 read ClassName: ok string Logger
 read className: ok string Logger
 read Changed: ok RBXScriptSignal Signal Changed

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-03
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/changed_fanout/2026-12-18-053141-067e1f
+# captured: 2026-12-18
 fight: runs 1022 (off=511 on=511) frames 0=2 1=1020
 fight depths: d1=2 d2=4 d3=8 d4=16 d5=32 d6=64 d7=128 d8=256 d9=512
 fight logged: []

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-01
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/render_step_threads/2026-12-18-053143-67ddda
+# captured: 2026-12-18
 simulation: ids 1 1 2 2 2 2 2 2 cats parity-sim-binder parity-sim-binder parity-sim-binder parity-sim-binder parity-sim-binder parity-sim-binder parity-sim-binder parity-sim-binder
 simulation-two: ids 1 1 1 1 1 1
 bind: first yieldable=true info2=nil nil info3=nil dt=number trace=@129 | cats parity-binder parity-binder parity-binder2 parity-binder2 parity-binder2 parity-binder2 parity-binder2 parity-binder2 | waited parity-inside-3 errors 1 | ids 1 1 1 2 2 3 3 3 | status dead dead dead dead dead dead dead dead | resume-first false

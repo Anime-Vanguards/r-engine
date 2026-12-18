@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/context_actions/2026-12-18-053142-355121
+# captured: 2026-12-18
 A B C D | 1:A@2000 2:B@2000 3:C@2000 4:D@2000
 less B | 1:A@2000 2:C@2000 3:D@2000
 A again | 1:C@2000 2:D@2000 3:A@2000

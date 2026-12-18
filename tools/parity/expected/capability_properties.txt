@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/capability_properties/2026-12-18-053141-a7634a
+# captured: 2026-12-18
 Instance.Attributes r=Attributes is not a valid member w=Attributes is not a valid member b=Attributes is not a valid member c=child
 Instance.AttributesReplicate r=AttributesReplicate is not a valid member w=AttributesReplicate is not a valid member b=AttributesReplicate is not a valid member c=child
 Instance.AttributesSerialize r=AttributesSerialize is not a valid member b=AttributesSerialize is not a valid member c=child
@@ -647,8 +647,8 @@ WrapLayer.BindOffset r=ok:CFrame w=The current thread cannot write 'BindOffset' 
 WrapLayer.ReferenceMeshContent r=ok:Content w=The current thread cannot write 'ReferenceMeshContent' (lacking capability PluginOrOpenCloud) b=The current thread cannot write 'ReferenceMeshContent' (lacking capability PluginOrOpenCloud) c=value
 WrapLayer.ReferenceMeshId r=ok:string w=The current thread cannot write 'ReferenceMeshId' (lacking capability PluginOrOpenCloud) b=The current thread cannot write 'ReferenceMeshId' (lacking capability PluginOrOpenCloud) c=value
 WrapLayer.ReferenceOrigin r=ok:CFrame w=The current thread cannot write 'ReferenceOrigin' (lacking capability PluginOrOpenCloud) b=The current thread cannot write 'ReferenceOrigin' (lacking capability PluginOrOpenCloud) c=value
-WrapLayer.RotateScaleDeformationMap r=ok:Content w=The current thread cannot write 'RotateScaleDeformationMap' (lacking capability Plugin) b=The current thread cannot write 'RotateScaleDeformationMap' (lacking capability Plugin) c=value
-WrapLayer.ScaleOnlyDeformationMap r=ok:Content w=The current thread cannot write 'ScaleOnlyDeformationMap' (lacking capability Plugin) b=The current thread cannot write 'ScaleOnlyDeformationMap' (lacking capability Plugin) c=value
+WrapLayer.RotateScaleDeformationMap r=RotateScaleDeformationMap is not a valid member w=RotateScaleDeformationMap is not a valid member b=RotateScaleDeformationMap is not a valid member c=child
+WrapLayer.ScaleOnlyDeformationMap r=ScaleOnlyDeformationMap is not a valid member w=ScaleOnlyDeformationMap is not a valid member b=ScaleOnlyDeformationMap is not a valid member c=child
 WrapLayer.ShrinkFactor r=ok:number w=The current thread cannot write 'ShrinkFactor' (lacking capability Plugin) b=The current thread cannot write 'ShrinkFactor' (lacking capability Plugin) c=value
-WrapLayer.TargetShaping r=ok:number w=The current thread cannot write 'TargetShaping' (lacking capability Plugin) b=The current thread cannot write 'TargetShaping' (lacking capability Plugin) c=value
+WrapLayer.TargetShaping r=ok:number w=ok b=ok c=value
 WrapTarget.Stiffness r=ok:number w=The current thread cannot write 'Stiffness' (lacking capability PluginOrOpenCloud) b=The current thread cannot write 'Stiffness' (lacking capability PluginOrOpenCloud) c=value

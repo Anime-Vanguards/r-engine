@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/set_core_args/2026-12-18-053621-9256e4
+# captured: 2026-12-18
 no arguments | false (1) Argument 1 missing or nil 
 nil | false (1) Argument 1 missing or nil 
 nil, nil | false (1) Argument 1 missing or nil 

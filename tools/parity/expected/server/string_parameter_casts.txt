@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.748.0.7481526, the server of a Studio Play session of one server and one client (script identity 2; Workspace.SignalBehavior Deferred; run through rodeo)
-# captured: 2026-11-23
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/string_parameter_casts/2026-12-18-053621-ce0a98
+# captured: 2026-12-18
 flushes true
 registry vector-fraction 0.100000001, 0.333333343, 2
 registry vector-large-negzero 1.00000002e+20, 123456.789, -0
@@ -28,12 +28,13 @@ log number-nan NAN
 log number-inf INF
 log number-negative-inf -INF
 log number-2^63 9223372036854775808
-group vector-fraction 0.100000001, 0.333333343, 2
-group vector-large-negzero 1.00000002e+20, 123456.789, -0
-group vector-nan-inf NAN, INF, -INF
-group number-tenth 0.10000000000000000555
-group number-subnormal 9.9999999999999694493e-311
-group number-nan NAN
-group number-inf INF
-group number-negative-inf -INF
-group number-2^63 9223372036854775808
+group vector-fraction ParityEventsA
+group vector-large-negzero 0.100000001, 0.333333343, 2
+group vector-nan-inf 1.00000002e+20, 123456.789, -0
+group number-tenth NAN, INF, -INF
+group number-subnormal 0.10000000000000000555
+group number-nan 9.9999999999999694493e-311
+group number-inf NAN
+group number-negative-inf INF
+group number-2^63 -INF
+probe-error @90: attempt to index nil with number

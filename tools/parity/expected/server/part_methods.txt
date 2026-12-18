@@ -1,10 +1,10 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
-part-break Weld_A_B@nil WeldConstraint_A_C@nil Motor6D_B_A@nil Snap_A_C@nil HingeConstraint_A_B@A NoCollisionConstraint_A_B@A Weld_B_C@B Rotate_A_B@A Weld_A_nil@A Weld_A_C@A WeldInRS@ReplicatedStorage
-part-break events Weld_A_B,Motor6D_B_A,Snap_A_C,WeldConstraint_A_C
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/part_methods/2026-12-18-053621-2752e8
+# captured: 2026-12-18
+part-break Weld_A_B@nil WeldConstraint_A_C@A Motor6D_B_A@nil Snap_A_C@nil HingeConstraint_A_B@A NoCollisionConstraint_A_B@A Weld_B_C@B Rotate_A_B@A Weld_A_nil@A Weld_A_C@A WeldInRS@ReplicatedStorage
+part-break events Weld_A_B,Motor6D_B_A,Snap_A_C
 out-break Weld_A_B@A
 lower-break Weld_A_B@nil
-model-break Weld_A_B@nil WeldConstraint_B_C@nil Weld_C_nil@C Motor6D_A_B@nil
+model-break Weld_A_B@nil WeldConstraint_B_C@B Weld_C_nil@C Motor6D_A_B@nil
 make smooth true  0  root A
 make weld true  0  root A
 make studs-inlet true  0  root A

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-01
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 592 of 656 lines all 3 sessions print alike; recording parity-server/humanoid_jump/2026-12-18-054359-782e14
+# captured: 2026-12-18
 case loose
   f0/wait: do None
   f0/wait: now jump true None sit false
@@ -32,10 +32,10 @@ case free
   f0/PreAnim: Jumping (true)
   f0/PreAnim: StateChanged (Running,Jumping)
   f0/Stepped: ~Jumping jump false
-  f1/PreAnim: Jumping (false)
-  f1/PreAnim: FreeFalling (true)
-  f1/PreAnim: StateChanged (Jumping,Freefall)
-  f1/Stepped: ~Freefall jump false
+  f2/PreAnim: Jumping (false)
+  f2/PreAnim: FreeFalling (true)
+  f2/PreAnim: StateChanged (Jumping,Freefall)
+  f2/Stepped: ~Freefall jump false
   end Freefall jump false sit false
 case false at once
   f0/wait: do Running
@@ -59,11 +59,11 @@ case twice
   f1/PreSim: after jump true state Jumping 
   f1/PreSim: Changed Jump true
   f1/Heart: ~Jumping jump true
-  f1/PreAnim: Changed Jump false
-  f1/PreAnim: Jumping (false)
-  f1/PreAnim: FreeFalling (true)
-  f1/PreAnim: StateChanged (Jumping,Freefall)
-  f1/Stepped: ~Freefall jump false
+  f2/PreAnim: Changed Jump false
+  f2/PreAnim: Jumping (false)
+  f2/PreAnim: FreeFalling (true)
+  f2/PreAnim: StateChanged (Jumping,Freefall)
+  f2/Stepped: ~Freefall jump false
   end Freefall jump false sit false
 case move and jump
   f0/wait: do Running
@@ -77,10 +77,10 @@ case move and jump
   f0/PreAnim: Jumping (true)
   f0/PreAnim: StateChanged (Running,Jumping)
   f0/Stepped: ~Jumping jump false
-  f1/PreAnim: Jumping (false)
-  f1/PreAnim: FreeFalling (true)
-  f1/PreAnim: StateChanged (Jumping,Freefall)
-  f1/Stepped: ~Freefall jump false
+  f2/PreAnim: Jumping (false)
+  f2/PreAnim: FreeFalling (true)
+  f2/PreAnim: StateChanged (Jumping,Freefall)
+  f2/Stepped: ~Freefall jump false
   end Freefall jump false sit false
 case root anchored later
   f0/wait: do Running
@@ -101,10 +101,10 @@ case anchored then free
   f2/PreAnim: Jumping (true)
   f2/PreAnim: StateChanged (Running,Jumping)
   f2/Stepped: ~Jumping jump false
-  f3/PreAnim: Jumping (false)
-  f3/PreAnim: FreeFalling (true)
-  f3/PreAnim: StateChanged (Jumping,Freefall)
-  f3/Stepped: ~Freefall jump false
+  f4/PreAnim: Jumping (false)
+  f4/PreAnim: FreeFalling (true)
+  f4/PreAnim: StateChanged (Jumping,Freefall)
+  f4/Stepped: ~Freefall jump false
   end Freefall jump false sit false
 case jumping off
   f0/wait: do Running
@@ -125,11 +125,6 @@ case jumping off then on
   f2/PreAnim: Jumping (true)
   f2/PreAnim: StateChanged (Running,Jumping)
   f2/Stepped: ~Jumping jump false
-  f3/PreAnim: Jumping (false)
-  f3/PreAnim: FreeFalling (true)
-  f3/PreAnim: StateChanged (Jumping,Freefall)
-  f3/Stepped: ~Freefall jump false
-  end Freefall jump false sit false
 case jumppower 0
   f0/wait: do Running
   f0/wait: now jump true Running sit false
@@ -150,10 +145,10 @@ case jumppower 0 then 50
   f2/PreAnim: Jumping (true)
   f2/PreAnim: StateChanged (Running,Jumping)
   f2/Stepped: ~Jumping jump false
-  f3/PreAnim: Jumping (false)
-  f3/PreAnim: FreeFalling (true)
-  f3/PreAnim: StateChanged (Jumping,Freefall)
-  f3/Stepped: ~Freefall jump false
+  f4/PreAnim: Jumping (false)
+  f4/PreAnim: FreeFalling (true)
+  f4/PreAnim: StateChanged (Jumping,Freefall)
+  f4/Stepped: ~Freefall jump false
   end Freefall jump false sit false
 case jumpheight 0
   f0/wait: do Running
@@ -173,11 +168,6 @@ case jumpheight 0 with jumppower
   f0/PreAnim: Jumping (true)
   f0/PreAnim: StateChanged (Running,Jumping)
   f0/Stepped: ~Jumping jump false
-  f1/PreAnim: Jumping (false)
-  f1/PreAnim: FreeFalling (true)
-  f1/PreAnim: StateChanged (Jumping,Freefall)
-  f1/Stepped: ~Freefall jump false
-  end Freefall jump false sit false
 case jumppower 0 with jumpheight
   f0/wait: do Running
   f0/wait: now jump true Running sit false
@@ -189,11 +179,7 @@ case jumppower 0 with jumpheight
   f0/PreAnim: Jumping (true)
   f0/PreAnim: StateChanged (Running,Jumping)
   f0/Stepped: ~Jumping jump false
-  f1/PreAnim: Jumping (false)
-  f1/PreAnim: FreeFalling (true)
-  f1/PreAnim: StateChanged (Jumping,Freefall)
-  f1/Stepped: ~Freefall jump false
-  end Freefall jump false sit false
+  end Jumping jump false sit false
 case evaluate off then on
   f0/wait: do Running
   f0/wait: now jump true FallingDown sit false
@@ -209,11 +195,7 @@ case evaluate off then on
   f2/PreAnim: Jumping (true)
   f2/PreAnim: StateChanged (Running,Jumping)
   f2/Stepped: ~Jumping jump false
-  f3/PreAnim: Jumping (false)
-  f3/PreAnim: FreeFalling (true)
-  f3/PreAnim: StateChanged (Jumping,Freefall)
-  f3/Stepped: ~Freefall jump false
-  end Freefall jump false sit false
+  end Jumping jump false sit false
 case dead
   f0/wait: do Running
   f0/wait: Changed Health 0.00
@@ -235,22 +217,7 @@ case seated
   f0/PreAnim: Seated (true,nil)
   f0/PreAnim: StateChanged (Running,Seated)
   f0/Stepped: ~Seated jump false
-  f2/PreSim: sat jump false Seated sit true
-  f2/PreSim: now jump true Seated sit true
-  f2/PreSim: after jump true state Seated 
-  f2/PreSim: Changed Jump true
-  f2/Heart: ~Seated jump true
-  f2/PreAnim: Changed Sit false
-  f2/PreAnim: Changed Jump false
-  f2/PreAnim: Seated (false,nil)
-  f2/PreAnim: Jumping (true)
-  f2/PreAnim: StateChanged (Seated,Jumping)
-  f2/Stepped: ~Jumping jump false
-  f3/PreAnim: Jumping (false)
-  f3/PreAnim: FreeFalling (true)
-  f3/PreAnim: StateChanged (Jumping,Freefall)
-  f3/Stepped: ~Freefall jump false
-  end Freefall jump false sit false
+  end Jumping jump false sit false
 case seated anchored
   f0/wait: do FallingDown
   f0/wait: Changed Sit true
@@ -259,11 +226,6 @@ case seated anchored
   f0/PreAnim: Seated (true,nil)
   f0/PreAnim: StateChanged (FallingDown,Seated)
   f0/Stepped: ~Seated jump false
-  f2/PreSim: sat jump false Seated sit true
-  f2/PreSim: now jump true Seated sit true
-  f2/PreSim: after jump true state Seated 
-  f2/PreSim: Changed Jump true
-  f2/Heart: ~Seated jump true
   end Seated jump true sit true
 case seated jumping off
   f0/wait: do Running
@@ -273,10 +235,6 @@ case seated jumping off
   f0/PreAnim: Seated (true,nil)
   f0/PreAnim: StateChanged (Running,Seated)
   f0/Stepped: ~Seated jump false
-  f2/PreSim: now jump true Seated sit true
-  f2/PreSim: after jump true state Seated 
-  f2/PreSim: Changed Jump true
-  f2/Heart: ~Seated jump true
   end Seated jump true sit true
 case platform
   f0/wait: do Running
@@ -286,22 +244,7 @@ case platform
   f0/PreAnim: PlatformStanding (true)
   f0/PreAnim: StateChanged (Running,PlatformStanding)
   f0/Stepped: ~PlatformStanding jump false
-  f2/PreSim: stood jump false PlatformStanding sit false
-  f2/PreSim: now jump true PlatformStanding sit false
-  f2/PreSim: after jump true state PlatformStanding 
-  f2/PreSim: Changed Jump true
-  f2/Heart: ~PlatformStanding jump true
-  f2/PreAnim: Changed PlatformStand false
-  f2/PreAnim: Changed Jump false
-  f2/PreAnim: PlatformStanding (false)
-  f2/PreAnim: Jumping (true)
-  f2/PreAnim: StateChanged (PlatformStanding,Jumping)
-  f2/Stepped: ~Jumping jump false
-  f3/PreAnim: Jumping (false)
-  f3/PreAnim: FreeFalling (true)
-  f3/PreAnim: StateChanged (Jumping,Freefall)
-  f3/Stepped: ~Freefall jump false
-  end Freefall jump false sit false
+  end Jumping jump false sit false
 case platform jumping off
   f0/wait: do Running
   f0/wait: Changed PlatformStand true
@@ -310,10 +253,6 @@ case platform jumping off
   f0/PreAnim: PlatformStanding (true)
   f0/PreAnim: StateChanged (Running,PlatformStanding)
   f0/Stepped: ~PlatformStanding jump false
-  f2/PreSim: now jump true PlatformStanding sit false
-  f2/PreSim: after jump true state PlatformStanding 
-  f2/PreSim: Changed Jump true
-  f2/Heart: ~PlatformStanding jump true
   end PlatformStanding jump true sit false
 case fallingdown
   f0/wait: do Running
@@ -442,11 +381,6 @@ case and asked jumping
   f0/PreAnim: Jumping (true)
   f0/PreAnim: StateChanged (Running,Jumping)
   f0/Stepped: ~Jumping jump false
-  f1/PreAnim: Jumping (false)
-  f1/PreAnim: FreeFalling (true)
-  f1/PreAnim: StateChanged (Jumping,Freefall)
-  f1/Stepped: ~Freefall jump false
-  end Freefall jump false sit false
 case and asked running
   f0/wait: do Running
   f0/wait: now jump true Running sit false
@@ -513,7 +447,7 @@ case fallingdown then asked running
   f2/Heart: ~FallingDown jump true
   f2/PreAnim: Changed Jump false
   f2/PreAnim: FallingDown (false)
-  f2/PreAnim: Running (0.00)
+  f2/PreAnim: Running (0.02)
   f2/PreAnim: StateChanged (FallingDown,Running)
   f2/Stepped: ~Running jump false
   end Running jump false sit false
@@ -524,15 +458,6 @@ case fallingdown then sit
   f0/PreAnim: FallingDown (true)
   f0/PreAnim: StateChanged (Running,FallingDown)
   f0/Stepped: ~FallingDown jump false
-  f2/PreSim: after jump true state FallingDown 
-  f2/PreSim: Changed Jump true
-  f2/PreSim: Changed Sit true
-  f2/Heart: ~FallingDown jump true
-  f2/PreAnim: Changed Jump false
-  f2/PreAnim: FallingDown (false)
-  f2/PreAnim: Seated (true,nil)
-  f2/PreAnim: StateChanged (FallingDown,Seated)
-  f2/Stepped: ~Seated jump false
   end Seated jump false sit true
 case dead then asked running
   f0/wait: do Running
@@ -547,10 +472,10 @@ case dead then asked running
   f2/Heart: ~Dead jump true
   f2/PreAnim: Changed Jump false
   f2/PreAnim: Died ()
-  f2/PreAnim: Running (0.00)
+  f2/PreAnim: Running (0.02)
   f2/PreAnim: StateChanged (Dead,Running)
   f2/Stepped: ~Running jump false
-  f3/PreAnim: Running (0.00)
+  f3/PreAnim: Running (0.01)
   f3/PreAnim: Died ()
   f3/PreAnim: StateChanged (Running,Dead)
   f3/Stepped: ~Dead jump false
@@ -624,11 +549,6 @@ case first step
   f1/PreAnim: Jumping (true)
   f1/PreAnim: StateChanged (Running,Jumping)
   f1/Stepped: ~Jumping jump false
-  f2/PreAnim: Jumping (false)
-  f2/PreAnim: FreeFalling (true)
-  f2/PreAnim: StateChanged (Jumping,Freefall)
-  f2/Stepped: ~Freefall jump false
-  end Freefall jump false sit false
 case first step anchored
   f0/wait: do Running
   f0/Heart: ~None jump false

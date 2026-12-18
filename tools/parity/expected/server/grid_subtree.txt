@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-25
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/grid_subtree/2026-12-18-053620-a5dbd7
+# captured: 2026-12-18
 in, p(q) from nil: x p q
 in, p(q) from ReplicatedStorage: x p q
 in, p(q) back from nil, a query between: x p q

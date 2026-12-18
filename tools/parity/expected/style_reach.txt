@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-30
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/style_reach/2026-12-18-053143-c30836
+# captured: 2026-12-18
 outer link only A bt=0.5 bsp=1 | Kid bt=0.5 bsp=1 | B bt=0.5 bsp=1
 an inner link to a sheet that sets another property A bt=0 bsp=3 | Kid bt=0 bsp=3 | B bt=0.5 bsp=1
 an inner link with no sheet A bt=0.5 bsp=1 | Kid bt=0.5 bsp=1

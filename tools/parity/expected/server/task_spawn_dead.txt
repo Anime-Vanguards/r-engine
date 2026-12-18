@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/task_spawn_dead/2026-12-18-053621-c271d1
+# captured: 2026-12-18
 dead status dead
 dead spawn ok thread: ADDR []
 dead status-after dead
@@ -10,7 +10,7 @@ dead resume ok false cannot resume dead coroutine []
 dead cancel ok  []
 dead close ok true []
 errored status dead
-errored spawn ok thread: ADDR [cannot resume non-suspended coroutine]
+errored spawn error cannot spawn non-suspended coroutine with arguments []
 errored status-after dead
 errored defer ok thread [cannot resume non-suspended coroutine]
 errored delay ok thread [cannot resume non-suspended coroutine]
@@ -27,10 +27,10 @@ cancelled spawn-args error cannot spawn non-suspended coroutine with arguments [
 cancelled resume ok false cannot resume dead coroutine []
 cancelled cancel ok  []
 cancelled close ok true []
-running spawn ok thread: ADDR [cannot resume non-suspended coroutine]
+running spawn error cannot spawn non-suspended coroutine with arguments []
 running spawn-args error cannot spawn non-suspended coroutine with arguments []
 running defer ok thread []
-normal spawn ok thread: ADDR [cannot resume non-suspended coroutine]
+normal spawn error cannot spawn non-suspended coroutine with arguments []
 waiting spawn error Cannot call task.spawn on a thread that is already 'waiting' in the task library []
 waiter resumed 1 number
 waiting after dead []

@@ -109,22 +109,6 @@
 			"why": "CollectionService's AddTag, HasTag and RemoveTag check their arguments their own way: given a value that is no Instance and a nil tag a client does nothing (HasTag answers false), where r-engine raises the tag's \"Argument 3 missing or nil\", measured for an Instance in collection_tags.luau (ARGS-TAGS-NO-INSTANCE)"
 		},
 		{
-			"line": "EditableImage.DrawCircle | c0: Argument 5 missing or nil | n7: Unable to cast string to AntiAliasing | b7: Unable to cast string to ImageAlphaType | n6: Unable to cast string to ImageCombineType | b6: Unable to cast string to AntiAliasing | n5: Argument 5 missing or nil | b5: Unable to cast string to ImageCombineType | n4: Argument 4 missing or nil | b4: Unable to cast Array to float | n3: Argument 3 missing or nil | b3: Unable to cast Array to Color3 | n2: Argument 2 missing or nil | b2: Unable to cast Array to int | n1: Argument 1 missing or nil | b1: Unable to cast double to Vector2",
-			"why": "a 0.747 capture requires the transparency and combineType; the reference gives both a default and a Studio 0.751 recording draws without them (editable_image_draw.luau), so r-engine takes the call"
-		},
-		{
-			"line": "EditableImage.DrawImage | c0: Argument 3 missing or nil | n4: Unable to cast string to ImageCombineType | b4: Unable to cast string to ImageAlphaType | n3: Argument 3 missing or nil | b3: Unable to cast string to ImageCombineType | n2: Unable to cast double to Vector2 | b2: Unable to cast value to Object | n1: Argument 1 missing or nil | b1: Unable to cast double to Vector2",
-			"why": "a 0.747 capture requires the transparency and combineType; the reference gives both a default and a Studio 0.751 recording draws without them (editable_image_draw.luau), so r-engine takes the call"
-		},
-		{
-			"line": "EditableImage.DrawLine | c0: Argument 5 missing or nil | n7: Unable to cast string to AntiAliasing | b7: Unable to cast string to ImageAlphaType | n6: Unable to cast string to ImageCombineType | b6: Unable to cast string to AntiAliasing | n5: Argument 5 missing or nil | b5: Unable to cast string to ImageCombineType | n4: Argument 4 missing or nil | b4: Unable to cast Array to float | n3: Argument 3 missing or nil | b3: Unable to cast Array to Color3 | n2: Argument 2 missing or nil | b2: Unable to cast double to Vector2 | n1: Argument 1 missing or nil | b1: Unable to cast double to Vector2",
-			"why": "a 0.747 capture requires the transparency and combineType; the reference gives both a default and a Studio 0.751 recording draws without them (editable_image_draw.luau), so r-engine takes the call"
-		},
-		{
-			"line": "EditableImage.DrawRectangle | c0: Argument 5 missing or nil | n6: Unable to cast string to ImageCombineType | b6: Unable to cast string to ImageAlphaType | n5: Argument 5 missing or nil | b5: Unable to cast string to ImageCombineType | n4: Argument 4 missing or nil | b4: Unable to cast Array to float | n3: Argument 3 missing or nil | b3: Unable to cast Array to Color3 | n2: Argument 2 missing or nil | b2: Unable to cast double to Vector2 | n1: Argument 1 missing or nil | b1: Unable to cast double to Vector2",
-			"why": "a 0.747 capture requires the transparency and combineType; the reference gives both a default and a Studio 0.751 recording draws without them (editable_image_draw.luau), so r-engine takes the call"
-		},
-		{
 			"line": "EditableImage.ReadPixelsBuffer |",
 			"why": "a client binds ReadPixelsBuffer and WritePixelsBuffer the Luau way: \"EditableImage:ReadPixelsBuffer expects 2 arguments\" (3 for WritePixelsBuffer), then each argument in turn (\"invalid argument #2 to 'ReadPixelsBuffer' (Vector2 expected, got number)\"); r-engine's Luau behaviour indexes what it is given (ARGS-PIXEL-BUFFERS)"
 		},
@@ -1729,10 +1713,6 @@
 			"why": "the HipHeight of an R15 rig a description scales: r-engine takes the right leg's length from the root part's bottom to the foot's, a float step from a client's own computation (CHAR-DESCRIPTION-FRICTION); the default description's is as measured"
 		},
 		{
-			"line": "large hip ",
-			"why": "the HipHeight of an R15 rig a description scales: r-engine takes the right leg's length from the root part's bottom to the foot's, a float step from a client's own computation (CHAR-DESCRIPTION-FRICTION); the default description's is as measured"
-		},
-		{
 			"line": "type1-prop0 friction ",
 			"why": "a ball socket's MaxFrictionTorque on an R15 rig a description scales: r-engine scales the unscaled body's torque by the volume of the socket's part, which matches a client's own computation (from the part's mass, not measured further) to two float steps (CHAR-DESCRIPTION-FRICTION); the default description's torques are as measured (rigs.luau DEFAULT_FRICTION)"
 		},
@@ -1751,6 +1731,10 @@
 		{
 			"line": "sized friction ",
 			"why": "a ball socket's MaxFrictionTorque on an R15 rig a description scales: r-engine scales the unscaled body's torque by the volume of the socket's part, which matches a client's own computation (from the part's mass, not measured further) to two float steps (CHAR-DESCRIPTION-FRICTION); the default description's torques are as measured (rigs.luau DEFAULT_FRICTION)"
+		},
+		{
+			"line": "large hip ",
+			"why": "the HipHeight of an R15 rig a description scales: r-engine takes the right leg's length from the root part's bottom to the foot's, a float step from a client's own computation (CHAR-DESCRIPTION-FRICTION); the default description's is as measured"
 		},
 		{
 			"line": "large friction ",
@@ -1973,12 +1957,6 @@
 		{
 			"line": "did-loop true",
 			"why": "Studio 0.751 prints what the docs state (recording 2026-12-17); r-engine prints false and is not fixed yet"
-		}
-	],
-	"docs_log_service_conflict": [
-		{
-			"line": "warn-global \"DocsPlainWarning\" MessageWarning context-nil true",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests (logservice_methods) gives an empty table, so r-engine stays as it is until Studio is recorded"
 		}
 	],
 	"docs_audio_player_playback_conflict": [
@@ -4107,6 +4085,272 @@
 		{
 			"line": "user members ok UserId=UserId is not a valid member of User Name=Name is not a valid member of User DisplayName=DisplayName is not a valid member of User Id=number 0 ClassName=ClassName is not a valid member of User",
 			"why": "the probe now prints what the signed-in account decides (its age check, subscription, device trust, user id) as its type alone, and this expected file still prints the values; it waits for its Studio recording"
+		}
+	],
+	"audio_player": [
+		{
+			"line": "advanced 5 frames in 0.06..0.11 false",
+			"why": "Studio 0.751 prints this line; r-engine prints \"parented: ready false playing false len 0\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "ended within 14..26 frames of the play false",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  A.Changed Parent\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "after end: ready true playing true len 0.3395918367346939",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  A.Changed IsReady\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"callback_threads": [
+		{
+			"line": "resume defer: defer started invoker=suspended callback=suspended | defer resumed invoker=suspended callback=suspended | defer deferred-before | defer callback-back 1:x | defer deferred-after | defer invoker-got 2:true,ret-defer | defer frame1 invoker=dead | defer later invoker=dead callback=dead | plain reuse=false",
+			"why": "Studio 0.751 prints this line; r-engine prints \"resume defer: defer started invoker=suspended callback=suspended | defer resumed invoker=suspended callback=suspended | defer deferred-before | defer callback-b...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "resume wait: wait started invoker=suspended callback=suspended | wait callback-back 1:x | wait resume-> 1:true | wait resumed invoker=suspended callback=suspended | wait deferred-before | wait deferred-after | wait callback-waited | wait frame1 invoker=suspended | wait invoker-got 2:true,ret-wait | wait later invoker=dead callback=dead | plain reuse=false",
+			"why": "Studio 0.751 prints this line; r-engine prints \"resume wait: wait started invoker=suspended callback=suspended | wait callback-back 1:x | wait resume-> 1:true | wait resumed invoker=suspended callback=suspend...\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"capability_properties": [
+		{
+			"line": "WrapLayer.RotateScaleDeformationMap r=RotateScaleDeformationMap is not a valid member w=RotateScaleDeformationMap is not a valid member b=RotateScaleDeformationMap is not a valid member c=child",
+			"why": "Studio 0.751 prints this line; r-engine prints \"WrapLayer.RotateScaleDeformationMap r=ok:Content w=The current thread cannot write 'RotateScaleDeformationMap' (lacking capability Plugin) b=The current thread ...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "WrapLayer.ScaleOnlyDeformationMap r=ScaleOnlyDeformationMap is not a valid member w=ScaleOnlyDeformationMap is not a valid member b=ScaleOnlyDeformationMap is not a valid member c=child",
+			"why": "Studio 0.751 prints this line; r-engine prints \"WrapLayer.ScaleOnlyDeformationMap r=ok:Content w=The current thread cannot write 'ScaleOnlyDeformationMap' (lacking capability Plugin) b=The current thread cann...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "WrapLayer.TargetShaping r=ok:number w=ok b=ok c=value",
+			"why": "Studio 0.751 prints this line; r-engine prints \"WrapLayer.TargetShaping r=ok:number w=The current thread cannot write 'TargetShaping' (lacking capability Plugin) b=The current thread cannot write 'TargetShapi...\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"humanoid_jump": [
+		{
+			"line": "  f2/PreAnim: Jumping (false)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: Jumping (false)\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  f2/PreAnim: FreeFalling (true)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: FreeFalling (true)\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  f2/PreAnim: StateChanged (Jumping,Freefall)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: StateChanged (Jumping,Freefall)\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  f2/Stepped: ~Freefall jump false",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/Stepped: ~Freefall jump false\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  f2/PreAnim: Changed Jump false",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: Changed Jump false\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  f2/PreAnim: Jumping (false)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: Jumping (false)\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  f2/PreAnim: FreeFalling (true)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: FreeFalling (true)\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  f2/PreAnim: StateChanged (Jumping,Freefall)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: StateChanged (Jumping,Freefall)\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  f2/Stepped: ~Freefall jump false",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/Stepped: ~Freefall jump false\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  f4/PreAnim: Jumping (false)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: Jumping (false)\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  f4/PreAnim: FreeFalling (true)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: FreeFalling (true)\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  f4/PreAnim: StateChanged (Jumping,Freefall)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: StateChanged (Jumping,Freefall)\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  f4/Stepped: ~Freefall jump false",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/Stepped: ~Freefall jump false\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  f4/PreAnim: Jumping (false)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: Jumping (false)\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  f4/PreAnim: FreeFalling (true)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: FreeFalling (true)\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  f4/PreAnim: StateChanged (Jumping,Freefall)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: StateChanged (Jumping,Freefall)\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  f4/Stepped: ~Freefall jump false",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/Stepped: ~Freefall jump false\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  end Jumping jump false sit false",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: Jumping (false)\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  end Jumping jump false sit false",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: Jumping (false)\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"property_types": [
+		{
+			"line": "WrapLayer.RotateScaleDeformationMap | RotateScaleDeformationMap is not a valid member of WrapLayer \"WrapLayer\" <- table number string boolean function Vector3 CFrame Content EnumItem Folder Part nil",
+			"why": "Studio 0.751 prints this line; r-engine prints \"WrapLayer.RotateScaleDeformationMap | The current thread cannot write 'RotateScaleDeformationMap' (lacking capability Plugin) <- table number string boolean fun...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "WrapLayer.ScaleOnlyDeformationMap | ScaleOnlyDeformationMap is not a valid member of WrapLayer \"WrapLayer\" <- table number string boolean function Vector3 CFrame Content EnumItem Folder Part nil",
+			"why": "Studio 0.751 prints this line; r-engine prints \"WrapLayer.ScaleOnlyDeformationMap | The current thread cannot write 'ScaleOnlyDeformationMap' (lacking capability Plugin) <- table number string boolean functio...\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"reflection": [
+		{
+			"line": "count 666 643",
+			"why": "Studio 0.751 prints this line; r-engine prints \"count 660 637\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"reflection_members": [
+		{
+			"line": "count Workspace 74 119 13",
+			"why": "Studio 0.751 prints this line; r-engine prints \"count Workspace 75 119 13\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "count Humanoid 67 88 39",
+			"why": "Studio 0.751 prints this line; r-engine prints \"count Humanoid 66 86 39\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "count Player 57 134 51",
+			"why": "Studio 0.751 prints this line; r-engine prints \"count Player 56 133 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "count Players 21 79 29",
+			"why": "Studio 0.751 prints this line; r-engine prints \"count Players 21 78 28\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "method Part:FindFirstChild F{Display=F{},Name=\"FindFirstChild\",Owner=\"Instance\",Parameters=F{F{Name=\"name\",Type=F{EngineType=\"string\",ScriptType=\"string\"}},F{DefaultValue=boolean:false,Name=\"recursive\",Type=F{EngineType=\"bool\",ScriptType=\"boolean\"}}},Permits=F{Call=SC<>,CallParallel=SC<>},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"Instance\",InstanceType=\"Instance\",ScriptType=\"Instance\"}}",
+			"why": "Studio 0.751 prints this line; r-engine prints \"method Part:FindFirstChild F{Display=F{},Name=\"FindFirstChild\",Owner=\"Instance\",Parameters=F{F{Name=\"name\",Type=F{EngineType=\"string\",ScriptType=\"string\"}},F{De...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "method Part:WaitForChild F{Display=F{},Name=\"WaitForChild\",Owner=\"Instance\",Parameters=F{F{Name=\"childName\",Type=F{EngineType=\"string\",ScriptType=\"string\"}},F{Name=\"timeOut\",Type=F{EngineType=\"double\",ScriptType=\"number\"}}},Permits=F{Call=SC<>},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"Instance\",InstanceType=\"Instance\",ScriptType=\"Instance\"}}",
+			"why": "Studio 0.751 prints this line; r-engine prints \"method Part:WaitForChild F{Display=F{},Name=\"WaitForChild\",Owner=\"Instance\",Parameters=F{F{Name=\"childName\",Type=F{EngineType=\"string\",ScriptType=\"string\"}},F{N...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "method Part:Destroy F{Display=F{},Name=\"Destroy\",Owner=\"Instance\",Parameters=F{},Permits=F{Call=SC<>},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"Void\"}}",
+			"why": "Studio 0.751 prints this line; r-engine prints \"method Part:Destroy F{Display=F{},Name=\"Destroy\",Owner=\"Instance\",Parameters=F{},Permits=F{Call=SC<>},ReturnType=F{EngineType=\"Void\"}}\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "method Humanoid:LoadAnimation F{Display=F{DeprecationMessage=\"Use `LoadAnimation` instead.\"},Name=\"LoadAnimation\",Owner=\"Humanoid\",Parameters=F{F{Name=\"animation\",Type=F{EngineType=\"Instance\",InstanceType=\"Animation\",ScriptType=\"Instance\"}}},Permits=F{Call=SC<Animation>},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"Instance\",InstanceType=\"AnimationTrack\",ScriptType=\"Instance\"}}",
+			"why": "Studio 0.751 prints this line; r-engine prints \"method Humanoid:LoadAnimation F{Display=F{DeprecationMessage=\"Use `LoadAnimation` instead.\"},Name=\"LoadAnimation\",Owner=\"Humanoid\",Parameters=F{F{Name=\"animatio...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "method Player:Kick F{Display=F{},Name=\"Kick\",Owner=\"Player\",Parameters=F{F{DefaultValue=\"\",Name=\"message\",Type=F{EngineType=\"string\",ScriptType=\"string\"}}},Permits=F{Call=SC<Players | Consequences>},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"Void\"}}",
+			"why": "Studio 0.751 prints this line; r-engine prints \"method Player:Kick F{Display=F{},Name=\"Kick\",Owner=\"Player\",Parameters=F{F{DefaultValue=\"\",Name=\"message\",Type=F{EngineType=\"string\",ScriptType=\"string\"}}},Perm...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "method Selection:Get F{Display=F{},Name=\"Get\",Owner=\"Selection\",Parameters=F{},Permits=F{},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"Instances\",InstanceType=\"Instance\",ScriptType=\"Instances\"}}",
+			"why": "Studio 0.751 prints this line; r-engine prints \"method Selection:Get F{Display=F{},Name=\"Get\",Owner=\"Selection\",Parameters=F{},Permits=F{},ReturnType=F{EngineType=\"Instances\",InstanceType=\"Instance\",ScriptTyp...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "method HttpService:JSONEncode F{Display=F{},Name=\"JSONEncode\",Owner=\"HttpService\",Parameters=F{F{Name=\"input\",Type=F{EngineType=\"Variant\"}}},Permits=F{Call=SC<>,CallParallel=SC<>},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"string\",ScriptType=\"string\"}}",
+			"why": "Studio 0.751 prints this line; r-engine prints \"method HttpService:JSONEncode F{Display=F{},Name=\"JSONEncode\",Owner=\"HttpService\",Parameters=F{F{Name=\"input\",Type=F{EngineType=\"Variant\"}}},Permits=F{Call=SC<>...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "method Workspace:GetPartBoundsInBox F{Display=F{},Name=\"GetPartBoundsInBox\",Owner=\"WorldRoot\",Parameters=F{F{Name=\"cframe\",Type=F{EngineType=\"CoordinateFrame\",ScriptType=\"CFrame\"}},F{Name=\"size\",Type=F{EngineType=\"Vector3\",ScriptType=\"Vector3\"}},F{DefaultValue=OverlapParams:OverlapParams{MaxParts=0, Tolerance=0, BruteForceAllSlow=false, RespectCanCollide=false, CollisionGroup=Default, FilterDescendantsInstances={}},Name=\"overlapParams\",Type=F{EngineType=\"OverlapParams\",ScriptType=\"OverlapParams\"}}},Permits=F{Call=SC<>,CallParallel=SC<>},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"Instances\",InstanceType=\"BasePart\",ScriptType=\"Instances\"}}",
+			"why": "Studio 0.751 prints this line; r-engine prints \"method Workspace:GetPartBoundsInBox F{Display=F{},Name=\"GetPartBoundsInBox\",Owner=\"WorldRoot\",Parameters=F{F{Name=\"cframe\",Type=F{EngineType=\"CoordinateFrame\",S...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "security none 160 Part:-nil/ok nil Workspace:c52/ok #119 Player:-nil/ok nil CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-13/ok #53 NetworkClient:-nil/ok nil",
+			"why": "Studio 0.751 prints this line; r-engine prints \"security none 157 Part:-nil/ok nil Workspace:c53/ok #119 Player:-nil/ok nil CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-13/ok #53 NetworkClient:-ni...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "security basic 252 Part:c92/ok #77 Workspace:c63/ok #119 Player:-nil/ok nil CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-13/ok #53 NetworkClient:-nil/ok nil",
+			"why": "Studio 0.751 prints this line; r-engine prints \"security basic 249 Part:c92/ok #77 Workspace:c64/ok #119 Player:-nil/ok nil CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-13/ok #53 NetworkClient:-ni...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "security current 666 Part:c94/ok #77 Workspace:c74/ok #119 Player:-57/ok #134 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-24/ok #53 NetworkClient:-11/ok #44",
+			"why": "Studio 0.751 prints this line; r-engine prints \"security current 660 Part:c94/ok #77 Workspace:c75/ok #119 Player:-56/ok #133 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-24/ok #53 NetworkClient:-...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "security current-Basic 544 Part:-nil/ok nil Workspace:c63/ok #119 Player:-57/ok #134 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-24/ok #53 NetworkClient:-11/ok #44",
+			"why": "Studio 0.751 prints this line; r-engine prints \"security current-Basic 538 Part:-nil/ok nil Workspace:c64/ok #119 Player:-56/ok #133 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-24/ok #53 NetworkC...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "security current+Plugin 701 Part:c95/ok #77 Workspace:c75/ok #119 Player:-58/ok #134 CoreGui:c13/ok #47 Studio:-128/ok #43 UserGameSettings:-25/ok #53 NetworkClient:c12/ok #44",
+			"why": "Studio 0.751 prints this line; r-engine prints \"security current+Plugin 693 Part:c95/ok #77 Workspace:c76/ok #119 Player:-57/ok #133 CoreGui:c13/ok #47 Studio:-128/ok #43 UserGameSettings:-25/ok #53 NetworkCl...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "security current+WritePlayer 667 Part:c94/ok #77 Workspace:c74/ok #119 Player:c57/ok #134 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-24/ok #53 NetworkClient:-11/ok #44",
+			"why": "Studio 0.751 prints this line; r-engine prints \"security current+WritePlayer 661 Part:c94/ok #77 Workspace:c75/ok #119 Player:c56/ok #133 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-24/ok #53 Net...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "security current+RobloxScript 860 Part:c97/ok #77 Workspace:c79/ok #119 Player:-73/ok #134 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-85/ok #53 NetworkClient:-13/ok #44",
+			"why": "Studio 0.751 prints this line; r-engine prints \"security current+RobloxScript 844 Part:c97/ok #77 Workspace:c80/ok #119 Player:-72/ok #133 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-85/ok #53 Ne...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "security unassigned 160 Part:-nil/ok nil Workspace:c52/ok #119 Player:-nil/ok nil CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-13/ok #53 NetworkClient:-nil/ok nil",
+			"why": "Studio 0.751 prints this line; r-engine prints \"security unassigned 157 Part:-nil/ok nil Workspace:c53/ok #119 Player:-nil/ok nil CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-13/ok #53 NetworkClie...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "security all 966 Part:c110/ok #77 Workspace:c120/ok #119 Player:c98/ok #134 CoreGui:c25/ok #47 Studio:-235/ok #43 UserGameSettings:-99/ok #53 NetworkClient:c23/ok #44",
+			"why": "Studio 0.751 prints this line; r-engine prints \"security all 941 Part:c110/ok #77 Workspace:c120/ok #119 Player:c96/ok #133 CoreGui:c25/ok #47 Studio:-229/ok #43 UserGameSettings:-99/ok #53 NetworkClient:c23/...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "all classes 966 F{Display=F{Category=\"General\"},Name=\"CoreGui\",Permits=F{GetService=SC<Plugin | UI>},Superclass=\"BasePlayerGui\"} F{Name=\"Player\",Permits=F{New=SC<WritePlayer | Players>},Superclass=\"Instance\"}",
+			"why": "Studio 0.751 prints this line; r-engine prints \"all classes 941 F{Display=F{Category=\"General\"},Name=\"CoreGui\",Permits=F{GetService=SC<Plugin | UI>},Superclass=\"BasePlayerGui\"} F{Name=\"Player\",Permits=F{New=S...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "subclasses HSRDataContentProvider,MeshContentProvider,SlimContentProvider,SolidModelContentProvider,WrapContentProvider 635 35 true true",
+			"why": "Studio 0.751 prints this line; r-engine prints \"subclasses HSRDataContentProvider,MeshContentProvider,SlimContentProvider,SolidModelContentProvider,WrapContentProvider 614 32 true true\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "view default classes 666 c01bee7a properties 677 e98c38ae methods 677 ba8ff477 events 677 9cd5e10f",
+			"why": "Studio 0.751 prints this line; r-engine prints \"view default classes 660 1510b30b properties 671 d0f5770c methods 671 8dc18a50 events 671 c1671a7d\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "view all classes 966 fd976e14 properties 979 a608ac1b methods 979 784b4402 events 979 227ffcc8",
+			"why": "Studio 0.751 prints this line; r-engine prints \"view all classes 941 f92740aa properties 954 cd75f847 methods 954 20737742 events 954 082d05a0\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"signals": [
+		{
+			"line": "bad-property-signal error Expected ':' not '.' calling member function GetPropertyChangedSignal",
+			"why": "Studio 0.751 prints this line; r-engine prints \"bad-property-signal error NotAProperty is not a valid property name.\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_defaults_others": [
+		{
+			"line": "Tween.TweenInfo TweenInfo Time:1 DelayTime:0 RepeatCount:0 Reverses:False EasingDirection:Out EasingStyle:Quad",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Tween.TweenInfo nil nil\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_script_services_client": [
+		{
+			"line": "log-history-async error RemoteLogsUnavailable",
+			"why": "Studio 0.751 prints this line; r-engine prints \"log-history-async ok table\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"task_spawn_dead": [
+		{
+			"line": "errored spawn error cannot spawn non-suspended coroutine with arguments []",
+			"why": "Studio 0.751 refuses task.spawn of a thread that died on an error, of the running thread and of one resuming another, with no arguments as with them ('cannot spawn non-suspended coroutine with arguments'), where r-engine resumes it and logs its error as a 0.747 client did (recording 2026-12-18); the fix follows"
+		},
+		{
+			"line": "running spawn error cannot spawn non-suspended coroutine with arguments []",
+			"why": "Studio 0.751 refuses task.spawn of a thread that died on an error, of the running thread and of one resuming another, with no arguments as with them ('cannot spawn non-suspended coroutine with arguments'), where r-engine resumes it and logs its error as a 0.747 client did (recording 2026-12-18); the fix follows"
+		},
+		{
+			"line": "normal spawn error cannot spawn non-suspended coroutine with arguments []",
+			"why": "Studio 0.751 refuses task.spawn of a thread that died on an error, of the running thread and of one resuming another, with no arguments as with them ('cannot spawn non-suspended coroutine with arguments'), where r-engine resumes it and logs its error as a 0.747 client did (recording 2026-12-18); the fix follows"
 		}
 	]
 }

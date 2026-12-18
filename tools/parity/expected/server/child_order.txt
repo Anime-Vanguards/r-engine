@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-24
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/child_order/2026-12-18-053620-e3c6ad
+# captured: 2026-12-18
 take 19 1: 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19
 take 19 2: 1 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19
 take 19 10: 1 2 3 4 5 6 7 8 9 11 12 13 14 15 16 17 18 19

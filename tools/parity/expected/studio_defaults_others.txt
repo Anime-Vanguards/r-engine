@@ -1,0 +1,281 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_defaults_others/2026-12-18-053143-339a89
+# captured: 2026-12-18
+Actor.LevelOfDetail not readable
+Actor.ModelStreamingMode EnumItem Enum.ModelStreamingMode.Default
+Actor.PrimaryPart nil nil
+Actor.WorldPivot CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+AdPortal.Status EnumItem Enum.AdUnitStatus.Inactive
+Attachment.Axis Vector3 1, 0, 0
+Attachment.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Attachment.SecondaryAxis Vector3 0, 1, 0
+Attachment.Visible boolean false
+Attachment.WorldAxis Vector3 1, 0, 0
+Attachment.WorldCFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Attachment.WorldSecondaryAxis Vector3 0, 1, 0
+AvatarBodyRules.AvatarType EnumItem Enum.GameAvatarType.R15
+AvatarBodyRules.BuildMode EnumItem Enum.AvatarSettingsBuildMode.PlayerChoice
+AvatarBodyRules.CustomBuildBodyType NumberRange 0 1 
+AvatarBodyRules.CustomBuildHead NumberRange 0.95 1 
+AvatarBodyRules.CustomBuildHeight NumberRange 0.9 1.05 
+AvatarBodyRules.CustomBuildProportions NumberRange 0 1 
+AvatarBodyRules.CustomBuildWidth NumberRange 0.7 1 
+AvatarBodyRules.CustomWorldHeight NumberRange 5.5 5.5 
+AvatarBodyRules.HeadOverride -1
+AvatarBodyRules.LeftArmOverride -1
+AvatarBodyRules.LeftLegOverride -1
+AvatarBodyRules.RightArmOverride -1
+AvatarBodyRules.RightLegOverride -1
+AvatarBodyRules.ScaleMode EnumItem Enum.AvatarSettingsScaleMode.PlayerChoice
+AvatarBodyRules.TorsoOverride -1
+AvatarClothingRules.ClassicPantsOverride -1
+AvatarClothingRules.ClassicShirtOverride -1
+AvatarClothingRules.ClassicTShirtOverride -1
+AvatarClothingRules.ClothingMode EnumItem Enum.AvatarSettingsClothingMode.PlayerChoice
+AvatarClothingRules.DressSkirtAccessoryOverride -1
+AvatarClothingRules.JacketAccessoryOverride -1
+AvatarClothingRules.LeftShoeAccessoryOverride -1
+AvatarClothingRules.LimitBounds Vector3 0, 0, 0
+AvatarClothingRules.PantsAccessoryOverride -1
+AvatarClothingRules.RightShoeAccessoryOverride -1
+AvatarClothingRules.ShirtAccessoryOverride -1
+AvatarClothingRules.ShortsAccessoryOverride -1
+AvatarClothingRules.SweaterAccessoryOverride -1
+AvatarClothingRules.TShirtAccessoryOverride -1
+AvatarCollisionRules.BodyPartsCollidableOnDeath boolean true
+AvatarCollisionRules.CollisionMode EnumItem Enum.AvatarSettingsCollisionMode.Default
+AvatarCollisionRules.HitboxSize Vector3 2, 5.5, 1
+AvatarCollisionRules.SingleColliderSize Vector3 2, 3, 1
+AvatarCollisionRules.TouchAndQueryDetectionMode EnumItem Enum.AvatarSettingsTouchAndQueryDetectionMode.UseParts
+BodyPartDescription.AssetId 0
+BodyPartDescription.BodyPart EnumItem Enum.BodyPart.Head
+BodyPartDescription.Color Color3 0, 0, 0
+BodyPartDescription.HeadShape ""
+BodyPartDescription.Instance nil nil
+Bone.Transform CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Bone.TransformedWorldCFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Bone.Axis Vector3 1, 0, 0
+Bone.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Bone.SecondaryAxis Vector3 0, 1, 0
+Bone.Visible boolean false
+Bone.WorldAxis Vector3 1, 0, 0
+Bone.WorldCFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Bone.WorldSecondaryAxis Vector3 0, 1, 0
+CustomEventReceiver.Source nil nil
+DataStoreGetOptions.UseCache boolean true
+DataStoreOptions.AllScopes boolean false
+DigitsRigDescription.Index1 nil nil
+DigitsRigDescription.Index1TposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+DigitsRigDescription.Index2 nil nil
+DigitsRigDescription.Index2TposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+DigitsRigDescription.Index3 nil nil
+DigitsRigDescription.Index3TposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+DigitsRigDescription.IndexRange Vector3 0, 0, 0
+DigitsRigDescription.IndexSize 0
+DigitsRigDescription.Middle1 nil nil
+DigitsRigDescription.Middle1TposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+DigitsRigDescription.Middle2 nil nil
+DigitsRigDescription.Middle2TposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+DigitsRigDescription.Middle3 nil nil
+DigitsRigDescription.Middle3TposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+DigitsRigDescription.MiddleRange Vector3 0, 0, 0
+DigitsRigDescription.MiddleSize 0
+DigitsRigDescription.Pinky1 nil nil
+DigitsRigDescription.Pinky1TposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+DigitsRigDescription.Pinky2 nil nil
+DigitsRigDescription.Pinky2TposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+DigitsRigDescription.Pinky3 nil nil
+DigitsRigDescription.Pinky3TposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+DigitsRigDescription.PinkyRange Vector3 0, 0, 0
+DigitsRigDescription.PinkySize 0
+DigitsRigDescription.Ring1 nil nil
+DigitsRigDescription.Ring1TposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+DigitsRigDescription.Ring2 nil nil
+DigitsRigDescription.Ring2TposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+DigitsRigDescription.Ring3 nil nil
+DigitsRigDescription.Ring3TposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+DigitsRigDescription.RingRange Vector3 0, 0, 0
+DigitsRigDescription.RingSize 0
+DigitsRigDescription.Side EnumItem Enum.DigitsRigDescriptionSide.None
+DigitsRigDescription.Thumb1 nil nil
+DigitsRigDescription.Thumb1TposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+DigitsRigDescription.Thumb2 nil nil
+DigitsRigDescription.Thumb2TposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+DigitsRigDescription.Thumb3 nil nil
+DigitsRigDescription.Thumb3TposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+DigitsRigDescription.ThumbRange Vector3 0, 0, 0
+DigitsRigDescription.ThumbSize 0
+ExperienceInviteOptions.InviteMessageId ""
+ExperienceInviteOptions.InviteUser 0
+ExperienceInviteOptions.LaunchData ""
+ExperienceInviteOptions.PromptMessage ""
+Flag.TeamColor BrickColor Medium stone grey
+Flag.CanBeDropped boolean true
+Flag.Enabled boolean true
+Flag.Grip CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Flag.ManualActivationOnly boolean false
+Flag.RequiresHandle boolean true
+Flag.ToolTip ""
+Flag.TextureContent Content None nil
+Flag.TextureId ""
+Flag.LevelOfDetail not readable
+Flag.ModelStreamingMode EnumItem Enum.ModelStreamingMode.Default
+Flag.PrimaryPart nil nil
+Flag.WorldPivot CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+ForceField.Visible boolean true
+FunctionalTest.Description "?"
+GetTextBoundsParams.Font Font Font { Family = rbxasset://fonts/families/SourceSansPro.json, Weight = Regular, Style = Normal }
+GetTextBoundsParams.RichText boolean false
+GetTextBoundsParams.Size 20
+GetTextBoundsParams.Text ""
+GetTextBoundsParams.Width 0
+HapticEffect.Looped boolean false
+HapticEffect.Position Vector3 0, 0, 0
+HapticEffect.Radius 3
+HapticEffect.Type EnumItem Enum.HapticEffectType.UIClick
+Hint.Text ""
+Hole.FaceId EnumItem Enum.NormalId.Right
+Hole.InOut EnumItem Enum.InOut.Center
+Hole.LeftRight EnumItem Enum.LeftRight.Center
+Hole.TopBottom EnumItem Enum.TopBottom.Center
+HopperBin.Active boolean false
+HopperBin.BinType EnumItem Enum.BinType.Script
+HopperBin.TextureContent Content None nil
+HopperBin.TextureId ""
+HopperBin.LevelOfDetail not readable
+HopperBin.ModelStreamingMode EnumItem Enum.ModelStreamingMode.Default
+HopperBin.PrimaryPart nil nil
+HopperBin.WorldPivot CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+LocalizationTable.SourceLocaleId "en-us"
+MakeupDescription.AssetId 0
+MakeupDescription.Instance nil nil
+MakeupDescription.MakeupType EnumItem Enum.MakeupType.Face
+MakeupDescription.Order 0
+Message.Text ""
+Model.LevelOfDetail not readable
+Model.ModelStreamingMode EnumItem Enum.ModelStreamingMode.Default
+Model.PrimaryPart nil nil
+Model.WorldPivot CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+MotorFeature.FaceId EnumItem Enum.NormalId.Right
+MotorFeature.InOut EnumItem Enum.InOut.Center
+MotorFeature.LeftRight EnumItem Enum.LeftRight.Center
+MotorFeature.TopBottom EnumItem Enum.TopBottom.Center
+NoCollisionConstraint.Enabled boolean true
+NoCollisionConstraint.Part0 nil nil
+NoCollisionConstraint.Part1 nil nil
+Path2D.Closed boolean false
+Path2D.Color3 Color3 0, 0, 0
+Path2D.Thickness 1
+Path2D.Visible boolean true
+Path2D.ZIndex 1
+PathfindingLink.Attachment0 nil nil
+PathfindingLink.Attachment1 nil nil
+PathfindingLink.IsBidirectional boolean true
+PathfindingLink.Label ""
+PathfindingModifier.Label ""
+PathfindingModifier.PassThrough boolean false
+PluginAction not creatable
+ProceduralModel.GenerationError ""
+ProceduralModel.Generator nil nil
+ProceduralModel.Size Vector3 12, 12, 12
+ProceduralModel.LevelOfDetail not readable
+ProceduralModel.ModelStreamingMode EnumItem Enum.ModelStreamingMode.Default
+ProceduralModel.PrimaryPart nil nil
+ProceduralModel.WorldPivot CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+ReflectionMetadataClass.ExplorerImageIndex 0
+ReflectionMetadataClass.ExplorerOrder 2.14748e+09
+ReflectionMetadataClass.Insertable boolean true
+ReflectionMetadataClass.PreferredParent ""
+ReflectionMetadataClass.Browsable boolean true
+ReflectionMetadataClass.ClassCategory ""
+ReflectionMetadataClass.ClientOnly boolean false
+ReflectionMetadataClass.Constraint ""
+ReflectionMetadataClass.Deprecated boolean false
+ReflectionMetadataClass.EditingDisabled boolean false
+ReflectionMetadataClass.EditorType ""
+ReflectionMetadataClass.FFlag ""
+ReflectionMetadataClass.IsBackend boolean false
+ReflectionMetadataClass.PropertyOrder 5000
+ReflectionMetadataClass.ScriptContext ""
+ReflectionMetadataClass.ServerOnly boolean false
+ReflectionMetadataClass.SliderScaling ""
+ReflectionMetadataClass.UIMaximum 0
+ReflectionMetadataClass.UIMinimum 0
+ReflectionMetadataClass.UINumTicks 0
+ReflectionMetadataEnum.Browsable boolean true
+ReflectionMetadataEnum.ClassCategory ""
+ReflectionMetadataEnum.ClientOnly boolean false
+ReflectionMetadataEnum.Constraint ""
+ReflectionMetadataEnum.Deprecated boolean false
+ReflectionMetadataEnum.EditingDisabled boolean false
+ReflectionMetadataEnum.EditorType ""
+ReflectionMetadataEnum.FFlag ""
+ReflectionMetadataEnum.IsBackend boolean false
+ReflectionMetadataEnum.PropertyOrder 5000
+ReflectionMetadataEnum.ScriptContext ""
+ReflectionMetadataEnum.ServerOnly boolean false
+ReflectionMetadataEnum.SliderScaling ""
+ReflectionMetadataEnum.UIMaximum 0
+ReflectionMetadataEnum.UIMinimum 0
+ReflectionMetadataEnum.UINumTicks 0
+ReflectionMetadataEnumItem.Browsable boolean true
+ReflectionMetadataEnumItem.ClassCategory ""
+ReflectionMetadataEnumItem.ClientOnly boolean false
+ReflectionMetadataEnumItem.Constraint ""
+ReflectionMetadataEnumItem.Deprecated boolean false
+ReflectionMetadataEnumItem.EditingDisabled boolean false
+ReflectionMetadataEnumItem.EditorType ""
+ReflectionMetadataEnumItem.FFlag ""
+ReflectionMetadataEnumItem.IsBackend boolean false
+ReflectionMetadataEnumItem.PropertyOrder 5000
+ReflectionMetadataEnumItem.ScriptContext ""
+ReflectionMetadataEnumItem.ServerOnly boolean false
+ReflectionMetadataEnumItem.SliderScaling ""
+ReflectionMetadataEnumItem.UIMaximum 0
+ReflectionMetadataEnumItem.UIMinimum 0
+ReflectionMetadataEnumItem.UINumTicks 0
+ReflectionMetadataMember.Browsable boolean true
+ReflectionMetadataMember.ClassCategory ""
+ReflectionMetadataMember.ClientOnly boolean false
+ReflectionMetadataMember.Constraint ""
+ReflectionMetadataMember.Deprecated boolean false
+ReflectionMetadataMember.EditingDisabled boolean false
+ReflectionMetadataMember.EditorType ""
+ReflectionMetadataMember.FFlag ""
+ReflectionMetadataMember.IsBackend boolean false
+ReflectionMetadataMember.PropertyOrder 5000
+ReflectionMetadataMember.ScriptContext ""
+ReflectionMetadataMember.ServerOnly boolean false
+ReflectionMetadataMember.SliderScaling ""
+ReflectionMetadataMember.UIMaximum 0
+ReflectionMetadataMember.UIMinimum 0
+ReflectionMetadataMember.UINumTicks 0
+StyleDerive.Priority 0
+StyleDerive.StyleSheet nil nil
+StyleLink.StyleSheet nil nil
+StyleQuery.IsActive boolean false
+StyleRule.Priority 0
+StyleRule.Selector ""
+StyleRule.SelectorError ""
+TeleportOptions.ForcePublicServer boolean false
+TeleportOptions.ReservedServerAccessCode ""
+TeleportOptions.ReservedServerId ""
+TeleportOptions.ServerInstanceId ""
+TeleportOptions.ShouldReserveServer boolean false
+TeleportOptions.VipServerId ""
+Tween.Instance nil nil
+Tween.TweenInfo TweenInfo Time:1 DelayTime:0 RepeatCount:0 Reverses:False EasingDirection:Out EasingStyle:Quad
+Tween.PlaybackState EnumItem Enum.PlaybackState.Begin
+WeldConstraint.Active boolean false
+WeldConstraint.Enabled boolean true
+WeldConstraint.Part0 nil nil
+WeldConstraint.Part1 nil nil
+Wire.Connected boolean false
+Wire.SourceInstance nil nil
+Wire.SourceName "Output"
+Wire.TargetInstance nil nil
+Wire.TargetName "Input"
+WorldModel.UseWorkspaceCollisionGroups boolean false
+WorldModel.LevelOfDetail not readable
+WorldModel.ModelStreamingMode EnumItem Enum.ModelStreamingMode.Default
+WorldModel.PrimaryPart nil nil
+WorldModel.WorldPivot CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1

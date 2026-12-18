@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/part_methods/2026-12-18-053142-d3be66
+# captured: 2026-12-18
 part-break Weld_A_B@nil WeldConstraint_A_C@nil Motor6D_B_A@nil Snap_A_C@nil HingeConstraint_A_B@A NoCollisionConstraint_A_B@A Weld_B_C@B Rotate_A_B@A Weld_A_nil@A Weld_A_C@A WeldInRS@ReplicatedStorage
 part-break events Weld_A_B,Motor6D_B_A,Snap_A_C,WeldConstraint_A_C
 out-break Weld_A_B@A

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-12
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 65 of 66 lines all 3 sessions print alike; recording parity/audio_near_writes/2026-12-18-054005-567d73
+# captured: 2026-12-18
   [1] Wire.Changed Connected
   [1] Wire.Changed Connected
 [2] start 10 0.40000000596046448 true 1
@@ -61,7 +61,6 @@
 [23]   next frame 0.20000000298023224 true 1
 [23] child added to the part 0.20000000298023224 true 1
 [24]   next frame 0.10000000149011612 true 1
-falling part Heartbeat behind | PreSimulation at the part | PostSimulation behind | Heartbeat behind | PreSimulation at the part | PostSimulation behind | Heartbeat behind | PreSimulation at the part | PostSimulation behind
   [33] AudioListener.Changed Parent
   [33] AudioEmitter.Changed Parent
   [33] AudioPlayer.Changed Parent

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/text_filter/2026-12-18-053622-257ead
+# captured: 2026-12-18
 none: error Argument 2 missing or nil
 text alone: error Argument 2 missing or nil
 no text: error Argument 1 missing or nil
@@ -31,19 +31,19 @@ context string: error Unable to cast string to TextFilterContext
 text empty string: ok ""
 sender empty string: error Unable to cast string to int64
 context empty string: error Unable to cast string to TextFilterContext
-text whole string: ok "1"
+text whole string: ok "0"
 sender whole string: ok "a"
 context whole string: error Unable to cast string to TextFilterContext
-text spaced string: ok " 1 "
+text spaced string: ok " 0 "
 sender spaced string: ok "a"
 context spaced string: error Unable to cast string to TextFilterContext
-text signed string: ok "+1"
+text signed string: ok "+0"
 sender signed string: error Unable to cast string to int64
 context signed string: error Unable to cast string to TextFilterContext
-text fraction string: ok "1.0"
+text fraction string: ok "0.0"
 sender fraction string: error Unable to cast string to int64
 context fraction string: error Unable to cast string to TextFilterContext
-text long string: ok "1x"
+text long string: ok "0x"
 sender long string: error Unable to cast string to int64
 context long string: error Unable to cast string to TextFilterContext
 text table: ok "{}"
@@ -297,19 +297,19 @@ FilterStringForBroadcast in a sort: ok "a"
 FilterStringForBroadcast with a dot: error Expected ':' not '.' calling member function FilterStringForBroadcast
 FilterStringForPlayerAsync none: error Argument 2 missing or nil
 FilterStringForPlayerAsync text alone: error Argument 2 missing or nil
-FilterStringForPlayerAsync two: passes
+FilterStringForPlayerAsync two: error HTTP post exception: HTTP 403 (Forbidden)
 FilterStringForPlayerAsync no text: error Argument 1 missing or nil
 FilterStringForPlayerAsync no second: error Argument 2 missing or nil
 FilterStringForPlayerAsync folder second: error Argument 2 is invalid: expected 'Player' instance type
-FilterStringForPlayerAsync folder third: passes
+FilterStringForPlayerAsync folder third: error HTTP post exception: HTTP 403 (Forbidden)
 FilterStringForPlayerAsync number second: error Unable to cast value to Object
-FilterStringForPlayerAsync number third: passes
+FilterStringForPlayerAsync number third: error HTTP post exception: HTTP 403 (Forbidden)
 FilterStringForPlayerAsync both wrong: error Unable to cast value to Object
-FilterStringForPlayerAsync table text: passes
-FilterStringForPlayerAsync number text: passes
-FilterStringForPlayerAsync bool text: passes
+FilterStringForPlayerAsync table text: error HTTP post exception: HTTP 403 (Forbidden)
+FilterStringForPlayerAsync number text: error HTTP post exception: HTTP 403 (Forbidden)
+FilterStringForPlayerAsync bool text: error HTTP post exception: HTTP 403 (Forbidden)
 FilterStringForPlayerAsync empty: passes
-FilterStringForPlayerAsync bytes: passes
+FilterStringForPlayerAsync bytes: error HTTP post exception: HTTP 403 (Forbidden)
 FilterStringForPlayerAsync in a sort: ok ""
 FilterStringForPlayerAsync with a dot: error Expected ':' not '.' calling member function FilterStringForPlayerAsync
 lower case broadcast: ok "a"

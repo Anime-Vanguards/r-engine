@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/property_types/2026-12-18-053142-080fa7
+# captured: 2026-12-18
 AccessoryDescription.Instance | Instance <- table number string boolean function Vector3 CFrame Content EnumItem | taken <- Folder Part nil
 AccessoryDescription.Position | Vector3 <- table number string boolean function CFrame Content EnumItem Folder Part nil | taken <- Vector3
 AccessoryDescription.Rotation | Vector3 <- table number string boolean function CFrame Content EnumItem Folder Part nil | taken <- Vector3
@@ -317,8 +317,8 @@ WrapDeformer.CageMeshContent | The current thread cannot write 'CageMeshContent'
 WrapDeformer.CageMeshId | The current thread cannot write 'CageMeshId' (lacking capability PluginOrOpenCloud) <- table number string boolean function Vector3 CFrame Content EnumItem Folder Part nil
 WrapLayer.ReferenceMeshContent | The current thread cannot write 'ReferenceMeshContent' (lacking capability PluginOrOpenCloud) <- table number string boolean function Vector3 CFrame Content EnumItem Folder Part nil
 WrapLayer.ReferenceMeshId | The current thread cannot write 'ReferenceMeshId' (lacking capability PluginOrOpenCloud) <- table number string boolean function Vector3 CFrame Content EnumItem Folder Part nil
-WrapLayer.RotateScaleDeformationMap | The current thread cannot write 'RotateScaleDeformationMap' (lacking capability Plugin) <- table number string boolean function Vector3 CFrame Content EnumItem Folder Part nil
-WrapLayer.ScaleOnlyDeformationMap | The current thread cannot write 'ScaleOnlyDeformationMap' (lacking capability Plugin) <- table number string boolean function Vector3 CFrame Content EnumItem Folder Part nil
+WrapLayer.RotateScaleDeformationMap | RotateScaleDeformationMap is not a valid member of WrapLayer "WrapLayer" <- table number string boolean function Vector3 CFrame Content EnumItem Folder Part nil
+WrapLayer.ScaleOnlyDeformationMap | ScaleOnlyDeformationMap is not a valid member of WrapLayer "WrapLayer" <- table number string boolean function Vector3 CFrame Content EnumItem Folder Part nil
 WrapTextureTransfer.ReferenceCageMeshContent | Content <- table number string boolean function Vector3 CFrame EnumItem Folder Part nil | taken <- Content
 Mouse.Icon | ContentId <- table boolean function Vector3 CFrame Content EnumItem Folder Part nil | taken <- number string
 Mouse.IconContent | Content <- table number string boolean function Vector3 CFrame EnumItem Folder Part nil | taken <- Content

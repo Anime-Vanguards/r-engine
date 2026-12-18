@@ -1,0 +1,16 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_script_services_client/2026-12-18-053143-f72ee7
+# captured: 2026-12-18
+module-source-read error The current thread cannot read 'Source' (lacking capability PluginOrOpenCloud)
+module-source-write error The current thread cannot write 'Source' (lacking capability PluginOrOpenCloud)
+local-run-context error The current thread cannot write 'RunContext' (lacking capability PluginOrOpenCloud)
+actor-bind error Calling BindToMessage on an Actor is only allowed in scripts that are a descendent of that Actor
+actor-bind-parallel error Calling BindToMessageParallel on an Actor is only allowed in scripts that are a descendent of that Actor
+actor-send ok 
+actor-send-function ok 
+is-loaded ok true
+bind-to-close error BindToClose can only be called on the server.
+log-history-async error RemoteLogsUnavailable
+create-collection ok CollectionHandle
+get-service-unknown error 'DocsNoSuchService' is not a valid Service name
+find-service-unknown error 'DocsNoSuchService' is not a valid Service name
+find-service-part ok nil

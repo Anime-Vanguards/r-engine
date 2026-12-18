@@ -1,9 +1,8 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-14
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 6 of 7 lines all 3 sessions print alike; recording parity/lifetime/2026-12-18-054006-121588
+# captured: 2026-12-18
 weak-values-left Closure,DelayedThread,EnumItem,HeldByHandler,HeldByOther,InWorld,String,Vector3
 weak-keys-left in-world
 in-world-still-there true
 identity-cache-hit true
-debris 0->0,0.02->2,0.04->3,0.06->4,-1->0,default-after-1-frame true
 debris-errors error Unable to cast value to Object | ok  | error Unable to cast string to double
 debris-maxitems ok 1000
