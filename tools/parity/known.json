@@ -2760,7 +2760,7 @@
 		},
 		{
 			"line": "log MessageError:ReplicatedStorage.ParityShare.Bad1:1: Expected identifier when parsing variable name, got '=' | MessageError:ReplicatedStorage.ParityShare.Bad2:1: Expected identifier when parsing variable name, got '=' | MessageError:ReplicatedStorage.ParityShare.Err1:1: share-err | MessageInfo:Script 'ReplicatedStorage.ParityShare.Err1', Line 1 | MessageError:ReplicatedStorage.ParityShare.Err1:1: share-err | MessageInfo:Script 'ReplicatedStorage.ParityShare.Err2', Line 1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"log MessageError:ReplicatedStorage.ParityShare.Bad1:1: Expected identifier when parsing variable name, got '=' | MessageError:ReplicatedStorage.ParityShare.Bad2...\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "Studio 0.751 prints this line; r-engine prints it in the same form but names ReplicatedStorage.ParityShare.Err1 where Studio names Err2 in one frame of the stack (the shared chunk's script; recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"path2d": [
