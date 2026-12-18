@@ -256,6 +256,30 @@ fn standing(engine: &Engine, state: &State, names: &Names) -> Option<Vec3> {
     Some(position(state, engine, root))
 }
 
+/// Where the camera's ray through the screen point (x, y), the point [`pointer`] takes, first meets a part with CanQuery on: the part
+/// and the point. A SurfaceGui in a player's GUI takes the pointer there: "the part's CanQuery property must be true for the interactive
+/// UI element to receive input" (create.roblox.com/docs/reference/engine/classes/SurfaceGuiBase#Active). None without a camera, on a
+/// server, or where no such part is.
+pub fn queried_part_at(engine: &Engine, x: f32, y: f32) -> Option<(InstanceId, [f32; 3])> {
+    let names = names_of(engine)?;
+    let (origin, direction) = camera::viewport_ray(engine, camera::current(engine)?, x, y, 0.0);
+    let (part, far) = first_part(engine, origin, direction * REACH, |state, part| state.dom.boolean(part, names.can_query) != Some(false))?;
+    Some((part, (origin + direction * REACH * far).to_array()))
+}
+
+/// Where the local player's character stands (its HumanoidRootPart, else its PrimaryPart, else its Head), as ClickDetectors measure
+/// their MaxActivationDistance from it, and whether it holds a Tool (one among its children)
+pub fn character_at(engine: &Engine) -> Option<([f32; 3], bool)> {
+    let names = names_of(engine)?;
+    let state = engine.state.borrow();
+    let at = standing(engine, &state, &names)?;
+    let character = held(&state, local_player(engine, &state)?, names.character)?;
+    let holds = engine.reflection.class_id("Tool").is_some_and(|tool| {
+        state.dom.at(character).children.iter().any(|&child| state.dom.get(child).is_some_and(|child| engine.reflection.class(child.class).is_a(tool)))
+    });
+    Some((at.to_array(), holds))
+}
+
 /// The first part of the Workspace a ray meets that `sees` lets through
 fn first_part(engine: &Engine, origin: Vec3, reach: Vec3, sees: impl Fn(&State, InstanceId) -> bool) -> Option<(InstanceId, f32)> {
     if !origin.is_finite() || !reach.length().is_finite() || reach == Vec3::ZERO {
