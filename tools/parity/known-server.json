@@ -3061,12 +3061,6 @@
 			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"lat -60 clock 18 sun -0.11320 0.00000 -0.99357 moon 0.11320 0.00000 -0.99357\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"studio_terrain_camera_edges": [
-		{
-			"line": "count-cells-three 4",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"count-cells-three 3\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"task_order": [
 		{
 			"line": "spawn-running ok thread: ADDR",

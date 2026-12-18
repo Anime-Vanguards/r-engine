@@ -2203,12 +2203,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"TextBox.InputSink EnumItem Enum.InputSink.None\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"studio_terrain_camera_edges": [
-		{
-			"line": "count-cells-three 4",
-			"why": "Studio 0.751 prints this line; r-engine prints \"count-cells-three 3\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"text_family_faces": [
 		{
 			"line": "AccanthisADFStd Thin Normal 20: 220 20 | 48: 519 48",

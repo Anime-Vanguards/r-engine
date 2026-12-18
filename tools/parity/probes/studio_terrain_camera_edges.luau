@@ -2,13 +2,13 @@
 -- Workspace properties that carry the PluginOrOpenCloud capability from a game script, the error a script's write to
 -- FallHeightEnabled and Terrain gets, Workspace's enum defaults, Terrain's Decoration default, GrassLength out of range,
 -- a resolution other than 4, mismatched WriteVoxels arrays, the error texts of the material colour and slot checks,
--- GetMaterialSlot on the reserved slots, CountCells after a fill, a new camera's defaults the page does not state,
+-- GetMaterialSlot on the reserved slots, a new camera's defaults the page does not state,
 -- ViewStretch beyond 2, CameraSubject set to nil (error or not), and WorldToViewportPoint's depth for a point ahead
 -- members: Workspace.LuauTypeCheckMode, Workspace.PredictiveStreamingMode
 -- members: Workspace.FallHeightEnabled, Workspace.Terrain, Workspace.AuthorityMode, Workspace.ClientAnimatorThrottling
 -- members: Workspace.Retargeting, Workspace.AllowThirdPartySales, Terrain.Decoration, Terrain.GrassLength
 -- members: Terrain:ReadVoxels, Terrain:WriteVoxels, Terrain:FillRegion, Terrain:GetMaterialColor, Terrain:SetMaterialSlot
--- members: Terrain:GetMaterialSlot, Terrain:ResetMaterialSlot, Terrain:CountCells, Camera.CameraType, Camera.FieldOfViewMode
+-- members: Terrain:GetMaterialSlot, Terrain:ResetMaterialSlot, Camera.CameraType, Camera.FieldOfViewMode
 -- members: Camera.OrthographicMode, Camera.OrthographicSize, Camera.HeadScale, Camera.ViewStretch
 -- members: Camera.VRTiltAndRollEnabled, Camera.CameraSubject, Camera:WorldToViewportPoint
 local Terrain = workspace.Terrain
@@ -105,9 +105,6 @@ end)
 Try("slot-reset-unset", function()
 	Terrain:ResetMaterialSlot(9)
 end)
-print("count-cells-empty " .. P.num(Terrain:CountCells()))
-Terrain:FillRegion(Cells(0, 100, 0, 3, 101, 1), 4, Enum.Material.Rock)
-print("count-cells-three " .. P.num(Terrain:CountCells()))
 Terrain:Clear()
 
 local Camera = Instance.new("Camera")

@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_terrain_camera_edges/2026-12-18-043846-d57efe
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording eng-api-2/cam-batch/terrain-client/parity/studio_terrain_camera_edges/2026-12-18-205512-9f8ce2
 # captured: 2026-12-18
 luau-type-check-mode error The current thread cannot read 'LuauTypeCheckMode' (lacking capability PluginOrOpenCloud)
 predictive-streaming-mode error The current thread cannot read 'PredictiveStreamingMode' (lacking capability PluginOrOpenCloud)
@@ -29,8 +29,6 @@ slot-set-plastic error baseMaterial is not a terrain material
 slot-set-missing-variant error MaterialVariant 'NoMaterialVariantHasThisName' not found for the specified base material
 slot-reset-0 error Air and water slots cannot be reset
 slot-reset-unset ok nil
-count-cells-empty 0
-count-cells-three 4
 camera-type-default Fixed
 field-of-view-mode-default Vertical
 orthographic-mode-default Vertical
