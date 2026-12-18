@@ -172,6 +172,7 @@ pub(crate) const CHECKED_EMULATED: &[(&str, &str)] = &[
     ("TextChannel", "AddUserAsync"),
     ("TextChannel", "SendAsync"),
     ("TextChannel", "SetDirectChatRequester"),
+    ("TextChatService", "GetChatGroupsAsync"),
     ("TextService", "GetTextSize"),
     ("TweenService", "GetValue"), ("TweenService", "SmoothDamp"),
     ("UIPageLayout", "JumpTo"), ("UIPageLayout", "JumpToIndex"),

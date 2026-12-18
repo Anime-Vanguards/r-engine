@@ -1,5 +1,6 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_services_client/2026-12-18-041927-6e7c2c
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred; TextChatService.ChatVersion LegacyChatService), two sessions agree; recording eng-api-2/sim-services-client/20261218T154601
 # captured: 2026-12-18
+# recorded-with: studio-automation
 party-players error SocialService:GetPlayersByPartyId Must be called from a server script.
 bind-receipt-handler error BindReceiptHandler can only be called from the server
 bulk-purchase-empty error MarketplaceService.PromptBulkPurchase: 0 items in order

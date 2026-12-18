@@ -3894,7 +3894,7 @@ do
 		local Item = CastEnum("ChatCallbackType", Type, 1)
 		local Callback = Registered[Item]
 		if Callback == nil then
-			error(`No function is registered for {Item.Name}`, 0)
+			if not game:GetService("RunService"):IsServer() and game:GetService("TextChatService").ChatVersion == Enum.ChatVersion.LegacyChatService then return end error(`No function is registered for {Item.Name}`, 0) -- (a client in a legacy-chat place answers nothing: Studio 0.751, studio_services_client)
 		end
 		return Callback(...)
 	end)
@@ -4330,11 +4330,11 @@ do
 	end
 	Method("TextChannel", "AddUserAsync", function(Self, User)
 		local UserId = R.UserArgument(User, 1)
-		ServerOnly("AddUserAsync")
+		if not game:GetService("RunService"):IsServer() and game:GetService("TextChatService").ChatVersion == Enum.ChatVersion.LegacyChatService then error("TextChatService is not enabled. Check TextChatService.ChatVersion and make sure it is not set as ChatVersion.LegacyChatService.", 0) end ServerOnly("AddUserAsync") -- (a client in a legacy-chat place: Studio 0.751, studio_services_client)
 		return AddUser(Self, UserId)
 	end)
 	Method("TextChannel", "SetDirectChatRequester", function(Self, Requester)
-		ServerOnly("SetDirectChatRequester")
+		if not game:GetService("RunService"):IsServer() then error("TextChannel:SetDirectChatRequester can only be called on the server", 0) end -- (Studio 0.751's words on a client: studio_services_client)
 		RawSet(Self, "DirectChatRequester", Requester)
 		if Requester and Self.Parent == game:GetService("TextChatService") and not Self:FindFirstChildOfClass("TextSource") then
 			AddUser(Self, Requester.UserId)
@@ -5088,6 +5088,28 @@ end)
 for _, Property in { "StudsPerTileU", "StudsPerTileV" } do
 	ContentSetter("Texture", Property, function(Self, Value)
 		return if type(Value) == "number" and Value <= 0 then RawGet(Self, Property) else Value
+	end)
+end
+
+-- What a Studio 0.751 play test's client answers where nothing else here does (studio_services_client): PromptBulkPurchase with
+-- no items raises "MarketplaceService.PromptBulkPurchase: 0 items in order", and GetChatGroupsAsync in a place whose
+-- TextChatService.ChatVersion is LegacyChatService raises "TextChatService:GetChatGroupsAsync is disabled.". Every other call
+-- (a server's, items given, a TextChatService place's) is answered as before: by a client profile's prompts (prompts.luau, over
+-- this) or as a member nothing emulates. Here at the end, so no line above moves.
+do
+	local BulkBefore = R.Unemulated("MarketplaceService", "PromptBulkPurchase")
+	Method("MarketplaceService", "PromptBulkPurchase", function(Self, Player, LineItems, ...)
+		if not game:GetService("RunService"):IsServer() and type(LineItems) == "table" and next(LineItems) == nil then
+			error("MarketplaceService.PromptBulkPurchase: 0 items in order", 0)
+		end
+		return BulkBefore(Self, Player, LineItems, ...)
+	end)
+	local GroupsBefore = R.Unemulated("TextChatService", "GetChatGroupsAsync")
+	Method("TextChatService", "GetChatGroupsAsync", function(Self, ...)
+		if not game:GetService("RunService"):IsServer() and Self.ChatVersion == Enum.ChatVersion.LegacyChatService then
+			error("TextChatService:GetChatGroupsAsync is disabled.", 0)
+		end
+		return GroupsBefore(Self, ...)
 	end)
 end
 
