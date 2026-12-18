@@ -1360,11 +1360,10 @@ pub(crate) fn bounds_overlap_sphere(solid: &Solid, center: Vec3, radius: f32) ->
     (local - local.clamp(-half, half)).length() <= radius
 }
 
-/// How deep two parts must overlap for GetPartsInPart and GetTouchingParts to report each other. Studio 0.749 (TRIAGE-O
-/// query-flush and query-exit, 2 takes each): at an exact zero gap neither query reports anything, for a ball
-/// against a cylinder's end or side, a block's face, a wedge's bottom or a ball, and for two blocks, still or moving, a host
-/// turned 90 degrees too; an overlap of 0.001 stud counts. r-engine's f32 poses leave about 1e-5 stud of overlap at such a flush
-/// pair when one part is turned, so the threshold sits above that and below 0.001.
+/// How deep two parts must overlap for GetPartsInPart and GetTouchingParts to report each other: parts that only touch
+/// report nothing. Unverified: the rule and its bounds were fitted to Studio 0.749 simulator probes from before 2026-12-17,
+/// which are not an allowed source. r-engine's f32 poses leave about 1e-5 stud of overlap at a flush pair when one part is
+/// turned, so the threshold sits above that.
 pub(crate) const QUERY_OVERLAP: f32 = 1e-4;
 
 /// Whether `solid` overlaps the part `query` by more than [`QUERY_OVERLAP`], each as its own shape (GetPartsInPart: a wedge's and

@@ -47,8 +47,9 @@ impl CompoundMass {
             if siblings.len() < 2 { continue; }
             let priority = |i: usize| members[i].order.priority;
             if siblings.iter().all(|&i| members[i].order.released != 0) {
-                // Both 0.749 release-order probes: accumulate in release order, exchanging
-                // the unique highest-priority child with the last. The fold below walks backwards.
+                // Accumulate in release order, exchanging the unique highest-priority child with the last
+                // (unverified: fitted to Studio 0.749 simulator probes from before 2026-12-17, which are not an
+                // allowed source). The fold below walks backwards.
                 let high = siblings.iter().map(|&i| priority(i)).max().unwrap();
                 if siblings.iter().filter(|&&i| priority(i) == high).count() == 1 {
                     siblings.sort_unstable_by_key(|&i| std::cmp::Reverse(members[i].order.released));

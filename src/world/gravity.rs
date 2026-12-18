@@ -760,8 +760,8 @@ impl Gravity {
 /// 6 rad/s read 5.995, 5.990, 5.903 and 5.800 at its 2nd, 3rd, 20th and 40th frames).
 const SPIN_DECAY: f32 = 0.05222;
 
-/// Studio 0.749 spin-shape: free balls, cubes and 4×1×1 boxes at 46.4 rad/s
-/// read 46.3603516 after a coarse start, with the same damping as a contact step.
+/// A free body's spin damping in a physical step, the same as a contact step's. Unverified: it was fitted to a Studio 0.749
+/// simulator probe from before 2026-12-17, which is not an allowed source.
 pub(super) fn physical_spin_damping(dt: f32) -> f32 { (-0.051295 * dt).exp() }
 
 /// Whether a part is Massless: it weighs nothing in its assembly unless it is the root (its own, alone), and outside every world it
@@ -862,14 +862,9 @@ fn part_body<const SCALED_INERTIA: bool>(state: &State, setup: &Setup, part: Ins
         let scale = if exact > 0.0 { f64::from(mass) / exact } else { 0.0 };
         (mass, super::convex::inertia_matrix(&inertia, scale), centre.as_vec3())
     };
-    // Studio 0.749's float32 order for a ball's and a corner wedge's mass and a wedge's centre (FLOAT-O, probe
-    // float-probes/wedge-com: GetMass and CenterOfMass to 9 digits): a 9-stud Metal ball weighs d³·(π/6)·ρ =
-    // 2996.37256 (r-engine had (4/3)·π·r³·ρ, 2996.37231); a corner wedge (x·y·z·f32(1/3))·ρ: 1493333.38 for 160x200x200
-    // Plastic (r-engine (x·y·z/3)·ρ, 1493333.25), and its free fall's f1 vy (g·m)·h·(1/m) is Studio's −3.27000022 for a
-    // 200-stud Wood one, 0.2x0.2x0.25 Concrete and 2.8x3.5x4.375 Metal, where ρ before the third misses one or two of
-    // them (fit/rot/corner.mjs: this order alone fits all six cases); a wedge's centre is
-    // (0, −y·f32(1/6), z·f32(1/6)): 33.3333359 on a 200-stud side
-    // (r-engine's exact centroid rounded once, 33.3333321).
+    // The float32 order of a ball's and a corner wedge's mass and a wedge's centre: a ball d³·(π/6)·ρ, a corner wedge
+    // (x·y·z·f32(1/3))·ρ, a wedge's centre (0, −y·f32(1/6), z·f32(1/6)). Unverified: it was fitted to Studio 0.749 simulator
+    // probes from before 2026-12-17, which are not an allowed source.
     let (volume, moments, dimensions, unit) = if shape.is_some() && shape == setup.ball {
         let r = size.min_element() * 0.5;
         let d = size.min_element();
@@ -1885,8 +1880,8 @@ fn install_body(engine: &Rc<Engine>, setup: &Rc<Setup>) {
             Ok(crate::lua::values([LuaValue::Number(own_mass(&mut engine.state.borrow_mut(), &engine.reflection, &setup, id) as f64)]))
         }));
     }
-    // CenterOfMass: the part's own mass centre in its local frame, in studs (Studio 0.749 float-probes/wedge-com: a 200-stud
-    // wedge's is (0, -33.3333359, 33.3333359)); before this the reflection default for the class's default size was returned
+    // CenterOfMass: the part's own mass centre in its local frame, in studs (its float32 order is unverified: see
+    // `part_body`); before this the reflection default for the class's default size was returned
     if let Some(own_centre) = name("CenterOfMass") {
         behaviors.add_getter(base_part, own_centre, crate::services::getter(move |lua, engine, id| {
             let (centre, _, _) = part_local_point(&engine.state.borrow(), id);

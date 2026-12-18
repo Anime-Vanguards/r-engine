@@ -15070,7 +15070,7 @@ fn releasing_welded_siblings_in_a_different_order_changes_the_assembly_sum() {
             link.Part0, link.Part1, link.Parent = root, p, root
             children[i] = p
         end
-        -- Four-child captures on 0.749 give these two adjacent floats.
+        -- Pins two adjacent floats for two release orders; no allowed recording backs them yet.
         for _, case in {{{1,2,3,4}, 21.17556381225586}, {{1,3,2,4}, 21.175561904907227}} do
             for _, p in children do p.Anchored = true end
             root.Anchored = true

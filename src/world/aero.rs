@@ -1,14 +1,15 @@
 //! Aerodynamics: Workspace.FluidForces = Experimental, BasePart.EnableFluidForces, Workspace.AirDensity and GlobalWind.
 //!
-//! Fitted to Studio 0.749 FluidForceSensor:EvaluateAsync sweeps and to stepped scenes whose recordings r-engine removed in
-//! 59575c969. None of these takes is in the repository: the model is unverified until recorded again.
+//! Fitted to Studio 0.749 FluidForceSensor:EvaluateAsync sweeps taken through a simulator before 2026-12-17, and to stepped
+//! scenes whose recordings r-engine removed in 59575c969. Neither is an allowed source and none of these takes is in the
+//! repository: the model is unverified until recorded again.
 //! - Each face of a box takes a force along its inward normal at sample points: f = ρ·|u|²·w·C(s), with u the
 //!   point's velocity through the air, s = u·n/|u|, only where u·n > 0. A *plate* (smallest dimension at most 0.2 of
 //!   the middle one) uses a measured lift curve C(s); any other box C(s) = s. Dimensions below 0.05 count as 0.05.
 //! - Each face is split along one diagonal, fixed per face (+x, -x, +y, -y, +z, -z take split 0, 1, 0, 1, 1, 0). Faces
 //!   normal to the part's unique smallest dimension sample Strang's 3-point rule on both triangles, every other face
 //!   the triangle centroids.
-//! - Studio averages two passes: this mesh at the body's spin, and the mesh with every diagonal swapped at the
+//! - The model averages two passes: this mesh at the body's spin, and the mesh with every diagonal swapped at the
 //!   opposite spin (its torque negated). So the force is even and the torque odd in the spin, except for the small
 //!   chiral part the single diagonals leave (a torque about the flow axis from partly windward faces).
 //! - A ball takes an isotropic drag K·ρ·d²·|v|·v plus a spin term, fitted (its mesh is not known yet).
@@ -67,9 +68,9 @@ impl Air {
         if y > 0.0 { self.density * (-y * (20.0f32.ln() / 100000.0)).exp() } else { self.density }
     }
 
-    /// GlobalWind at height `y` (the body's centre of mass). Studio scales the horizontal part by
-    /// ((y + 7.68e-5)/5)^(ln 3/ln 200): 1x at y = 5, 3x from y = 1000 up, nothing below y = -7.68e-5. The vertical part is
-    /// never scaled. (Stepped probes s16-s18, 1e-6.)
+    /// GlobalWind at height `y` (the body's centre of mass): the horizontal part scaled by ((y + 7.68e-5)/5)^(ln 3/ln 200),
+    /// 1x at y = 5, 3x from y = 1000 up, nothing below y = -7.68e-5; the vertical part never scaled. Unverified, as the module
+    /// notes say.
     pub fn wind_at(&self, y: f32) -> Vec3 {
         const OFFSET: f32 = 7.68e-5;
         let scale = ((y + OFFSET).max(0.0) / 5.0).powf(3.0f32.ln() / 200.0f32.ln()).min(3.0);
@@ -81,17 +82,16 @@ impl Air {
 const CENTROID: [[f32; 3]; 1] = [[1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0]];
 const STRANG: [[f32; 3]; 3] = [[2.0 / 3.0, 1.0 / 6.0, 1.0 / 6.0], [1.0 / 6.0, 2.0 / 3.0, 1.0 / 6.0], [1.0 / 6.0, 1.0 / 6.0, 2.0 / 3.0]];
 /// Diagonal split per face (+x, -x, +y, -y, +z, -z) of the first pass: 0 cuts corner (-,-) to (+,+) of the face's
-/// (k+1, k+2) axes, 1 the other diagonal (s19/s20: the torque about the flow axis from partly windward faces).
+/// (k+1, k+2) axes, 1 the other diagonal (this gives the torque about the flow axis from partly windward faces).
 const SPLITS: [usize; 6] = [0, 1, 0, 1, 1, 0];
 
-/// Shielding inside an assembly (s30-s51, results/AERO-O.md): each face triangle of a fluid-forced box casts N rays
+/// Shielding inside an assembly: each face triangle of a fluid-forced box casts N rays
 /// outward, and every ray that hits another fluid-forced box of the assembly takes 1/N of that triangle's force away (in
 /// both passes: the second pass reads the opposite face's triangle, so parts behind a face shield it too).
 /// N = min(64, ceil(30·P·A_face/(A_x + A_y + A_z))), P the assembly's fluid-forced parts. Ray k starts at barycentric
-/// RAY_ORIGINS[k]/24 of the triangle's vertices in TRI_VERTS order (the centroids of its 8x8 sub-triangles, in Studio's
+/// RAY_ORIGINS[k]/24 of the triangle's vertices in TRI_VERTS order (the centroids of its 8x8 sub-triangles, in a fitted
 /// order) and points along Halton(2, 3) point (67·g + k) mod 512, g from RAY_GROUP: cos θ = 1 - RAY_CAP·RI2 from the
-/// face normal, azimuth 2π·(turn + sign·RI3) in the face's (k+1, k+2) axes (RAY_FRAME). Measured on every face of a
-/// 2-stud cube (s50-s52): the JS twin (tools/shieldmodel.mjs) matched all 135,366 scanned occluder positions.
+/// face normal, azimuth 2π·(turn + sign·RI3) in the face's (k+1, k+2) axes (RAY_FRAME). Unverified, as the module notes say.
 const RAY_ORIGINS: [[u8; 3]; 64] = [
     [8, 8, 8], [16, 4, 4], [4, 16, 4], [4, 4, 16], [4, 10, 10], [20, 2, 2], [8, 14, 2], [8, 2, 14], [10, 4, 10], [14, 8, 2],
     [2, 20, 2], [2, 8, 14], [10, 10, 4], [14, 2, 8], [2, 14, 8], [2, 2, 20], [10, 7, 7], [14, 5, 5], [2, 17, 5], [2, 5, 17],
@@ -99,7 +99,7 @@ const RAY_ORIGINS: [[u8; 3]; 64] = [
     [4, 13, 7], [4, 1, 19], [7, 10, 7], [17, 2, 5], [5, 14, 5], [5, 2, 17], [5, 8, 11], [19, 4, 1], [7, 16, 1], [7, 4, 13],
     [11, 2, 11], [13, 10, 1], [1, 22, 1], [1, 10, 13], [11, 8, 5], [13, 4, 7], [1, 16, 7], [1, 4, 19], [7, 7, 10], [17, 5, 2],
     [5, 17, 2], [5, 5, 14], [5, 11, 8], [19, 1, 4], [7, 13, 4], [7, 1, 16], [11, 5, 8], [13, 7, 4], [1, 19, 4],
-    // The last five are measured as a set; their order is not known yet.
+    // The last five were fitted as a set; their order is not known.
     [1, 1, 22], [1, 7, 16], [1, 13, 10], [13, 1, 10], [11, 11, 2],
 ];
 /// Vertex order (corner indices) of each face's two triangles, faces in this file's order, triangles as in `add_box`.
@@ -171,11 +171,8 @@ impl AeroBody {
         let count = (self.parts.len() + self.balls.len()) as f32;
         let boxes: Vec<(Vec3, Mat3, Vec3)> = self.parts.iter().map(|p| (p.centre, p.rot, p.half)).collect();
         let corners = [[-1.0f32, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]];
-        // The assembly casts 30 rays per part, shared by area (one face of each axis per box): Studio 0.749 casts 29,
-        // 36, 43, 48 and 54 rays per triangle from a 2-stud cube welded to 1-5 half-stud cubes and an occluder, 28 from
-        // each big face of two welded 4x0.2x4 plates and 2 from their edges. A part keeps a budget of at least
-        // RAY_PART_MIN: a 0.05 cube welded to a 2-stud cube casts 5 per triangle (4 of its back face's 10 hit the cube;
-        // its area share alone gives 1).
+        // The assembly casts 30 rays per part, shared by area (one face of each axis per box). A part keeps a budget of at
+        // least RAY_PART_MIN: a 0.05 cube welded to a 2-stud cube casts 5 per triangle (its area share alone gives 1).
         let total: f32 = self.parts.iter().map(|p| { let h = p.half; 4.0 * (h.y * h.z + h.z * h.x + h.x * h.y) }).sum();
         for (me, part) in self.parts.iter_mut().enumerate() {
             let h = part.half;
@@ -338,8 +335,7 @@ pub struct Flight<'a> {
     pub start_rot: Mat3,
     pub start_centre: Vec3,
     pub mass: f32,
-    /// Whether the body's shielding acts this frame: not in its first frame (Studio 0.749 fluid-probe/stack-fast, a
-    /// welded stack launched at 30 stud/s: no shielding in frame 1, full from frame 2).
+    /// Whether the body's shielding acts this frame: not in its first frame (unverified, as the module notes say).
     pub shield: bool,
 }
 
@@ -348,8 +344,8 @@ pub fn enabled() -> bool {
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_AERO, &ON, |value| value != Some("0"))
 }
 
-/// Stepped Studio takes the shielded part of the force at the step's starting state, not implicitly at its end
-/// (stack-fast: 0.72 from frame 2). R_ENGINE_AERO_SHIELD_LAG=0 takes it implicitly with the rest.
+/// The shielded part of the force is taken at the step's starting state, not implicitly at its end (unverified, as the module
+/// notes say). R_ENGINE_AERO_SHIELD_LAG=0 takes it implicitly with the rest.
 pub fn shield_lag_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_AERO_SHIELD_LAG, &ON, |value| value != Some("0"))
@@ -374,7 +370,8 @@ mod tests {
 
     #[test]
     fn face_on_plate_and_cube_drag() {
-        // Studio: a 4x0.2x4 plate face-on at 10 stud/s takes ρ·v²·16; a 4-stud cube at any heading ρ·|v|·16·v.
+        // A 4x0.2x4 plate face-on at 10 stud/s takes ρ·v²·16; a 4-stud cube at any heading ρ·|v|·16·v (the model's rule; no
+        // allowed recording backs it yet).
         let mut plate = AeroBody::default();
         plate.add_box(Vec3::ZERO, Mat3::IDENTITY, Vec3::new(2.0, 0.1, 2.0), true, 1.0);
         let (f, _) = plate.evaluate(Mat3::IDENTITY, Vec3::new(0.0, -10.0, 0.0), Vec3::ZERO, Vec3::ZERO, 0.0012);
@@ -388,15 +385,15 @@ mod tests {
     }
 
     #[test]
-    fn partly_windward_faces_match_studio() {
-        // Studio 0.749 (s19 c4-v30-wy5, in density units): a 4-stud cube at (30, 0, 0) spinning (0, 5, 0) feels
-        // F (-15355.9, 0, 0) and T (353.2, -3209.9, 0): no side force, a torque about the flow axis.
+    fn partly_windward_faces_pinned() {
+        // Pins the model's force and torque on a spinning 4-stud cube with partly windward faces; no allowed recording
+        // backs them yet.
         let mut cube = AeroBody::default();
         cube.add_box(Vec3::ZERO, Mat3::IDENTITY, Vec3::splat(2.0), true, 1.0);
         let (f, t) = cube.evaluate(Mat3::IDENTITY, Vec3::new(30.0, 0.0, 0.0), Vec3::new(0.0, 5.0, 0.0), Vec3::ZERO, 1.0);
         assert!((f - Vec3::new(-15355.9, 0.0, 0.0)).length() < 0.5, "{f}");
         assert!((t - Vec3::new(353.2, -3209.9, 0.0)).length() < 1.0, "{t}");
-        // With the flow oblique (s20 c4-va-wy): F (-16027.4, 0, -5174.4), T (298.6, -3409.4, 17.9).
+        // With the flow oblique.
         let (f, t) = cube.evaluate(Mat3::IDENTITY, Vec3::new(30.0, 0.0, 10.0), Vec3::new(0.0, 5.0, 0.0), Vec3::ZERO, 1.0);
         assert!((f - Vec3::new(-16027.4, 0.0, -5174.4)).length() < 1.0, "{f}");
         assert!((t - Vec3::new(298.6, -3409.4, 17.9)).length() < 1.0, "{t}");
@@ -404,8 +401,7 @@ mod tests {
 
     #[test]
     fn wind_grows_with_height() {
-        // Studio 0.749, GlobalWind (0, 0, 20): a resting cube sees 2.0087 at y = 0, 20 at y = 5, 37.2221 at y = 100,
-        // 60 from y = 1000 up and nothing at y = -0.001; GlobalWind (0, 20, 0) is 20 at every height.
+        // Pins the model's wind scaling by height, the vertical part unscaled; no allowed recording backs it yet.
         let air = Air { density: 0.0012, wind: Vec3::new(0.0, 0.0, 20.0) };
         for (y, z) in [(0.0, 2.0087), (5.0, 20.0), (100.0, 37.2221), (1000.0, 60.0), (5000.0, 60.0), (-0.001, 0.0)] {
             assert!((air.wind_at(y).z - z).abs() < 2e-4, "y {y}: {}", air.wind_at(y));
@@ -416,8 +412,8 @@ mod tests {
     }
 
     #[test]
-    fn spinning_cube_matches_studio() {
-        // Studio 0.749: a 4-stud cube spun at 10 rad/s about y reads T_y = -29.983079·ρ·100 (s12 w1-k10 / w4).
+    fn spinning_cube_torque_pinned() {
+        // Pins the model's spin-down torque on a 4-stud cube spun at 10 rad/s about y; no allowed recording backs it yet.
         let mut cube = AeroBody::default();
         cube.add_box(Vec3::ZERO, Mat3::IDENTITY, Vec3::splat(2.0), true, 1.0);
         let (_, t) = cube.evaluate(Mat3::IDENTITY, Vec3::ZERO, Vec3::new(0.0, 10.0, 0.0), Vec3::ZERO, 0.0012);
@@ -434,10 +430,9 @@ mod tests {
     }
 
     #[test]
-    fn rays_match_studio_scans() {
-        // Studio 0.749 sweeps (s50 g10, s35 back): the small cube 0.11 in front of the cube's +x face or 0.04 behind its -x
-        // face takes one of its triangle's 20 rays exactly where that ray passes, and none between rays. The JS twin of
-        // this rule (tools/shieldmodel.mjs) matched all 29241 + 22801 cells of both sweeps.
+    fn shield_rays_pinned() {
+        // Pins which ray of a 2-stud cube's face triangle a small welded cube in front of or behind it blocks; no allowed
+        // recording backs it yet.
         let one = |i: usize| -> [f32; 12] { std::array::from_fn(|k| if k == i { 0.95 } else { 1.0 }) };
         for (at, expect) in [(Vec3::new(1.11, -1.02, -0.86), one(1)), (Vec3::new(-1.04, -0.96, 0.04), one(3)), (Vec3::new(1.11, 0.0, 0.0), [1.0; 12])] {
             let got = pair(at).parts[0].shield;
@@ -446,15 +441,14 @@ mod tests {
     }
 
     #[test]
-    fn shielded_pair_force_matches_studio() {
-        // Studio (s50 g10a cell -51 -43, y = 50, moving at (30, 0, 0)): F.x = T0 + O0 - 1.010·T0/80, T0 = -4.313534 the
-        // cube's own force and O0 = -0.002695959 the small cube's: one ray off the cube's +x face, and 4 of the 10 rays
-        // of the small cube's back face run into the cube.
+    fn shielded_pair_force_pinned() {
+        // Pins the model's force on a 2-stud cube with a small cube welded off its +x face: the cube's own force T0 and the
+        // small cube's O0, with one ray of the face's 80 blocked; no allowed recording backs it yet.
         let body = pair(Vec3::new(1.11, -1.02, -0.86));
         let rho = Air { density: 0.0012, wind: Vec3::ZERO }.density_at(50.0);
         let (f, _) = body.evaluate(Mat3::IDENTITY, Vec3::new(30.0, 0.0, 0.0), Vec3::ZERO, Vec3::ZERO, rho);
         let (t0, o0) = (-4.313534f32, -0.002695959f32);
-        let studio = t0 + o0 - 1.010 * t0 / 80.0;
-        assert!((f.x - studio).abs() < 1e-4, "{f} vs {studio}");
+        let pinned = t0 + o0 - 1.010 * t0 / 80.0;
+        assert!((f.x - pinned).abs() < 1e-4, "{f} vs {pinned}");
     }
 }
