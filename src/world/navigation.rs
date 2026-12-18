@@ -17,8 +17,11 @@
 //! - **The answer:** waypoints from the start to the finish, WaypointSpacing apart at most between the turns, each on the floor. The
 //!   waypoint a jump lands on has the action Jump and the label "Jump", a climb's end the label "Climb", a link's end the action
 //!   Custom and the link's label; any other one Walk, and its area's label ("the name of the navigation area").
-//! - **No route:** a point inside a solid part or with no floor under it, a finish the moves do not reach, or a search past
-//!   [`BUDGET`] places (the guide's 20,000 nodes).
+//! - **A point inside a solid part** is taken onto the lowest floor over it that has the agent's space (own: Studio 0.751 routes
+//!   between two points inside one block, with four waypoints for points 11.3 studs apart, r-engine's docs_path probe, a client and
+//!   a server, where the reference gives no route).
+//! - **No route:** a point with no floor under it, a finish the moves do not reach, or a search past [`BUDGET`] places (the guide's
+//!   20,000 nodes).
 
 use std::collections::BinaryHeap;
 
@@ -321,11 +324,22 @@ impl<'a> Map<'a> {
         best.map(|(_, place)| place)
     }
 
-    /// Whether a point is inside an obstacle
+    /// Where a route takes a point from: a point inside an obstacle on the lowest floor over it with the agent's space (the module's
+    /// notes), None without one; any other point as it is
+    fn unburied(&mut self, point: Vec3) -> Option<Vec3> {
+        if !self.buried(point) {
+            return Some(point);
+        }
+        let y = self.column(self.cell_of(point)).floors.iter().find(|floor| floor.y > point.y && floor.clear)?.y;
+        Some(Vec3::new(point.x, y, point.z))
+    }
+
+    /// Whether a point is inside an obstacle: a box 0.02 studs a side about it overlaps one by more than half its side, so a point on
+    /// a face is not (an overlap is measured along the separating axes, at most the box's own side)
     fn buried(&mut self, point: Vec3) -> bool {
         self.gather(point.x, point.z, 0.05);
         let frame = Affine3A::from_translation(point);
-        self.near.iter().any(|(_, solid)| query::overlaps_box_by(solid, &frame, Vec3::splat(0.02), 0.02))
+        self.near.iter().any(|(_, solid)| query::overlaps_box_by(solid, &frame, Vec3::splat(0.02), 0.01))
     }
 
     /// The places one move from `from`, each with the move and its cost
@@ -711,9 +725,7 @@ pub(crate) fn find(engine: &Engine, agent: &Agent, start: Vec3, finish: Vec3) ->
         return None;
     }
     let mut map = Map::new(engine, agent, start, finish)?;
-    if map.buried(start) || map.buried(finish) {
-        return None;
-    }
+    let (start, finish) = (map.unburied(start)?, map.unburied(finish)?);
     let (from, to) = (map.place(start)?, map.place(finish)?);
     map.land();
     let steps = map.search(from, to)?;

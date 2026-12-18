@@ -2739,16 +2739,6 @@
 			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Explosion.TimeScale below true, inside true, above true\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"docs_path": [
-		{
-			"line": "inside-solid-status Success",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"inside-solid-status NoPath\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "inside-solid-waypoints table 4",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"inside-solid-waypoints table 0\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"docs_pathfinding_routes": [
 		{
 			"line": "door-too-narrow Success",

@@ -378,6 +378,25 @@ fn an_open_floor_gives_a_straight_route() {
     }
 }
 
+/// Points inside a solid block are taken onto its top, where the route runs (Studio 0.751, the docs_path probe: Success, with four
+/// waypoints for points 11.3 studs apart).
+#[test]
+fn points_inside_a_block_route_over_its_top() {
+    let (lines, missing) = run(
+        play(),
+        &format!("{SCENE}{}", r##"
+        local Block = Part(Vector3.new(64, 64, 64), Vector3.new(0, 200, 0))
+        local Path, Points = Compute(nil, Vector3.new(0, 200, 0), Vector3.new(8, 200, 8))
+        assert(Path.Status == Enum.PathStatus.Success and #Points == 4, #Points)
+        assert(Points[1].Position == Vector3.new(0, 232, 0) and Points[4].Position == Vector3.new(8, 232, 8), tostring(Points[1].Position))
+        print("done")
+        "##),
+        3.0,
+    );
+    done(&lines);
+    assert_eq!(missing, Vec::<String>::new());
+}
+
 /// Jumps up, down and across a gap, none where AgentCanJump is off or over what is not traversable; the Terrain's ground and water
 /// with their costs.
 #[test]
