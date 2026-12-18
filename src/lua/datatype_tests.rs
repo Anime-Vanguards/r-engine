@@ -508,6 +508,10 @@ assert(DateTime.fromUniversalTime(2000, 1, 1, 0, 0, 0, -2147483.648).UnixTimesta
 assert(DateTime.fromUniversalTime(2000, 1, 1, 0, 0, 0, -0.5).UnixTimestampMillis == 946684800000)
 assert(DateTime.fromUniversalTime(2000, 1, 1, 0, 0, 3e9).UnixTimestampMillis == 3094168448000)
 assert(DateTime.fromUniversalTime(2000, 1, 1, 0, 0 / 0).UnixTimestampMillis == 129795703680000)
+-- a negative time unit makes the whole time of day negative: minute 1 and second -10 are 70 seconds before midnight (Studio
+-- 0.751, docs_date_time `from-utc-minus-10-seconds`)
+assert(DateTime.fromUniversalTime(2020, 1, 1, 0, 1, -10).UnixTimestampMillis == 1577836730000)
+assert(DateTime.fromUniversalTime(2020, 1, 1, 0, 0, -10).UnixTimestampMillis == 1577836790000)
 assert(DateTime.fromUniversalTime(2021.5, 1.5, 1.5).UnixTimestampMillis == 1609459200000, "units are truncated")
 -- timestamps are truncated toward zero; UnixTimestamp too, while the calendar fields count down from the instant
 assert(DateTime.fromUnixTimestamp(-1.5).UnixTimestampMillis == -1000 and DateTime.fromUnixTimestamp(1.999).UnixTimestampMillis == 1000)
@@ -543,7 +547,9 @@ Fails("invalid argument #1 to 'time' (table expected, got number)", os.time, 5)
 assert(os.date("!%c", 1700000000) == "Tue Nov 14 22:13:20 2023" and os.date("!%Y", -1) == "1969")
 Fails("invalid argument #1 to 'fromUniversalTime' (number expected, got table)", DateTime.fromUniversalTime, {})
 assert(DateTime.fromUniversalTime(2024, 2, 29):ToIsoDate() == "2024-02-29T00:00:00Z")
-assert(DateTime.fromUniversalTime(2023, 1, 1, 0, 90, -10):ToIsoDate() == "2023-01-01T01:29:50Z", "time units roll over")
+-- (time units roll over; with a negative one, the time of day is their sizes' sum taken negative: Studio 0.751, docs_date_time)
+assert(DateTime.fromUniversalTime(2023, 1, 1, 0, 90, 10):ToIsoDate() == "2023-01-01T01:30:10Z", "time units roll over")
+assert(DateTime.fromUniversalTime(2023, 1, 1, 0, 90, -10):ToIsoDate() == "2022-12-31T22:29:50Z", "a negative unit")
 assert(DateTime.fromUniversalTime().UnixTimestamp == 0 and DateTime.fromUniversalTime("2000").UnixTimestamp == 946684800)
 assert(DateTime.fromIsoDate("2023-02-30T00:00:00Z") == nil and DateTime.fromIsoDate("2023-02-28T00:00:00Z") ~= nil)
 "#,

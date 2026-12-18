@@ -2447,10 +2447,12 @@ fn date_time_int32(value: f64) -> i32 {
 /// `rolled-`): absent units are 1970, 1, 1, 0, 0, 0, 0, and each unit is a 32-bit integer truncated toward zero
 /// (2021.5, 1.5, 1.5 is 2021-01-01; one past the int32 range or not-a-number is i32::MIN). A year after 9999 raises
 /// OVER_THE_MAX; a year before 1400 (i32::MIN included) or a month or day that names no date FIELDS_OUT_OF_RANGE. The
-/// time units roll over into the date (hour 24 and -1, minute 60, second 60, millisecond 1000), where i32::MIN in an
-/// hour, minute or second counts as +2^31; the millisecond becomes 32-bit microseconds (its whole milliseconds times
-/// 1000, i32::MIN past the range: -2147483.648 ms). An instant past 9999-12-31T23:59:59.999Z raises OVER_THE_MAX, one
-/// before 1400 BELOW_THE_MIN.
+/// time units roll over into the date (hour 24 and -1, minute 60, second 60, millisecond 1000); the millisecond becomes
+/// 32-bit microseconds (its whole milliseconds times 1000, i32::MIN past the range: -2147483.648 ms). When any of the
+/// four time units is negative, the time of day is the sum of their sizes taken negative: minute 1 and second -10 are 70
+/// seconds before midnight, not 50 after (Studio 0.751, docs_date_time `from-utc-minus-10-seconds`). An hour, minute or
+/// second of i32::MIN keeps its 32-bit size of -2^31, so alone it counts as +2^31. An instant past
+/// 9999-12-31T23:59:59.999Z raises OVER_THE_MAX, one before 1400 BELOW_THE_MIN.
 fn date_time_millis(fields: [Option<f64>; 7]) -> Result<f64, &'static str> {
     let [year, month, day, hour, minute, second, millisecond] = fields;
     let year = year.map_or(1970, date_time_int32);
@@ -2464,20 +2466,18 @@ fn date_time_millis(fields: [Option<f64>; 7]) -> Result<f64, &'static str> {
     if !(1..=month_length(year, month)).contains(&day) {
         return Err(FIELDS_OUT_OF_RANGE);
     }
-    let time_unit = |value: Option<f64>| match value.map_or(0, date_time_int32) {
-        i32::MIN => 2_147_483_648.0,
-        whole => f64::from(whole),
-    };
+    let (hour, minute, second) = (hour.map_or(0, date_time_int32), minute.map_or(0, date_time_int32), second.map_or(0, date_time_int32));
     let micros = match millisecond.map(|millis| millis.trunc() * 1000.0) {
         None => 0.0,
         Some(micros) if (-2_147_483_648.0..=2_147_483_647.0).contains(&micros) => micros,
         Some(_) => -2_147_483_648.0,
     };
-    let millis = days_from_civil(f64::from(year), f64::from(month), f64::from(day)) * 86400000.0
-        + time_unit(hour) * 3600000.0
-        + time_unit(minute) * 60000.0
-        + time_unit(second) * 1000.0
-        + micros / 1000.0;
+    // (a unit's 32-bit size: i32::MIN's is itself)
+    let size = |whole: i32| f64::from(whole.wrapping_abs());
+    let sizes = size(hour) * 3600000.0 + size(minute) * 60000.0 + size(second) * 1000.0 + micros.abs() / 1000.0;
+    let negative = hour < 0 || minute < 0 || second < 0 || micros < 0.0;
+    let time = if negative { -sizes } else { sizes };
+    let millis = days_from_civil(f64::from(year), f64::from(month), f64::from(day)) * 86400000.0 + time;
     if millis > DATE_TIME_MAX_MILLIS {
         return Err(OVER_THE_MAX);
     }
