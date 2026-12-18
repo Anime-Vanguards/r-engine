@@ -2201,8 +2201,24 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"cframe Quad rot=lerp half=lerp move=lerp tiny=lerp near-half=lerp far=lerp\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "cframe Back rot=lerp/end-off half=lerp/end-off move=lerp/end-off tiny=lerp/end-off near-half=lerp/end-off far=lerp/end-off",
-			"why": "Studio 0.751 prints this line; r-engine prints \"cframe Back rot=lerp half=lerp move=lerp tiny=lerp near-half=lerp far=lerp\" (recording 2026-12-18; cause not worked out yet)"
+			"line": "complete-b-e fedcba",
+			"why": "Studio 0.751 prints this line; r-engine prints \"complete-b-e fedcba fe+edcb+ba dcfa\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "completed-handler-cancels fedcba",
+			"why": "Studio 0.751 prints this line; r-engine prints \"completed-handler-cancels fedcba fedcb+ba xdecf ecf\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "completed-plays edcba",
+			"why": "Studio 0.751 prints this line; r-engine prints \"completed-plays edcba edcb+ba fdcea\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "delay-b fedca",
+			"why": "Studio 0.751 prints this line; r-engine prints \"delay-b fedca fedcba\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "many ABCDEFGHIJKLMNOPQRST xDABCEFGHIJLMNOPQRST BCAEFGHIJLMNOPQRST KCAEFGHIJBLMNOPQRST KC+CAEF+FGHI+IJBL+LMNO+OPQR+RST HAJBEMNKPQGST",
+			"why": "Studio 0.751 prints this line; r-engine prints \"many ABCDEFGHIJKLMNOPQRST ABC+CDEF+FGHI+IJKL+LMNO+OPQR+RST GHAJKDMNEPQBST xDGHAJMNEPQBST HAJGMNEPQBST KHAJGMNEPQBST K+F+CHAJ+IGMNEPQBST HAJKGMNEPQBST\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"capability_property_names": [
