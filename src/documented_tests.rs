@@ -168,11 +168,12 @@ fn lighting_changed_says_whether_the_sky_did() {
         Hears("", function() Lighting.Brightness = 7 end)
         Hears("1 false", function() Lighting.Ambient = Color3.new(1, 0, 0) end)
         Hears("1 false", function() Lighting.ClockTime = 3 end)
-        -- "Changing GlobalShadows will not fire this event", "Changing fog properties FogColor, FogStart, or FogEnd will not fire this event"
+        -- "Changing fog properties FogColor, FogStart, or FogEnd will not fire this event"
         Hears("", function()
-            Lighting.GlobalShadows = not Lighting.GlobalShadows
             Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = Color3.new(1, 0, 1), 5, 50
         end)
+        -- (GlobalShadows fires, the page's "Changing GlobalShadows will not fire this event" aside: Studio 0.751, the docs_lighting probe)
+        Hears("1 false", function() Lighting.GlobalShadows = not Lighting.GlobalShadows end)
         -- "true when a Sky is added or removed, or when a Sky property other than SkyboxOrientation changes"
         local Sky = Instance.new("Sky")
         Hears("", function() Sky.StarCount = 10 end)
@@ -184,10 +185,11 @@ fn lighting_changed_says_whether_the_sky_did() {
         Hears("", function() Sky.StarCount = 30 end)
         Hears("1 true", function() Sky.Parent = Lighting end)
         Hears("1 true", function() Sky:Destroy() end)
-        -- "false for [...] Atmosphere property changes"
+        -- (an Atmosphere's changes fire nothing, the page's "false for [...] Atmosphere property changes" aside: Studio 0.751, the
+        -- docs_lighting probe)
         local Atmosphere = Instance.new("Atmosphere", Lighting)
         task.wait()
-        Hears("1 false", function() Atmosphere.Density = 0.9 end)
+        Hears("", function() Atmosphere.Density = 0.9 end)
         "##,
         2.0,
     );

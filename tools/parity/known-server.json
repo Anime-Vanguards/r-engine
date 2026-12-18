@@ -2751,16 +2751,6 @@
 			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"ignored ok top=false bottom=false left=false right=true back=false front=false\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"docs_lighting": [
-		{
-			"line": "changed-GlobalShadows false",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"changed-GlobalShadows none\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "changed-Atmosphere.Density none",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"changed-Atmosphere.Density false\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"docs_path": [
 		{
 			"line": "inside-solid-status Success",

@@ -1,9 +1,12 @@
 //! Lighting.LightingChanged(skyChanged), from Roblox's reference (create.roblox.com/docs/reference/engine/classes/Lighting):
 //!
-//! - It "fires when a `Lighting` property is changed or a `Sky` is added or removed from `Lighting`"; GlobalShadows, FogColor, FogStart
-//!   and FogEnd "will not fire this event".
+//! - It "fires when a `Lighting` property is changed or a `Sky` is added or removed from `Lighting`"; FogColor, FogStart and FogEnd
+//!   "will not fire this event".
 //! - skyChanged is "`true` when a `Sky` is added or removed, or when a Sky property other than `SkyboxOrientation` changes. `false` for
 //!   Lighting property changes, Atmosphere property changes, and SkyboxOrientation changes."
+//!
+//! Where Studio 0.751 does otherwise (the docs_lighting probe, a client and a server), it is followed: GlobalShadows fires with false,
+//! though the page says it "will not fire this event", and a change to an Atmosphere in Lighting (its Density) fires nothing.
 //!
 //! A class's properties are those it declares itself (its Name is Instance's). A change the engine stores once is one event, so ClockTime
 //! and TimeOfDay, two views of one value, fire one. The reference doesn't say what adding or removing an Atmosphere does: nothing fires.
@@ -15,14 +18,14 @@ use rustc_hash::FxHashMap;
 use crate::{ClassId, Engine, InstanceId, NameId, State, instance as core, value::Value};
 
 /// Lighting's properties whose changes fire nothing
-const QUIET: [&str; 4] = ["GlobalShadows", "FogColor", "FogStart", "FogEnd"];
+const QUIET: [&str; 3] = ["FogColor", "FogStart", "FogEnd"];
 
 pub(crate) fn install(engine: &Rc<Engine>) {
     let reflection = &engine.reflection;
     let (Some(lighting), Some(sky), Some(event)) = (reflection.class_id("Lighting"), reflection.class_id("Sky"), reflection.name_id("LightingChanged")) else { return };
     // Each watched property, with skyChanged
     let mut watched: FxHashMap<(ClassId, NameId), bool> = FxHashMap::default();
-    for class in [Some(lighting), Some(sky), reflection.class_id("Atmosphere")].into_iter().flatten() {
+    for class in [lighting, sky] {
         for &property in reflection.class(class).properties.keys().filter(|&&property| reflection.declaring_class(class, property) == class) {
             let name = reflection.name(property);
             if class != lighting || !QUIET.contains(&name) {
