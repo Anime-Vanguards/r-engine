@@ -206,6 +206,12 @@
 						"Source": "return { luau = { aliases = { Lib = \"@outer/A\", Good = './InnerLib' } } }"
 					}
 				},
+				"ModuleScript-01d6ead8-130": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { where = debug.info(1, 's'), chunk = debug.info(1, 'f'), line = function() error('parity-req shared') end } "
+					}
+				},
 				"ModuleScript-0244dc0a-78": {
 					"$className": "ModuleScript",
 					"$properties": {
@@ -252,6 +258,12 @@
 					"$className": "ModuleScript",
 					"$properties": {
 						"Source": "return { luau = { aliases = { Lib = \".x\", Good = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-072190e8-129": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "return { where = debug.info(1, 's'), chunk = debug.info(1, 'f'), line = function() error('parity-req shared') end }"
 					}
 				},
 				"ModuleScript-074bf7cb-90": {
@@ -2192,12 +2204,6 @@
 						"Source": "local c = coroutine.wrap(function() coroutine.yield(1) return 2 end) c() c() return { luau = { aliases = { Lib = './InnerLib' } } }"
 					}
 				},
-				"ModuleScript-c54a4647-101": {
-					"$className": "ModuleScript",
-					"$properties": {
-						"Source": "return { where = debug.info(1, 's'), line = function() error('parity-req shared') end }"
-					}
-				},
 				"ModuleScript-c587e443-84": {
 					"$className": "ModuleScript",
 					"$properties": {
@@ -2808,12 +2814,6 @@
 					"$className": "ModuleScript",
 					"$properties": {
 						"Source": "return { luau = { aliases = { Lib = './' .. tostring((function() local k = {} for name in next, string do table.insert(k, name) end table.sort(k) return table.concat(k, ',') end)()) } } }"
-					}
-				},
-				"ModuleScript-faecd425-102": {
-					"$className": "ModuleScript",
-					"$properties": {
-						"Source": "return { where = debug.info(1, 's'), line = function() error('parity-req shared') end } "
 					}
 				},
 				"ModuleScript-fb0c5041-185": {

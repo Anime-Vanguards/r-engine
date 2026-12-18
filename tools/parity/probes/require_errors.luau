@@ -61,11 +61,13 @@ local Outer = Make("Outer", "return require(script.Parent.Broken)")
 print("pcall-outer " .. P.try(require, Outer))
 Flush("pcall-outer-log")
 
--- the same source, several modules
-local Shared = "return { where = debug.info(1, 's'), line = function() error('parity-req shared') end }"
+-- the same source, several modules; the first one compiled (Second) returns its own chunk, which Pinned holds to the end, so no
+-- garbage collection can drop it before the clone compiles (chunk_sharing covers a chunk that was dropped)
+local Shared = "return { where = debug.info(1, 's'), chunk = debug.info(1, 'f'), line = function() error('parity-req shared') end }"
 local First = Make("First", Shared)
 local Second = Make("Second", Shared)
-print("shared-before " .. require(Second).where .. " | " .. P.try(require(Second).line))
+local Pinned = require(Second)
+print("shared-before " .. Pinned.where .. " | " .. P.try(Pinned.line))
 local Third = Make("Third", Shared)
 print("shared-after " .. require(First).where .. " | " .. require(Third).where)
 First.Name = "Renamed"
@@ -80,6 +82,7 @@ local Clone = Third:Clone()
 Clone.Name = "Cloned"
 Clone.Parent = Folder
 print("shared-clone " .. require(Clone).where)
+assert(type(Pinned.chunk) == "function", "the first chunk stays held")
 Flush("shared-log")
 Listener:Disconnect()
 Folder:Destroy()
