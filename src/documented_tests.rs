@@ -54,6 +54,16 @@ fn run_with_hands(options: Options, source: &str, seconds: f64, hands: bool) -> 
             interact::key(&at, at.reflection.enum_item("KeyCode", &name).expect("a KeyCode"), down, false);
             Ok(())
         });
+        let at = engine.clone();
+        let press_prompt = lua.create_function(move |_, (prompt, down): (LuaValue, bool)| {
+            interact::press_prompt(&at, engine_lua::instance_id(&prompt).expect("a ProximityPrompt"), down);
+            Ok(())
+        });
+        let at = engine.clone();
+        let draw_prompts = lua.create_function(move |_, ()| {
+            interact::draw_prompts(&at);
+            Ok(())
+        });
         let record: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared").raw_get(super::world::mouse::RECORD).expect("the host's record");
         let mouse = lua.create_function(move |_, (x, y): (f32, f32)| {
             record.raw_set("X", x)?;
@@ -81,7 +91,7 @@ fn run_with_hands(options: Options, source: &str, seconds: f64, hands: bool) -> 
             input_actions::deliver_motion(&at, code(&at, &what), [x, y]);
             Ok(())
         });
-        for (name, function) in [("Moved", moved), ("Point", point), ("Button", button), ("Key", key), ("Mouse", mouse), ("Press", press), ("Push", push), ("At", at_point)] {
+        for (name, function) in [("Moved", moved), ("Point", point), ("Button", button), ("Key", key), ("Mouse", mouse), ("Press", press), ("Push", push), ("At", at_point), ("PressPrompt", press_prompt), ("DrawPrompts", draw_prompts)] {
             env.raw_set(name, function.unwrap()).unwrap();
         }
     }
@@ -498,6 +508,54 @@ fn a_prompt_shows_to_a_near_character_and_takes_its_key() {
         Hears("PromptHidden")
         "##].concat();
     assert_eq!(run_with_hands(client(), &source, 5.0, true), NOTHING);
+}
+
+#[test]
+fn a_drawn_prompt_takes_a_click_where_it_is_clickable() {
+    let source = [SCENE, r##"
+        DrawPrompts()
+        local Prompt = Instance.new("ProximityPrompt")
+        Prompt.MaxActivationDistance = 10
+        Hear(Prompt, { "PromptShown", "PromptHidden", "PromptButtonHoldBegan", "PromptButtonHoldEnded", "Triggered", "TriggerEnded" })
+        Prompt.Parent = Block(workspace)
+        Hears("PromptShown")
+        -- "Whether the prompt can be activated by clicking/tapping on the prompt UI"
+        PressPrompt(Prompt, true)
+        Hears("Triggered")
+        PressPrompt(Prompt, false)
+        Hears("TriggerEnded")
+        -- "When set to false, the prompt cannot be activated by click/tap except on mobile"
+        Prompt.ClickablePrompt = false
+        PressPrompt(Prompt, true)
+        PressPrompt(Prompt, false)
+        Hears("")
+        -- a hold by the pointer, as by the key: "after a specified amount of time holding the button"
+        Prompt.ClickablePrompt = true
+        Prompt.HoldDuration = 0.3
+        PressPrompt(Prompt, true)
+        Hears("PromptButtonHoldBegan")
+        task.wait(0.4)
+        Hears("PromptButtonHoldEnded Triggered")
+        PressPrompt(Prompt, false)
+        Hears("TriggerEnded")
+        -- (a script's hold is not the pointer's to let go)
+        Prompt:InputHoldBegin()
+        Hears("PromptButtonHoldBegan")
+        PressPrompt(Prompt, false)
+        Hears("")
+        Prompt:InputHoldEnd()
+        Hears("PromptButtonHoldEnded")
+        -- (a prompt that hides while the pointer holds it is let go)
+        PressPrompt(Prompt, true)
+        Hears("PromptButtonHoldBegan")
+        Root.Position = Vector3.new(40, 0, 0)
+        Hears("PromptButtonHoldEnded PromptHidden")
+        -- (a prompt that is not shown takes no press)
+        PressPrompt(Prompt, true)
+        PressPrompt(Prompt, false)
+        Hears("")
+        "##].concat();
+    assert_eq!(run_with_hands(client(), &source, 5.0, true), NOTHING, "drawn by the host: no note that the prompt UI is not drawn");
 }
 
 #[test]

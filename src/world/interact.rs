@@ -34,7 +34,15 @@
 //! too; what obstructs a prompt is any part with CanQuery, the character's own included, and an Attachment's prompt leaves out the part
 //! that holds it; the view direction's pick is the smallest angle from the camera's look vector, and the nearest to the character are
 //! kept past MaxPromptsVisible and MaxIndicatorsVisible; a prompt that hides while its key holds it is let go; a change of the input in
-//! use hides the shown prompts and shows them again. Roblox's own prompt UI (Style Default) is not drawn, and says so.
+//! use hides the shown prompts and shows them again. Roblox's own prompt UI (Style Default) is the host's to draw: one that draws it
+//! says so ([`draw_prompts`]), reads what to draw ([`shown_prompts`]) and passes a click or a tap on it ([`press_prompt`]); without one
+//! a shown prompt of that style reports that it is not drawn.
+//! - "ClickablePrompt: Whether the prompt can be activated by clicking/tapping on the prompt UI ... When set to false, the prompt cannot
+//!   be activated by click/tap except on mobile"; the guide: "if a user is using a phone or a tablet, they can always interact with the
+//!   proximity prompt by directly clicking the proximity prompt regardless of the ClickablePrompt property's value". A press on the
+//!   drawn prompt holds it as its key does (Triggered at once, or after HoldDuration) and its release lets go. r-engine's own choices:
+//!   the input in use being Touch stands for a phone or a tablet, and a prompt that hides while the pointer holds it is let go, as one
+//!   its key holds.
 
 use std::rc::Rc;
 
@@ -67,6 +75,7 @@ struct Names {
     enabled: NameId,
     exclusivity: NameId,
     style: NameId,
+    clickable: Option<NameId>,
     line_of_sight: NameId,
     hold_duration: NameId,
     indicator_distance: Option<NameId>,
@@ -124,8 +133,38 @@ struct Hold {
     duration: f64,
     due: f64,
     triggered: bool,
-    /// The key that holds it (none: InputHoldBegin)
+    /// When it went down (the scheduler's time)
+    began: f64,
+    /// The key that holds it (none: InputHoldBegin, or the pointer on the drawn prompt)
     key: Option<EnumItemId>,
+    /// Held by the mouse or a finger on the drawn prompt ([`press_prompt`])
+    pointer: bool,
+}
+
+/// A shown prompt whose UI the host draws ([`shown_prompts`])
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ShownPrompt {
+    pub prompt: InstanceId,
+    /// Where it is in the world: its part's, attachment's or the model's PrimaryPart's position
+    pub at: Vec3,
+    /// Whether a click or a tap on it presses it: ClickablePrompt, or the input in use is Touch
+    pub clickable: bool,
+    /// When it was shown (the scheduler's time)
+    pub since: f64,
+    /// Its button, while it is down
+    pub hold: Option<PromptHold>,
+}
+
+/// A prompt's button that is down
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PromptHold {
+    /// When it went down (the scheduler's time, `sched.time()`)
+    pub began: f64,
+    /// Its HoldDuration at the press
+    pub duration: f64,
+    pub triggered: bool,
+    /// Held by the pointer on the drawn prompt
+    pub pointer: bool,
 }
 
 /// What the mouse did to a dragged object, for services.luau's R.DragStep
@@ -158,8 +197,12 @@ pub struct Interact {
     /// The prompts shown, and the input they were shown for
     shown: Vec<InstanceId>,
     shown_for: PromptInput,
+    /// When each shown prompt was last shown (the scheduler's time), for a host that draws it coming
+    shown_since: Vec<(InstanceId, f64)>,
     indicated: Vec<InstanceId>,
     holds: Vec<Hold>,
+    /// Whether the host draws Roblox's own prompt UI ([`draw_prompts`])
+    prompt_ui: bool,
     /// The keys that are down, taken or not
     keys_down: Vec<EnumItemId>,
     /// Whether MouseButton1 went down with Ctrl held ([`tool_click`])
@@ -461,6 +504,55 @@ pub fn prompt_input(engine: &Engine, input: PromptInput) {
     engine.state.borrow_mut().interact.input = input;
 }
 
+/// The host draws Roblox's own prompt UI (Style Default): a shown prompt of that style no longer reports that it is not drawn
+pub fn draw_prompts(engine: &Engine) {
+    engine.state.borrow_mut().interact.prompt_ui = true;
+}
+
+/// The shown prompts whose UI Roblox draws (Style Default; a Custom one is the game's to draw), in the order they were chosen, and
+/// the input they are shown for
+pub fn shown_prompts(engine: &Engine) -> (Vec<ShownPrompt>, PromptInput) {
+    let Some(names) = names_of(engine) else { return (Vec::new(), PromptInput::default()) };
+    let state = engine.state.borrow();
+    let interact = &state.interact;
+    let touch = interact.shown_for == PromptInput::Touch;
+    let shown = interact
+        .shown
+        .iter()
+        .filter(|&&prompt| state.dom.get(prompt).is_some() && item(&state, prompt, names.style) != names.custom)
+        .filter_map(|&prompt| {
+            let (_, at) = prompted(engine, &state, &names, prompt)?;
+            let clickable = touch || names.clickable.is_none_or(|name| state.dom.boolean(prompt, name) != Some(false));
+            let hold = interact.holds.iter().find(|hold| hold.prompt == prompt).map(|hold| PromptHold {
+                began: hold.began,
+                duration: hold.duration,
+                triggered: hold.triggered,
+                pointer: hold.pointer,
+            });
+            let since = interact.shown_since.iter().find(|(each, _)| *each == prompt).map_or(0.0, |(_, at)| *at);
+            Some(ShownPrompt { prompt, at, clickable, since, hold })
+        })
+        .collect();
+    (shown, interact.shown_for)
+}
+
+/// The mouse or a finger went down (`down`) or up on a prompt the host draws: a press of a shown prompt that a click or a tap presses
+/// ([`ShownPrompt::clickable`]) and that nothing holds holds it as its key would; a release lets go of the hold the pointer made
+pub fn press_prompt(engine: &Engine, prompt: InstanceId, down: bool) {
+    let Some(names) = names_of(engine) else { return };
+    if !down {
+        let pointed = engine.state.borrow().interact.holds.iter().any(|hold| hold.prompt == prompt && hold.pointer);
+        if pointed {
+            hold_end(engine, &names, prompt);
+        }
+        return;
+    }
+    let pressable = shown_prompts(engine).0.iter().any(|shown| shown.prompt == prompt && shown.clickable && shown.hold.is_none());
+    if pressable && usable(engine, &names, prompt) {
+        hold_begin(engine, &names, prompt, None, true);
+    }
+}
+
 /// Whether the local player's MouseButton1 going down (`begin`) or up reaches its tool: Tool.Activated "is not fired if the Ctrl key is
 /// pressed during the click", and Deactivated fires "while the tool is equipped and activated", so not for such a click either
 pub(crate) fn tool_click(engine: &Engine, begin: bool) -> bool {
@@ -502,7 +594,7 @@ pub fn key(engine: &Engine, code: EnumItemId, down: bool, taken: bool) {
         for prompt in pressed {
             // (one the frame showed may have been turned off since)
             if usable(engine, &names, prompt) {
-                hold_begin(engine, &names, prompt, Some(code));
+                hold_begin(engine, &names, prompt, Some(code), false);
             }
         }
         return;
@@ -546,13 +638,14 @@ fn is_held(engine: &Engine, prompt: InstanceId) -> bool {
     engine.state.borrow().interact.holds.iter().any(|hold| hold.prompt == prompt)
 }
 
-/// A prompt's button goes down: by its key, or InputHoldBegin
-fn hold_begin(engine: &Engine, names: &Names, prompt: InstanceId, key: Option<EnumItemId>) {
+/// A prompt's button goes down: by its key, InputHoldBegin, or the pointer on the drawn prompt
+fn hold_begin(engine: &Engine, names: &Names, prompt: InstanceId, key: Option<EnumItemId>, pointer: bool) {
     let duration = {
         let mut state = engine.state.borrow_mut();
         let duration = state.dom.number(prompt, names.hold_duration).unwrap_or(0.0);
-        let due = state.sched.time() + duration;
-        state.interact.holds.push(Hold { prompt, duration, due, triggered: duration <= 0.0, key });
+        let began = state.sched.time();
+        let due = began + duration;
+        state.interact.holds.push(Hold { prompt, duration, due, triggered: duration <= 0.0, began, key, pointer });
         duration
     };
     if duration > 0.0 {
@@ -749,20 +842,30 @@ fn show(engine: &Engine, names: &Names) {
         let mut state = engine.state.borrow_mut();
         let interact = &mut state.interact;
         let input = interact.input;
-        (std::mem::replace(&mut interact.shown, shown.clone()), std::mem::replace(&mut interact.indicated, indicated.clone()), input, std::mem::replace(&mut interact.shown_for, input) != input)
+        let before = (std::mem::replace(&mut interact.shown, shown.clone()), std::mem::replace(&mut interact.indicated, indicated.clone()), input, std::mem::replace(&mut interact.shown_for, input) != input);
+        let now = state.sched.time();
+        let interact = &mut state.interact;
+        let since = std::mem::take(&mut interact.shown_since);
+        // (a prompt shown again for a new input comes anew)
+        interact.shown_since = shown.iter().map(|&prompt| (prompt, since.iter().find(|(each, _)| *each == prompt && !before.3).map_or(now, |(_, at)| *at))).collect();
+        before
     };
     let (own, service) = (&names.own, &names.service);
     for &prompt in indicated_before.iter().filter(|prompt| !indicated.contains(prompt)) {
         fire_visibility(engine, prompt, own.indicator_hidden, service.indicator_hidden, None);
     }
     for &prompt in shown_before.iter().filter(|prompt| switched || !shown.contains(prompt)) {
-        if engine.state.borrow().interact.holds.iter().any(|hold| hold.prompt == prompt && hold.key.is_some()) {
+        if engine.state.borrow().interact.holds.iter().any(|hold| hold.prompt == prompt && (hold.key.is_some() || hold.pointer)) {
             hold_end(engine, names, prompt);
         }
         fire_visibility(engine, prompt, Some(own.hidden), Some(service.hidden), None);
     }
     for &prompt in shown.iter().filter(|prompt| switched || !shown_before.contains(prompt)) {
-        if item(&engine.state.borrow(), prompt, names.style) != names.custom {
+        let undrawn = {
+            let state = engine.state.borrow();
+            !state.interact.prompt_ui && item(&state, prompt, names.style) != names.custom
+        };
+        if undrawn {
             engine.missing_unprompted("ProximityPrompt", "Style (Roblox's prompt UI is not drawn)");
         }
         fire_visibility(engine, prompt, Some(own.shown), Some(service.shown), names.input_types[input as usize]);
@@ -820,6 +923,7 @@ fn names(engine: &Engine) -> Option<Names> {
         enabled: name("Enabled")?,
         exclusivity: name("Exclusivity")?,
         style: name("Style")?,
+        clickable: name("ClickablePrompt"),
         line_of_sight: name("RequiresLineOfSight")?,
         hold_duration: name("HoldDuration")?,
         indicator_distance: name("MaxIndicatorDistance"),
@@ -864,7 +968,7 @@ pub(crate) fn install(engine: &Rc<Engine>) {
             } else if is_held(engine, id) {
                 engine.missing(lua, "ProximityPrompt", "InputHoldBegin (a prompt that is held already)")?;
             } else if engine.state.borrow().interact.shown.contains(&id) {
-                hold_begin(engine, names, id, None);
+                hold_begin(engine, names, id, None, false);
             }
             // (a prompt that is not shown, as one made and pressed in the same frame, is not pressed: a Studio 0.751 play test's
             // client heard nothing from such a press with HoldDuration 0 or 0.1, tools/parity/probes/studio_proximity_prompt_input)

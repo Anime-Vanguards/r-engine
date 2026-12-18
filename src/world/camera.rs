@@ -228,6 +228,12 @@ impl View {
     }
 }
 
+/// WorldToViewportPoint of `camera`: `point` in viewport pixels (x right, y down) with its depth in front of the camera, and whether
+/// it is in front of the camera and inside the viewport
+pub fn world_to_viewport(engine: &Engine, camera: InstanceId, point: Vec3) -> (Vec3, bool) {
+    view(engine, camera).project(point)
+}
+
 /// ViewportPointToRay of `camera`: the ray through viewport point (x, y), from the near plane, `depth` studs along it (Studio 0.751.630:
 /// a depth of 5 starts 5.5 studs from a camera whose near plane is 0.5 out, its recording of docs_input_play_1; the
 /// PlayerMouse's UnitRay: world/mouse.rs).
