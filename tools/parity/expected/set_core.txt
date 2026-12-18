@@ -1,6 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, a rendered 1280 x 720 playing client running its core scripts (StarterScript; script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
-ChatActive at once boolean true
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 570 of 570 lines all 2 sessions print alike; frame time 184.6 fps (mean 5.42 ms, sd 1.27 ms, 2.46-12.04 ms over 60 Heartbeats) / 201.7 fps (mean 4.96 ms, sd 0.79 ms, 3.71-6.98 ms over 60 Heartbeats); recording parity/set_core/2026-12-18-213518-818c0e
+# captured: 2026-12-18
+ChatActive at once nil nil
 ChatActive in the queue {1=number 1,2=number 2}
 ChatActive false false {1=number 1,2=number 2}
 after writes {1=number 1,2=number 2}

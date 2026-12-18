@@ -1,15 +1,14 @@
-# engine: Roblox Studio 0.747.0.7471481, a rendered 1280 x 720 playing client running its core scripts (StarterScript; script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 213 of 214 lines all 2 sessions print alike; frame time 184.5 fps (mean 5.42 ms, sd 1.48 ms, 3.00-10.04 ms over 60 Heartbeats) / 232.7 fps (mean 4.30 ms, sd 1.26 ms, 1.00-9.94 ms over 60 Heartbeats); recording parity/core_settings/2026-12-18-213518-d38554
+# captured: 2026-12-18
 ResetButtonCallback start | boolean true
 AvatarContextMenuEnabled start | boolean false
 AvatarContextMenuTarget start | nil nil
 DevConsoleVisible start | boolean false
-ChatActive start | boolean true
 PointsNotificationsActive start | boolean true
 BadgesNotificationsActive start | boolean true
-ChatWindowPosition start | nil nil
-ChatWindowSize start | nil nil
-ChatBarDisabled start | nil nil
+ChatWindowPosition start | UDim2 {0, 0}, {0, 0}
+ChatWindowSize start | UDim2 {0.400000006, 0}, {0.340000004, 0}
+ChatBarDisabled start | boolean false
 SendNotification start | error GetCore: SendNotification has not been registered by the CoreScripts
 AvatarContextMenuTheme start | error GetCore: AvatarContextMenuTheme has not been registered by the CoreScripts
 ResetButtonCallback from false | true nil | boolean false
