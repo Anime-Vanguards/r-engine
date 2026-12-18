@@ -2326,10 +2326,12 @@ end)
 Method("ContentProvider", "Preload", function(_, Id)
 	ContentIdArg(Id)
 end)
+-- (an id that names no asset is taken without an error, the page's "throws an error if assetId isn't a valid asset ID"
+-- aside: Studio 0.751, the docs_content_provider probe; the session variant registers "exactly as" this one does)
 for _, Name in { "RegisterEncryptedAsset", "RegisterSessionEncryptedAsset" } do
 	Method("ContentProvider", Name, function(_, Id, Key)
-		Cast.string(Key, 2) -- ("The method throws an error if assetId isn't a valid asset ID": the words are ours)
-		if not string.find(ContentIdArg(Id), "%d") then error(`{Name}: {Id} is not a valid asset id`, 0) end
+		Cast.string(Key, 2)
+		ContentIdArg(Id)
 	end)
 end
 -- GetAssetFetchStatusChangedSignal: one signal for each id, named "<id>AssetFetchStatusChanged" with rbxassetid:// left off
