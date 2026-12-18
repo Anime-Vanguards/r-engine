@@ -2754,6 +2754,7 @@ impl<'a> Pass<'a> {
         let mut widths: Vec<f64> = (0..columns).map(|index| widths.get(index).copied().flatten().unwrap_or(0.0)).collect();
         let mut heights: Vec<f64> = (0..rows).map(|index| heights.get(index).copied().flatten().unwrap_or(0.0)).collect();
 
+        // Whether the values were stretched to fill `available`
         let fill = |values: &mut [f64], available: f64, pad: f64| {
             let count = values.len() as f64;
             let mut sum = 0.0;
@@ -2765,14 +2766,12 @@ impl<'a> Pass<'a> {
                 for value in values.iter_mut() {
                     *value = with_share(*value, target - sum, *value, sum);
                 }
+                return true;
             }
+            false
         };
-        if fill_cols {
-            fill(&mut widths, content_w, pad_x);
-        }
-        if fill_rows {
-            fill(&mut heights, content_h, pad_y);
-        }
+        let filled_cols = fill_cols && fill(&mut widths, content_w, pad_x);
+        let filled_rows = fill_rows && fill(&mut heights, content_h, pad_y);
 
         let mut column_x = Vec::with_capacity(columns);
         let mut cursor = 0.0;
@@ -2780,14 +2779,17 @@ impl<'a> Pass<'a> {
             column_x.push(cursor);
             cursor += width + pad_x;
         }
-        let block_w = lmax(cursor - pad_x, 0.0);
+        // A filled axis is as long as the space it fills, not the sum of its rounded shares: three columns of 66.6666718 in
+        // 200 read 200, not 200.000015 (Studio 0.751, recording ui-layout/table-layout/2026-12-17, ColumnMajor and DirFlipped;
+        // every filled table there, with offset, scale and negative Padding, reads its container's size)
+        let block_w = if filled_cols { content_w } else { lmax(cursor - pad_x, 0.0) };
         let mut row_y = Vec::with_capacity(rows);
         cursor = 0.0;
         for height in &heights {
             row_y.push(cursor);
             cursor += height + pad_y;
         }
-        let block_h = lmax(cursor - pad_y, 0.0);
+        let block_h = if filled_rows { content_h } else { lmax(cursor - pad_y, 0.0) };
         let start_x = aligned_start(horizontal_alignment, content_w, block_w);
         let start_y = aligned_start(vertical_alignment, content_h, block_h);
 

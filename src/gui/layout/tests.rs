@@ -2231,8 +2231,8 @@ fn a_grid_item_larger_than_its_cell_takes_several() {
     );
 }
 
-/// UITableLayout: FillDirection.Horizontal lays the groups out as columns, shares of the empty space come in float32, and an
-/// invisible row is as large as the table (Studio 0.751, recordings ui-layout/table-layout/2026-12-17, DirFlipped, and
+/// UITableLayout: FillDirection.Horizontal lays the groups out as columns, shares of the empty space come in float32, a filled
+/// table's AbsoluteContentSize is the space it fills, and an invisible row is as large as the table (Studio 0.751, recordings ui-layout/table-layout/2026-12-17, DirFlipped, and
 /// ui-layout/visible-in-layouts/2026-12-17, Table)
 #[test]
 fn a_table_turns_with_its_fill_direction() {
@@ -2251,6 +2251,7 @@ fn a_table_turns_with_its_fill_direction() {
         Is(Groups[1].AbsoluteSize, 66.6666718, 150, "a column")
         Is(Groups[1].C2.AbsolutePosition - Groups[1].AbsolutePosition, 0, 37.5, "its second cell")
         Is(Groups[3].C4.AbsoluteSize, 66.6666718, 37.5, "a cell")
+        Is(Table.AbsoluteContentSize, 200, 150, "the table, as long as the space it fills, not three shares of 66.6666718")
         Table.FillDirection = Enum.FillDirection.Vertical
         Is(Groups[1].AbsoluteSize, 200, 50, "a row")
         Groups[2].Visible = false
