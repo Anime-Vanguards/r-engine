@@ -563,7 +563,17 @@ pub fn install(engine: &Rc<Engine>) {
             raw_set(state, reflection, hooks, id, name, value);
         }
     });
-    derive(&mut views, "GuiBase2d", "Localize", "AutoLocalize", ViewEvents::None, identity, write);
+    derive(&mut views, "GuiBase2d", "Localize", "AutoLocalize", ViewEvents::None, identity.clone(), write);
+
+    // TrussPart.Style is the lowercase `style` a file holds (Roblox's API dump: Style is scriptable and not saved, style saved and
+    // hidden from scripts). Two stores of their own lost a script's style in a recording's scene, and a file's to its scripts.
+    let truss_style = name_of("style");
+    let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
+        if let Some(name) = truss_style {
+            raw_set(state, reflection, hooks, id, name, value);
+        }
+    });
+    derive(&mut views, "TrussPart", "Style", "style", ViewEvents::None, identity, write);
 
     // Measured (Studio 2026-10-16): Model.WorldPivot is the stored WorldPivotData (what files and
     // clones carry), identity while unset; Model:GetPivot reads the same store (lua/services.luau).

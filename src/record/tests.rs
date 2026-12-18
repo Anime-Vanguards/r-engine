@@ -6046,6 +6046,43 @@ fn a_played_values_hash_is_its_jsons() {
 /// A solid-modelling result carries its mesh into scene.rbxm: `REngineMesh` (world/csg.rs mesh_bytes: each part's colour on its
 /// pieces) and the `InitialSize` it was made at, which no other property of a PartOperation holds
 #[test]
+fn a_truss_records_its_style() {
+    let (_, _, scene, _) = record(
+        r#"
+        for Index, Style in { Enum.Style.AlternatingSupports, Enum.Style.BridgeStyleSupports, Enum.Style.NoSupports } do
+            local Truss = Instance.new("TrussPart")
+            Truss.Name = "Truss" .. Index
+            Truss.Anchored = true
+            Truss.Style = Style
+            Truss.Position = Vector3.new(Index * 4, 10, 0)
+            Truss.Parent = workspace
+            assert(Truss.Style == Style, tostring(Truss.Style))
+        end
+        "#,
+        3,
+    );
+    for (index, value) in [(1, 0), (2, 1), (3, 2)] {
+        let truss = instance(&scene, &[&format!("Truss{index}")]);
+        let style = truss.properties.get(&"Style".into()).or_else(|| truss.properties.get(&"style".into()));
+        assert!(matches!(style, Some(Variant::Enum(item)) if item.to_u32() == value), "Truss{index}: {style:?}");
+    }
+    // (a later write plays as a `style` action, which r-object reads)
+    let (playback, _, _, _) = record(
+        r#"
+        local Truss = Instance.new("TrussPart")
+        Truss.Name = "Changing"
+        Truss.Anchored = true
+        Truss.Parent = workspace
+        task.wait()
+        Truss.Style = Enum.Style.BridgeStyleSupports
+        "#,
+        3,
+    );
+    let text = playback.to_string();
+    assert!(text.contains(r#""style":1"#) || text.contains(r#""style": 1"#), "no style action: {text}");
+}
+
+#[test]
 fn a_solid_modelling_result_records_its_mesh() {
     let (_, _, scene, _) = record(
         r#"

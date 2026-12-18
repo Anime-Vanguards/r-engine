@@ -138,7 +138,8 @@ const VISUAL: &[(&str, &[(&str, Track)])] = {
             ("CanQuery", Plain),
         ]),
         ("Part", &[("Shape", Stepped)]),
-        ("TrussPart", &[("Style", Stepped)]),
+        // (a truss keeps its style as `style`, Style a view of it: derived.rs; r-object reads `style` first)
+        ("TrussPart", &[("style", Stepped)]),
         ("PartOperation", &[("UsePartColor", Plain)]),
         ("MeshPart", &[("TextureID", Plain), ("TextureContent", Plain), ("MeshContent", Plain), ("InitialSize", Plain), ("DoubleSided", Plain)]),
         ("SurfaceAppearance", &[
