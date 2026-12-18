@@ -1,4 +1,4 @@
-# recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_animation_track_conflict/20261218T061800Z-63a8
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 2 of 2 lines all 3 sessions print alike; recording parity-server/docs_animation_track_conflict/2026-12-18-094153-2228ed
 # captured: 2026-12-18
-probe-error Usage error: RegisterKeyframeSequence can only be called in Studio.
+weight-target-new 0.00000
+did-loop true

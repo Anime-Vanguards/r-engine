@@ -3055,8 +3055,8 @@
 	],
 	"docs_animation_track_conflict": [
 		{
-			"line": "probe-error Usage error: RegisterKeyframeSequence can only be called in Studio.",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"weight-target-new 0.00000\" (recording 2026-12-18; cause not worked out yet)"
+			"line": "did-loop true",
+			"why": "Studio 0.751 prints what the docs state on a client (recording 2026-12-17) and a server (recording 2026-12-18); r-engine prints false and is not fixed yet"
 		}
 	],
 	"docs_base_part_csg": [
