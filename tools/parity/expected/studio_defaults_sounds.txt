@@ -1,0 +1,211 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_defaults_sounds/2026-12-18-041926-f9b360
+# captured: 2026-12-18
+AudioAnalyzer.PeakLevel 0
+AudioAnalyzer.RmsLevel 0
+AudioAnalyzer.SpectrumEnabled boolean true
+AudioAnalyzer.WindowSize EnumItem Enum.AudioWindowSize.Medium
+AudioChannelMixer.Layout EnumItem Enum.AudioChannelLayout.Stereo
+AudioChannelSplitter.Layout EnumItem Enum.AudioChannelLayout.Stereo
+AudioChorus.Bypass boolean false
+AudioChorus.Depth 0.45
+AudioChorus.Mix 0.85
+AudioChorus.Rate 5
+AudioCompressor.Attack 0.1
+AudioCompressor.Bypass boolean false
+AudioCompressor.MakeupGain 0
+AudioCompressor.Ratio 40
+AudioCompressor.Release 0.1
+AudioCompressor.Threshold -40
+AudioDeviceInput.AccessType EnumItem Enum.AccessModifierType.Deny
+AudioDeviceInput.Active boolean false
+AudioDeviceInput.Muted boolean false
+AudioDeviceInput.Player nil nil
+AudioDeviceInput.Volume 1
+AudioDeviceOutput.Player nil nil
+AudioDistortion.Bypass boolean false
+AudioDistortion.Level 0.5
+AudioEcho.Bypass boolean false
+AudioEcho.DelayTime 1
+AudioEcho.DryLevel 0
+AudioEcho.Feedback 0.5
+AudioEcho.RampTime 0
+AudioEcho.WetLevel 0
+AudioEmitter.AcousticSimulationEnabled boolean true
+AudioEmitter.AudioInteractionGroup ""
+AudioEmitter.DistanceAttenuationBounds NumberRange 4 10000 
+AudioEmitter.DistanceAttenuationMode EnumItem Enum.DistanceAttenuationMode.Custom
+AudioEmitter.PositionInstance nil nil
+AudioEmitter.PositionType EnumItem Enum.EmitterPositionType.Parent
+AudioEmitter.SimulationFidelity EnumItem Enum.AudioSimulationFidelity.Automatic
+AudioEqualizer.Bypass boolean false
+AudioEqualizer.HighGain 0
+AudioEqualizer.LowGain 0
+AudioEqualizer.MidGain 0
+AudioEqualizer.MidRange NumberRange 400 4000 
+AudioFader.Bypass boolean false
+AudioFader.Volume 1
+AudioFilter.Bypass boolean false
+AudioFilter.FilterType EnumItem Enum.AudioFilterType.Peak
+AudioFilter.Frequency 2000
+AudioFilter.Gain 0
+AudioFilter.Q 0.707
+AudioFlanger.Bypass boolean false
+AudioFlanger.Depth 0.45
+AudioFlanger.Mix 0.85
+AudioFlanger.Rate 5
+AudioGate.Attack 0.01
+AudioGate.Bypass boolean false
+AudioGate.Release 0.1
+AudioGate.Threshold NumberRange -36 -24 
+AudioLimiter.Bypass boolean false
+AudioLimiter.MaxLevel 0
+AudioLimiter.Release 0.01
+AudioListener.AcousticSimulationEnabled boolean true
+AudioListener.AudioInteractionGroup ""
+AudioListener.PositionInstance nil nil
+AudioListener.PositionType EnumItem Enum.ListenerPositionType.Parent
+AudioListener.SimulationFidelity EnumItem Enum.AudioSimulationFidelity.Automatic
+AudioPitchShifter.Bypass boolean false
+AudioPitchShifter.Pitch 1.25
+AudioPitchShifter.WindowSize EnumItem Enum.AudioWindowSize.Medium
+AudioPlayer.Asset ""
+AudioPlayer.AudioContent Content None nil
+AudioPlayer.AutoLoad boolean true
+AudioPlayer.AutoPlay boolean false
+AudioPlayer.IsPlaying boolean false
+AudioPlayer.IsReady boolean false
+AudioPlayer.LoopRegion NumberRange 0 60000 
+AudioPlayer.Looping boolean false
+AudioPlayer.PlaybackRegion NumberRange 0 60000 
+AudioPlayer.PlaybackSpeed 1
+AudioPlayer.TimeLength 0
+AudioPlayer.TimePosition 0
+AudioPlayer.Volume 1
+AudioRecorder.IsRecording boolean false
+AudioRecorder.Layout EnumItem Enum.AudioChannelLayout.Stereo
+AudioRecorder.TimeLength 0
+AudioReverb.Bypass boolean false
+AudioReverb.DecayRatio 0.5
+AudioReverb.DecayTime 1.5
+AudioReverb.Density 1
+AudioReverb.Diffusion 1
+AudioReverb.DryLevel 0
+AudioReverb.EarlyDelayTime 0.02
+AudioReverb.HighCutFrequency 20000
+AudioReverb.LateDelayTime 0.04
+AudioReverb.LowShelfFrequency 250
+AudioReverb.LowShelfGain 0
+AudioReverb.ReferenceFrequency 5000
+AudioReverb.WetLevel -6
+AudioSearchParams.Album ""
+AudioSearchParams.Artist ""
+AudioSearchParams.AudioSubType EnumItem Enum.AudioSubType.Music
+AudioSearchParams.AudioSubtype EnumItem Enum.AudioSubType.Music
+AudioSearchParams.MaxDuration 2.14748e+09
+AudioSearchParams.MaxPageSize 0
+AudioSearchParams.MinDuration 0
+AudioSearchParams.SearchKeyword ""
+AudioSearchParams.SortType EnumItem Enum.AudioSortType.Relevance
+AudioSearchParams.Tag ""
+AudioSearchParams.Title ""
+AudioSpeechToText.Enabled boolean false
+AudioSpeechToText.Text ""
+AudioSpeechToText.VoiceDetected boolean false
+AudioStreamReader.Layout EnumItem Enum.AudioChannelLayout.Mono
+AudioStreamReader.SampleFormat EnumItem Enum.AudioSampleFormat.Float32
+AudioStreamReader.SampleRate 48000
+AudioStreamReader.WindowSize EnumItem Enum.AudioWindowSize.Medium
+AudioStreamWriter.Layout EnumItem Enum.AudioChannelLayout.Mono
+AudioStreamWriter.SampleFormat EnumItem Enum.AudioSampleFormat.Float32
+AudioStreamWriter.SampleRate 48000
+AudioStreamWriter.WindowSize EnumItem Enum.AudioWindowSize.Medium
+AudioTextToSpeech.AutoLocalize boolean true
+AudioTextToSpeech.IsLoaded boolean false
+AudioTextToSpeech.IsPlaying boolean false
+AudioTextToSpeech.Looping boolean false
+AudioTextToSpeech.Pitch 0
+AudioTextToSpeech.PlaybackSpeed 1
+AudioTextToSpeech.Speed 1
+AudioTextToSpeech.Text ""
+AudioTextToSpeech.TimeLength 0
+AudioTextToSpeech.TimePosition 0
+AudioTextToSpeech.VoiceId ""
+AudioTextToSpeech.Volume 1
+AudioTremolo.Bypass boolean false
+AudioTremolo.Depth 1
+AudioTremolo.Duty 0.5
+AudioTremolo.Frequency 5
+AudioTremolo.Shape 0
+AudioTremolo.Skew 0
+AudioTremolo.Square 0
+ChorusSoundEffect.Depth 0.15
+ChorusSoundEffect.Mix 0.5
+ChorusSoundEffect.Rate 0.5
+ChorusSoundEffect.Enabled boolean true
+ChorusSoundEffect.Priority 0
+CompressorSoundEffect.Attack 0.1
+CompressorSoundEffect.GainMakeup 0
+CompressorSoundEffect.Ratio 40
+CompressorSoundEffect.Release 0.1
+CompressorSoundEffect.SideChain nil nil
+CompressorSoundEffect.Threshold -40
+CompressorSoundEffect.Enabled boolean true
+CompressorSoundEffect.Priority 0
+DistortionSoundEffect.Level 0.75
+DistortionSoundEffect.Enabled boolean true
+DistortionSoundEffect.Priority 0
+EchoSoundEffect.Delay 1
+EchoSoundEffect.DryLevel 0
+EchoSoundEffect.Feedback 0.5
+EchoSoundEffect.WetLevel 0
+EchoSoundEffect.Enabled boolean true
+EchoSoundEffect.Priority 0
+EqualizerSoundEffect.HighGain 0
+EqualizerSoundEffect.LowGain -20
+EqualizerSoundEffect.MidGain -10
+EqualizerSoundEffect.Enabled boolean true
+EqualizerSoundEffect.Priority 0
+FlangeSoundEffect.Depth 0.45
+FlangeSoundEffect.Mix 0.85
+FlangeSoundEffect.Rate 5
+FlangeSoundEffect.Enabled boolean true
+FlangeSoundEffect.Priority 0
+PitchShiftSoundEffect.Octave 1.25
+PitchShiftSoundEffect.Enabled boolean true
+PitchShiftSoundEffect.Priority 0
+ReverbSoundEffect.DecayTime 1.5
+ReverbSoundEffect.Density 1
+ReverbSoundEffect.Diffusion 1
+ReverbSoundEffect.DryLevel -6
+ReverbSoundEffect.WetLevel 0
+ReverbSoundEffect.Enabled boolean true
+ReverbSoundEffect.Priority 0
+Sound.AudioContent Content None nil
+Sound.EmitterSize 10
+Sound.IsLoaded boolean false
+Sound.LoopRegion NumberRange 0 60000 
+Sound.Looped boolean false
+Sound.MaxDistance 10000
+Sound.MinDistance 10
+Sound.Pitch 1
+Sound.PlayOnRemove boolean false
+Sound.PlaybackLoudness 0
+Sound.PlaybackRegion NumberRange 0 60000 
+Sound.PlaybackRegionsEnabled boolean false
+Sound.PlaybackSpeed 1
+Sound.Playing boolean false
+Sound.RollOffMaxDistance 10000
+Sound.RollOffMinDistance 10
+Sound.RollOffMode EnumItem Enum.RollOffMode.Inverse
+Sound.SoundGroup nil nil
+Sound.SoundId ""
+Sound.TimeLength 0
+Sound.TimePosition 0
+Sound.Volume 0.5
+Sound.isPlaying boolean false
+SoundGroup.Volume 0.5
+TremoloSoundEffect.Depth 1
+TremoloSoundEffect.Duty 0.5
+TremoloSoundEffect.Frequency 5
+TremoloSoundEffect.Enabled boolean true
+TremoloSoundEffect.Priority 0

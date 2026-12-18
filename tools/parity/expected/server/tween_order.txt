@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-01
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/tween_order/2026-12-18-043208-1205c3
+# captured: 2026-12-18
 play-order debfac
 two-steps cba fedcba
 cancel-b fedcba xbfedca edcfa
@@ -29,6 +29,6 @@ override-completed-owner fedc+cba edfba cedfba
 override-partial fedcba qfedcba xccfedqba cfedqba
 many ABCDEFGHIJKLMNOPQRST ABC+CDEF+FGHI+IJKL+LMNO+OPQR+RST GHAJKDMNEPQBST xDGHAJMNEPQBST HAJGMNEPQBST KHAJGMNEPQBST K+F+CHAJ+IGMNEPQBST HAJKGMNEPQBST
 speeds cancel-play-same=1.0 pause-play-same=1.0
-cframe Linear rot=lerp half=lerp move=lerp tiny=lerp near-half=lerp far=lerp
-cframe Quad rot=lerp half=lerp move=lerp tiny=lerp near-half=lerp far=lerp
-cframe Back rot=lerp half=lerp move=lerp tiny=lerp near-half=lerp far=lerp
+cframe Linear rot=lerp/end-off half=lerp/end-off move=lerp/end-off tiny=lerp/end-off near-half=lerp/end-off far=lerp/end-off
+cframe Quad rot=lerp/end-off half=lerp/end-off move=lerp/end-off tiny=lerp/end-off near-half=lerp/end-off far=lerp/end-off
+cframe Back rot=lerp/end-off half=lerp/end-off move=lerp/end-off tiny=lerp/end-off near-half=lerp/end-off far=lerp/end-off

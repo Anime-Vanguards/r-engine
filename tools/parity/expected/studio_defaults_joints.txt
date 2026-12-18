@@ -1,0 +1,84 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_defaults_joints/2026-12-18-041926-f8fdfe
+# captured: 2026-12-18
+Glue.F0 Vector3 0, 0, 0
+Glue.F1 Vector3 0, 0, 0
+Glue.F2 Vector3 0, 0, 0
+Glue.F3 Vector3 0, 0, 0
+Glue.Active boolean false
+Glue.C0 CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Glue.C1 CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Glue.Enabled boolean true
+Glue.Part0 nil nil
+Glue.Part1 nil nil
+ManualGlue.Active boolean false
+ManualGlue.C0 CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+ManualGlue.C1 CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+ManualGlue.Enabled boolean true
+ManualGlue.Part0 nil nil
+ManualGlue.Part1 nil nil
+ManualWeld.Active boolean false
+ManualWeld.C0 CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+ManualWeld.C1 CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+ManualWeld.Enabled boolean true
+ManualWeld.Part0 nil nil
+ManualWeld.Part1 nil nil
+Motor.CurrentAngle 0
+Motor.DesiredAngle 0
+Motor.MaxVelocity 0
+Motor.Active boolean false
+Motor.C0 CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Motor.C1 CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Motor.Enabled boolean true
+Motor.Part0 nil nil
+Motor.Part1 nil nil
+Motor6D.CurrentAngle 0
+Motor6D.DesiredAngle 0
+Motor6D.MaxVelocity 0
+Motor6D.Active boolean false
+Motor6D.C0 CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Motor6D.C1 CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Motor6D.Enabled boolean true
+Motor6D.Part0 nil nil
+Motor6D.Part1 nil nil
+Rotate.Active boolean false
+Rotate.C0 CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Rotate.C1 CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Rotate.Enabled boolean true
+Rotate.Part0 nil nil
+Rotate.Part1 nil nil
+RotateP.BaseAngle 0
+RotateP.Active boolean false
+RotateP.C0 CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+RotateP.C1 CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+RotateP.Enabled boolean true
+RotateP.Part0 nil nil
+RotateP.Part1 nil nil
+RotateV.BaseAngle 0
+RotateV.Active boolean false
+RotateV.C0 CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+RotateV.C1 CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+RotateV.Enabled boolean true
+RotateV.Part0 nil nil
+RotateV.Part1 nil nil
+Snap.Active boolean false
+Snap.C0 CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Snap.C1 CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Snap.Enabled boolean true
+Snap.Part0 nil nil
+Snap.Part1 nil nil
+VelocityMotor.CurrentAngle 0
+VelocityMotor.DesiredAngle 0
+VelocityMotor.Hole nil nil
+VelocityMotor.MaxVelocity 0
+VelocityMotor.Active boolean false
+VelocityMotor.C0 CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+VelocityMotor.C1 CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+VelocityMotor.Enabled boolean true
+VelocityMotor.Part0 nil nil
+VelocityMotor.Part1 nil nil
+Weld.Active boolean false
+Weld.C0 CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Weld.C1 CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Weld.Enabled boolean true
+Weld.Part0 nil nil
+Weld.Part1 nil nil

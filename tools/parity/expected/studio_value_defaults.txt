@@ -1,0 +1,27 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_value_defaults/2026-12-18-041928-6b754a
+# captured: 2026-12-18
+name-default Folder
+archivable-default true
+bool-default false
+int-default 0
+number-default 0
+string-default 0
+object-default nil
+vector3-default 0 0 0
+color3-default 0 0 0
+cframe-default 0 0 0 1 0 0 0 1 0 0 0 1
+brickcolor-default Medium stone grey
+ray-default 0 0 0 0 0 0
+int 9.2233720368547758e+18 ok -9.2233720368547758e+18
+int -9.2233720368547758e+18 ok -9.2233720368547758e+18
+int 1.8446744073709552e+19 ok 0
+int nan ok 0
+int inf ok 0
+int -inf ok 0
+int 1.5 ok 2
+int -1.5 ok -2
+number nan ok nan
+number inf ok inf
+number -inf ok -inf
+number -0 ok -0
+changed-same-value 0

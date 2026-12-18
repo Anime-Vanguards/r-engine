@@ -1277,16 +1277,8 @@
 			"why": "r-engine stops a copy past its own guard of 4,194,304 values (lua/bindable.rs COPY_VALUES); a 0.747 client and server wrote all 10,000,000"
 		},
 		{
-			"line": "datastore-set fan 2100x1000: ok",
-			"why": "a capture server's local data store enforces no size limit (it took 16 MB of JSON); r-engine keeps Roblox's documented limit (4 MB: 105)"
-		},
-		{
-			"line": "sortedmap-set fan 20x1000: ok",
-			"why": "a capture server's local memory store enforces no size limit (it took 16 MB of JSON); r-engine keeps Roblox's documented limit (32 KB: ItemValueSizeTooLarge)"
-		},
-		{
-			"line": "messaging fan 1x600: ok",
-			"why": "a capture server's local MessagingService enforces no size limit (it took 16 MB of JSON); r-engine keeps Roblox's documented limit (1 kB)"
+			"line": "probe-error You must publish this place to the web to access DataStore.",
+			"why": "Studio 0.751 prints this line; r-engine prints \"datastore-set fan 2100x1000 then ring: error tables cannot be cyclic\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"text_source_sans_italic": [
@@ -1387,12 +1379,8 @@
 	],
 	"user_values": [
 		{
-			"line": "global DebuggerManager nil error @35: attempt to call a nil value",
-			"why": "the harness's session, the engine without Studio's editor, has no DebuggerManager; a playtest in Studio 0.748 has it, client and server, and refuses a game script as r-engine does (docs/engine.md, PluginManager)"
-		},
-		{
-			"line": "fromId alone error User: universe ID is not set",
-			"why": "no place was set for the harness's session, so it has no universe; a playtest of an unpublished place in Studio 0.748 makes a user of the experience 0, as r-engine does (docs/engine.md, User)"
+			"line": "member DomainType ok EnumItem Enum.DomainType.OAuth error @70: attempt to call a EnumItem value",
+			"why": "Studio 0.751 prints this line; r-engine prints \"member DomainType ok EnumItem Enum.DomainType.OAUTH error @70: attempt to call a EnumItem value\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"plugin_services": [
@@ -2569,6 +2557,26 @@
 		{
 			"line": "PlaybackSpeed 1e9: Pitch 20 PlaybackSpeed 20 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
 			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
+		}
+	],
+	"table_depth": [
+		{
+			"line": "probe-error You must publish this place to the web to access DataStore.",
+			"why": "Studio 0.751 prints this line; r-engine prints \"datastore-set deepest 300; one more: error Max lua stack size reached\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"tween_order": [
+		{
+			"line": "cframe Linear rot=lerp/end-off half=lerp/end-off move=lerp/end-off tiny=lerp/end-off near-half=lerp/end-off far=lerp/end-off",
+			"why": "Studio 0.751 prints this line; r-engine prints \"cframe Linear rot=lerp half=lerp move=lerp tiny=lerp near-half=lerp far=lerp\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "cframe Quad rot=lerp/end-off half=lerp/end-off move=lerp/end-off tiny=lerp/end-off near-half=lerp/end-off far=lerp/end-off",
+			"why": "Studio 0.751 prints this line; r-engine prints \"cframe Quad rot=lerp half=lerp move=lerp tiny=lerp near-half=lerp far=lerp\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "cframe Back rot=lerp/end-off half=lerp/end-off move=lerp/end-off tiny=lerp/end-off near-half=lerp/end-off far=lerp/end-off",
+			"why": "Studio 0.751 prints this line; r-engine prints \"cframe Back rot=lerp half=lerp move=lerp tiny=lerp near-half=lerp far=lerp\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	]
 }

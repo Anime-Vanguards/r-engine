@@ -1,0 +1,682 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_defaults_parts/2026-12-18-041926-f4782a
+# captured: 2026-12-18
+CornerWedgePart.Anchored boolean false
+CornerWedgePart.AssemblyAngularVelocity Vector3 0, 0, 0
+CornerWedgePart.AssemblyCenterOfMass Vector3 0.25, -0.5, -0.25
+CornerWedgePart.AssemblyLinearVelocity Vector3 0, 0, 0
+CornerWedgePart.AssemblyMass 1.86667
+CornerWedgePart.AssemblyRootPart nil nil
+CornerWedgePart.AudioCanCollide boolean true
+CornerWedgePart.BackSurface EnumItem Enum.SurfaceType.Smooth
+CornerWedgePart.BottomSurface EnumItem Enum.SurfaceType.Smooth
+CornerWedgePart.BrickColor BrickColor Medium stone grey
+CornerWedgePart.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+CornerWedgePart.CanCollide boolean true
+CornerWedgePart.CanQuery boolean true
+CornerWedgePart.CanTouch boolean true
+CornerWedgePart.CastShadow boolean true
+CornerWedgePart.CenterOfMass Vector3 0.25, -0.5, -0.25
+CornerWedgePart.CollisionGroup "Default"
+CornerWedgePart.CollisionGroupId 0
+CornerWedgePart.Color Color3 0.639216, 0.635294, 0.647059
+CornerWedgePart.CurrentPhysicalProperties PhysicalProperties 0.699999988, 0.300000012, 0.5, 1, 1, 0.300000012
+CornerWedgePart.CustomPhysicalProperties nil nil
+CornerWedgePart.EnableFluidForces boolean true
+CornerWedgePart.ExtentsCFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+CornerWedgePart.ExtentsSize Vector3 2, 2, 2
+CornerWedgePart.FrontSurface EnumItem Enum.SurfaceType.Smooth
+CornerWedgePart.LeftSurface EnumItem Enum.SurfaceType.Smooth
+CornerWedgePart.Locked boolean false
+CornerWedgePart.Mass 1.86667
+CornerWedgePart.Massless boolean false
+CornerWedgePart.Material EnumItem Enum.Material.Plastic
+CornerWedgePart.MaterialVariant ""
+CornerWedgePart.PivotOffset CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+CornerWedgePart.Reflectance 0
+CornerWedgePart.ResizeIncrement 1
+CornerWedgePart.ResizeableFaces Faces Right, Top, Back, Left, Bottom, Front
+CornerWedgePart.RightSurface EnumItem Enum.SurfaceType.Smooth
+CornerWedgePart.RootPriority 0
+CornerWedgePart.Rotation Vector3 0, 0, 0
+CornerWedgePart.Size Vector3 2, 2, 2
+CornerWedgePart.SpecificGravity 0.7
+CornerWedgePart.TopSurface EnumItem Enum.SurfaceType.Smooth
+CornerWedgePart.Transparency 0
+CornerWedgePart.brickColor BrickColor Medium stone grey
+FlagStand.TeamColor BrickColor Medium stone grey
+FlagStand.Shape EnumItem Enum.PartType.Block
+FlagStand.FormFactor EnumItem Enum.FormFactor.Brick
+FlagStand.Anchored boolean false
+FlagStand.AssemblyAngularVelocity Vector3 0, 0, 0
+FlagStand.AssemblyCenterOfMass Vector3 0, 0, 0
+FlagStand.AssemblyLinearVelocity Vector3 0, 0, 0
+FlagStand.AssemblyMass 6.72
+FlagStand.AssemblyRootPart nil nil
+FlagStand.AudioCanCollide boolean true
+FlagStand.BackSurface EnumItem Enum.SurfaceType.Smooth
+FlagStand.BottomSurface EnumItem Enum.SurfaceType.Inlet
+FlagStand.BrickColor BrickColor Medium stone grey
+FlagStand.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+FlagStand.CanCollide boolean true
+FlagStand.CanQuery boolean true
+FlagStand.CanTouch boolean true
+FlagStand.CastShadow boolean true
+FlagStand.CenterOfMass Vector3 0, 0, 0
+FlagStand.CollisionGroup "Default"
+FlagStand.CollisionGroupId 0
+FlagStand.Color Color3 0.639216, 0.635294, 0.647059
+FlagStand.CurrentPhysicalProperties PhysicalProperties 0.699999988, 0.300000012, 0.5, 1, 1, 0.300000012
+FlagStand.CustomPhysicalProperties nil nil
+FlagStand.EnableFluidForces boolean true
+FlagStand.ExtentsCFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+FlagStand.ExtentsSize Vector3 4, 1.2000000476837158, 2
+FlagStand.FrontSurface EnumItem Enum.SurfaceType.Smooth
+FlagStand.LeftSurface EnumItem Enum.SurfaceType.Smooth
+FlagStand.Locked boolean false
+FlagStand.Mass 6.72
+FlagStand.Massless boolean false
+FlagStand.Material EnumItem Enum.Material.Plastic
+FlagStand.MaterialVariant ""
+FlagStand.PivotOffset CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+FlagStand.Reflectance 0
+FlagStand.ResizeIncrement 1
+FlagStand.ResizeableFaces Faces Right, Top, Back, Left, Bottom, Front
+FlagStand.RightSurface EnumItem Enum.SurfaceType.Smooth
+FlagStand.RootPriority 0
+FlagStand.Rotation Vector3 0, 0, 0
+FlagStand.Size Vector3 4, 1.2000000476837158, 2
+FlagStand.SpecificGravity 0.7
+FlagStand.TopSurface EnumItem Enum.SurfaceType.Studs
+FlagStand.Transparency 0
+FlagStand.brickColor BrickColor Medium stone grey
+IntersectOperation.RenderFidelity EnumItem Enum.RenderFidelity.Automatic
+IntersectOperation.SmoothingAngle 0
+IntersectOperation.TriangleCount 0
+IntersectOperation.UsePartColor boolean false
+IntersectOperation.CollisionFidelity EnumItem Enum.CollisionFidelity.Box
+IntersectOperation.CollisionPrecision 0
+IntersectOperation.FluidFidelity EnumItem Enum.FluidFidelity.Automatic
+IntersectOperation.MeshSize Vector3 1, 1, 1
+IntersectOperation.Anchored boolean false
+IntersectOperation.AssemblyAngularVelocity Vector3 0, 0, 0
+IntersectOperation.AssemblyCenterOfMass Vector3 0, 0, 0
+IntersectOperation.AssemblyLinearVelocity Vector3 0, 0, 0
+IntersectOperation.AssemblyMass 6.72
+IntersectOperation.AssemblyRootPart nil nil
+IntersectOperation.AudioCanCollide boolean true
+IntersectOperation.BackSurface EnumItem Enum.SurfaceType.Smooth
+IntersectOperation.BottomSurface EnumItem Enum.SurfaceType.Smooth
+IntersectOperation.BrickColor BrickColor Institutional white
+IntersectOperation.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+IntersectOperation.CanCollide boolean true
+IntersectOperation.CanQuery boolean true
+IntersectOperation.CanTouch boolean true
+IntersectOperation.CastShadow boolean true
+IntersectOperation.CenterOfMass Vector3 0, 0, 0
+IntersectOperation.CollisionGroup "Default"
+IntersectOperation.CollisionGroupId 0
+IntersectOperation.Color Color3 1, 1, 1
+IntersectOperation.CurrentPhysicalProperties PhysicalProperties 0.699999988, 0.300000012, 0.5, 1, 1, 0.300000012
+IntersectOperation.CustomPhysicalProperties nil nil
+IntersectOperation.EnableFluidForces boolean true
+IntersectOperation.ExtentsCFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+IntersectOperation.ExtentsSize Vector3 4, 1.2000000476837158, 2
+IntersectOperation.FrontSurface EnumItem Enum.SurfaceType.Smooth
+IntersectOperation.LeftSurface EnumItem Enum.SurfaceType.Smooth
+IntersectOperation.Locked boolean false
+IntersectOperation.Mass 6.72
+IntersectOperation.Massless boolean false
+IntersectOperation.Material EnumItem Enum.Material.Plastic
+IntersectOperation.MaterialVariant ""
+IntersectOperation.PivotOffset CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+IntersectOperation.Reflectance 0
+IntersectOperation.ResizeIncrement 1
+IntersectOperation.ResizeableFaces Faces Right, Top, Back, Left, Bottom, Front
+IntersectOperation.RightSurface EnumItem Enum.SurfaceType.Smooth
+IntersectOperation.RootPriority 0
+IntersectOperation.Rotation Vector3 0, 0, 0
+IntersectOperation.Size Vector3 4, 1.2000000476837158, 2
+IntersectOperation.SpecificGravity 0.7
+IntersectOperation.TopSurface EnumItem Enum.SurfaceType.Smooth
+IntersectOperation.Transparency 0
+IntersectOperation.brickColor BrickColor Institutional white
+MeshPart.DoubleSided boolean false
+MeshPart.MeshContent Content None nil
+MeshPart.MeshId ""
+MeshPart.RenderFidelity EnumItem Enum.RenderFidelity.Automatic
+MeshPart.TextureContent Content None nil
+MeshPart.TextureID ""
+MeshPart.CollisionFidelity EnumItem Enum.CollisionFidelity.Box
+MeshPart.CollisionPrecision 0
+MeshPart.FluidFidelity EnumItem Enum.FluidFidelity.Automatic
+MeshPart.MeshSize Vector3 0, 0, 0
+MeshPart.Anchored boolean false
+MeshPart.AssemblyAngularVelocity Vector3 0, 0, 0
+MeshPart.AssemblyCenterOfMass Vector3 0, 0, 0
+MeshPart.AssemblyLinearVelocity Vector3 0, 0, 0
+MeshPart.AssemblyMass 6.72
+MeshPart.AssemblyRootPart nil nil
+MeshPart.AudioCanCollide boolean true
+MeshPart.BackSurface EnumItem Enum.SurfaceType.Smooth
+MeshPart.BottomSurface EnumItem Enum.SurfaceType.Smooth
+MeshPart.BrickColor BrickColor Medium stone grey
+MeshPart.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+MeshPart.CanCollide boolean true
+MeshPart.CanQuery boolean true
+MeshPart.CanTouch boolean true
+MeshPart.CastShadow boolean true
+MeshPart.CenterOfMass Vector3 0, 0, 0
+MeshPart.CollisionGroup "Default"
+MeshPart.CollisionGroupId 0
+MeshPart.Color Color3 0.639216, 0.635294, 0.647059
+MeshPart.CurrentPhysicalProperties PhysicalProperties 0.699999988, 0.300000012, 0.5, 1, 1, 0.300000012
+MeshPart.CustomPhysicalProperties nil nil
+MeshPart.EnableFluidForces boolean true
+MeshPart.ExtentsCFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+MeshPart.ExtentsSize Vector3 4, 1.2000000476837158, 2
+MeshPart.FrontSurface EnumItem Enum.SurfaceType.Smooth
+MeshPart.LeftSurface EnumItem Enum.SurfaceType.Smooth
+MeshPart.Locked boolean false
+MeshPart.Mass 6.72
+MeshPart.Massless boolean false
+MeshPart.Material EnumItem Enum.Material.Plastic
+MeshPart.MaterialVariant ""
+MeshPart.PivotOffset CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+MeshPart.Reflectance 0
+MeshPart.ResizeIncrement 1
+MeshPart.ResizeableFaces Faces Right, Top, Back, Left, Bottom, Front
+MeshPart.RightSurface EnumItem Enum.SurfaceType.Smooth
+MeshPart.RootPriority 0
+MeshPart.Rotation Vector3 0, 0, 0
+MeshPart.Size Vector3 4, 1.2000000476837158, 2
+MeshPart.SpecificGravity 0.7
+MeshPart.TopSurface EnumItem Enum.SurfaceType.Smooth
+MeshPart.Transparency 0
+MeshPart.brickColor BrickColor Medium stone grey
+NegateOperation.RenderFidelity EnumItem Enum.RenderFidelity.Automatic
+NegateOperation.SmoothingAngle 0
+NegateOperation.TriangleCount 0
+NegateOperation.UsePartColor boolean false
+NegateOperation.CollisionFidelity EnumItem Enum.CollisionFidelity.Box
+NegateOperation.CollisionPrecision 0
+NegateOperation.FluidFidelity EnumItem Enum.FluidFidelity.Automatic
+NegateOperation.MeshSize Vector3 1, 1, 1
+NegateOperation.Anchored boolean true
+NegateOperation.AssemblyAngularVelocity Vector3 0, 0, 0
+NegateOperation.AssemblyCenterOfMass Vector3 0, 0, 0
+NegateOperation.AssemblyLinearVelocity Vector3 0, 0, 0
+NegateOperation.AssemblyMass 6.72
+NegateOperation.AssemblyRootPart nil nil
+NegateOperation.AudioCanCollide boolean true
+NegateOperation.BackSurface EnumItem Enum.SurfaceType.Smooth
+NegateOperation.BottomSurface EnumItem Enum.SurfaceType.Smooth
+NegateOperation.BrickColor BrickColor Institutional white
+NegateOperation.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+NegateOperation.CanCollide boolean false
+NegateOperation.CanQuery boolean true
+NegateOperation.CanTouch boolean true
+NegateOperation.CastShadow boolean true
+NegateOperation.CenterOfMass Vector3 0, 0, 0
+NegateOperation.CollisionGroup "Default"
+NegateOperation.CollisionGroupId 0
+NegateOperation.Color Color3 1, 1, 1
+NegateOperation.CurrentPhysicalProperties PhysicalProperties 0.699999988, 0.300000012, 0.5, 1, 1, 0.300000012
+NegateOperation.CustomPhysicalProperties nil nil
+NegateOperation.EnableFluidForces boolean true
+NegateOperation.ExtentsCFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+NegateOperation.ExtentsSize Vector3 4, 1.2000000476837158, 2
+NegateOperation.FrontSurface EnumItem Enum.SurfaceType.Smooth
+NegateOperation.LeftSurface EnumItem Enum.SurfaceType.Smooth
+NegateOperation.Locked boolean false
+NegateOperation.Mass 6.72
+NegateOperation.Massless boolean false
+NegateOperation.Material EnumItem Enum.Material.Plastic
+NegateOperation.MaterialVariant ""
+NegateOperation.PivotOffset CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+NegateOperation.Reflectance 0
+NegateOperation.ResizeIncrement 1
+NegateOperation.ResizeableFaces Faces Right, Top, Back, Left, Bottom, Front
+NegateOperation.RightSurface EnumItem Enum.SurfaceType.Smooth
+NegateOperation.RootPriority 0
+NegateOperation.Rotation Vector3 0, 0, 0
+NegateOperation.Size Vector3 4, 1.2000000476837158, 2
+NegateOperation.SpecificGravity 0.7
+NegateOperation.TopSurface EnumItem Enum.SurfaceType.Smooth
+NegateOperation.Transparency 0.1
+NegateOperation.brickColor BrickColor Institutional white
+Part.Shape EnumItem Enum.PartType.Block
+Part.FormFactor EnumItem Enum.FormFactor.Brick
+Part.Anchored boolean false
+Part.AssemblyAngularVelocity Vector3 0, 0, 0
+Part.AssemblyCenterOfMass Vector3 0, 0, 0
+Part.AssemblyLinearVelocity Vector3 0, 0, 0
+Part.AssemblyMass 6.72
+Part.AssemblyRootPart nil nil
+Part.AudioCanCollide boolean true
+Part.BackSurface EnumItem Enum.SurfaceType.Smooth
+Part.BottomSurface EnumItem Enum.SurfaceType.Inlet
+Part.BrickColor BrickColor Medium stone grey
+Part.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Part.CanCollide boolean true
+Part.CanQuery boolean true
+Part.CanTouch boolean true
+Part.CastShadow boolean true
+Part.CenterOfMass Vector3 0, 0, 0
+Part.CollisionGroup "Default"
+Part.CollisionGroupId 0
+Part.Color Color3 0.639216, 0.635294, 0.647059
+Part.CurrentPhysicalProperties PhysicalProperties 0.699999988, 0.300000012, 0.5, 1, 1, 0.300000012
+Part.CustomPhysicalProperties nil nil
+Part.EnableFluidForces boolean true
+Part.ExtentsCFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Part.ExtentsSize Vector3 4, 1.2000000476837158, 2
+Part.FrontSurface EnumItem Enum.SurfaceType.Smooth
+Part.LeftSurface EnumItem Enum.SurfaceType.Smooth
+Part.Locked boolean false
+Part.Mass 6.72
+Part.Massless boolean false
+Part.Material EnumItem Enum.Material.Plastic
+Part.MaterialVariant ""
+Part.PivotOffset CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Part.Reflectance 0
+Part.ResizeIncrement 1
+Part.ResizeableFaces Faces Right, Top, Back, Left, Bottom, Front
+Part.RightSurface EnumItem Enum.SurfaceType.Smooth
+Part.RootPriority 0
+Part.Rotation Vector3 0, 0, 0
+Part.Size Vector3 4, 1.2000000476837158, 2
+Part.SpecificGravity 0.7
+Part.TopSurface EnumItem Enum.SurfaceType.Studs
+Part.Transparency 0
+Part.brickColor BrickColor Medium stone grey
+PartOperation.RenderFidelity EnumItem Enum.RenderFidelity.Automatic
+PartOperation.SmoothingAngle 0
+PartOperation.TriangleCount 0
+PartOperation.UsePartColor boolean false
+PartOperation.CollisionFidelity EnumItem Enum.CollisionFidelity.Box
+PartOperation.CollisionPrecision 0
+PartOperation.FluidFidelity EnumItem Enum.FluidFidelity.Automatic
+PartOperation.MeshSize Vector3 1, 1, 1
+PartOperation.Anchored boolean false
+PartOperation.AssemblyAngularVelocity Vector3 0, 0, 0
+PartOperation.AssemblyCenterOfMass Vector3 0, 0, 0
+PartOperation.AssemblyLinearVelocity Vector3 0, 0, 0
+PartOperation.AssemblyMass 6.72
+PartOperation.AssemblyRootPart nil nil
+PartOperation.AudioCanCollide boolean true
+PartOperation.BackSurface EnumItem Enum.SurfaceType.Smooth
+PartOperation.BottomSurface EnumItem Enum.SurfaceType.Smooth
+PartOperation.BrickColor BrickColor Institutional white
+PartOperation.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+PartOperation.CanCollide boolean true
+PartOperation.CanQuery boolean true
+PartOperation.CanTouch boolean true
+PartOperation.CastShadow boolean true
+PartOperation.CenterOfMass Vector3 0, 0, 0
+PartOperation.CollisionGroup "Default"
+PartOperation.CollisionGroupId 0
+PartOperation.Color Color3 1, 1, 1
+PartOperation.CurrentPhysicalProperties PhysicalProperties 0.699999988, 0.300000012, 0.5, 1, 1, 0.300000012
+PartOperation.CustomPhysicalProperties nil nil
+PartOperation.EnableFluidForces boolean true
+PartOperation.ExtentsCFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+PartOperation.ExtentsSize Vector3 4, 1.2000000476837158, 2
+PartOperation.FrontSurface EnumItem Enum.SurfaceType.Smooth
+PartOperation.LeftSurface EnumItem Enum.SurfaceType.Smooth
+PartOperation.Locked boolean false
+PartOperation.Mass 6.72
+PartOperation.Massless boolean false
+PartOperation.Material EnumItem Enum.Material.Plastic
+PartOperation.MaterialVariant ""
+PartOperation.PivotOffset CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+PartOperation.Reflectance 0
+PartOperation.ResizeIncrement 1
+PartOperation.ResizeableFaces Faces Right, Top, Back, Left, Bottom, Front
+PartOperation.RightSurface EnumItem Enum.SurfaceType.Smooth
+PartOperation.RootPriority 0
+PartOperation.Rotation Vector3 0, 0, 0
+PartOperation.Size Vector3 4, 1.2000000476837158, 2
+PartOperation.SpecificGravity 0.7
+PartOperation.TopSurface EnumItem Enum.SurfaceType.Smooth
+PartOperation.Transparency 0
+PartOperation.brickColor BrickColor Institutional white
+Seat.Disabled boolean false
+Seat.Occupant nil nil
+Seat.Shape EnumItem Enum.PartType.Block
+Seat.FormFactor EnumItem Enum.FormFactor.Brick
+Seat.Anchored boolean false
+Seat.AssemblyAngularVelocity Vector3 0, 0, 0
+Seat.AssemblyCenterOfMass Vector3 0, 0, 0
+Seat.AssemblyLinearVelocity Vector3 0, 0, 0
+Seat.AssemblyMass 6.72
+Seat.AssemblyRootPart nil nil
+Seat.AudioCanCollide boolean true
+Seat.BackSurface EnumItem Enum.SurfaceType.Smooth
+Seat.BottomSurface EnumItem Enum.SurfaceType.Inlet
+Seat.BrickColor BrickColor Medium stone grey
+Seat.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Seat.CanCollide boolean true
+Seat.CanQuery boolean true
+Seat.CanTouch boolean true
+Seat.CastShadow boolean true
+Seat.CenterOfMass Vector3 0, 0, 0
+Seat.CollisionGroup "Default"
+Seat.CollisionGroupId 0
+Seat.Color Color3 0.639216, 0.635294, 0.647059
+Seat.CurrentPhysicalProperties PhysicalProperties 0.699999988, 0.300000012, 0.5, 1, 1, 0.300000012
+Seat.CustomPhysicalProperties nil nil
+Seat.EnableFluidForces boolean true
+Seat.ExtentsCFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Seat.ExtentsSize Vector3 4, 1.2000000476837158, 2
+Seat.FrontSurface EnumItem Enum.SurfaceType.Smooth
+Seat.LeftSurface EnumItem Enum.SurfaceType.Smooth
+Seat.Locked boolean false
+Seat.Mass 6.72
+Seat.Massless boolean false
+Seat.Material EnumItem Enum.Material.Plastic
+Seat.MaterialVariant ""
+Seat.PivotOffset CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Seat.Reflectance 0
+Seat.ResizeIncrement 1
+Seat.ResizeableFaces Faces Right, Top, Back, Left, Bottom, Front
+Seat.RightSurface EnumItem Enum.SurfaceType.Smooth
+Seat.RootPriority 0
+Seat.Rotation Vector3 0, 0, 0
+Seat.Size Vector3 4, 1.2000000476837158, 2
+Seat.SpecificGravity 0.7
+Seat.TopSurface EnumItem Enum.SurfaceType.Studs
+Seat.Transparency 0
+Seat.brickColor BrickColor Medium stone grey
+SkateboardPlatform.Controller nil nil
+SkateboardPlatform.ControllingHumanoid nil nil
+SkateboardPlatform.Steer 0
+SkateboardPlatform.StickyWheels boolean true
+SkateboardPlatform.Throttle 0
+SkateboardPlatform.Shape EnumItem Enum.PartType.Block
+SkateboardPlatform.FormFactor EnumItem Enum.FormFactor.Brick
+SkateboardPlatform.Anchored boolean false
+SkateboardPlatform.AssemblyAngularVelocity Vector3 0, 0, 0
+SkateboardPlatform.AssemblyCenterOfMass Vector3 0, 0, 0
+SkateboardPlatform.AssemblyLinearVelocity Vector3 0, 0, 0
+SkateboardPlatform.AssemblyMass 6.72
+SkateboardPlatform.AssemblyRootPart nil nil
+SkateboardPlatform.AudioCanCollide boolean true
+SkateboardPlatform.BackSurface EnumItem Enum.SurfaceType.Smooth
+SkateboardPlatform.BottomSurface EnumItem Enum.SurfaceType.Inlet
+SkateboardPlatform.BrickColor BrickColor Medium stone grey
+SkateboardPlatform.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+SkateboardPlatform.CanCollide boolean true
+SkateboardPlatform.CanQuery boolean true
+SkateboardPlatform.CanTouch boolean true
+SkateboardPlatform.CastShadow boolean true
+SkateboardPlatform.CenterOfMass Vector3 0, 0, 0
+SkateboardPlatform.CollisionGroup "Default"
+SkateboardPlatform.CollisionGroupId 0
+SkateboardPlatform.Color Color3 0.639216, 0.635294, 0.647059
+SkateboardPlatform.CurrentPhysicalProperties PhysicalProperties 0.699999988, 0.300000012, 0.5, 1, 1, 0.300000012
+SkateboardPlatform.CustomPhysicalProperties nil nil
+SkateboardPlatform.EnableFluidForces boolean true
+SkateboardPlatform.ExtentsCFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+SkateboardPlatform.ExtentsSize Vector3 4, 1.2000000476837158, 2
+SkateboardPlatform.FrontSurface EnumItem Enum.SurfaceType.Smooth
+SkateboardPlatform.LeftSurface EnumItem Enum.SurfaceType.Smooth
+SkateboardPlatform.Locked boolean false
+SkateboardPlatform.Mass 6.72
+SkateboardPlatform.Massless boolean false
+SkateboardPlatform.Material EnumItem Enum.Material.Plastic
+SkateboardPlatform.MaterialVariant ""
+SkateboardPlatform.PivotOffset CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+SkateboardPlatform.Reflectance 0
+SkateboardPlatform.ResizeIncrement 1
+SkateboardPlatform.ResizeableFaces Faces Right, Top, Back, Left, Bottom, Front
+SkateboardPlatform.RightSurface EnumItem Enum.SurfaceType.Smooth
+SkateboardPlatform.RootPriority 0
+SkateboardPlatform.Rotation Vector3 0, 0, 0
+SkateboardPlatform.Size Vector3 4, 1.2000000476837158, 2
+SkateboardPlatform.SpecificGravity 0.7
+SkateboardPlatform.TopSurface EnumItem Enum.SurfaceType.Studs
+SkateboardPlatform.Transparency 0
+SkateboardPlatform.brickColor BrickColor Medium stone grey
+SpawnLocation.AllowTeamChangeOnTouch boolean false
+SpawnLocation.Duration 10
+SpawnLocation.Enabled boolean true
+SpawnLocation.Neutral boolean true
+SpawnLocation.TeamColor BrickColor Medium stone grey
+SpawnLocation.Shape EnumItem Enum.PartType.Block
+SpawnLocation.FormFactor EnumItem Enum.FormFactor.Brick
+SpawnLocation.Anchored boolean false
+SpawnLocation.AssemblyAngularVelocity Vector3 0, 0, 0
+SpawnLocation.AssemblyCenterOfMass Vector3 0, 0, 0
+SpawnLocation.AssemblyLinearVelocity Vector3 0, 0, 0
+SpawnLocation.AssemblyMass 6.72
+SpawnLocation.AssemblyRootPart nil nil
+SpawnLocation.AudioCanCollide boolean true
+SpawnLocation.BackSurface EnumItem Enum.SurfaceType.Smooth
+SpawnLocation.BottomSurface EnumItem Enum.SurfaceType.Inlet
+SpawnLocation.BrickColor BrickColor Medium stone grey
+SpawnLocation.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+SpawnLocation.CanCollide boolean true
+SpawnLocation.CanQuery boolean true
+SpawnLocation.CanTouch boolean true
+SpawnLocation.CastShadow boolean true
+SpawnLocation.CenterOfMass Vector3 0, 0, 0
+SpawnLocation.CollisionGroup "Default"
+SpawnLocation.CollisionGroupId 0
+SpawnLocation.Color Color3 0.639216, 0.635294, 0.647059
+SpawnLocation.CurrentPhysicalProperties PhysicalProperties 0.699999988, 0.300000012, 0.5, 1, 1, 0.300000012
+SpawnLocation.CustomPhysicalProperties nil nil
+SpawnLocation.EnableFluidForces boolean true
+SpawnLocation.ExtentsCFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+SpawnLocation.ExtentsSize Vector3 4, 1.2000000476837158, 2
+SpawnLocation.FrontSurface EnumItem Enum.SurfaceType.Smooth
+SpawnLocation.LeftSurface EnumItem Enum.SurfaceType.Smooth
+SpawnLocation.Locked boolean false
+SpawnLocation.Mass 6.72
+SpawnLocation.Massless boolean false
+SpawnLocation.Material EnumItem Enum.Material.Plastic
+SpawnLocation.MaterialVariant ""
+SpawnLocation.PivotOffset CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+SpawnLocation.Reflectance 0
+SpawnLocation.ResizeIncrement 1
+SpawnLocation.ResizeableFaces Faces Right, Top, Back, Left, Bottom, Front
+SpawnLocation.RightSurface EnumItem Enum.SurfaceType.Smooth
+SpawnLocation.RootPriority 0
+SpawnLocation.Rotation Vector3 0, 0, 0
+SpawnLocation.Size Vector3 4, 1.2000000476837158, 2
+SpawnLocation.SpecificGravity 0.7
+SpawnLocation.TopSurface EnumItem Enum.SurfaceType.Studs
+SpawnLocation.Transparency 0
+SpawnLocation.brickColor BrickColor Medium stone grey
+TrussPart.Style EnumItem Enum.Style.AlternatingSupports
+TrussPart.Anchored boolean false
+TrussPart.AssemblyAngularVelocity Vector3 0, 0, 0
+TrussPart.AssemblyCenterOfMass Vector3 0, 0, 0
+TrussPart.AssemblyLinearVelocity Vector3 0, 0, 0
+TrussPart.AssemblyMass 5.6
+TrussPart.AssemblyRootPart nil nil
+TrussPart.AudioCanCollide boolean true
+TrussPart.BackSurface EnumItem Enum.SurfaceType.Universal
+TrussPart.BottomSurface EnumItem Enum.SurfaceType.Universal
+TrussPart.BrickColor BrickColor Medium stone grey
+TrussPart.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+TrussPart.CanCollide boolean true
+TrussPart.CanQuery boolean true
+TrussPart.CanTouch boolean true
+TrussPart.CastShadow boolean true
+TrussPart.CenterOfMass Vector3 0, 0, 0
+TrussPart.CollisionGroup "Default"
+TrussPart.CollisionGroupId 0
+TrussPart.Color Color3 0.639216, 0.635294, 0.647059
+TrussPart.CurrentPhysicalProperties PhysicalProperties 0.699999988, 0.300000012, 0.5, 1, 1, 0.300000012
+TrussPart.CustomPhysicalProperties nil nil
+TrussPart.EnableFluidForces boolean true
+TrussPart.ExtentsCFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+TrussPart.ExtentsSize Vector3 2, 2, 2
+TrussPart.FrontSurface EnumItem Enum.SurfaceType.Universal
+TrussPart.LeftSurface EnumItem Enum.SurfaceType.Universal
+TrussPart.Locked boolean false
+TrussPart.Mass 5.6
+TrussPart.Massless boolean false
+TrussPart.Material EnumItem Enum.Material.Plastic
+TrussPart.MaterialVariant ""
+TrussPart.PivotOffset CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+TrussPart.Reflectance 0
+TrussPart.ResizeIncrement 2
+TrussPart.ResizeableFaces Faces Right, Top, Back, Left, Bottom, Front
+TrussPart.RightSurface EnumItem Enum.SurfaceType.Universal
+TrussPart.RootPriority 0
+TrussPart.Rotation Vector3 0, 0, 0
+TrussPart.Size Vector3 2, 2, 2
+TrussPart.SpecificGravity 0.7
+TrussPart.TopSurface EnumItem Enum.SurfaceType.Universal
+TrussPart.Transparency 0
+TrussPart.brickColor BrickColor Medium stone grey
+UnionOperation.RenderFidelity EnumItem Enum.RenderFidelity.Automatic
+UnionOperation.SmoothingAngle 0
+UnionOperation.TriangleCount 0
+UnionOperation.UsePartColor boolean false
+UnionOperation.CollisionFidelity EnumItem Enum.CollisionFidelity.Box
+UnionOperation.CollisionPrecision 0
+UnionOperation.FluidFidelity EnumItem Enum.FluidFidelity.Automatic
+UnionOperation.MeshSize Vector3 1, 1, 1
+UnionOperation.Anchored boolean false
+UnionOperation.AssemblyAngularVelocity Vector3 0, 0, 0
+UnionOperation.AssemblyCenterOfMass Vector3 0, 0, 0
+UnionOperation.AssemblyLinearVelocity Vector3 0, 0, 0
+UnionOperation.AssemblyMass 6.72
+UnionOperation.AssemblyRootPart nil nil
+UnionOperation.AudioCanCollide boolean true
+UnionOperation.BackSurface EnumItem Enum.SurfaceType.Smooth
+UnionOperation.BottomSurface EnumItem Enum.SurfaceType.Smooth
+UnionOperation.BrickColor BrickColor Institutional white
+UnionOperation.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+UnionOperation.CanCollide boolean true
+UnionOperation.CanQuery boolean true
+UnionOperation.CanTouch boolean true
+UnionOperation.CastShadow boolean true
+UnionOperation.CenterOfMass Vector3 0, 0, 0
+UnionOperation.CollisionGroup "Default"
+UnionOperation.CollisionGroupId 0
+UnionOperation.Color Color3 1, 1, 1
+UnionOperation.CurrentPhysicalProperties PhysicalProperties 0.699999988, 0.300000012, 0.5, 1, 1, 0.300000012
+UnionOperation.CustomPhysicalProperties nil nil
+UnionOperation.EnableFluidForces boolean true
+UnionOperation.ExtentsCFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+UnionOperation.ExtentsSize Vector3 4, 1.2000000476837158, 2
+UnionOperation.FrontSurface EnumItem Enum.SurfaceType.Smooth
+UnionOperation.LeftSurface EnumItem Enum.SurfaceType.Smooth
+UnionOperation.Locked boolean false
+UnionOperation.Mass 6.72
+UnionOperation.Massless boolean false
+UnionOperation.Material EnumItem Enum.Material.Plastic
+UnionOperation.MaterialVariant ""
+UnionOperation.PivotOffset CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+UnionOperation.Reflectance 0
+UnionOperation.ResizeIncrement 1
+UnionOperation.ResizeableFaces Faces Right, Top, Back, Left, Bottom, Front
+UnionOperation.RightSurface EnumItem Enum.SurfaceType.Smooth
+UnionOperation.RootPriority 0
+UnionOperation.Rotation Vector3 0, 0, 0
+UnionOperation.Size Vector3 4, 1.2000000476837158, 2
+UnionOperation.SpecificGravity 0.7
+UnionOperation.TopSurface EnumItem Enum.SurfaceType.Smooth
+UnionOperation.Transparency 0
+UnionOperation.brickColor BrickColor Institutional white
+VehicleSeat.AreHingesDetected 0
+VehicleSeat.Disabled boolean false
+VehicleSeat.HeadsUpDisplay boolean true
+VehicleSeat.MaxSpeed 25
+VehicleSeat.Occupant nil nil
+VehicleSeat.Steer 0
+VehicleSeat.SteerFloat 0
+VehicleSeat.Throttle 0
+VehicleSeat.ThrottleFloat 0
+VehicleSeat.Torque 10
+VehicleSeat.TurnSpeed 1
+VehicleSeat.Anchored boolean false
+VehicleSeat.AssemblyAngularVelocity Vector3 0, 0, 0
+VehicleSeat.AssemblyCenterOfMass Vector3 0, 0, 0
+VehicleSeat.AssemblyLinearVelocity Vector3 0, 0, 0
+VehicleSeat.AssemblyMass 6.72
+VehicleSeat.AssemblyRootPart nil nil
+VehicleSeat.AudioCanCollide boolean true
+VehicleSeat.BackSurface EnumItem Enum.SurfaceType.Smooth
+VehicleSeat.BottomSurface EnumItem Enum.SurfaceType.Inlet
+VehicleSeat.BrickColor BrickColor Medium stone grey
+VehicleSeat.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+VehicleSeat.CanCollide boolean true
+VehicleSeat.CanQuery boolean true
+VehicleSeat.CanTouch boolean true
+VehicleSeat.CastShadow boolean true
+VehicleSeat.CenterOfMass Vector3 0, 0, 0
+VehicleSeat.CollisionGroup "Default"
+VehicleSeat.CollisionGroupId 0
+VehicleSeat.Color Color3 0.639216, 0.635294, 0.647059
+VehicleSeat.CurrentPhysicalProperties PhysicalProperties 0.699999988, 0.300000012, 0.5, 1, 1, 0.300000012
+VehicleSeat.CustomPhysicalProperties nil nil
+VehicleSeat.EnableFluidForces boolean true
+VehicleSeat.ExtentsCFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+VehicleSeat.ExtentsSize Vector3 4, 1.2000000476837158, 2
+VehicleSeat.FrontSurface EnumItem Enum.SurfaceType.Smooth
+VehicleSeat.LeftSurface EnumItem Enum.SurfaceType.Smooth
+VehicleSeat.Locked boolean false
+VehicleSeat.Mass 6.72
+VehicleSeat.Massless boolean false
+VehicleSeat.Material EnumItem Enum.Material.Plastic
+VehicleSeat.MaterialVariant ""
+VehicleSeat.PivotOffset CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+VehicleSeat.Reflectance 0
+VehicleSeat.ResizeIncrement 1
+VehicleSeat.ResizeableFaces Faces Right, Top, Back, Left, Bottom, Front
+VehicleSeat.RightSurface EnumItem Enum.SurfaceType.Smooth
+VehicleSeat.RootPriority 0
+VehicleSeat.Rotation Vector3 0, 0, 0
+VehicleSeat.Size Vector3 4, 1.2000000476837158, 2
+VehicleSeat.SpecificGravity 0.7
+VehicleSeat.TopSurface EnumItem Enum.SurfaceType.Studs
+VehicleSeat.Transparency 0
+VehicleSeat.brickColor BrickColor Medium stone grey
+WedgePart.FormFactor EnumItem Enum.FormFactor.Brick
+WedgePart.Anchored boolean false
+WedgePart.AssemblyAngularVelocity Vector3 0, 0, 0
+WedgePart.AssemblyCenterOfMass Vector3 0, -0.20000001788139343, 0.3333333432674408
+WedgePart.AssemblyLinearVelocity Vector3 0, 0, 0
+WedgePart.AssemblyMass 3.36
+WedgePart.AssemblyRootPart nil nil
+WedgePart.AudioCanCollide boolean true
+WedgePart.BackSurface EnumItem Enum.SurfaceType.Smooth
+WedgePart.BottomSurface EnumItem Enum.SurfaceType.Inlet
+WedgePart.BrickColor BrickColor Medium stone grey
+WedgePart.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+WedgePart.CanCollide boolean true
+WedgePart.CanQuery boolean true
+WedgePart.CanTouch boolean true
+WedgePart.CastShadow boolean true
+WedgePart.CenterOfMass Vector3 0, -0.20000001788139343, 0.3333333432674408
+WedgePart.CollisionGroup "Default"
+WedgePart.CollisionGroupId 0
+WedgePart.Color Color3 0.639216, 0.635294, 0.647059
+WedgePart.CurrentPhysicalProperties PhysicalProperties 0.699999988, 0.300000012, 0.5, 1, 1, 0.300000012
+WedgePart.CustomPhysicalProperties nil nil
+WedgePart.EnableFluidForces boolean true
+WedgePart.ExtentsCFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+WedgePart.ExtentsSize Vector3 4, 1.2000000476837158, 2
+WedgePart.FrontSurface EnumItem Enum.SurfaceType.Smooth
+WedgePart.LeftSurface EnumItem Enum.SurfaceType.Smooth
+WedgePart.Locked boolean false
+WedgePart.Mass 3.36
+WedgePart.Massless boolean false
+WedgePart.Material EnumItem Enum.Material.Plastic
+WedgePart.MaterialVariant ""
+WedgePart.PivotOffset CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+WedgePart.Reflectance 0
+WedgePart.ResizeIncrement 1
+WedgePart.ResizeableFaces Faces Right, Top, Back, Left, Bottom, Front
+WedgePart.RightSurface EnumItem Enum.SurfaceType.Smooth
+WedgePart.RootPriority 0
+WedgePart.Rotation Vector3 0, 0, 0
+WedgePart.Size Vector3 4, 1.2000000476837158, 2
+WedgePart.SpecificGravity 0.7
+WedgePart.TopSurface EnumItem Enum.SurfaceType.Smooth
+WedgePart.Transparency 0
+WedgePart.brickColor BrickColor Medium stone grey

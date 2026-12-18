@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.748.0.7481526, the server of a Studio Play session of one server and one client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-23
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/world_root_group_args/2026-12-18-043208-c1563c
+# captured: 2026-12-18
 side server
 start ok 1
 model name-from-integer ok  | "5" | registered ok true

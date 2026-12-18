@@ -1,6 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
-global DebuggerManager nil error @35: attempt to call a nil value
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/user_values/2026-12-18-043208-d38575
+# captured: 2026-12-18
+global DebuggerManager function error The current thread cannot call 'DebuggerManager' (lacking capability Plugin)
 global PluginManager function error The current thread cannot call 'PluginManager' (lacking capability Plugin)
 global User table error @35: attempt to call a table value
 library table true fromId=function ok [C] fromId -1 0 true | fromString=function ok [C] fromString -1 0 true
@@ -46,7 +46,7 @@ fromId buffer error @55: invalid argument #1 to 'fromId' (number expected, got b
 fromId newproxy error @55: invalid argument #1 to 'fromId' (number expected, got userdata) error @55: invalid argument #3 to 'fromId' (number expected, got userdata) error Invalid value for enum 'DomainType'
 fromId thread error @55: invalid argument #1 to 'fromId' (number expected, got thread) error @55: invalid argument #3 to 'fromId' (number expected, got thread) error Invalid value for enum 'DomainType'
 fromId nil error @55: invalid argument #1 to 'fromId' (number expected, got nil) error @55: invalid argument #3 to 'fromId' (number expected, got nil) error Invalid value for enum 'DomainType'
-fromId alone error User: universe ID is not set
+fromId alone ok U1.AQAAAAAAAAAAAAAAAAAAAAU
 fromId alone refused error @59: invalid argument #1 to 'fromId' (number expected, got string) error @59: invalid argument #1 to 'fromId' (number expected, got table) error @59: invalid argument #1 to 'fromId' (number expected, got nil)
 fromId counts error Invalid number of arguments. Expected either (domainUserId) or (domainUserId, domainType, domainId). error Invalid number of arguments. Expected either (domainUserId) or (domainUserId, domainType, domainId). error Invalid number of arguments. Expected either (domainUserId) or (domainUserId, domainType, domainId). error Invalid number of arguments. Expected either (domainUserId) or (domainUserId, domainType, domainId). error Invalid number of arguments. Expected either (domainUserId) or (domainUserId, domainType, domainId).
 fromId order error @61: invalid argument #1 to 'fromId' (number expected, got string) error Invalid value for enum 'DomainType' error @61: invalid argument #3 to 'fromId' (number expected, got string) error @61: invalid argument #1 to 'fromId' (number expected, got nil)
@@ -62,7 +62,7 @@ fromId domain true error Invalid value for enum 'DomainType'
 fromId pcall error invalid argument #1 to 'fromId' (number expected, got string) error Invalid number of arguments. Expected either (domainUserId) or (domainUserId, domainType, domainId). error invalid argument #1 to 'fromString' (string expected, got table) error User string is missing required prefix
 member Id ok number 156 error @70: attempt to call a number value
 member DomainId ok number 5 error @70: attempt to call a number value
-member DomainType ok EnumItem Enum.DomainType.OAUTH error @70: attempt to call a EnumItem value
+member DomainType ok EnumItem Enum.DomainType.OAuth error @70: attempt to call a EnumItem value
 member ToString ok function  ok U1.AwAAAAAAAAAFAAAAAAAAAJw
 member id error id is not a valid member of User error id is not a valid member of User
 member Domain error Domain is not a valid member of User error Domain is not a valid member of User

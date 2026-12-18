@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-13
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/terrain_material_colors/2026-12-18-041928-4220a0
+# captured: 2026-12-18
 Plastic: error Invalid terrain material
 SmoothPlastic: error Invalid terrain material
 Neon: error Invalid terrain material

@@ -1,0 +1,22 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_services_client/2026-12-18-041927-6e7c2c
+# captured: 2026-12-18
+party-players error SocialService:GetPlayersByPartyId Must be called from a server script.
+bind-receipt-handler error BindReceiptHandler can only be called from the server
+bulk-purchase-empty error MarketplaceService.PromptBulkPurchase: 0 items in order
+chat-groups error TextChatService:GetChatGroupsAsync is disabled.
+direct-chat-requester-default ok nil
+set-direct-chat-requester error TextChannel:SetDirectChatRequester can only be called on the server
+add-user error TextChatService is not enabled. Check TextChatService.ChatVersion and make sure it is not set as ChatVersion.LegacyChatService.
+legacy-can-user-chat-other error Must only be called for the local user from local scripts
+legacy-can-users-chat error Must only be called from server scripts
+global-user-id error UserService: GetUserFromGlobalUserIdAsync can only be called from the server
+log-custom-event ok 
+teleport-data ok nil
+teleport-async-client error TeleportUnknown must be called from a Server
+robux-transfer-client error Can only call PromptRobuxTransferAsync from Script with RunContext = Server
+player-segments-client error AnalyticsService:GetPlayerSegmentsAsync can only be called on the server
+can-user-chat-absent error Must only be called for the local user from local scripts
+invoke-unregistered ok 
+register-server-only error Chat server callbacks can only be set from a server script.
+load-default-chat-write error The current thread cannot write 'LoadDefaultChat' (lacking capability PluginOrOpenCloud)
+selection-thickness-write error Unable to assign property SelectionThickness. Property is read only

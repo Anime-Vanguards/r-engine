@@ -1,0 +1,8 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_proximity_prompt_input/2026-12-18-041927-eba384
+# captured: 2026-12-18
+no-hold begin ok 
+no-hold end ok 
+no-hold events none
+hold begin ok 
+hold end ok 
+hold events none

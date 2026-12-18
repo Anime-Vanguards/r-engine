@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.748.0.7481526, a playing client of a Studio Play session (the body run as a ModuleScript, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-23
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/unjoin_from_outsiders/2026-12-18-042725-cb24e4
+# captured: 2026-12-18
 order {B,C} -> ok  now j1 in nil j2 in nil j3 in nil j4 in nil j5 in nil j6 in Workspace.UnjoinProbe.B j7 in nil j8 in nil j9 in nil
 order {B,C} removing -> B:j2,j3,j4,j8 C:j1,j5,j7,j9 count 8
 order {B,C} events -> j1>nil,j2>nil,j3>nil,j4>nil,j5>nil,j7>nil,j8>nil,j9>nil

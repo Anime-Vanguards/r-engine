@@ -1,0 +1,48 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_lighting_time/2026-12-18-041927-8d5589
+# captured: 2026-12-18
+clocktime 0 clock 0 text 00:00:00 minutes 0
+clocktime 6.25 clock 6.25 text 06:15:00 minutes 375
+clocktime 14.5 clock 14.5 text 14:30:00 minutes 870
+clocktime 23.998999999999999 clock 23.998888 text 23:59:56 minutes 1439.9333333333334
+clocktime 24 clock 0 text 00:00:00 minutes 0
+clocktime 25.5 clock 0 text 00:00:00 minutes 0
+clocktime -1 clock 0 text 00:00:00 minutes 0
+clocktime 0.001 clock 0.000833333354 text 00:00:03 minutes 0.050000000000000003
+timeofday "11:00" clock 11 text 11:00:00 minutes 660
+timeofday "21:30" clock 21.5 text 21:30:00 minutes 1290
+timeofday "7:5" clock 7.08333349 text 07:05:00 minutes 425
+timeofday "07:05:09" clock 7.08583355 text 07:05:09 minutes 425.14999999999998
+timeofday "24:00" clock 0 text 00:00:00 minutes 0
+timeofday "25:00" clock 1 text 01:00:00 minutes 60
+timeofday "12" clock 12 text 12:00:00 minutes 720
+timeofday "" error invalid string position
+timeofday "abc" error bad lexical cast: source type value could not be interpreted as target
+timeofday "-1:00" clock 23 text 23:00:00 minutes 1380
+timeofday "12:60" clock 13 text 13:00:00 minutes 780
+set-minutes 0 clock 0 text 00:00:00 minutes 0
+set-minutes 90 clock 1.5 text 01:30:00 minutes 90
+set-minutes 600 clock 10 text 10:00:00 minutes 600
+set-minutes 870.5 clock 14.5083332 text 14:30:30 minutes 870.5
+set-minutes 1440 clock 0 text 00:00:00 minutes 0
+set-minutes 1500 clock 1 text 01:00:00 minutes 60
+set-minutes 3000 clock 2 text 02:00:00 minutes 120
+set-minutes -60 clock 23 text 23:00:00 minutes 1380
+lat 0 clock 0 sun 0.00000 -0.91706 -0.39875 moon 0.00000 0.91706 -0.39875
+lat 0 clock 6 sun 0.91706 0.00000 -0.39875 moon -0.91706 0.00000 -0.39875
+lat 0 clock 12 sun 0.00000 0.91707 -0.39874 moon 0.00000 -0.91707 -0.39874
+lat 0 clock 18 sun -0.91707 0.00000 -0.39872 moon 0.91707 0.00000 -0.39872
+lat 41.7332993 clock 0 sun 0.00000 -0.94979 0.31289 moon 0.00000 0.94979 0.31289
+lat 41.7332993 clock 6 sun 0.94979 0.00000 0.31289 moon -0.94979 0.00000 0.31289
+lat 41.7332993 clock 12 sun 0.00000 0.94979 0.31290 moon 0.00000 -0.94979 0.31290
+lat 41.7332993 clock 18 sun -0.94978 0.00000 0.31292 moon 0.94978 0.00000 0.31292
+lat -60 clock 0 sun 0.00000 -0.11320 -0.99357 moon 0.00000 0.11320 -0.99357
+lat -60 clock 6 sun 0.11321 0.00000 -0.99357 moon -0.11321 0.00000 -0.99357
+lat -60 clock 12 sun 0.00000 0.11322 -0.99357 moon 0.00000 -0.11322 -0.99357
+lat -60 clock 18 sun -0.11324 0.00000 -0.99357 moon 0.11324 0.00000 -0.99357
+changed-count Brightness 1
+changed-count ClockTime 1
+changed-count Ambient 1
+changed-count ExposureCompensation 1
+changed-count GeographicLatitude 1
+changed-count Brightness 0
+changed-count three-writes 3

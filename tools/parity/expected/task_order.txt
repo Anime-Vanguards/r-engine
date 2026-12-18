@@ -1,7 +1,7 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-14
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/task_order/2026-12-18-041928-713fd5
+# captured: 2026-12-18
 nesting start,spawn1,spawn-in-spawn1,spawn1-end,end-of-block,defer-in-spawn1,spawn-in-defer,defer1,defer2,hb1,defer-in-defer,defer-in-defer2,delay0,wait-in-spawn,after-wait-1,wait-in-defer,hb2,after-wait-2
-ready-order hb3,hb4,hb5,e@1,de@1,hb6,hb7,b@3,d@3,db@3,dd@3,hb8,c@4,dc@4,hb9,a@5,da@5,hb10
+ready-order hb3,hb4,hb5,e@1,de@1,hb6,hb7,hb8,hb9,hb10
 status-after-cancel dead dead dead
 cancel-self error cannot cancel thread
 self-cancel-status dead
@@ -23,8 +23,8 @@ defer-nonfunction error invalid argument #1 to 'defer' (function or thread expec
 delay-nonfunction error invalid argument #2 to 'delay' (function or thread expected)
 delay-string-time error invalid argument #1 to 'delay' (number expected, got string)
 wait-string error invalid argument #1 to 'wait' (number expected, got string)
-spawn-running ok thread: ADDR
-log hb15,hb16,co x y,co resumed z
+spawn-running error cannot spawn non-suspended coroutine with arguments
+log b@10,d@10,db@10,dd@10,hb15,hb16,co x y,co resumed z
 task.wait() type number positive true under-frame true
 wait() types number number a-positive true
 task.wait(0) returns 1

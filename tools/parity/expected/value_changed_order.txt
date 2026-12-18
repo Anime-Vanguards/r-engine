@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/value_changed_order/2026-12-18-042725-39fd68
+# captured: 2026-12-18
 IntValue: P2 P1 waited c2 C2 c1 C1 | once 1 | renamed:  | false
 NumberValue: P2 P1 waited c2 C2 c1 C1 | once 1 | renamed:  | false
 BoolValue: waited c2 C2 c1 C1 P2 P1 | once 1 | renamed:  | false

@@ -1,0 +1,17 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_enum_names/2026-12-18-041926-99c598
+# captured: 2026-12-18
+from-name-axis-top ok Enum.Axis.Y
+from-name-axis-front ok Enum.Axis.Z
+from-name-lower ok nil
+from-name-empty ok nil
+from-name-number error @26: invalid argument #2 to 'FromName' (string expected, got number)
+from-value-fraction ok Enum.NormalId.Top
+from-value-string error @32: invalid argument #2 to 'FromValue' (number expected, got string)
+from-value-nil error @35: invalid argument #2 to 'FromValue' (number expected, got nil)
+index-axis-top ok Enum.Axis.Y
+index-missing error Sideways is not a valid member of "Enum.NormalId"
+index-missing-enum error NotAnEnum is not a valid member of "Enum"
+tostring-item Enum.NormalId.Top
+tostring-enum NormalId
+tostring-enums Enums
+item-set-name error Name is not a valid member of EnumItem

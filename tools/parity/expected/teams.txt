@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-20
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/teams/2026-12-18-041928-addd4a
+# captured: 2026-12-18
 start team=nil color=White neutral=true
 made now team=nil color=White neutral=true then team=nil color=White neutral=true | Red=0 Blue=0 | 
 team red now team=Red color=Bright red neutral=false then team=Red color=Bright red neutral=false | Red=1 Blue=0 | changed TeamColor team=Red color=Bright red neutral=false / changed Neutral team=Red color=Bright red neutral=false / Red.PlayerAdded true / changed Team team=Red color=Bright red neutral=false

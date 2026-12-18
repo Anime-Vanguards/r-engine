@@ -1,0 +1,56 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_defaults_meshes/2026-12-18-041926-ced223
+# captured: 2026-12-18
+BlockMesh.Offset Vector3 0, 0, 0
+BlockMesh.Scale Vector3 1, 1, 1
+BlockMesh.VertexColor Vector3 1, 1, 1
+CylinderMesh.Offset Vector3 0, 0, 0
+CylinderMesh.Scale Vector3 1, 1, 1
+CylinderMesh.VertexColor Vector3 1, 1, 1
+FileMesh.MeshContent Content None nil
+FileMesh.MeshId ""
+FileMesh.TextureContent Content None nil
+FileMesh.TextureId ""
+FileMesh.Offset Vector3 0, 0, 0
+FileMesh.Scale Vector3 1, 1, 1
+FileMesh.VertexColor Vector3 1, 1, 1
+SpecialMesh.MeshType EnumItem Enum.MeshType.Head
+SpecialMesh.MeshContent Content None nil
+SpecialMesh.MeshId ""
+SpecialMesh.TextureContent Content None nil
+SpecialMesh.TextureId ""
+SpecialMesh.Offset Vector3 0, 0, 0
+SpecialMesh.Scale Vector3 1, 1, 1
+SpecialMesh.VertexColor Vector3 1, 1, 1
+WrapDeformer.CageMeshContent Content None nil
+WrapDeformer.CageMeshId ""
+WrapDeformer.CageOrigin CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+WrapDeformer.CageOriginWorld CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+WrapDeformer.ImportOrigin CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+WrapDeformer.ImportOriginWorld CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+WrapLayer.AutoSkin EnumItem Enum.WrapLayerAutoSkin.Disabled
+WrapLayer.BindOffset CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+WrapLayer.Enabled boolean true
+WrapLayer.NonUniformScaleContent Content None nil
+WrapLayer.Order 1
+WrapLayer.Puffiness 1
+WrapLayer.ReferenceMeshContent Content None nil
+WrapLayer.ReferenceMeshId ""
+WrapLayer.ReferenceOrigin CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+WrapLayer.ReferenceOriginWorld CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+WrapLayer.RotateUniformScaleContent Content None nil
+WrapLayer.ShrinkFactor 0
+WrapLayer.TargetShaping 0
+WrapLayer.UniformScaleContent Content None nil
+WrapLayer.CageMeshContent Content None nil
+WrapLayer.CageMeshId ""
+WrapLayer.CageOrigin CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+WrapLayer.CageOriginWorld CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+WrapLayer.ImportOrigin CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+WrapLayer.ImportOriginWorld CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+WrapTarget.Stiffness 0
+WrapTarget.CageMeshContent Content None nil
+WrapTarget.CageMeshId ""
+WrapTarget.CageOrigin CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+WrapTarget.CageOriginWorld CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+WrapTarget.ImportOrigin CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+WrapTarget.ImportOriginWorld CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1

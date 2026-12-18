@@ -1,0 +1,14 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_defaults_scripts/2026-12-18-041926-16fd6a
+# captured: 2026-12-18
+LocalScript.Source not readable
+LocalScript.Disabled boolean false
+LocalScript.Enabled boolean true
+LocalScript.LinkedSource ""
+LocalScript.RunContext EnumItem Enum.RunContext.Legacy
+ModuleScript.LinkedSource ""
+ModuleScript.Source not readable
+Script.Source not readable
+Script.Disabled boolean false
+Script.Enabled boolean true
+Script.LinkedSource ""
+Script.RunContext EnumItem Enum.RunContext.Legacy

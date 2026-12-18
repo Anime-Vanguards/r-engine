@@ -1,0 +1,18 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_defaults_values/2026-12-18-041926-cb66e8
+# captured: 2026-12-18
+BoolValue.Value boolean false
+BrickColorValue.Value BrickColor Medium stone grey
+CFrameValue.Value CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Color3Value.Value Color3 0, 0, 0
+DoubleConstrainedValue.MaxValue 1
+DoubleConstrainedValue.MinValue 0
+DoubleConstrainedValue.Value 0
+IntConstrainedValue.MaxValue 10
+IntConstrainedValue.MinValue 0
+IntConstrainedValue.Value 0
+IntValue.Value 0
+NumberValue.Value 0
+ObjectValue.Value nil nil
+RayValue.Value Ray {0, 0, 0}, {0, 0, 0}
+StringValue.Value ""
+Vector3Value.Value Vector3 0, 0, 0

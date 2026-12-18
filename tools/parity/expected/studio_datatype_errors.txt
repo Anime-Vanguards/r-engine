@@ -1,0 +1,25 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_datatype_errors/2026-12-18-041925-fdfdb2
+# captured: 2026-12-18
+shuffle-hole error Attempted to shuffle table containing nil values. This is not allowed because the table length may change.
+tween-info-bezier error TweenInfo.new does not support Enum.EasingStyle.Spring or Enum.EasingStyle.Bezier
+tween-info-spring error TweenInfo.new does not support Enum.EasingStyle.Spring or Enum.EasingStyle.Bezier
+tween-info-write error Time member of TweenInfo is read-only and cannot be assigned to
+content-asset-id-huge error Invalid id. Expected a finite value.
+content-asset-id-nan error Invalid id. Expected a finite value.
+content-object-nil error Expected Object, got nil.
+handle-new-string error InstanceHandle.new expects an Instance argument
+handle-wait-zero error illegal argument #2 (timeOut must be greater than 0)
+handle-wait-negative error illegal argument #2 (timeOut must be greater than 0)
+handle-wait-string error @34: invalid argument #2 (number expected, got string)
+shared-frozen-write error SharedTable is frozen
+shared-frozen-increment error SharedTable is frozen
+shared-frozen-clear error SharedTable is frozen
+shared-bad-key error SharedTable keys can only be strings or numbers.
+shared-bad-value error Functions can not be stored in a SharedTable
+shared-increment-missing error Unable to increment the value for key "x" because it does not exist in the SharedTable.
+float-key-right-tangent-linear error Attempting to set a right tangent value on a curve key for which the interpolation mode is not Cubic
+overlap-tolerance-1 error Tolerance outside bounds: Expected 0 - 0.050000, got 1.000000
+raycast-margin-negative error Margin must be finite and greater than or equal to 0, got -1.000000
+raycast-size-gradient-below-minus-one error SizeGradient must be finite and greater than or equal to -1, got -2.000000
+catalog-bundle-types-insert error attempt to modify a readonly table
+catalog-limit-25 ok 25

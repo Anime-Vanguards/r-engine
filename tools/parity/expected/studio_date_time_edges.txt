@@ -1,0 +1,25 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_date_time_edges/2026-12-18-041925-8d1451
+# captured: 2026-12-18
+tostring ok 1615734566535
+from-unix-fraction ok 1000
+from-unix-negative-fraction ok -1000
+from-unix-millis-fraction ok 1
+from-unix-seconds-of-millis ok 1 0
+from-unix-below-range error Error interpreting timestamp as a precise point in time. Fields out of range. UnixTimestamp should be between -17987443200 and 253402300799.
+from-unix-above-range error Error interpreting timestamp as a precise point in time. Fields out of range. UnixTimestamp should be between -17987443200 and 253402300799.
+from-unix-nan error Error interpreting timestamp as a precise point in time. Fields out of range. UnixTimestamp should be between -17987443200 and 253402300799.
+to-iso-millis ok 2021-03-14T15:09:26Z
+to-iso-before-1970 ok 1400-01-01T00:00:00Z
+from-iso-millis ok 1615734566535
+from-iso-offset ok 1577953845000
+from-iso-no-zone ok 1577961045000
+from-iso-date-only ok 1577923200000
+from-iso-lowercase ok 1577961045000
+from-iso-empty ok nil
+from-utc-year-1399 error Error interpreting year, month, day, hour, minute, second as a precise point in time. Fields out of range.
+from-utc-year-10000 error Over the max DateTime supported: 9999-12-31T23:59:59Z
+from-utc-second-60 ok 1483228800000
+from-utc-month-0 error Error interpreting year, month, day, hour, minute, second as a precise point in time. Fields out of range.
+format-mixed ok at 8:30 PM on Thursday
+format-unknown-locale ok September 4, 1986
+format-fr ok 4 septembre 1986

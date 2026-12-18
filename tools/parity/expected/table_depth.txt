@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-21
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/table_depth/2026-12-18-041928-083a03
+# captured: 2026-12-18
 fire deepest 299, got 299; one more: error Max lua stack size reached
 fire-dict deepest 150, got 150; one more: error Max lua stack size reached
 fire-2nd deepest 298, got 298; one more: error Max lua stack size reached

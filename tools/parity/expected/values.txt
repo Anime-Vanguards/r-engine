@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-14
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/values/2026-12-18-042725-239e61
+# captured: 2026-12-18
 value nil typeof=nil type=nil tostring=nil
 value bool typeof=boolean type=boolean tostring=true
 value number typeof=number type=number tostring=1.5

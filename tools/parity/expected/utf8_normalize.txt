@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-19
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/utf8_normalize/2026-12-18-042725-32a89c
+# captured: 2026-12-18
 empty nfc - nfd -
 ascii nfc 0061 0062 0063 nfd 0061 0062 0063
 nul-then-mark nfc 0061 0000 0301 nfd 0061 0000 0301

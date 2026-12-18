@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-21
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/table_depth/2026-12-18-042338-c08239
+# captured: 2026-12-18
 fire deepest 299, got 299; one more: error Max lua stack size reached
 fire-dict deepest 150, got 150; one more: error Max lua stack size reached
 fire-2nd deepest 298, got 298; one more: error Max lua stack size reached
@@ -40,32 +40,4 @@ key-new-dict deepest 150, got ok 150; one more: error Max lua stack size reached
 key-write deepest 298, got ok 298; one more: error Max lua stack size reached
 json-encode 300 ok 600, 301 error Max lua stack size reached
 json-ring-300 error Max lua stack size reached, 301 error Max lua stack size reached
-datastore-set deepest 300; one more: error Max lua stack size reached
-datastore-set-dict deepest 150; one more: error Max lua stack size reached
-datastore-set-options deepest 300; one more: error Max lua stack size reached
-datastore-update deepest 295; one more: error Max lua stack size reached
-datastore-update-dict deepest 148; one more: error Max lua stack size reached
-datastore-update-3 deepest 295; one more: error Max lua stack size reached
-sortedmap-set deepest 300; one more: error Max lua stack size reached
-sortedmap-set-dict deepest 150; one more: error Max lua stack size reached
-sortedmap-update deepest 295; one more: error Max lua stack size reached
-hashmap-set deepest 300; one more: error Max lua stack size reached
-hashmap-update deepest 295; one more: error Max lua stack size reached
-queue-add deepest 300; one more: error Max lua stack size reached
-queue-add-priority deepest 300; one more: error Max lua stack size reached
-messaging deepest 297; one more: error Max lua stack size reached
-messaging-dict deepest 149; one more: error Max lua stack size reached
-datastore-set-ring-small error tables cannot be cyclic
-datastore-set-function-then-deep error Max lua stack size reached
-datastore-set-deep-then-function error Max lua stack size reached
-datastore-set-function-then-ring error tables cannot be cyclic
-datastore-set-ring-then-function error tables cannot be cyclic
-datastore-set-deep-ring error Max lua stack size reached
-messaging-ring error tables cannot be cyclic
-sortedmap-ring error tables cannot be cyclic
-datastore-set-huge error Max lua stack size reached
-huge fire error Max lua stack size reached
-huge invoke-arg error Max lua stack size reached
-huge invoke-result error Max lua stack size reached
-huge key-new error Max lua stack size reached
-huge json-encode error Max lua stack size reached
+probe-error You must publish this place to the web to access DataStore.

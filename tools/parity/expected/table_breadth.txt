@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-22
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/table_breadth/2026-12-18-041928-c69142
+# captured: 2026-12-18
 fire fan 1000x1000: 1000 1000 1000000 true; the two handlers' copies differ true
 fire tree 17: 262143 tables
 invoke fan 1000x1000 argument: ok 1000 1000 1000000 true

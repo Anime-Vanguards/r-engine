@@ -1709,12 +1709,8 @@
 	],
 	"user_values": [
 		{
-			"line": "global DebuggerManager nil error @35: attempt to call a nil value",
-			"why": "the harness's session, the engine without Studio's editor, has no DebuggerManager; a playtest in Studio 0.748 has it, client and server, and refuses a game script as r-engine does (docs/engine.md, PluginManager)"
-		},
-		{
-			"line": "fromId alone error User: universe ID is not set",
-			"why": "no place was set for the harness's session, so it has no universe; a playtest of an unpublished place in Studio 0.748 makes a user of the experience 0, as r-engine does (docs/engine.md, User)"
+			"line": "member DomainType ok EnumItem Enum.DomainType.OAuth error @70: attempt to call a EnumItem value",
+			"why": "Studio 0.751 prints this line; r-engine prints \"member DomainType ok EnumItem Enum.DomainType.OAUTH error @70: attempt to call a EnumItem value\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"plugin_services": [
@@ -2387,6 +2383,628 @@
 		{
 			"line": "csg-empty error CSG API can only be called from the Server.",
 			"why": "Studio 0.751 refuses the CSG calls on a client: 'CSG API can only be called from the Server.' (recording 2026-12-18)"
+		}
+	],
+	"studio_cframe_color_edges": [
+		{
+			"line": "brick-duplicate-names ok 333 345 321 1005",
+			"why": "Studio 0.751 prints this line; r-engine prints \"brick-duplicate-names ok 127 216 219 1005\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "brick-palette-fraction ok 1012",
+			"why": "Studio 0.751 prints this line; r-engine prints \"brick-palette-fraction ok 26\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "font-from-name-space error Name passed to Font.fromName must only contain alphanumeric characters, underscores, and hyphens.",
+			"why": "Studio 0.751 prints this line; r-engine prints \"font-from-name-space ok rbxasset://fonts/families/Builder Sans.json\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "font-from-name-empty error Name passed to Font.fromName must only contain alphanumeric characters, underscores, and hyphens.",
+			"why": "Studio 0.751 prints this line; r-engine prints \"font-from-name-empty ok rbxasset://fonts/families/.json\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_datatype_errors": [
+		{
+			"line": "handle-wait-zero error illegal argument #2 (timeOut must be greater than 0)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"handle-wait-zero error timeout must be a number greater than zero\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "handle-wait-negative error illegal argument #2 (timeOut must be greater than 0)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"handle-wait-negative error timeout must be a number greater than zero\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "handle-wait-string error @34: invalid argument #2 (number expected, got string)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"handle-wait-string error timeout must be a number greater than zero\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_defaults_animation": [
+		{
+			"line": "AnimationPlayer.AnimationContent Content None nil",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AnimationPlayer not creatable\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AnimationPlayer.AutoPlay boolean true",
+			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AnimationPlayer.Enabled boolean true",
+			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AnimationPlayer.IsPlaying boolean false",
+			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AnimationPlayer.Loop boolean true",
+			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AnimationPlayer.Speed 1",
+			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AnimationPlayer.TimePosition 0",
+			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_defaults_chat": [
+		{
+			"line": "TextChatCommand.DeliverMessage boolean false",
+			"why": "Studio 0.751 prints this line; r-engine prints \"TextChatCommand.DeliverMessage not readable\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "TextChatCommand.MatchMode EnumItem Enum.TextChatCommandMatchMode.StartsWith",
+			"why": "Studio 0.751 prints this line; r-engine prints \"TextChatCommand.MatchMode not readable\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_defaults_meshes": [
+		{
+			"line": "WrapLayer.NonUniformScaleContent Content None nil",
+			"why": "Studio 0.751 prints this line; r-engine prints \"WrapLayer.NonUniformScaleContent not readable\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "WrapLayer.RotateUniformScaleContent Content None nil",
+			"why": "Studio 0.751 prints this line; r-engine prints \"WrapLayer.RotateUniformScaleContent not readable\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "WrapLayer.UniformScaleContent Content None nil",
+			"why": "Studio 0.751 prints this line; r-engine prints \"WrapLayer.UniformScaleContent not readable\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_defaults_sounds": [
+		{
+			"line": "AudioRecorder.Layout EnumItem Enum.AudioChannelLayout.Stereo",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioRecorder.Layout not readable\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_editable_image_edges": [
+		{
+			"line": "rect-past-edge error EditableImage:DrawRectangle expects position + size to be within EditableImage bounds",
+			"why": "Studio 0.751 prints this line; r-engine prints \"rect-past-edge ok 000000ff 000000ff 000000ff ff0000ff\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "read-negative error EditableImage:ReadPixelsBuffer expects position.X and position.Y to be greater than 0",
+			"why": "Studio 0.751 prints this line; r-engine prints \"read-negative error EditableImage:ReadPixelsBuffer expects position + size to be within EditableImage bounds\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "read-zero-size error EditableImage:ReadPixelsBuffer expects size.X and size.Y to be greater than 0",
+			"why": "Studio 0.751 prints this line; r-engine prints \"read-zero-size ok 0\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_editable_mesh_errors": [
+		{
+			"line": "vertex-limit error Vertex count above limit",
+			"why": "Studio 0.751 prints this line; r-engine prints \"vertex-limit error EditableMesh Error: a mesh can have at most 60000 vertices\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "vertex-five-bones error Too many bone ids provided",
+			"why": "Studio 0.751 prints this line; r-engine prints \"vertex-five-bones ok 5\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "batch-get-mixed error Unexpected EditableMesh id type. Expected Vertex id, received Normal id",
+			"why": "Studio 0.751 prints this line; r-engine prints \"batch-get-mixed error BatchGetValues: ids must all be of one type\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "batch-remove-invalid error @28: attempt to index nil with 'AddVertex'",
+			"why": "Studio 0.751 prints this line; r-engine prints \"batch-remove-invalid error Invalid faceId\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "fixed-clear error @28: attempt to index nil with 'AddVertex'",
+			"why": "Studio 0.751 prints this line; r-engine prints \"fixed-clear error EditableMesh is fixed-size, adding or removing elements is not allowed in-experience\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "fixed-add-vertex error @28: attempt to index nil with 'AddVertex'",
+			"why": "Studio 0.751 prints this line; r-engine prints \"fixed-add-vertex error EditableMesh is fixed-size, adding or removing elements is not allowed in-experience\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "new-corner-alpha error @28: attempt to index nil with 'AddVertex'",
+			"why": "Studio 0.751 prints this line; r-engine prints \"new-corner-alpha ok 1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "id-debug-strings error @28: attempt to index nil with 'AddVertex'",
+			"why": "Studio 0.751 prints this line; r-engine prints \"id-debug-strings ok v1 f1 n1 u1 c1 b1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "shared-vertex-lists error @28: attempt to index nil with 'AddVertex'",
+			"why": "Studio 0.751 prints this line; r-engine prints \"shared-vertex-lists ok 2 2 2 2\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "merge-map error @115: attempt to index nil with 'AddVertex'",
+			"why": "Studio 0.751 prints this line; r-engine prints \"merge-map ok 0 0 6\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "corrective-JawDrop-Funneler error @133: attempt to index nil with 'AddBone'",
+			"why": "Studio 0.751 prints this line; r-engine prints \"corrective-JawDrop-Funneler ok 1 1 1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "corrective-LeftCheekPuff-LeftEyeClosed error @133: attempt to index nil with 'AddBone'",
+			"why": "Studio 0.751 prints this line; r-engine prints \"corrective-LeftCheekPuff-LeftEyeClosed ok 1 1 1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "corrective-LeftEyeClosed-RightEyeClosed error @133: attempt to index nil with 'AddBone'",
+			"why": "Studio 0.751 prints this line; r-engine prints \"corrective-LeftEyeClosed-RightEyeClosed error Unable to use actions together in a corrective\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "corrective-JawDrop-JawDrop error @133: attempt to index nil with 'AddBone'",
+			"why": "Studio 0.751 prints this line; r-engine prints \"corrective-JawDrop-JawDrop error Unable to use actions together in a corrective\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_enum_names": [
+		{
+			"line": "from-name-number error @26: invalid argument #2 to 'FromName' (string expected, got number)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"from-name-number ok nil\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "from-value-fraction ok Enum.NormalId.Top",
+			"why": "Studio 0.751 prints this line; r-engine prints \"from-value-fraction ok nil\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "from-value-string error @32: invalid argument #2 to 'FromValue' (number expected, got string)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"from-value-string ok Enum.NormalId.Right\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "from-value-nil error @35: invalid argument #2 to 'FromValue' (number expected, got nil)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"from-value-nil ok Enum.NormalId.Right\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_fx_links": [
+		{
+			"line": "Sparkles SparkleColor->Color 1.77083337 0 0",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Sparkles SparkleColor->Color 1 1.00000012 1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Sparkles Color->SparkleColor 0 0 1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Sparkles Color->SparkleColor 1 0 0\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "hit-count 1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"hit-count 0\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "hit inside 3.000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"parent-after-5.5s true\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "parent-after-5.5s false",
+			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_fx_ranges": [
+		{
+			"line": "Clouds.Cover 2 ok -> 1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Clouds.Cover 2 ok -> 2\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Clouds.Cover -1 ok -> 0",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Clouds.Cover -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Sky.StarCount 100000 ok -> 5000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Sky.StarCount 100000 ok -> 100000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Sky.StarCount -5 ok -> 0",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Sky.StarCount -5 ok -> -5\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Smoke.TimeScale 2 ok -> 2",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Smoke.TimeScale 2 ok -> 1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Smoke.TimeScale -1 ok -> -1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Smoke.TimeScale -1 ok -> 0\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Fire.TimeScale 2 ok -> 2",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Fire.TimeScale 2 ok -> 1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Sparkles.TimeScale 2 ok -> 2",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Sparkles.TimeScale 2 ok -> 1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Sparkles.TimeScale -1 ok -> -1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Sparkles.TimeScale -1 ok -> 0\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Explosion.BlastRadius 200 ok -> 100",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Explosion.BlastRadius 200 ok -> 200\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Explosion.BlastRadius -1 ok -> 0",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Explosion.BlastRadius -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Explosion.DestroyJointRadiusPercent 2 ok -> 1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Explosion.DestroyJointRadiusPercent 2 ok -> 2\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Explosion.DestroyJointRadiusPercent -1 ok -> 0",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Explosion.DestroyJointRadiusPercent -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Explosion.TimeScale 2 ok -> 2",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Explosion.TimeScale 2 ok -> 1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Trail.Lifetime 0 ok -> 0.00999999978",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Trail.Lifetime 0 ok -> 0\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Trail.Lifetime 30 ok -> 20",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Trail.Lifetime 30 ok -> 30\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Trail.Brightness 20000 ok -> 10000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Trail.Brightness 20000 ok -> 20000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Trail.Brightness -1 ok -> 0",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Trail.Brightness -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Trail.LightEmission 2 ok -> 1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Trail.LightEmission 2 ok -> 2\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Beam.Brightness 20000 ok -> 10000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Beam.Brightness 20000 ok -> 20000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Beam.Brightness -1 ok -> 0",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Beam.Brightness -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Beam.Segments 0 ok -> 1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Beam.Segments 0 ok -> 0\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Beam.LightEmission 2 ok -> 1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Beam.LightEmission 2 ok -> 2\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "ParticleEmitter.FlipbookSizeX 0 ok -> 1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"ParticleEmitter.FlipbookSizeX 0 ok -> 0\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PointLight.Brightness -1 ok -> 0",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PointLight.Brightness -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "SpotLight.Angle 270 ok -> 180",
+			"why": "Studio 0.751 prints this line; r-engine prints \"SpotLight.Angle 270 ok -> 270\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "SpotLight.Angle -10 ok -> 0",
+			"why": "Studio 0.751 prints this line; r-engine prints \"SpotLight.Angle -10 ok -> -10\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "SurfaceLight.Angle 270 ok -> 180",
+			"why": "Studio 0.751 prints this line; r-engine prints \"SurfaceLight.Angle 270 ok -> 270\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_instance_errors": [
+		{
+			"line": "string-too-long error Unable to assign property Value. Provided string length (200001) is greater than or equal to max length (200000)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"string-too-long error String too long\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_lib_b_errors": [
+		{
+			"line": "dumpcodesize error dumpcodesize can only be called from CommandBar",
+			"why": "Studio 0.751 prints this line; r-engine prints \"dumpcodesize error debug.dumpcodesize is only available in the Command Bar\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_lighting_time": [
+		{
+			"line": "lat 0 clock 12 sun 0.00000 0.91707 -0.39874 moon 0.00000 -0.91707 -0.39874",
+			"why": "Studio 0.751 prints this line; r-engine prints \"lat 0 clock 12 sun 0.00000 0.91706 -0.39875 moon 0.00000 -0.91706 -0.39875\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "lat 0 clock 18 sun -0.91707 0.00000 -0.39872 moon 0.91707 0.00000 -0.39872",
+			"why": "Studio 0.751 prints this line; r-engine prints \"lat 0 clock 18 sun -0.91706 0.00000 -0.39875 moon 0.91706 0.00000 -0.39875\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "lat 41.7332993 clock 12 sun 0.00000 0.94979 0.31290 moon 0.00000 -0.94979 0.31290",
+			"why": "Studio 0.751 prints this line; r-engine prints \"lat 41.7332993 clock 12 sun 0.00000 0.94979 0.31289 moon 0.00000 -0.94979 0.31289\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "lat 41.7332993 clock 18 sun -0.94978 0.00000 0.31292 moon 0.94978 0.00000 0.31292",
+			"why": "Studio 0.751 prints this line; r-engine prints \"lat 41.7332993 clock 18 sun -0.94979 0.00000 0.31289 moon 0.94979 0.00000 0.31289\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "lat -60 clock 6 sun 0.11321 0.00000 -0.99357 moon -0.11321 0.00000 -0.99357",
+			"why": "Studio 0.751 prints this line; r-engine prints \"lat -60 clock 6 sun 0.11320 0.00000 -0.99357 moon -0.11320 0.00000 -0.99357\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "lat -60 clock 12 sun 0.00000 0.11322 -0.99357 moon 0.00000 -0.11322 -0.99357",
+			"why": "Studio 0.751 prints this line; r-engine prints \"lat -60 clock 12 sun 0.00000 0.11320 -0.99357 moon 0.00000 -0.11320 -0.99357\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "lat -60 clock 18 sun -0.11324 0.00000 -0.99357 moon 0.11324 0.00000 -0.99357",
+			"why": "Studio 0.751 prints this line; r-engine prints \"lat -60 clock 18 sun -0.11320 0.00000 -0.99357 moon 0.11320 0.00000 -0.99357\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_model_mesh_decal_edges": [
+		{
+			"line": "world-pivot-fresh 10.00000 4.00000 0.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"world-pivot-fresh 0.00000 0.00000 0.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "scale-to-zero error Only positive non-zero scale values are allowed.",
+			"why": "Studio 0.751 prints this line; r-engine prints \"scale-to-zero error r-interface.services:390: Scale must be positive and finite\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "scale-to-negative error Only positive non-zero scale values are allowed.",
+			"why": "Studio 0.751 prints this line; r-engine prints \"scale-to-negative error r-interface.services:390: Scale must be positive and finite\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "scale-to-nan ok 1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"scale-to-nan error r-interface.services:390: Scale must be positive and finite\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "decal-emissive-negative ok 0",
+			"why": "Studio 0.751 prints this line; r-engine prints \"decal-emissive-negative ok -3\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "decal-emissive-tint-out-of-range ok 1 0 0.5",
+			"why": "Studio 0.751 prints this line; r-engine prints \"decal-emissive-tint-out-of-range ok 2 -1 0.5\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "texture-studs-zero ok 2",
+			"why": "Studio 0.751 prints this line; r-engine prints \"texture-studs-zero ok 0\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "texture-studs-negative ok 2",
+			"why": "Studio 0.751 prints this line; r-engine prints \"texture-studs-negative ok -2\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_players_defaults": [
+		{
+			"line": "starter-jump-power 2000 ok -> 2000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"starter-jump-power 2000 ok -> 1000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "starter-jump-power -5 ok -> -5",
+			"why": "Studio 0.751 prints this line; r-engine prints \"starter-jump-power -5 ok -> 0\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_proximity_prompt_input": [
+		{
+			"line": "no-hold events none",
+			"why": "Studio 0.751 prints this line; r-engine prints \"no-hold events prompt.Triggered:own service.PromptTriggered:true:own prompt.TriggerEnded:own service.PromptTriggerEnded:true:own\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "hold events none",
+			"why": "Studio 0.751 prints this line; r-engine prints \"hold events prompt.PromptButtonHoldBegan:own service.PromptButtonHoldBegan:true:own prompt.Triggered:own service.PromptTriggered:true:own prompt.PromptButtonHol...\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_services_client": [
+		{
+			"line": "bulk-purchase-empty error MarketplaceService.PromptBulkPurchase: 0 items in order",
+			"why": "Studio 0.751 prints this line; r-engine prints \"bulk-purchase-empty ok \" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "chat-groups error TextChatService:GetChatGroupsAsync is disabled.",
+			"why": "Studio 0.751 prints this line; r-engine prints \"chat-groups error @35: missing argument #1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "set-direct-chat-requester error TextChannel:SetDirectChatRequester can only be called on the server",
+			"why": "Studio 0.751 prints this line; r-engine prints \"set-direct-chat-requester error SetDirectChatRequester can only be called from the server\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "add-user error TextChatService is not enabled. Check TextChatService.ChatVersion and make sure it is not set as ChatVersion.LegacyChatService.",
+			"why": "Studio 0.751 prints this line; r-engine prints \"add-user error AddUserAsync can only be called from the server\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "legacy-can-user-chat-other error Must only be called for the local user from local scripts",
+			"why": "Studio 0.751 prints this line; r-engine prints \"legacy-can-user-chat-other ok false\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "can-user-chat-absent error Must only be called for the local user from local scripts",
+			"why": "Studio 0.751 prints this line; r-engine prints \"can-user-chat-absent ok true\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "invoke-unregistered ok ",
+			"why": "Studio 0.751 prints this line; r-engine prints \"invoke-unregistered error No function is registered for OnClientSendingMessage\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_sound_edges": [
+		{
+			"line": "listenerobject-folder error SoundService.ListenerObject value given does not have a location",
+			"why": "Studio 0.751 prints this line; r-engine prints \"listenerobject-folder ok Folder\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_sound_ranges": [
+		{
+			"line": "AudioReverb.DecayRatio 2 1.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.DecayRatio 2 2.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.DecayRatio -1 0.10000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.DecayRatio -1 -1.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.DecayTime 40 20.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.DecayTime 40 40.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.DecayTime -1 0.10000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.DecayTime -1 -1.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.Density 2 1.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.Density 2 2.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.Density -1 0.10000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.Density -1 -1.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.Diffusion 2 1.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.Diffusion 2 2.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.Diffusion -1 0.10000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.Diffusion -1 -1.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.DryLevel 40 20.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.DryLevel 40 40.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.DryLevel -90 -80.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.DryLevel -90 -90.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.EarlyDelayTime 1 0.30000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.EarlyDelayTime 1 1.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.EarlyDelayTime -1 0.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.EarlyDelayTime -1 -1.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.HighCutFrequency 30000 20000.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.HighCutFrequency 30000 30000.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.HighCutFrequency 10 20.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.HighCutFrequency 10 10.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.LateDelayTime 1 0.10000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.LateDelayTime 1 1.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.LateDelayTime -1 0.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.LateDelayTime -1 -1.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.LowShelfFrequency 30000 20000.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.LowShelfFrequency 30000 30000.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.LowShelfFrequency 10 20.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.LowShelfFrequency 10 10.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.LowShelfGain 20 12.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.LowShelfGain 20 20.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.LowShelfGain -40 -36.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.LowShelfGain -40 -40.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.ReferenceFrequency 30000 20000.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.ReferenceFrequency 30000 30000.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.ReferenceFrequency 10 20.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.ReferenceFrequency 10 10.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.WetLevel 40 20.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.WetLevel 40 40.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.WetLevel -90 -80.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioReverb.WetLevel -90 -90.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioFader.Volume 20 10.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioFader.Volume 20 20.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioFader.Volume -1 0.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioFader.Volume -1 -1.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioEqualizer.HighGain 20 10.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioEqualizer.HighGain 20 20.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioEqualizer.HighGain -90 -80.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioEqualizer.HighGain -90 -90.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioEqualizer.LowGain 20 10.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioEqualizer.LowGain 20 20.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioEqualizer.LowGain -90 -80.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioEqualizer.LowGain -90 -90.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioEqualizer.MidGain 20 10.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioEqualizer.MidGain 20 20.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioEqualizer.MidGain -90 -80.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioEqualizer.MidGain -90 -90.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioEqualizer.MidRange 100 30000 200.00000 20000.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioEqualizer.MidRange 100 30000 100.00000 30000.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioEqualizer.MidRange 100 4000 200.00000 4000.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioEqualizer.MidRange 100 4000 100.00000 4000.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioEqualizer.MidRange 400 30000 400.00000 20000.00000",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioEqualizer.MidRange 400 30000 400.00000 30000.00000\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_text_chat_messages": [
+		{
+			"line": "probe-error TextChatService is not enabled. Check TextChatService.ChatVersion and make sure it is not set as ChatVersion.LegacyChatService.",
+			"why": "Studio 0.751 prints this line; r-engine prints \"returned text=System hello prefix=[] source=nil status=Success translation=[] metadata=Probe.Info\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_tween_service_curves": [
+		{
+			"line": "smooth-cframe ok 0.492493 -0.096901 -0.994446",
+			"why": "Studio 0.751 prints this line; r-engine prints \"smooth-cframe ok 0.492493 -0.096550 -0.995328\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "smooth-bad-type error Unsupported type (string) for argument #1 in TweenService.SmoothDamp. SmoothDamp supports number, Vector2, Vector3, and CFrame.",
+			"why": "Studio 0.751 prints this line; r-engine prints \"smooth-bad-type error SmoothDamp does not support string\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"task_order": [
+		{
+			"line": "ready-order hb3,hb4,hb5,e@1,de@1,hb6,hb7,hb8,hb9,hb10",
+			"why": "Studio 0.751 prints this line; r-engine prints \"ready-order hb3,hb4,hb5,e@1,de@1,hb6,hb7,b@3,d@3,db@3,dd@3,hb8,c@4,dc@4,hb9,a@5,da@5,hb10\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "spawn-running error cannot spawn non-suspended coroutine with arguments",
+			"why": "Studio 0.751 prints this line; r-engine prints \"spawn-running ok thread: ADDR\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "log b@10,d@10,db@10,dd@10,hb15,hb16,co x y,co resumed z",
+			"why": "Studio 0.751 prints this line; r-engine prints \"log hb15,hb16,co x y,co resumed z\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	]
 }

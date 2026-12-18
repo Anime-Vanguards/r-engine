@@ -1,0 +1,33 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_players_defaults/2026-12-18-041927-aa8ad4
+# captured: 2026-12-18
+starter-zoom 0.5 400
+starter-AutoJumpEnabled true
+starter-CharacterBreakJointsOnDeath true
+starter-ClassicDeath true
+starter-EnableMouseLockOption true
+starter-UserEmotesEnabled true
+starter-LuaCharacterController Default
+starter-DevComputerCameraMovementMode UserChoice
+starter-DevComputerMovementMode UserChoice
+starter-DevTouchCameraMovementMode UserChoice
+starter-DevTouchMovementMode UserChoice
+starter-jump-power 2000 ok -> 2000
+starter-jump-power -5 ok -> -5
+starter-jump-power nan ok -> nan
+tool-CanBeDropped true
+tool-Enabled true
+tool-ManualActivationOnly false
+tool-RequiresHandle true
+tool-tooltip []
+tool-texture-id []
+tool-grip 0 0 0 1 0 0 0 1 0 0 0 1
+prompt-numbers 0 10 0 0
+prompt-enums OnePerButton Default
+prompt-Enabled true
+prompt-RequiresLineOfSight true
+prompt-ClickablePrompt true
+prompt-AutoLocalize true
+service true 16
+click-detector 32 []
+dialog-goodbye-active true
+choice true [] [] []

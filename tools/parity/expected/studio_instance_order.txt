@@ -1,0 +1,28 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_instance_order/2026-12-18-041927-d63c42
+# captured: 2026-12-18
+added-order DescendantAdded:A,DescendantAdded:B,ChildAdded:A
+changed-on-parent Parent
+removed-order DescendantRemoving:A,DescendantRemoving:B,ChildRemoved:A
+children-order C1,C2,C3
+clone-attribute 3 tag true
+from-existing-attribute 3 tag true parent false
+attribute-type-boolean ok boolean
+attribute-type-number ok number
+attribute-type-string ok string
+attribute-type-UDim ok UDim
+attribute-type-UDim2 ok UDim2
+attribute-type-BrickColor ok BrickColor
+attribute-type-Color3 ok Color3
+attribute-type-Vector2 ok Vector2
+attribute-type-Vector3 ok Vector3
+attribute-type-CFrame ok CFrame
+attribute-type-NumberSequence ok NumberSequence
+attribute-type-ColorSequence ok ColorSequence
+attribute-type-NumberRange ok NumberRange
+attribute-type-Rect ok Rect
+attribute-type-EnumItem ok EnumItem
+attribute-type-Font ok Font
+attribute-type-Instance ok InstanceHandle
+attribute-type-table error Array is not a supported attribute type
+attribute-type-function error Function is not a supported attribute type
+attribute-type-Vector3int16 error Vector3int16 is not a supported attribute type

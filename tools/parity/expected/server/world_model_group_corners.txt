@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.748.0.7481526, the server of a Studio Play session of one server and one client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-23
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/world_model_group_corners/2026-12-18-043208-e6eb04
+# captured: 2026-12-18
 side server
 start ok 1
 in-loose-folder ok  Default=-1,A=-1

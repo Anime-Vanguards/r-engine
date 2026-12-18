@@ -1,0 +1,34 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_fx_links/2026-12-18-041926-fbf64e
+# captured: 2026-12-18
+ParticleEmitter texture->content Uri rbxassetid://111
+ParticleEmitter content->texture "rbxassetid://222"
+ParticleEmitter none->texture ""
+ParticleEmitter empty->content None nil
+Beam texture->content Uri rbxassetid://111
+Beam content->texture "rbxassetid://222"
+Beam none->texture ""
+Beam empty->content None nil
+Trail texture->content Uri rbxassetid://111
+Trail content->texture "rbxassetid://222"
+Trail none->texture ""
+Trail empty->content None nil
+Sky SkyboxBk->SkyboxBackContent Uri rbxassetid://333
+Sky SkyboxBackContent->SkyboxBk "rbxassetid://444"
+Sky SunTextureId->SunTextureContent Uri rbxassetid://333
+Sky SunTextureContent->SunTextureId "rbxassetid://444"
+Sky MoonTextureId->MoonTextureContent Uri rbxassetid://333
+Sky MoonTextureContent->MoonTextureId "rbxassetid://444"
+Sparkles SparkleColor->Color 1.77083337 0 0
+Sparkles Color->SparkleColor 0 0 1
+new Light error Unable to create an Instance of type "Light"
+new PostEffect error Unable to create an Instance of type "PostEffect"
+emit 0 ok results 0
+emit -1 ok results 0
+emit 2.5 ok results 0
+emit 100000 ok results 0
+emit string ok results 0
+clear-unparented ok results 0
+hit-count 1
+hit inside 3.000
+parent-after-0.5s true
+parent-after-5.5s false

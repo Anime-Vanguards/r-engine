@@ -1,0 +1,30 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_editable_image_edges/2026-12-18-041926-7bb86f
+# captured: 2026-12-18
+create-size-1025x1025 error AssetService:CreateEditableImage expects size.X and size.Y to be less than 1024
+create-size-1024x1025 error AssetService:CreateEditableImage expects size.X and size.Y to be less than 1024
+create-size-0x0 error AssetService:CreateEditableImage expects size.X and size.Y to be positive
+create-size-1x0 error AssetService:CreateEditableImage expects size.X and size.Y to be positive
+create-size--1x4 error AssetService:CreateEditableImage expects size.X and size.Y to be positive
+create-size-2.5x3.7 ok 2 3
+create-no-size-key ok 512 512
+blank-pixels ok 00000000 00000000
+rect-outside error EditableImage:DrawRectangle expects position.X and position.Y to be greater than or equal to 0
+rect-past-edge error EditableImage:DrawRectangle expects position + size to be within EditableImage bounds
+write-short-buffer error EditableImage:WritePixelsBuffer expects buffer length to equal size.X * size.Y * 4 bytes
+write-long-buffer error EditableImage:WritePixelsBuffer expects buffer length to equal size.X * size.Y * 4 bytes
+read-outside error EditableImage:ReadPixelsBuffer expects position + size to be within EditableImage bounds
+read-negative error EditableImage:ReadPixelsBuffer expects position.X and position.Y to be greater than 0
+read-zero-size error EditableImage:ReadPixelsBuffer expects size.X and size.Y to be greater than 0
+rect-half-overwrite ok ffffff80
+rect-half-alphablend ok 808080bf
+draw-image-half-alphablend ok 80007ebf
+draw-image-half-over-transparent ok 80007e40
+transformed-rot90 ok 0000ffff ff0000ff ffffffff 00ff00ff
+transformed-bilinear-identity ok ff0000ff 00ff00ff 0000ffff ffffffff
+transformed-mirror ok 00ff00ff ff0000ff ffffffff 0000ffff
+line-endpoints ok 000000ff ff0000ff ff0000ff ff0000ff 000000ff
+line-point ok 000000ff ff0000ff 000000ff
+line-diagonal-aa ok 7f7f7fff 000000ff 000000ff 000000ff ffffffff 000000ff 000000ff 000000ff 7f7f7fff
+after-destroy-size ok 1 1
+after-destroy-read ok 4
+destroy-twice ok done

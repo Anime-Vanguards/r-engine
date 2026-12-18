@@ -1,0 +1,21 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_editable_mesh_errors/2026-12-18-041926-4b1f13
+# captured: 2026-12-18
+add-face-2 error AddFace called with 2 vertices, currently only supports 3 or 4 vertices
+vertex-limit error Vertex count above limit
+bone-name-in-use error EditableMesh Error: Bone name already exists in the mesh
+bone-by-name-missing error No bone named "missing"
+bone-name-101 error EditableMesh Error: Bone name too long
+set-bone-name-in-use error EditableMesh Error: Bone name already exists in the mesh
+vertex-five-bones error Too many bone ids provided
+batch-get-mixed error Unexpected EditableMesh id type. Expected Vertex id, received Normal id
+batch-remove-invalid error @28: attempt to index nil with 'AddVertex'
+fixed-clear error @28: attempt to index nil with 'AddVertex'
+fixed-add-vertex error @28: attempt to index nil with 'AddVertex'
+new-corner-alpha error @28: attempt to index nil with 'AddVertex'
+id-debug-strings error @28: attempt to index nil with 'AddVertex'
+shared-vertex-lists error @28: attempt to index nil with 'AddVertex'
+merge-map error @115: attempt to index nil with 'AddVertex'
+corrective-JawDrop-Funneler error @133: attempt to index nil with 'AddBone'
+corrective-LeftCheekPuff-LeftEyeClosed error @133: attempt to index nil with 'AddBone'
+corrective-LeftEyeClosed-RightEyeClosed error @133: attempt to index nil with 'AddBone'
+corrective-JawDrop-JawDrop error @133: attempt to index nil with 'AddBone'

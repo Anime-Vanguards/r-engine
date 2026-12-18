@@ -1,0 +1,57 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_sound_defaults/2026-12-18-041927-68b5c9
+# captured: 2026-12-18
+Sound.Looped false
+Sound.PlaybackSpeed 1
+Sound.RollOffMinDistance 10
+Sound.RollOffMaxDistance 10000
+Sound.RollOffMode Inverse
+Sound.SoundId 
+Sound.PlaybackRegion 0 60000
+Sound.LoopRegion 0 60000
+Sound.PlaybackRegionsEnabled false
+Sound.PlayOnRemove false
+Sound.Playing false
+Sound.TimePosition 0
+Sound.SoundGroup nil
+SoundGroup.Volume 0.5
+SoundService.AmbientReverb NoReverb
+SoundService.RolloffScale 1
+SoundService.AcousticSimulationEnabled false
+SoundService.DefaultListenerLocation error The current thread cannot read 'DefaultListenerLocation' (lacking capability PluginOrOpenCloud)
+SoundService.ListenerObject nil
+AudioPlayer.AutoLoad true
+AudioPlayer.AutoPlay false
+AudioPlayer.Looping false
+AudioPlayer.Volume 1
+AudioPlayer.PlaybackSpeed 1
+AudioPlayer.TimeLength 0
+AudioPlayer.TimePosition 0
+AudioPlayer.PlaybackRegion 0 60000
+AudioPlayer.LoopRegion 0 60000
+AudioFader.Volume 1
+AudioFader.Bypass false
+AudioEqualizer.HighGain 0
+AudioEqualizer.LowGain 0
+AudioEqualizer.MidGain 0
+AudioEqualizer.MidRange 400 4000
+AudioReverb.DecayRatio 0.5
+AudioReverb.DecayTime 1.5
+AudioReverb.Density 1
+AudioReverb.Diffusion 1
+AudioReverb.DryLevel 0
+AudioReverb.EarlyDelayTime 0.0199999996
+AudioReverb.HighCutFrequency 20000
+AudioReverb.LateDelayTime 0.0399999991
+AudioReverb.LowShelfFrequency 250
+AudioReverb.LowShelfGain 0
+AudioReverb.ReferenceFrequency 5000
+AudioReverb.WetLevel -6
+AudioAnalyzer.SpectrumEnabled true
+AudioAnalyzer.WindowSize Medium
+AudioEmitter.AudioInteractionGroup 
+AudioEmitter.AcousticSimulationEnabled true
+AudioListener.AudioInteractionGroup 
+AudioListener.AcousticSimulationEnabled true
+CompressorSoundEffect.Ratio 40
+CompressorSoundEffect.SideChain nil
+Wire.TargetName Input

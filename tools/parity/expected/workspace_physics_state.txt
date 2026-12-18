@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.748.0.7481526, a playing client of a Studio Play session (the body run as a ModuleScript, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-23
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/workspace_physics_state/2026-12-18-042726-99dbe1
+# captured: 2026-12-18
 index PGSIsEnabled -> ok n=1 string:function
 index GetPhysicsThrottling -> ok n=1 string:function
 index UnjoinFromOutsiders -> ok n=1 string:function
