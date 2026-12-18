@@ -24,8 +24,10 @@
 //!   listens to is not kept: it is discarded, with the error `Remote event invocation discarded event for <full name>; did
 //!   you forget to implement OnClientEvent? (N events dropped)` logged at 1, 2, 4, ... discarded, each remote its own count
 //!   (so one a handler connects to as it arrives, in a deferred ChildAdded say, gets nothing). Measured, Studio 0.747, each
-//!   way, three captures alike: loopback/remote_unreliable.luau. r-engine delivers every other one, in order (no loss is
-//!   simulated).
+//!   way, three captures alike: loopback/remote_unreliable.luau. In a Studio play test (0.751, three sessions) such a handler
+//!   gets the event: one that finds no handler waits for the frame's first flush and is discarded only if none was connected
+//!   by then ([`release_held`]); a run outside Studio (`--studio false`) discards it at once, as 0.747 did. r-engine delivers
+//!   every other one, in order (no loss is simulated).
 //! - RemoteFunction: the caller yields; the callback runs when the call arrives (called, not deferred: before the legacy
 //!   wait() resumptions), or once it is set, as a BindableFunction's does (lua/bindable.rs run_own): at the bottom of a thread
 //!   of its own, the thread of its last run on that remote when that run returned, with the memory category of the thread that
@@ -77,6 +79,9 @@ pub struct Remotes {
     queued: RefCell<FxHashMap<SignalId, Queue>>,
     /// Unreliable events discarded as nothing listened, by the remote's event signal
     discarded: RefCell<FxHashMap<SignalId, u64>>,
+    /// Unreliable events nothing listened to at the receive point, by remote and its event signal: handed over after the frame's
+    /// first resumptions and flush ([`release_held`])
+    held: RefCell<Vec<(InstanceId, SignalId, Vec<Value>)>>,
     /// Invokes waiting for the callback to be set, by remote
     waiting: RefCell<FxHashMap<InstanceId, Vec<WaitingInvoke>>>,
     /// Cached NameId for OnServerEvent / OnClientEvent and OnServerInvoke / OnClientInvoke
@@ -95,6 +100,7 @@ impl Remotes {
         self.free.borrow_mut().clear();
         self.queued.borrow_mut().clear();
         self.discarded.borrow_mut().clear();
+        self.held.borrow_mut().clear();
         self.waiting.borrow_mut().clear();
     }
 
@@ -512,21 +518,13 @@ fn dispatch_event(engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, remote: Instance
     }
     let unreliable = engine.reflection.is_a(state.dom.at(remote).class, "UnreliableRemoteEvent");
     drop(state);
-    // nothing listens: an unreliable event is discarded
+    // nothing listens yet: an unreliable event waits for the frame's first flush, where a handler that the frame's arrivals
+    // connect (a remote's ChildAdded handler, deferred) takes it, and is discarded if none did ([`release_held`])
     if unreliable {
-        let discarded = {
-            let mut counts = endpoint.remotes.discarded.borrow_mut();
-            let count = counts.entry(signal).or_default();
-            *count += 1;
-            *count
-        };
-        if discarded.is_power_of_two() {
-            let full_name = engine.state.borrow().dom.full_name(&engine.reflection, remote);
-            engine.output(
-                "error",
-                format!("Remote event invocation discarded event for {full_name}; did you forget to implement {}? ({discarded} events dropped)", event_name(endpoint.side)),
-                None,
-            );
+        if engine.options.studio {
+            endpoint.remotes.held.borrow_mut().push((remote, signal, values));
+        } else {
+            discard(engine, endpoint, remote, signal);
         }
         return Ok(());
     }
@@ -549,6 +547,49 @@ fn dispatch_event(engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, remote: Instance
         );
     }
     Ok(())
+}
+
+/// An unreliable event nothing listened to: discarded, its error logged at the 1st, 2nd, 4th, ... of the remote's
+fn discard(engine: &Engine, endpoint: &Endpoint, remote: InstanceId, signal: SignalId) {
+    let discarded = {
+        let mut counts = endpoint.remotes.discarded.borrow_mut();
+        let count = counts.entry(signal).or_default();
+        *count += 1;
+        *count
+    };
+    if discarded.is_power_of_two() {
+        let full_name = engine.state.borrow().dom.full_name(&engine.reflection, remote);
+        engine.output(
+            "error",
+            format!("Remote event invocation discarded event for {full_name}; did you forget to implement {}? ({discarded} events dropped)", event_name(endpoint.side)),
+            None,
+        );
+    }
+}
+
+/// The unreliable events that found no handler at this frame's receive point, after the frame's first resumptions and flush:
+/// each goes to its remote's handlers if one was connected since, else it is discarded (a remote destroyed since takes nothing and
+/// logs nothing). An unmodified Studio 0.751 play test's client hears an unreliable event fired through a remote the server made
+/// in that frame, its handler connected as the remote arrives (a deferred ChildAdded), while events sent before anything was
+/// connected are lost (three sessions: recording parity-loopback/remote_unreliable).
+pub fn release_held(engine: &Rc<Engine>) {
+    let Some(endpoint) = engine.loopback() else { return };
+    if endpoint.remotes.held.borrow().is_empty() {
+        return;
+    }
+    let held = std::mem::take(&mut *endpoint.remotes.held.borrow_mut());
+    for (remote, signal, values) in held {
+        let mut state = engine.state.borrow_mut();
+        if state.dom.get(remote).is_none_or(|instance| instance.has(crate::dom::flags::DESTROYED)) {
+            continue;
+        }
+        if state.signals.has_handlers(signal) {
+            crate::instance::fire_signal_measured(&mut state, signal, values, crate::cost::SignalKind::Remote);
+            continue;
+        }
+        drop(state);
+        discard(engine, &endpoint, remote, signal);
+    }
 }
 
 /// A connection was made to `signal` (lua/types.rs Connect): when it is a remote's event with events waiting, they go to

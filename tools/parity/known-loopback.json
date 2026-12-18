@@ -139,12 +139,6 @@
 			"why": "the order only: Studio's client destroys a tree the server destroyed in the containers in the server's order, the instance the client had moved out of it (into a folder of its own) in its server place, between its server siblings; r-engine's client destroys its copy of the tree with what is still in it there, then the copy it moved out (each instance destroyed, its Destroying fired, as in Studio)"
 		}
 	],
-	"remote_unreliable": [
-		{
-			"line": "client: made in the frame got made",
-			"why": "an unmodified Studio 0.751 play test's client hears an unreliable event fired through a remote the server made in that frame, its handler connected as the remote arrives (a deferred ChildAdded); r-engine delivers the event with the remote and discards it before that handler is connected. Delaying unreliable events a whole frame fixes this line but lets a later reliable call overtake them (remote_instance_handles), so the timing is still to be measured"
-		}
-	],
 	"server_time": [
 		{
 			"line": "client: time(): client below the server's false",

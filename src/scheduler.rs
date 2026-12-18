@@ -3444,6 +3444,8 @@ fn heartbeat_timers(lua: &Lua, engine: &Rc<Engine>, at: f64, delta: f64, limit: 
             // tools/parity/probes/resumption_time.luau). All of this reads the last frame's time(), and the deadlines the
             // frame's own time: a wait() that took two frames returns their length
             run_timers(lua, engine, true, None, TimerFlush::AfterAll)?;
+            // (a loopback side's unreliable events that found no handler at the receive point: loopback/remotes.rs)
+            crate::loopback::remotes::release_held(engine);
         }
         Ok(())
     })();
