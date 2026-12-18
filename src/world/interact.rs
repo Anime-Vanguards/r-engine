@@ -19,7 +19,8 @@
 //!   the input in use (Keyboard, Gamepad or Touch), and the service "switches shown prompts when the active input type changes".
 //! - Its key (KeyboardKeyCode, GamepadKeyCode) presses every shown prompt that has it ("all visible prompts using the same keycode will
 //!   trigger"). HoldDuration 0: Triggered at the press; else PromptButtonHoldBegan, Triggered "after a specified amount of time holding
-//!   the button", PromptButtonHoldEnded as it is let go. TriggerEnded fires as a press that triggered is let go. InputHoldBegin and
+//!   the button", PromptButtonHoldEnded as the hold ends: just before Triggered when it lasted HoldDuration, else as it is let go
+//!   (recorded in Studio 0.751). TriggerEnded fires as a press that triggered is let go. InputHoldBegin and
 //!   InputHoldEnd are a custom prompt's button pressed and let go. ProximityPromptService fires each of these with the prompt first.
 //! - An indicator is shown "while the player is farther than MaxActivationDistance but no farther than MaxIndicatorDistance"
 //!   (IndicatorShown, IndicatorHidden), MaxIndicatorsVisible at most.
@@ -568,7 +569,8 @@ fn hold_end(engine: &Engine, names: &Names, prompt: InstanceId) {
         let Some(at) = holds.iter().position(|hold| hold.prompt == prompt) else { return };
         holds.remove(at)
     };
-    if hold.duration > 0.0 {
+    // (a hold that triggered already ended its hold as it triggered)
+    if hold.duration > 0.0 && !hold.triggered {
         fire_prompt(engine, prompt, names.own.hold_ended, names.service.hold_ended);
     }
     if hold.triggered {
@@ -732,6 +734,7 @@ fn finish_holds(engine: &Engine, names: &Names) {
             }
         }
         if triggers {
+            fire_prompt(engine, prompt, names.own.hold_ended, names.service.hold_ended);
             fire_prompt(engine, prompt, names.own.triggered, names.service.triggered);
         } else {
             engine.missing_unprompted("ProximityPrompt", "InputHoldBegin (a prompt that went away while held)");
