@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred; the place with StarterPlayer's script folders and TextChatService's configurations, as Studio makes them)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1440x762 at device scale null), only the 69 of 69 lines all 3 sessions print alike; frame time 240.5 fps (mean 4.16 ms, sd 0.78 ms, 1.98-6.09 ms over 60 Heartbeats) / 119.6 fps (mean 8.36 ms, sd 4.52 ms, 2.42-27.17 ms over 60 Heartbeats) / 74.6 fps (mean 13.40 ms, sd 9.72 ms, 1.99-41.18 ms over 60 Heartbeats); recording parity/starting_place/2026-12-18-174825-003565
+# captured: 2026-12-18
 TextChatService {BubbleChatConfiguration:BubbleChatConfiguration ChannelTabsConfiguration:ChannelTabsConfiguration ChatInputBarConfiguration:ChatInputBarConfiguration ChatWindowConfiguration:ChatWindowConfiguration}
 ChatWindowConfiguration true true true
   new false Unable to create an Instance of type "ChatWindowConfiguration"

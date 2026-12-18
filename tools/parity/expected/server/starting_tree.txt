@@ -1,18 +1,16 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
-services Workspace Run Service GuiService Stats TimerService SoundService VideoCaptureService LogService MicroProfilerService ContentProvider
-services KeyframeSequenceProvider AnimationClipProvider Chat Players Script Context MarketplaceService PointsService NotificationService ReplicatedFirst HttpRbxApiService
-services TweenService MaterialService TextChatService TextService PermissionsService SharedTableRegistry StarterPlayer StarterPack StarterGui LocalizationService
-services PolicyService Teleport Service JointsService CollectionService PhysicsService BadgeService FriendService InsertService GamePassService Debris
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 102 of 107 lines all 3 sessions print alike; frame time 126.3 fps (mean 7.92 ms, sd 6.14 ms, 1.99-40.19 ms over 60 Heartbeats) / 133 fps (mean 7.52 ms, sd 3.02 ms, 1.00-16.07 ms over 60 Heartbeats) / 139.3 fps (mean 7.18 ms, sd 3.48 ms, 0.99-18.01 ms over 60 Heartbeats); recording parity-server/starting_tree/2026-12-18-175257-15d972
+# captured: 2026-12-18
+services Workspace Run Service GuiService Stats TimerService CollectionService SoundService VideoCaptureService LogService MicroProfilerService
+services ContentProvider KeyframeSequenceProvider AnimationClipProvider Chat Players Script Context MarketplaceService PointsService NotificationService ReplicatedFirst
+services HttpRbxApiService TweenService MaterialService TextChatService TextService PermissionsService SharedTableRegistry StarterPlayer StarterPack StarterGui
+services LocalizationService PolicyService Teleport Service JointsService PhysicsService BadgeService FriendService InsertService GamePassService Debris
 services CookiesService Selection UserInputService KeyboardService MouseService VRService ContextActionService ScriptService AssetService TouchInputService
-services BrowserService CaptureService AnalyticsService SlimContentProvider Packages GuidRegistryService Lighting ServerScriptService DataStoreService MemoryStoreService
-services MessagingService HttpService NetworkServer ClusterPacketCache Teams FeatureRestrictionManager CommerceService RecommendationService ReplicatedStorage TestService
-services AdService SocialService ProximityPromptService VoiceChatService AvatarCreationService AvatarEditorService GenerationService ScriptProfilerService HeapProfilerService ModerationService
-services VideoService
+services StudioTestService HttpService Instance DataStoreService Lighting SerializationService TestService VideoScreenCaptureService VideoService VirtualInputManager
+services VoiceChatService Teams FeatureRestrictionManager CommerceService RecommendationService AdService SocialService ProximityPromptService AvatarCreationService AvatarEditorService
 GuiService {ScreenshotHud:ScreenshotHud}
 NetworkClient {none}
 terrain Terrain true true true true
-Stats {PerformanceStats, RenderBreakdown, Workspace, Sound, Luau, Network}
+Stats {PerformanceStats, RenderBreakdown, Workspace, Sound, Luau, ChangeHistory, Network}
 Stats/PerformanceStats {Memory, MaxMemory, CPU, MaxCPU, GPU, MaxGPU, Ping, MaxPing, NetworkReceived, MaxNetworkReceived, NetworkSent, MaxNetworkSent}
 Stats/PerformanceStats/Memory {CoreMemory, PlaceMemory, UntrackedMemory, PlaceScriptMemory, CoreScriptMemory}
 Stats/PerformanceStats/Memory/PlaceMemory {HttpCache, Instances, Signals, LuaHeap, Script, PhysicsCollision, BaseParts, GraphicsSolidModels, GraphicsHSR, GraphicsMeshParts, GraphicsParticles, GraphicsParts, GraphicsSpatialHash, GraphicsTerrain, GraphicsTexture, GraphicsTextureCharacter, Sounds, TerrainVoxels, TerrainPhysics, Gui, Animation, Navigation, GeometryCSG, GraphicsSlimModels}
@@ -27,6 +25,7 @@ Stats/Workspace/File Operations {Total Load Time, SyncHttpGet Time, XML Load Tim
 Stats/Sound {CPU, ChannelsPlaying, Current, Max, # Sounds, # Unused}
 Stats/Sound/CPU {Dsp, Stream, Geometry, Update}
 Stats/Luau {disabled, threads, AverageGcTime}
+Stats/ChangeHistory {Data Size, Constrained Data Size, Stack Size}
 Stats/Network {Packets Thread}
 Stats/Network/Packets Thread {Rate, Activity, Physics Senders, Send Buffer Health}
 whichisa StatsItem Stats.PerformanceStats
@@ -92,10 +91,9 @@ Workspace.Terrain true
   display name false DisplayName is not a valid member of Terrain "Workspace.Terrain"
   destroy false Cannot Destroy() Terrain
   left true true
-copies refused refused true {Workspace TimerService SoundService VideoCaptureService Chat Players ReplicatedFirst TweenService MaterialService TextChatService PermissionsService StarterPlayer StarterPack StarterGui LocalizationService Teleport Service CollectionService PhysicsService InsertService GamePassService Debris CookiesService Selection VRService ContextActionService ScriptService AssetService TouchInputService Packages GuidRegistryService Lighting ServerScriptService DataStoreService HttpService Teams ReplicatedStorage VoiceChatService VideoService}
-copies nil refused true {Run Service GuiService Stats LogService MicroProfilerService ContentProvider KeyframeSequenceProvider AnimationClipProvider Script Context MarketplaceService PointsService NotificationService HttpRbxApiService TextService SharedTableRegistry PolicyService BadgeService FriendService UserInputService KeyboardService MouseService BrowserService CaptureService AnalyticsService SlimContentProvider MessagingService NetworkServer ClusterPacketCache FeatureRestrictionManager CommerceService RecommendationService AdService SocialService AvatarCreationService AvatarEditorService GenerationService ScriptProfilerService HeapProfilerService ModerationService}
+copies refused refused true {Workspace TimerService CollectionService SoundService VideoCaptureService Chat Players ReplicatedFirst TweenService MaterialService TextChatService PermissionsService StarterPlayer StarterPack StarterGui LocalizationService Teleport Service PhysicsService InsertService GamePassService Debris CookiesService Selection VRService ContextActionService ScriptService AssetService TouchInputService Packages GuidRegistryService LuaWebService ProcessInstancePhysicsService ReplicatedStorage ServerScriptService ConfigureServerService ServiceVisibilityService HttpService Instance DataStoreService Lighting SerializationService VideoScreenCaptureService VideoService VoiceChatService Teams OpenCloudService}
 copies nil refused false {JointsService}
-copies copied copied true {MemoryStoreService TestService ProximityPromptService}
+copies copied copied true {TestService VirtualInputManager ProximityPromptService}
   clone PathfindingService true false
   clone HapticService true false
   clone GroupService true false

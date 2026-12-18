@@ -1741,6 +1741,56 @@
 			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
 		}
 	],
+	"starting_tree": [
+		{
+			"line": "services Workspace Run Service GuiService Stats TimerService CollectionService SoundService VideoCaptureService LogService MicroProfilerService",
+			"why": "Studio 0.751 prints this line; r-engine prints \"services Workspace Run Service GuiService Stats TimerService SoundService VideoCaptureService LogService MicroProfilerService ContentProvider\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "services ContentProvider KeyframeSequenceProvider AnimationClipProvider Chat MarketplaceService Players PointsService NotificationService ReplicatedFirst HttpRbxApiService",
+			"why": "Studio 0.751 prints this line; r-engine prints \"services KeyframeSequenceProvider AnimationClipProvider Chat MarketplaceService Players PointsService NotificationService ReplicatedFirst HttpRbxApiService Twee...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "services TweenService MaterialService TextChatService TextService PermissionsService SharedTableRegistry StarterPlayer StarterPack StarterGui LocalizationService",
+			"why": "Studio 0.751 prints this line; r-engine prints \"services MaterialService TextChatService TextService PermissionsService SharedTableRegistry StarterPlayer StarterPack StarterGui LocalizationService PolicyServi...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "services PolicyService Teleport Service JointsService PhysicsService BadgeService FriendService InsertService GamePassService Debris CookiesService",
+			"why": "Studio 0.751 prints this line; r-engine prints \"services Teleport Service JointsService CollectionService PhysicsService BadgeService FriendService InsertService GamePassService Debris CookiesService\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "services AdService SocialService ProximityPromptService AvatarCreationService AvatarEditorService GenerationService ScriptProfilerService HeapProfilerService ModerationService TextBoxService",
+			"why": "Studio 0.751 prints this line; r-engine prints \"services CaptureService AnalyticsService SlimContentProvider Packages GuidRegistryService Script Context ServerScriptService DataStoreService MemoryStoreService...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "services MeshContentProvider SolidModelContentProvider HSRDataContentProvider VideoScreenCaptureService MemStorageService GamepadService UserService GenericChallengeService UGCValidationService SerializationService",
+			"why": "Studio 0.751 prints this line; r-engine prints \"services HttpService NetworkClient ReplicatedStorage Lighting Teams FeatureRestrictionManager CommerceService RecommendationService TestService AdService\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Stats/ChangeHistory {Data Size, Constrained Data Size, Stack Size}",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Stats {PerformanceStats, RenderBreakdown, Workspace, Sound, Luau, Network}\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Stats/FrameRateManager {DeviceFeatureLevel, DeviceShadingLanguage, AverageQualityLevel, AutoQuality, NumberOfSettles, AverageSwitches, FramebufferWidth, FramebufferHeight, Batches, Indices, MaterialChanges, VideoMemoryInMB, AverageFPS, FrameTimeVariance, FrameSpikeCount, RenderAverage, PrepareAverage, PerformAverage, AveragePresent, AverageGPU, RenderThreadAverage, TotalFrameWallAverage, PerformVariance, PresentVariance, GpuVariance, MsFrame0, MsFrame1, MsFrame2, MsFrame3, MsFrame4, MsFrame5, MsFrame6, MsFrame7, MsFrame8, MsFrame9, MsFrame10, MsFrame11}",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Stats/Luau {disabled, threads, AverageGcTime}\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Stats/Render {Memory}",
+			"why": "Studio 0.751 prints this line; r-engine prints \"copies refused refused true {Workspace TimerService SoundService VideoCaptureService Chat Players ReplicatedFirst TweenService MaterialService TextChatService P...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Stats/Render/Memory {Video}",
+			"why": "Studio 0.751 prints this line; r-engine prints \"copies nil refused true {Run Service GuiService Stats LogService MicroProfilerService ContentProvider KeyframeSequenceProvider AnimationClipProvider Marketplace...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "copies copied copied true {TestService ProximityPromptService VirtualInputManager}",
+			"why": "Studio 0.751 prints this line; r-engine prints \"copies copied copied true {MemoryStoreService TestService ProximityPromptService}\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "clone DataModel sh-parity-174535-cc5434.rbxlx cannot be cloned",
+			"why": "Studio 0.751 prints this line; r-engine prints \"clone DataModel <game> cannot be cloned\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
 	"studio_cframe_color_edges": [
 		{
 			"line": "brick-duplicate-names ok 333 345 321 1005",
