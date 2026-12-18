@@ -2111,16 +2111,6 @@
 			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
 		}
 	],
-	"studio_base_part_edges": [
-		{
-			"line": "bind-outside error BasePart:BindToCollisionSummaries() - part must be in Workspace",
-			"why": "Studio 0.751's message for BindToCollisionSummaries on a part outside the Workspace is 'BasePart:BindToCollisionSummaries() - part must be in Workspace' (recording 2026-12-18)"
-		},
-		{
-			"line": "resize-zero-delta false 4.00000 0.00100 2.00000",
-			"why": "Studio 0.751's BasePart:Resize with a zero delta returns false (recording 2026-12-18)"
-		}
-	],
 	"studio_cframe_color_edges": [
 		{
 			"line": "brick-duplicate-names ok 333 345 321 1005",
@@ -2481,40 +2471,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"lat -60 clock 18 sun -0.11320 0.00000 -0.99357 moon 0.11320 0.00000 -0.99357\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"studio_model_mesh_decal_edges": [
-		{
-			"line": "world-pivot-fresh 10.00000 4.00000 0.00000",
-			"why": "Studio 0.751 prints this line; r-engine prints \"world-pivot-fresh 0.00000 0.00000 0.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "scale-to-zero error Only positive non-zero scale values are allowed.",
-			"why": "Studio 0.751 prints this line; r-engine prints \"scale-to-zero error r-interface.services:390: Scale must be positive and finite\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "scale-to-negative error Only positive non-zero scale values are allowed.",
-			"why": "Studio 0.751 prints this line; r-engine prints \"scale-to-negative error r-interface.services:390: Scale must be positive and finite\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "scale-to-nan ok 1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"scale-to-nan error r-interface.services:390: Scale must be positive and finite\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "decal-emissive-negative ok 0",
-			"why": "Studio 0.751 prints this line; r-engine prints \"decal-emissive-negative ok -3\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "decal-emissive-tint-out-of-range ok 1 0 0.5",
-			"why": "Studio 0.751 prints this line; r-engine prints \"decal-emissive-tint-out-of-range ok 2 -1 0.5\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "texture-studs-zero ok 2",
-			"why": "Studio 0.751 prints this line; r-engine prints \"texture-studs-zero ok 0\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "texture-studs-negative ok 2",
-			"why": "Studio 0.751 prints this line; r-engine prints \"texture-studs-negative ok -2\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"studio_players_defaults": [
 		{
 			"line": "starter-jump-power 2000 ok -> 2000",
@@ -2834,38 +2790,6 @@
 		}
 	],
 	"studio_terrain_camera_edges": [
-		{
-			"line": "slot-get-0 ok Enum.Material.Air",
-			"why": "Studio 0.751 prints this line; r-engine prints \"slot-get-0 ok nil\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "slot-get-1 ok Enum.Material.Water",
-			"why": "Studio 0.751 prints this line; r-engine prints \"slot-get-1 ok nil\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "slot-get-64 error slotIndex is out of range",
-			"why": "Studio 0.751 prints this line; r-engine prints \"slot-get-64 error Slot index has to be between 0 and 63\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "slot-set-1 error Air and water slots cannot be set",
-			"why": "Studio 0.751 prints this line; r-engine prints \"slot-set-1 error Slot index has to be between 2 and 63\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "slot-set-air error Custom air and water slots cannot be set",
-			"why": "Studio 0.751 prints this line; r-engine prints \"slot-set-air error The base material has to be a terrain material other than Air and Water\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "slot-set-plastic error baseMaterial is not a terrain material",
-			"why": "Studio 0.751 prints this line; r-engine prints \"slot-set-plastic error The base material has to be a terrain material other than Air and Water\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "slot-set-missing-variant error MaterialVariant 'NoMaterialVariantHasThisName' not found for the specified base material",
-			"why": "Studio 0.751 prints this line; r-engine prints \"slot-set-missing-variant error No MaterialVariant named NoMaterialVariantHasThisName for Rock in MaterialService\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "slot-reset-0 error Air and water slots cannot be reset",
-			"why": "Studio 0.751 prints this line; r-engine prints \"slot-reset-0 error Slot index has to be between 2 and 63\" (recording 2026-12-18; cause not worked out yet)"
-		},
 		{
 			"line": "count-cells-three 4",
 			"why": "Studio 0.751 prints this line; r-engine prints \"count-cells-three 3\" (recording 2026-12-18; cause not worked out yet)"

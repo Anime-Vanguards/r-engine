@@ -999,24 +999,29 @@ fn paste_region(engine: &Engine, args: &Args) -> Result<LuaMultiValue, Flow> {
 }
 
 /// SetMaterialSlot's and ResetMaterialSlot's slot index: "throws an error if `slotIndex` is `0` or `1` ... or is outside the
-/// valid range of `2` to `63`" (the message is not documented: ours)
-fn writable_slot(lua: &Lua, engine: &Engine, args: &Args) -> Result<u8, Flow> {
+/// valid range of `2` to `63`", in a Studio 0.751 play test's words (client and server: studio_terrain_camera_edges): "Air and
+/// water slots cannot be set" (or "reset", `verb`) for 0 and 1, "slotIndex is out of range" outside 0 to 63
+fn writable_slot(lua: &Lua, engine: &Engine, args: &Args, verb: &str) -> Result<u8, Flow> {
     let index = super::camera_moves::int_argument(lua, engine, args, 1)?;
-    if !(2..SLOTS).contains(&index) {
-        return raise("Slot index has to be between 2 and 63");
+    if !(0..SLOTS).contains(&index) {
+        return raise("slotIndex is out of range");
+    }
+    if index < 2 {
+        return raise(format!("Air and water slots cannot be {verb}"));
     }
     Ok(index as u8)
 }
 
 /// Terrain:SetMaterialSlot(slotIndex, baseMaterial, materialVariant, color): errors when the slot is 0, 1 or outside 2 to 63,
 /// when the base material "is not a terrain material, or is Air or Water", and when a named MaterialVariant does not exist
-/// "for baseMaterial in MaterialService" (the messages are not documented: ours)
+/// "for baseMaterial in MaterialService", in a Studio 0.751 play test's words (client and server: studio_terrain_camera_edges)
 fn set_material_slot(lua: &Lua, engine: &Engine, materials: &Materials, terrain: crate::InstanceId, args: &Args) -> Result<LuaMultiValue, Flow> {
-    let index = writable_slot(lua, engine, args)?;
+    let index = writable_slot(lua, engine, args, "set")?;
     let item = crate::services::tween::enum_arg(lua, engine, args, 2, "Material")?;
     let base = match materials.index.get(&item) {
         Some(&base) if base != AIR && base != WATER => base,
-        _ => return raise("The base material has to be a terrain material other than Air and Water"),
+        Some(_) => return raise("Custom air and water slots cannot be set"),
+        None => return raise("baseMaterial is not a terrain material"),
     };
     let variant = match args.get(3) {
         LuaValue::String(text) => text.to_string_lossy().to_string(),
@@ -1024,7 +1029,7 @@ fn set_material_slot(lua: &Lua, engine: &Engine, materials: &Materials, terrain:
     };
     let Value::Color3(color) = convert::from_lua(args.get(4)) else { return raise("Argument 4 missing or nil") };
     if !variant.is_empty() && !variant_exists(engine, terrain, item, &variant) {
-        return raise(format!("No MaterialVariant named {variant} for {} in MaterialService", MATERIALS[usize::from(base)]));
+        return raise(format!("MaterialVariant '{variant}' not found for the specified base material"));
     }
     let base_value = engine.reflection.enum_item_info(item).value as u16;
     store(engine).set_slot(index, Some(Slot { base, base_value, variant, color: [color.r, color.g, color.b] }));
@@ -1076,7 +1081,12 @@ pub fn install(engine: &Rc<Engine>) {
             Rc::new(move |lua, engine, _, args| {
                 let index = super::camera_moves::int_argument(lua, engine, args, 1)?;
                 if !(0..SLOTS).contains(&index) {
-                    return raise("Slot index has to be between 0 and 63");
+                    return raise("slotIndex is out of range");
+                }
+                // (slots 0 and 1 hold Air and Water: a Studio 0.751 play test, studio_terrain_camera_edges)
+                if index < 2 {
+                    let fixed = if index == 0 { AIR } else { WATER };
+                    return Ok(values([crate::lua::enum_item_value(lua, engine, materials.items[usize::from(fixed)])?]));
                 }
                 let Some(slot) = engine.state.borrow().terrain.slot(index as u8).cloned() else { return Ok(values([LuaValue::Nil])) };
                 let [r, g, b] = slot.color;
@@ -1098,7 +1108,7 @@ pub fn install(engine: &Rc<Engine>) {
             Rc::new(move |lua, engine, _, args| write_voxel_channels(lua, engine, &materials, args))
         }),
         ("ResetMaterialSlot", Rc::new(|lua, engine, _, args| {
-            let index = writable_slot(lua, engine, args)?;
+            let index = writable_slot(lua, engine, args, "reset")?;
             store(engine).set_slot(index, None);
             Ok(none())
         })),
@@ -1477,7 +1487,9 @@ mod tests {
             &engine,
             r#"
             local Terrain = workspace.Terrain
-            assert(Terrain:GetMaterialSlot(23) == nil and Terrain:GetMaterialSlot(0) == nil and Terrain:GetMaterialSlot(63) == nil)
+            assert(Terrain:GetMaterialSlot(23) == nil and Terrain:GetMaterialSlot(63) == nil)
+            -- (slots 0 and 1 read Air and Water: a Studio 0.751 play test, studio_terrain_camera_edges)
+            assert(Terrain:GetMaterialSlot(0) == Enum.Material.Air and Terrain:GetMaterialSlot(1) == Enum.Material.Water)
             Terrain:SetMaterialSlot(23, Enum.Material.Rock, "", Color3.new(1, 0, 0))
             local Base, Variant, Color = Terrain:GetMaterialSlot(23)
             assert(Base == Enum.Material.Rock and Variant == "" and Color == Color3.new(1, 0, 0), tostring(Base))

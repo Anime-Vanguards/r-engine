@@ -387,7 +387,7 @@ end
 -- another Size, a clone, a nested model's own ScaleTo or leaving the model starts again from Size / scale: a part that leaves and comes back to the same parent before the next ScaleTo keeps it here, where the client drops it
 local HeldSizes = setmetatable({}, { __mode = "k" })
 Method("Model", "ScaleTo", Priced(function(Self, Scale)
-	assert(type(Scale) == "number" and Scale > 0 and Scale < math.huge, "Scale must be positive and finite")
+	if Scale ~= Scale then return end if type(Scale) ~= "number" or Scale <= 0 then error("Only positive non-zero scale values are allowed.", 0) end assert(Scale < math.huge, "Scale must be positive and finite") -- (zero, negative and NaN as a Studio 0.751 play test: studio_model_mesh_decal_edges)
 	local Old = Self:GetScale(); local Ratio = Scale / Old
 	local Pivot = Self:GetPivot()
 	local Looked, Parts, Attachments, Joints, Held = 0, 0, 0, 0, nil
@@ -4115,7 +4115,7 @@ do
 	-- the frame's array (world/physics/summaries.rs); disconnecting it, or destroying the part, ends the subscription
 	Method("BasePart", "BindToCollisionSummaries", function(Self, Callback)
 		if not Self:IsDescendantOf(workspace) then
-			error("BindToCollisionSummaries needs a part in the Workspace", 0)
+			error("BasePart:BindToCollisionSummaries() - part must be in Workspace", 0)
 		end
 		return R.CollisionSummaries(Self):Connect(Callback)
 	end)
@@ -5060,5 +5060,29 @@ Method("Player", "LoadCharacterWithAvatarRulesAsync", function()
 	end
 	Missing("Player", "LoadCharacterWithAvatarRulesAsync")
 end)
+
+-- Model.WorldPivot while it was never set: the centre of the box of the model's parts, as GetPivot answers without a PrimaryPart
+-- (Model's page: "For a newly created Model, its pivot will be treated as the center of the bounding box of its contents until
+-- the first time its Model.WorldPivot property is set"; a Studio 0.751 play test reads 10, 4, 0 for a fresh model holding one
+-- part there: studio_model_mesh_decal_edges). Decal's EmissiveStrength holds at least 0 and its EmissiveTint each channel in 0 to
+-- 1; a Texture's StudsPerTileU and StudsPerTileV keep what they held when written 0 or less (the same recording: -3 reads 0,
+-- Color3.new(2, -1, 0.5) reads 1, 0, 0.5, and 0 and -2 leave 2). Here at the end, so no line above moves.
+Getter("Model", "WorldPivot", function(Self)
+	return RawGet(Self, "WorldPivotData", true) or PartBounds(Self, R.PivotBasis(Self)) or CFrame.new()
+end)
+ContentSetter("Decal", "EmissiveStrength", function(_, Value)
+	return if type(Value) == "number" and Value < 0 then 0 else Value
+end)
+ContentSetter("Decal", "EmissiveTint", function(_, Value)
+	if typeof(Value) ~= "Color3" then
+		return Value
+	end
+	return Color3.new(math.clamp(Value.R, 0, 1), math.clamp(Value.G, 0, 1), math.clamp(Value.B, 0, 1))
+end)
+for _, Property in { "StudsPerTileU", "StudsPerTileV" } do
+	ContentSetter("Texture", Property, function(Self, Value)
+		return if type(Value) == "number" and Value <= 0 then RawGet(Self, Property) else Value
+	end)
+end
 
 return true

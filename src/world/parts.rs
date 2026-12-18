@@ -978,8 +978,12 @@ fn int_argument(engine: &Engine, args: &Args, at: usize) -> Result<f32, Flow> {
 }
 
 /// BasePart:Resize: grows the part on a face ([`resized`]) and answers true, unless in a world the grown part would overlap another
-/// part that can collide (the part unchanged, false).
+/// part that can collide (the part unchanged, false). A delta of 0 changes nothing and answers false (a Studio 0.751 play test's
+/// client and server: studio_base_part_edges, where growing by 1 and shrinking to the least size answer true).
 fn resize_part(engine: &Engine, id: InstanceId, normal: &str, delta: f32) -> bool {
+    if delta == 0.0 {
+        return false;
+    }
     let reflection = &engine.reflection;
     let (Some(size_name), Some(cframe_name)) = (reflection.name_id("Size"), reflection.name_id("CFrame")) else { return false };
     let (size, cframe, ball, world) = {
