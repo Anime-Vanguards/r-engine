@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and one client in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 4611x1621 at device scale 0.62); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, 3 sessions agree; recording parity-loopback/humanoid_replication/2026-12-18-040038-48f134
+# captured: 2026-12-18
 server: == anchored damage
 server: anchored Changed Health 70
 server: anchored HealthChanged (70) 70 FallingDown

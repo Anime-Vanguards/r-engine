@@ -23,12 +23,6 @@
 			"why": "a real server takes a player's character back from its client when it dies and simulates the corpse; r-engine leaves it with the client. Which side gives the head its CanCollide back follows the real engine either way"
 		}
 	],
-	"replicated_model_moves": [
-		{
-			"line": "client: heard Inner WorldPivot",
-			"why": "a real client hears Changed(WorldPivot) for the stored pivot it receives; r-engine's PivotTo and ScaleTo store it unsignalled on both sides, so the client reads the value with no event"
-		}
-	],
 	"player_friends": [
 		{
 			"line": "server: web ",

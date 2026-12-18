@@ -1,6 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and one client in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-04
-# repeated: 3 captures, the same lines
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 4611x1621 at device scale 0.62); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, 3 sessions agree; recording parity-loopback/remote_datatypes/2026-12-18-040306-5fb2b1
+# captured: 2026-12-18
 server: send 21 ColorSequence error ColorSequence: color value out of range
 server: send 30 DateTime error Error interpreting timestampMillis as a precise point in time. Fields out of range. UnixTimestampMillis should be between -17987443200000 and 253402300799999.
 server: case 1 nan-bits | n=4 | number nanfff8000000000000 differs | number nan7ff8000000000000 differs | number nan7ff8000000000001 differs | number nanfff0000000000001 differs

@@ -3464,7 +3464,14 @@ fn write_prop(state: &mut State, reflection: &Reflection, hooks: &crate::Hooks, 
     let Some(value) = crate::world::ownership::buffer_write(state, reflection, copy, name, value, quiet) else { return };
     state.ownership.writing_replica_property = true;
     if quiet {
-        core::raw_set_unsignalled(state, reflection, hooks, copy, name, value);
+        // (a model's stored pivot, which its server's PivotTo or ScaleTo wrote with no Changed of its own: its client hears WorldPivot,
+        // as an unmodified Studio 0.751 play test's client does: recording parity-loopback/replicated_model_moves)
+        if core::raw_set_unsignalled(state, reflection, hooks, copy, name, value)
+            && reflection.name(name) == "WorldPivotData"
+            && let Some(pivot) = reflection.name_id("WorldPivot")
+        {
+            core::fire_computed_changed(state, reflection, copy, pivot);
+        }
     } else if crate::services::players::is_character(state, copy, name) {
         crate::services::players::set_character(state, reflection, hooks, copy, value, false, crate::services::players::Spawn::No);
     } else {
