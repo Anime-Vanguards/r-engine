@@ -175,9 +175,10 @@ export function loopbackWeb(name) {
 	return /^--\s*parity:[^\r\n]*\sweb(?:\s|$)/m.test(probe);
 }
 
-// A roster of `clients` real clients as the real session has them: users 1 to n, each named Player
+// A roster of `clients` real clients as the real session has them: users 1 to n, each named Player, joining ten
+// seconds after the one before
 export function loopbackRoster(clients) {
-	return JSON.stringify(Array.from({ length: clients }, (_, index) => ({ identity: { userId: index + 1, name: "Player" } })));
+	return JSON.stringify(Array.from({ length: clients }, (_, index) => ({ identity: { userId: index + 1, name: "Player" }, ...(index ? { joinAt: 10 * index } : {}) })));
 }
 
 // Each side's print collects its lines (loopback.luau prints them when both sides are done)

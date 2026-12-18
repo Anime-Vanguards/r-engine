@@ -29,12 +29,6 @@
 			"why": "a real client hears Changed(WorldPivot) for the stored pivot it receives; r-engine's PivotTo and ScaleTo store it unsignalled on both sides, so the client reads the value with no event"
 		}
 	],
-	"server_time": [
-		{
-			"line": "client: time(): client below the server's false",
-			"why": "in an unmodified Studio 0.751 play test the client's time() is not behind the time() its server sent from a Heartbeat when the event arrives; r-engine's two sides start at the same virtual time and the client reads one frame behind"
-		}
-	],
 	"player_friends": [
 		{
 			"line": "server: web ",
@@ -56,14 +50,6 @@
 		}
 	],
 	"clients_join_lists": [
-		{
-			"line": "server: joins J1a,J1b,J1c,K1,J2a,J2b,J2c,K2,J3a,J3b,J3c,K3,J4a,J4b,J4c,K4",
-			"why": "a roster's clients join together, at one frame boundary (the D02 boundary: no joins at separate frames), so what the server makes as each player comes in and the delay after is all made after every client joined; the real session's clients joined one after another, ten seconds apart, so each player's items and the one two seconds on came in before the next player"
-		},
-		{
-			"line": "client1: joins J1a,J1b,J1c,K1,J2a,J2b,J2c,K2,J3a,J3b,J3c,K3,J4a,J4b,J4c,K4",
-			"why": "a roster's clients join together, at one frame boundary (the D02 boundary: no joins at separate frames), so what the server makes as each player comes in and the delay after is all made after every client joined; the real session's clients joined one after another, ten seconds apart, so each player's items and the one two seconds on came in before the next player"
-		},
 		{
 			"line": "client2: before B2,B3,B4,B5,B6,B1",
 			"why": "a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
@@ -157,12 +143,6 @@
 			"why": "the server's change made as it takes the client's tool move or EquipTool (the drop's grip removal, the pick-up's move and grip) reaches a real client 2 or more frames after its call (two sim sessions, 0.747, alike), r-engine's the next frame as a remote event's echo (backlog CLIENT-TOOL-REPLY-FRAME)"
 		}
 	],
-	"remote_unreliable": [
-		{
-			"line": "client: made in the frame got made",
-			"why": "an unmodified Studio 0.751 play test's client hears an unreliable event fired through a remote the server made in that frame, its handler connected as the remote arrives (a deferred ChildAdded); r-engine delivers the event with the remote and discards it before that handler is connected. Delaying unreliable events a whole frame fixes this line but lets a later reliable call overtake them (remote_instance_handles), so the timing is still to be measured"
-		}
-	],
 	"replication_client_moved": [
 		{
 			"line": "client: direct events: Direct Destroying, KeptDirect Destroying, KeptDirect.Root Destroying, StaysDirect Destroying, StaysDirect.Inner Destroying",
@@ -215,6 +195,18 @@
 		{
 			"line": "server: starting-value-only false",
 			"why": "the docs state this value (expected file names the page); a Studio server recorded through documented APIs spawned its characters with CharacterBreakJointsOnDeath's value whether ClassicDeath was on or off (lua/server.luau names the recording), and r-engine follows the recording"
+		}
+	],
+	"remote_unreliable": [
+		{
+			"line": "client: made in the frame got made",
+			"why": "an unmodified Studio 0.751 play test's client hears an unreliable event fired through a remote the server made in that frame, its handler connected as the remote arrives (a deferred ChildAdded); r-engine delivers the event with the remote and discards it before that handler is connected. Delaying unreliable events a whole frame fixes this line but lets a later reliable call overtake them (remote_instance_handles), so the timing is still to be measured"
+		}
+	],
+	"server_time": [
+		{
+			"line": "client: time(): client below the server's false",
+			"why": "in an unmodified Studio 0.751 play test the client's time() is not behind the time() its server sent from a Heartbeat when the event arrives; r-engine's two sides start at the same virtual time and the client reads one frame behind"
 		}
 	]
 }

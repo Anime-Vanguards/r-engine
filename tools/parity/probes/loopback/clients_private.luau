@@ -7,10 +7,14 @@
 -- moved to ReplicatedStorage; writes inside player 1's PlayerGui and Backpack.
 local Storage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
+-- (what a play session of Roblox's puts in PlayerScripts itself: its default player scripts, and the capture's script)
+local HOST = { PlayerScriptsLoader = true, RbxCharacterSounds = true, PlayerModule = true, HarnessLoopback = true }
 local function Children(Instance_)
 	local Names = {}
 	for _, Child in Instance_:GetChildren() do
-		table.insert(Names, Child.ClassName .. ":" .. Child.Name)
+		if not HOST[Child.Name] then
+			table.insert(Names, Child.ClassName .. ":" .. Child.Name)
+		end
 	end
 	table.sort(Names)
 	return table.concat(Names, " ")

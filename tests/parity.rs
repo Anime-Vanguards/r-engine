@@ -415,9 +415,14 @@ fn loopback_seconds(probe: &str) -> &str {
 }
 
 /// A roster of `clients` real clients as the real session has them (tools/parity/run.mjs `loopbackRoster`): users 1 to n, each
-/// named Player
+/// named Player, joining ten seconds after the one before
 fn loopback_roster(clients: usize) -> String {
-    let entries: Vec<String> = (1..=clients).map(|user| format!(r#"{{"identity":{{"userId":{user},"name":"Player"}}}}"#)).collect();
+    let entries: Vec<String> = (1..=clients)
+        .map(|user| {
+            let join = if user > 1 { format!(r#","joinAt":{}"#, 10 * (user - 1)) } else { String::new() };
+            format!(r#"{{"identity":{{"userId":{user},"name":"Player"}}{join}}}"#)
+        })
+        .collect();
     format!("[{}]", entries.join(","))
 }
 
