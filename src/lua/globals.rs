@@ -1128,8 +1128,8 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         let hooks = engine.hooks.borrow();
         let mut state = engine.state.borrow_mut();
         let player = core::create_named(&mut state, &reflection, class("Player"), options.profile.identity.name());
-        // (a Studio play test's player reads its account's locale, en-us on the recording machine (Studio 0.751, a play test's
-        // client: tools/parity/probes/localization_lookup.luau), where an offline client read ""; a profile's localeId sets another)
+        // (Roblox's default source locale, LocalizationService.RobloxLocaleId's documented default, not a recorded account setting: a
+        // player with no account reports the default; a profile's localeId sets another)
         if let Some(name) = reflection.name_id("LocaleId") {
             core::raw_set_silent(&mut state, &reflection, player, name, Value::String(Str::from(crate::client_profile::ROBLOX_LOCALE)));
         }

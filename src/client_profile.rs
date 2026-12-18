@@ -253,7 +253,8 @@ pub struct Settings {
 /// The locale and country (`localization`).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Localization {
-    /// Player.LocaleId (translators for the player use it). Unset: en-us, a Studio play test's (the recording account's)
+    /// Player.LocaleId (translators for the player use it). Unset: en-us, Roblox's default source locale (the documented default of
+    /// LocalizationService.RobloxLocaleId), not a recorded account setting
     pub locale_id: Option<String>,
     /// LocalizationService.RobloxLocaleId. Unset: en-us
     pub roblox_locale_id: Option<String>,
