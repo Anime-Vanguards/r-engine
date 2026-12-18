@@ -30,8 +30,8 @@
 //!   ([`render`]: `{1}` from an array, `{name}` from a dictionary, the formats of `{1:int}` and the rest, with the client's
 //!   errors). Translate(context, text) answers the translation of the entry with that Source whose Context best fits the
 //!   context's full name, else the text.
-//! - LocalizationService: RobloxLocaleId and SystemLocaleId "en-us"; GetTranslatorForPlayer gives the player's LocaleId (""
-//!   in an offline client, as in r-engine); GetTranslatorForPlayerAsync raises "Publishing the game is required to use
+//! - LocalizationService: RobloxLocaleId and SystemLocaleId "en-us"; GetTranslatorForPlayer gives the player's LocaleId (a
+//!   Studio play test's player "en-us", its account's; r-engine's local player too); GetTranslatorForPlayerAsync raises "Publishing the game is required to use
 //!   GetTranslatorForPlayerAsync API." in a place with no GameId; GetTranslatorForLocaleAsync takes two characters or more.
 //!   GetTableEntries lists the service's tables' entries and an empty list for the experience's own table. r-engine answers the
 //!   Async calls at once (a client offline waits ten seconds for the experience's table).

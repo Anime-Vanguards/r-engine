@@ -957,7 +957,9 @@ fn cframe_as_stored(engine: &Engine, id: InstanceId, name: NameId, value: Value,
     }
     if is_cframe && flags & crate::reflection::class_flags::ATTACHMENT != 0 {
         let held = crate::world::frame::affine_of(engine.state.borrow().dom.raw_get(id, name));
-        return crate::world::frame::cframe_value(&crate::world::frame::attachment_stored(&held, &crate::world::frame::to_affine(cframe)));
+        let (stored, refused) = crate::world::frame::attachment_store(&held, &crate::world::frame::to_affine(cframe), None);
+        engine.state.borrow_mut().secondary_refused = refused.then(|| (id, crate::world::frame::from_affine(&stored)));
+        return crate::world::frame::cframe_value(&stored);
     }
     match stored_cframe(&engine.reflection, class, name, cframe) {
         Some(stored) => Value::Dom(Rc::new(Variant::CFrame(stored))),
@@ -1072,6 +1074,8 @@ fn truss_size(size: [f32; 3]) -> [f32; 3] {
 pub(crate) mod write_flags {
     pub const CFRAME: u16 = 1 << 0;
     pub const SIZE_PART: u16 = 1 << 1;
+    /// A Humanoid's Health or MaxHealth (held to its range before the store), or its WalkToPoint (a write of the point it holds
+    /// still starts a walk)
     pub const HUMANOID_HEALTH: u16 = 1 << 2;
     pub const TEXT_LOCALIZED: u16 = 1 << 3;
     pub const PLAYER_CHARACTER: u16 = 1 << 4;
@@ -1135,7 +1139,7 @@ pub(crate) fn write_plan(engine: &Engine, class: ClassId, name: NameId) -> Write
     if name == K::Size as NameId && is_part {
         flags |= wf::SIZE_PART;
     }
-    if (name == K::Health as NameId || name == K::MaxHealth as NameId) && reflection.is_k(class, KClass::Humanoid) {
+    if (name == K::Health as NameId || name == K::MaxHealth as NameId || name == K::WalkToPoint as NameId) && reflection.is_k(class, KClass::Humanoid) {
         flags |= wf::HUMANOID_HEALTH;
     }
     let client = !engine.options.edit_mode() && !engine.options.server();
@@ -1294,6 +1298,10 @@ fn script_set_property_pre_store(engine: &Engine, id: InstanceId, name: NameId, 
     let mut state = engine.state.borrow_mut();
     let changed = core::raw_set(&mut state, &engine.reflection, &hooks, id, name, value);
     drop(hooks);
+    // (a Humanoid's WalkToPoint written the point it holds still starts a walk: world/humanoid.rs point_rewritten)
+    if !changed && flags & wf::HUMANOID_HEALTH != 0 && name == K::WalkToPoint as NameId {
+        crate::world::humanoid::point_rewritten(engine, &mut state, id);
+    }
     finish_script_write(engine, &state, id, name, changed, None, looked_up, plan);
     changed
 }

@@ -111,6 +111,8 @@ pub struct AttachmentEvents {
     pub rotation: Vec<NameId>,
     /// Axis and WorldAxis, fired only when the first column changed (lua instance.rs notify_changed_events)
     pub axis: Vec<NameId>,
+    /// SecondaryAxis and WorldSecondaryAxis, left out where the write refused its Y column (State::secondary_refused)
+    pub secondary: Vec<NameId>,
     pub position: Vec<NameId>,
     pub world_cframe: NameId,
 }
@@ -195,6 +197,7 @@ impl DerivedViews {
             cframe,
             rotation: names(&["Axis", "WorldAxis", "SecondaryAxis", "WorldSecondaryAxis", "Orientation", "WorldOrientation"]),
             axis: names(&["Axis", "WorldAxis"]),
+            secondary: names(&["SecondaryAxis", "WorldSecondaryAxis"]),
             position: names(&["Position", "WorldPosition"]),
             world_cframe,
         }));

@@ -505,7 +505,8 @@ fn translators_and_the_service_answer_as_a_client_does() {
     assert_eq!(printed_with(server(), source), expected);
 }
 
-/// The local player's translator reads the service's tables in its player's locale (the client's own where its profile names none), and with a
+/// The local player's translator reads the service's tables in its player's locale (a play test client's is "en-us": Studio 0.751,
+/// tools/parity/probes/localization_lookup.luau), and with a
 /// GameId GetTranslatorForPlayerAsync gives one too (Roblox's documentation: the measured place has no GameId, and raises)
 #[test]
 fn a_players_translator_has_its_locale() {

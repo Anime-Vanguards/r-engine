@@ -291,13 +291,33 @@ fn secondary_checked(transform: &Affine3A, secondary: Vec3, against: Vec3) -> Af
 /// squared passes the range) and the Y column is still taken; a frame whose columns are 1e-3 or 1e-4 long is taken whole
 /// (measured, both).
 pub fn attachment_stored(held: &Affine3A, written: &Affine3A) -> Affine3A {
+    attachment_store(held, written, None).0
+}
+
+/// [`attachment_stored`], and whether the SecondaryAxis step refused the written Y column (a write that fires no SecondaryAxis or
+/// WorldSecondaryAxis Changed: Studio 0.751, tools/parity/probes/cframe_stores.luau `events y-zero`, `events y-is-x`). With
+/// `world`, the WorldCFrame as written (`written` its parent's inverse times it): where the Axis took the X column, the Y column's
+/// refusal is checked between the world columns as written, which the float steps into the parent's space do not move (Studio
+/// 0.751 takes a world Y column leaning exactly 1e-4 off X through a turned parent, where the local columns' cross reads 9.99896e-5:
+/// `edge y-lean 0.0001`).
+pub fn attachment_store(held: &Affine3A, written: &Affine3A, world: Option<&Affine3A>) -> (Affine3A, bool) {
     let moved = with_translation(held, translation(written));
     let axis = Vec3::from(written.matrix3.x_axis);
-    let (turned, against) = match axis_taken(&moved, axis) {
-        Some(turned) => (turned, (axis.as_dvec3() / axis.as_dvec3().length()).as_vec3()),
-        None => (moved, Vec3::from(moved.matrix3.x_axis)),
+    let secondary = Vec3::from(written.matrix3.y_axis);
+    let unit = |axis: Vec3| (axis.as_dvec3() / axis.as_dvec3().length()).as_vec3();
+    let (turned, against, checked) = match (axis_taken(&moved, axis), world) {
+        (Some(turned), Some(world)) => (turned, unit(Vec3::from(world.matrix3.x_axis)), Vec3::from(world.matrix3.y_axis)),
+        (Some(turned), None) => (turned, unit(axis), secondary),
+        (None, _) => (moved, Vec3::from(moved.matrix3.x_axis), secondary),
     };
-    secondary_checked(&turned, Vec3::from(written.matrix3.y_axis), against)
+    if against.cross(checked).length() < AXIS_MIN {
+        return (turned, true);
+    }
+    // (then as secondary_checked: the SecondaryAxis it has leaves the frame)
+    if secondary == Vec3::from(turned.matrix3.y_axis) {
+        return (turned, false);
+    }
+    (axes_frame(Vec3::from(turned.matrix3.x_axis), secondary, translation(&turned)), false)
 }
 
 /// `parent:VectorToObjectSpace(v)` in a client's float order: each column of the rotation dotted with `v`

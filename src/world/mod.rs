@@ -636,7 +636,7 @@ fn world_member(engine: &Rc<Engine>, member: &str, read: fn(&Affine3A) -> Value,
         // frame::attachment_stored, frame::object_space)
         if whole {
             let held = frame::affine_of(engine.state.borrow().dom.raw_get(id, cframe_name(engine)));
-            set_cframe(engine, id, &frame::attachment_stored(&held, &frame::object_space(&parent, &next)));
+            set_cframe(engine, id, &frame::attachment_store(&held, &frame::object_space(&parent, &next), Some(&next)).0);
             return Ok(());
         }
         // (a write the attachment refuses leaves it as it was, without the float steps of going through its parent)

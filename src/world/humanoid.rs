@@ -45,7 +45,7 @@
 //!   camera, the Workspace's CurrentCamera's look flattened to the ground and made a unit is forward and (-forward.z, 0, forward.x)
 //!   right: the direction's x goes right and its -z forward, its y is dropped (a camera that looks straight up or down leaves none).
 //!   MoveDirection stays until the next Move, MoveTo or WalkToPoint write, which set it to none after WalkToPoint's Changed (a
-//!   client's write of the point it holds too, r-engine's not); death, Sit, EvaluateStateMachine and leaving the Workspace leave it, and
+//!   write of the point it holds too, with no WalkToPoint Changed: Studio 0.751, client and server); death, Sit, EvaluateStateMachine and leaving the Workspace leave it, and
 //!   a clone starts without it.
 //!   (tools/parity/probes/humanoid_move.luau; the unit's last bit differs in about 1 direction of 25, and a camera's turn by up to
 //!   1e-6 near a vertical look: docs/engine.md.)
@@ -1598,6 +1598,13 @@ pub(super) fn install(engine: &Rc<Engine>) {
     }));
 }
 
+/// A script wrote a Humanoid's WalkToPoint the point it holds: as a new point, a walk starts over and MoveDirection goes, with no
+/// WalkToPoint Changed (Studio 0.751, a play test's client and server: tools/parity/probes/humanoid_move.luau `walktopoint the same`)
+pub(crate) fn point_rewritten(engine: &Engine, state: &mut State, id: InstanceId) {
+    let Some(names) = state.humanoids.names.clone() else { return };
+    property_changed(state, &engine.reflection, &names, id, K::WalkToPoint as NameId, engine.options.edit_mode());
+}
+
 /// A property changed: Health and MaxHealth fire HealthChanged, a script's move of a walking root ends its walk, a WalkToPoint
 /// starts one and leaves no MoveDirection, and Jump is kept for the step.
 fn property_changed(state: &mut State, reflection: &Reflection, names: &Names, id: InstanceId, name: NameId, edit: bool) {
@@ -1624,8 +1631,8 @@ fn property_changed(state: &mut State, reflection: &Reflection, names: &Names, i
         return;
     }
     if point {
-        // (a new point leaves no MoveDirection, its Changed after WalkToPoint's; the point it holds written again does too in a
-        // client, which no hook here sees: WALKTOPOINT-SAME-MOVEDIRECTION)
+        // (a new point leaves no MoveDirection, its Changed after WalkToPoint's; the point it holds written again does too:
+        // point_rewritten)
         if !edit {
             start_walk(state, reflection, names, id);
         } else if let Some(kept) = state.humanoids.kept.get_mut(&id).filter(|kept| kept.moving) {

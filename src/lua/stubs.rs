@@ -1281,7 +1281,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         "Combine",
         super::lua_fn(lua, |_, (pixels, offset, kind, red, green, blue, alpha, solid, coverage): (mlua::Buffer, usize, LuaString, f32, f32, f32, f32, Option<bool>, Option<f32>)| {
             let target = pixels.read_bytes::<4>(offset);
-            pixels.write_bytes(offset, &crate::images::combine_as(crate::images::CombineType::named(&kind.as_bytes()), [red, green, blue, alpha], target, solid.unwrap_or(false), coverage.unwrap_or(1.0)));
+            pixels.write_bytes(offset, &crate::images::blend(crate::images::Blend::named(&kind.as_bytes()), [red, green, blue, alpha], target, solid.unwrap_or(false), coverage.unwrap_or(1.0)));
             Ok(())
         })?,
     )?;
@@ -1293,7 +1293,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         super::lua_fn(lua, |lua, (pixels, width, kind, x1, y1, x2, y2, red, green, blue, alpha): (mlua::Buffer, usize, LuaString, f64, f64, f64, f64, f32, f32, f32, f32)| {
             with_pixels(lua, &pixels, &pixels, |target, _| {
                 if let Some(area) = crate::images::Area::new(width, target.len(), [x1, y1, x2, y2]) {
-                    crate::images::draw_colour(target, area, crate::images::CombineType::named(&kind.as_bytes()), [red, green, blue, alpha]);
+                    crate::images::draw_colour(target, area, crate::images::Blend::named(&kind.as_bytes()), [red, green, blue, alpha]);
                 }
             })
         })?,
@@ -1305,7 +1305,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 let area = crate::images::Area::new(width, target.len(), [x1, y1, x2, y2]);
                 let source = crate::images::Source::new(rgba, rgba.map_or(target.len(), <[u8]>::len), image_width, image_height);
                 if let (Some(area), Some(source)) = (area, source) {
-                    crate::images::draw_image(target, area, crate::images::CombineType::named(&kind.as_bytes()), source, [x0, y0]);
+                    crate::images::draw_image(target, area, crate::images::Blend::named(&kind.as_bytes()), source, [x0, y0]);
                 }
             })
         })?,
@@ -1322,7 +1322,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 let area = crate::images::Area::new(width, target.len(), [x1, y1, x2, y2]);
                 let source = crate::images::Source::new(rgba, rgba.map_or(target.len(), <[u8]>::len), image_width, image_height);
                 if let (Some(area), Some(source)) = (area, source) {
-                    crate::images::draw_transformed(target, area, crate::images::CombineType::named(&kind.as_bytes()), source, &transform);
+                    crate::images::draw_transformed(target, area, crate::images::Blend::named(&kind.as_bytes()), source, &transform);
                 }
             })
         })?,

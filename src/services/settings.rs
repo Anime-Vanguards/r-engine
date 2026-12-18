@@ -83,10 +83,11 @@ const REFUSED: &[&str] = &[
 ];
 
 /// Of [`REFUSED`], the ones a game script's GetService answers nil for (UserSettings() at identity 2: global_settings.luau);
-/// NetworkClient raises "lacking capability Plugin" there instead.
+/// NetworkClient raises "lacking capability Plugin" there instead. SerializationService is refused there too (Studio 0.751, a play
+/// test's client and server).
 const PLUGIN_REFUSED: &[&str] = &[
-    "DraftsService", "DraggerService", "ScriptEditorService", "SerializationService", "StudioService", "TeamCreateData",
-    "TeamCreateService", "VersionControlService",
+    "DraftsService", "DraggerService", "ScriptEditorService", "StudioService", "TeamCreateData", "TeamCreateService",
+    "VersionControlService",
 ];
 
 /// A measured value of a setting.

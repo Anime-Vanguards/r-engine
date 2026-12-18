@@ -15611,46 +15611,50 @@ fn wireframe_adornments_keep_what_their_methods_draw() {
     assert!(engine.state.borrow().wireframes.of(wire).is_none(), "Clear leaves nothing");
 }
 
-/// EditableImage's Draw methods refuse the combine types and alpha types Studio 0.747 lists and does not play yet.
+/// EditableImage's Draw methods draw with every ImageCombineType and ImageAlphaType, as Studio 0.751 does
+/// (tools/parity/probes/api_747.luau, client and server; 0.747 refused seven combine types and both locks): the seven combine
+/// each channel, alpha too, as the reference's ImageCombineType page describes, replacing the target's by the source's alpha,
+/// and LockCanvasAlpha keeps the target's alpha, LockCanvasColor its colour (an item, its name or its value).
 #[test]
-fn editable_image_refuses_the_blends_studio_does_not_play_yet() {
+fn editable_image_draws_with_every_combine_type_and_alpha_type() {
     assert_script(
         r#"
         local AssetService = game:GetService("AssetService")
-        local Image = AssetService:CreateEditableImage({ Size = Vector2.new(4, 4) })
-        local Other = AssetService:CreateEditableImage({ Size = Vector2.new(2, 2) })
-        local Red = Color3.new(1, 0, 0)
-        Image:DrawRectangle(Vector2.zero, Vector2.new(4, 4), Color3.new(0, 0, 1), 0, Enum.ImageCombineType.Overwrite)
-        local Before = buffer.tostring(Image:ReadPixelsBuffer(Vector2.zero, Vector2.new(4, 4)))
-        local function fails(message, f, ...)
-            local Ok, Problem = pcall(f, ...)
-            assert(not Ok and Problem == message, tostring(Problem))
+        local Image = AssetService:CreateEditableImage({ Size = Vector2.new(1, 1) })
+        local Other = AssetService:CreateEditableImage({ Size = Vector2.new(1, 1) })
+        Other:DrawRectangle(Vector2.zero, Vector2.one, Color3.new(1, 0, 0), 0, Enum.ImageCombineType.Overwrite)
+        local function Pixel()
+            local B = Image:ReadPixelsBuffer(Vector2.zero, Vector2.one)
+            return `{buffer.readu8(B, 0)} {buffer.readu8(B, 1)} {buffer.readu8(B, 2)} {buffer.readu8(B, 3)}`
         end
-        local Add, Lock, Smooth = Enum.ImageCombineType.Add, Enum.ImageAlphaType.LockCanvasAlpha, Enum.AntiAliasing.Enabled
-        for _, Name in { "Darken", "Lighten", "Screen", "Overlay", "SoftLight", "HardLight", "Difference" } do
+        local function Is(Got, Want, Label)
+            assert(Got == Want, `{Label}: got {Got}, expected {Want}`)
+        end
+        -- red, solid, over solid blue
+        local Want = { Darken = "0 0 0 255", Lighten = "255 0 255 255", Screen = "255 0 255 255", Overlay = "0 0 255 255", SoftLight = "0 0 255 255", HardLight = "255 0 0 255", Difference = "255 0 255 0" }
+        for Name, Pixels in Want do
             local Combine = Enum.ImageCombineType[Name]
-            local Refused = ": the requested Enum.ImageCombineType is not yet supported"
-            fails("EditableImage:DrawImage" .. Refused, Image.DrawImage, Image, Vector2.zero, Other, Combine)
-            fails("EditableImage:DrawImage" .. Refused, Image.DrawImage, Image, Vector2.zero, Other, Name)
-            fails("EditableImage:DrawImage" .. Refused, Image.DrawImage, Image, Vector2.zero, Other, Combine.Value)
-            fails("EditableImage:DrawImage" .. Refused, Image.DrawImage, Image, Vector2.zero, Other, Combine, Lock)
-            fails("EditableImage:DrawRectangle" .. Refused, Image.DrawRectangle, Image, Vector2.zero, Vector2.one, Red, 0, Combine)
-            fails("EditableImage:DrawCircle" .. Refused, Image.DrawCircle, Image, Vector2.one, 1, Red, 0, Combine)
-            fails("EditableImage:DrawLine" .. Refused, Image.DrawLine, Image, Vector2.zero, Vector2.one, Red, 0, Combine)
-            fails("EditableImage:DrawImageTransformed" .. Refused, Image.DrawImageTransformed, Image, Vector2.one, Vector2.one, 0, Other, { CombineType = Combine })
+            Image:DrawRectangle(Vector2.zero, Vector2.one, Color3.new(0, 0, 1), 0, Enum.ImageCombineType.Overwrite)
+            Image:DrawRectangle(Vector2.zero, Vector2.one, Color3.new(1, 0, 0), 0, Combine)
+            Is(Pixel(), Pixels, "DrawRectangle " .. Name)
+            Image:DrawRectangle(Vector2.zero, Vector2.one, Color3.new(0, 0, 1), 0, Enum.ImageCombineType.Overwrite)
+            Image:DrawImage(Vector2.zero, Other, Combine)
+            Is(Pixel(), Pixels, "DrawImage " .. Name)
         end
-        assert(Enum.ImageCombineType.Darken.Value == 8 and Enum.ImageCombineType.Difference.Value == 14)
-        for _, Alpha in { Lock, Enum.ImageAlphaType.LockCanvasColor } do
-            local Refused = ": Enum.ImageAlphaType other than Default is not yet supported"
-            fails("EditableImage:DrawImage" .. Refused, Image.DrawImage, Image, Vector2.zero, Other, Add, Alpha)
-            fails("EditableImage:DrawRectangle" .. Refused, Image.DrawRectangle, Image, Vector2.zero, Vector2.one, Red, 0, Add, Alpha)
-            fails("EditableImage:DrawCircle" .. Refused, Image.DrawCircle, Image, Vector2.one, 1, Red, 0, Add, Smooth, Alpha)
-            fails("EditableImage:DrawLine" .. Refused, Image.DrawLine, Image, Vector2.zero, Vector2.one, Red, 0, Add, Smooth, Alpha)
-            fails("EditableImage:DrawImageTransformed" .. Refused, Image.DrawImageTransformed, Image, Vector2.one, Vector2.one, 0, Other, { CombineType = Add, AlphaBlendType = Alpha })
+        local Difference = Enum.ImageCombineType.Difference
+        for _, Lock in { Enum.ImageAlphaType.LockCanvasAlpha, "LockCanvasAlpha", 2 } do
+            Image:DrawRectangle(Vector2.zero, Vector2.one, Color3.new(0, 0, 1), 0, Enum.ImageCombineType.Overwrite)
+            Image:DrawImage(Vector2.zero, Other, Difference, Lock)
+            Is(Pixel(), "255 0 255 255", "LockCanvasAlpha " .. tostring(Lock))
         end
-        assert(buffer.tostring(Image:ReadPixelsBuffer(Vector2.zero, Vector2.new(4, 4))) == Before, "a refused draw leaves the image")
-        Image:DrawRectangle(Vector2.zero, Vector2.one, Red, 0, Enum.ImageCombineType.Overwrite, Enum.ImageAlphaType.Default)
-        assert(buffer.readu8(Image:ReadPixelsBuffer(Vector2.zero, Vector2.one), 0) == 255)
+        Image:DrawRectangle(Vector2.zero, Vector2.one, Color3.new(0, 0, 1), 0, Enum.ImageCombineType.Overwrite)
+        Image:DrawRectangle(Vector2.zero, Vector2.one, Color3.new(1, 0, 0), 0, Difference, Enum.ImageAlphaType.LockCanvasColor)
+        Is(Pixel(), "0 0 255 0", "LockCanvasColor")
+        Image:DrawRectangle(Vector2.zero, Vector2.one, Color3.new(0, 0, 1), 0, Enum.ImageCombineType.Overwrite)
+        Image:DrawImageTransformed(Vector2.new(0.5, 0.5), Vector2.one, 0, Other, { CombineType = Difference, AlphaBlendType = Enum.ImageAlphaType.LockCanvasAlpha })
+        Is(Pixel(), "255 0 255 255", "DrawImageTransformed")
+        Image:DrawRectangle(Vector2.zero, Vector2.one, Color3.new(0, 0, 1), 0, Enum.ImageCombineType.Overwrite, Enum.ImageAlphaType.Default)
+        Is(Pixel(), "0 0 255 255", "Default")
         "#,
     );
 }

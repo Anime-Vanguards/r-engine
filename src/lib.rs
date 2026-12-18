@@ -1018,6 +1018,9 @@ pub struct State {
     /// A loopback run's server: what changed this frame in the replicated containers, with its remote messages in their
     /// places (loopback/replicate.rs; None in every other engine)
     pub loopback_log: Option<Vec<loopback::replicate::Change>>,
+    /// An Attachment whose last CFrame write had its Y column refused, with the CFrame that write stored: that write's Changed
+    /// events leave SecondaryAxis and WorldSecondaryAxis out (lua/instance.rs cframe_as_stored, instance.rs notify_changed_events)
+    pub secondary_refused: Option<(InstanceId, rbx_dom_weak::types::CFrame)>,
     /// The models with the players Model:AddPersistentPlayer named, in order (a server's: world/parts.rs)
     pub persistent_players: FxHashMap<InstanceId, Vec<InstanceId>>,
     /// A physics move is being stored (instance::raw_set_unsignalled): its property hooks see it as one
@@ -1501,6 +1504,7 @@ impl Engine {
                 localization: Default::default(),
                 videos: Default::default(),
                 loopback_log: None,
+                secondary_refused: None,
                 persistent_players: FxHashMap::default(),
                 quiet_write: false,
                 styled_write: false,

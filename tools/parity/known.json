@@ -351,20 +351,6 @@
 			"why": "PanUnits' float steps are not all a client's (its angles within about 1e-6): this position falls on the other side of a third decimal"
 		}
 	],
-	"cframe_stores": [
-		{
-			"line": "edge y-lean 0.0001 ",
-			"why": "a WorldCFrame write whose Y column leans exactly 1e-4 off X: through the turned parent the local columns' cross reads 9.99896e-5 in float32, so r-engine refuses the SecondaryAxis where a client takes it (the client checks it some way that does not lose that float step; not found)"
-		},
-		{
-			"line": "events y-zero ",
-			"why": "an Attachment CFrame write whose SecondaryAxis is refused (a zero or parallel Y column) fires no SecondaryAxis or WorldSecondaryAxis Changed on a client although its Axis step turned the second column; r-engine fires them whenever the rotation changed (instance.rs notify_changed_events goes by the columns, not by which axis the write took)"
-		},
-		{
-			"line": "events y-is-x ",
-			"why": "an Attachment CFrame write whose SecondaryAxis is refused (a zero or parallel Y column) fires no SecondaryAxis or WorldSecondaryAxis Changed on a client although its Axis step turned the second column; r-engine fires them whenever the rotation changed (instance.rs notify_changed_events goes by the columns, not by which axis the write took)"
-		}
-	],
 	"collection_tags": [
 		{
 			"line": "all-tags ",
@@ -1779,10 +1765,6 @@
 		{
 			"line": "unit last bit 1000 0 1 ",
 			"why": "a running engine's unit of a Move direction is one or two bits off a float32 unit (1/sqrt of the squared length times each component) in about 1 direction of 25, (1, 1, 0) among them; no rsqrt or double form tried matches more; open as MOVE-UNIT-LAST-BIT"
-		},
-		{
-			"line": "step walktopoint the same |  | f0 MoveDirection=0 0 0, f0 MoveDirection=0 0 0 | 0 0 0",
-			"why": "a WalkToPoint written with the value it has: Studio 0.751 reads MoveDirection 0 0 0 that frame, twice; r-engine 1 0 0 (recording 2026-12-17)"
 		}
 	],
 	"style_api_edges": [
@@ -1993,16 +1975,6 @@
 			"why": "Studio 0.751 prints what the docs state (recording 2026-12-17); r-engine prints false and is not fixed yet"
 		}
 	],
-	"docs_editable_image_conflict": [
-		{
-			"line": "rect-lock-alpha-call true",
-			"why": "Studio 0.751 prints what the docs state (recording 2026-12-17); r-engine prints false and is not fixed yet"
-		},
-		{
-			"line": "rect-lock-color-call true",
-			"why": "Studio 0.751 prints what the docs state (recording 2026-12-17); r-engine prints false and is not fixed yet"
-		}
-	],
 	"docs_log_service_conflict": [
 		{
 			"line": "warn-global \"DocsPlainWarning\" MessageWarning context-nil true",
@@ -2049,56 +2021,6 @@
 		{
 			"line": "arrived true within a second true after a frame or more false",
 			"why": "Studio 0.751's play test has the animation's length (4.3 s) when LoadAnimation returns, on a client and a server, so the reads before it arrives see a loaded track; r-engine's arrives a frame or more later (recording 2026-12-17; an older capture arrived later too, so this may follow Studio's asset cache)"
-		}
-	],
-	"api_747": [
-		{
-			"line": "editableimage ok ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok  | ok ",
-			"why": "Studio 0.751 draws with every Enum.ImageCombineType this line passes to DrawImage and DrawImageTransformed; r-engine refuses some as not yet supported (recording 2026-12-17)"
-		}
-	],
-	"audio_place_entry": [
-		{
-			"line": "0 back 50",
-			"why": "an AudioListener whose part moved while out of the DataModel is heard at its new place (50) the moment it comes back, in Studio 0.751; r-engine reads the place it left from (40) (recording 2026-12-17)"
-		},
-		{
-			"line": "2 back 50",
-			"why": "an AudioListener whose part moved while out of the DataModel is heard at its new place (50) the moment it comes back, in Studio 0.751; r-engine reads the place it left from (40) (recording 2026-12-17)"
-		}
-	],
-	"audio_place_reads": [
-		{
-			"line": "listener AudioInteractionGroup neither both next both",
-			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
-		},
-		{
-			"line": "listener Parent nil and back neither both next both",
-			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
-		},
-		{
-			"line": "emitter AudioInteractionGroup neither both next both",
-			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
-		},
-		{
-			"line": "emitter Parent nil and back neither both next both",
-			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
-		},
-		{
-			"line": "listener part nil and back neither both next both",
-			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
-		},
-		{
-			"line": "listener model nil and back neither both next both",
-			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
-		},
-		{
-			"line": "emitter part nil and back neither both next both",
-			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
-		},
-		{
-			"line": "folder nil and back neither both next both",
-			"why": "Studio 0.751 reads both the emitter's and the listener's new place at the next write of any of these kinds; r-engine reads one of them or neither until the next audio step (recording 2026-12-17)"
 		}
 	],
 	"camera_current": [
@@ -2155,30 +2077,10 @@
 			"why": "CFrame.lookAt and lookAlong with an up vector too short to normalize in float32 still give a rotation in Studio 0.751; r-engine's reads nan (recording 2026-12-17)"
 		}
 	],
-	"global_settings": [
-		{
-			"line": "user-other SerializationService error Not allowed to add that under settings | find ok nil",
-			"why": "Studio 0.751 refuses SerializationService under UserSettings ('Not allowed to add that under settings'); r-engine answers nil (recording 2026-12-17)"
-		}
-	],
 	"instance_new_refusals": [
 		{
 			"line": "AnimationPlayer ok AnimationPlayer nil",
 			"why": "Studio 0.751 lets a game script make an AnimationPlayer; r-engine refuses it for lacking RobloxScript (recording 2026-12-17)"
-		}
-	],
-	"localization_lookup": [
-		{
-			"line": "Player.LocaleId ok \"en-us\"",
-			"why": "a Studio play test's player has a LocaleId (en-us here, the signed-in account's), so its translator finds the keys; r-engine's player has none (recording 2026-12-17)"
-		},
-		{
-			"line": "player translator ok \"en-us\" \"=SharedA\" \"=Hello\"",
-			"why": "a Studio play test's player has a LocaleId (en-us here, the signed-in account's), so its translator finds the keys; r-engine's player has none (recording 2026-12-17)"
-		},
-		{
-			"line": "player ok \"en-us\" \"=Asrc1\" \"Asrc1\"",
-			"why": "a Studio play test's player has a LocaleId (en-us here, the signed-in account's), so its translator finds the keys; r-engine's player has none (recording 2026-12-17)"
 		}
 	],
 	"docs_run_service_bindings_conflict": [

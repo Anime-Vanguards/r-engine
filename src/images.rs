@@ -135,6 +135,58 @@ pub fn combine_as(kind: CombineType, source: [f32; 4], target: [u8; 4], solid: b
             let colour = |i: usize| byte((d[i] * da).mul_add(inverse, source[i] * sa) / alpha);
             [colour(0), colour(1), colour(2), byte(alpha)]
         }
+        CombineType::Darken
+        | CombineType::Lighten
+        | CombineType::Screen
+        | CombineType::Overlay
+        | CombineType::SoftLight
+        | CombineType::HardLight
+        | CombineType::Difference => {
+            // (each channel, alpha too, the mode's result of the source's and the target's, which replaces the target's by the
+            // source's alpha: the reference's ImageCombineType page)
+            [0, 1, 2, 3].map(|i| {
+                let mixed = separable(kind, source[i], d[i]);
+                byte(d[i] + (mixed - d[i]) * sa)
+            })
+        }
+    }
+}
+
+/// A separable blend mode's result for one channel, source `s` over target `d` (both 0-1), as the reference's
+/// ImageCombineType page describes each: Darken the darker, Lighten the lighter, Screen the inverse of the inverses'
+/// product, Overlay a Multiply (doubled) where the target is darker than half and a Screen where it is lighter, HardLight
+/// the same chosen by the source, SoftLight the target darkened or lightened by the source (the W3C compositing form, our
+/// choice: the page names no formula), Difference the lighter less the darker. Any other type gives the source.
+fn separable(kind: CombineType, s: f32, d: f32) -> f32 {
+    let screen = |a: f32, b: f32| 1.0 - (1.0 - a) * (1.0 - b);
+    match kind {
+        CombineType::Darken => s.min(d),
+        CombineType::Lighten => s.max(d),
+        CombineType::Screen => screen(s, d),
+        CombineType::Overlay => {
+            if d <= 0.5 {
+                2.0 * s * d
+            } else {
+                screen(s, 2.0 * d - 1.0)
+            }
+        }
+        CombineType::HardLight => {
+            if s <= 0.5 {
+                2.0 * s * d
+            } else {
+                screen(d, 2.0 * s - 1.0)
+            }
+        }
+        CombineType::SoftLight => {
+            if s <= 0.5 {
+                d - (1.0 - 2.0 * s) * d * (1.0 - d)
+            } else {
+                let lifted = if d <= 0.25 { ((16.0 * d - 12.0) * d + 4.0) * d } else { d.sqrt() };
+                d + (2.0 * s - 1.0) * (lifted - d)
+            }
+        }
+        CombineType::Difference => (s - d).abs(),
+        _ => s,
     }
 }
 
@@ -148,6 +200,13 @@ pub enum CombineType {
     Add,
     Subtract,
     Multiply,
+    Darken,
+    Lighten,
+    Screen,
+    Overlay,
+    SoftLight,
+    HardLight,
+    Difference,
 }
 
 impl CombineType {
@@ -158,9 +217,66 @@ impl CombineType {
             b"Add" => CombineType::Add,
             b"Subtract" => CombineType::Subtract,
             b"Multiply" => CombineType::Multiply,
+            b"Darken" => CombineType::Darken,
+            b"Lighten" => CombineType::Lighten,
+            b"Screen" => CombineType::Screen,
+            b"Overlay" => CombineType::Overlay,
+            b"SoftLight" => CombineType::SoftLight,
+            b"HardLight" => CombineType::HardLight,
+            b"Difference" => CombineType::Difference,
             _ => CombineType::BlendSourceOver,
         }
     }
+}
+
+/// Enum.ImageAlphaType: Default changes every channel, LockCanvasAlpha keeps the target's alpha, LockCanvasColor its colour
+/// (the reference's ImageAlphaType page)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AlphaLock {
+    Default,
+    LockCanvasAlpha,
+    LockCanvasColor,
+}
+
+/// How a draw combines: its ImageCombineType, and the target's channels its ImageAlphaType keeps
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Blend {
+    pub kind: CombineType,
+    pub lock: AlphaLock,
+}
+
+impl Blend {
+    /// A blend as the draws' Luau names it (services.luau KindOf): the combine type's name, then `/LockCanvasAlpha` or
+    /// `/LockCanvasColor` when the alpha type locks a part of the target
+    pub fn named(name: &[u8]) -> Blend {
+        let (kind, lock) = match name.iter().position(|&byte| byte == b'/') {
+            Some(at) => (&name[..at], &name[at + 1..]),
+            None => (name, &b""[..]),
+        };
+        let lock = match lock {
+            b"LockCanvasAlpha" => AlphaLock::LockCanvasAlpha,
+            b"LockCanvasColor" => AlphaLock::LockCanvasColor,
+            _ => AlphaLock::Default,
+        };
+        Blend { kind: CombineType::named(kind), lock }
+    }
+}
+
+impl From<CombineType> for Blend {
+    fn from(kind: CombineType) -> Blend {
+        Blend { kind, lock: AlphaLock::Default }
+    }
+}
+
+/// `combine_as` by a blend: the combined pixel, with the channels its alpha type locks kept from the target
+pub fn blend(blend: Blend, source: [f32; 4], target: [u8; 4], solid: bool, coverage: f32) -> [u8; 4] {
+    let mut combined = combine_as(blend.kind, source, target, solid, coverage);
+    match blend.lock {
+        AlphaLock::Default => {}
+        AlphaLock::LockCanvasAlpha => combined[3] = target[3],
+        AlphaLock::LockCanvasColor => combined[..3].copy_from_slice(&target[..3]),
+    }
+    combined
 }
 
 /// The pixels an EditableImage draw covers, clipped to its target by the draw's Luau: columns `x1..x2` and rows `y1..y2` of
@@ -220,25 +336,25 @@ impl<'a> Source<'a> {
 }
 
 /// One pixel of a draw combined into the target (its channels in 0-1, single precision as `combine_as` takes them)
-fn put(target: &mut [u8], offset: usize, kind: CombineType, colour: [f64; 4], solid: bool) {
+fn put(target: &mut [u8], offset: usize, kind: Blend, colour: [f64; 4], solid: bool) {
     let pixel = &mut target[offset..offset + 4];
-    let combined = combine_as(kind, colour.map(|channel| channel as f32), [pixel[0], pixel[1], pixel[2], pixel[3]], solid, 1.0);
+    let combined = blend(kind, colour.map(|channel| channel as f32), [pixel[0], pixel[1], pixel[2], pixel[3]], solid, 1.0);
     pixel.copy_from_slice(&combined);
 }
 
 /// DrawRectangle: every pixel of the area combined with one colour (a shape's: `solid`)
-pub fn draw_colour(target: &mut [u8], area: Area, kind: CombineType, colour: [f32; 4]) {
+pub fn draw_colour(target: &mut [u8], area: Area, kind: Blend, colour: [f32; 4]) {
     for y in area.y1..area.y2 {
         for x in area.x1..area.x2 {
             let pixel = &mut target[area.offset(x, y)..area.offset(x, y) + 4];
-            pixel.copy_from_slice(&combine_as(kind, colour, [pixel[0], pixel[1], pixel[2], pixel[3]], true, 1.0));
+            pixel.copy_from_slice(&blend(kind, colour, [pixel[0], pixel[1], pixel[2], pixel[3]], true, 1.0));
         }
     }
 }
 
 /// DrawImage: the image with its top left corner at `origin` (whole pixels), each of its pixels in the area combined into
 /// the target's, row by row
-pub fn draw_image(target: &mut [u8], area: Area, kind: CombineType, source: Source, origin: [f64; 2]) {
+pub fn draw_image(target: &mut [u8], area: Area, kind: Blend, source: Source, origin: [f64; 2]) {
     for y in area.y1..area.y2 {
         for x in area.x1..area.x2 {
             let (u, v) = (x as f64 - origin[0], y as f64 - origin[1]);
@@ -268,7 +384,7 @@ pub struct Transform {
 /// row by row: the affine matrix of the transform (pivot to the origin, scale, turn, to the position), inverted by its
 /// cofactors, and the bilinear mix, all in single precision, the sample a byte, rounded, before it is combined. That gives
 /// all 88 rows a Studio 0.751 session recorded (tools/parity/probes/editable_image_draw.luau, the `t-` lines).
-pub fn draw_transformed(target: &mut [u8], area: Area, kind: CombineType, source: Source, t: &Transform) {
+pub fn draw_transformed(target: &mut [u8], area: Area, kind: Blend, source: Source, t: &Transform) {
     let (width, height) = (source.width as f32, source.height as f32);
     // (math.clamp to the image, of a whole number)
     let column = |u: f32| u.clamp(0.0, width - 1.0) as usize;
@@ -400,10 +516,10 @@ mod tests {
         // an image drawn into itself reads what the draw has written: a 2x1 image moved right by one, its first pixel twice
         let mut pixels = [10, 20, 30, 255, 40, 50, 60, 255];
         let area = Area::new(2, 8, [0.0, 0.0, 2.0, 1.0]).unwrap();
-        draw_image(&mut pixels, area, CombineType::Overwrite, Source::new(None, 8, 2, 1).unwrap(), [0.0, 0.0]);
+        draw_image(&mut pixels, area, CombineType::Overwrite.into(), Source::new(None, 8, 2, 1).unwrap(), [0.0, 0.0]);
         assert_eq!(pixels, [10, 20, 30, 255, 40, 50, 60, 255]);
         let area = Area::new(2, 8, [1.0, 0.0, 2.0, 1.0]).unwrap();
-        draw_image(&mut pixels, area, CombineType::Overwrite, Source::new(None, 8, 2, 1).unwrap(), [1.0, 0.0]);
+        draw_image(&mut pixels, area, CombineType::Overwrite.into(), Source::new(None, 8, 2, 1).unwrap(), [1.0, 0.0]);
         assert_eq!(pixels, [10, 20, 30, 255, 10, 20, 30, 255]);
     }
 

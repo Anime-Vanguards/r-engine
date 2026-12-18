@@ -331,7 +331,8 @@ fn an_audio_player_loads_plays_ends_and_takes_scheduled_actions() {
 }
 
 /// When an emitter's or a listener's place is read between two audio steps, with physics on and off: both parts move, one write
-/// follows (tools/parity/probes/audio_place_reads.luau, audio_place_entry.luau)
+/// follows (tools/parity/probes/audio_place_reads.luau, audio_place_entry.luau). A model out of the DataModel and back has both
+/// read again, as in Studio 0.751.
 #[test]
 fn places_are_read_when_the_emitter_or_listener_itself_changes() {
     let source = r#"
@@ -381,7 +382,7 @@ E.Name = "Voice"
 print("came in", Read())
 "#;
     let want = [
-        "nothing 20 80", "part Color 20 80", "part Name 20 80", "model away and back 20 80", "listener Name 60 80", "listener Name again 20 80",
+        "nothing 20 80", "part Color 20 80", "part Name 20 80", "model away and back 80 80", "listener Name 60 80", "listener Name again 20 80",
         "listener attribute 60 80", "listener tag 60 80", "listener Parent 60 80", "emitter Name 40 80", "emitter bounds 40 80",
         "emitter curve 20 80", "came in 30",
     ];

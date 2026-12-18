@@ -33,10 +33,11 @@
 //!   10,000 studs; the other modes take DistanceAttenuationBounds: 1 up to the minimum, 0 from the maximum, Inverse min/d, Linear
 //!   (max-d)/(max-min), LinearSquared that squared, InverseTapered the lesser of Inverse and LinearSquared. Where each is (its parent
 //!   part's CFrame, an Attachment's WorldCFrame, a Model's pivot, a Camera's CFrame; nowhere under anything else: 0) is read at each
-//!   frame's audio step, when it first comes into the DataModel, and when the emitter or listener itself changes: a property of its own
-//!   (Parent too), an attribute or a tag, its own place alone. Not when its part, a model above or a wire changes or moves, out of the
-//!   DataModel and back included (audio_near_writes.luau, audio_place_reads.luau, audio_place_entry.luau; PositionType Instance changed
-//!   nothing measured).
+//!   frame's audio step, and when the emitter or listener itself changes: a property of its own (Parent too), an attribute or a tag, its
+//!   own place alone. When one comes into the DataModel, by itself or with its part, a model or a folder above it (also back after it
+//!   left), or its AudioInteractionGroup changes, every emitter's and listener's place is read (Studio 0.751, client and server). Not when
+//!   its part, a model above or a wire changes or moves within the DataModel (audio_near_writes.luau, audio_place_reads.luau,
+//!   audio_place_entry.luau; PositionType Instance changed nothing measured).
 //!   GetInteractingListeners / GetInteractingEmitters list the others in the DataModel with the same group.
 //! - **AudioPlayer.** It loads its asset (Asset, AssetId and AudioContent are one value) while in the DataModel, AutoLoad or asked to
 //!   play: IsReady and TimeLength at the next audio step, at once when a Sound in the DataModel holds the id loaded; an asset that does
@@ -713,16 +714,24 @@ fn moved(state: &mut State, engine: &Engine, id: InstanceId) {
             player_moved(state, engine, &names, player, inside);
         }
     }
-    // the emitters and listeners: one that moved itself is read where it is now, one that came in with what is above it the first time
+    // the emitters and listeners: one that left the DataModel has no place read; one that came into it, by itself or with what is
+    // above it, has every emitter and listener in the DataModel read where it is now; one that moved itself within it is read alone
+    // (Studio 0.751: audio_place_entry.luau, audio_place_reads.luau)
+    let moved_nodes: Vec<InstanceId> =
+        [names.emitter, names.listener].into_iter().flat_map(|class| all_of(state, class)).filter(|&node| under(state, node)).collect();
     if !inside {
-        return;
-    }
-    for class in [names.emitter, names.listener] {
-        for node in all_of(state, class) {
-            if under(state, node) && (node == id || !audio(state).is_some_and(|audio| audio.places.contains_key(&node))) {
-                read_place(state, engine, &names, node);
+        if let Some(audio) = audio_mut(state) {
+            for node in &moved_nodes {
+                audio.places.remove(node);
             }
         }
+        return;
+    }
+    let entered = moved_nodes.iter().any(|node| !audio(state).is_some_and(|audio| audio.places.contains_key(node)));
+    if entered {
+        read_places(state, engine, &names);
+    } else if moved_nodes.contains(&id) {
+        read_place(state, engine, &names, id);
     }
 }
 
@@ -733,9 +742,26 @@ fn read_place(state: &mut State, engine: &Engine, names: &Names, node: InstanceI
     }
 }
 
+/// Every emitter and listener in the DataModel read where it is now
+fn read_places(state: &mut State, engine: &Engine, names: &Names) {
+    for class in [names.emitter, names.listener] {
+        for node in all_of(state, class) {
+            if in_data_model(state, node) {
+                read_place(state, engine, names, node);
+            }
+        }
+    }
+}
+
 /// A property (Parent aside: [`moved`]), an attribute or a tag of `id` changed: an emitter or a listener is read where it is now.
 #[inline]
 pub(crate) fn touched(state: &mut State, id: InstanceId) {
+    touched_by(state, id, false);
+}
+
+/// [`touched`]; `regrouped`: its AudioInteractionGroup changed, which has every emitter and listener in the DataModel read where it
+/// is now (Studio 0.751: audio_place_reads.luau)
+fn touched_by(state: &mut State, id: InstanceId, regrouped: bool) {
     let Some(audio) = audio(state) else { return };
     let class = state.dom.at(id).class;
     if class != audio.names.emitter && class != audio.names.listener || !in_data_model(state, id) {
@@ -743,7 +769,11 @@ pub(crate) fn touched(state: &mut State, id: InstanceId) {
     }
     if let Some(engine) = audio.engine.upgrade() {
         let names = audio.names.clone();
-        read_place(state, &engine, &names, id);
+        if regrouped {
+            read_places(state, &engine, &names);
+        } else {
+            read_place(state, &engine, &names, id);
+        }
     }
 }
 
@@ -1280,13 +1310,7 @@ pub(crate) fn step(engine: &Rc<Engine>) -> bool {
         }
     }
     // where each emitter and listener is now
-    for class in [names.emitter, names.listener] {
-        for node in all_of(state, class) {
-            if in_data_model(state, node) {
-                read_place(state, engine, &names, node);
-            }
-        }
-    }
+    read_places(state, engine, &names);
     fired
 }
 
@@ -1795,10 +1819,11 @@ pub(crate) fn install(engine: &Rc<Engine>) {
     own.sort_unstable();
     own.dedup();
     let watched = own.clone();
+    let group = names.group;
     hooks.add_non_motion_hook(&own, Box::new(move |state, id, name| {
         let class = state.dom.at(id).class;
         if (class == emitter || class == listener) && watched.binary_search(&name).is_ok() {
-            touched(state, id);
+            touched_by(state, id, name == group);
         }
     }));
     hooks.instance_freed.push(Box::new(|state, id| {
