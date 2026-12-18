@@ -261,6 +261,14 @@ export function studioPlayClient(name) {
 	return Boolean(readExpected(name)?.header.some(line => line.startsWith("# engine:") && line.includes("a Studio play test's client")));
 }
 
+// Whether a probe's server expected file was recorded in a Studio play test's server, which steps as fast as its client: the
+// recordings that measure it read 238 to 241 frames a second (parity-server/docs_camera_fov/2026-12-18-203501-8dcc14,
+// parity-server/engine_threads/2026-12-18-213027-202400), and its frame-counting probes match at STUDIO_PLAY_FPS
+// (audio_mixer, style_timing, style_link_signals, docs_animation_track_conflict), where 60 missed them
+export function studioPlayServer(name) {
+	return Boolean(readExpected(name, true)?.header.some(line => line.startsWith("# engine:") && line.includes("a Studio play test's server")));
+}
+
 function defaultREngine() {
 	const exe = path.join(REPO, "target", "release", process.platform === "win32" ? "r-engine.exe" : "r-engine");
 	return fs.existsSync(exe) ? exe : null;
@@ -316,6 +324,8 @@ export function rEngineRun(name, scratch, server = false, realAssets = false) {
 	else if (options.topbar !== "gamepad" && !options.device && !server && studioPlayClient(name)) context.push("--client-profile", STUDIO_PLAY_PROFILE);
 	// (a Studio play test client's frame step, whatever else its profile: STUDIO_PLAY_FPS)
 	if (!server && studioPlayClient(name)) context.push("--fps", String(STUDIO_PLAY_FPS));
+	// (a Studio play test server's too: studioPlayServer)
+	if (server && studioPlayServer(name)) context.push("--fps", String(STUDIO_PLAY_FPS));
 	// ("sources": the probe's scripts are clones of the templates places/sources.project.json holds, P.script)
 	const place = options.sources ? ["--rojo", SOURCES_PROJECT] : ["--roots", emptyRoot(scratch)];
 	// (300 s of the run's clock, the capture's cap on one job: a probe may wait on the engine, ten seconds a translator)
