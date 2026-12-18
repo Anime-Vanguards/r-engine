@@ -1,13 +1,10 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and one client in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-08
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 3322x1080 at device scale 0.72); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, only the 47 of 68 lines all 3 sessions print alike; recording parity-loopback/seat_replication/2026-12-18-004451-56198c
+# captured: 2026-12-18
 server: SeatSit sat SeatSit true true
 server: SeatSit stood nil false false
 server: VehicleSit sat VehicleSit true true
 server: VehicleSit stood nil false false
 server: SeatTouch sat SeatTouch true true
-server: SeatTouch stood nil false false
-server: VehicleTouch sat VehicleTouch true true
-server: VehicleTouch stood nil false false
 client: SeatSit Changed Sit part=SeatSit sit=true occupant=true weld=true
 client: SeatSit seat Changed Occupant part=SeatSit sit=true occupant=true weld=true
 client: SeatSit signal Occupant part=SeatSit sit=true occupant=true weld=true
@@ -50,21 +47,3 @@ client: SeatTouch signal SeatPart part=SeatTouch sit=true occupant=true weld=tru
 client: SeatTouch added SeatWeld part=SeatTouch sit=true occupant=true weld=true
 client: SeatTouch Seated true SeatTouch part=SeatTouch sit=true occupant=true weld=true
 client: SeatTouch State Running Seated part=SeatTouch sit=true occupant=true weld=true
-client: SeatTouch Changed SeatPart part=nil sit=false
-client: SeatTouch signal SeatPart part=nil sit=false
-client: SeatTouch Changed Sit part=nil sit=false
-client: SeatTouch Seated false nil part=nil sit=false
-client: SeatTouch State Seated Jumping part=nil sit=false
-client: SeatTouch removed SeatWeld part=nil sit=false occupant=false weld=false
-client: SeatTouch seat Changed Occupant part=nil sit=false occupant=false weld=false
-client: SeatTouch signal Occupant part=nil sit=false occupant=false weld=false
-client: SeatTouch end part=nil sit=false occupant=false weld=false
-client: VehicleTouch Changed Sit part=VehicleTouch sit=true occupant=true weld=true
-client: VehicleTouch seat Changed Occupant part=VehicleTouch sit=true occupant=true weld=true
-client: VehicleTouch signal Occupant part=VehicleTouch sit=true occupant=true weld=true
-client: VehicleTouch Changed SeatPart part=VehicleTouch sit=true occupant=true weld=true
-client: VehicleTouch signal SeatPart part=VehicleTouch sit=true occupant=true weld=true
-client: VehicleTouch added SeatWeld part=VehicleTouch sit=true occupant=true weld=true
-client: VehicleTouch Seated true VehicleTouch part=VehicleTouch sit=true occupant=true weld=true
-client: VehicleTouch State Running Seated part=VehicleTouch sit=true occupant=true weld=true
-client: VehicleTouch end part=nil sit=false occupant=false weld=false
