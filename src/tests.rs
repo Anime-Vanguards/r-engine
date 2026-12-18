@@ -13487,7 +13487,7 @@ fn play_runs_do_not_fire_script_context_error_for_engine_logged_errors() {
             local Ev = Instance.new("BindableEvent")
             Ev.Event:Connect(nil)
 
-            -- 2. Caught LogService:Error
+            -- 2. Caught LogService:Error: logs nothing (Studio 0.751, logservice_methods.luau `thrown 0`; 0.749 logged it)
             pcall(function()
                 LogService:Error("caught-log-err")
             end)
@@ -13537,7 +13537,7 @@ fn play_runs_do_not_fire_script_context_error_for_engine_logged_errors() {
             local HasConnect, HasCaught, HasLogger, HasDefer, HasEvent = false, false, false, false, false
             for _, Line in OutErrors do
                 if string.find(Line, "Attempt to connect failed", 1, true) then HasConnect = true end
-                if string.find(Line, "caught-log-err", 1, true) then HasCaught = true end
+                if Line == "caught-log-err" then HasCaught = true end
                 if string.find(Line, "logger-err", 1, true) then HasLogger = true end
                 if string.find(Line, "Maximum re-entrancy depth", 1, true) then HasDefer = true end
                 if string.find(Line, "Maximum event re-entrancy depth", 1, true) then HasEvent = true end
@@ -13547,7 +13547,7 @@ fn play_runs_do_not_fire_script_context_error_for_engine_logged_errors() {
         );
         assert!(output.contains(&"print: sc_count=2".to_string()), "server={server}\n{output:#?}");
         assert!(output.contains(&"print: sc_msgs=uncaught-log-err|real-script-err".to_string()), "server={server}\n{output:#?}");
-        assert!(output.contains(&"print: out_flags=true,true,true,true,true".to_string()), "server={server}\n{output:#?}");
+        assert!(output.contains(&"print: out_flags=true,false,true,true,true".to_string()), "server={server}\n{output:#?}");
     }
 }
 
@@ -13565,21 +13565,22 @@ fn log_history_is_ordered_bounded_and_returns_independent_tables() {
             pcall(Log.Error, Log, "fourth")
             task.spawn(error, "fifth")
             local History = Log:GetLogHistory()
-            -- (the uncaught error's stack follows it as MessageInfo lines, as a Studio 0.751 play test logs it)
-            assert(#History == 7, #History)
-            local Kinds = { "MessageOutput", "MessageWarning", "MessageInfo", "MessageError", "MessageError", "MessageInfo", "MessageInfo" }
+            -- (the uncaught error's stack follows it as MessageInfo lines, and a caught LogService:Error logs nothing, as a Studio 0.751
+            -- play test logs them)
+            assert(#History == 6, #History)
+            local Kinds = { "MessageOutput", "MessageWarning", "MessageInfo", "MessageError", "MessageInfo", "MessageInfo" }
             for Index, Entry in History do
                 assert(Entry.messageType == Enum.MessageType[Kinds[Index]])
                 assert(type(Entry.timestamp) == "number" and Entry.timestamp > 1700000000)
             end
             assert(History[1].message == "first 2" and History[2].message == "second")
-            assert(History[3].message == "third" and History[4].message == "fourth")
-            assert(History[5].message == "fifth" and History[6].message == "Stack Begin" and History[7].message == "Stack End")
+            assert(History[3].message == "third")
+            assert(History[4].message == "fifth" and History[5].message == "Stack Begin" and History[6].message == "Stack End")
             History[1].message = "changed"
             History[2] = nil
             local Again = Log:GetLogHistory()
             assert(Again ~= History and Again[1] ~= History[1])
-            assert(#Again == 7 and Again[1].message == "first 2")
+            assert(#Again == 6 and Again[1].message == "first 2")
             _G.LogListener = Log.MessageOut:Connect(function(Message)
                 if Message == "outer" then warn("inner") end
             end)
@@ -13666,7 +13667,6 @@ fn log_service_methods_log_with_their_context_and_error_throws_a_table() {
         "MessageWarning[w {1}]3{1=x}",
         "MessageInfo[l 2]3{a=2}",
         "MessageOutput[p]3{}",
-        "MessageError[e 3]3{a=3}",
         "MessageError[u]3{},MessageInfo[Stack Begin]3{},MessageInfo[Script 'Test', Line 26]3{},MessageInfo[Stack End]3{}",
         // (the warning alone, then its stack as MessageInfo lines: Studio 0.751, recording parity/logservice_methods)
         "MessageWarning[argument #1 expects a string, but boolean was passed]3{},MessageInfo[Stack Begin]3{},MessageInfo[Script 'Test', Line 29]3{},MessageInfo[Stack End]3{},MessageInfo[true]3{}",
@@ -13675,9 +13675,11 @@ fn log_service_methods_log_with_their_context_and_error_throws_a_table() {
         assert!(heard.contains(part), "{part} in {heard}");
     }
     let lines: Vec<String> = engine.state.borrow().output.entries.iter().map(|e| format!("{}: {}", e.kind, e.message)).collect();
-    for line in ["info: i a=1 {x} } {missing}", "print: o P", "warn: w {1}", "info: l 2", "error: e 3", "error: u", "info: Stack Begin", "info: Stack End"] {
+    for line in ["info: i a=1 {x} } {missing}", "print: o P", "warn: w {1}", "info: l 2", "error: u", "info: Stack Begin", "info: Stack End"] {
         assert!(lines.contains(&line.to_string()), "{line} in {lines:?}");
     }
+    // (the caught error logs nothing: Studio 0.751, tools/parity/probes/logservice_methods.luau `thrown 0`)
+    assert!(!lines.iter().any(|line| line.starts_with("error: e 3")) && !heard.contains("e 3]"), "{lines:?}");
     // (the uncaught error logs no second error line of its own)
     assert_eq!(lines.iter().filter(|line| line.starts_with("error: u")).count(), 1, "{lines:?}");
 }
@@ -15552,6 +15554,16 @@ fn new_properties_of_0_747_ignore_and_clamp_as_studio_does() {
         end
         local Emitter = Instance.new("ParticleEmitter")
         assert(set(Emitter, "TimeScale", -1) == 0 and set(Emitter, "TimeScale", 0.25) == 0.25 and set(Emitter, "TimeScale", 7) == 1)
+        assert(set(Emitter, "FlipbookSizeX", 0) == 1 and set(Emitter, "FlipbookSizeX", 2.5) == 2)
+        -- (Studio 0.751, tools/parity/probes/studio_fx_ranges.luau)
+        assert(set(Instance.new("Clouds"), "Cover", 2) == 1 and set(Instance.new("Sky"), "StarCount", 100000) == 5000)
+        local Boom = Instance.new("Explosion")
+        assert(set(Boom, "BlastRadius", 200) == 100 and set(Boom, "BlastRadius", -1) == 0 and set(Boom, "DestroyJointRadiusPercent", 2) == 1)
+        assert(set(Boom, "TimeScale", 2) == 2 and set(Instance.new("Fire"), "TimeScale", -1) == -1 and set(Instance.new("Smoke"), "TimeScale", 2) == 2)
+        local Streak, Ray = Instance.new("Trail"), Instance.new("Beam")
+        assert(math.abs(set(Streak, "Lifetime", 0) - 0.01) < 1e-6 and set(Streak, "Lifetime", 30) == 20 and set(Streak, "LightEmission", 2) == 1)
+        assert(set(Ray, "Brightness", 20000) == 10000 and set(Ray, "Brightness", -1) == 0 and set(Ray, "Segments", 0) == 1 and set(Ray, "Segments", 1000) == 1000)
+        assert(set(Instance.new("PointLight"), "Brightness", -1) == 0 and set(Instance.new("SpotLight"), "Angle", 270) == 180 and set(Instance.new("SurfaceLight"), "Angle", -10) == 0)
         local Flat = Instance.new("ParticleEmitter2D")
         local Changes = 0
         Flat:GetPropertyChangedSignal("TimeScale"):Connect(function() Changes += 1 end)

@@ -3054,14 +3054,18 @@ fn error_result(lua: &Lua, message: String, level: i64) -> LuaResult<LuaMultiVal
 /// alias "<name>"` when a `.config` is above the script, and `@<name> is not a valid alias` when none is (the name in ASCII lower
 /// case either way). Each further component is a child by its exact name (no file extension dropped), `..` a parent, and `.` or an
 /// empty component nothing; a backslash separates as `/` does. A `..` that finds no parent raises naming the component before it,
-/// or the requiring context when there is none. Without a script the requiring context is a place of its own, with no parent and
-/// no children: `@self` ends there (None), as no module. What the path ends at must be a ModuleScript (require_begin).
+/// or the requiring context when there is none. Without a script there is no requiring context: a path with a prefix raises
+/// `could not reset to requiring context`, `@game` and `@self` too (Studio 0.751, a play test's client and server: script_env.luau's
+/// `setfenv empty` lines; 0.747 resolved `@game` from there). What the path ends at must be a ModuleScript (require_begin).
 fn resolve_path(lua: &Lua, engine: &Rc<Engine>, path: &[u8], caller: Option<InstanceId>) -> Result<Option<InstanceId>, String> {
     let text = String::from_utf8_lossy(path).into_owned();
     let fail = |reason: String| format!("error requiring \"{text}\": {reason}");
     let parent_of = |id: Option<InstanceId>| id.and_then(|id| engine.state.borrow().dom.at(id).parent);
     let path = text.replace('\\', "/");
     let first = path.split('/').next().unwrap_or("");
+    if caller.is_none() && (first.starts_with('@') || ((first == "." || first == "..") && path.contains('/'))) {
+        return Err(fail(NO_CONTEXT.into()));
+    }
     // (where the path starts, and its components from there: a `./` or `../` path's own first component included)
     let (current, components) = if first == "." || first == ".." {
         if !path.contains('/') {
@@ -3092,6 +3096,8 @@ fn resolve_path(lua: &Lua, engine: &Rc<Engine>, path: &[u8], caller: Option<Inst
 
 /// What a path raises where the requiring context has no parent to go up to
 const NO_CONTEXT_PARENT: &str = "could not get parent of requiring context";
+/// What a path raises where there is no requiring context (no script)
+const NO_CONTEXT: &str = "could not reset to requiring context";
 
 /// Follows the `/`-separated `components` from `current`: `..` is a parent, `.` and an empty component nothing, any other a child
 /// by its exact name. A `..` past the root names the component before it, or the requiring context when none comes before.

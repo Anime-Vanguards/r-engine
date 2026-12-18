@@ -2633,7 +2633,8 @@ fn report_uncaught(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, err: Resu
     let fallback_script = engine.state.borrow().sched.thread_script(thread);
     match err {
         ResumeError::LogError(message, script) => {
-            engine.uncaught_log_error(&message, trace, script.or(fallback_script));
+            let context = super::lua::stubs::take_log_error_context();
+            engine.uncaught_log_error(&message, context, trace, script.or(fallback_script));
         }
         ResumeError::String(message, script) => {
             if super::lua::refs::is_stack_error_text(&message) && super::lua::refs::at_capacity(engine) {

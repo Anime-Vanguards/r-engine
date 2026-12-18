@@ -1,5 +1,4 @@
-//! Path2D against the layout: where a path's parent is (the emulator's `path2d` asks through its frame source), and
-//! the frame's point at which a path on screen has its spline brought up to date.
+//! Path2D against the layout: where a path's parent is (the emulator's `path2d` asks through its frame source).
 //!
 //! Measured in a rendered client (Studio 0.744; tools/parity/probes/path2d_layout.luau):
 //!
@@ -8,8 +7,6 @@
 //! - The curve queries see the parent as the last frame laid it out: a resize reaches them with the next frame. So
 //!   the frames are kept here ([`Frames`]), taken at every frame's layout and, for a parent first asked about
 //!   between frames, when it is asked.
-//! - The frame's layout brings the spline of a path up to date when its parent is shown (in an enabled
-//!   LayerCollector that is displayed, under visible ancestors), whatever the path's own Visible says.
 
 use std::rc::Rc;
 
@@ -52,7 +49,7 @@ fn current(engine: &Engine, parent: InstanceId) -> Option<Frame> {
     guard.as_ref()?.record(parent).map(frame_of)
 }
 
-/// The frame's layout: every path's parent as it is now, and the splines of the paths on screen.
+/// The frame's layout: every path's parent as it is now.
 fn frame_layout(engine: &Rc<Engine>) {
     let paths = core::parented(engine);
     if paths.is_empty() {
@@ -62,24 +59,18 @@ fn frame_layout(engine: &Rc<Engine>) {
         }
         return;
     }
-    let displayed = layout::displayed_roots(engine);
     let mut parents = FxHashMap::default();
     for path in paths {
         let Some(parent) = engine.state.borrow().dom.parent_of(path) else { continue };
         if !core::valid_parent(engine, Some(parent)) {
             continue;
         }
-        let shown = {
-            let Ok(guard) = engine.layout().try_borrow() else { continue };
-            let Some(layout) = guard.as_ref() else { continue };
-            let root = layout.find_root(&engine.state.borrow(), &engine.reflection, parent);
-            displayed.contains(&root) && layout.record(parent).is_some_and(|record| record.visible)
-        };
+        // (no layout yet, or one being made: nothing to read this frame)
+        if !engine.layout().try_borrow().is_ok_and(|guard| guard.is_some()) {
+            continue;
+        }
         if let Some(frame) = current(engine, parent) {
             parents.insert(parent, frame);
-        }
-        if shown {
-            core::laid_out(engine, path);
         }
     }
     engine.gui.path_frames.borrow_mut().parents = parents;

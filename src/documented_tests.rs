@@ -782,11 +782,12 @@ fn properties_keep_to_what_their_pages_say() {
             Instance.new("Keyframe", Sequence).Time = Time
         end
         assert(Sequence.Length == 2)
-        -- "anything longer causes a String too long error"
+        -- (Studio 0.751 refuses 200,000 characters and more, with its own message: studio_instance_errors.luau, docs_string_value.luau's server)
         local Value = Instance.new("StringValue")
-        Value.Value = string.rep("a", 200000)
-        local Ok, Problem = pcall(function() Value.Value = string.rep("a", 200001) end)
-        assert(not Ok and string.find(Problem, "String too long", 1, true))
+        Value.Value = string.rep("a", 199999)
+        local Ok, Problem = pcall(function() Value.Value = string.rep("a", 200000) end)
+        assert(not Ok and Problem == "Unable to assign property Value. Provided string length (200000) is greater than or equal to max length (200000)", Problem)
+        assert(#Value.Value == 199999)
         "##,
         1.0,
     );

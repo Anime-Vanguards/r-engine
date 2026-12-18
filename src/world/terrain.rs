@@ -1080,23 +1080,33 @@ pub fn install(engine: &Rc<Engine>) {
             let materials = materials.clone();
             Rc::new(move |lua, engine, id, args| set_material_slot(lua, engine, &materials, id, args))
         }),
+        // GetMaterialSlot: a slot set answers its material, variant and colour; one never set of 0 to 22 its default, the material
+        // of that place in MATERIALS with no variant and the terrain's colour for it (Air's and Water's black); any other slot, and
+        // one cleared since, answers no value at all (the page: nil). Studio 0.751, a play test's client and its server, two
+        // sessions each: tools/parity/probes/studio_terrain_slots.luau, recording parity/studio_terrain_slots/2026-12-18-211529-5e9c5a
         ("GetMaterialSlot", {
             let materials = materials.clone();
-            Rc::new(move |lua, engine, _, args| {
+            Rc::new(move |lua, engine, terrain, args| {
                 let index = super::camera_moves::int_argument(lua, engine, args, 1)?;
                 if !(0..SLOTS).contains(&index) {
                     return raise("slotIndex is out of range");
                 }
-                // (slots 0 and 1 hold Air and Water: a Studio 0.751 play test, studio_terrain_camera_edges)
-                if index < 2 {
-                    let fixed = if index == 0 { AIR } else { WATER };
-                    return Ok(values([crate::lua::enum_item_value(lua, engine, materials.items[usize::from(fixed)])?]));
-                }
-                let Some(slot) = engine.state.borrow().terrain.slot(index as u8).cloned() else { return Ok(values([LuaValue::Nil])) };
-                let [r, g, b] = slot.color;
+                let index = index as u8;
+                let (slot, default) = {
+                    let state = engine.state.borrow();
+                    (state.terrain.slot(index).cloned(), index < 2 || (usize::from(index) < MATERIALS.len() && state.terrain.slot_written(index)))
+                };
+                let (base, variant, [r, g, b]) = match slot {
+                    Some(slot) => (slot.base, slot.variant, slot.color),
+                    None if default => {
+                        let color = crate::world::terrain_colors::material_color(engine, terrain, MATERIALS[usize::from(index)]).unwrap_or(rbx_dom_weak::types::Color3::new(0.0, 0.0, 0.0));
+                        (index, String::new(), [color.r, color.g, color.b])
+                    }
+                    None => return Ok(none()),
+                };
                 Ok(values([
-                    crate::lua::enum_item_value(lua, engine, materials.items[usize::from(slot.base)])?,
-                    LuaValue::String(lua.create_string(&slot.variant)?),
+                    crate::lua::enum_item_value(lua, engine, materials.items[usize::from(base)])?,
+                    LuaValue::String(lua.create_string(&variant)?),
                     convert::to_lua(lua, engine, &Value::Color3(rbx_dom_weak::types::Color3::new(r, g, b)))?,
                 ]))
             })
@@ -1484,19 +1494,24 @@ mod tests {
 
     /// Terrain:SetMaterialSlot "Configures material slot `slotIndex` to use `baseMaterial` ... and `color` as a tint", throwing
     /// for slots 0, 1 and past 2 to 63, for a base that "is not a terrain material, or is Air or Water", and for a named
-    /// MaterialVariant that does not exist; GetMaterialSlot "Returns `nil` if the slot has never been set or was most recently
-    /// cleared", throwing outside 0 to 63; ResetMaterialSlot clears it. The slots reach r-object's voxels.
+    /// MaterialVariant that does not exist; GetMaterialSlot answers a default for slots 0 to 22 never set and nothing for the others
+    /// or a cleared one (Studio 0.751, studio_terrain_slots.luau; the page says nil), throwing outside 0 to 63; ResetMaterialSlot
+    /// clears it. The slots reach r-object's voxels.
     #[test]
     fn material_slots_set_read_and_clear() {
         let (lua, engine) = super::super::tests::start();
         super::super::tests::run(
             &lua,
             &engine,
-            r#"
+            r##"
             local Terrain = workspace.Terrain
-            assert(Terrain:GetMaterialSlot(23) == nil and Terrain:GetMaterialSlot(63) == nil)
-            -- (slots 0 and 1 read Air and Water: a Studio 0.751 play test, studio_terrain_camera_edges)
+            assert(select("#", Terrain:GetMaterialSlot(23)) == 0 and select("#", Terrain:GetMaterialSlot(63)) == 0)
+            -- (slots 0 to 22 read their default: Air's and Water's black, the others the terrain's colour: Studio 0.751,
+            -- studio_terrain_slots.luau)
             assert(Terrain:GetMaterialSlot(0) == Enum.Material.Air and Terrain:GetMaterialSlot(1) == Enum.Material.Water)
+            local Default, Named, Tint = Terrain:GetMaterialSlot(5)
+            assert(Default == Enum.Material.Brick and Named == "" and Tint == Terrain:GetMaterialColor(Enum.Material.Brick), tostring(Tint))
+            assert(select(3, Terrain:GetMaterialSlot(1)) == Color3.new(0, 0, 0))
             Terrain:SetMaterialSlot(23, Enum.Material.Rock, "", Color3.new(1, 0, 0))
             local Base, Variant, Color = Terrain:GetMaterialSlot(23)
             assert(Base == Enum.Material.Rock and Variant == "" and Color == Color3.new(1, 0, 0), tostring(Base))
@@ -1518,8 +1533,8 @@ mod tests {
             Terrain:SetMaterialSlot(24, Enum.Material.Rock, "Mossy", Color3.new(0, 1, 0))
             assert(select(2, Terrain:GetMaterialSlot(24)) == "Mossy")
             Terrain:ResetMaterialSlot(23)
-            assert(Terrain:GetMaterialSlot(23) == nil)
-            "#,
+            assert(select("#", Terrain:GetMaterialSlot(23)) == 0)
+            "##,
         );
         let bytes = engine.state.borrow().terrain.encode();
         // slot 23 cleared, then slot 24: Rock (Enum.Material 896), green, "Mossy"

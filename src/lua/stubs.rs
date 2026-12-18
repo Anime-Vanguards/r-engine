@@ -227,6 +227,8 @@ struct LogErrorTexts {
     count: u64,
     thread: usize,
     text: String,
+    /// The last table's `context`, which an uncaught one logs its line with ([`take_log_error_context`])
+    context: Option<LuaTable>,
 }
 
 thread_local! {
@@ -246,6 +248,11 @@ pub fn uncaught_log_error(since: u64, thread: &LuaThread, message: &str) -> bool
         let texts = texts.borrow();
         texts.count > since && texts.thread != thread.to_pointer() as usize && texts.text == message
     })
+}
+
+/// The `context` of the LogService error table turned into text last (see [`uncaught_log_error`]), taken
+pub fn take_log_error_context() -> Option<LuaTable> {
+    LOG_ERROR_TEXTS.with(|texts| texts.borrow_mut().context.take())
 }
 
 fn instance_of(value: &LuaValue) -> LuaResult<crate::InstanceId> {
@@ -835,13 +842,14 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     // a LogService error table turned into text ([`uncaught_log_error`])
     r.set(
         "LogErrorText",
-        super::lua_fn(lua, |lua, text: LuaString| {
+        super::lua_fn(lua, |lua, (text, context): (LuaString, Option<LuaTable>)| {
             let thread = lua.state() as usize;
             LOG_ERROR_TEXTS.with(|texts| {
                 let mut texts = texts.borrow_mut();
                 texts.count += 1;
                 texts.thread = thread;
                 texts.text = text.to_string_lossy();
+                texts.context = context;
             });
             Ok(())
         })?,

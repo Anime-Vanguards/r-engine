@@ -1026,7 +1026,7 @@ index 8cec57a..6644767 100644
 +                None | Some(LuaValue::Nil) => return Err(argument_missing(1)),
 +                Some(value) => reflected_float(lua, value).ok_or_else(|| unable_to_cast(value, "int"))?,
 +            };
-+            let index = index.trunc();
++            let index = index.round(); // (3.7 is index 4: Studio 0.751, r-engine's tools/parity/probes/studio_cframe_color_edges.luau)
 +            if index >= 0.0 && index < BRICK_COLOR_PALETTE.len() as f64 {
 +                Ok(color_from_number(BRICK_COLOR_PALETTE[index as usize]))
              } else {
@@ -1129,7 +1129,13 @@ index 8cec57a..6644767 100644
  
  fn color_from_number(index: u16) -> BrickColor {
      BRICK_COLOR_VALUES
-@@ -181,29 +229,24 @@ fn color_from_name(name: impl AsRef<str>) -> BrickColor {
+@@ -176,34 +224,29 @@ fn color_from_name(name: impl AsRef<str>) -> BrickColor {
+     let name = name.as_ref();
+     BRICK_COLOR_VALUES
+         .iter()
+-        .find(|color| color.1 == name)
++        .filter(|color| color.1 == name).min_by_key(|color| !BRICK_COLOR_PALETTE.contains(&color.0)) // (of a name's two colours the palette's, else the first: Gold 333 not 127, Deep orange 1005 not 1017; Studio 0.751, studio_cframe_color_edges.luau)
+         .unwrap_or(BRICK_COLOR_DEFAULT_VALUE)
          .into()
  }
  

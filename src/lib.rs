@@ -1771,12 +1771,14 @@ impl Engine {
         }
     }
 
-    /// A LogService error table no script caught (LogService:Error, or :Log with MessageError): its method logged the message
-    /// when it was called, so the thread's end logs no error line of its own but the stack, each line apart as MessageInfo:
-    /// "Stack Begin", a `Script '<chunk>', Line <n>` line per frame, "Stack End". Measured in a playing client (Studio 0.744):
-    /// so for a spawned thread, a deferred one, an event handler and a caught table thrown again; ScriptContext.Error gets the
-    /// error's text as for any error. Studio's edit session the same (0.748, a spawned thread: logservice_edit.luau).
-    pub fn uncaught_log_error(&self, message: &str, trace: Option<String>, script: Option<InstanceId>) {
+    /// A LogService error table no script caught (LogService:Error, or :Log with MessageError): its message as an error line with
+    /// the table's `context`, then the stack, each line apart as MessageInfo: "Stack Begin", a `Script '<chunk>', Line <n>` line per
+    /// frame, "Stack End". Measured in a playing client (Studio 0.744) for a spawned thread, a deferred one, an event handler and a
+    /// caught table thrown again; ScriptContext.Error gets the error's text as for any error. Studio's edit session the same (0.748,
+    /// a spawned thread: logservice_edit.luau). Since Studio 0.751 the method logs nothing when called, so a table a script catches
+    /// logs nothing at all (client and server: tools/parity/probes/logservice_methods.luau).
+    pub fn uncaught_log_error(&self, message: &str, context: Option<mlua::Table>, trace: Option<String>, script: Option<InstanceId>) {
+        self.output_with_context("error", message, None, context.map(|table| Value::Lua(Box::new(mlua::Value::Table(table)))));
         self.output("info", "Stack Begin", None);
         for frame in trace.as_deref().map(stack_frames).unwrap_or_default() {
             self.output("info", frame, None);

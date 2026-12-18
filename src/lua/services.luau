@@ -1645,30 +1645,34 @@ end)
 local function LogErrorText(Self)
 	local Message = rawget(Self, "message")
 	local Text = if type(Message) == "string" then Message elseif type(Message) == "number" then tostring(Message) else "Error occurred"
-	R.LogErrorText(Text)
+	R.LogErrorText(Text, rawget(Self, "context"))
 	return Text
 end
 
 -- One line: the message checked (`Position`: its argument's place counting the service, 2 or 3), written and its placeholders
--- filled; the line logged with a copy of the context. Returns the text and the template.
-local function LogLine(Kind, Message, Given, Position)
+-- filled; the line logged with a copy of the context, unless `Quiet`. Returns the text and the template.
+local function LogLine(Kind, Message, Given, Position, Quiet)
 	if Message == nil then
 		error(`Argument {Position} missing or nil`, 0)
 	end
 	local Template = LogMessage(Message, Position - 1)
 	local Context = if type(Given) == "table" then Given else nil
 	local Text = if Context then LogRender(Template, Context) else Template
-	R.LogLine(Kind, Text, if Context then LogContext(Context) else nil)
+	if not Quiet then
+		R.LogLine(Kind, Text, if Context then LogContext(Context) else nil)
+	end
 	Charge(Cost.LogCall)
 	return Text, Template, Context
 end
 
--- An error line, then the error table, thrown (measured): `message` (the text), `template` (the message as given), `context`
--- (a copy of its own; an empty table without one), `stack` ("Stack Begin", a `Script '<chunk>', Line <n>` line per frame of the
--- calling script, "Stack End"), and a metatable of its own whose __tostring gives the message. Not caught, it logs no other
--- error line: Engine::uncaught_log_error.
+-- The error table, thrown (measured): `message` (the text), `template` (the message as given), `context` (a copy of its own; an
+-- empty table without one), `stack` ("Stack Begin", a `Script '<chunk>', Line <n>` line per frame of the calling script, "Stack
+-- End"), and a metatable of its own whose __tostring gives the message. Nothing is logged at the call: a table a script catches
+-- logs nothing, one no script catches logs its message with its context, then its stack (Engine::uncaught_log_error). Studio
+-- 0.751, three sessions of a play test's client and server: logservice_methods.luau `thrown 0`, `uncaught`, `rethrown` (0.744
+-- logged the line at the call).
 local function LogError(Message, Given, Position)
-	local Text, Template, Context = LogLine("error", Message, Given, Position)
+	local Text, Template, Context = LogLine("error", Message, Given, Position, true)
 	local Thrown = {}
 	Thrown.message = Text
 	Thrown.stack = R.LogStack(debug.traceback())
@@ -4147,9 +4151,10 @@ do
 		end
 		return coroutine.yield()
 	end)
+	-- (the page says a LocalScript's, but a Studio 0.751 play test's server runs it and fires BubbleDisplayed with the part and a
+	-- TextChatMessage, three sessions of an unmodified Studio and two of our own automation tool's: docs_text_chat_service.luau)
 	Method("TextChatService", "DisplayBubble", function(Self, ...)
 		local Target, Text = CastAll({ { "Object" }, { "string" } }, ...)
-		ClientOnly("DisplayBubble")
 		local Message = NewMessage(Text, "")
 		local Callback = R.GetCallback(Self, "OnBubbleAdded")
 		if Callback then
@@ -4469,8 +4474,17 @@ do
 end
 -- The clips a script makes of an animated image's frames (AnimationClipProvider), as Roblox's documentation states them: by the content's
 -- URI, each clip by its name, "only on the client or server that created it". The clips an asset itself has are the web's: a
--- content no clip was made of reports itself
+-- content no clip was made of reports itself. Studio 0.751 has the feature off: the first call raises "AnimatedImage is not enabled"
+-- (no position), on a play test's client and its server (docs_animated_image_clips.luau, recordings
+-- parity/docs_animated_image_clips/2026-12-18-203150-f4644a and parity-server/docs_animated_image_clips/2026-12-18-091550-dd3e76), so
+-- every member raises it while AnimatedImageEnabled is off.
 do
+	local AnimatedImageEnabled = false
+	local function Gate()
+		if not AnimatedImageEnabled then
+			error("AnimatedImage is not enabled", 0)
+		end
+	end
 	local Made, Signals = {}, {}
 	local function Key(Content)
 		return if typeof(Content) == "Content" then (Content.Uri or Content.Object or "") else tostring(Content)
@@ -4499,6 +4513,7 @@ do
 		return Copy
 	end
 	Method("AnimationClipProvider", "AddAnimatedImageClipAsync", function(_, Content, Name, List)
+		Gate()
 		local Id = Key(Content)
 		Made[Id] = Made[Id] or {}
 		local Kept
@@ -4517,22 +4532,26 @@ do
 		end
 	end)
 	Method("AnimationClipProvider", "GetAnimatedImageClipsAsync", function(_, Content)
+		Gate()
 		if not Made[Key(Content)] then
 			Missing("AnimationClipProvider", "GetAnimatedImageClipsAsync")
 		end
 		return Names(Content)
 	end)
 	Method("AnimationClipProvider", "GetAnimatedImageClipFramesAsync", function(_, Content, Name)
+		Gate()
 		local Found = Clip(Content, Name, "GetAnimatedImageClipFramesAsync")
 		return if Found then Frames(Found.Frames) else {}
 	end)
 	Method("AnimationClipProvider", "GetAnimatedImageClipsChangedSignal", function(_, Content)
+		Gate()
 		local Id = Key(Content)
 		Signals[Id] = Signals[Id] or R.NewSignal("AnimatedImageClipsChanged")
 		return Signals[Id]
 	end)
 	-- (the frame a time falls in, from 1; a time past the end keeps the last: the docs say neither)
 	Method("AnimationClipProvider", "GetAnimatedImageFrameIndexAtTimeAsync", function(_, Content, Name, Time)
+		Gate()
 		local Found = Clip(Content, Name, "GetAnimatedImageFrameIndexAtTimeAsync")
 		local List = if Found then Found.Frames else {}
 		local Ends = 0

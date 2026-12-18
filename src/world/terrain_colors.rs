@@ -82,6 +82,18 @@ fn color(args: &Args) -> Result<Color3, Flow> {
     Ok(Color3::new(next(), next(), next()))
 }
 
+/// The colour the terrain material named `name` (one of [`MATERIALS`]) has in `terrain`'s colours: the place's, else Roblox's
+/// default; None for Air and Water, which have none
+pub(crate) fn material_color(engine: &Engine, terrain: InstanceId, name: &str) -> Option<Color3> {
+    let material = TerrainMaterials::from_str(name).ok()?;
+    let property = engine.reflection.name_id("MaterialColors")?;
+    let colors = match engine.state.borrow().dom.raw_get(terrain, property) {
+        Some(Value::String(bytes)) => MaterialColors::decode(bytes.as_bytes()).unwrap_or_default(),
+        _ => MaterialColors::new(),
+    };
+    Some(Color3::from(colors.get_color(material)))
+}
+
 /// A colour's channel as the byte that is kept: `floor(c * 256)` as a 32-bit integer (i32::MIN where it is none: infinite, NaN,
 /// 1e10), at most 255, its low 8 bits (measured: 2 keeps 255, -1 keeps 0, -0.001 keeps 255, inf and 1e10 keep 0)
 fn byte(channel: f32) -> u8 {

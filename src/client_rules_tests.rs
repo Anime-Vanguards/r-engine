@@ -91,6 +91,18 @@ fn registering_a_clip_is_refused_in_a_live_game() {
     let studio = run(play(), source, 0.0);
     assert_eq!(studio[0], "print: ok string", "{studio:?}");
     assert_eq!(studio[2], "print: ok string", "{studio:?}");
+    // a Studio play test's server registers a clip, but refuses the Active two (Studio 0.751, docs_animation_clip_provider.luau)
+    let server = run(server(), source, 0.0);
+    assert_eq!(
+        server,
+        [
+            "print: ok string",
+            "print: Argument 1 missing or nil",
+            "print: Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.",
+            "print: ok string",
+            "print: Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.",
+        ]
+    );
 }
 
 /// GetScreenResolution is a core script's: a game script gets the capability error on both sides. TouchControlsEnabled starts true;

@@ -2025,13 +2025,21 @@ fn dom_lune_datatypes_including_axes_and_faces_read_repeatedly_with_metatables()
 /// Typed `lua_fn` callbacks preserve mlua's `bad argument #N: ` prefix on argument conversion errors.
 #[test]
 fn typed_lua_callbacks_keep_bad_argument_prefix() {
+    // (Enum's FromName checked its own self this way until it took Studio's argument checks: a callback of its own here)
+    let lua = Lua::new();
+    let typed = engine_lua::lua_fn(&lua, |_, _: LuaAnyUserData| Ok(())).expect("callback");
+    let error = typed.call::<()>("Plastic").expect_err("a string is no userdata").to_string();
+    assert!(error.contains("bad argument #1: error converting Lua string to userdata"), "{error}");
+    // Enum:FromName and FromValue check their argument as Studio 0.751 does (tools/parity/probes/studio_enum_names.luau)
     assert_script(
         r#"
-        local Ok1, Err1 = pcall(function()
-            return (Enum.Material :: any).FromName("Plastic")
-        end)
-        assert(not Ok1, "expected FromName('Plastic') to fail")
-        assert(string.find(tostring(Err1), "bad argument #1: error converting Lua string to userdata", 1, true), tostring(Err1))
+        local Ok, Problem = pcall(function() return Enum.NormalId:FromName(1 :: any) end)
+        assert(not Ok and string.find(Problem, "invalid argument #2 to 'FromName' (string expected, got number)", 1, true), Problem)
+        Ok, Problem = pcall(function() return Enum.NormalId:FromValue("1" :: any) end)
+        assert(not Ok and string.find(Problem, "invalid argument #2 to 'FromValue' (number expected, got string)", 1, true), Problem)
+        Ok, Problem = pcall(function() return Enum.NormalId:FromValue(nil :: any) end)
+        assert(not Ok and string.find(Problem, "(number expected, got nil)", 1, true), Problem)
+        assert(Enum.NormalId:FromValue(1.5) == Enum.NormalId.Top and Enum.NormalId:FromName("top") == nil)
         "#,
     );
 }

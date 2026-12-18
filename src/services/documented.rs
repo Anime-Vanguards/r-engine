@@ -10,7 +10,10 @@
 //! - KeyframeSequence.Length: "the Keyframe with the highest Time property, determines the length" (KeyframeSequence.yaml).
 //! - CharacterMesh's MeshContent, BaseTextureContent and OverlayTextureContent and its MeshId, BaseTextureId and OverlayTextureId:
 //!   "Underlying storage for legacy MeshId: the two stay in sync" (CharacterMesh.yaml).
-//! - StringValue.Value holds 200,000 characters; "anything longer causes a String too long error" (StringValue.yaml).
+//! - StringValue.Value: the page's "can't be more than 200,000 characters; anything longer causes a String too long error" is
+//!   overruled by Studio 0.751: a play test's client refuses 200,001 with "Unable to assign property Value. Provided string length
+//!   (200001) is greater than or equal to max length (200000)" (tools/parity/probes/studio_instance_errors.luau), and our own
+//!   automation tool's server refuses 200,000 too (docs_string_value.luau, recording automation/server/docs_string_value).
 
 use std::rc::Rc;
 
@@ -25,7 +28,7 @@ use crate::{
     value::Value,
 };
 
-/// StringValue.Value's limit, in bytes
+/// StringValue.Value's limit, in bytes: a string this long or longer is refused
 const STRING_VALUE_LIMIT: usize = 200_000;
 
 #[inline(never)]
@@ -42,9 +45,12 @@ pub(crate) fn install(behaviors: &mut Behaviors, reflection: &Reflection) {
         behaviors.add_setter(class, name, Rc::new(move |lua, engine, id, value| {
             let cast = cast_write(lua, engine, id, name, &value)?;
             if let Value::String(text) = &cast
-                && text.as_bytes().len() > STRING_VALUE_LIMIT
+                && text.as_bytes().len() >= STRING_VALUE_LIMIT
             {
-                return raise("String too long");
+                return raise(format!(
+                    "Unable to assign property Value. Provided string length ({}) is greater than or equal to max length ({STRING_VALUE_LIMIT})",
+                    text.as_bytes().len()
+                ));
             }
             set_property(engine, id, name, cast);
             Ok(())

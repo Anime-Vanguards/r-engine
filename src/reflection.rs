@@ -327,14 +327,29 @@ impl Limits {
             ("PointLight" | "SpotLight" | "SurfaceLight", "Range") => Limits::Range(f64::NEG_INFINITY, 120.0),
             ("Beam" | "Trail", "LightInfluence") => Limits::Range(0.0, 1.0),
             ("Fire", "Heat") => Limits::Range(-25.0, 25.0),
-            // ("It must be in the range of 2 to 30", "[0, 1]", "[-25, 25]", "[0.1, 100]", "Value between 0 and 1")
+            // ("It must be in the range of 2 to 30", "[0, 1]", "[-25, 25]", "[0.1, 100]"). The pages give each TimeScale of Fire, Smoke,
+            // Sparkles and Explosion as "a value between 0 and 1", but a Studio 0.751 play test's client and our own automation tool's
+            // server keep 2 and -1 as written (tools/parity/probes/studio_fx_ranges.luau), so those four keep any number
             ("Fire", "Size") => Limits::Range(2.0, 30.0),
             ("Smoke", "Opacity") => Limits::Range(0.0, 1.0),
             ("Smoke", "RiseVelocity") => Limits::Range(-25.0, 25.0),
             ("Smoke", "Size") => Limits::Range(0.1_f32 as f64, 100.0),
-            ("Fire" | "Smoke" | "Sparkles" | "Explosion", "TimeScale") => Limits::Range(0.0, 1.0),
             ("Atmosphere", "StartDistance") => Limits::Range(0.0, f64::INFINITY),
             ("Lighting", "AmbientOcclusionIntensity") => Limits::Range(0.0, 1.0),
+            // (measured: a Studio 0.751 play test's client and our own automation tool's server keep a write past an end at it,
+            // tools/parity/probes/studio_fx_ranges.luau; Clouds.Cover's page: "Valid range is from 0 to 1", Trail's and Beam's
+            // Brightness "any number within the range of 0 to 10000". An end with no write past it in the probe is open)
+            ("Clouds", "Cover") => Limits::Range(0.0, 1.0),
+            ("Sky", "StarCount") => Limits::Range(0.0, 5000.0),
+            ("Explosion", "BlastRadius") => Limits::Range(0.0, 100.0),
+            ("Explosion", "DestroyJointRadiusPercent") => Limits::Range(0.0, 1.0),
+            ("Trail", "Lifetime") => Limits::Range(0.01_f32 as f64, 20.0),
+            ("Trail" | "Beam", "Brightness") => Limits::Range(0.0, 10000.0),
+            ("Trail" | "Beam", "LightEmission") => Limits::Range(0.0, 1.0),
+            ("Beam", "Segments") => Limits::Range(1.0, f64::INFINITY),
+            ("ParticleEmitter", "FlipbookSizeX") => Limits::Range(1.0, f64::INFINITY),
+            ("Light", "Brightness") => Limits::Range(0.0, f64::INFINITY),
+            ("SpotLight" | "SurfaceLight", "Angle") => Limits::Range(0.0, 180.0),
             ("Sky", "SunAngularSize") => Limits::Range(0.0, 60.0),
             ("Dialog", "TriggerDistance") => Limits::Range(0.0, 400.0),
             // (each "Ranges from ... to ..." of its reference page, AudioReverb.yaml, AudioFader.yaml and AudioEqualizer.yaml (MidRange:

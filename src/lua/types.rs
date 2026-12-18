@@ -423,19 +423,24 @@ fn register_instance_handle(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             None if args.is_empty() => raise_at_caller("missing argument #1 to 'Wait' (InstanceHandle expected)"),
             None => raise_at_caller(format!("invalid argument #1 to 'Wait' (InstanceHandle expected, got {})", typeof_value(&e, args.get(0)))),
             Some(target) => {
+                // (a timeout that is no number raises Luau's check from the calling line, one not above 0 its own message without a
+                // position: Studio 0.751, a play test's client and our own automation tool's server, `Wait(0)` and `Wait(-1)` "illegal
+                // argument #2 (timeOut must be greater than 0)", `Wait("x")` "invalid argument #2 (number expected, got string)";
+                // tools/parity/probes/studio_datatype_errors.luau)
                 let timeout = match args.get(1) {
-                    LuaValue::Nil => None,
-                    LuaValue::Number(number) => Some(*number),
-                    LuaValue::Integer(number) => Some(*number as f64),
-                    _ => Some(f64::NAN),
+                    LuaValue::Nil => Some(None),
+                    LuaValue::Number(number) => Some(Some(*number)),
+                    LuaValue::Integer(number) => Some(Some(*number as f64)),
+                    value @ LuaValue::String(_) => lua.coerce_number(value.clone()).ok().flatten().map(Some),
+                    _ => None,
                 };
-                if timeout.is_some_and(|timeout| timeout.is_nan() || timeout <= 0.0) {
-                    raise_plain("timeout must be a number greater than zero")
-                } else {
-                    match target.filter(|id| e.state.borrow().dom.get(*id).is_some()) {
+                match timeout {
+                    None => raise_at_caller(format!("invalid argument #2 (number expected, got {})", typeof_value(&e, args.get(1)))),
+                    Some(Some(timeout)) if timeout.is_nan() || timeout <= 0.0 => raise_plain("illegal argument #2 (timeOut must be greater than 0)"),
+                    Some(_) => match target.filter(|id| e.state.borrow().dom.get(*id).is_some()) {
                         Some(id) => super::instance_value(lua, &e, id).map(|value| values([value])).map_err(Flow::from),
                         None => Ok(values([LuaValue::Nil])),
-                    }
+                    },
                 }
             }
         })
@@ -583,32 +588,51 @@ fn register_enums(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             Ok(table)
         })?)?,
     )?;
+    // FromName takes a string and FromValue a number, nothing converted: another value raises from the calling line as Luau's
+    // checks do, and FromValue reads a fraction toward zero (Studio 0.751, a play test's client and our own automation tool's
+    // server: `FromName(1)` raises "invalid argument #2 to 'FromName' (string expected, got number)", `FromValue("1")` "... (number
+    // expected, got string)", `FromValue(nil)` "... got nil)", `NormalId:FromValue(1.5)` is Top; tools/parity/probes/studio_enum_names.luau)
+    fn enum_argument<'a>(engine: &Engine, args: &'a Args, function: &str, expected: &str) -> Result<(u32, &'a LuaValue), Flow> {
+        let LuaValue::UserData(this) = args.get(0) else { return raise(format!("Expected ':' not '.' calling member function {function}")) };
+        let id = this.borrow::<LEnum>()?.0;
+        if args.len() < 2 {
+            return raise_at_caller(format!("missing argument #2 to '{function}' ({expected} expected)"));
+        }
+        let value = args.get(1);
+        let fits = match expected {
+            "string" => matches!(value, LuaValue::String(_)),
+            _ => matches!(value, LuaValue::Number(_) | LuaValue::Integer(_)),
+        };
+        if !fits {
+            return raise_at_caller(format!("invalid argument #2 to '{function}' ({expected} expected, got {})", super::typeof_value(engine, value)));
+        }
+        Ok((id, value))
+    }
     members.set(
         "FromName",
-        named(lua, "FromName", Library, super::lua_fn(lua, |lua, (this, name): (LuaAnyUserData, LuaValue)| {
+        super::library_function(lua, "FromName", |lua, args| {
             let engine = engine_of(lua);
-            let id = this.borrow::<LEnum>()?.0;
-            let LuaValue::String(name) = name else { return Ok(LuaValue::Nil) };
-            match engine.reflection.enums[id as usize].by_name.get(&*name.to_string_lossy()) {
-                Some(&item) => enum_item_value(lua, &engine, item),
-                None => Ok(LuaValue::Nil),
-            }
-        })?)?,
+            let args = Args::new(args);
+            let (id, name) = enum_argument(&engine, &args, "FromName", "string")?;
+            let LuaValue::String(name) = name else { return Ok(values([LuaValue::Nil])) };
+            Ok(values([match engine.reflection.enums[id as usize].by_name.get(&*name.to_string_lossy()) {
+                Some(&item) => enum_item_value(lua, &engine, item)?,
+                None => LuaValue::Nil,
+            }]))
+        })?,
     )?;
     members.set(
         "FromValue",
-        named(lua, "FromValue", Library, super::lua_fn(lua, |lua, (this, value): (LuaAnyUserData, LuaValue)| {
+        super::library_function(lua, "FromValue", |lua, args| {
             let engine = engine_of(lua);
-            let id = this.borrow::<LEnum>()?.0;
-            let number = number_of(&value);
-            if number.fract() != 0.0 {
-                return Ok(LuaValue::Nil);
-            }
-            match engine.reflection.enums[id as usize].by_value.get(&(number as i64)) {
-                Some(&item) => enum_item_value(lua, &engine, item),
-                None => Ok(LuaValue::Nil),
-            }
-        })?)?,
+            let args = Args::new(args);
+            let (id, value) = enum_argument(&engine, &args, "FromValue", "number")?;
+            let number = number_of(value).trunc();
+            Ok(values([match number.is_finite().then(|| engine.reflection.enums[id as usize].by_value.get(&(number as i64))).flatten() {
+                Some(&item) => enum_item_value(lua, &engine, item)?,
+                None => LuaValue::Nil,
+            }]))
+        })?,
     )?;
     engine.lua.borrow_mut().enum_members = Some(members.clone());
     let e = engine.clone();
@@ -1207,6 +1231,11 @@ fn register_font(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         wrapped(lua, engine, "fromName", move |lua, args| {
             let args = Args::new(args);
             let name = family_arg(lua, &e, &args, "fromName")?;
+            // (an empty name, or one with a space, raises this without a position: Studio 0.751, a play test's client and our own
+            // automation tool's server, tools/parity/probes/studio_cframe_color_edges.luau `font-from-name-`)
+            if name.is_empty() || !name.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-') {
+                return raise_plain("Name passed to Font.fromName must only contain alphanumeric characters, underscores, and hyphens.");
+            }
             let font = FontValue {
                 family: Str::from(format!("rbxasset://fonts/families/{name}.json")),
                 weight: weight(lua, &e, args.get(1), "fromName")?,

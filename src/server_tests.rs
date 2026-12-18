@@ -842,9 +842,10 @@ fn a_servers_message_out_is_queued_with_a_context_argument() {
     scheduler::run_until(&lua, &engine, now + 0.1).unwrap();
     call.finish(&lua, &engine).expect("the script runs to its end");
     let lines: Vec<String> = engine.state.borrow().output.entries.iter().map(|e| format!("{}: {}", e.kind, e.message)).collect();
-    assert!(has(&lines, "print: marks after-info,after-error:table:e 2,|hb,i 1:MessageInfo:3:a=1,p:MessageOutput:3:,e 2:MessageError:3:a=2,outer:MessageInfo:3:"), "{lines:?}");
+    // (a caught LogService:Error logs nothing: Studio 0.751, tools/parity/probes/logservice_methods.luau `thrown 0`)
+    assert!(has(&lines, "print: marks after-info,after-error:table:e 2,|hb,i 1:MessageInfo:3:a=1,p:MessageOutput:3:,outer:MessageInfo:3:"), "{lines:?}");
     // (the output keeps every line, the one no handler heard included)
-    assert!(has(&lines, "info: i 1") && has(&lines, "error: e 2") && has(&lines, "info: inner"), "{lines:?}");
+    assert!(has(&lines, "info: i 1") && !has(&lines, "error: e 2") && has(&lines, "info: inner"), "{lines:?}");
 }
 
 /// An R15 body's MeshParts keep the size their meshes were made at as MeshSize (InitialSize), each part's unscaled size, when

@@ -192,7 +192,7 @@ fn the_list_checks_its_arguments_as_roblox_does() {
             "Argument 1 missing or nil Unable to cast double to Path2DControlPoint Argument 2 missing or nil",
             "Path2D:InsertControlPoint() at index 5 access out of bounds Attempting to use Path2D with invalid parent",
             "Path2D:UpdateControlPoint() at index 4 access out of bounds Attempting to use Path2D with invalid parent",
-            "Path2D:RemoveControlPoint() at index 4 access out of bounds Spline removing control point at index 1 access out of bounds 10,0;30,0",
+            "Path2D:RemoveControlPoint() at index 4 access out of bounds ok 10,0;30,0",
             "Path2D:SetControlPoints() only supports 100 control points. 100",
             "Path2D:InsertControlPoint() only supports 100 control points. Path2D:InsertControlPoint() at index 102 access out of bounds",
         ]
@@ -200,7 +200,10 @@ fn the_list_checks_its_arguments_as_roblox_does() {
 }
 
 #[test]
-fn the_spline_trails_the_list_until_a_query() {
+/// An edit goes through right after a set, after a frame and on a clone: Studio 0.751's play test client and server raise
+/// nothing there, where 0.744 and 0.747 raised "Spline inserting control point at index 1 access out of bounds"
+/// (tools/parity/probes/path2d.luau, "set then insert 2" and on)
+fn edits_go_through_after_a_set_a_frame_and_on_a_clone() {
     let lines = printed(&format!(
         r#"{HELPERS}
         local Holder = Instance.new("Frame")
@@ -208,19 +211,16 @@ fn the_spline_trails_the_list_until_a_query() {
         Path.Parent = Holder
         local Three = {{ Point(Offset(0, 0)), Point(Offset(10, 0)), Point(Offset(10, 10)) }}
         Path:SetControlPoints(Three)
-        -- the spline is still empty: an edit past its end raises, and the list keeps the edit
         print(Try(function() Path:InsertControlPoint(2, Point(Offset(4, 4))) end), Positions(Path))
         print(Try(function() Path:InsertControlPoint(1, Point(Offset(5, 5))) end), Try(function() Path:UpdateControlPoint(3, Point()) end))
         Path:SetControlPoints(Three)
         print(Path:GetLength(), Try(function() Path:InsertControlPoint(4, Point(Offset(4, 4))) end))
-        -- a frame does not bring it up to date where no layout shows the path
         local Loose = Instance.new("Path2D")
         Loose:SetControlPoints(Three)
         Loose.Parent = Holder
         task.wait()
         task.wait()
         print(Try(function() Loose:RemoveControlPoint(3) end))
-        -- a clone has the points and an empty spline
         local Copy = Path:Clone()
         Copy.Parent = Holder
         print(Positions(Copy), Try(function() Copy:InsertControlPoint(5, Point()) end), Try(function() Copy:InsertControlPoint(1, Point()) end))
@@ -229,11 +229,11 @@ fn the_spline_trails_the_list_until_a_query() {
     assert_eq!(
         lines,
         [
-            "Spline inserting control point at index 1 access out of bounds 0,0;4,4;10,0;10,10",
-            "ok Spline updating control point at index 2 access out of bounds",
+            "ok 0,0;4,4;10,0;10,10",
+            "ok ok",
             "20 ok",
-            "Spline removing control point at index 2 access out of bounds",
-            "0,0;10,0;10,10;4,4 Spline inserting control point at index 4 access out of bounds ok",
+            "ok",
+            "0,0;10,0;10,10;4,4 ok ok",
         ]
     );
 }
@@ -274,7 +274,8 @@ fn control_point_changed_fires_deferred_for_every_edit_that_went_through() {
         Flush()
         "#
     ));
-    assert_eq!(lines, ["[] point0 point0", "[] point0 point0 point0", "[] point0", "[] Thickness Thickness Closed"]);
+    // (the insert right after a set goes through, as a Studio 0.751 play test lets it: tools/parity/probes/path2d.luau)
+    assert_eq!(lines, ["[] point0 point0", "[] point0 point0 point0", "[] point0 point0", "[] Thickness Thickness Closed"]);
 }
 
 #[test]
@@ -431,7 +432,6 @@ fn the_points_are_bytes_a_file_and_a_clone_carry() {
         r#"
         local Stored = __holder.Stored
         local Copy = Stored:Clone()
-        -- (the copy's spline is empty: the removal raises after the list changed)
         pcall(function() Copy:RemoveControlPoint(1) end)
         print(#Stored:GetControlPoints(), Stored:GetControlPoint(1), #Copy:GetControlPoints(), Copy:GetControlPoint(1).Position)
         "#,
@@ -446,20 +446,12 @@ fn the_points_are_bytes_a_file_and_a_clone_carry() {
 /// A host with a layout says where a path's parent is: positions resolve against that rectangle, offsets stay
 /// pixels, and a turned parent turns the curve (the numbers of tools/parity/expected/path2d_layout.txt).
 #[test]
-fn a_host_places_the_parent_and_brings_the_spline_up_to_date() {
+fn a_host_places_the_parent() {
     let (lua, engine) = start();
     let turn = 30f32.to_radians();
     let (sin, cos) = turn.sin_cos();
     // a 100 by 60 parent at (100, 200), turned 30 degrees about its middle (150, 230)
     let turned = [cos, sin, -sin, cos, 150.0 - cos * 150.0 + sin * 230.0, 230.0 - sin * 150.0 - cos * 230.0];
-    let shown = engine.clone();
-    let laid_out = lua
-        .create_function(move |_, path: LuaAnyUserData| {
-            path2d::laid_out(&shown, engine_lua::raw::instance_of_ud(&path).ok_or_else(|| LuaError::runtime("Instance expected"))?);
-            Ok(())
-        })
-        .unwrap();
-    engine.lua.borrow().shared.as_ref().unwrap().raw_set("__laidOut", laid_out).unwrap();
     path2d::set_frame_source(
         &engine,
         Rc::new(move |engine, parent| {
@@ -508,9 +500,6 @@ fn a_host_places_the_parent_and_brings_the_spline_up_to_date() {
         Report("unplaced", Under("Other", { Point(Offset(3, 4)), Point(Offset(13, 4)) }), 0.5)
         local Shown = Under("Plain", { Point(), Point(), Point() })
         print(pcall(function() Shown:InsertControlPoint(4, Point()) end))
-        -- the host's layout shows the path: its spline holds the four points, and the next insert goes through
-        __laidOut(Shown)
-        print(pcall(function() Shown:InsertControlPoint(5, Point()) end))
         "#,
         0.1,
     );
@@ -525,7 +514,6 @@ fn a_host_places_the_parent_and_brings_the_spline_up_to_date() {
             "negative 91.2414 | -6 89 11 181 | 0.85 0 1.15 0 | 15 90",
             "turned 119.237 | 120.699 178.019 179.301 281.981 | 0.45 0 0.25 0 | 56.6025 101.962",
             "unplaced 10 | 2 3 14 5 | 0 8 0 4 | 10 0",
-            "false Spline inserting control point at index 3 access out of bounds",
             "true",
         ]
     );

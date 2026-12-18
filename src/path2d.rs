@@ -5,10 +5,10 @@
 //!
 //! - The points are the hidden property `PropertiesSerialize` ([`encode`]: what a model file stores), so a clone, a
 //!   model file and a recording carry them; a script reaches them through the methods only.
-//! - Behind the list sits the spline the engine draws, and it trails the list: SetControlPoints does not touch it,
-//!   Insert / Update / Remove edit the list and then the spline, and raise when the spline is shorter than the edit
-//!   needs (the list keeps the edit). A curve query, and the layout of a path that is on screen ([`laid_out`], a
-//!   host's), bring it up to date. Only its length is kept here ([`Paths::spline`]).
+//! - Insert / Update / Remove edit the list and fire ControlPointChanged whatever was asked of the path before. (Studio 0.744
+//!   and 0.747 kept a spline behind the list that trailed it and raised "Spline inserting control point at index 3 access out
+//!   of bounds" for an edit past it; a Studio 0.751 play test's client and server raise nothing there: path2d.luau's
+//!   "set then insert 2" and the rest, recordings parity/path2d/2026-12-18 and parity-server/path2d/2026-12-18.)
 //! - A path resolves against its parent, a GuiObject or a LayerCollector ([`Frame`]): positions against the parent's
 //!   rectangle, tangents as sizes. The core has no layout: a parent measures nothing there (a ScreenGui or SurfaceGui
 //!   800 by 600, as one outside the DataModel does in Roblox), and a host with a layout answers for the parents it
@@ -524,8 +524,6 @@ struct Names {
 #[derive(Default)]
 struct Paths {
     names: RefCell<Option<Rc<Names>>>,
-    /// How many points the spline behind each path holds (absent: none)
-    spline: RefCell<FxHashMap<InstanceId, usize>>,
     /// The paths that have a parent
     parented: RefCell<FxHashSet<InstanceId>>,
     frames: RefCell<Option<FrameSource>>,
@@ -553,12 +551,6 @@ fn names(engine: &Engine) -> Option<Rc<Names>> {
 /// last frame laid it out (a resize reaches the queries with the next frame): the host's answer is that rectangle.
 pub fn set_frame_source(engine: &Engine, source: FrameSource) {
     *paths(engine).frames.borrow_mut() = Some(source);
-}
-
-/// A host's layout laid out `path`'s parent with the path on screen: its spline now holds its points.
-pub fn laid_out(engine: &Engine, path: InstanceId) {
-    let count = control_points(&engine.state.borrow(), &engine.reflection, path).len();
-    paths(engine).spline.borrow_mut().insert(path, count);
 }
 
 /// Every Path2D that has a parent, in no order (a host picks the ones its layout shows).
@@ -728,20 +720,8 @@ fn changed(engine: &Engine, names: &Names, path: InstanceId) {
     core::fire_event(&mut engine.state.borrow_mut(), path, names.changed, Vec::new());
 }
 
-fn spline(engine: &Engine, path: InstanceId) -> usize {
-    paths(engine).spline.borrow().get(&path).copied().unwrap_or(0)
-}
-
-fn set_spline(engine: &Engine, path: InstanceId, count: usize) {
-    paths(engine).spline.borrow_mut().insert(path, count);
-}
-
 fn out_of_bounds<T>(method: &str, index: i32) -> Result<T, Flow> {
     raise(format!("Path2D:{method}() at index {index} access out of bounds"))
-}
-
-fn spline_error<T>(action: &str, index: usize) -> Result<T, Flow> {
-    raise(format!("Spline {action} control point at index {index} access out of bounds"))
 }
 
 fn has_parent(engine: &Engine, path: InstanceId) -> bool {
@@ -750,7 +730,7 @@ fn has_parent(engine: &Engine, path: InstanceId) -> bool {
 }
 
 /// What a query computes on: the curve, after the checks every query makes in this order (a position or tangent
-/// query: a path of no segment; then the parent), with the spline brought up to date.
+/// query: a path of no segment; then the parent).
 ///
 /// The curve is the one [`curve`] makes, kept from the path's last query while it is made of the same things: the path's
 /// stored points (the same value, not an equal one), its closing, and its parent's place, which is asked for at every
@@ -796,7 +776,6 @@ fn queried(engine: &Rc<Engine>, path: InstanceId, segments_for: Option<&str>) ->
             measured
         }
     };
-    set_spline(engine, path, count);
     Ok(measured)
 }
 
@@ -835,7 +814,6 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         hooks.instance_freed.push(Box::new(move |_, id| {
             let Some(engine) = weak.upgrade() else { return };
             let paths = paths(&engine);
-            paths.spline.borrow_mut().remove(&id);
             paths.parented.borrow_mut().remove(&id);
         }));
         let weak = Rc::downgrade(engine);
@@ -877,7 +855,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         Ok(values([point_value(lua, engine, &points[index as usize - 1])?]))
     }));
 
-    // SetControlPoints: the list replaces the points and the spline is left as it was. A list over the limit keeps
+    // SetControlPoints: the list replaces the points. A list over the limit keeps
     // its first hundred and raises.
     let names = shared.clone();
     add("SetControlPoints", method(move |_, engine, path, args| {
@@ -902,8 +880,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         Ok(none())
     }));
 
-    // The edits check in this order: the index, the limit (insert), the parent (insert, update); then the list
-    // changes, then the spline, which raises when it is too short for the edit (no ControlPointChanged then).
+    // The edits check in this order: the index, the limit (insert), the parent (insert, update); then the list changes.
     let names = shared.clone();
     add("InsertControlPoint", method(move |lua, engine, path, args| {
         let index = index_arg(lua, engine, args, 1)?;
@@ -921,11 +898,6 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         let at = index as usize - 1;
         points.insert(at, point);
         store(engine, &names, path, &points);
-        let held = spline(engine, path);
-        if at > held {
-            return spline_error("inserting", at);
-        }
-        set_spline(engine, path, held + 1);
         changed(engine, &names, path);
         Ok(none())
     }));
@@ -943,9 +915,6 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         let at = index as usize - 1;
         points[at] = point;
         store(engine, &names, path, &points);
-        if at >= spline(engine, path) {
-            return spline_error("updating", at);
-        }
         changed(engine, &names, path);
         Ok(none())
     }));
@@ -959,11 +928,6 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         let at = index as usize - 1;
         points.remove(at);
         store(engine, &names, path, &points);
-        let held = spline(engine, path);
-        if at >= held {
-            return spline_error("removing", at);
-        }
-        set_spline(engine, path, held - 1);
         changed(engine, &names, path);
         Ok(none())
     }));
