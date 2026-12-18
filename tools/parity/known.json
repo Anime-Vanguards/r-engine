@@ -3532,5 +3532,25 @@
 			"line": "rich \"",
 			"why": "rich text in GetTextBoundsAsync: r-engine measures the text its markup shows as plain text and reports it missing (markup sizes, <br/> and parse errors need a host layer's parser); Studio measures the markup; open as TEXT-RICH"
 		}
+	],
+	"studio_terrain_count_cells_edges": [
+		{
+			"line": "countcells ok 1 282",
+			"why": "Studio 0.751 counts 282 where the scene's cells hold 261 non-empty ones; r-engine prints \"countcells ok 1 261\" (it counts the non-empty cells). Studio's rule is not known: blocks of 8 cells rounded up to even, which fit three smaller recordings, give 288 here (recording eng-api-2/terrain-probes/client/parity/studio_terrain_count_cells_edges/2026-12-18-164733-fb8328)"
+		},
+		{
+			"line": "non-empty 261 count 282",
+			"why": "the same count: r-engine prints \"non-empty 261 count 261\" (recording eng-api-2/terrain-probes/client/parity/studio_terrain_count_cells_edges/2026-12-18-164733-fb8328)"
+		}
+	],
+	"studio_terrain_voxels_fillwedge": [
+		{
+			"line": "upside-down-x6 A0,A0,A0,A0,A0,A0,A0,A0/A0,A0,A0,A0,A0,A0,A0,A0/A0,A0,A0,A0,A0,A0,A0,A0/A0,A0,A0,A0,A0,R0.5,A0,A0/A0,A0,A0,R0.5,R0.5,R0.5,A0,A0/A0,A0,A0,A0,A0,A0,A0,A0/A0,A0,A0,A0,A0,A0,A0,A0/A0,A0,A0,A0,A0,A0,A0,A0",
+			"why": "a wedge rolled by π: two cells read 0.5 in Studio 0.751 and 0.50390625 in r-engine, where the slope lands on a rounding tie Studio's float order breaks the other way (recording eng-api-2/terrain-probes/client/parity/studio_terrain_voxels_fillwedge/2026-12-18-164643-966e17)"
+		},
+		{
+			"line": "upside-down-sum 10.0273438 16 8 8 8 752 112 -16",
+			"why": "the same two cells: r-engine's sum reads 10.0351562 (recording eng-api-2/terrain-probes/client/parity/studio_terrain_voxels_fillwedge/2026-12-18-164643-966e17)"
+		}
 	]
 }

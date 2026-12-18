@@ -3162,5 +3162,25 @@
 			"line": "cloud face 1",
 			"why": "cloud families (rbxassetid://, Roblox's font catalogue) have no open font file here, so r-engine measures them as SourceSans and reports them missing: their widths, which faces share one, and the 1-px differences that follow; open as TEXT-METRICS-751 (cloud)"
 		}
+	],
+	"studio_terrain_count_cells_edges": [
+		{
+			"line": "countcells ok 1 282",
+			"why": "Studio 0.751 counts 282 where the scene's cells hold 261 non-empty ones; r-engine prints \"countcells ok 1 261\" (it counts the non-empty cells). Studio's rule is not known: blocks of 8 cells rounded up to even, which fit three smaller recordings, give 288 here (recording eng-api-2/terrain-probes/server/parity-server/studio_terrain_count_cells_edges/2026-12-18-164339-054830)"
+		},
+		{
+			"line": "non-empty 261 count 282",
+			"why": "the same count: r-engine prints \"non-empty 261 count 261\" (recording eng-api-2/terrain-probes/server/parity-server/studio_terrain_count_cells_edges/2026-12-18-164339-054830)"
+		}
+	],
+	"studio_terrain_voxels_fillwedge": [
+		{
+			"line": "upside-down-x6 A0,A0,A0,A0,A0,A0,A0,A0/A0,A0,A0,A0,A0,A0,A0,A0/A0,A0,A0,A0,A0,A0,A0,A0/A0,A0,A0,A0,A0,R0.5,A0,A0/A0,A0,A0,R0.5,R0.5,R0.5,A0,A0/A0,A0,A0,A0,A0,A0,A0,A0/A0,A0,A0,A0,A0,A0,A0,A0/A0,A0,A0,A0,A0,A0,A0,A0",
+			"why": "a wedge rolled by π: two cells read 0.5 in Studio 0.751 and 0.50390625 in r-engine, where the slope lands on a rounding tie Studio's float order breaks the other way (recording eng-api-2/terrain-probes/server/parity-server/studio_terrain_voxels_fillwedge/2026-12-18-164247-11486b)"
+		},
+		{
+			"line": "upside-down-sum 10.0273438 16 8 8 8 752 112 -16",
+			"why": "the same two cells: r-engine's sum reads 10.0351562 (recording eng-api-2/terrain-probes/server/parity-server/studio_terrain_voxels_fillwedge/2026-12-18-164247-11486b)"
+		}
 	]
 }
