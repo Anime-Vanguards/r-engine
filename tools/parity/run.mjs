@@ -191,14 +191,24 @@ local function print(...)
 	table.insert(__LoopbackLines, table.concat(Parts, " ", 1, Parts.n))
 end`;
 
-// Header lines of an expected file start with "# ".
+// Header lines of an expected file start with "# ". A header "# not compared: <start>" leaves out every line that starts so, on
+// both sides (`skip`; notCompared): for a line no engine prints alike from run to run (README.md "Lines not compared").
 export function readExpected(name, server = false, loopback = false) {
 	const file = path.join(loopback ? EXPECTED_LOOPBACK : server ? EXPECTED_SERVER : EXPECTED, `${name}.txt`);
 	if (!fs.existsSync(file)) return null;
 	const text = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
 	const lines = text.split("\n");
 	if (lines.at(-1) === "") lines.pop();
-	return { header: lines.filter(line => line.startsWith("# ")), lines: lines.filter(line => !line.startsWith("# ")) };
+	const header = lines.filter(line => line.startsWith("# "));
+	const skip = header.filter(line => line.startsWith(NOT_COMPARED)).map(line => line.slice(NOT_COMPARED.length));
+	return { header, skip, lines: notCompared(lines.filter(line => !line.startsWith("# ")), skip) };
+}
+
+const NOT_COMPARED = "# not compared: ";
+
+// `lines` less those an expected file's "# not compared:" headers name by their start
+export function notCompared(lines, skip) {
+	return skip.length ? lines.filter(line => !skip.some(start => start && line.startsWith(start))) : lines;
 }
 
 // A probe's options, from a line "-- parity: identity=4 device=desktop rendered".
@@ -707,6 +717,8 @@ function main() {
 			rows.push({ name, status: "no expected output", ran });
 			continue;
 		}
+		// (the lines left out of the comparison are left out of what is saved too: a byte comparison of two runs ignores them)
+		if (expected.skip.length) ran.lines = notCompared(ran.lines, expected.skip);
 		const result = compare(name, expected.lines, ran.lines, known);
 		const status = ran.errors.length ? "error" : result.unknown.length ? "diff" : result.known.length ? "known" : "pass";
 		if (status === "diff" || status === "error") failed++;

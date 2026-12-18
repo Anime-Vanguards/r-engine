@@ -192,8 +192,12 @@ fn body(prelude: &str, probe: &str) -> String {
     )
 }
 
+/// An expected file's lines, less those a header "# not compared: <start>" names by their start (run.mjs `readExpected`). Extra lines
+/// r-engine prints are no difference here, so a line left out of the expected ones is not compared.
 fn expected_lines(text: &str) -> Vec<String> {
-    text.replace("\r\n", "\n").lines().filter(|line| !line.starts_with("# ")).map(str::to_owned).collect()
+    let text = text.replace("\r\n", "\n");
+    let skip: Vec<&str> = text.lines().filter_map(|line| line.strip_prefix("# not compared: ")).filter(|start| !start.is_empty()).collect();
+    text.lines().filter(|line| !line.starts_with("# ") && !skip.iter().any(|start| line.starts_with(start))).map(str::to_owned).collect()
 }
 
 /// Expected lines missing from `actual`, in order (the lines a longest common subsequence leaves out).

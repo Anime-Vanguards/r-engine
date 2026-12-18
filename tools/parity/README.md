@@ -102,6 +102,17 @@ Every other expected file (captured before 2026-12-16 in simulated headless clie
 kept) and every client or paired probe with no expected file is shown as unmeasured, a miss, until Studio records it. The
 gate (`cargo test --test parity`) still runs them as regression checks.
 
+## Lines not compared
+
+A header `# not compared: <start of a line>` in an expected file leaves every line starting so out of the comparison, on both sides
+(run.mjs `readExpected`, tests/parity.rs `expected_lines`), and out of what `--lines` saves. It is for a line that a real engine and
+r-engine print differently from run to run, with a comment line saying why; the rest of the file is compared as before. Once a
+re-recorded probe prints the line alike every time, the header goes.
+
+- `require_errors`, `shared-clone`: a module clone takes the name of the first module compiled from the same text only while no
+  garbage collection has dropped that first chunk (`chunk_sharing` records the collected case), so when a collection runs between
+  the two compiles decides it. The probe is to keep the first chunk alive across the clone and be recorded again.
+
 ## Capture harness contract
 
 `expected/*.txt` headers record the Roblox engine version and date. `--capture` executes `<R_ENGINE_PARITY_CAPTURE> <bodies.json> <outputs.json>`:
