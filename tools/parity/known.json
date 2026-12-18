@@ -3624,5 +3624,33 @@
 			"line": "door-too-narrow Success",
 			"why": "Studio 0.751 prints this line on a client (recording automation/client/docs_pathfinding_routes/20261218T160504Z-7ab1, made with our own automation tool); r-engine prints \"door-too-narrow NoPath\": an AgentRadius of 6 through a door 8 studs wide is the one case recorded, which does not tell a cap on the radius from another measure of the agent's space (2026-12-18)"
 		}
+	],
+	"docs_effect_ranges": [
+		{
+			"line": "Fire.TimeScale below false, inside true, above false",
+			"why": "Studio 0.751 prints this line on a client (recording automation/client/docs_effect_ranges/20261218T160505Z-b279, made with our own automation tool); r-engine prints \"Fire.TimeScale below true, inside true, above true\", keeping the page's range (left to the change that sets this rule with the studio_* probes that record it too; recording 2026-12-18)"
+		},
+		{
+			"line": "Smoke.TimeScale below false, inside true, above false",
+			"why": "Studio 0.751 prints this line on a client (recording automation/client/docs_effect_ranges/20261218T160505Z-b279, made with our own automation tool); r-engine prints \"Smoke.TimeScale below true, inside true, above true\", keeping the page's range (left to the change that sets this rule with the studio_* probes that record it too; recording 2026-12-18)"
+		},
+		{
+			"line": "Sparkles.TimeScale below false, inside true, above false",
+			"why": "Studio 0.751 prints this line on a client (recording automation/client/docs_effect_ranges/20261218T160505Z-b279, made with our own automation tool); r-engine prints \"Sparkles.TimeScale below true, inside true, above true\", keeping the page's range (left to the change that sets this rule with the studio_* probes that record it too; recording 2026-12-18)"
+		},
+		{
+			"line": "Explosion.TimeScale below false, inside true, above false",
+			"why": "Studio 0.751 prints this line on a client (recording automation/client/docs_effect_ranges/20261218T160505Z-b279, made with our own automation tool); r-engine prints \"Explosion.TimeScale below true, inside true, above true\", keeping the page's range (left to the change that sets this rule with the studio_* probes that record it too; recording 2026-12-18)"
+		}
+	],
+	"docs_string_value": [
+		{
+			"line": "value-200000 false false",
+			"why": "Studio 0.751 prints this line on a client (recording automation/client/docs_string_value/20261218T160511Z-4459, made with our own automation tool); r-engine prints \"value-200000 true true\", keeping the page's limit (left to the change that sets this rule with the studio_* probes that record it too; recording 2026-12-18)"
+		},
+		{
+			"line": "value-200001-error false",
+			"why": "Studio 0.751 prints this line on a client (recording automation/client/docs_string_value/20261218T160511Z-4459, made with our own automation tool); r-engine prints \"value-200001-error true\", the page's \"String too long\" (left to the change that sets this rule with the studio_* probes that record it too; recording 2026-12-18)"
+		}
 	]
 }
