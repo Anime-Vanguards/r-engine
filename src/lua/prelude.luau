@@ -419,9 +419,16 @@ end
 local FaceNames = { "Top", "Bottom", "Left", "Right", "Back", "Front" }
 local AxisFaces = { X = { "Left", "Right" }, Y = { "Top", "Bottom" }, Z = { "Back", "Front" } }
 
+-- (a value that is no EnumItem is ignored; an item of another enum raises, the page's "ignored silently" aside: Studio 0.751,
+-- the docs_faces probe, and a Studio play test's client, the datatype_errors probe)
 local Faces = FlagSet("Faces", FaceNames, function(Item)
 	local Name = EnumItemName(Item)
-	return if Name and EnumItemType(Item) == "NormalId" then { Name } else {}
+	if Name == nil then
+		return {}
+	elseif EnumItemType(Item) ~= "NormalId" then
+		error("Faces.new expects Enum.NormalId inputs", 0)
+	end
+	return { Name }
 end, { "Right", "Top", "Back", "Left", "Bottom", "Front" })
 
 local Axes = FlagSet("Axes", { "X", "Y", "Z", "Top", "Bottom", "Left", "Right", "Back", "Front" }, function(Item)

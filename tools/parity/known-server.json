@@ -2745,12 +2745,6 @@
 			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Explosion.TimeScale below true, inside true, above true\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"docs_faces": [
-		{
-			"line": "ignored error Faces.new expects Enum.NormalId inputs",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"ignored ok top=false bottom=false left=false right=true back=false front=false\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"docs_path": [
 		{
 			"line": "inside-solid-status Success",
