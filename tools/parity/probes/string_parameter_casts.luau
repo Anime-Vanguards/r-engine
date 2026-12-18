@@ -72,7 +72,15 @@ for Index, Case in Cases do
 	print("log", Case[1], Logged[Index] or "none")
 end
 
--- PhysicsService: the name each group gets, on a server; a client's call raises
+-- PhysicsService: the name each group gets, on a server; a client's call raises. (Groups the session had before this probe, as
+-- another probe's in a shared recording session, are left out of the listing: a Studio session's ParityEventsA shifted every
+-- name by one.)
+local Before = {}
+pcall(function()
+	for _, Group in PhysicsService:GetRegisteredCollisionGroups() do
+		Before[Group.name] = true
+	end
+end)
 local Registered = 0
 for _, Case in Cases do
 	local Ok, Problem = pcall(PhysicsService.RegisterCollisionGroup, PhysicsService, Case[2])
@@ -85,7 +93,7 @@ end
 if Registered > 0 then
 	local Index = 0
 	for _, Group in PhysicsService:GetRegisteredCollisionGroups() do
-		if Group.name ~= "Default" then
+		if Group.name ~= "Default" and not Before[Group.name] then
 			Index += 1
 			print("group", Cases[Index][1], Group.name)
 			PhysicsService:UnregisterCollisionGroup(Group.name)

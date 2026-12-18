@@ -1,14 +1,15 @@
 # source: docs https://create.roblox.com/docs/reference/engine/classes/AnimationClipProvider
 # written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
-made changed image:Walk
-listed true
-frames a=0.50 b=0.25 c=1.00
-frame at 0.4 0
-frame at 0.6 1
-frame at 0.8 2
-frame at 1.7 2
-second changed image:Run+Walk
-overridden changed image:Run+Walk
-frames c=2.00 a=1.00
-other clip c=0.10
-clips Run Walk
+# docs conflict: made: the page's value is "made changed image:Walk"; Studio 0.751 prints no such line (its run stops at: "probe-error AnimatedImage is not enabled") on a client (recording parity/docs_animated_image_clips/2026-12-18-203150-f4644a, two sessions alike) and in a play test's server (recording parity-server/docs_animated_image_clips/2026-12-18-091550-dd3e76, three sessions alike)
+# docs conflict: listed: the page's value is "listed true"; Studio 0.751 prints no such line (its run stops at: "probe-error AnimatedImage is not enabled") on a client (recording parity/docs_animated_image_clips/2026-12-18-203150-f4644a, two sessions alike) and in a play test's server (recording parity-server/docs_animated_image_clips/2026-12-18-091550-dd3e76, three sessions alike)
+# docs conflict: frames: the page's value is "frames a=0.50 b=0.25 c=1.00"; Studio 0.751 prints no such line (its run stops at: "probe-error AnimatedImage is not enabled") on a client (recording parity/docs_animated_image_clips/2026-12-18-203150-f4644a, two sessions alike) and in a play test's server (recording parity-server/docs_animated_image_clips/2026-12-18-091550-dd3e76, three sessions alike)
+# docs conflict: frame: the page's value is "frame at 0.4 0"; Studio 0.751 prints no such line (its run stops at: "probe-error AnimatedImage is not enabled") on a client (recording parity/docs_animated_image_clips/2026-12-18-203150-f4644a, two sessions alike) and in a play test's server (recording parity-server/docs_animated_image_clips/2026-12-18-091550-dd3e76, three sessions alike)
+# docs conflict: frame: the page's value is "frame at 0.6 1"; Studio 0.751 prints no such line (its run stops at: "probe-error AnimatedImage is not enabled") on a client (recording parity/docs_animated_image_clips/2026-12-18-203150-f4644a, two sessions alike) and in a play test's server (recording parity-server/docs_animated_image_clips/2026-12-18-091550-dd3e76, three sessions alike)
+# docs conflict: frame: the page's value is "frame at 0.8 2"; Studio 0.751 prints no such line (its run stops at: "probe-error AnimatedImage is not enabled") on a client (recording parity/docs_animated_image_clips/2026-12-18-203150-f4644a, two sessions alike) and in a play test's server (recording parity-server/docs_animated_image_clips/2026-12-18-091550-dd3e76, three sessions alike)
+# docs conflict: frame: the page's value is "frame at 1.7 2"; Studio 0.751 prints no such line (its run stops at: "probe-error AnimatedImage is not enabled") on a client (recording parity/docs_animated_image_clips/2026-12-18-203150-f4644a, two sessions alike) and in a play test's server (recording parity-server/docs_animated_image_clips/2026-12-18-091550-dd3e76, three sessions alike)
+# docs conflict: second: the page's value is "second changed image:Run+Walk"; Studio 0.751 prints no such line (its run stops at: "probe-error AnimatedImage is not enabled") on a client (recording parity/docs_animated_image_clips/2026-12-18-203150-f4644a, two sessions alike) and in a play test's server (recording parity-server/docs_animated_image_clips/2026-12-18-091550-dd3e76, three sessions alike)
+# docs conflict: overridden: the page's value is "overridden changed image:Run+Walk"; Studio 0.751 prints no such line (its run stops at: "probe-error AnimatedImage is not enabled") on a client (recording parity/docs_animated_image_clips/2026-12-18-203150-f4644a, two sessions alike) and in a play test's server (recording parity-server/docs_animated_image_clips/2026-12-18-091550-dd3e76, three sessions alike)
+# docs conflict: frames: the page's value is "frames c=2.00 a=1.00"; Studio 0.751 prints no such line (its run stops at: "probe-error AnimatedImage is not enabled") on a client (recording parity/docs_animated_image_clips/2026-12-18-203150-f4644a, two sessions alike) and in a play test's server (recording parity-server/docs_animated_image_clips/2026-12-18-091550-dd3e76, three sessions alike)
+# docs conflict: other: the page's value is "other clip c=0.10"; Studio 0.751 prints no such line (its run stops at: "probe-error AnimatedImage is not enabled") on a client (recording parity/docs_animated_image_clips/2026-12-18-203150-f4644a, two sessions alike) and in a play test's server (recording parity-server/docs_animated_image_clips/2026-12-18-091550-dd3e76, three sessions alike)
+# docs conflict: clips: the page's value is "clips Run Walk"; Studio 0.751 prints no such line (its run stops at: "probe-error AnimatedImage is not enabled") on a client (recording parity/docs_animated_image_clips/2026-12-18-203150-f4644a, two sessions alike) and in a play test's server (recording parity-server/docs_animated_image_clips/2026-12-18-091550-dd3e76, three sessions alike)
+probe-error AnimatedImage is not enabled

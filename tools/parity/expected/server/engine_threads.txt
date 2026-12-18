@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/engine_threads/2026-12-18-045615-f95589
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 89 of 89 lines all 2 sessions print alike; frame time 240.2 fps (mean 4.16 ms, sd 0.69 ms, 1.99-5.01 ms over 60 Heartbeats) / 228.3 fps (mean 4.38 ms, sd 1.61 ms, 2.00-14.01 ms over 60 Heartbeats); recording parity-server/engine_threads/2026-12-18-213027-202400
 # captured: 2026-12-18
 chunk got=probe same=false requirer=normal own=running yieldable=true after=suspended
 chunk cat=Probe requirer-cat-after=parity-req
@@ -9,12 +9,12 @@ slow-wait req=suspended chunk=suspended same=false
 slow-wait req-trace=@119 / 
 slow-wait chunk-trace=ReplicatedStorage.ParityThreads.Slow:4 / 
 slow-done got=slow req=dead chunk=suspended cat=Slow req-in-chunk=suspended
-nested-trace ReplicatedStorage.ParityRequire.Trace:1 / 
+nested-trace ReplicatedStorage.ParityThreads.Inner:1 / 
 nested-wait req=@132 /  | chunk=ReplicatedStorage.ParityThreads.Outer2:1 /  | suspended
 nested-wait done=s2
 self error Requested module experienced an error while loading
 self-log MessageError:Requested module was required recursively | MessageInfo:Script 'ReplicatedStorage.ParityThreads.Self', Line 1
-self-errors Requested module was required recursively <ReplicatedStorage.ParityRequires.Cycle, line 1 / > ReplicatedStorage.ParityThreads.Self
+self-errors Requested module was required recursively <ReplicatedStorage.ParityThreads.Self, line 1 / > ReplicatedStorage.ParityThreads.Self
 cycle error Requested module experienced an error while loading
 cycle-log MessageError:Requested module was required recursively | MessageInfo:Script 'ReplicatedStorage.ParityThreads.CycB', Line 1 | MessageError:Requested module experienced an error while loading | MessageInfo:Script 'ReplicatedStorage.ParityThreads.CycA', Line 1
 cycle-errors Requested module was required recursively <ReplicatedStorage.ParityThreads.CycB, line 1 / > ReplicatedStorage.ParityThreads.CycB | Requested module experienced an error while loading <ReplicatedStorage.ParityThreads.CycA, line 1 / > ReplicatedStorage.ParityThreads.CycA

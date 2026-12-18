@@ -1,5 +1,4 @@
-# recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_defaults_gui2/20261218T061753Z-4c24
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 92 of 92 lines all 2 sessions print alike; frame time 240 fps (mean 4.17 ms, sd 0.84 ms, 2.00-6.00 ms over 60 Heartbeats) / 225.3 fps (mean 4.44 ms, sd 1.06 ms, 2.00-7.00 ms over 60 Heartbeats); recording parity-server/studio_defaults_gui2/2026-12-18-211858-64f6b3
 # captured: 2026-12-18
 VideoFrame.IsLoaded boolean false
 VideoFrame.Looped boolean false

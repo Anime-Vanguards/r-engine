@@ -7,7 +7,6 @@ warn "Memory usage at 95%" MessageWarning
 log "Event click" MessageInfo context click
 error-ok false table
 error-fields Failed: timeout / timeout / Failed: timeout / template true stack true
-error-message "Failed: timeout" MessageError
 log-error false table Broken wheel
 history-entry string MessageInfo number
 history-context Workspace.DocsLogFolder <function>

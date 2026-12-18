@@ -1,5 +1,4 @@
-# recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_camera_conflict/20261218T062009Z-36ab
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 2 of 2 lines all 2 sessions print alike; frame time 225.8 fps (mean 4.43 ms, sd 1.02 ms, 2.00-8.00 ms over 60 Heartbeats) / 219.1 fps (mean 4.56 ms, sd 1.21 ms, 2.03-8.97 ms over 60 Heartbeats); recording parity-server/docs_camera_conflict/2026-12-18-211858-43019b
 # captured: 2026-12-18
 projection-type-set Perspective
 orthographic-size-set 35

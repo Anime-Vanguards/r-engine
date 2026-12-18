@@ -1,6 +1,13 @@
 # source: docs https://create.roblox.com/docs/reference/engine/classes/Terrain
 # source: docs https://create.roblox.com/docs/parts/custom-terrain-materials
 # written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+# docs conflict: inside: the page's value is "inside 60 100 0 / 60 100 0 / 60 100 0"; Studio 0.751 prints "inside 60 100 0 / 60 100 0 / 59 100 0" on a client (recording parity/docs_terrain/2026-12-18-203149-040c4c, two sessions alike) and in a play test's server (recording parity-server/docs_terrain/2026-12-18-203500-bfe877, two sessions alike)
+# docs conflict: slot-unset: the page's value is "slot-unset nil"; Studio 0.751 prints "slot-unset Enum.Material.Brick" on a client (recording parity/docs_terrain/2026-12-18-203149-040c4c, two sessions alike) and in a play test's server (recording parity-server/docs_terrain/2026-12-18-203500-bfe877, two sessions alike)
+# docs conflict: slot-reset: the page's value is "slot-reset nil"; Studio 0.751 prints no such line (its run stops at: "probe-error @190: missing argument #1") on a client (recording parity/docs_terrain/2026-12-18-203149-040c4c, two sessions alike) and in a play test's server (recording parity-server/docs_terrain/2026-12-18-203500-bfe877, two sessions alike)
+# docs conflict: slot-reset-0-fails: the page's value is "slot-reset-0-fails true"; Studio 0.751 prints no such line (its run stops at: "probe-error @190: missing argument #1") on a client (recording parity/docs_terrain/2026-12-18-203149-040c4c, two sessions alike) and in a play test's server (recording parity-server/docs_terrain/2026-12-18-203500-bfe877, two sessions alike)
+# docs conflict: slot-reset-1-fails: the page's value is "slot-reset-1-fails true"; Studio 0.751 prints no such line (its run stops at: "probe-error @190: missing argument #1") on a client (recording parity/docs_terrain/2026-12-18-203149-040c4c, two sessions alike) and in a play test's server (recording parity-server/docs_terrain/2026-12-18-203500-bfe877, two sessions alike)
+# docs conflict: slot-reset-64-fails: the page's value is "slot-reset-64-fails true"; Studio 0.751 prints no such line (its run stops at: "probe-error @190: missing argument #1") on a client (recording parity/docs_terrain/2026-12-18-203149-040c4c, two sessions alike) and in a play test's server (recording parity-server/docs_terrain/2026-12-18-203500-bfe877, two sessions alike)
+# docs conflict: cleared-solid-cells: the page's value is "cleared-solid-cells 0"; Studio 0.751 prints no such line (its run stops at: "probe-error @190: missing argument #1") on a client (recording parity/docs_terrain/2026-12-18-203149-040c4c, two sessions alike) and in a play test's server (recording parity-server/docs_terrain/2026-12-18-203500-bfe877, two sessions alike)
 classname Terrain
 isa-basepart true
 max-extents-type Region3int16
@@ -32,7 +39,7 @@ copy-class TerrainRegion
 pasted Sand
 edge-prefer-solid 60 100 0
 edge-prefer-empty 61 100 0
-inside 60 100 0 / 60 100 0 / 60 100 0
+inside 60 100 0 / 60 100 0 / 59 100 0
 cylinder-inside Rock
 cylinder-outside Air
 wedge-inside Rock
@@ -44,7 +51,7 @@ material-color-type Color3
 material-color-air-fails true
 material-color-water-fails true
 material-color-set 1 0 0
-slot-unset nil
+slot-unset Enum.Material.Brick
 slot-get-negative-fails true
 slot-get-64-fails true
 slot-set Rock [] 1 0 0
@@ -62,8 +69,4 @@ slot-index-written 5 1
 slot-index-unset-fails true
 slot-index-64-fails true
 slot-index-and-material-fails true
-slot-reset nil
-slot-reset-0-fails true
-slot-reset-1-fails true
-slot-reset-64-fails true
-cleared-solid-cells 0
+probe-error @190: missing argument #1

@@ -1,6 +1,5 @@
-# recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_camera_fov/20261218T061759Z-f4ef
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 3 of 3 lines all 2 sessions print alike; frame time 240 fps (mean 4.17 ms, sd 1.39 ms, 1.01-8.32 ms over 60 Heartbeats) / 238.4 fps (mean 4.19 ms, sd 1.08 ms, 1.00-6.00 ms over 60 Heartbeats); recording parity-server/docs_camera_fov/2026-12-18-203501-8dcc14
 # captured: 2026-12-18
-from-vertical 70 error @23: attempt to index nil with 'FieldOfView'
-from-vertical 40 error @23: attempt to index nil with 'FieldOfView'
-from-longest error @29: attempt to index nil with 'MaxAxisFieldOfView'
+from-vertical 70 true
+from-vertical 40 true
+from-longest true vertical true

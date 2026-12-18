@@ -1,7 +1,7 @@
 -- LogService as Roblox's reference states it (expected/docs_log_service.txt names the page): the examples' rendered text for
 -- Output, Info, Warn, Log and Error ({key} placeholders filled, {{ and }} as literal braces), each one's MessageType and
--- context on MessageOut (a plain warning's: docs_log_service_conflict.luau), Error's thrown table (message, template, context,
--- stack, tostring), Log
+-- context on MessageOut (a plain warning's: docs_log_service_conflict.luau; a caught Error's line:
+-- docs_log_service_error_conflict.luau), Error's thrown table (message, template, context, stack, tostring), Log
 -- throwing at MessageError, GetLogHistory's entries and the context it stores (an instance as its full path, a function as
 -- "<function>", numeric keys as strings), ClearOutput emptying the history, the history's 512-entry cap, and GetLogger
 -- (the same logger per name, Name and FullPath equal to it, errors for an empty name, a "." or a control character)
@@ -55,8 +55,6 @@ if type(Err) == "table" then
 else
 	print("error-fields none")
 end
--- logged "at the MessageError level"
-print("error-message " .. (Last("Failed: timeout")))
 -- Log at MessageError "throws a structured error object (same behavior as Error())"
 local LogOk, LogErr = pcall(function()
 	LogService:Log(Enum.MessageType.MessageError, "Broken {part}", { part = "wheel" })

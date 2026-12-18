@@ -1,5 +1,4 @@
-# recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_defaults_character/20261218T061753Z-63a8
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 460 of 460 lines all 2 sessions print alike; frame time 209.1 fps (mean 4.78 ms, sd 2.84 ms, 1.99-24.96 ms over 60 Heartbeats) / 219.1 fps (mean 4.56 ms, sd 1.15 ms, 2.00-8.01 ms over 60 Heartbeats); recording parity-server/studio_defaults_character/2026-12-18-211858-849602
 # captured: 2026-12-18
 Accessory.AccessoryType EnumItem Enum.AccessoryType.Unknown
 Accessory.AttachmentPoint CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1

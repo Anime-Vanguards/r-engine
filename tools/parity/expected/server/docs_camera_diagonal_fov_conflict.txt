@@ -1,6 +1,5 @@
-# recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_camera_diagonal_fov_conflict/20261218T061759Z-3a20
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 3 of 3 lines all 2 sessions print alike; frame time 230 fps (mean 4.35 ms, sd 1.11 ms, 2.00-7.96 ms over 60 Heartbeats) / 234.6 fps (mean 4.26 ms, sd 0.71 ms, 2.98-6.00 ms over 60 Heartbeats); recording parity-server/docs_camera_diagonal_fov_conflict/2026-12-18-211859-086fb6
 # captured: 2026-12-18
-from-vertical 70 error @23: attempt to index nil with 'FieldOfView'
-from-vertical 40 error @23: attempt to index nil with 'FieldOfView'
-from-diagonal error @29: attempt to index nil with 'DiagonalFieldOfView'
+from-vertical 70 false
+from-vertical 40 false
+from-diagonal true vertical false
