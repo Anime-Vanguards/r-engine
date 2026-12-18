@@ -10234,8 +10234,8 @@ fn a_parts_mass_is_its_volume_times_its_density() {
     );
 }
 
-/// Studio 0.747 and 0.749 alike: a primitive 0.001 to 0.02 studs thick, on one axis or on all three,
-/// has the mass, centre and inertia of the same part 0.05 thick, while its Size reads back as written.
+/// As BasePart.Size's reference page says, a primitive 0.001 to 0.02 studs thick, on one axis or on all three, has the
+/// mass, centre and inertia of the same part 0.05 thick, while its Size reads back as written.
 #[test]
 fn a_thin_parts_mass_counts_each_axis_as_at_least_a_twentieth() {
     check_running(

@@ -828,9 +828,10 @@ pub(super) fn physical_properties(state: &State, setup: &Setup, part: InstanceId
     item.and_then(|id| setup.materials.get(&id).copied()).unwrap_or(crate::derived::MATERIAL_PHYSICAL_PROPERTIES[0].1)
 }
 
-/// The smallest extent a primitive part's mass properties count along each axis. Studio 0.747 and 0.749
-/// give a Block, Ball, Cylinder, WedgePart or CornerWedgePart 0.001 to 0.02 studs thick, on one axis or
-/// all three, the Mass, GetMass, AssemblyMass, centre of mass and AngularAccelerationToTorque of the same part 0.05 thick:
+/// The smallest extent a primitive part's mass properties count along each axis: "Size dimensions below 0.05 will be
+/// physically simulated as if the part's dimensions are 0.05, while visual rendering preserves the actual size" (BasePart.Size's
+/// reference page). So a Block, Ball, Cylinder, WedgePart or CornerWedgePart 0.001 to 0.02 studs thick, on one axis or all
+/// three, has the Mass, GetMass, AssemblyMass, centre of mass and AngularAccelerationToTorque of the same part 0.05 thick:
 /// a 0.001 x 1 x 1 plastic cylinder weighs 0.0274889357, a 0.005 cube 8.75e-5. Size itself reads back unchanged.
 const MASS_MIN_SIZE: f32 = 0.05;
 
