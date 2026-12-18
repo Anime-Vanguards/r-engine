@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 11 of 11 lines all 3 sessions print alike; recording parity-server/studio_anim_errors/2026-12-18-091550-169292
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 11 of 11 lines all 3 sessions print alike; recording parity-server/studio_anim_errors/2026-12-18-100500-20a46c
 # captured: 2026-12-18
 load-outside-workspace ok Animation
 speed-before-play 1.00000

@@ -1,0 +1,17 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 15 of 49 lines all 3 sessions print alike; recording parity-server/style_timing/2026-12-18-101756-66c5d4
+# captured: 2026-12-18
+time 0 delay 0.1 ends 100.0
+time 0 delay -0.1 ends 100.0
+time 0.2 delay -0.3 ends 100.0
+time 0.2 delay -0.1 reversed after 3 frames ends 0.0
+delay 0.1 retargeted to 50 after 3 frames ends 0.0
+delay 0.1 back to the start after 3 frames ends 0.0
+delay 0.1 back to the start after 9 frames ends 0.0
+Quint In ends 0.2
+Bezier In TweenInfo.new TweenInfo.new does not support Enum.EasingStyle.Spring or Enum.EasingStyle.Bezier
+Bezier Out TweenInfo.new TweenInfo.new does not support Enum.EasingStyle.Spring or Enum.EasingStyle.Bezier
+Bezier InOut TweenInfo.new TweenInfo.new does not support Enum.EasingStyle.Spring or Enum.EasingStyle.Bezier
+Spring In TweenInfo.new TweenInfo.new does not support Enum.EasingStyle.Spring or Enum.EasingStyle.Bezier
+Spring Out TweenInfo.new TweenInfo.new does not support Enum.EasingStyle.Spring or Enum.EasingStyle.Bezier
+Spring InOut TweenInfo.new TweenInfo.new does not support Enum.EasingStyle.Spring or Enum.EasingStyle.Bezier
+a pseudo-instance's CornerRadius ends 5.0

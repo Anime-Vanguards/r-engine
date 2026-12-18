@@ -1,0 +1,13 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 11 of 11 lines all 3 sessions print alike; recording parity/studio_anim_errors/2026-12-18-100257-5406a4
+# captured: 2026-12-18
+load-outside-workspace ok Animation
+speed-before-play 1.00000
+weight-current-before-play 0.00000
+time-of-keyframe-unknown error Could not find a keyframe by that name!
+step-animations error The current thread cannot call 'StepAnimations' (lacking capability PluginOrOpenCloud)
+get-animations-negative error AnimationClipProvider:GetAnimations userId is not a positive number!
+animation-content-read ok Uri rbxassetid://507766388
+animation-content-write ok rbxassetid://507777826
+mesh-id-to-content rbxassetid://12345
+hat-two [4819740796,4819740797]
+back-duplicate [4819740796,4819740797]

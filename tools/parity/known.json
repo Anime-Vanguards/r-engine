@@ -4266,5 +4266,15 @@
 			"line": "log-history-async error RemoteLogsUnavailable",
 			"why": "Studio 0.751 prints this line; r-engine prints \"log-history-async ok table\" (recording 2026-12-18; cause not worked out yet)"
 		}
+	],
+	"studio_anim_errors": [
+		{
+			"line": "get-animations-negative error AnimationClipProvider:GetAnimations userId is not a positive number!",
+			"why": "Studio 0.751 refuses a user id below 1 before any request (AnimationClipProvider:GetAnimations userId is not a positive number!); r-engine sends the request and prints \"get-animations-negative error HTTP 403\" (recording 2026-12-18)"
+		},
+		{
+			"line": "back-duplicate [4819740796,4819740797]",
+			"why": "Studio 0.751 reads a HumanoidDescription accessory list back without its repeated id and without the space after a comma; r-engine keeps the text as written and prints \"back-duplicate [ 4819740797,4819740796,4819740796]\" (recording 2026-12-18)"
+		}
 	]
 }

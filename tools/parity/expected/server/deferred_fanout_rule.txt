@@ -1,0 +1,17 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 15 of 15 lines all 3 sessions print alike; recording parity-server/deferred_fanout_rule/2026-12-18-101756-b70f1f
+# captured: 2026-12-18
+fan2-roots24: runs 1512 depths 24,48,96,192,384,768
+fan2-roots25: runs 1575 depths 25,50,100,200,400,800
+fan2-roots26: runs 1638 depths 26,52,104,208,416,832
+fan2-roots28: runs 1764 depths 28,56,112,224,448,896
+fan2-roots30: runs 1890 depths 30,60,120,240,480,960
+fan2-roots31: runs 1953 depths 31,62,124,248,496,992
+fan2-roots32: runs 2016 depths 32,64,128,256,512,1024
+grow-half-roots100: runs 9096 depths 100,150,225,337,505,757,1135,1702,2553,1632
+grow-quarter-roots100: runs 7594 depths 100,125,156,195,243,303,378,472,590,737,921,1151,1438,785
+double-pause-double: runs 1048 depths 8,16,32,32,64,128,256,512
+double-double-pause: runs 1080 depths 8,16,32,64,64,128,256,512
+x2-x2-x64-x2-x2: runs 1799 depths 1,2,4,256,512,1024
+x128-x2-x2-x2: runs 3969 depths 1,128,256,512,1024,2048
+x2-x64-x2-x2-x2: runs 899 depths 1,2,128,256,512
+double-across-frames: runs 4095 depths 1,2,4,8,16,32,64,128,256,512,1024,2048

@@ -1,0 +1,28 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 26 of 26 lines all 3 sessions print alike; recording parity-server/docs_tween/2026-12-18-101755-8e3305
+# captured: 2026-12-18
+instance true
+info 0.25 Linear In 0 false 0
+write-instance-ok false
+write-info-ok false
+write-state-ok false
+created Begin
+played Playing
+midway Playing true
+play-again Playing
+ended Completed 100 fired Completed
+paused Paused true
+paused-held Paused true fired none
+resumed Playing
+resumed-ended Completed 100 fired Completed
+cancelled Cancelled true
+cancelled-kept true fired Cancelled
+cancel-replay Playing
+cancel-replay-ended Completed 100 fired Cancelled,Completed
+replay-after-end Playing
+delayed Delayed
+delayed-pause Delayed
+delayed-waiting Delayed 0
+delayed-ended Completed 100 fired Completed
+pause-begin Begin
+conflict-first Cancelled fired Cancelled
+conflict-second Completed fired Completed value -50

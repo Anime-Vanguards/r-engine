@@ -3336,11 +3336,11 @@
 	"studio_anim_errors": [
 		{
 			"line": "get-animations-negative error AnimationClipProvider:GetAnimations userId is not a positive number!",
-			"why": "Studio 0.751 prints this line; r-engine prints \"get-animations-negative error HTTP 403\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "Studio 0.751 refuses a user id below 1 before any request (AnimationClipProvider:GetAnimations userId is not a positive number!); r-engine sends the request and prints \"get-animations-negative error HTTP 403\" (recording 2026-12-18)"
 		},
 		{
 			"line": "back-duplicate [4819740796,4819740797]",
-			"why": "Studio 0.751 prints this line; r-engine prints \"back-duplicate [4819740796, 4819740797,4819740796]\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "Studio 0.751 reads a HumanoidDescription accessory list back without its repeated id and without the space after a comma; r-engine keeps the text as written and prints \"back-duplicate [ 4819740797,4819740796,4819740796]\" (recording 2026-12-18)"
 		}
 	],
 	"studio_base_part_edges": [
@@ -3889,6 +3889,30 @@
 		{
 			"line": "font-from-name-empty error Name passed to Font.fromName must only contain alphanumeric characters, underscores, and hyphens.",
 			"why": "Studio 0.751 prints this line; r-engine prints \"font-from-name-empty ok rbxasset://fonts/families/.json\" (recording 2026-12-18; cause not worked out yet) [this side recorded with our own automation tool]"
+		}
+	],
+	"studio_tween_service_curves": [
+		{
+			"line": "smooth-cframe ok 0.492493 -0.096901 -0.994446",
+			"why": "Studio 0.751 prints this line; r-engine prints \"smooth-cframe ok 0.492493 -0.096550 -0.995328\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "smooth-bad-type error Unsupported type (string) for argument #1 in TweenService.SmoothDamp. SmoothDamp supports number, Vector2, Vector3, and CFrame.",
+			"why": "Studio 0.751 prints this line; r-engine prints \"smooth-bad-type error SmoothDamp does not support string\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"style_timing": [
+		{
+			"line": "delay 0.1 retargeted to 50 after 3 frames ends 0.0",
+			"why": "a style transition read a fixed number of frames after a change: Studio 0.751's play test server prints this line, r-engine's server (1/60 s steps) another; how many frames a second that server runs is not measured yet (recording 2026-12-18; r-engine prints \"time 0.2 delay -0.1 ends 100.0\")"
+		},
+		{
+			"line": "Quint In ends 0.2",
+			"why": "a style transition read a fixed number of frames after a change: Studio 0.751's play test server prints this line, r-engine's server (1/60 s steps) another; how many frames a second that server runs is not measured yet (recording 2026-12-18; r-engine prints \"Linear In ends 100.0\")"
+		},
+		{
+			"line": "a pseudo-instance's CornerRadius ends 5.0",
+			"why": "a style transition read a fixed number of frames after a change: Studio 0.751's play test server prints this line, r-engine's server (1/60 s steps) another; how many frames a second that server runs is not measured yet (recording 2026-12-18; r-engine prints \"a pseudo-instance's CornerRadius ends 12.0\")"
 		}
 	]
 }

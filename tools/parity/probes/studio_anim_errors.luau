@@ -3,7 +3,8 @@
 -- game script, GetTimeOfKeyframe for an unknown name, GetAnimationsAsync for a user id below 1), whether a game script
 -- can read and write Animation.AnimationContent (its page says both "Requires Animation security" and security None)
 -- and how it tracks AnimationId, a track's Speed and WeightCurrent before Play, the Uri a CharacterMesh id gives its
--- Content twin, and how a HumanoidDescription accessory list of several ids (with a duplicate) reads back
+-- Content twin, and how a HumanoidDescription accessory list of several ids (with a duplicate) reads back: its ids sorted,
+-- since Studio keeps no fixed order (three sessions of 2026-12-18 read the same two ids in either order)
 -- members: Animator:LoadAnimation, Animator:StepAnimations, AnimationTrack:GetTimeOfKeyframe
 -- members: AnimationClipProvider:GetAnimationsAsync, Animation.AnimationContent, Animation.AnimationId
 -- members: AnimationTrack.Speed, AnimationTrack.WeightCurrent, CharacterMesh.MeshContent, CharacterMesh.MeshId
@@ -55,8 +56,13 @@ local Mesh = Instance.new("CharacterMesh")
 Mesh.MeshId = 12345
 print("mesh-id-to-content " .. tostring(Mesh.MeshContent.Uri))
 
+local function Sorted(List)
+	local Ids = string.split(List, ",")
+	table.sort(Ids)
+	return table.concat(Ids, ",")
+end
 local Description = Instance.new("HumanoidDescription")
 Description.HatAccessory = "4819740796,4819740797"
-print("hat-two [" .. Description.HatAccessory .. "]")
+print("hat-two [" .. Sorted(Description.HatAccessory) .. "]")
 Description.BackAccessory = "4819740796, 4819740797,4819740796"
-print("back-duplicate [" .. Description.BackAccessory .. "]")
+print("back-duplicate [" .. Sorted(Description.BackAccessory) .. "]")

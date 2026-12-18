@@ -1,0 +1,36 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 34 of 34 lines all 3 sessions print alike; recording parity-server/docs_tween_service/2026-12-18-101756-33e86a
+# captured: 2026-12-18
+linear-in 0.25000
+linear-out 0.25000
+linear-inout 0.75000
+clamp-below 0.00000
+clamp-above 1.00000
+clamp-below-quad true
+clamp-above-back true
+clamp-above-elastic true
+quad-in 0.25000
+cubic-in 0.12500
+quart-in 0.06250
+quint-in 0.03125
+quad-in-quarter 0.06250
+quad-out 0.75000
+cubic-out 0.87500
+quad-out-quarter 0.43750
+quad-inout-half 0.50000
+cubic-inout-half 0.50000
+linear-inout-half 0.50000
+quad-in-start 0.00000
+quint-in-start 0.00000
+ends 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000 1.00000
+bezier-ok false
+spring-ok false
+type number
+smooth-count 2
+smooth-rest 5.00000 still true
+smooth-toward true true
+smooth-down true true
+smooth-vector2 Vector2 Vector2 true
+smooth-vector3 Vector3 Vector3 true
+smooth-cframe ok CFrame CFrame true
+smooth-rest-vector3 1.00000 2.00000 3.00000
+create Instance Tween true
