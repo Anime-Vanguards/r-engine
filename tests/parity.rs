@@ -274,6 +274,10 @@ fn differences_pair_each_lost_line_with_rees_line_in_the_same_gap() {
 const HARNESS_PRINT: &str = "local __ParityLines, __ParityRealPrint = {}, print\nlocal function print(...)\n\tlocal Parts = table.pack(...)\n\tfor Index = 1, Parts.n do\n\t\tParts[Index] = tostring(Parts[Index])\n\tend\n\ttable.insert(__ParityLines, table.concat(Parts, \" \", 1, Parts.n))\nend";
 const HARNESS_FLUSH: &str = "for _, Line in __ParityLines do\n\t__ParityRealPrint(Line)\nend\n__ParityRealPrint(\"@done\")";
 
+/// A Studio play test client's frames a second, the step its probes run at (run.mjs STUDIO_PLAY_FPS: recordings
+/// parity/deferred_points/2026-12-16-182428-c29bc9 and parity/audio_player/2026-12-18-054005-58ad5c)
+const STUDIO_PLAY_FPS: &str = "240";
+
 /// Whether a client probe's expected file was recorded in a Studio play test's client (run.mjs `studioPlayClient`)
 fn studio_play_client(name: &str) -> bool {
     std::fs::read_to_string(parity_dir().join("expected").join(format!("{name}.txt")))
@@ -346,6 +350,10 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: boo
     } else if !directive("topbar") && !directive("topbar=gamepad") && !source.lines().any(|line| line.starts_with("-- parity:") && line.contains("device=")) && !server && studio_play_client(name) {
         // (recorded in a Studio play test's client, whose GUI sits below its top bar's 58 px inset: run.mjs STUDIO_PLAY_PROFILE)
         args.extend(["--client-profile", r#"{"device":{"topbarInset":58}}"#].map(str::to_owned));
+    }
+    // (and that client's frame step, whatever else its profile: STUDIO_PLAY_FPS)
+    if !server && studio_play_client(name) {
+        args.extend(["--fps", STUDIO_PLAY_FPS].map(str::to_owned));
     }
     serde_json::json!({ "id": name, "args": args })
 }
