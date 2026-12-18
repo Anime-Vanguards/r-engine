@@ -23,22 +23,6 @@
 			"why": "a real server takes a player's character back from its client when it dies and simulates the corpse; r-engine leaves it with the client. Which side gives the head its CanCollide back follows the real engine either way"
 		}
 	],
-	"server_time": [
-		{
-			"line": "client: time(): client below the server's false",
-			"why": "in an unmodified Studio 0.751 play test the client's time() is not behind the time() its server sent from a Heartbeat when the event arrives; r-engine's two sides start at the same virtual time and the client reads one frame behind"
-		}
-	],
-	"remote_callback_threads": [
-		{
-			"line": "server: server-host status dead dead dead dead",
-			"why": "an unmodified Studio 0.751 play test reads every RemoteFunction callback's thread as dead once its run is over, the threads it keeps for the next run included; r-engine reads the kept and the waiting ones as suspended, as a 0.747 headless client did. The threads themselves (which runs share one) match"
-		},
-		{
-			"line": "client: client-host status dead dead dead dead",
-			"why": "an unmodified Studio 0.751 play test reads every RemoteFunction callback's thread as dead once its run is over, the threads it keeps for the next run included; r-engine reads the kept and the waiting ones as suspended, as a 0.747 headless client did. The threads themselves (which runs share one) match"
-		}
-	],
 	"player_friends": [
 		{
 			"line": "server: web ",
@@ -153,12 +137,6 @@
 			"why": "the server's change made as it takes the client's tool move or EquipTool (the drop's grip removal, the pick-up's move and grip) reaches a real client 2 or more frames after its call (two sim sessions, 0.747, alike), r-engine's the next frame as a remote event's echo (backlog CLIENT-TOOL-REPLY-FRAME)"
 		}
 	],
-	"remote_unreliable": [
-		{
-			"line": "client: made in the frame got made",
-			"why": "an unmodified Studio 0.751 play test's client hears an unreliable event fired through a remote the server made in that frame, its handler connected as the remote arrives (a deferred ChildAdded); r-engine delivers the event with the remote and discards it before that handler is connected. Delaying unreliable events a whole frame fixes this line but lets a later reliable call overtake them (remote_instance_handles), so the timing is still to be measured"
-		}
-	],
 	"replication_client_moved": [
 		{
 			"line": "client: direct events: Direct Destroying, KeptDirect Destroying, KeptDirect.Root Destroying, StaysDirect Destroying, StaysDirect.Inner Destroying",
@@ -223,6 +201,28 @@
 		{
 			"line": "client: client UserId 1 ok User U1.AQAAAAAAAAAAAAAAAAAAAAA 0",
 			"why": "the probe now prints what the signed-in account decides (its age check, subscription, device trust, user id) as its type alone, and this expected file still prints the values; it waits for its Studio recording"
+		}
+	],
+	"remote_unreliable": [
+		{
+			"line": "client: made in the frame got made",
+			"why": "an unmodified Studio 0.751 play test's client hears an unreliable event fired through a remote the server made in that frame, its handler connected as the remote arrives (a deferred ChildAdded); r-engine delivers the event with the remote and discards it before that handler is connected. Delaying unreliable events a whole frame fixes this line but lets a later reliable call overtake them (remote_instance_handles), so the timing is still to be measured"
+		}
+	],
+	"server_time": [
+		{
+			"line": "client: time(): client below the server's false",
+			"why": "in an unmodified Studio 0.751 play test the client's time() is not behind the time() its server sent from a Heartbeat when the event arrives; r-engine's two sides start at the same virtual time and the client reads one frame behind"
+		}
+	],
+	"remote_callback_threads": [
+		{
+			"line": "server: server-host status dead dead dead dead",
+			"why": "an unmodified Studio 0.751 play test reads every RemoteFunction callback's thread as dead once its run is over, the threads it keeps for the next run included; r-engine reads the kept and the waiting ones as suspended, as a 0.747 headless client did. The threads themselves (which runs share one) match"
+		},
+		{
+			"line": "client: client-host status dead dead dead dead",
+			"why": "an unmodified Studio 0.751 play test reads every RemoteFunction callback's thread as dead once its run is over, the threads it keeps for the next run included; r-engine reads the kept and the waiting ones as suspended, as a 0.747 headless client did. The threads themselves (which runs share one) match"
 		}
 	]
 }
