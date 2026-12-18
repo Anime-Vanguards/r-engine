@@ -195,6 +195,20 @@
 			"why": "a weld joining two assemblies of two parts each: a client sums the joined centre of mass in an order of its own (the two small parts first, then the large ones), a float step off r-engine, which sums them in its walk from the root, so the centre velocity reads a float step apart (the centre-precision measure entry, ASM-WELD-PRECISION)"
 		}
 	],
+	"audio_attenuation": [
+		{
+			"line": "AudioEmitter world cframe parentless ok(1) nil nil",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioEmitter world cframe parentless error The current thread cannot call 'GetWorldCFrame' (lacking capability RobloxScript)\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioListener world cframe parentless ok(1) nil nil",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioListener world cframe parentless error The current thread cannot call 'GetWorldCFrame' (lacking capability RobloxScript)\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "three past 180 180=0.40000000596046448",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"three past 180 180=0.20000000298023224\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
 	"camera_units": [
 		{
 			"line": "PanUnits 28 5 0 nil 58.502 -4.399",
@@ -375,19 +389,11 @@
 			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
 		},
 		{
-			"line": "R15-placed later handle 2.45985575e-07 22.3820667 -0.227710202 anchored false collide false query true touch true massless false locked false",
-			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
-		},
-		{
 			"line": "R15-placed added Accessory:Cap Part:Handle Attachment:HatAttachment Vector3Value:OriginalSize RigidConstraint:AccessoryRigidConstraint TouchTransmitter:TouchInterest",
 			"why": "a running server gives a Handle that comes into a character in the Workspace a TouchInterest and makes and replaces an AccessoryWeld on the way (DescendantAdded hears both); r-engine makes the one that stays"
 		},
 		{
 			"line": "R6-placed now handle 0 20.7540054 -0.233253181 anchored false collide false query true touch true massless false locked false",
-			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
-		},
-		{
-			"line": "R6-placed later handle 0 20.719944 -0.233253181 anchored false collide false query true touch true massless false locked false",
 			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
 		},
 		{

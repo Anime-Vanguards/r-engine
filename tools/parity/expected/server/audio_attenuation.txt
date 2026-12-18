@@ -1,5 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-02
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/audio_attenuation/20261218T114111Z-d067
+# captured: 2026-12-18
 AudioEmitter distance default ok(1) #0 
 AudioEmitter angle default ok(1) #0 
 AudioEmitter set distance simple ok(0) 
@@ -84,7 +85,7 @@ AudioEmitter set none ok(0)
 AudioEmitter get twice same false
 AudioEmitter get is a copy ok(1) #0 
 AudioEmitter bounds/mode 4 10000  Enum.DistanceAttenuationMode.Custom
-AudioEmitter world cframe parentless error The current thread cannot call 'GetWorldCFrame' (lacking capability RobloxScript)
+AudioEmitter world cframe parentless ok(1) nil nil
 AudioEmitter after wait
 AudioListener distance default ok(1) #0 
 AudioListener angle default ok(1) #0 
@@ -169,7 +170,7 @@ AudioListener set number ok(0)
 AudioListener set none ok(0) 
 AudioListener get twice same false
 AudioListener get is a copy ok(1) #0 
-AudioListener world cframe parentless error The current thread cannot call 'GetWorldCFrame' (lacking capability RobloxScript)
+AudioListener world cframe parentless ok(1) nil nil
 AudioListener after wait
 [0] start 10 0.40000000596046448 0.40000000596046448
 [0] moved to 20, same frame 0.40000000596046448 0.40000000596046448
@@ -212,7 +213,7 @@ phases write 40 0.20000000298023224 | heartbeat 0.20000000298023224 | stepped 0.
 precision 0.10000000149011612=0.10000000149011612,0.3333333432674408=0.66666668653488159
 precision angle 0.10000000149011612=0.10000000149011612,0.3333333432674408=0.66666668653488159
 two negatives 0=0.20000000298023224
-three past 180 180=0.20000000298023224
+three past 180 180=0.40000000596046448
 size 100 true true 
 size 255 true true 
 size 256 true true 

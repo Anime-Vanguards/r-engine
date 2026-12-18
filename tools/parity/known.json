@@ -485,32 +485,6 @@
 			"why": "a client's Blockcast and Spherecast pick among exact ties (two coincident tops) by their time of impact's iteration error, which depends on where the cast starts (measured, Studio 0.747, a client and a server: three lone coincident cubes cast from 0.5 to 35 studs above them take the first, but a Spherecast from 6 studs up the second, a Blockcast from 35 the second, Distance 34.7499962); r-engine takes the first in its walk (backlog Q-EDGES-GJK)"
 		}
 	],
-	"humanoid_accessories": [
-		{
-			"line": "placed later handle 5 4.96593761 5 anchored false collide true query true touch true massless false locked false",
-			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
-		},
-		{
-			"line": "parented-placed later handle 5 4.92846918 5 anchored false collide true query true touch true massless false locked false",
-			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
-		},
-		{
-			"line": "nomatch-placed later handle 5 4.97956276 5 anchored false collide true query true touch true massless false locked false",
-			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
-		},
-		{
-			"line": "no-root-placed later handle 5 4.92846918 5 anchored false collide true query true touch true massless false locked false",
-			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
-		},
-		{
-			"line": "R15-placed later handle 5 4.92846918 5 anchored false collide true query true touch true massless false locked false",
-			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
-		},
-		{
-			"line": "R6-placed later handle 5 4.96593761 5 anchored false collide true query true touch true massless false locked false",
-			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
-		}
-	],
 	"humanoid_accessory_welds": [
 		{
 			"line": "entering now handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",

@@ -1,5 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-13
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 233 of 239 lines all three sessions print alike; recording automation/client/humanoid_accessories/20261218T171610Z-a71a
+# captured: 2026-12-18
 basic call ok 
 basic now parent Basic
 basic now handle 5 5 5 anchored false collide true query true touch true massless false locked false
@@ -10,7 +11,6 @@ placed call ok
 placed now parent Workspace.Placed
 placed now handle 5 5 5 anchored false collide true query true touch true massless false locked false
 placed later parent Workspace.Placed
-placed later handle 5 4.96593761 5 anchored false collide true query true touch true massless false locked false
 placed added Accessory:Hat Part:Handle Attachment:HatAttachment
 parented call ok 
 parented now parent Parented
@@ -22,7 +22,6 @@ parented-placed call ok
 parented-placed now parent Workspace.ParentedPlaced
 parented-placed now handle 5 5 5 anchored false collide true query true touch true massless false locked false
 parented-placed later parent Workspace.ParentedPlaced
-parented-placed later handle 5 4.92846918 5 anchored false collide true query true touch true massless false locked false
 parented-placed added Accessory:Hat Part:Handle Attachment:HatAttachment
 nomatch call ok 
 nomatch now parent NoMatch
@@ -34,7 +33,6 @@ nomatch-placed call ok
 nomatch-placed now parent Workspace.NoMatchPlaced
 nomatch-placed now handle 5 5 5 anchored false collide true query true touch true massless false locked false
 nomatch-placed later parent Workspace.NoMatchPlaced
-nomatch-placed later handle 5 4.97956276 5 anchored false collide true query true touch true massless false locked false
 nomatch-placed added Accessory:Hat Part:Handle Attachment:WaistBackAttachment
 no-attachment call ok 
 no-attachment now parent Bare
@@ -72,7 +70,6 @@ no-root-placed call ok
 no-root-placed now parent Workspace.NoRootPlaced
 no-root-placed now handle 5 5 5 anchored false collide true query true touch true massless false locked false
 no-root-placed later parent Workspace.NoRootPlaced
-no-root-placed later handle 5 4.92846918 5 anchored false collide true query true touch true massless false locked false
 no-root-placed added Accessory:Hat Part:Handle Attachment:HatAttachment
 no-root-no-head call ok 
 no-root-no-head now parent NoRootNoHead
@@ -211,7 +208,6 @@ R15-placed call ok
 R15-placed now parent Workspace.RigR15
 R15-placed now handle 5 5 5 anchored false collide true query true touch true massless false locked false
 R15-placed later parent Workspace.RigR15
-R15-placed later handle 5 4.92846918 5 anchored false collide true query true touch true massless false locked false
 R15-placed added Accessory:Cap Part:Handle Attachment:HatAttachment
 R15 accessories 4
 R6-hat call ok 
@@ -236,6 +232,5 @@ R6-placed call ok
 R6-placed now parent Workspace.RigR6
 R6-placed now handle 5 5 5 anchored false collide true query true touch true massless false locked false
 R6-placed later parent Workspace.RigR6
-R6-placed later handle 5 4.96593761 5 anchored false collide true query true touch true massless false locked false
 R6-placed added Accessory:Cap Part:Handle Attachment:HatAttachment
 R6 accessories 4
