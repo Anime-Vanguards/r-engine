@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { caseSources, coverageGroups, declaredMembers, documentedGaps, NETWORKING, networkingCategory, PHYSICS_PROBES, physicsBoard, physicsCategory, physicsRecorded, physicsScenarios, probeGroup, readDocumented, recording, headerSource, scriptsCategory, UNMEASURED, unrecordedProbes } from './collect.mjs';
+import { caseSources, coverageGroups, declaredMembers, documentedGaps, NETWORKING as LISTED_NETWORKING, markedProbes, networkingCategory, networkingGroups, PHYSICS_PROBES as LISTED_PHYSICS, physicsBoard, physicsProbeGroups, probeMarker, withMarkedProbes, physicsCategory, physicsRecorded, physicsScenarios, probeGroup, readDocumented, recording, headerSource, scriptsCategory, UNMEASURED, unrecordedProbes } from './collect.mjs';
 import { readReference, scriptable } from './members.mjs';
 import { renderSite, validate, validateResults } from './render.mjs';
 
@@ -20,6 +20,10 @@ const PARITY = join(dirname(fileURLToPath(import.meta.url)), '..', 'parity');
 // at the end hold the rules for those)
 const allowed = { scenarios: [], recorded: () => true, documented: [] };
 // (Networking with its probes alone, no documented surface)
+// The probes Networking and Physics score: the lists' and the markers'
+const NETWORKING = networkingGroups();
+const PHYSICS_PROBES = physicsProbeGroups();
+
 const probesOnly = { documented: [] };
 
 const row = (name, status, storage = 'repository') => ({ name, status, reference: { storage, coverage: 'full' } });
@@ -523,4 +527,68 @@ test('documented members: a world class member counts in its own group, and the 
 	assert.ok(members.some((m) => m.name === 'RaycastParams.new'));
 	assert.ok(coverageGroups(new Map()).every((g) => !g.failing.some((f) => f.name === 'RaycastParams.new')));
 	assert.ok(coverageGroups(new Map()).find((g) => g.name === 'Documented members: world classes').total > 1000);
+});
+
+// encoding_hash is a probe Networking leaves out on purpose (a hash carries nothing across): here a marker puts it in
+const HASH = { list: 'networking', group: 'Encoding', probe: 'encoding_hash', file: 'tools/parity/probes/encoding_hash.luau' };
+function withHash() {
+	const rows = networkingRows();
+	for (const set of ['client', 'server']) rows[set].push({ name: 'encoding_hash', total: 2, missing: 0, lines: ['a', 'b'], differ: [] });
+	return rows;
+}
+
+test('a probe named only by the marker at its top counts in its group, after the listed ones', () => {
+	const listed = withMarkedProbes(NETWORKING, [HASH], 'networking');
+	const encoding = listed.find((g) => g.name === 'Encoding');
+	assert.equal(encoding.probes.at(-1), 'encoding_hash');
+	const made = networkingCategory(withHash(), { ...probesOnly, recordingOf: () => 'studio', listed }).category.groups.find((g) => g.name === 'Encoding');
+	const before = NETWORKING.find((g) => g.name === 'Encoding').probes.length;
+	assert.deepEqual([made.total, made.match, made.passing.at(-1).name], [before + 1, before + 1, 'encoding_hash']);
+	// (a group the list lacks comes after the others)
+	assert.deepEqual(withMarkedProbes(NETWORKING, [{ ...HASH, group: 'Hashes' }], 'networking').at(-1), { name: 'Hashes', probes: ['encoding_hash'] });
+	// (and a marker of the other list is not this one's)
+	assert.equal(withMarkedProbes(NETWORKING, [{ ...HASH, list: 'physics' }], 'networking'), NETWORKING);
+});
+
+test("Networking reads the same byte for byte whether its list or a probe's marker names a probe, or both alike", () => {
+	const page = (listed) => `${JSON.stringify(networkingCategory(withHash(), { ...probesOnly, recordingOf: () => 'studio', listed }), null, '\t')}\n`;
+	const byList = NETWORKING.map((g) => (g.name === 'Encoding' ? { ...g, probes: [...g.probes, 'encoding_hash'] } : g));
+	const before = page(byList);
+	assert.equal(page(withMarkedProbes(NETWORKING, [HASH], 'networking')), before);
+	assert.equal(page(withMarkedProbes(byList, [HASH], 'networking')), before);
+	// (the lists' groups and probes keep their places, so a page from before the markers reads the same)
+	assert.equal(withMarkedProbes(LISTED_NETWORKING, [], 'networking'), LISTED_NETWORKING);
+	LISTED_NETWORKING.forEach((g, i) => assert.deepEqual(NETWORKING[i].probes.slice(0, g.probes.length), g.probes));
+	LISTED_PHYSICS.forEach((g, i) => assert.deepEqual(PHYSICS_PROBES[i].probes.slice(0, g.probes.length), g.probes));
+});
+
+test('a probe its list has in one group and its marker in another stops the collect', () => {
+	const remote = { list: 'networking', group: 'Encoding', probe: 'loopback/remote_values', file: 'tools/parity/probes/loopback/remote_values.luau' };
+	assert.throws(() => withMarkedProbes(NETWORKING, [remote], 'networking'), /loopback\/remote_values is in "Remote arguments" in NETWORKING and in "Encoding" by tools\/parity\/probes\/loopback\/remote_values\.luau's marker: make them say the same/);
+	assert.deepEqual(withMarkedProbes(NETWORKING, [{ ...remote, group: 'Remote arguments' }], 'networking'), NETWORKING);
+});
+
+test("a probe's marker is read from the comments at its top, and one that is wrong stops the collect", () => {
+	assert.deepEqual(probeMarker('-- parity: loopback\r\n-- parity-page: networking group="Remote arguments"\r\n-- T3: what crosses.\r\nlocal x = 1\r\n', 'p'), { list: 'networking', group: 'Remote arguments' });
+	assert.equal(probeMarker('-- parity: loopback\nlocal x = 1\n', 'p'), null);
+	assert.throws(() => probeMarker('local x = 1\n-- parity-page: physics group="Documented: collisions"\n', 'p'), /p:2: a parity-page marker goes in the comments at the top of its probe/);
+	assert.throws(() => probeMarker('-- parity-page: physics group="A"\n-- parity-page: physics group="B"\n', 'p'), /p:2: a second parity-page marker/);
+	assert.throws(() => probeMarker('-- parity-page: scripts group="A"\n', 'p'), /a marker reads .*networking.* or .*physics/);
+	assert.throws(() => probeMarker('-- parity-page: physics\n', 'p'), /a marker reads/);
+	const root = mkdtempSync(join(tmpdir(), 'r-engine-markers-'));
+	try {
+		mkdirSync(join(root, 'tools/parity/probes/loopback'), { recursive: true });
+		writeFileSync(join(root, 'tools/parity/probes/loopback/remote_x.luau'), '-- parity: loopback\n-- parity-page: networking group="Remote arguments"\nlocal x = 1\n');
+		writeFileSync(join(root, 'tools/parity/probes/docs_x.luau'), '-- parity-page: physics group="Documented: collisions"\n');
+		writeFileSync(join(root, 'tools/parity/probes/plain.luau'), 'print(1)\n');
+		assert.deepEqual(markedProbes(root), [
+			{ list: 'physics', group: 'Documented: collisions', probe: 'docs_x', file: 'tools/parity/probes/docs_x.luau' },
+			{ list: 'networking', group: 'Remote arguments', probe: 'loopback/remote_x', file: 'tools/parity/probes/loopback/remote_x.luau' },
+		]);
+		assert.deepEqual(networkingGroups(root)[0].probes.at(-1), 'loopback/remote_x');
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+	// (every marker in this checkout reads)
+	assert.ok(Array.isArray(markedProbes()));
 });

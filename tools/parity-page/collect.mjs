@@ -245,7 +245,7 @@ export function collect(records, { repo, commit, measured = new Date().toISOStri
 	// tools/physics/run.mjs --ci --out physics/ writes physics/scoreboard.json; the documented-behaviour probes come from the
 	// probe records
 	categories.push(physicsBoard(join(records, 'physics'), { rows }));
-	const physicsResults = listedGroups(PHYSICS_PROBES, rows, recording, 'Physics').results;
+	const physicsResults = listedGroups(physicsProbeGroups(), rows, recording, 'Physics').results;
 
 	// (the results file goes with this commit's data alone: build.mjs refuses any other)
 	const data = { schema: 1, engine: 'r-engine', repo, commit, version, measured, categories };
@@ -270,6 +270,10 @@ export function collect(records, { repo, commit, measured = new Date().toISOStri
 // adds no categories together, so no figure counts a probe twice. In this category a probe is one case: a probes/ probe's
 // client and server runs together (its results the client's lines, then the server's, each named by its side), a paired
 // probe's one session (its lines name their side already).
+//
+// A new probe joins a group by a marker in the comments at its own top, `-- parity-page: networking group="<name>"` (tools/parity/README.md
+// "Authoring a probe"), still an edit someone reviews, but one no other probe's edit touches: don't add
+// it here. This list and PHYSICS_PROBES keep the probes from before the markers; `networkingGroups` adds the markers' after them.
 export const NETWORKING = [
 	{ name: 'Remote arguments', probes: [
 		'loopback/remote_values', 'loopback/remote_datatypes', 'loopback/remote_tables', 'loopback/remote_keys',
@@ -340,7 +344,8 @@ export const NETWORKING = [
 
 // The probes the Physics category scores beside its scenarios, by group, as NETWORKING lists its own: script probes whose
 // every line Roblox's documentation decides (collisions and collision groups, spatial queries, assemblies, mass, physical
-// properties, constraint ranges, Humanoid states). They stay in Script API too.
+// properties, constraint ranges, Humanoid states). They stay in Script API too. A new one joins by its marker,
+// `-- parity-page: physics group="<name>"`, not a row here (`physicsProbeGroups`).
 export const PHYSICS_PROBES = [
 	{ name: 'Documented: collisions', probes: [
 		'docs_collision_defaults', 'docs_collision_errors', 'docs_collision_can_collide_with', 'docs_collision_can_query',
@@ -426,6 +431,68 @@ export const PHYSICS_PROBES = [
 		'studio_physics_vehicle_seat_floats', 'studio_physics_humanoid_state_times',
 	] },
 ];
+
+// The lists a probe's marker can name
+const MARKED_LISTS = ['networking', 'physics'];
+
+// A probe's parity-page marker, `-- parity-page: networking|physics group="<name>"`, as { list, group }, or null. It must be in
+// the comments at the top of the probe, before any code; `file` names it in errors.
+export function probeMarker(source, file) {
+	let found = null, code = false;
+	source.split(/\r?\n/).forEach((line, i) => {
+		const m = /^\s*--\s*parity-page\s*:(.*)$/.exec(line);
+		if (!m) {
+			if (!/^\s*(--.*)?$/.test(line)) code = true;
+			return;
+		}
+		const at = `${file}:${i + 1}`;
+		if (code) throw new Error(`collect: ${at}: a parity-page marker goes in the comments at the top of its probe, before any code`);
+		if (found) throw new Error(`collect: ${at}: a second parity-page marker: a probe has one`);
+		const parsed = /^\s*([a-z]+)\s+group="([^"]+)"\s*$/.exec(m[1]);
+		if (!parsed || !MARKED_LISTS.includes(parsed[1])) throw new Error(`collect: ${at}: a marker reads ${MARKED_LISTS.map((l) => `"-- parity-page: ${l} group=\\"<name>\\""`).join(' or ')}, not "${m[1].trim()}"`);
+		found = { list: parsed[1], group: parsed[2] };
+	});
+	return found;
+}
+
+// The probes whose markers name a group, by path: { list, group, probe, file }, `probe` as the lists write it
+// (loopback/remote_values, docs_friction)
+export function markedProbes(root = ROOT) {
+	const found = [];
+	for (const sub of ['', 'loopback/']) {
+		const dir = join(root, PARITY, 'probes', sub);
+		if (!existsSync(dir)) continue;
+		for (const file of readdirSync(dir).filter((f) => f.endsWith('.luau')).sort()) {
+			const source = readFileSync(join(dir, file), 'utf8');
+			const marker = source.includes('parity-page') ? probeMarker(source, `${PARITY}/probes/${sub}${file}`) : null;
+			if (marker) found.push({ ...marker, probe: `${sub}${file.slice(0, -'.luau'.length)}`, file: `${PARITY}/probes/${sub}${file}` });
+		}
+	}
+	return found;
+}
+
+// `spec`'s groups ([{ name, probes }]) with the probes `marked` puts in `list`: each listed group and probe as it is and in its
+// place, so that a page from before the markers reads the same, then each marked probe at the end of its group, a group the
+// list lacks after the others. A probe the list has must be in the group its marker names, or the collect stops.
+export function withMarkedProbes(spec, marked, list) {
+	const groupOf = new Map(spec.flatMap(({ name, probes }) => probes.map((probe) => [probe, name])));
+	const groups = spec.map((g) => ({ name: g.name, probes: [...g.probes] }));
+	let added = false;
+	for (const m of marked.filter((x) => x.list === list)) {
+		const had = groupOf.get(m.probe);
+		if (had !== undefined && had !== m.group) throw new Error(`collect: ${m.probe} is in "${had}" in ${list === 'networking' ? 'NETWORKING' : 'PHYSICS_PROBES'} and in "${m.group}" by ${m.file}'s marker: make them say the same`);
+		if (had !== undefined) continue;
+		let group = groups.find((g) => g.name === m.group);
+		if (!group) groups.push((group = { name: m.group, probes: [] }));
+		group.probes.push(m.probe);
+		added = true;
+	}
+	return added ? groups : spec;
+}
+
+// Networking's and Physics's probe groups: the lists' and the markers'
+export const networkingGroups = (root = ROOT) => withMarkedProbes(NETWORKING, markedProbes(root), 'networking');
+export const physicsProbeGroups = (root = ROOT) => withMarkedProbes(PHYSICS_PROBES, markedProbes(root), 'physics');
 
 // The groups of listed probes ([{ name, probes }]) scored from the three sets' records ({ client, server, loopback }:
 // tests/parity.rs's rows), with their results by group and probe and the expected files they read. A listed probe with no
@@ -548,8 +615,8 @@ export function sideStatuses(rows, recordingOf) {
 // sets' records (listedGroups), and its documented members (documented/networking.json), each a case that matches when a
 // probe that declares it (`-- members:`) matches on every side. Every entry stays in the count: a case that only names a
 // member takes nothing out of it. `recordingOf`, `documented` and `declared` stand in for the files in tests.
-export function networkingCategory(rows, { recordingOf = recording, documented = readDocumented('networking'), declared = declaredByProbe() } = {}) {
-	const { groups, results, files } = listedGroups(NETWORKING, rows, recordingOf, 'Networking');
+export function networkingCategory(rows, { recordingOf = recording, documented = readDocumented('networking'), declared = declaredByProbe(), listed = networkingGroups() } = {}) {
+	const { groups, results, files } = listedGroups(listed, rows, recordingOf, 'Networking');
 	if (documented.length) groups.push(memberGroup('Documented members', documented, declaringProbes(sideStatuses(rows, recordingOf), declared)));
 	const found = versions(files);
 	const category = {
@@ -609,7 +676,7 @@ export function physicsRecorded(name) {
 // The physics category: every scenario in the repository is a case. One matches only when CI scored it, over its whole
 // run, against takes in the repository that an allowed source recorded (physicsRecorded); takes only in a local archive or
 // from a simulator, or none at all, leave it unmeasured. `scenarios` and `recorded` stand in for the files in tests.
-export function physicsCategory(report, { scenarios = physicsScenarios(), recorded = physicsRecorded, documented = readDocumented('physics'), exercised = caseSources(), rows = null, recordingOf = recording } = {}) {
+export function physicsCategory(report, { scenarios = physicsScenarios(), recorded = physicsRecorded, documented = readDocumented('physics'), exercised = caseSources(), rows = null, recordingOf = recording, listed = physicsProbeGroups() } = {}) {
 	if (report.solver !== 'legacy') throw new Error(`collect: the physics scoreboard scores the ${report.solver} solver`);
 	const byGroup = new Map();
 	const add = (name) => {
@@ -644,7 +711,7 @@ export function physicsCategory(report, { scenarios = physicsScenarios(), record
 	if (byGroup.size === 0) throw new Error('collect: no physics scenario: neither the scoreboard nor tools/physics/scenarios lists one');
 	const gaps = gapGroup(documented, exercised);
 	// (the documented-behaviour probes, from the probe records, when the caller has them)
-	const probes = rows ? listedGroups(PHYSICS_PROBES, rows, recordingOf, 'Physics') : { groups: [], results: {} };
+	const probes = rows ? listedGroups(listed, rows, recordingOf, 'Physics') : { groups: [], results: {} };
 	const studio = report.studio.split('.').slice(0, 2).join('.');
 	return {
 		id: 'physics',
