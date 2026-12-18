@@ -5,8 +5,14 @@ P.sync()
 local Players = game:GetService("Players")
 local Player = Players.LocalPlayer
 print("player", Player ~= nil)
-local function show(Value)
+-- (what the signed-in account decides, its age check, subscription, device trust and user, prints as its type alone: a recording
+-- names no account's values)
+local Account = { AgeChecked = true, DeviceTrustLevel = true, HasRobloxSubscription = true, User = true }
+local function show(Value, Name)
 	local Kind = typeof(Value)
+	if Name and Account[Name] then
+		return if Kind == "EnumItem" then Kind .. " " .. tostring(Value.EnumType) else Kind
+	end
 	if Kind == "Instance" then
 		return "Instance " .. Value.ClassName
 	end
@@ -23,12 +29,12 @@ local Writes = {
 	HasRobloxSubscription = true,
 }
 for _, Name in { "AgeChecked", "DeviceTrustLevel", "FrustumStreaming", "HasRobloxSubscription", "User" } do
-	print("read", Name, P.try(function() return show((Player :: any)[Name]) end))
-	print("lower", Name, P.try(function() return show((Player :: any)[string.lower(string.sub(Name, 1, 1)) .. string.sub(Name, 2)]) end))
+	print("read", Name, P.try(function() return show((Player :: any)[Name], Name) end))
+	print("lower", Name, P.try(function() return show((Player :: any)[string.lower(string.sub(Name, 1, 1)) .. string.sub(Name, 2)], Name) end))
 	print("signal", Name, P.try(function() return typeof(Player:GetPropertyChangedSignal(Name)) end))
 	local Value = Writes[Name]
 	if Value ~= nil then
-		print("write", Name, P.try(function() (Player :: any)[Name] = Value end), P.try(function() return show((Player :: any)[Name]) end))
+		print("write", Name, P.try(function() (Player :: any)[Name] = Value end), P.try(function() return show((Player :: any)[Name], Name) end))
 	end
 	print("write table", Name, P.try(function() (Player :: any)[Name] = {} end))
 	print("write string", Name, P.try(function() (Player :: any)[Name] = "x" end))
@@ -50,7 +56,7 @@ print("user members", P.try(function()
 	local Out = {}
 	for _, Name in { "UserId", "Name", "DisplayName", "Id", "ClassName" } do
 		local Ok, Value = pcall(function() return User[Name] end)
-		table.insert(Out, Name .. "=" .. (if Ok then show(Value) else P.err(Value)))
+		table.insert(Out, Name .. "=" .. (if Ok then show(Value, if Name == "ClassName" then nil else "User") else P.err(Value)))
 	end
 	return table.concat(Out, " ")
 end))

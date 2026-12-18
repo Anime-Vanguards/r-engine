@@ -181,6 +181,28 @@
 			"why": "the docs state this value (expected file names the page); r-engine never calls a BindToCollisionSummaries callback"
 		}
 	],
+	"player_user": [
+		{
+			"line": "server: server UserId 1 ok User U1.AQAAAAAAAAAAAAAAAAAAAAA 0",
+			"why": "the probe now prints what the signed-in account decides (its age check, subscription, device trust, user id) as its type alone, and this expected file still prints the values; it waits for its Studio recording"
+		},
+		{
+			"line": "server: server AgeChecked ok Enum.AgeCheckStatus.Unchecked error The current thread cannot write 'AgeChecked' (lacking capability RobloxEngine)",
+			"why": "the probe now prints what the signed-in account decides (its age check, subscription, device trust, user id) as its type alone, and this expected file still prints the values; it waits for its Studio recording"
+		},
+		{
+			"line": "server: server DeviceTrustLevel ok Enum.PlayerDeviceTrustLevel.Pending error Unable to assign property DeviceTrustLevel. EnumItem, number, or string expected, got table",
+			"why": "the probe now prints what the signed-in account decides (its age check, subscription, device trust, user id) as its type alone, and this expected file still prints the values; it waits for its Studio recording"
+		},
+		{
+			"line": "server: server HasRobloxSubscription ok false error The current thread cannot write 'HasRobloxSubscription' (lacking capability RobloxEngine)",
+			"why": "the probe now prints what the signed-in account decides (its age check, subscription, device trust, user id) as its type alone, and this expected file still prints the values; it waits for its Studio recording"
+		},
+		{
+			"line": "client: client UserId 1 ok User U1.AQAAAAAAAAAAAAAAAAAAAAA 0",
+			"why": "the probe now prints what the signed-in account decides (its age check, subscription, device trust, user id) as its type alone, and this expected file still prints the values; it waits for its Studio recording"
+		}
+	],
 	"remote_unreliable": [
 		{
 			"line": "client: made in the frame got made",

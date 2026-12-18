@@ -4058,5 +4058,55 @@
 			"line": "  fromEnum 471 48 upright false italic true",
 			"why": "Studio 0.751 prints this line; r-engine prints \"  fromEnum 473 48 upright false italic true\" (recording 2026-12-18; cause not worked out yet)"
 		}
+	],
+	"player_members": [
+		{
+			"line": "read AgeChecked ok EnumItem Enum.AgeCheckStatus.Unchecked",
+			"why": "the probe now prints what the signed-in account decides (its age check, subscription, device trust, user id) as its type alone, and this expected file still prints the values; it waits for its Studio recording"
+		},
+		{
+			"line": "lower AgeChecked ok EnumItem Enum.AgeCheckStatus.Unchecked",
+			"why": "the probe now prints what the signed-in account decides (its age check, subscription, device trust, user id) as its type alone, and this expected file still prints the values; it waits for its Studio recording"
+		},
+		{
+			"line": "write AgeChecked error The current thread cannot write 'AgeChecked' (lacking capability RobloxEngine) ok EnumItem Enum.AgeCheckStatus.Unchecked",
+			"why": "the probe now prints what the signed-in account decides (its age check, subscription, device trust, user id) as its type alone, and this expected file still prints the values; it waits for its Studio recording"
+		},
+		{
+			"line": "read DeviceTrustLevel ok EnumItem Enum.PlayerDeviceTrustLevel.Pending",
+			"why": "the probe now prints what the signed-in account decides (its age check, subscription, device trust, user id) as its type alone, and this expected file still prints the values; it waits for its Studio recording"
+		},
+		{
+			"line": "lower DeviceTrustLevel ok EnumItem Enum.PlayerDeviceTrustLevel.Pending",
+			"why": "the probe now prints what the signed-in account decides (its age check, subscription, device trust, user id) as its type alone, and this expected file still prints the values; it waits for its Studio recording"
+		},
+		{
+			"line": "write DeviceTrustLevel error Unable to assign property DeviceTrustLevel. Property is read only ok EnumItem Enum.PlayerDeviceTrustLevel.Pending",
+			"why": "the probe now prints what the signed-in account decides (its age check, subscription, device trust, user id) as its type alone, and this expected file still prints the values; it waits for its Studio recording"
+		},
+		{
+			"line": "read HasRobloxSubscription ok boolean false",
+			"why": "the probe now prints what the signed-in account decides (its age check, subscription, device trust, user id) as its type alone, and this expected file still prints the values; it waits for its Studio recording"
+		},
+		{
+			"line": "lower HasRobloxSubscription ok boolean false",
+			"why": "the probe now prints what the signed-in account decides (its age check, subscription, device trust, user id) as its type alone, and this expected file still prints the values; it waits for its Studio recording"
+		},
+		{
+			"line": "write HasRobloxSubscription error The current thread cannot write 'HasRobloxSubscription' (lacking capability RobloxEngine) ok boolean false",
+			"why": "the probe now prints what the signed-in account decides (its age check, subscription, device trust, user id) as its type alone, and this expected file still prints the values; it waits for its Studio recording"
+		},
+		{
+			"line": "read User ok User U1.AQAAAAAAAAAAAAAAAAAAAAA",
+			"why": "the probe now prints what the signed-in account decides (its age check, subscription, device trust, user id) as its type alone, and this expected file still prints the values; it waits for its Studio recording"
+		},
+		{
+			"line": "lower User ok User U1.AQAAAAAAAAAAAAAAAAAAAAA",
+			"why": "the probe now prints what the signed-in account decides (its age check, subscription, device trust, user id) as its type alone, and this expected file still prints the values; it waits for its Studio recording"
+		},
+		{
+			"line": "user members ok UserId=UserId is not a valid member of User Name=Name is not a valid member of User DisplayName=DisplayName is not a valid member of User Id=number 0 ClassName=ClassName is not a valid member of User",
+			"why": "the probe now prints what the signed-in account decides (its age check, subscription, device trust, user id) as its type alone, and this expected file still prints the values; it waits for its Studio recording"
+		}
 	]
 }

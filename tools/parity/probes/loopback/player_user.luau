@@ -3,9 +3,10 @@
 -- other members a game script reads that rbx-dom lacks (AgeChecked, DeviceTrustLevel, FrustumStreaming, HasRobloxSubscription)
 local Players = game:GetService("Players")
 local function describe(Tag, Player)
-	print(Tag, "UserId", P.num(Player.UserId), P.try(function()
+	print(Tag, "UserId", typeof(Player.UserId), P.try(function()
+		-- (its type alone: its text and Id are the signed-in account's, which a recording never names)
 		local User = (Player :: any).User
-		return typeof(User), tostring(User), P.num(User.Id)
+		return typeof(User)
 	end))
 end
 local function equal(Tag, Player)
@@ -13,7 +14,8 @@ local function equal(Tag, Player)
 end
 local function members(Tag, Player)
 	for _, Name in { "AgeChecked", "DeviceTrustLevel", "FrustumStreaming", "HasRobloxSubscription" } do
-		print(Tag, Name, P.try(function() return tostring((Player :: any)[Name]) end), P.try(function() (Player :: any)[Name] = {} end))
+		-- (FrustumStreaming is the place's; the others are the signed-in account's, printed as their type alone)
+		print(Tag, Name, P.try(function() local V = (Player :: any)[Name] return if Name == "FrustumStreaming" then tostring(V) elseif typeof(V) == "EnumItem" then "EnumItem " .. tostring(V.EnumType) else typeof(V) end), P.try(function() (Player :: any)[Name] = {} end))
 	end
 	print(Tag, "write", P.try(function() (Player :: any).AgeChecked = Enum.AgeCheckStatus.Checked end), P.try(function() (Player :: any).DeviceTrustLevel = Enum.PlayerDeviceTrustLevel.Full end), P.try(function() (Player :: any).HasRobloxSubscription = true end))
 	print(Tag, "user write", P.try(function() (Player :: any).User = (Player :: any).User end))
