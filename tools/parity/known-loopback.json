@@ -139,12 +139,6 @@
 			"why": "the order only: Studio's client destroys a tree the server destroyed in the containers in the server's order, the instance the client had moved out of it (into a folder of its own) in its server place, between its server siblings; r-engine's client destroys its copy of the tree with what is still in it there, then the copy it moved out (each instance destroyed, its Destroying fired, as in Studio)"
 		}
 	],
-	"server_time": [
-		{
-			"line": "client: time(): client below the server's false",
-			"why": "in an unmodified Studio 0.751 play test the client's time() is not behind the time() its server sent from a Heartbeat when the event arrives; r-engine's two sides start at the same virtual time and the client reads one frame behind"
-		}
-	],
 	"remote_callback_threads": [
 		{
 			"line": "server: server-host status dead dead dead dead",

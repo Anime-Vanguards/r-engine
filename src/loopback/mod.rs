@@ -979,8 +979,9 @@ fn bridge_of(other: &Emulator) -> Option<Rc<Bridge>> {
 }
 
 /// One frame of the pair ([`crate::scheduler::step`] of a linked client): the server's frame, then the client's (once the
-/// player joined and while it has not left), each followed by sealing what it sent. What the client sent between frames
-/// (its harness's start) goes out first. A session of several clients steps the server, then each client in roster order.
+/// player joined and while it has not left), each followed by sealing what it sent; in a run in Studio, a pair of one client steps
+/// the client's frame first ([`step_both`]). What the client sent between frames (its harness's start) goes out first. A session
+/// of several clients steps the server, then each client in roster order.
 pub fn step_pair(lua: &Lua, client: &Rc<Engine>, duration: Option<f64>) -> LuaResult<()> {
     step_both(lua, client, Some(duration), duration)
 }
@@ -1032,9 +1033,22 @@ fn step_both(lua: &Lua, client: &Rc<Engine>, server: Option<Option<f64>>, durati
     }
     if link.others.is_empty() {
         bridge.seal(Side::Client);
+        // (a run in Studio: the client's frame, then its server's. A Studio play test's client reads its time() at a remote's
+        // arrival as of its own last Heartbeat (recording parity-loopback/remote_time), and that is not below the time() its server
+        // sent from the Heartbeat of the frame before (recording parity-loopback/server_time, three sessions): the client's last
+        // Heartbeat came after its server's. Each side still hears the other's frame at its next receive point, so an echo
+        // comes back within a frame either way (parity-loopback/remote_latency). A run outside Studio keeps the server first.)
+        let client_first = client.options.studio;
+        if client_first && stepping(bridge) {
+            if let Some(server) = server {
+                crate::scheduler::share_frame(&here.engine, client, [server, duration]);
+            }
+            crate::scheduler::step_one(lua, client, duration)?;
+            bridge.seal(Side::Client);
+        }
         if let Some(server) = server {
             // (a frame of the pair lasts as long as the longer side's work)
-            if stepping(bridge) {
+            if !client_first && stepping(bridge) {
                 crate::scheduler::share_frame(&here.engine, client, [server, duration]);
             }
             link.step_here(here, server)?;
@@ -1046,7 +1060,7 @@ fn step_both(lua: &Lua, client: &Rc<Engine>, server: Option<Option<f64>>, durati
                 cut(&here.lua, &here.engine, bridge)?;
             }
         }
-        if stepping(bridge) {
+        if !client_first && stepping(bridge) {
             crate::scheduler::step_one(lua, client, duration)?;
             bridge.seal(Side::Client);
         }

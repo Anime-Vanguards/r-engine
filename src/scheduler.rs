@@ -3991,7 +3991,7 @@ fn step_recorded(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<bool> {
 /// recorded clock replays its next frame instead while it has one; after its capture nothing
 /// runs.
 pub fn step(lua: &Lua, engine: &Rc<Engine>, duration: Option<f64>) -> LuaResult<()> {
-    // (a loopback run's client steps its server first: loopback.rs)
+    // (a loopback run's client steps its server too, in the order loopback.rs step_both gives)
     if engine.peer.borrow().is_some() {
         return crate::loopback::step_pair(lua, engine, duration);
     }
