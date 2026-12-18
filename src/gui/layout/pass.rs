@@ -949,6 +949,8 @@ impl<'a> Pass<'a> {
         if let Some(text) = &localized {
             object.text = text.as_bytes();
         }
+        // (a cloud family's face is read from its font file before it measures: text_measure::cloud)
+        crate::text_measure::prepare_cloud_numeric(self.engine, object.family, object.weight, object.style);
         // (a server's label first laid out while its face was loading measures as SourceSans until its text changes)
         if crate::text_measure::laid_out_loading(self.engine, id, object.family, object.weight, object.style, object.text) {
             (object.family, object.weight, object.style) = ("rbxasset://fonts/families/SourceSansPro.json", 400.0, "normal");

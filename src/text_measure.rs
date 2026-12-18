@@ -25,7 +25,8 @@
 //! lists fewer (recording parity-server/text_family_faces), and a face it lacks measures as the face a client picks
 //! ([`picked`]). A family with no open font file to read nor recorded tables (Builder
 //! Extended, Builder Mono, Guru, Highway Gothic, Roman Antique, Zekton, Press Start 2P, Comic Neue Angular, Accanthis ADF
-//! Std) and a cloud family (`rbxassetid://`) measure as SourceSans and are reported missing. A family file a
+//! Std) measures as SourceSans and is reported missing. A cloud family (`rbxassetid://`) measures with its own face, read from
+//! its font file at run time ([`cloud`]), or as SourceSans, reported missing, where that file can't be had. A family file a
 //! client lacks raises "Temp read failed." once its load is done, and an `rbxassetid://` that is no asset id "Request asset was
 //! not found". A client loads a face on its first call, which yields (the faces it starts with do not).
 
@@ -203,6 +204,15 @@ fn fonts() -> &'static Fonts {
     })
 }
 
+/// A face's table: a bundled one, or one a cloud family's font file gave at run time ([`cloud`])
+fn table(index: usize) -> &'static Table {
+    let fonts = fonts();
+    match fonts.tables.get(index) {
+        Some(table) => table,
+        None => cloud::table(index - fonts.tables.len()),
+    }
+}
+
 /// A face as it measures: its table and the size its family sets it at
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sized {
@@ -218,6 +228,29 @@ pub struct Face {
     pub sized: Result<Sized, &'static str>,
     pub exact: bool,
     pub load: String,
+}
+
+/// Reads the face a cloud family's weight and style measure with, if `named` is one ([`cloud::prepare`]): every measurement of a
+/// FontFace does, before [`face`] or [`face_sized`]
+pub fn prepare_cloud(engine: &Engine, named: &str, weight: &str, style: &str) {
+    if let Some(CloudId::Asset(load)) = cloud_id(named)
+        && let Some(family) = cloud::family_id(&load)
+    {
+        cloud::prepare(engine, family, weight, style);
+    }
+}
+
+/// [`prepare_cloud`] for a FontFace as the GUI layout gives it (gui::text: its family, numeric weight and "normal" / "italic")
+pub fn prepare_cloud_numeric(engine: &Engine, family: &str, weight: f64, style: &str) {
+    if family.starts_with("rbxassetid://") || family.get(..4).is_some_and(|scheme| scheme.eq_ignore_ascii_case("http")) {
+        let weight = WEIGHTS[((weight / 100.0).round().clamp(1.0, 9.0) as usize) - 1];
+        prepare_cloud(engine, family, weight, if style.eq_ignore_ascii_case("italic") { "Italic" } else { "Normal" });
+    }
+}
+
+/// Why a cloud family's face measures as SourceSans: its files could not be had (cloud::prepare)
+fn cloud_failure(load: &str, weight: &str, style: &str) -> Option<String> {
+    cloud::sized(cloud::family_id(load)?, weight, style)?.err()
 }
 
 pub fn face(engine: &Engine, font: &FontValue) -> Face {
@@ -250,7 +283,9 @@ fn face_named(named: &str, weight: &str, style: &str) -> Face {
                 }
                 None => asked,
             };
-            return Face { sized: Ok(source_sans), exact: false, load: format!("{load} {face}") };
+            // (its own face once its font file was read: cloud::prepare)
+            let sized = cloud::family_id(&load).and_then(|family| cloud::sized(family, weight, style)).and_then(Result::ok);
+            return Face { sized: Ok(sized.unwrap_or(source_sans)), exact: sized.is_some(), load: format!("{load} {face}") };
         }
         // (the family's load fails: every face of it raises at once after its first call)
         Some(CloudId::NotFound(load)) => return Face { sized: Err("Request asset was not found"), exact: true, load },
@@ -501,7 +536,7 @@ fn shape(table: &Table, scales: (i64, i64), fallback: (&Table, i64), paragraph: 
 /// (Recordings parity/text_fit and parity-server/text_fit: 231 of 231 lines each, FredokaOne at 1-100 at device scales 1.5 and 1.)
 pub fn measure(face: Sized, text: &str, size: f64, limit: f64, dpi: f64) -> (f64, f64) {
     let fonts = fonts();
-    let table = &fonts.tables[face.table];
+    let table = table(face.table);
     let pixels = pixels(face, size, dpi);
     let scales = table.scales(pixels as i64);
     let source_sans = &fonts.tables[fonts.source_sans];
@@ -630,6 +665,8 @@ fn get_text_bounds(lua: &Lua, engine: &Rc<Engine>, service: crate::InstanceId, a
     if font.family.as_bytes().is_empty() {
         return raise("Font with empty asset ID passed to TextService:GetTextBoundsAsync()");
     }
+    let (weight, style) = (engine.reflection.enum_item_info(font.weight).name.clone(), engine.reflection.enum_item_info(font.style).name.clone());
+    prepare_cloud(engine, &font.family.to_str_lossy(), &weight, &style);
     let face = face(engine, &font);
     let sized = match face.sized {
         Ok(sized) => sized,
@@ -651,7 +688,10 @@ fn get_text_bounds(lua: &Lua, engine: &Rc<Engine>, service: crate::InstanceId, a
         }
     };
     if !face.exact {
-        let missing = format!("GetTextBoundsAsync of {} (no open font file to measure it with; measured as SourceSans)", face.load);
+        let missing = match cloud_failure(&font.family.to_str_lossy(), &weight, &style) {
+            Some(why) => format!("GetTextBoundsAsync of {} (its font file could not be had: {why}; measured as SourceSans)", face.load),
+            None => format!("GetTextBoundsAsync of {} (no open font file to measure it with; measured as SourceSans)", face.load),
+        };
         engine.missing(lua, "TextService", &missing)?;
     }
     if rich && text.contains(['<', '&']) {
@@ -674,6 +714,9 @@ fn get_text_bounds(lua: &Lua, engine: &Rc<Engine>, service: crate::InstanceId, a
     engine.state.borrow_mut().sched.defer(JobTarget::Thread(thread), vec![bounds]);
     Err(Flow::Yield)
 }
+
+#[path = "text_measure_cloud.rs"]
+mod cloud;
 
 #[cfg(test)]
 #[path = "text_measure_tests.rs"]

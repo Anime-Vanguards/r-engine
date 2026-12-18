@@ -72,6 +72,9 @@ rbx_reflection = "7.0.0"
 rbx_reflection_database = { version = "3.0.1", features = ["debug_always_use_bundled"] }
 rbx_xml = "3.0.1"
 rustc-hash = "2.1.3"
+# A cloud font family's faces read at run time (src/text_measure.rs, cloud faces): HarfBuzz's shaping in Rust, the version
+# r-interface shapes with, so its tables are what tools/text-fonts/build.py makes of an open font file with HarfBuzz
+rustybuzz = "0.20.1"
 serde = { version = "1.0.228", features = ["derive"] }
 # (raw_value: ReflectionService keeps each class of its data as text until a query reads its members, services/reflection_data.rs)
 serde_json = { version = "1.0.145", features = ["float_roundtrip", "raw_value"] }

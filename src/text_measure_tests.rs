@@ -223,3 +223,23 @@ fn cloud_family_ids_are_read_as_a_client_reads_them() {
     assert_eq!(load("SemiBold", "Italic"), "rbxassetid://12187606624 Bold Italic");
     assert_eq!(load("Light", "Italic"), "rbxassetid://12187606624 Regular Italic");
 }
+
+/// A cloud family's FontFamily file (the shape Roblox's font catalogue serves: Poppins, asset 11702779409, read 2026-12-18) gives
+/// each face's weight and style as a client names them and its asset id, and a family's load text its asset id.
+#[test]
+fn cloud_family_files_name_their_faces() {
+    let json = br#"{"name": "Poppins", "faces": [
+        {"name": "Thin", "weight": 100, "style": "normal", "assetId": "rbxassetid://11598354471"},
+        {"name": "Semi Bold Italic", "weight": 600, "style": "italic", "assetId": "rbxassetid://11598355070"},
+        {"name": "Bold", "weight": 700, "style": "normal", "assetId": "rbxassetid://11598353394"},
+        {"name": "No id", "weight": 400, "style": "normal"}
+    ]}"#;
+    let faces = super::cloud::family_faces(json).unwrap();
+    assert_eq!(faces, vec![("Thin Normal".to_string(), 11598354471), ("SemiBold Italic".to_string(), 11598355070), ("Bold Normal".to_string(), 11598353394)]);
+    assert!(super::cloud::family_faces(b"{}").is_err());
+    assert!(super::cloud::family_faces(b"not json").is_err());
+    assert_eq!(super::cloud::family_id("rbxassetid://11702779409"), Some(11702779409));
+    assert_eq!(super::cloud::family_id("rbxassetid://+11702779409&version=1"), Some(11702779409));
+    assert_eq!(super::cloud::family_id("rbxassetid://0"), None);
+    assert_eq!(super::cloud::family_id("rbxasset://fonts/families/Roboto.json"), None);
+}

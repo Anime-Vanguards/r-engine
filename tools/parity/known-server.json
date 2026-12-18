@@ -3120,27 +3120,27 @@
 	"text_bounds_cloud": [
 		{
 			"line": "first call returned: ",
-			"why": "cloud families (rbxassetid://, Roblox's font catalogue) have no open font file here, so r-engine measures them as SourceSans and reports them missing: their widths, which faces share one, and the 1-px differences that follow; open as TEXT-METRICS-751 (cloud)"
+			"why": "cloud families (rbxassetid://, Roblox's font catalogue) measure with their own faces only where their font files download: tools/parity/run.mjs gives r-engine public-asset-worker.mjs (asset delivery's public route, no credentials), and then every line here matches; a run with no asset worker or offline (cargo's tests/parity.rs, which needs no asset access) measures them as SourceSans, which these lines allow; open as TEXT-METRICS-751 (cloud, offline)"
 		},
 		{
 			"line": "the same face from a metamethod: ",
-			"why": "cloud families (rbxassetid://, Roblox's font catalogue) have no open font file here, so r-engine measures them as SourceSans and reports them missing: their widths, which faces share one, and the 1-px differences that follow; open as TEXT-METRICS-751 (cloud)"
+			"why": "cloud families (rbxassetid://, Roblox's font catalogue) measure with their own faces only where their font files download: tools/parity/run.mjs gives r-engine public-asset-worker.mjs (asset delivery's public route, no credentials), and then every line here matches; a run with no asset worker or offline (cargo's tests/parity.rs, which needs no asset access) measures them as SourceSans, which these lines allow; open as TEXT-METRICS-751 (cloud, offline)"
 		},
 		{
 			"line": "family \"",
-			"why": "cloud families (rbxassetid://, Roblox's font catalogue) have no open font file here, so r-engine measures them as SourceSans and reports them missing: their widths, which faces share one, and the 1-px differences that follow; open as TEXT-METRICS-751 (cloud)"
+			"why": "cloud families (rbxassetid://, Roblox's font catalogue) measure with their own faces only where their font files download: tools/parity/run.mjs gives r-engine public-asset-worker.mjs (asset delivery's public route, no credentials), and then every line here matches; a run with no asset worker or offline (cargo's tests/parity.rs, which needs no asset access) measures them as SourceSans, which these lines allow; open as TEXT-METRICS-751 (cloud, offline)"
 		},
 		{
 			"line": "PT Serif ",
-			"why": "cloud families (rbxassetid://, Roblox's font catalogue) have no open font file here, so r-engine measures them as SourceSans and reports them missing: their widths, which faces share one, and the 1-px differences that follow; open as TEXT-METRICS-751 (cloud)"
+			"why": "cloud families (rbxassetid://, Roblox's font catalogue) measure with their own faces only where their font files download: tools/parity/run.mjs gives r-engine public-asset-worker.mjs (asset delivery's public route, no credentials), and then every line here matches; a run with no asset worker or offline (cargo's tests/parity.rs, which needs no asset access) measures them as SourceSans, which these lines allow; open as TEXT-METRICS-751 (cloud, offline)"
 		},
 		{
 			"line": "cloud 1",
-			"why": "cloud families (rbxassetid://, Roblox's font catalogue) have no open font file here, so r-engine measures them as SourceSans and reports them missing: their widths, which faces share one, and the 1-px differences that follow; open as TEXT-METRICS-751 (cloud)"
+			"why": "cloud families (rbxassetid://, Roblox's font catalogue) measure with their own faces only where their font files download: tools/parity/run.mjs gives r-engine public-asset-worker.mjs (asset delivery's public route, no credentials), and then every line here matches; a run with no asset worker or offline (cargo's tests/parity.rs, which needs no asset access) measures them as SourceSans, which these lines allow; open as TEXT-METRICS-751 (cloud, offline)"
 		},
 		{
 			"line": "cloud face 1",
-			"why": "cloud families (rbxassetid://, Roblox's font catalogue) have no open font file here, so r-engine measures them as SourceSans and reports them missing: their widths, which faces share one, and the 1-px differences that follow; open as TEXT-METRICS-751 (cloud)"
+			"why": "cloud families (rbxassetid://, Roblox's font catalogue) measure with their own faces only where their font files download: tools/parity/run.mjs gives r-engine public-asset-worker.mjs (asset delivery's public route, no credentials), and then every line here matches; a run with no asset worker or offline (cargo's tests/parity.rs, which needs no asset access) measures them as SourceSans, which these lines allow; open as TEXT-METRICS-751 (cloud, offline)"
 		}
 	],
 	"studio_terrain_count_cells_edges": [

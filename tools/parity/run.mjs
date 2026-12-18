@@ -371,11 +371,19 @@ export function aloneTimeoutMs(run, environment = process.env) {
 // lines (the run's own `@done` dropped), the errors and warnings scripts and the engine reported (output, not failures: a
 // real engine reports them too), and why the run failed if it did. The process is stopped when it outlasts
 // aloneTimeoutMs: the run is then reported as failed, like one that crashed.
+// What r-engine runs with: public-asset-worker.mjs as its asset worker when none is set, so a cloud font family's faces download
+// by asset delivery's public route, with no credentials, and measure as themselves (src/text_measure_cloud.rs). An
+// R_ENGINE_ASSET_WORKER that is set, even to nothing, stays.
+export function runEnvironment(environment = process.env) {
+	if (environment.R_ENGINE_ASSET_WORKER !== undefined) return environment;
+	return { ...environment, R_ENGINE_ASSET_WORKER: process.execPath, R_ENGINE_ASSET_WORKER_ARGS: `'${path.join(HERE, "public-asset-worker.mjs")}'` };
+}
+
 function runAlone(rEngine, run) {
 	fs.writeFileSync(run.harness, run.text);
 	const timeout = aloneTimeoutMs(run);
 	const result = spawnSync(rEngine, ["run", "--harness", run.harness, ...run.args], {
-		encoding: "utf8", maxBuffer: 256 * 1024 * 1024, windowsHide: true, timeout, killSignal: "SIGKILL",
+		encoding: "utf8", maxBuffer: 256 * 1024 * 1024, windowsHide: true, timeout, killSignal: "SIGKILL", env: runEnvironment(),
 	});
 	if (result.error?.code === "ETIMEDOUT") {
 		return { lines: [], messages: [], errors: [`r-engine did not end within ${Math.round(timeout / 100) / 10} s on the clock and was stopped`] };
@@ -508,6 +516,7 @@ export function runBatch(rEngine, runs) {
 			: Math.min(2_147_483_647, Math.max(30_000, waves * perJobMs + 30_000));
 		const result = spawnSync(rEngine, ["run", "--batch", "-"], {
 			input: JSON.stringify({ workers, jobs: longestFirst(jobs) }),
+			env: runEnvironment(),
 			maxBuffer: 1024 * 1024 * 1024,
 			timeout: supervisorTimeoutMs,
 			windowsHide: true,
