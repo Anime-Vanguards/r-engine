@@ -1279,3 +1279,21 @@ fn width_scale_virtual_cursor_and_presence_answer_as_recorded() {
     );
     assert_eq!(missing, NOTHING);
 }
+
+/// A play test's client, recorded with our own automation tool (RUI-KEYS's api_calls_client): with no server authority and no
+/// streaming, Player:GetCameraState and Player:RequestStreamAroundAsync raise
+#[test]
+fn a_clients_camera_state_and_stream_requests_raise_without_their_features() {
+    let missing = run(
+        client(),
+        r##"
+        local Player = game:GetService("Players").LocalPlayer
+        local Got, Message = pcall(function() return Player:GetCameraState() end)
+        assert(not Got and Message == "GetCameraState requires Server Authority to be enabled", tostring(Message))
+        Got, Message = pcall(function() return Player:RequestStreamAroundAsync(Vector3.zero) end)
+        assert(not Got and Message == "Workspace.StreamingEnabled is false, cannot RequestStreamAroundAsync", tostring(Message))
+        "##,
+        1.0,
+    );
+    assert_eq!(missing, NOTHING);
+}

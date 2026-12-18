@@ -703,6 +703,8 @@ const BEHAVIOR_ONLY_NAMES: &[&str] = &[
     "RequestStreamAroundAsync", "Kick", "Move", "AddReplicationFocus", "RemoveReplicationFocus",
     "IsFriendsWithAsync", "GetFriendsOnlineAsync", "GetFriendsInServerAsync", "GetFriendsInUniverseAsync",
     "GetFriendsWhoPlayedAsync",
+    // (newer than the dump; a client's raises without server authority: lua/services.luau)
+    "GetCameraState",
 ];
 
 /// The methods a class has only through the engine's behaviours: a script calls them, and neither the dump nor rbx-dom
