@@ -324,3 +324,80 @@ fn model_box(engine: &Engine, state: &State, w: &Ids, model: InstanceId) -> (Fra
     let centre = pivot.point(low.add(high).scale(0.5));
     (Frame { axes: pivot.axes, at: centre }, high.sub(low).scale(0.5))
 }
+
+/// BillboardGui.CurrentDistance on a client, set each frame at the layout point: the distance in studs from the camera to the place
+/// the billboard sits on (its anchor's centre, before StudsOffset and the other offsets), in float32; with a DistanceStep above 0 the
+/// nearest multiple of it. "A changed event does not fire for this property unless DistanceStep is more than 0"
+/// (create.roblox.com/docs/reference/engine/classes/BillboardGui#CurrentDistance), so only a stepped one signals. Measured in Studio
+/// 0.751 (r-interface recording ui-world/surface-billboard-values, billboards in a part 20.4 studs before a scriptable camera): 0
+/// right after one gets its parent; 20.4 frames later, with a StudsOffset of (2, 1, 0) too, 30.4 on an Adornee 10 studs farther, 20
+/// with a DistanceStep of 1 and of 4; once the camera is 27.9 away, 27.9, and 28 with either step.
+pub(crate) struct Distances {
+    billboard: ClassId,
+    containers: [Option<ClassId>; 3],
+    current: NameId,
+    step: NameId,
+    w: Ids,
+}
+
+impl Distances {
+    pub(crate) fn new(reflection: &Reflection) -> Option<Distances> {
+        Some(Distances {
+            billboard: reflection.class_id("BillboardGui")?,
+            containers: [reflection.class_id("Workspace"), reflection.class_id("PlayerGui"), reflection.class_id("CoreGui")],
+            current: reflection.name_id("CurrentDistance")?,
+            step: reflection.name_id("DistanceStep")?,
+            w: Ids::new(reflection)?,
+        })
+    }
+
+    /// Whether `id` is where a client draws a BillboardGui: in the Workspace or a player's GUI
+    fn shown(&self, state: &State, id: InstanceId) -> bool {
+        let mut at = state.dom.get(id).and_then(|held| held.parent);
+        while let Some(node) = at {
+            let Some(held) = state.dom.get(node) else { return false };
+            if self.containers.contains(&Some(held.class)) {
+                return true;
+            }
+            at = held.parent;
+        }
+        false
+    }
+
+    pub(crate) fn update(&self, engine: &Engine) {
+        if engine.options.server() {
+            return;
+        }
+        let Some(camera) = engine_world::camera::current(engine) else { return };
+        let writes = {
+            let mut state = engine.state.borrow_mut();
+            let billboards = state.dom.instances_of_class(self.billboard);
+            if billboards.is_empty() {
+                return;
+            }
+            let eye = Frame::of(engine_world::frame::affine_of(state.dom.raw_get(camera, engine_world::cframe_name(engine)))).at;
+            let mut writes = Vec::with_capacity(billboards.len());
+            for id in billboards {
+                if !self.shown(&state, id) {
+                    continue;
+                }
+                let Some((frame, _)) = anchor(engine, &state, &self.w, id) else { continue };
+                let distance = frame.at.sub(eye).length();
+                let step = state.dom.number(id, self.step).unwrap_or(0.0) as f32;
+                let stepped = step > 0.0;
+                let value = if stepped { (distance / step).round() * step } else { distance };
+                writes.push((id, f64::from(value), stepped));
+            }
+            writes
+        };
+        let hooks = engine.hooks.borrow();
+        let mut state = engine.state.borrow_mut();
+        for (id, value, stepped) in writes {
+            if stepped {
+                crate::instance::raw_set(&mut state, &engine.reflection, &hooks, id, self.current, Value::Number(value));
+            } else {
+                crate::instance::raw_set_unsignalled(&mut state, &engine.reflection, &hooks, id, self.current, Value::Number(value));
+            }
+        }
+    }
+}

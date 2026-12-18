@@ -182,3 +182,84 @@ fn the_starter_guis_own_call_lists_its_screen_guis_on_a_client() {
     );
     assert_eq!(lines, ["[B,A] [B,A] []", "[Mine] [B,A] []"]);
 }
+
+/// BillboardGui.CurrentDistance on a playing client follows the camera each frame: the distance in float32 from the camera to the
+/// part or Adornee it sits on (StudsOffset left out), DistanceStep's nearest multiple when that is above 0, 0 before its first frame.
+/// Recorded in a Studio 0.751 play test's client: r-interface's scene ui-world/surface-billboard-values (recording
+/// ui-world/surface-billboard-values/2026-12-18-030431-eee538), whose billboards and camera these are. "A changed event does not fire for
+/// this property unless DistanceStep is more than 0" (create.roblox.com/docs/reference/engine/classes/BillboardGui#CurrentDistance).
+#[test]
+fn a_billboards_current_distance_follows_the_camera() {
+    let lines = run(
+        client(),
+        r#"
+        local camera = workspace.CurrentCamera
+        camera.CameraType = Enum.CameraType.Scriptable
+        camera.CFrame = CFrame.lookAt(Vector3.new(0, 5, 20.4), Vector3.new(0, 5, 0))
+        local function part(position)
+            local p = Instance.new("Part")
+            p.Anchored = true
+            p.Size = Vector3.new(2, 2, 2)
+            p.Position = position
+            p.Parent = workspace
+            return p
+        end
+        local post = part(Vector3.new(0, 5, 0))
+        local far = part(Vector3.new(0, 5, -10))
+        local boards, changes = {}, {}
+        local function board(name, props)
+            local gui = Instance.new("BillboardGui")
+            gui.Size = UDim2.fromOffset(200, 100)
+            for key, value in props do
+                gui[key] = value
+            end
+            gui.Parent = post
+            print(name .. " at once " .. gui.CurrentDistance)
+            changes[name] = 0
+            gui:GetPropertyChangedSignal("CurrentDistance"):Connect(function()
+                changes[name] += 1
+            end)
+            table.insert(boards, { name, gui })
+        end
+        board("plain", {})
+        board("offset", { StudsOffset = Vector3.new(2, 1, 0) })
+        board("step1", { DistanceStep = 1 })
+        board("step4", { DistanceStep = 4 })
+        board("adorned", { Adornee = far })
+        local function show(when)
+            for _, each in boards do
+                print(string.format("%s %s %.9g %d", each[1], when, each[2].CurrentDistance, changes[each[1]]))
+            end
+        end
+        for _ = 1, 20 do
+            task.wait()
+        end
+        show("near")
+        camera.CFrame = CFrame.lookAt(Vector3.new(0, 5, 27.9), Vector3.new(0, 5, 0))
+        for _ = 1, 20 do
+            task.wait()
+        end
+        show("far")
+    "#,
+    );
+    assert_eq!(
+        lines,
+        [
+            "plain at once 0",
+            "offset at once 0",
+            "step1 at once 0",
+            "step4 at once 0",
+            "adorned at once 0",
+            "plain near 20.3999996 0",
+            "offset near 20.3999996 0",
+            "step1 near 20 1",
+            "step4 near 20 1",
+            "adorned near 30.3999996 0",
+            "plain far 27.8999996 0",
+            "offset far 27.8999996 0",
+            "step1 far 28 2",
+            "step4 far 28 2",
+            "adorned far 37.9000015 0",
+        ]
+    );
+}

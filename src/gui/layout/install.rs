@@ -707,6 +707,8 @@ fn install_members(engine: &Rc<Engine>) {
         idle: Rc::new(move |engine| query.is_none() && engine.layout().try_borrow().is_ok_and(|guard| guard.as_ref().is_none_or(Layout::frame_layout_marked))),
         skipped: None,
     };
+    // (a client's BillboardGuis take their CurrentDistance at the same point: hit/world.rs Distances)
+    let distances = if engine.options.server() { None } else { crate::gui::hit::Distances::new(&reflection) };
     engine.state.borrow_mut().sched.add_idle_hook(
         Phase::Tween,
         Rc::new(move |_, engine, _| {
@@ -716,6 +718,9 @@ fn install_members(engine: &Rc<Engine>) {
             // (a server's queries read only the sizes its scripts' reads laid out, as r-engine's do)
             if let Some(query) = query {
                 query_layout(engine, query);
+            }
+            if let Some(distances) = &distances {
+                distances.update(engine);
             }
             Ok(())
         }),

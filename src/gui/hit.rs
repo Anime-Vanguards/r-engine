@@ -44,6 +44,8 @@ use crate::{ClassId, Engine, InstanceId, NameId, Reflection, State, value::Value
 
 mod world;
 
+pub(crate) use world::Distances;
+
 #[cfg(test)]
 mod tests;
 

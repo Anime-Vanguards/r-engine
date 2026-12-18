@@ -186,6 +186,8 @@ const COMPUTED: &[&str] = &[
     "LocalizedText",
     "IsLoaded",
     "CurrentPage",
+    // (a BillboardGui's distance from the camera, which the frame sets: hit/world.rs Distances)
+    "CurrentDistance",
 ];
 
 const APPEARANCE: &[&str] = &[
