@@ -277,13 +277,11 @@ fn launch_refuses_what_a_loopback_run_cannot_be() {
     assert!(summary["failure"].as_str().unwrap_or_default().contains("a loopback harness returns { Server"), "{summary}");
 }
 
-/// A frame is the server's, then the client's, with the same dt; a run ends when either side prints `@done`, and both
-/// sides' lines come in one list in the order written, each with its side
+/// A frame is the client's, then the server's in a run in Studio (the server's first with `--studio false`), with the same dt; a
+/// run ends when either side prints `@done`, and both sides' lines come in one list in the order written, each with its side
 #[test]
 fn the_pair_steps_together_and_either_side_ends_the_run() {
-    let summary = run_pair(
-        "steps",
-        r##"
+    let harness = r##"
 local RunService = game:GetService("RunService")
 return {
 	Server = function(Context)
@@ -304,26 +302,27 @@ return {
 		end)
 	end,
 }
-"##,
-        None,
-        &[],
-    );
+"##;
+    let summary = run_pair("steps", harness, None, &[]);
     let lines = lines(&summary);
     let beats: Vec<&String> = lines.iter().filter(|line| line.contains(" beat ")).collect();
     assert_eq!(
         beats,
         [
-            "server print: server beat 1 0.0167",
             "client print: client beat 1 0.0167",
-            "server print: server beat 2 0.0167",
+            "server print: server beat 1 0.0167",
             "client print: client beat 2 0.0167",
-            "server print: server beat 3 0.0167",
+            "server print: server beat 2 0.0167",
             "client print: client beat 3 0.0167",
+            "server print: server beat 3 0.0167",
         ],
         "{lines:?}"
     );
     assert_eq!(summary["done"], true);
     assert_eq!(summary["frames"], 4, "frame 0 and three frames");
+    let live = self::lines(&run_pair("steps-live", harness, None, &["--studio", "false"]));
+    let beats: Vec<&String> = live.iter().filter(|line| line.contains(" beat ")).collect();
+    assert_eq!(beats[..2], ["server print: server beat 1 0.0167", "client print: client beat 1 0.0167"], "{live:?}");
 }
 
 /// A project with a shared module in ReplicatedStorage, a secret in ServerStorage and a server script: the join copies
@@ -3701,7 +3700,8 @@ return {
 }
 "##,
         "ReplicatedStorage.Library",
-        &["--latency", "2"],
+        // (the step counts with the server's frame first, as outside Studio)
+        &["--latency", "2", "--studio", "false"],
     );
     let lines = lines(&done.summary);
     assert_eq!(done.summary["status"], "ok", "{lines:?}");
@@ -4646,6 +4646,9 @@ return {
 		Echo.OnClientEvent:Connect(function()
 			Note("OnClientEvent")
 		end)
+		-- (two Heartbeats: in a run in Studio the client's frame comes first, so its first frame's call would reach the server
+		-- before the server's own first Heartbeat)
+		RunService.Heartbeat:Wait()
 		RunService.Heartbeat:Wait()
 		Echo:FireServer()
 		Call:InvokeServer()
@@ -5148,7 +5151,8 @@ return {
     let run = |name: &str, ahead: bool| {
         let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", ahead.then_some("2"))]).unwrap();
         let _here = crate::env_track::enter(Some(job));
-        let lines = lines(&run_pair(name, harness, None, &[]));
+        // (the two modes compared with the server's frame first, as outside Studio: a pair that steps ahead keeps it first)
+        let lines = lines(&run_pair(name, harness, None, &["--studio", "false"]));
         let field = |prefix: &str| lines.iter().find_map(|line| line.strip_prefix(prefix)).map(str::to_string).unwrap_or_else(|| panic!("{prefix}: {lines:?}"));
         (field("server print: left "), field("client print: last "))
     };

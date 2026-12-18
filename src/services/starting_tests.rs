@@ -89,7 +89,8 @@ fn a_client_lists_what_it_starts_with() {
     assert_eq!(
         output,
         [
-            "print: 81 Workspace Run Service GuiService Stats Players PointsService NetworkClient VideoService HapticService",
+            // (a client in Studio holds its place's ServerStorage too, after ServerScriptService: starting.rs STUDIO_CLIENT_SERVICES)
+            "print: 82 Workspace Run Service GuiService Stats Players PointsService HttpService VideoService HapticService",
             "print: Camera Terrain | ScreenshotHud | ClientReplicator | PlayerScripts PlayerGui StarterGear Backpack",
             "print: StarterPlayerScripts StarterCharacterScripts | ChatWindowConfiguration ChatInputBarConfiguration BubbleChatConfiguration ChannelTabsConfiguration",
             "print: StatsItem StatsItem StatsItem StatsItem StatsItem StatsItem RunningAverageItemInt 839",
