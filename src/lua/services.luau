@@ -97,7 +97,7 @@ Method("Players", "GetUserThumbnailAsync", function(_, UserId, ThumbnailType, Th
 	local SizeName = if ThumbnailSize then ThumbnailSize.Name else "Size420x420"
 	local Width, Height = string.match(SizeName, "(%d+)x(%d+)")
 	local Kind = if TypeName == "AvatarBust" then "AvatarBust" elseif TypeName == "AvatarThumbnail" then "Avatar" else "AvatarHeadShot"
-	return `rbxthumb://type={Kind}&id={string.format("%.0f", R.UserArgument(UserId, 1))}&w={Width or 420}&h={Height or 420}`, true
+	return `rbxthumb://type={Kind}&id={string.format("%.0f", R.UserArgument(UserId, 1))}&w={Width or 420}&h={Height or 420}`, true, false -- (the third: a Studio 0.751 play test's, recording parity-loopback/studio_net_thumbnails)
 end)
 
 -- Measured in Studio (edit mode) for the user ids the project's stories use: the accounts' names,
@@ -5015,6 +5015,20 @@ end
 ContentSetter("Mouse", "Icon", function(_, Value)
 	game:GetService("UserInputService").MouseIcon = Value
 	return Value
+end)
+
+-- Players:SetChatStyle (plugin security) sets the two chat properties: Classic the classic one alone, Bubble the bubble one alone,
+-- ClassicAndBubble both; a place starts with the classic one (a Studio 0.751 play test, recording parity/studio_chat_styles)
+local ChatStyles = { Classic = { true, false }, Bubble = { false, true }, ClassicAndBubble = { true, true } }
+local ChatStyle = ChatStyles.Classic
+Method("Players", "SetChatStyle", function(_, Style)
+	ChatStyle = ChatStyles[if typeof(Style) == "EnumItem" then Style.Name else "Classic"] or ChatStyle
+end)
+Getter("Players", "ClassicChat", function()
+	return ChatStyle[1]
+end)
+Getter("Players", "BubbleChat", function()
+	return ChatStyle[2]
 end)
 
 return true

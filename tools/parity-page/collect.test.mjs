@@ -190,7 +190,9 @@ test('the command writes parity.json and, with --results, the results that go wi
 		const [client, server, paired] = data.categories[0].groups;
 		// (the listed probes' rows all match, and the docs-sourced ones among them count; tween_args matches on the server)
 		const listed = (set) => net[set].filter((r) => recording(`tools/parity/expected/${set === 'client' ? '' : set === 'server' ? 'server/' : 'loopback/'}${r.name}.txt`)).length;
-		assert.deepEqual([client.match, server.match, paired.match], [listed('client'), 1 + listed('server'), listed('loopback')]);
+		// (remote_values differs by a line in these records, which counts once its expected lines have an allowed source)
+		const differing = recording('tools/parity/expected/loopback/remote_values.txt') ? 1 : 0;
+		assert.deepEqual([client.match, server.match, paired.match], [listed('client'), 1 + listed('server'), listed('loopback') - differing]);
 		assert.ok(client.failing.some((f) => f.name === 'animation_clips' && f.note === UNMEASURED));
 		assert.ok(paired.failing.some((f) => f.name === 'character_placement' && f.note === UNMEASURED));
 		assert.match(data.categories[0].roblox, /^Roblox Studio 0\.751 and Roblox's documentation$/);

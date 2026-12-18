@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/buffer_vector_f32/2026-12-17-065131-0d9404
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 36 of 36 lines all 3 sessions print alike; recording parity-server/buffer_vector_f32/2026-12-17-221508-39774e
 # captured: 2026-12-17
 vector-f32-native true
 read-x3 ok 1 1.5 -2.25 0.333333343 | ok 1 -2.25 0.333333343 1.00000002e+30 | ok 1 1.00000002e+30 -0 7

@@ -1,6 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and one client in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-04
-# repeated: 3 captures, the same lines
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 1920x1080 at device scale 1.5); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, 3 sessions agree; recording parity-loopback/replicated_values/2026-12-17-172838-10eb66
+# captured: 2026-12-17
 server: server joined StrEmpty string 0 
 server: server joined StrNul string 1 61
 server: server joined StrBad string 5 fffeeda080
@@ -115,4 +114,4 @@ client: rewritten Vector3 Vector3 0.10000000149011612 nanfff8000000000000 -0
 client: rewritten Color3 Color3 2 -1 nanfff8000000000000
 client: rewritten PartColor Color3 0.098039217293262482 0.20000000298023224 0.29803922772407532
 client: rewritten ObjServerOnly Instance Shared in Workspace
-client: rewritten ObjDoomed nil
+client: rewritten ObjDoomed Instance Doomed in nil

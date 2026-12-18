@@ -31,8 +31,8 @@
 	],
 	"server_time": [
 		{
-			"line": "client: server time now: client minus server within a second true, not behind true",
-			"why": "r-engine's server and client start at the same virtual time and a message arrives in the client frame stepped after the server's, at the same frame time: the client's clocks are not later than the server's, as a real client's are"
+			"line": "client: time(): client below the server's false",
+			"why": "in an unmodified Studio 0.751 play test the client's time() is not behind the time() its server sent from a Heartbeat when the event arrives; r-engine's two sides start at the same virtual time and the client reads one frame behind"
 		}
 	],
 	"player_friends": [
@@ -159,18 +159,8 @@
 	],
 	"remote_unreliable": [
 		{
-			"line": "server: order ",
-			"why": "of 40 unreliable and 40 reliable events fired in turn in one frame, a real client and server deliver the first 26 unreliable ones, then the 40 reliable ones, then the other 14 (each way, three captures alike; what sets the 26 is not measured, a packet's size is likely); r-engine's UnreliableRemoteEvent arrives after the frame's reliable events, in call order (backlog NET-UNRELIABLE-BATCH)"
-		},
-		{
-			"line": "client: order ",
-			"why": "of 40 unreliable and 40 reliable events fired in turn in one frame, a real client and server deliver the first 26 unreliable ones, then the 40 reliable ones, then the other 14 (each way, three captures alike; what sets the 26 is not measured, a packet's size is likely); r-engine's UnreliableRemoteEvent arrives after the frame's reliable events, in call order (backlog NET-UNRELIABLE-BATCH)"
-		}
-	],
-	"replicated_values": [
-		{
-			"line": "client: rewritten ObjDoomed",
-			"why": "a client's ObjectValue reads nil once the server destroys the instance it points at, with no Changed (the server's own keeps the destroyed instance, Parent nil); r-engine's client keeps its copy of the instance as the value (backlog NET-REF-DESTROYED)"
+			"line": "client: made in the frame got made",
+			"why": "an unmodified Studio 0.751 play test's client hears an unreliable event fired through a remote the server made in that frame, its handler connected as the remote arrives (a deferred ChildAdded); r-engine delivers the event with the remote and discards it before that handler is connected. Delaying unreliable events a whole frame fixes this line but lets a later reliable call overtake them (remote_instance_handles), so the timing is still to be measured"
 		}
 	],
 	"replication_client_moved": [

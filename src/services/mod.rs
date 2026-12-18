@@ -2583,7 +2583,6 @@ fn install_read_only_answers(behaviors: &mut Behaviors, reflection: &Reflection,
     let server = options.server();
     let flags: &[(&str, &str, bool)] = &[
         ("Workspace", "FilteringEnabled", true),
-        ("Players", "ClassicChat", true),
         ("TextChatService", "ChatTranslationEnabled", true),
         ("VRService", "ThirdPersonFollowCamEnabled", true),
         ("TestService", "Enabled", true),

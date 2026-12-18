@@ -1,0 +1,16 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 1920x1080 at device scale 1.5); script identity 2; Workspace.SignalBehavior Deferred; place Players.CharacterAutoLoads false; one probe per play session, 3 sessions agree; recording parity-loopback/studio_net_thumbnails/2026-12-17-212858-f8edbc
+# captured: 2026-12-17
+server: HeadShot Size48x48 ok rbxthumb://type=AvatarHeadShot&id=1&w=48&h=48 true false
+server: HeadShot Size420x420 ok rbxthumb://type=AvatarHeadShot&id=1&w=420&h=420 true false
+server: AvatarBust Size48x48 ok rbxthumb://type=AvatarBust&id=1&w=48&h=48 true false
+server: AvatarBust Size420x420 ok rbxthumb://type=AvatarBust&id=1&w=420&h=420 true false
+server: AvatarThumbnail Size48x48 ok rbxthumb://type=Avatar&id=1&w=48&h=48 true false
+server: AvatarThumbnail Size420x420 ok rbxthumb://type=Avatar&id=1&w=420&h=420 true false
+server: another user ok rbxthumb://type=AvatarHeadShot&id=156&w=100&h=100 true false
+client: HeadShot Size48x48 ok rbxthumb://type=AvatarHeadShot&id=1&w=48&h=48 true false
+client: HeadShot Size420x420 ok rbxthumb://type=AvatarHeadShot&id=1&w=420&h=420 true false
+client: AvatarBust Size48x48 ok rbxthumb://type=AvatarBust&id=1&w=48&h=48 true false
+client: AvatarBust Size420x420 ok rbxthumb://type=AvatarBust&id=1&w=420&h=420 true false
+client: AvatarThumbnail Size48x48 ok rbxthumb://type=Avatar&id=1&w=48&h=48 true false
+client: AvatarThumbnail Size420x420 ok rbxthumb://type=Avatar&id=1&w=420&h=420 true false
+client: another user ok rbxthumb://type=AvatarHeadShot&id=156&w=100&h=100 true false

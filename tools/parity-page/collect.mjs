@@ -328,7 +328,7 @@ export const NETWORKING = [
 		'loopback/docs_stream_integrity_radius', 'loopback/docs_stream_integrity_area',
 	] },
 	{ name: 'Recorded: what the pages leave open', probes: [
-		'loopback/studio_net_open_questions', 'loopback/studio_net_banning_off',
+		'loopback/studio_net_open_questions', 'loopback/studio_net_banning_off', 'loopback/studio_net_thumbnails',
 	] },
 ];
 

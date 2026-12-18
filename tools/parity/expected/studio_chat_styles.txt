@@ -1,0 +1,8 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client, the probe run with plugin security through Studio's own MCP server (execute_luau); Workspace.SignalBehavior Deferred, 3 play tests agree; recording parity/studio_chat_styles/2026-12-17-211729-b3a8f8
+# captured: 2026-12-17
+at the start BubbleChat false ClassicChat true
+Bubble BubbleChat true ClassicChat false
+Classic BubbleChat false ClassicChat true
+ClassicAndBubble BubbleChat true ClassicChat true
+Classic BubbleChat false ClassicChat true
+Bubble BubbleChat true ClassicChat false

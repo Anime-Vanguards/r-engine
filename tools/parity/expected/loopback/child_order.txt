@@ -1,6 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and one client in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-24
-# repeated: 3 captures, the same lines
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 1920x1080 at device scale 1.5); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, 3 sessions agree; recording parity-loopback/child_order/2026-12-17-173016-9b3b28
+# captured: 2026-12-17
 server: ready Long: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25
 server: ready Short: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20
 server: ready Early: 24 2 25 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23
