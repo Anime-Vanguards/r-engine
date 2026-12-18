@@ -1,0 +1,47 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/studio_resize_overlap/20261218T171416Z-9a0c
+# captured: 2026-12-18
+floor-0-top+2 true 2 4 2 @ 20 2 0
+floor-0-right+1 true 3 2 2 @ 40.5 1 0
+floor-0-right-1 true 1 2 2 @ 59.5 1 0
+floor-0-bottom+1 false 2 2 2 @ 80 1 0
+floor-0.001-top+2 true 2 4 2 @ 100 1.999 0
+floor-0.001-right+1 true 3 2 2 @ 120.5 0.999 0
+floor-0.001-right-1 true 1 2 2 @ 139.5 0.999 0
+floor-0.001-bottom+1 false 2 2 2 @ 160 0.999 0
+floor-0.005-top+2 true 2 4 2 @ 180 1.995 0
+floor-0.005-right+1 true 3 2 2 @ 200.5 0.995 0
+floor-0.005-right-1 true 1 2 2 @ 219.5 0.995 0
+floor-0.005-bottom+1 false 2 2 2 @ 240 0.995 0
+floor-0.01-top+2 true 2 4 2 @ 260 1.99 0
+floor-0.01-right+1 true 3 2 2 @ 280.5 0.99 0
+floor-0.01-right-1 true 1 2 2 @ 299.5 0.99 0
+floor-0.01-bottom+1 false 2 2 2 @ 320 0.99 0
+floor-0.02-top+2 false 2 2 2 @ 340 0.98 0
+floor-0.02-right+1 false 2 2 2 @ 360 0.98 0
+floor-0.02-right-1 false 2 2 2 @ 380 0.98 0
+floor-0.02-bottom+1 false 2 2 2 @ 400 0.98 0
+floor-0.05-top+2 false 2 2 2 @ 420 0.95 0
+floor-0.05-right+1 false 2 2 2 @ 440 0.95 0
+floor-0.05-right-1 false 2 2 2 @ 460 0.95 0
+floor-0.05-bottom+1 false 2 2 2 @ 480 0.95 0
+floor-0.1-top+2 false 2 2 2 @ 500 0.9 0
+floor-0.1-right+1 false 2 2 2 @ 520 0.9 0
+floor-0.1-right-1 false 2 2 2 @ 540 0.9 0
+floor-0.1-bottom+1 false 2 2 2 @ 560 0.9 0
+floor-0.2-top+2 false 2 2 2 @ 580 0.8 0
+floor-0.2-right+1 false 2 2 2 @ 600 0.8 0
+floor-0.2-right-1 false 2 2 2 @ 620 0.8 0
+floor-0.2-bottom+1 false 2 2 2 @ 640 0.8 0
+floor-0.5-top+2 false 2 2 2 @ 660 0.5 0
+floor-0.5-right+1 false 2 2 2 @ 680 0.5 0
+floor-0.5-right-1 false 2 2 2 @ 700 0.5 0
+floor-0.5-bottom+1 false 2 2 2 @ 720 0.5 0
+ghost-0.5-right+1 true 3 2 2 @ 740.5 0.5 0
+lid-0 true 2 4 2 @ 760 12 0
+lid-0.001 true 2 4 2 @ 780 12 0
+lid-0.005 true 2 4 2 @ 800 12 0
+lid-0.01 false 2 2 2 @ 820 11 0
+lid-0.02 false 2 2 2 @ 840 11 0
+lid-0.05 false 2 2 2 @ 860 11 0
+lid-0.1 false 2 2 2 @ 880 11 0

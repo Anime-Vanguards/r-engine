@@ -1,0 +1,23 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_material_variant_physics/20261218T165540Z-a93a
+# captured: 2026-12-18
+variant 0.7 0 0.5 100 1
+variant-next-frame 0.7 0 0.5 100 1
+own-first 2 0.4 0.2 1 1
+own-first-next-frame 2 0.4 0.2 1 1
+own-cleared 0.7 0 0.5 100 1
+own-cleared-next-frame 0.7 0 0.5 100 1
+variant-not-explicit 0.7 0.3 0.5 1 1
+variant-not-explicit-next-frame 0.7 0.3 0.5 1 1
+no-such-variant 0.7 0.3 0.5 1 1
+no-such-variant-next-frame 0.7 0.3 0.5 1 1
+variant-edited 0.7 0.2 0.5 100 1
+variant-edited-next-frame 0.7 0.2 0.5 100 1
+new-part-after-edit 0.7 0.2 0.5 100 1
+new-part-after-edit-next-frame 0.7 0.2 0.5 100 1
+second-of-one-name 0.7 0.9 0.5 100 1
+second-of-one-name-next-frame 0.7 0.9 0.5 100 1
+new-part-two-of-one-name 0.7 0.9 0.5 100 1
+new-part-two-of-one-name-next-frame 0.7 0.9 0.5 100 1
+other-material 0.35 0.48 0.2 1 1
+other-material-next-frame 0.35 0.48 0.2 1 1

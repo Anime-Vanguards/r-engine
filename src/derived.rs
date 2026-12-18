@@ -267,9 +267,13 @@ pub(crate) fn material_variant_physics() -> bool {
 /// The CustomPhysicalProperties a part takes from its MaterialVariant: the variant is the one GetMaterialVariant finds (of the
 /// part's MaterialVariant name and its Material as BaseMaterial, anywhere under MaterialService), and it counts only when its
 /// CustomPhysicalProperties is set with explicit values. A part's own CustomPhysicalProperties comes first (the reference
-/// pages of MaterialVariant.CustomPhysicalProperties and BasePart.CurrentPhysicalProperties). Unverified in Studio: which of
-/// two matching variants counts (the last, here) and how a part slides on its variant's friction. r-engine does not follow
-/// edits to a variant after a part takes it. Kill switch: [`material_variant_physics`].
+/// pages of MaterialVariant.CustomPhysicalProperties and BasePart.CurrentPhysicalProperties). Of two matching variants the one
+/// added last counts, and CurrentPhysicalProperties follows an edit to the variant at once (Studio 0.751 on a server and on a
+/// client, through our own automation tool: tools/parity/probes/studio_material_variant_physics.luau, recordings
+/// automation/server/studio_material_variant_physics/20261218T165540Z-a93a and
+/// automation/client/studio_material_variant_physics/20261218T171416Z-9a0c). Unverified in Studio: how a part slides on its
+/// variant's friction. r-engine's simulation does not follow edits to a variant after a part takes it. Kill switch:
+/// [`material_variant_physics`].
 pub(crate) fn material_variant_properties<'a>(dom: &'a crate::dom::Dom, names: &VariantNames, part: InstanceId) -> Option<&'a Value> {
     if !material_variant_physics() { return None; }
     let wanted = dom.raw_get(part, names.variant)?.as_str()?;
