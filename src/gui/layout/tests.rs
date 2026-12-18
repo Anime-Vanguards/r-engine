@@ -1985,7 +1985,10 @@ fn an_always_inset_bar_adds_its_thickness_to_an_automatic_canvas() {
     );
 }
 
-/// The padding the docs give each FrameStyle: what a Frame holds is laid out inside it; a Frame's own size is as written
+/// The padding each FrameStyle gives what a Frame holds, as measured (not the docs' 15, 5 and 8): ChatBlue, ChatGreen and ChatRed
+/// 34/3 px or 17/60 of a smaller frame's size along that axis, RobloxSquare, RobloxRound and DropShadow 8 px or 8/21, added to an
+/// Inset border; a Frame's own size is as written. Studio 0.751.630, ui-layout/frame-style-padding 2026-12-17-171310-e5d7db; our
+/// own automation tool running its client, ui-layout/frame-style-heights 2026-12-18-143520-c8662f.
 #[test]
 fn a_frame_style_pads_what_is_in_the_frame() {
     let lines = run(
@@ -1993,24 +1996,51 @@ fn a_frame_style_pads_what_is_in_the_frame() {
         return function(Target)
             local Frame = Instance.new("Frame")
             Frame.Position = UDim2.fromOffset(50, 40)
-            Frame.Size = UDim2.fromOffset(200, 100)
+            Frame.BorderSizePixel = 0
             Frame.Parent = Target
             local Child = Instance.new("Frame")
             Child.Size = UDim2.fromScale(1, 1)
             Child.Parent = Frame
+            local function Show(Name)
+                local At, Size = Child.AbsolutePosition - Frame.AbsolutePosition, Child.AbsoluteSize
+                print(string.format("%s %.3f %.3f %.3f %.3f %d", Name, At.X, At.Y, Size.X, Size.Y, Frame.AbsoluteSize.X))
+            end
+            Frame.Size = UDim2.fromOffset(200, 100)
             for _, Style in { "Custom", "ChatBlue", "ChatGreen", "ChatRed", "RobloxSquare", "RobloxRound", "DropShadow" } do
                 Frame.Style = (Enum.FrameStyle :: any)[Style]
-                local At, Size = Child.AbsolutePosition - Frame.AbsolutePosition, Child.AbsoluteSize
-                print(Style, At.X, At.Y, Size.X, Size.Y, Frame.AbsoluteSize.X)
+                Show(Style)
             end
+            Frame.Style = Enum.FrameStyle.ChatBlue
+            Frame.Size = UDim2.fromOffset(100, 20)
+            Show("ChatBlue100x20")
+            Frame.Style = Enum.FrameStyle.RobloxSquare
+            Frame.Size = UDim2.fromOffset(100, 12)
+            Show("RobloxSquare100x12")
+            Frame.Size = UDim2.fromOffset(100, 40)
+            Frame.BorderMode = Enum.BorderMode.Inset
+            Frame.BorderSizePixel = 6
+            Show("RobloxSquareInset6")
         end
         "#,
         1.0,
         0.1,
     );
-    let padded = |style: &str, pixels: u32| format!("print: {style} {pixels} {pixels} {} {} 200", 200 - 2 * pixels, 100 - 2 * pixels);
-    let wanted = [("Custom", 0), ("ChatBlue", 15), ("ChatGreen", 15), ("ChatRed", 15), ("RobloxSquare", 5), ("RobloxRound", 5), ("DropShadow", 8)];
-    assert_eq!(lines, wanted.map(|(style, pixels)| padded(style, pixels)));
+    let wanted = [
+        "Custom 0.000 0.000 200.000 100.000 200",
+        "ChatBlue 11.333 11.333 177.333 77.333 200",
+        "ChatGreen 11.333 11.333 177.333 77.333 200",
+        "ChatRed 11.333 11.333 177.333 77.333 200",
+        "RobloxSquare 8.000 8.000 184.000 84.000 200",
+        "RobloxRound 8.000 8.000 184.000 84.000 200",
+        "DropShadow 8.000 8.000 184.000 84.000 200",
+        // (20 px high: 17/60 of 20 above and below)
+        "ChatBlue100x20 11.333 5.667 77.333 8.667 100",
+        // (12 px high: 8/21 of 12 above and below)
+        "RobloxSquare100x12 8.000 4.571 84.000 2.857 100",
+        // (an Inset border of 6 and the style's 8)
+        "RobloxSquareInset6 14.000 14.000 72.000 12.000 100",
+    ];
+    assert_eq!(lines, wanted.map(|line| format!("print: {line}")));
 }
 
 /// SurfaceGuiSizingMode.PixelsPerStud, from the docs: the face's size in studs by PixelsPerStud, again as the part, the face or

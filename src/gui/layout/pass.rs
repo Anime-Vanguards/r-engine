@@ -997,19 +997,22 @@ impl<'a> Pass<'a> {
 
     // Sizing
 
-    /// Measured: BorderMode Inset insets the content by BorderSizePixel, Middle by half of it. A Frame of a FrameStyle other than
-    /// Custom has that style's padding instead: its look is the style's, not the border properties' (the docs' FrameStyle).
+    /// A Frame's FrameStyle padding as (cap, ratio) ([`super::ids`] FRAME_PADDINGS); None for Custom and other classes
+    fn style_padding(&self, id: InstanceId) -> Option<(f64, f64)> {
+        if self.class(id) != self.l.ids.c.Frame {
+            return None;
+        }
+        let Some(Value::EnumItem(style)) = self.get(id, self.l.ids.n.Style) else { return None };
+        self.l.ids.frame_paddings.iter().find(|(styled, _)| styled == style).map(|&(_, padding)| padding)
+    }
+
+    /// Measured: BorderMode Inset insets the content by BorderSizePixel, Middle by half of it. A FrameStyle's padding adds to it
+    /// (ui-layout/frame-style-padding: RobloxSquare with an Inset border of 6 insets its child 14 px, ChatBlue 17.333).
     fn border_inset(&self, id: InstanceId) -> f64 {
         if !self.is_a(id, self.l.ids.c.GuiObject) {
             return 0.0;
         }
         let n = self.l.ids.n;
-        if self.class(id) == self.l.ids.c.Frame
-            && let Some(Value::EnumItem(style)) = self.get(id, n.Style)
-            && let Some(&(_, pixels)) = self.l.ids.frame_paddings.iter().find(|(styled, _)| styled == style)
-        {
-            return pixels;
-        }
         let mode = self.code(id, n.BorderMode);
         if mode == E::EMPTY || mode == E::OUTLINE {
             return 0.0;
@@ -1022,20 +1025,26 @@ impl<'a> Pass<'a> {
     }
 
     fn padding(&self, id: InstanceId, width: f64, height: f64) -> (f64, f64, f64, f64) {
-        let inset = self.border_inset(id);
+        let border = self.border_inset(id);
+        // (a FrameStyle's padding along an axis: its cap, or its ratio of the frame's size there where that is less)
+        let style = |basis: f64| self.style_padding(id).map_or(0.0, |(cap, ratio)| f32r(cap.min(ratio * basis)));
+        let (inset_x, inset_y) = (border + style(width), border + style(height));
         let Some(pad) = self.first_part_of(id, self.l.ids.c.UIPadding) else {
-            return (inset, inset, inset, inset);
+            return (inset_x, inset_x, inset_y, inset_y);
         };
         let n = self.l.ids.n;
         let side = |name: NameId, basis: f64| {
             let (scale, offset) = self.udim(pad, name);
+            let inset = if name == n.PaddingLeft || name == n.PaddingRight { inset_x } else { inset_y };
             f32r(f32r(f32r(scale * basis) + offset) + inset)
         };
         (side(n.PaddingLeft, width), side(n.PaddingRight, width), side(n.PaddingTop, height), side(n.PaddingBottom, height))
     }
 
+    /// [`Self::padding`]'s offsets alone, for an automatic size: a FrameStyle's padding at its cap (the size it would be a ratio
+    /// of is what is being worked out)
     fn padding_offsets(&self, id: InstanceId) -> (f64, f64, f64, f64) {
-        let inset = self.border_inset(id);
+        let inset = self.border_inset(id) + self.style_padding(id).map_or(0.0, |(cap, _)| f32r(cap));
         let Some(pad) = self.first_part_of(id, self.l.ids.c.UIPadding) else {
             return (inset, inset, inset, inset);
         };

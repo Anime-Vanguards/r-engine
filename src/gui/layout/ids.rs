@@ -308,9 +308,19 @@ classes!(
     BillboardGui, BasePart, Frame, LocalizationTable,
 );
 
-/// The padding each FrameStyle gives a Frame on all sides, in pixels (create.roblox.com/docs/reference/engine/enums/FrameStyle;
-/// Custom "has no padding")
-const FRAME_PADDINGS: [(&str, f64); 6] = [("ChatBlue", 15.0), ("ChatGreen", 15.0), ("ChatRed", 15.0), ("RobloxSquare", 5.0), ("RobloxRound", 5.0), ("DropShadow", 8.0)];
+/// The padding each FrameStyle gives a Frame on each side: `cap` GUI pixels, or `ratio` of the frame's size along that axis
+/// where that is less (Custom "has no padding"). Measured, not the docs' 15, 5 and 8: Studio 0.751.630 and our own automation
+/// tool running its client (ui-layout/frame-style-padding, Studio 2026-12-17-171310-e5d7db; ui-layout/frame-style-heights, frames 4 to
+/// 40 px, automation 2026-12-18-143520-c8662f): ChatBlue, ChatGreen and ChatRed pad 34/3 px, or 17/60 of a smaller frame's
+/// size; RobloxSquare, RobloxRound and DropShadow 8 px, or 8/21. The same in GUI pixels at device scales 1, 1.5 and 2.
+const FRAME_PADDINGS: [(&str, f64, f64); 6] = [
+    ("ChatBlue", 34.0 / 3.0, 17.0 / 60.0),
+    ("ChatGreen", 34.0 / 3.0, 17.0 / 60.0),
+    ("ChatRed", 34.0 / 3.0, 17.0 / 60.0),
+    ("RobloxSquare", 8.0, 8.0 / 21.0),
+    ("RobloxRound", 8.0, 8.0 / 21.0),
+    ("DropShadow", 8.0, 8.0 / 21.0),
+];
 
 /// Everything the layout resolves once per engine.
 #[derive(Clone)]
@@ -339,7 +349,8 @@ pub struct Ids {
     /// NormalId.Left, Right, Top and Bottom (Front and Back are a part's X by its Y)
     pub turned_faces: [Option<EnumItemId>; 4],
     /// The FrameStyles with a padding on all sides, and how many pixels of it
-    pub frame_paddings: Vec<(EnumItemId, f64)>,
+    /// FrameStyle -> (cap, ratio) of its padding ([`FRAME_PADDINGS`])
+    pub frame_paddings: Vec<(EnumItemId, (f64, f64))>,
 }
 
 impl Ids {
@@ -432,7 +443,7 @@ impl Ids {
             topbar_safe_insets: reflection.enum_item("ScreenInsets", "TopbarSafeInsets"),
             pixels_per_stud: reflection.enum_item("SurfaceGuiSizingMode", "PixelsPerStud"),
             turned_faces: ["Left", "Right", "Top", "Bottom"].map(|face| reflection.enum_item("NormalId", face)),
-            frame_paddings: FRAME_PADDINGS.iter().filter_map(|&(style, pixels)| Some((reflection.enum_item("FrameStyle", style)?, pixels))).collect(),
+            frame_paddings: FRAME_PADDINGS.iter().filter_map(|&(style, cap, ratio)| Some((reflection.enum_item("FrameStyle", style)?, (cap, ratio)))).collect(),
         }
     }
 
