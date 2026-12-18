@@ -1270,6 +1270,8 @@ fn width_scale_virtual_cursor_and_presence_answer_as_recorded() {
         local Read, Message = pcall(function() return (game:GetService("StarterGui") :: any).VirtualCursorMode end)
         assert(not Read and Message == "The current thread cannot read 'VirtualCursorMode' (lacking capability PluginOrOpenCloud)", tostring(Message))
         assert(game:GetService("Players").LocalPlayer.Presence == Enum.PlayerPresence.Connected, tostring(game:GetService("Players").LocalPlayer.Presence))
+        local Wrote, Refusal = pcall(function() (game:GetService("Players").LocalPlayer :: any).Presence = Enum.PlayerPresence.Loading end)
+        assert(not Wrote and Refusal == "The current thread cannot write 'Presence' (lacking capability RobloxEngine)", tostring(Refusal))
         "##,
         1.0,
     );

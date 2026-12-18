@@ -91,6 +91,8 @@ const REFUSED_WRITES: &[(&str, &str, &str)] = &[
     ("MeshPart", "HasSkinnedMesh", "NotAccessible"),
     ("Humanoid", "UsesAvatarCollider", "NotAccessible"),
     ("EditableMesh", "FixedSize", "RobloxEngine"),
+    // (a play test's client, recorded with our own automation tool: the probe studio_players_client_writes)
+    ("Player", "Presence", "RobloxEngine"),
 ];
 
 impl Engine {

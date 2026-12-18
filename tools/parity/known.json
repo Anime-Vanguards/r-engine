@@ -1629,12 +1629,6 @@
 			"why": "CFrame.lookAt and lookAlong with an up vector too short to normalize in float32 still give a rotation in Studio 0.751; r-engine's reads nan (recording 2026-12-17)"
 		}
 	],
-	"studio_players_client_writes": [
-		{
-			"line": "presence error ",
-			"why": "the Studio 0.751.630 client recording parity/studio_players_client_writes/2026-12-18-032109-b574e6: a client's write of Player.Presence raises the RobloxEngine capability error and reads Connected; r-engine raises the read-only error and reads Loading"
-		}
-	],
 	"task_states": [
 		{
 			"line": "errored defer [ScriptContext.Error: cannot resume non-suspended coroutine {@57} | MessageError: cannot resume non-suspended coroutine {} | MessageInfo: Stack Begin {} | MessageInfo: Script 'Players.Player.PlayerScripts.HarnessProbes.P039', Line 292 {@57} | MessageInfo: Stack End {}] after defer ok thread,deferred mark",
