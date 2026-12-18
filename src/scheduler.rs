@@ -1965,14 +1965,13 @@ pub fn error_message(error: &LuaError) -> String {
 /// Scheduler.Resume: resumes a suspended, uncancelled thread; errors go to the output with the
 /// thread's traceback. Returns whether it ran without error.
 pub fn resume(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMultiValue) -> bool {
-    resume_thread(lua, engine, thread, args, true, false)
+    resume_thread(lua, engine, thread, args, true)
 }
 
 /// task.spawn's resumption ([`resume`]): a BindableFunction callback's thread that it takes to its end reads "dead" after, what it
-/// returned taken for its invoker and cleared from its stack, where a deferred or a timer's resumption leaves it there ("suspended";
-/// measured, a 0.747 playing client and a server: tools/parity/probes/callback_threads.luau)
+/// returned taken for its invoker and cleared from its stack, as after a deferred or a timer's resumption ([`resume_thread`])
 pub(crate) fn resume_spawned(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMultiValue) -> bool {
-    resume_thread(lua, engine, thread, args, true, true)
+    resume_thread(lua, engine, thread, args, true)
 }
 
 /// Whether a queued thread can run: not cancelled, and suspended. A caller that charges for the resumption asks this first and then
@@ -2034,7 +2033,7 @@ fn state_ready(state: &crate::State, thread: &LuaThread) -> bool {
 
 /// Resumes a thread [`can_resume`] has just said can run, with no Luau run in between that could have changed that.
 pub(crate) fn resume_ready(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMultiValue) -> bool {
-    resume_thread(lua, engine, thread, args, false, false)
+    resume_thread(lua, engine, thread, args, false)
 }
 
 enum ResumeError {
@@ -2270,7 +2269,8 @@ unsafe fn report_callback_error_on(state: *mut mlua::ffi::lua_State, engine: &En
 
 /// How a thread [`resume_own`] resumed stopped
 pub(crate) enum Ran {
-    /// It returned these values (left on its stack as well: a thread whose end a client waited for reads "suspended" after)
+    /// It returned these values (left on its stack as well: a module chunk's thread whose end a client waited for reads "suspended" after;
+    /// a callback's is cleared, [`resume_thread`])
     Returned(LuaMultiValue),
     /// It raised this value, reported as the resumption said
     Raised(LuaValue),
@@ -2317,8 +2317,11 @@ pub(crate) fn resume_apart(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, a
 }
 
 /// `check_ready`: look at the thread first (`resume`), or trust the caller's [`can_resume`] (`resume_ready`). A thread whose end
-/// something waits for (Scheduler::await_end) hands its outcome there once it returns or raises (`spawned`: [`resume_spawned`]).
-fn resume_thread(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMultiValue, check_ready: bool, spawned: bool) -> bool {
+/// something waits for (Scheduler::await_end) hands its outcome there once it returns or raises; a BindableFunction callback's thread
+/// then reads "dead", whichever resumption took it to its end: task.spawn's, a deferred one, a timer's (a Studio 0.751 play test's client
+/// and server, tools/parity/probes/callback_threads.luau's spawn, defer and wait runs; 0.747's deferred and timer resumptions left it
+/// "suspended")
+fn resume_thread(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMultiValue, check_ready: bool) -> bool {
     let key = thread.to_pointer() as usize;
     let report = {
         let state = engine.state.borrow();
@@ -2339,7 +2342,7 @@ fn resume_thread(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMu
         if let Some((_, end)) = end {
             let invoke = matches!(end, ThreadEnd::Invoke { .. } | ThreadEnd::InvokeCaller { .. });
             thread_ended(lua, engine, end, outcome);
-            if spawned && invoke {
+            if invoke {
                 // SAFETY: the thread stopped; what it returned was copied out for its invoker
                 unsafe { mlua::ffi::lua_settop(thread.state(), 0) };
             }

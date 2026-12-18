@@ -4981,7 +4981,7 @@ end
 /// from a game script. Each call's entry in Spy.Calls holds its argument count, trailing nils too, in `n`. The handler runs on the
 /// caller's thread and yields, and the error it raises reaches the caller as it was raised. A second replacement takes over (a value
 /// read under the first calls it) and the first spy stops recording. Restore puts back the engine's method, for the value read while replaced too: GetSecret answers as it did before any replacement, and a
-/// stand-in (GetPredictionStatus) answers its stand-in again. An inline Instance method is replaced on its instance alone. A target
+/// method of the engine's own (GetPredictionStatus) answers as it did. An inline Instance method is replaced on its instance alone. A target
 /// that is no Instance, a method its class lacks, and a handler that is no function raise.
 #[test]
 fn a_harness_replaces_one_instances_method() {

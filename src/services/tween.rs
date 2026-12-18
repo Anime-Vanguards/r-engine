@@ -1253,6 +1253,29 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         let shared = tweens.clone();
         behaviors.add_method(service, name, method(move |lua, engine, _, args| create(lua, engine, &shared, args)));
     }
+    // A tween Instance.new made, which no TweenService:Create gave a TweenInfo, reads TweenInfo.new()'s: Time 1, Quad, Out, no
+    // repeat, no reverse, no delay (the dump's default; a Studio 0.751 play test's client reads "Time:1 DelayTime:0 RepeatCount:0
+    // Reverses:False EasingDirection:Out EasingStyle:Quad": tools/parity/probes/studio_defaults_others.luau)
+    if let Some(name) = n("TweenInfo") {
+        behaviors.add_getter(tween_class, name, super::getter(move |lua, engine, id| {
+            if let Some(Value::Lua(info)) = engine.state.borrow().dom.raw_get(id, name) {
+                return Ok((**info).clone());
+            }
+            let reflection = &engine.reflection;
+            let (Some(easing_style), Some(easing_direction)) = (reflection.enum_item("EasingStyle", "Quad"), reflection.enum_item("EasingDirection", "Out")) else {
+                return Ok(LuaValue::Nil);
+            };
+            let info = LTweenInfo {
+                time: LuaValue::Number(1.0),
+                easing_style,
+                easing_direction,
+                repeat_count: LuaValue::Number(0.0),
+                reverses: false,
+                delay_time: LuaValue::Number(0.0),
+            };
+            Ok(LuaValue::UserData(crate::lua::types::tween_info_value(lua, info)?))
+        }));
+    }
     if let Some(name) = n("GetValue") {
         // The arguments are cast in order, then Spring and Bezier are refused (Studio 0.747: every alpha and direction,
         // by item, name or value, raises "TweenService:GetValue does not support Enum.EasingStyle.Spring or
@@ -1321,7 +1344,11 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                     let speeds = make(glam::Quat::from_scaled_axis(vector(&spin)), &speeds);
                     Ok(values([convert::to_lua(lua, engine, &moved)?, convert::to_lua(lua, engine, &speeds)?]))
                 }
-                _ => raise_plain(format!("SmoothDamp does not support {}", typeof_value(engine, args.get(1)))),
+                // (a Studio 0.751 play test's client's words for a string: tools/parity/probes/studio_tween_service_curves.luau)
+                _ => raise_plain(format!(
+                    "Unsupported type ({}) for argument #1 in TweenService.SmoothDamp. SmoothDamp supports number, Vector2, Vector3, and CFrame.",
+                    typeof_value(engine, args.get(1))
+                )),
             }
         }));
     }

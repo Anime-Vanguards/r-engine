@@ -114,7 +114,7 @@ fn instance_new_refuses_what_a_game_script_may_not_make_and_makes_five_services(
             "Breakpoint error The current thread cannot create 'Breakpoint' (lacking capability RobloxScript)",
             "DebuggerWatch error The current thread cannot create 'DebuggerWatch' (lacking capability LocalUser)",
             "PluginAction error The current thread cannot create 'PluginAction' (lacking capability Plugin)",
-            "AnimationPlayer error The current thread cannot create 'AnimationPlayer' (lacking capability RobloxScript)",
+            "AnimationPlayer ok AnimationPlayer",
             "CSGDictionaryService error The current thread cannot create 'CSGDictionaryService' (lacking capability RobloxEngine)",
             "AuroraScript error This type can not be instantiated",
             "InternalSyncItem error Internal Permission is required for this feature.",

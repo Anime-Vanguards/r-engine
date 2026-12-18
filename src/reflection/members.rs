@@ -2718,8 +2718,8 @@ mod tests {
         assert_eq!(legacy, ["GothamSemibold", "MontserratMedium"]);
         assert!(reflection.enum_items_of(font.id).all(|item| reflection.legacy_names(item.id).all(|name| name != &*item.name)));
         assert!(reflection.enum_items_of(font.id).any(|item| item.id == medium));
-        // (the dump's 662 and PlayerPresence, newer than it: ENUM_SUPPLEMENT)
-        assert_eq!(reflection.all_enums().count(), 663);
+        // (the dump's 662, and PlayerPresence and TextChatCommandMatchMode, newer than it: ENUM_SUPPLEMENT)
+        assert_eq!(reflection.all_enums().count(), 664);
         for (index, item) in reflection.enum_items.iter().enumerate() {
             assert_eq!(item.id as usize, index);
             for legacy in reflection.legacy_names(item.id) {
@@ -2904,6 +2904,10 @@ mod tests {
                 for (prop_name, json_val) in defaults {
                     // (the documented defaults replace the dump's: reflection.rs DOCUMENTED_DEFAULTS)
                     if crate::reflection::DOCUMENTED_DEFAULTS.iter().any(|&(class, name, _)| class == class_name && name == prop_name) {
+                        continue;
+                    }
+                    // (nor does a property a newer Studio has no more keep one: reflection.rs REMOVED_PROPERTIES)
+                    if crate::reflection::REMOVED_PROPERTIES.iter().any(|&(class, name)| class == class_name && name == prop_name) {
                         continue;
                     }
                     let expected = crate::value::decode_json(&reflection, json_val);

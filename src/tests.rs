@@ -16216,7 +16216,6 @@ fn methods_new_in_0_747_report_themselves_as_not_emulated() {
         &lua,
         &engine,
         r#"
-        print(game:GetService("RunService"):GetPredictionStatus(workspace))
         local Emitter = Instance.new("ParticleEmitter2D")
         print(Emitter:Emit(3), Emitter:Clear())
         print(pcall(function() return Instance.new("Sound"):GetPlaybackState() end))
@@ -16228,8 +16227,6 @@ fn methods_new_in_0_747_report_themselves_as_not_emulated() {
     assert_eq!(
         output,
         [
-            "missing: RunService.GetPredictionStatus is not emulated",
-            "print: Enum.PredictionStatus.Authoritative",
             "missing: ParticleEmitter2D.Emit is not emulated",
             "missing: ParticleEmitter2D.Clear is not emulated",
             "print: nil",
@@ -16243,7 +16240,7 @@ fn methods_new_in_0_747_report_themselves_as_not_emulated() {
     let missing: Vec<String> = engine.state.borrow().output.missing.iter().map(|(name, _)| name.clone()).collect();
     assert_eq!(
         missing,
-        ["RunService.GetPredictionStatus", "ParticleEmitter2D.Emit", "ParticleEmitter2D.Clear", "TextDocument.ReadAsync"]
+        ["ParticleEmitter2D.Emit", "ParticleEmitter2D.Clear", "TextDocument.ReadAsync"]
     );
 }
 

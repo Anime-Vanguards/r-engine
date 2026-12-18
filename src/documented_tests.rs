@@ -747,7 +747,13 @@ fn number_properties_keep_to_their_documented_range() {
         Clamps(Instance.new("Humanoid"), "MaxSlopeAngle", 0, 89)
         Clamps(game:GetService("ProximityPromptService"), "MaxIndicatorsVisible", 0, 64)
         Clamps(game:GetService("UserInputService"), "MouseDeltaSensitivity", 0, 10)
-        Clamps(game:GetService("StarterPlayer"), "CharacterJumpPower", 0, 1000)
+        -- (StarterPlayer.CharacterJumpPower keeps any number, the reference's 0 to 1000 aside: a Studio 0.751 play test's client
+        -- reads 2000 and -5 back, tools/parity/probes/studio_players_defaults.luau)
+        local Starter = game:GetService("StarterPlayer")
+        Starter.CharacterJumpPower = 2000
+        assert(Starter.CharacterJumpPower == 2000)
+        Starter.CharacterJumpPower = -5
+        assert(Starter.CharacterJumpPower == -5)
         "##,
         0.1,
     );

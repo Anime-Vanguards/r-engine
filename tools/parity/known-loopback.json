@@ -138,15 +138,5 @@
 			"line": "client: direct events: Direct Destroying, KeptDirect Destroying, KeptDirect.Root Destroying, StaysDirect Destroying, StaysDirect.Inner Destroying",
 			"why": "the order only: Studio's client destroys a tree the server destroyed in the containers in the server's order, the instance the client had moved out of it (into a folder of its own) in its server place, between its server siblings; r-engine's client destroys its copy of the tree with what is still in it there, then the copy it moved out (each instance destroyed, its Destroying fired, as in Studio)"
 		}
-	],
-	"remote_callback_threads": [
-		{
-			"line": "server: server-host status dead dead dead dead",
-			"why": "an unmodified Studio 0.751 play test reads every RemoteFunction callback's thread as dead once its run is over, the threads it keeps for the next run included; r-engine reads the kept and the waiting ones as suspended, as a 0.747 headless client did. The threads themselves (which runs share one) match"
-		},
-		{
-			"line": "client: client-host status dead dead dead dead",
-			"why": "an unmodified Studio 0.751 play test reads every RemoteFunction callback's thread as dead once its run is over, the threads it keeps for the next run included; r-engine reads the kept and the waiting ones as suspended, as a 0.747 headless client did. The threads themselves (which runs share one) match"
-		}
 	]
 }

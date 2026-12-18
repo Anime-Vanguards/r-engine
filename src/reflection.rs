@@ -268,7 +268,7 @@ pub struct PropertyInfo {
     /// `Read`, `Write` and `ReadParallel`, with their capabilities ([`Permits`]); none for a property the dump does not list
     pub permits: Permits,
     pub origin: MemberOrigin,
-    /// The range a number (a Vector2: each axis) written to it or given it by a style is kept in ([`Limits::of`])
+    /// The range a number (a Vector2: each axis; a NumberRange: each end) written to it or given it by a style is kept in ([`Limits::of`])
     pub limits: Limits,
 }
 
@@ -315,11 +315,12 @@ impl Limits {
             ("UIGradient", "Scale") => Limits::Range(0.001_f32 as f64, f64::INFINITY),
             ("UIAspectRatioConstraint", "AspectRatio") => Limits::Positive,
             // (documented: "constrained to values between 0° and 89°", "clamped to the range [0, 64]", "a maximum value of 10 and a
-            // minimum value of 0", "minimum of 0, and maximum of 1000")
+            // minimum value of 0". StarterPlayer.CharacterJumpPower's "minimum of 0, and maximum of 1000" is not kept: a Studio 0.751
+            // play test's client, and our own automation tool's server, read 2000 and -5 back as written,
+            // tools/parity/probes/studio_players_defaults.luau)
             ("Humanoid", "MaxSlopeAngle") => Limits::Range(0.0, 89.0),
             ("ProximityPromptService", "MaxIndicatorsVisible") => Limits::Range(0.0, 64.0),
             ("UserInputService", "MouseDeltaSensitivity") => Limits::Range(0.0, 10.0),
-            ("StarterPlayer", "CharacterJumpPower") => Limits::Range(0.0, 1000.0),
             // (documented, not measured, each on its class's reference page: "limited to the range of -25 to 25", "clamped between 0
             // and 1", "clamped to the range [0, 60]"; a light's on Lighting.ExtendLightRangeTo120's, "always 120 studs", which names
             // no lower end)
@@ -336,6 +337,19 @@ impl Limits {
             ("Lighting", "AmbientOcclusionIntensity") => Limits::Range(0.0, 1.0),
             ("Sky", "SunAngularSize") => Limits::Range(0.0, 60.0),
             ("Dialog", "TriggerDistance") => Limits::Range(0.0, 400.0),
+            // (each "Ranges from ... to ..." of its reference page, AudioReverb.yaml, AudioFader.yaml and AudioEqualizer.yaml (MidRange:
+            // "Both crossover frequencies range from 200 to 20,000", each end of the NumberRange); a Studio 0.751 play test's client and our
+            // own automation tool's server keep a write past either end at it: tools/parity/probes/studio_sound_ranges.luau)
+            ("AudioReverb", "DecayRatio" | "Density" | "Diffusion") => Limits::Range(0.1_f32 as f64, 1.0),
+            ("AudioReverb", "DecayTime") => Limits::Range(0.1_f32 as f64, 20.0),
+            ("AudioReverb", "DryLevel" | "WetLevel") => Limits::Range(-80.0, 20.0),
+            ("AudioReverb", "EarlyDelayTime") => Limits::Range(0.0, 0.3_f32 as f64),
+            ("AudioReverb", "LateDelayTime") => Limits::Range(0.0, 0.1_f32 as f64),
+            ("AudioReverb", "HighCutFrequency" | "LowShelfFrequency" | "ReferenceFrequency") => Limits::Range(20.0, 20000.0),
+            ("AudioReverb", "LowShelfGain") => Limits::Range(-36.0, 12.0),
+            ("AudioFader", "Volume") => Limits::Range(0.0, 10.0),
+            ("AudioEqualizer", "HighGain" | "LowGain" | "MidGain") => Limits::Range(-80.0, 10.0),
+            ("AudioEqualizer", "MidRange") => Limits::Range(200.0, 20000.0),
             _ => Limits::None,
         }
     }
@@ -762,6 +776,16 @@ const ITEM_ALIASES: &[(&str, &[(&str, &str)])] = &[
     ("ThreadPoolConfig", &[("PartialThread", "Auto")]),
 ];
 
+/// Items a newer Studio names otherwise than the dump (0.747): (enum, the dump's name, the name now). Each keeps its value and
+/// place and reports the new name; the dump's still resolves to it, as a legacy name does ([`ITEM_ALIASES`]). DomainType's are as
+/// Roblox's reference lists them (enums/DomainType.yaml,
+/// creator-docs 998990ac: Experience, OAuth); a Studio 0.751 play test's client and our own automation tool's server print a
+/// User's DomainType as `Enum.DomainType.OAuth` (tools/parity/probes/user_values.luau).
+const ITEM_RENAMES: &[(&str, &str, &str)] = &[
+    ("DomainType", "EXPERIENCE", "Experience"),
+    ("DomainType", "OAUTH", "OAuth"),
+];
+
 // Events of classes only rbx-dom describes (reflection.luau EventSupplement).
 const EVENT_SUPPLEMENT: &[(&str, &[&str])] = &[
     (
@@ -797,15 +821,20 @@ enum DocumentedDefault {
     Item(&'static str, &'static str),
 }
 
-/// Defaults Roblox's documentation states (create.roblox.com/docs, creator-docs 922ac3d7) where the dump records another; they
-/// replace the dump's.
+/// Defaults Roblox's documentation states (create.roblox.com/docs, creator-docs 922ac3d7; 998990ac for the 0.751 rows) where the dump
+/// records another or, for a property it lacks, none; they replace the dump's.
 const DOCUMENTED_DEFAULTS: &[(&str, &str, DocumentedDefault)] = &[
     // GuiObject.InputSink: "It defaults to InputSink.None, except on GuiButton objects (ImageButton and TextButton)"; a TextBox
     // is no GuiButton
     ("TextBox", "InputSink", DocumentedDefault::Item("InputSink", "None")),
+    // (properties newer than the dump, [`PROPERTY_SUPPLEMENT`]: "Defaults to Enum.TextChatCommandMatchMode.StartsWith", "Defaults to
+    // Enum.AudioChannelLayout.Stereo"; a Studio 0.751 play test's client reads the same: studio_defaults_chat.luau,
+    // studio_defaults_sounds.luau)
+    ("TextChatCommand", "MatchMode", DocumentedDefault::Item("TextChatCommandMatchMode", "StartsWith")),
+    ("AudioRecorder", "Layout", DocumentedDefault::Item("AudioChannelLayout", "Stereo")),
 ];
 
-fn default_supplement() -> [(&'static str, &'static str, Variant); 37] {
+fn default_supplement() -> [(&'static str, &'static str, Variant); 45] {
     use rbx_dom_weak::types::{Content, NumberRange, NumberSequence, NumberSequenceKeypoint};
     let first = || Variant::Enum(rbx_dom_weak::types::Enum::from_u32(0));
     let constant = |value| Variant::NumberSequence(NumberSequence { keypoints: vec![NumberSequenceKeypoint::new(0.0, value, 0.0), NumberSequenceKeypoint::new(1.0, value, 0.0)] });
@@ -852,6 +881,18 @@ fn default_supplement() -> [(&'static str, &'static str, Variant); 37] {
         // (a Studio 0.751.630 play test's server reads both true on the baseplate: the recording docs_input_play_4)
         ("StarterPlayer", "ClassicDeath", Variant::Bool(true)),
         ("StarterPlayer", "CharacterBreakJointsOnDeath", Variant::Bool(true)),
+        // (the reference's "Defaults to false"; a Studio 0.751 play test's client reads the same: studio_defaults_chat.luau. The
+        // enum defaults of these rows are [`DOCUMENTED_DEFAULTS`]')
+        ("TextChatCommand", "DeliverMessage", Variant::Bool(false)),
+        // (a new AnimationPlayer, as a Studio 0.751 play test's client reads it and the reference's "Defaults to true", "Defaults to
+        // 1.0" say: studio_defaults_animation.luau)
+        ("AnimationPlayer", "AnimationContent", Variant::Content(Content::none())),
+        ("AnimationPlayer", "AutoPlay", Variant::Bool(true)),
+        ("AnimationPlayer", "Enabled", Variant::Bool(true)),
+        ("AnimationPlayer", "IsPlaying", Variant::Bool(false)),
+        ("AnimationPlayer", "Loop", Variant::Bool(true)),
+        ("AnimationPlayer", "Speed", Variant::Float32(1.0)),
+        ("AnimationPlayer", "TimePosition", Variant::Float64(0.0)),
     ]
 }
 
@@ -976,11 +1017,35 @@ const PROPERTY_SUPPLEMENT: &[(&str, &str, &str, &str, bool, bool)] = &[
     ("ParticleEmitter", "AlphaErosion", "NumberSequence", "NumberSequence", true, true),
     // (Roblox's API reference lists it; the dump is older. Mutually exclusive with the routing fields: lua/services.luau)
     ("TeleportOptions", "ForcePublicServer", "boolean", "bool", true, true),
+    // (members newer than the dump, as the reference has them: TextChatCommand.yaml, AudioRecorder.yaml; a Studio 0.751 play test's
+    // client and our own automation tool's server read each on a new instance: tools/parity/probes/studio_defaults_chat.luau,
+    // studio_defaults_sounds.luau)
+    ("TextChatCommand", "MatchMode", "EnumItem", "TextChatCommandMatchMode", true, true),
+    ("TextChatCommand", "DeliverMessage", "boolean", "bool", true, true),
+    ("AudioRecorder", "Layout", "EnumItem", "AudioChannelLayout", true, true),
+    // ([`CLASS_SUPPLEMENT`]'s AnimationPlayer: the properties AnimationPlayer.yaml lists, each security None there)
+    ("AnimationPlayer", "AnimationContent", "Content", "Content", true, true),
+    ("AnimationPlayer", "AutoPlay", "boolean", "bool", true, true),
+    ("AnimationPlayer", "Enabled", "boolean", "bool", true, true),
+    ("AnimationPlayer", "IsPlaying", "boolean", "bool", true, false),
+    ("AnimationPlayer", "Loop", "boolean", "bool", true, true),
+    ("AnimationPlayer", "Speed", "number", "float", true, true),
+    ("AnimationPlayer", "TimePosition", "number", "double", true, false),
+];
+
+/// Classes neither the dump (0.747) nor rbx-dom's database has that a game script makes in a newer Studio: (class, superclass), creatable,
+/// with the members [`PROPERTY_SUPPLEMENT`] gives them. AnimationPlayer: a Studio 0.751 play test's client and our own automation tool's
+/// server make one (tools/parity/probes/instance_new_refusals.luau) and read its properties (studio_defaults_animation.luau), as Roblox's
+/// reference lists them (AnimationPlayer.yaml, creator-docs 998990ac). Its methods and events are not members yet; ReflectionService does
+/// not list it.
+const CLASS_SUPPLEMENT: &[(&str, &str)] = &[
+    ("AnimationPlayer", "Instance"),
 ];
 
 /// Of [`PROPERTY_SUPPLEMENT`], the read-only ones (no Write permit: "Unable to assign property DeviceTrustLevel. Property is read
 /// only", after the value's cast)
 const READ_ONLY_SUPPLEMENT: &[(&str, &str)] = &[
+    ("AnimationPlayer", "IsPlaying"),
     ("Player", "DeviceTrustLevel"),
     ("Player", "Presence"),
     ("VoiceChatInternal", "VoiceChatState"),
@@ -989,6 +1054,16 @@ const READ_ONLY_SUPPLEMENT: &[(&str, &str)] = &[
 /// Enums newer than the dump, as the reference lists them: (enum, its items from 0 up)
 const ENUM_SUPPLEMENT: &[(&str, &[&str])] = &[
     ("PlayerPresence", &["Loading", "Connected"]),
+    ("TextChatCommandMatchMode", &["StartsWith", "Exact", "WholeWord"]),
+];
+
+/// Properties the dump (0.747) lists that a newer Studio has no more: no member of their class, no default, no permit. A Studio 0.751
+/// play test's client and server raise "RotateScaleDeformationMap is not a valid member of WrapLayer" for a read and a write (the
+/// recordings of tools/parity/probes/property_types.luau, capability_properties.luau, readonly_properties.luau), and Roblox's
+/// reference lists neither (WrapLayer.yaml, creator-docs 998990ac).
+const REMOVED_PROPERTIES: &[(&str, &str)] = &[
+    ("WrapLayer", "RotateScaleDeformationMap"),
+    ("WrapLayer", "ScaleOnlyDeformationMap"),
 ];
 
 /// The classes the Instance properties of a class only rbx-dom describes take ([`PropertyInfo::instance_type`]: rbx-dom names
@@ -1223,6 +1298,9 @@ impl Reflection {
         use crate::services::reflection_data::caps_of;
         self.restrictions.reserve(CAPABILITY_PROPERTIES.len());
         for &(class, name, read, write, named) in CAPABILITY_PROPERTIES {
+            if REMOVED_PROPERTIES.contains(&(class, name)) {
+                continue;
+            }
             let Some(class) = self.class_id(class) else { continue };
             let name = match self.name_id(name) {
                 Some(id) => id,
@@ -1318,6 +1396,7 @@ impl Reflection {
         if let Ok(database) = rbx_db {
             reflection.load_lune_supplement(database, &mut superclass_names);
         }
+        reflection.add_class_supplement(&mut superclass_names);
         reflection.apply_supplements(&superclass_names);
         reflection.link_aliases();
         timer.stop();
@@ -1344,6 +1423,14 @@ impl Reflection {
         // Enums (enums.luau Define + LoadFromReflection)
         for entry in enums {
             self.define_enum(&entry.name, &entry.items);
+        }
+        for &(enum_name, old, new) in ITEM_RENAMES {
+            if let Some(&id) = self.enum_ids.get(enum_name)
+                && let Some(&item) = self.enums[id as usize].by_name.get(old)
+            {
+                self.enum_items[item as usize].name = new.into();
+                self.enums[id as usize].by_name.insert(new.into(), item);
+            }
         }
         for (enum_name, aliases) in ITEM_ALIASES {
             if let Some(&id) = self.enum_ids.get(*enum_name) {
@@ -1464,6 +1551,21 @@ impl Reflection {
     }
 
     #[inline(never)]
+    /// [`CLASS_SUPPLEMENT`]'s classes, where neither source has them: creatable, as a class only rbx-dom describes is (no permits)
+    fn add_class_supplement(&mut self, superclass_names: &mut Vec<Option<String>>) {
+        for &(class, superclass) in CLASS_SUPPLEMENT {
+            if self.class_ids.contains_key(class) {
+                continue;
+            }
+            let id = self.new_class(class);
+            debug_assert_eq!(superclass_names.len(), id as usize);
+            superclass_names.push(Some(superclass.to_string()));
+            let info = &mut self.classes[id as usize];
+            info.creatable = true;
+            info.serialized = true;
+        }
+    }
+
     fn apply_supplements(&mut self, superclass_names: &[Option<String>]) {
         // (the rows a dump or rbx-dom lists already: their defaults are that source's, not [`default_supplement`]'s)
         let mut listed: Vec<(&str, &str)> = Vec::new();
@@ -1543,6 +1645,17 @@ impl Reflection {
             };
             let name = self.intern(name);
             self.classes[id as usize].raw_defaults.get_or_insert_with(FxHashMap::default).insert(name, raw);
+        }
+        for &(class, name) in REMOVED_PROPERTIES {
+            let (Some(&id), Some(name)) = (self.class_ids.get(class), self.name_id(name)) else {
+                continue;
+            };
+            let properties = &self.properties;
+            let info = &mut self.classes[id as usize];
+            info.own_properties.retain(|&index| properties[index as usize].name != name);
+            if let Some(defaults) = info.raw_defaults.as_mut() {
+                defaults.remove(&name);
+            }
         }
 
         for &(class, name, instance_type) in INSTANCE_TYPE_SUPPLEMENT {

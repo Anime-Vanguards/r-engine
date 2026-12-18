@@ -1217,10 +1217,6 @@
 			"why": "read-only property: an image with no image is not loaded in a client; r-engine answers true"
 		},
 		{
-			"line": "readonly Tween.TweenInfo",
-			"why": "read-only property: Instance.new(\"Tween\")'s TweenInfo is the default TweenInfo in a client; r-engine reads nil"
-		},
-		{
 			"line": "readonly UIGridLayout.AbsoluteCellCount",
 			"why": "read-only property: a layout's cell count comes from a GUI layer's layout (a host's), which plain r-engine has not"
 		},
@@ -1243,14 +1239,6 @@
 		{
 			"line": "service Terrain.",
 			"why": "read-only property: Terrain's CurrentPhysicalProperties, ExtentsSize (2044 252 2044), IsSmooth, MaxExtents, ResizeIncrement, ResizeableFaces and SpecificGravity have values in a client; r-engine reads nil or 0"
-		},
-		{
-			"line": "readonly WrapLayer.RotateScaleDeformationMap (WrapLayer) loose=E(RotateScaleDeformationMap is not a valid member of WrapLayer \"WrapLayer\") world=-",
-			"why": "Studio 0.751 prints this line; r-engine prints \"readonly WrapLayer.RotateScaleDeformationMap (WrapLayer) loose=Content(Content{SourceType=None}) world=-\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "readonly WrapLayer.ScaleOnlyDeformationMap (WrapLayer) loose=E(ScaleOnlyDeformationMap is not a valid member of WrapLayer \"WrapLayer\") world=-",
-			"why": "Studio 0.751 prints this line; r-engine prints \"readonly WrapLayer.ScaleOnlyDeformationMap (WrapLayer) loose=Content(Content{SourceType=None}) world=-\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
 			"line": "service Lighting.LightingStyle EnumItem(Enum.LightingStyle.Soft)",
@@ -1433,12 +1421,6 @@
 		{
 			"line": "destroy now OnRemoved(A3) OnRemoved(O)",
 			"why": "the order of Destroy's OnRemoved calls is the client's own (neither the order the members joined nor tree order); r-engine calls them in the order they joined"
-		}
-	],
-	"user_values": [
-		{
-			"line": "member DomainType ok EnumItem Enum.DomainType.OAuth error @70: attempt to call a EnumItem value",
-			"why": "Studio 0.751 prints this line; r-engine prints \"member DomainType ok EnumItem Enum.DomainType.OAUTH error @70: attempt to call a EnumItem value\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"plugin_services": [
@@ -1991,12 +1973,6 @@
 			"why": "Studio 0.751 gives another largest cutoff distance for two of the random scenes (25.851 for 13.304, 14.109 for 7.711); which part its rays stop at there is not worked out (recording 2026-12-17)"
 		}
 	],
-	"instance_new_refusals": [
-		{
-			"line": "AnimationPlayer ok AnimationPlayer nil",
-			"why": "Studio 0.751 lets a game script make an AnimationPlayer; r-engine refuses it for lacking RobloxScript (recording 2026-12-17)"
-		}
-	],
 	"localization_lookup": [
 		{
 			"line": "ctx game ok \"workspace\" \"yo zzz\" \"ka plain\"",
@@ -2157,10 +2133,6 @@
 		{
 			"line": "self-errors Requested module was required recursively <ReplicatedStorage.ParityRequires.Cycle, line 1 / > ReplicatedStorage.ParityThreads.Self",
 			"why": "Studio 0.751 prints this line; r-engine prints \"self-errors Requested module was required recursively <ReplicatedStorage.ParityThreads.Self, line 1 / > ReplicatedStorage.ParityThreads.Self\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "invoke-wait parity-inv-wait/parity-inv-wait parity-inv-wait/parity-inv-wait reuse=false status=dead",
-			"why": "Studio 0.751 prints this line; r-engine prints \"invoke-wait parity-inv-wait/parity-inv-wait parity-inv-wait/parity-inv-wait reuse=false status=suspended\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"path2d": [
@@ -2229,30 +2201,6 @@
 		{
 			"line": "with a Sound holding it: ready false playing false len 0",
 			"why": "Studio 0.751 prints this line; r-engine prints \"ended frames after the write 1 0\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"callback_threads": [
-		{
-			"line": "resume defer: defer started invoker=suspended callback=suspended | defer resumed invoker=suspended callback=suspended | defer deferred-before | defer callback-back 1:x | defer deferred-after | defer invoker-got 2:true,ret-defer | defer frame1 invoker=dead | defer later invoker=dead callback=dead | plain reuse=false",
-			"why": "Studio 0.751 prints this line; r-engine prints \"resume defer: defer started invoker=suspended callback=suspended | defer resumed invoker=suspended callback=suspended | defer deferred-before | defer callback-b...\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "resume wait: wait started invoker=suspended callback=suspended | wait callback-back 1:x | wait resume-> 1:true | wait resumed invoker=suspended callback=suspended | wait deferred-before | wait deferred-after | wait callback-waited | wait frame1 invoker=suspended | wait invoker-got 2:true,ret-wait | wait later invoker=dead callback=dead | plain reuse=false",
-			"why": "Studio 0.751 prints this line; r-engine prints \"resume wait: wait started invoker=suspended callback=suspended | wait callback-back 1:x | wait resume-> 1:true | wait resumed invoker=suspended callback=suspend...\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"capability_properties": [
-		{
-			"line": "WrapLayer.RotateScaleDeformationMap r=RotateScaleDeformationMap is not a valid member w=RotateScaleDeformationMap is not a valid member b=RotateScaleDeformationMap is not a valid member c=child",
-			"why": "Studio 0.751 prints this line; r-engine prints \"WrapLayer.RotateScaleDeformationMap r=ok:Content w=The current thread cannot write 'RotateScaleDeformationMap' (lacking capability Plugin) b=The current thread ...\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "WrapLayer.ScaleOnlyDeformationMap r=ScaleOnlyDeformationMap is not a valid member w=ScaleOnlyDeformationMap is not a valid member b=ScaleOnlyDeformationMap is not a valid member c=child",
-			"why": "Studio 0.751 prints this line; r-engine prints \"WrapLayer.ScaleOnlyDeformationMap r=ok:Content w=The current thread cannot write 'ScaleOnlyDeformationMap' (lacking capability Plugin) b=The current thread cann...\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "WrapLayer.TargetShaping r=ok:number w=ok b=ok c=value",
-			"why": "Studio 0.751 prints this line; r-engine prints \"WrapLayer.TargetShaping r=ok:number w=The current thread cannot write 'TargetShaping' (lacking capability Plugin) b=The current thread cannot write 'TargetShapi...\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"humanoid_jump": [
@@ -2383,16 +2331,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"model-break Weld_A_B@nil WeldConstraint_B_C@nil Weld_C_nil@C Motor6D_A_B@nil\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"property_types": [
-		{
-			"line": "WrapLayer.RotateScaleDeformationMap | RotateScaleDeformationMap is not a valid member of WrapLayer \"WrapLayer\" <- table number string boolean function Vector3 CFrame Content EnumItem Folder Part nil",
-			"why": "Studio 0.751 prints this line; r-engine prints \"WrapLayer.RotateScaleDeformationMap | The current thread cannot write 'RotateScaleDeformationMap' (lacking capability Plugin) <- table number string boolean fun...\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "WrapLayer.ScaleOnlyDeformationMap | ScaleOnlyDeformationMap is not a valid member of WrapLayer \"WrapLayer\" <- table number string boolean function Vector3 CFrame Content EnumItem Folder Part nil",
-			"why": "Studio 0.751 prints this line; r-engine prints \"WrapLayer.ScaleOnlyDeformationMap | The current thread cannot write 'ScaleOnlyDeformationMap' (lacking capability Plugin) <- table number string boolean functio...\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"reflection": [
 		{
 			"line": "count 666 643",
@@ -2499,12 +2437,6 @@
 		{
 			"line": "view all classes 966 fd976e14 properties 979 a608ac1b methods 979 784b4402 events 979 227ffcc8",
 			"why": "Studio 0.751 prints this line; r-engine prints \"view all classes 941 f92740aa properties 954 cd75f847 methods 954 20737742 events 954 082d05a0\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"signals": [
-		{
-			"line": "bad-property-signal error Expected ':' not '.' calling member function GetPropertyChangedSignal",
-			"why": "Studio 0.751 prints this line; r-engine prints \"bad-property-signal error NotAProperty is not a valid property name.\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"string_parameter_casts": [
@@ -2781,12 +2713,6 @@
 			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"slot-reset nil\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"docs_text_channel": [
-		{
-			"line": "probe-error TextChatService.OnIncomingMessage can only be implemented on the client",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"probe-error DisplaySystemMessage can only be called from the client\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"docs_text_chat_service": [
 		{
 			"line": "bubble-displayed-count 1",
@@ -2831,46 +2757,6 @@
 			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"handle-wait-string error timeout must be a number greater than zero\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"studio_defaults_animation": [
-		{
-			"line": "AnimationPlayer.AnimationContent Content None nil",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AnimationPlayer not creatable\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AnimationPlayer.AutoPlay boolean true",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AnimationPlayer.Enabled boolean true",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AnimationPlayer.IsPlaying boolean false",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AnimationPlayer.Loop boolean true",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AnimationPlayer.Speed 1",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AnimationPlayer.TimePosition 0",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"studio_defaults_chat": [
-		{
-			"line": "TextChatCommand.DeliverMessage boolean false",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"TextChatCommand.DeliverMessage not readable\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "TextChatCommand.MatchMode EnumItem Enum.TextChatCommandMatchMode.StartsWith",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"TextChatCommand.MatchMode not readable\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"studio_defaults_meshes": [
 		{
 			"line": "WrapLayer.NonUniformScaleContent Content None nil",
@@ -2883,12 +2769,6 @@
 		{
 			"line": "WrapLayer.UniformScaleContent Content None nil",
 			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"WrapLayer.UniformScaleContent not readable\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"studio_defaults_sounds": [
-		{
-			"line": "AudioRecorder.Layout EnumItem Enum.AudioChannelLayout.Stereo",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioRecorder.Layout not readable\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"studio_enum_names": [
@@ -3051,12 +2931,6 @@
 			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"string-too-long error String too long\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"studio_lib_b_errors": [
-		{
-			"line": "dumpcodesize error dumpcodesize can only be called from CommandBar",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"dumpcodesize error debug.dumpcodesize is only available in the Command Bar\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"studio_lighting_time": [
 		{
 			"line": "lat 0 clock 12 sun 0.00000 0.91707 -0.39874 moon 0.00000 -0.91707 -0.39874",
@@ -3087,168 +2961,10 @@
 			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"lat -60 clock 18 sun -0.11320 0.00000 -0.99357 moon 0.11320 0.00000 -0.99357\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"studio_players_defaults": [
-		{
-			"line": "starter-jump-power 2000 ok -> 2000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"starter-jump-power 2000 ok -> 1000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "starter-jump-power -5 ok -> -5",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"starter-jump-power -5 ok -> 0\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"studio_sound_ranges": [
-		{
-			"line": "AudioReverb.DecayRatio 2 1.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.DecayRatio 2 2.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioReverb.DecayRatio -1 0.10000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.DecayRatio -1 -1.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioReverb.DecayTime 40 20.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.DecayTime 40 40.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioReverb.DecayTime -1 0.10000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.DecayTime -1 -1.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioReverb.Density 2 1.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.Density 2 2.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioReverb.Density -1 0.10000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.Density -1 -1.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioReverb.Diffusion 2 1.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.Diffusion 2 2.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioReverb.Diffusion -1 0.10000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.Diffusion -1 -1.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioReverb.DryLevel 40 20.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.DryLevel 40 40.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioReverb.DryLevel -90 -80.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.DryLevel -90 -90.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioReverb.EarlyDelayTime 1 0.30000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.EarlyDelayTime 1 1.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioReverb.EarlyDelayTime -1 0.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.EarlyDelayTime -1 -1.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioReverb.HighCutFrequency 30000 20000.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.HighCutFrequency 30000 30000.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioReverb.HighCutFrequency 10 20.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.HighCutFrequency 10 10.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioReverb.LateDelayTime 1 0.10000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.LateDelayTime 1 1.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioReverb.LateDelayTime -1 0.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.LateDelayTime -1 -1.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioReverb.LowShelfFrequency 30000 20000.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.LowShelfFrequency 30000 30000.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioReverb.LowShelfFrequency 10 20.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.LowShelfFrequency 10 10.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioReverb.LowShelfGain 20 12.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.LowShelfGain 20 20.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioReverb.LowShelfGain -40 -36.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.LowShelfGain -40 -40.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioReverb.ReferenceFrequency 30000 20000.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.ReferenceFrequency 30000 30000.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioReverb.ReferenceFrequency 10 20.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.ReferenceFrequency 10 10.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioReverb.WetLevel 40 20.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.WetLevel 40 40.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioReverb.WetLevel -90 -80.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.WetLevel -90 -90.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioFader.Volume 20 10.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioFader.Volume 20 20.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioFader.Volume -1 0.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioFader.Volume -1 -1.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioEqualizer.HighGain 20 10.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioEqualizer.HighGain 20 20.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioEqualizer.HighGain -90 -80.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioEqualizer.HighGain -90 -90.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioEqualizer.LowGain 20 10.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioEqualizer.LowGain 20 20.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioEqualizer.LowGain -90 -80.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioEqualizer.LowGain -90 -90.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioEqualizer.MidGain 20 10.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioEqualizer.MidGain 20 20.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioEqualizer.MidGain -90 -80.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioEqualizer.MidGain -90 -90.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioEqualizer.MidRange 100 30000 200.00000 20000.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioEqualizer.MidRange 100 30000 100.00000 30000.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioEqualizer.MidRange 100 4000 200.00000 4000.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioEqualizer.MidRange 100 4000 100.00000 4000.00000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioEqualizer.MidRange 400 30000 400.00000 20000.00000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioEqualizer.MidRange 400 30000 400.00000 30000.00000\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"studio_terrain_camera_edges": [
 		{
 			"line": "count-cells-three 4",
 			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"count-cells-three 3\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"studio_text_chat_messages": [
-		{
-			"line": "probe-error TextChatService.OnIncomingMessage can only be implemented on the client",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"probe-error DisplaySystemMessage can only be called from the client\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"task_order": [
@@ -3285,10 +3001,6 @@
 		{
 			"line": "smooth-cframe ok 0.492493 -0.096901 -0.994446",
 			"why": "Studio 0.751 prints this line; r-engine prints \"smooth-cframe ok 0.492493 -0.096550 -0.995328\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "smooth-bad-type error Unsupported type (string) for argument #1 in TweenService.SmoothDamp. SmoothDamp supports number, Vector2, Vector3, and CFrame.",
-			"why": "Studio 0.751 prints this line; r-engine prints \"smooth-bad-type error SmoothDamp does not support string\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"style_timing": [

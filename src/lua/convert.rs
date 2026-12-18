@@ -344,6 +344,16 @@ pub fn vector2_for(info: &PropertyInfo, value: dom::Vector2) -> dom::Vector2 {
     }
 }
 
+/// A NumberRange property's value for an assigned one, each end kept within the property's [`Limits`] (AudioEqualizer.MidRange's 200 to
+/// 20,000)
+#[inline]
+pub fn number_range_for(info: &PropertyInfo, value: dom::NumberRange) -> dom::NumberRange {
+    match info.limits {
+        Limits::None => value,
+        limits => dom::NumberRange::new(limits.keep(value.min as f64) as f32, limits.keep(value.max as f64) as f32),
+    }
+}
+
 /// A write refused for the property's [`Limits`]: UIAspectRatioConstraint.AspectRatio's number that is not more than 0
 #[inline]
 pub fn refused_number(engine: &Engine, info: &PropertyInfo, number: f64) -> Option<Flow> {
@@ -530,7 +540,7 @@ pub fn coerce(lua: &Lua, engine: &Engine, info: &PropertyInfo, value: &LuaValue)
                     }
                     ScriptType::NumberRange => {
                         if let Ok(v) = ud.borrow::<lune::NumberRange>() {
-                            return Ok(Value::NumberRange(dom::NumberRange::from(*v)));
+                            return Ok(Value::NumberRange(number_range_for(info, dom::NumberRange::from(*v))));
                         }
                     }
                     ScriptType::NumberSequence => {
@@ -575,6 +585,9 @@ pub fn coerce(lua: &Lua, engine: &Engine, info: &PropertyInfo, value: &LuaValue)
             if matches {
                 if let Value::Vector2(v) = &converted {
                     return Ok(Value::Vector2(vector2_for(info, *v)));
+                }
+                if let Value::NumberRange(v) = &converted {
+                    return Ok(Value::NumberRange(number_range_for(info, *v)));
                 }
                 if let Value::Vector3(v) = &converted {
                     if info.name == crate::K::Size as crate::NameId && part_size_owner(engine, info) {

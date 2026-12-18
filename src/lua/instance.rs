@@ -670,6 +670,16 @@ fn assign_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue,
     match member {
         Member::Refused { capability } | Member::Property { write: WriteGate::Refused(capability), .. } => refused(engine, "write", name, capability),
         Member::Callback => {
+            // (TextChatService.OnIncomingMessage "Can only be implemented on the client" (TextChatService.yaml): a server's function
+            // raises "TextChatService.OnIncomingMessage can only be implemented on the client", our own automation tool's server
+            // measured, tools/parity/probes/studio_text_chat_messages.luau and docs_text_channel.luau)
+            if matches!(value, LuaValue::Function(_))
+                && super::sides::side(engine) == Some(super::sides::Side::Server)
+                && engine.reflection.name(name) == "OnIncomingMessage"
+                && &*engine.reflection.class(class).name == "TextChatService"
+            {
+                return raise("TextChatService.OnIncomingMessage can only be implemented on the client");
+            }
             // (a loopback run refuses the other side's callback, and runs the invokes that waited for this one)
             crate::loopback::remotes::setting_callback(engine, name)?;
             let old = {
@@ -2467,7 +2477,7 @@ fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     behaviors.add_method(base, K::GetPropertyChangedSignal as NameId, strings(NAME, method(|lua, engine, id, args| {
         // (what the call costs, its errors' included, as raw.rs base_call charges it where it does not reach this)
         charge_work(engine, crate::cost::PROPERTY_SIGNAL);
-        let name = signal_property(lua, engine, id, args)?;
+        let name = signal_property(lua, engine, id, args, Some(K::GetPropertyChangedSignal as NameId))?;
         let signal = core::property_signal(&mut engine.state.borrow_mut(), &engine.reflection, id, name);
         Ok(values([signal_value(lua, engine, signal)?]))
     })));
@@ -2475,7 +2485,7 @@ fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     // GetPropertyChangedSignal takes, with its errors (not measured apart: the Luau stand-in measured them as its)
     if let Some(styled) = reflection.name_id("GetStyledPropertyChangedSignal") {
         behaviors.add_method(base, styled, strings(NAME, method(|lua, engine, id, args| {
-            let name = signal_property(lua, engine, id, args)?;
+            let name = signal_property(lua, engine, id, args, None)?;
             let signal = core::styled_signal(&mut engine.state.borrow_mut(), &engine.reflection, id, name);
             Ok(values([signal_value(lua, engine, signal)?]))
         })));
@@ -2684,8 +2694,9 @@ fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
 }
 
 /// The property GetPropertyChangedSignal and GetStyledPropertyChangedSignal name (their string parameter), or the error a client
-/// raises for the name
-fn signal_property(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args) -> Result<NameId, Flow> {
+/// raises for the name. `dotted`: the method whose call through its value (not a `:` call) raises the error of a call without self
+/// for a name that is no property
+fn signal_property(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, dotted: Option<NameId>) -> Result<NameId, Flow> {
     let class = engine.state.borrow().dom.at(id).class;
     let text = args.string(1).map(|s| s.as_bytes().to_vec()).unwrap_or_default();
     let shown = String::from_utf8_lossy(&text);
@@ -2711,6 +2722,14 @@ fn signal_property(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args) 
         // (and a property a client hides with no permit at all, Instance.Tags: reflection.rs CAPABILITY_PROPERTIES)
         if name.is_some_and(|name| engine.reflection.class_property(class, name).is_some() || engine.reflection.restriction(class, name).is_some()) {
             return raise(format!("{shown} is not a scriptable property."));
+        }
+        // (`Part.GetPropertyChangedSignal(Part, "NotAProperty")`, through pcall: "Expected ':' not '.' calling member function
+        // GetPropertyChangedSignal", where the `:` call names the property; a Studio 0.751 play test's client and our own automation
+        // tool's server, tools/parity/probes/signals.luau)
+        if let Some(method) = dotted
+            && !raw::namecalled(method)
+        {
+            return raise(format!("Expected ':' not '.' calling member function {}", engine.reflection.name(method)));
         }
         return raise(format!("{} is not a valid property name.", key_text(args.get(1))));
     };

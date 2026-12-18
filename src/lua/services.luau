@@ -2363,10 +2363,16 @@ Method("CollectionService", "GetCollections", function(_, ...)
 end)
 
 -- LogService: ClearOutput empties the history (R.LogClear); GetLogHistoryAsync asks the web for a user's log (after its
--- casts it reports itself); GetLogger: below.
+-- casts it reports itself), and a playing client, which is in no Team Test ("only available from a participant's client during
+-- a Team Test", LogService.yaml), raises RemoteLogsUnavailable (a Studio 0.751 play test's client:
+-- tools/parity/probes/studio_script_services_client.luau); GetLogger: below.
 Method("LogService", "ClearOutput", function() R.LogClear() end)
 Method("LogService", "GetLogHistoryAsync", function(_, User)
 	UserArg(User)
+	local Run = game:GetService("RunService")
+	if Run:IsClient() and not Run:IsServer() then
+		error("RemoteLogsUnavailable", 0)
+	end
 	Missing("LogService", "GetLogHistoryAsync")
 	return {}
 end)

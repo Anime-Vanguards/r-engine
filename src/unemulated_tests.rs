@@ -102,7 +102,7 @@ fn an_unemulated_method_answers_a_value_of_its_type() {
 	Is("string ", game:GetService("ModerationService"):CreateReviewableContentKey("x"))
 	Is("table 0", Analyzer:GetSpectrum())
 	Is("table 0", Instance.new("Part"):GetTouchingParts())
-	Is("EnumItem Enum.PredictionStatus.Authoritative", game:GetService("RunService"):GetPredictionStatus(workspace))
+	Is("EnumItem Enum.AssetFetchStatus.Success", Instance.new("AudioTextToSpeech"):LoadAsync())
 	Is("Vector3 0, 0, 0", Humanoid:GetMoveVelocity())
 	Is("Vector2 0, 0", Instance.new("ScrollingFrame"):GetScrollVelocity())
 	Is("UDim2 {0, 0}, {0, 0}", Instance.new("UIDragDetector"):GetReferencePosition())

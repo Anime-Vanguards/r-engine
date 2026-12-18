@@ -1506,6 +1506,19 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
         // (a game script may not ask (lua/capabilities.rs; a playing client and a server, Studio 0.744:
         // tools/parity/probes/run_service_sides.luau); edit mode, where a plugin's story runs, answers)
         behaviors.add_method(run_service, K::IsEdit as NameId, constant(move |_| Ok(LuaValue::Boolean(mode_edit))));
+        // GetPredictionStatus: nothing is predicted (no PredictionMode work), so a playing client answers None for any instance
+        // ("The instance will not be resimulated") and a server, its authority, Authoritative; the arguments cast as an unemulated
+        // method's. A Studio 0.751 play test's client reads None for an anchored part of its own, our own automation tool's server
+        // Authoritative (tools/parity/probes/studio_run_service_context.luau); an edit run keeps the stand-in's Authoritative.
+        if let Some(n) = name(reflection, "GetPredictionStatus") {
+            let status = if server || mode_edit || both { "Authoritative" } else { "None" };
+            let item = reflection.enum_item("PredictionStatus", status);
+            behaviors.add_method(run_service, n, method(move |lua, engine, _, _| match item {
+                Some(item) => Ok(values([crate::lua::enum_item_value(lua, engine, item)?])),
+                None => Ok(none()),
+            }));
+            behaviors.check_arguments(run_service, n);
+        }
 
         let steps: Rc<RefCell<RenderSteps>> = Rc::default();
         let sequence = Rc::new(std::cell::Cell::new(0u64));

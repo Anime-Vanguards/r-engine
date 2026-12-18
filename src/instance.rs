@@ -59,6 +59,23 @@ const OPEN_PROPERTIES: &[(&str, &str)] = &[
     ("ImageHandleAdornment", "DoubleSided"),
     ("PyramidHandleAdornment", "DoubleSided"),
     ("SphereHandleAdornment", "DoubleSided"),
+    // (AnimationPlayer's documented properties, RobloxScript's in 0.747's permits and security None in Roblox's reference: a Studio 0.751
+    // play test's client and our own automation tool's server read each, tools/parity/probes/studio_defaults_animation.luau)
+    ("AnimationPlayer", "AnimationContent"),
+    ("AnimationPlayer", "AutoPlay"),
+    ("AnimationPlayer", "Enabled"),
+    ("AnimationPlayer", "IsPlaying"),
+    ("AnimationPlayer", "Loop"),
+    ("AnimationPlayer", "Speed"),
+    ("AnimationPlayer", "TimePosition"),
+];
+
+/// Properties a game script writes in a newer Studio though the dump (0.747) gives it no Write permit, so it reads as read only, and the
+/// security data's Write permit needs a capability a game script lacks: WrapLayer.TargetShaping's named Plugin in 0.747, and a Studio
+/// 0.751 play test's client and our own automation tool's server write it from a game script, the reference giving it write security None
+/// (tools/parity/probes/capability_properties.luau). Its Read permit stays as it is.
+const GRANTED_WRITES: &[(&str, &str)] = &[
+    ("WrapLayer", "TargetShaping"),
 ];
 
 /// Properties a client refuses a game script's write of, before the value is cast, with a capability their permits do not name (measured,
@@ -218,6 +235,7 @@ impl Engine {
         }
         let Member::Property { property, getter, setter, .. } = member else { return member };
         let write = match restriction.write {
+            _ if GRANTED_WRITES.iter().any(|&(owner, property)| declared(owner, property)) => WriteGate::Granted,
             Some(need) => match lacking(need) {
                 Some(capability) => WriteGate::Refused(capability),
                 None => WriteGate::Granted,
@@ -287,8 +305,9 @@ const MADE_SERVICES: &[&str] = &["HeightmapImporterService", "MemoryStoreService
 /// code, r-engine's edit run context, holds Plugin). Player's (WritePlayer) is refused at identity 4 too, before the parent argument is
 /// looked at (measured likewise, the command bar's identity: tools/parity/probes/player_new.luau): a play run's harness lets players
 /// in with Context.Join (record/run.rs). The edit run context still makes one (Studio's edit mode is not measured).
+/// AnimationPlayer's New permit (RobloxScript in 0.747) is no longer one: a Studio 0.751 play test's client and our own automation tool's
+/// server make one (tools/parity/probes/instance_new_refusals.luau; reflection.rs CLASS_SUPPLEMENT).
 const NEW_PERMITS: &[(&str, &str)] = &[
-    ("AnimationPlayer", "RobloxScript"),
     ("AvatarAbilityRules", "RobloxScript"),
     ("Breakpoint", "RobloxScript"),
     ("CSGDictionaryService", "RobloxEngine"),

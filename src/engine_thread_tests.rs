@@ -325,8 +325,9 @@ fn a_connections_handler_thread_is_kept_and_takes_its_connectors_category() {
 
 /// A BindableFunction's callback that yielded answers its invoker only when a resumption of the scheduler's ends it: task.spawn
 /// and task.defer do (the invoker goes on two deferred hops after the end, behind work queued meanwhile), a script's own
-/// coroutine.resume does not (the invoker waits for ever); a callback thread task.spawn took to its end reads "dead", one a deferred
-/// resumption ended "suspended" (measured, a 0.747 client and server: tools/parity/probes/callback_threads.luau).
+/// coroutine.resume does not (the invoker waits for ever); a callback thread a resumption of the scheduler's took to its end reads
+/// "dead", task.spawn's and a deferred one alike (a Studio 0.751 play test's client and server: tools/parity/probes/callback_threads.luau;
+/// a 0.747 client and server left a deferred one's "suspended").
 #[test]
 fn a_yielded_callback_answers_two_hops_after_a_scheduler_resumption_ends_it() {
     let lines = run(
@@ -358,7 +359,7 @@ fn a_yielded_callback_answers_two_hops_after_a_scheduler_resumption_ends_it() {
         Invoke("deferred")
         task.defer(Saved)
         task.wait()
-        assert(table.concat(Order, ",") == "got deferred" and coroutine.status(Saved) == "suspended", table.concat(Order, ","))
+        assert(table.concat(Order, ",") == "got deferred" and coroutine.status(Saved) == "dead", table.concat(Order, ","))
         table.clear(Order)
         local Invoker = Invoke("resumed")
         assert(coroutine.resume(Saved))
