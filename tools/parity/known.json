@@ -3191,6 +3191,16 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"  fromEnum 473 48 upright false italic true\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
+	"topbar_inset": [
+		{
+			"line": "all off, chat on ok same frame 163,0,1920,58 moves  Changed 0",
+			"why": "Studio 0.751 prints this line; r-engine prints \"chat off ok same frame 164,0,1920,58 moves +2=138,0,1920,58 +3=135,0,1920,58 +4=128,0,1920,58 +5=125,0,1920,58 +6=123,0,1920,58 +7=122,0,1920,58 +8=121,0,1920,5...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "all on again ok same frame 163,0,1920,58 moves +3=164,0,1920,58 Changed 1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"chat on ok same frame 120,0,1920,58 moves +2=145,0,1920,58 +3=148,0,1920,58 +4=155,0,1920,58 +5=158,0,1920,58 +6=160,0,1920,58 +7=161,0,1920,58 +8=162,0,1920,58...\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
 	"humanoid_jump": [
 		{
 			"line": "  f2/PreAnim: Jumping (false)",

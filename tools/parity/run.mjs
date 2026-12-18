@@ -238,7 +238,8 @@ export function serverProbe(name) {
 }
 
 // ("topbar": a probe of Roblox's top bar, captured on a client running its core scripts with a 58 px inset on a 1280 x 720 screen;
-// r-engine runs it with a client profile of that device. --capture leaves it out: README.md)
+// r-engine runs it with a client profile of that device. --capture records it in a Studio play test, whose client runs its core
+// scripts, and a probe recorded there takes that client's profile, STUDIO_PLAY_PROFILE: README.md)
 export const TOPBAR_PROFILE = JSON.stringify({ device: { topbarInset: 58, viewport: [1280, 720] } });
 // ("rendered": a probe captured on a rendered desktop client, 1920 x 1080 at device scale 1 under a 58 px top-bar inset, with no
 // core scripts)
@@ -304,14 +305,15 @@ export function rEngineRun(name, scratch, server = false, realAssets = false) {
 	// ("timeout=<seconds>": the script timeout the capture set with ScriptContext:SetTimeout, which a game script may not call;
 	// the run goes on past timeouts, as a client does)
 	if (options.timeout) context.push("--script-timeout", String(options.timeout), "--max-script-timeouts", "0");
-	if (options.topbar && !server) context.push("--client-profile", options.topbar === "gamepad" ? TOPBAR_GAMEPAD_PROFILE : TOPBAR_PROFILE);
+	// (a top-bar probe recorded in a Studio play test's client takes that client's profile below: STUDIO_PLAY_PROFILE)
+	if (options.topbar && !server && !studioPlayClient(name)) context.push("--client-profile", options.topbar === "gamepad" ? TOPBAR_GAMEPAD_PROFILE : TOPBAR_PROFILE);
 	// ("device=phone": captured on the sim's phone, an 844 x 390 touch screen; r-engine's phone preset is that device)
 	if (options.device === "phone" && !server) context.push("--client-profile", "phone");
 	// ("device=desktop rendered": captured on a rendered 1920 x 1080 desktop client at device scale 1, whose GUI sits below a
 	// 58 px top-bar inset)
 	else if (options.rendered && !options.topbar && !server) context.push("--client-profile", RENDERED_PROFILE, "--scale", "1");
 	// (recorded in a Studio play test's client, whose GUI sits below its top bar's 58 px inset: STUDIO_PLAY_PROFILE)
-	else if (!options.topbar && !options.device && !server && studioPlayClient(name)) context.push("--client-profile", STUDIO_PLAY_PROFILE);
+	else if (options.topbar !== "gamepad" && !options.device && !server && studioPlayClient(name)) context.push("--client-profile", STUDIO_PLAY_PROFILE);
 	// (a Studio play test client's frame step, whatever else its profile: STUDIO_PLAY_FPS)
 	if (!server && studioPlayClient(name)) context.push("--fps", String(STUDIO_PLAY_FPS));
 	// ("sources": the probe's scripts are clones of the templates places/sources.project.json holds, P.script)
@@ -633,9 +635,10 @@ function capture(names, server = false, loopback = false) {
 		console.error(`parity: --capture: ${error.message}`);
 		process.exit(2);
 	}
-	// (a top-bar probe needs the client's core scripts: README.md says how it was captured)
-	const topbar = names.filter(name => !loopback && probeOptions(name).topbar);
-	for (const name of topbar) console.error(`parity: ${name}: a top-bar probe, left out: capture it on a client running its core scripts (README.md)`);
+	// (a top-bar probe runs in the capture's Studio play test, whose client runs its core scripts; one whose client has only a gamepad
+	// does not: no Studio play test client is gamepad-only. README.md)
+	const topbar = names.filter(name => !loopback && probeOptions(name).topbar === "gamepad");
+	for (const name of topbar) console.error(`parity: ${name}: a gamepad-only top-bar probe, left out: no Studio play test client has only a gamepad (README.md)`);
 	// (a probe captured in Studio's edit session, as a plugin's code, which no capture command runs: README.md says how)
 	const studio = names.filter(name => !loopback && probeOptions(name).capture === "studio");
 	for (const name of studio) console.error(`parity: ${name}: captured in a Studio edit session by hand, left out (README.md)`);

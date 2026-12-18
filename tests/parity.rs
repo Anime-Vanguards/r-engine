@@ -334,7 +334,8 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: boo
         args.extend(["--script-timeout", seconds, "--max-script-timeouts", "0"].map(str::to_owned));
     }
     // ("topbar": a client with Roblox's top bar, a 58 px inset on a 1280 x 720 screen: run.mjs TOPBAR_PROFILE)
-    if directive("topbar") && !server {
+    // (a top-bar probe recorded in a Studio play test's client takes that client's profile below: run.mjs STUDIO_PLAY_PROFILE)
+    if directive("topbar") && !server && !studio_play_client(name) {
         args.extend(["--client-profile".to_owned(), r#"{"device":{"topbarInset":58,"viewport":[1280,720]}}"#.to_owned()]);
     }
     // ("topbar=gamepad": the same on a client whose only input is a gamepad: run.mjs TOPBAR_GAMEPAD_PROFILE)
@@ -347,7 +348,7 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: boo
     } else if directive("rendered") && !directive("topbar") && !directive("topbar=gamepad") && !server {
         // ("rendered": a rendered 1920 x 1080 desktop client at device scale 1 under a 58 px top-bar inset: run.mjs RENDERED_PROFILE)
         args.extend(["--client-profile", r#"{"device":{"topbarInset":58,"viewport":[1920,1080]}}"#, "--scale", "1"].map(str::to_owned));
-    } else if !directive("topbar") && !directive("topbar=gamepad") && !source.lines().any(|line| line.starts_with("-- parity:") && line.contains("device=")) && !server && studio_play_client(name) {
+    } else if !directive("topbar=gamepad") && !source.lines().any(|line| line.starts_with("-- parity:") && line.contains("device=")) && !server && studio_play_client(name) {
         // (recorded in a Studio play test's client, whose GUI sits below its top bar's 58 px inset: run.mjs STUDIO_PLAY_PROFILE)
         args.extend(["--client-profile", r#"{"device":{"topbarInset":58}}"#].map(str::to_owned));
     }
