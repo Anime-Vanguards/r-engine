@@ -109,10 +109,6 @@ A header `# not compared: <start of a line>` in an expected file leaves every li
 r-engine print differently from run to run, with a comment line saying why; the rest of the file is compared as before. Once a
 re-recorded probe prints the line alike every time, the header goes.
 
-- `require_errors`, `shared-clone`: a module clone takes the name of the first module compiled from the same text only while no
-  garbage collection has dropped that first chunk (`chunk_sharing` records the collected case), so when a collection runs between
-  the two compiles decides it. The probe is to keep the first chunk alive across the clone and be recorded again.
-
 ## Capture harness contract
 
 `expected/*.txt` headers record the Roblox engine version and date. `--capture` executes `<R_ENGINE_PARITY_CAPTURE> <bodies.json> <outputs.json>`:
