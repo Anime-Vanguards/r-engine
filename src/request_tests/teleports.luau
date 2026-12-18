@@ -10,6 +10,10 @@ return function(Context)
 			Data = Request.Options:GetTeleportData()
 		end
 	end)
+	local Stages = {}
+	Ann.OnTeleport:Connect(function(State, PlaceId, SpawnName)
+		table.insert(Stages, `{State.Name} {PlaceId} "{SpawnName}"`)
+	end)
 	local Code, Id = Teleport:ReserveServer(7)
 	print("reserved", Code, Id)
 	local function Go(Label, Fields)
@@ -23,6 +27,10 @@ return function(Context)
 		end
 		local Result = Teleport:TeleportAsync(7, { Ann }, Options)
 		print(Label, if Result then `{Result.ClassName} {Result.PrivateServerId} {Result.ReservedServerAccessCode}` else nil)
+		if Label == "no options" then
+			task.wait()
+			print("stages", table.concat(Stages, ", "))
+		end
 		task.wait(6)
 	end
 	Go("no options", nil)

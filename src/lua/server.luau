@@ -1421,7 +1421,8 @@ end)
 -- yieldable", its request made all the same. With no handler to answer it (Context.OnRequest) a call reports itself not emulated once
 -- its arguments are checked.
 --
--- A request that succeeds returns a TeleportAsyncResult when the options name a private server (its PrivateServerId, and its access
+-- A request that succeeds fires OnTeleport (RequestedFromServer, Started, InProgress, each with the place and "") for each listed player
+-- still in the game, on its client too, and returns a TeleportAsyncResult when the options name a private server (its PrivateServerId, and its access
 -- code for an access code or a new reserved server), else nothing; the players stay until the harness lets them go (Context.Leave).
 
 local TELEPORT_REQUESTS = 5
@@ -1516,6 +1517,17 @@ local function Teleported(Self, PlaceId, List, Options, Set)
 		TeleportCounts[Player].Ended = Now()
 	end
 	if not Failure then
+		-- ("Represents each stage of a player teleport as reported by the Player.OnTeleport event", Roblox's reference, TeleportState: "The
+		-- server has requested that the client teleport", "The client has started attempting to teleport", "The teleport is currently in
+		-- progress. The player usually disconnects and teleports to the destination after this". WaitingForServer is a client's own request's)
+		for _, State in { Enum.TeleportState.RequestedFromServer, Enum.TeleportState.Started, Enum.TeleportState.InProgress } do
+			for _, Player in List do
+				if Player.Parent == Players then
+					R.FireEvent(Player, "OnTeleport", State, PlaceId, "")
+					R.FireOnClient(Player, "OnTeleport", State, PlaceId, "")
+				end
+			end
+		end
 		return TeleportResult(Set)
 	end
 	-- (a destination whose experience cannot be looked up fails with no event, a reserved server's too: a Studio 0.751.630 play

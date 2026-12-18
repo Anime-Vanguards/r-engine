@@ -101,7 +101,8 @@ fn a_harness_delays_and_fails_requests() {
 }
 
 /// A teleport the harness lets through: the result by where the options send the players (Roblox's documentation), the players
-/// staying until the harness lets them go; a server run without a handler reports the calls not emulated
+/// staying until the harness lets them go, each stage of one that goes through fired by Player.OnTeleport (TeleportState); a server run
+/// without a handler reports the calls not emulated
 #[test]
 fn a_harness_lets_teleports_through() {
     let summary = run_harness("teleports", include_str!("request_tests/teleports.luau"), &SERVER);
@@ -113,6 +114,7 @@ fn a_harness_lets_teleports_through() {
             "print unanswered nil nil",
             "print reserved reserved-server-1 00000000-0000-4000-8000-000000000001",
             "print no options nil",
+            "print stages RequestedFromServer 7 \"\", Started 7 \"\", InProgress 7 \"\"",
             "print options nil",
             "print code TeleportAsyncResult 00000000-0000-4000-8000-000000000001 reserved-server-1",
             "print other code TeleportAsyncResult 00000000-0000-4000-8000-000000000002 elsewhere",
