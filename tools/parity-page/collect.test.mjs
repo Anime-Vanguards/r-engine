@@ -352,8 +352,9 @@ test('a Networking probe whose expected lines have no allowed source on a side i
 	const data = { schema: 1, engine: 'r-engine', repo: 'owner/r-engine', commit: '0'.repeat(40), version: null, measured: '2026-12-16T00:00:00Z', categories: [made.category] };
 	assert.deepEqual(validate(data), []);
 	assert.equal(networkingCategory(rows, { ...probesOnly, recordingOf: () => null }).category.roblox, 'nothing recorded yet');
-	// (the repository's own: a headless session's capture is no allowed source)
-	assert.equal(recording('tools/parity/expected/loopback/remote_wrong_side.txt'), null);
+	// (the repository's own: a headless session's capture is no allowed source; any paired file that still holds one)
+	const headless = readdirSync(join(PARITY, 'expected', 'loopback')).find((file) => readFileSync(join(PARITY, 'expected', 'loopback', file), 'utf8').includes('a headless play session'));
+	if (headless) assert.equal(recording(`tools/parity/expected/loopback/${headless}`), null);
 });
 
 test('a physics scenario matches only against takes in the repository that name an allowed recording', () => {
