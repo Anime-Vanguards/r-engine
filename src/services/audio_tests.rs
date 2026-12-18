@@ -241,11 +241,11 @@ fn curves_and_audibility_follow_the_measured_laws() {
     let expected = [
         "default  ",
         "held 0=0.20000000298023224,0.10000000149011612=1,3.4028234663852886e+38=0",
-        "angle 5=0.5,180=0.20000000298023224",
+        "angle 5=0.5,180=0.40000000596046448",
         "key false AudioEmitter:SetDistanceAttenuation: numeric key expected.",
         "value false AudioListener:SetAngleAttenuation: numeric value expected.",
         "many false AudioEmitter:SetDistanceAttenuation called with too many points",
-        "kept 5=0.5,180=0.20000000298023224",
+        "kept 5=0.5,180=0.40000000596046448",
         "emptied ",
         "at 10 0.40000000596046448 0.40000000596046448",
         "moved, same frame 0.40000000596046448 0.40000000596046448",

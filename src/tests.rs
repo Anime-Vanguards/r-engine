@@ -2532,13 +2532,13 @@ fn number_and_vector2_properties_keep_the_ranges_a_client_keeps() {
     );
 }
 
-/// Defaults Roblox's documentation gives where the dump records others: GuiObject.InputSink "defaults to InputSink.None, except
-/// on GuiButton objects (ImageButton and TextButton), where it defaults to InputSink.Activate"
+/// GuiObject.InputSink "defaults to InputSink.None, except on GuiButton objects (ImageButton and TextButton), where it defaults to
+/// InputSink.Activate"; a TextBox reads Activate, as a Studio 0.751 play test's client reads it (studio_defaults_gui1.luau)
 #[test]
 fn documented_defaults_beat_the_dumps() {
     assert_script(
         r#"
-        assert(Instance.new("TextBox").InputSink == Enum.InputSink.None, tostring(Instance.new("TextBox").InputSink))
+        assert(Instance.new("TextBox").InputSink == Enum.InputSink.Activate, tostring(Instance.new("TextBox").InputSink))
         assert(Instance.new("Frame").InputSink == Enum.InputSink.None)
         assert(Instance.new("TextLabel").InputSink == Enum.InputSink.None)
         assert(Instance.new("TextButton").InputSink == Enum.InputSink.Activate)
@@ -15673,7 +15673,8 @@ fn editable_image_draws_with_every_combine_type_and_alpha_type() {
 /// modes, a pivot or none, turned, scaled, flipped (a negative scale), partly and wholly off the image, and an image drawn into
 /// itself. Each group's digest folds the target's bytes after every draw of it; the digests are that loop's, kept from the
 /// commit before the draws moved to Rust, but for the turned and scaled draws', which images.rs draw_transformed now works in
-/// float32 as a Studio 0.751 play test's pixels show (tools/parity/probes/editable_image_draw.luau).
+/// float32 as a Studio 0.751 play test's pixels show (tools/parity/probes/editable_image_draw.luau), and the rectangles', which
+/// draw only within the image since a rectangle past its edge is refused (studio_editable_image_edges.luau).
 #[test]
 fn editable_image_draws_keep_their_pixels() {
     let (lua, engine) = start();
@@ -15756,10 +15757,13 @@ fn editable_image_draws_keep_their_pixels() {
                     if Position.X < 0 or Position.Y < 0 then
                         continue -- (a rectangle may not start there: editable_image_draw.luau rect-outside)
                     end
-                    Target:DrawRectangle(Position, Vector2.new(9.6, 4.2), Color3.new(0.9, 0.35, 0.1), 0.4, CombineOf(Name))
-                    Fold(`rectangle {Name}`)
-                    Target:DrawRectangle(Position, Vector2.new(30, 30), Color3.new(0.2, 0.7, 1), 1.25, CombineOf(Name))
-                    Fold(`rectangle {Name}`)
+                    -- (nor run past the image's edge: studio_editable_image_edges.luau rect-past-edge)
+                    for _, Each in { { Vector2.new(9.6, 4.2), Color3.new(0.9, 0.35, 0.1), 0.4 }, { Vector2.new(6.3, 3.7), Color3.new(0.2, 0.7, 1), 1.25 } } do
+                        if Position.X + Each[1].X <= Target.Size.X and Position.Y + Each[1].Y <= Target.Size.Y then
+                            Target:DrawRectangle(Position, Each[1], Each[2], Each[3], CombineOf(Name))
+                            Fold(`rectangle {Name}`)
+                        end
+                    end
                 end
                 Target:DrawImage(Vector2.new(3, 2), Target, CombineOf(Name))
                 Fold(`image {Name}`)
@@ -15784,13 +15788,13 @@ fn editable_image_draws_keep_their_pixels() {
         "image Overwrite=1135678816",
         "image Subtract=1736961973",
         "image name=3617544449",
-        "rectangle Add=1779902999",
-        "rectangle AlphaBlend=3370088591",
-        "rectangle BlendSourceOver=161513463",
-        "rectangle Multiply=1728680677",
-        "rectangle Overwrite=1297680785",
-        "rectangle Subtract=1166151763",
-        "rectangle name=161513463",
+        "rectangle Add=1187732059",
+        "rectangle AlphaBlend=26551187",
+        "rectangle BlendSourceOver=3827619514",
+        "rectangle Multiply=959677902",
+        "rectangle Overwrite=2957202659",
+        "rectangle Subtract=3609543432",
+        "rectangle name=3827619514",
         "transformed Add=2248866831",
         "transformed Add itself=3296789610",
         "transformed AlphaBlend=1354437009",

@@ -1113,14 +1113,6 @@
 	],
 	"readonly_properties": [
 		{
-			"line": "readonly ImageButton.IsLoaded",
-			"why": "read-only property: an image with no image is not loaded in a client; r-engine answers true"
-		},
-		{
-			"line": "readonly ImageLabel.IsLoaded",
-			"why": "read-only property: an image with no image is not loaded in a client; r-engine answers true"
-		},
-		{
 			"line": "readonly UIGridLayout.AbsoluteCellCount",
 			"why": "read-only property: a layout's cell count comes from a GUI layer's layout (a host's), which plain r-engine has not"
 		},
@@ -1821,34 +1813,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"handle-wait-string error timeout must be a number greater than zero\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"studio_defaults_meshes": [
-		{
-			"line": "WrapLayer.NonUniformScaleContent Content None nil",
-			"why": "Studio 0.751 prints this line; r-engine prints \"WrapLayer.NonUniformScaleContent not readable\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "WrapLayer.RotateUniformScaleContent Content None nil",
-			"why": "Studio 0.751 prints this line; r-engine prints \"WrapLayer.RotateUniformScaleContent not readable\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "WrapLayer.UniformScaleContent Content None nil",
-			"why": "Studio 0.751 prints this line; r-engine prints \"WrapLayer.UniformScaleContent not readable\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"studio_editable_image_edges": [
-		{
-			"line": "rect-past-edge error EditableImage:DrawRectangle expects position + size to be within EditableImage bounds",
-			"why": "Studio 0.751 prints this line; r-engine prints \"rect-past-edge ok 000000ff 000000ff 000000ff ff0000ff\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "read-negative error EditableImage:ReadPixelsBuffer expects position.X and position.Y to be greater than 0",
-			"why": "Studio 0.751 prints this line; r-engine prints \"read-negative error EditableImage:ReadPixelsBuffer expects position + size to be within EditableImage bounds\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "read-zero-size error EditableImage:ReadPixelsBuffer expects size.X and size.Y to be greater than 0",
-			"why": "Studio 0.751 prints this line; r-engine prints \"read-zero-size ok 0\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"studio_editable_mesh_errors": [
 		{
 			"line": "vertex-limit error Vertex count above limit",
@@ -2125,20 +2089,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"smooth-cframe ok 0.492493 -0.096550 -0.995328\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"audio_attenuation": [
-		{
-			"line": "AudioEmitter world cframe parentless ok(1) nil nil",
-			"why": "Studio 0.751 prints this line; r-engine prints \"AudioEmitter world cframe parentless error The current thread cannot call 'GetWorldCFrame' (lacking capability RobloxScript)\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AudioListener world cframe parentless ok(1) nil nil",
-			"why": "Studio 0.751 prints this line; r-engine prints \"AudioListener world cframe parentless error The current thread cannot call 'GetWorldCFrame' (lacking capability RobloxScript)\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "three past 180 180=0.40000000596046448",
-			"why": "Studio 0.751 prints this line; r-engine prints \"three past 180 180=0.20000000298023224\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"capability_property_names": [
 		{
 			"line": "Lighting.LightingStyle modified ok true",
@@ -2207,20 +2157,6 @@
 		{
 			"line": "spline error later: ControlPointChanged(0) ControlPointChanged(0)",
 			"why": "Studio 0.751 prints this line; r-engine prints \"spline error later: ControlPointChanged(0)\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"studio_defaults_gui1": [
-		{
-			"line": "ImageButton.IsLoaded boolean false",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ImageButton.IsLoaded boolean true\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ImageLabel.IsLoaded boolean false",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ImageLabel.IsLoaded boolean true\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "TextBox.InputSink EnumItem Enum.InputSink.Activate",
-			"why": "Studio 0.751 prints this line; r-engine prints \"TextBox.InputSink EnumItem Enum.InputSink.None\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"text_family_faces": [
@@ -3407,16 +3343,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"view all classes 941 f92740aa properties 954 cd75f847 methods 954 20737742 events 954 082d05a0\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"studio_anim_errors": [
-		{
-			"line": "get-animations-negative error AnimationClipProvider:GetAnimations userId is not a positive number!",
-			"why": "Studio 0.751 refuses a user id below 1 before any request (AnimationClipProvider:GetAnimations userId is not a positive number!); r-engine sends the request and prints \"get-animations-negative error HTTP 403\" (recording 2026-12-18)"
-		},
-		{
-			"line": "back-duplicate [4819740796,4819740797]",
-			"why": "Studio 0.751 reads a HumanoidDescription accessory list back without its repeated id and without the space after a comma; r-engine keeps the text as written and prints \"back-duplicate [ 4819740797,4819740796,4819740796]\" (recording 2026-12-18)"
-		}
-	],
 	"engine_functions": [
 		{
 			"line": "uncaught SharedTable.size @444: invalid argument #1 to 'size' (SharedTable expected, got number) /     Stack Begin /     Script '<probe>', Line @444 /     Stack End",
@@ -3733,6 +3659,24 @@
 		{
 			"line": "Tip32-centre 0.412121475 3.17553711 2.41230464",
 			"why": "positions and GetVelocityAtPosition on a turned assembly: r-engine's differ from Studio 0.751's in the last float digits (a position 2 against 1.99999988)"
+		}
+	],
+	"method_capabilities": [
+		{
+			"line": "AudioEmitter RobloxScript: GetWorldCFrame",
+			"why": "a game script calls AudioEmitter's and AudioListener's GetWorldCFrame in Studio 0.751 (audio_attenuation's recordings of 2026-12-18 read nil for a parentless one, a client and a server), where this 0.747 headless capture refused it for RobloxScript; r-engine lists it as open; needs a 0.751 recording"
+		},
+		{
+			"line": "AudioEmitter open: GetAngleAttenuation GetAudibilityFor GetConnectedWires GetDistanceAttenuation GetInputPins GetInteractingListeners GetOutputPins SetAngleAttenuation SetDistanceAttenuation",
+			"why": "a game script calls AudioEmitter's and AudioListener's GetWorldCFrame in Studio 0.751 (audio_attenuation's recordings of 2026-12-18 read nil for a parentless one, a client and a server), where this 0.747 headless capture refused it for RobloxScript; r-engine lists it as open; needs a 0.751 recording"
+		},
+		{
+			"line": "AudioListener RobloxScript: GetWorldCFrame Reset",
+			"why": "a game script calls AudioEmitter's and AudioListener's GetWorldCFrame in Studio 0.751 (audio_attenuation's recordings of 2026-12-18 read nil for a parentless one, a client and a server), where this 0.747 headless capture refused it for RobloxScript; r-engine lists it as open; needs a 0.751 recording"
+		},
+		{
+			"line": "AudioListener open: GetAngleAttenuation GetAudibilityFor GetConnectedWires GetDistanceAttenuation GetInputPins GetInteractingEmitters GetOutputPins SetAngleAttenuation SetDistanceAttenuation",
+			"why": "a game script calls AudioEmitter's and AudioListener's GetWorldCFrame in Studio 0.751 (audio_attenuation's recordings of 2026-12-18 read nil for a parentless one, a client and a server), where this 0.747 headless capture refused it for RobloxScript; r-engine lists it as open; needs a 0.751 recording"
 		}
 	]
 }

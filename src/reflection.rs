@@ -826,9 +826,8 @@ enum DocumentedDefault {
 /// Defaults Roblox's documentation states (create.roblox.com/docs, creator-docs 922ac3d7; 998990ac for the 0.751 rows) where the dump
 /// records another or, for a property it lacks, none; they replace the dump's.
 const DOCUMENTED_DEFAULTS: &[(&str, &str, DocumentedDefault)] = &[
-    // GuiObject.InputSink: "It defaults to InputSink.None, except on GuiButton objects (ImageButton and TextButton)"; a TextBox
-    // is no GuiButton
-    ("TextBox", "InputSink", DocumentedDefault::Item("InputSink", "None")),
+    // (GuiObject.InputSink: "It defaults to InputSink.None, except on GuiButton objects (ImageButton and TextButton)": a TextBox, no
+    // GuiButton, reads Activate in Studio 0.751, a play test's client, as the dump has it: tools/parity/probes/studio_defaults_gui1.luau)
     // (properties newer than the dump, [`PROPERTY_SUPPLEMENT`]: "Defaults to Enum.TextChatCommandMatchMode.StartsWith", "Defaults to
     // Enum.AudioChannelLayout.Stereo"; a Studio 0.751 play test's client reads the same: studio_defaults_chat.luau,
     // studio_defaults_sounds.luau)
@@ -836,7 +835,7 @@ const DOCUMENTED_DEFAULTS: &[(&str, &str, DocumentedDefault)] = &[
     ("AudioRecorder", "Layout", DocumentedDefault::Item("AudioChannelLayout", "Stereo")),
 ];
 
-fn default_supplement() -> [(&'static str, &'static str, Variant); 45] {
+fn default_supplement() -> [(&'static str, &'static str, Variant); 48] {
     use rbx_dom_weak::types::{Content, NumberRange, NumberSequence, NumberSequenceKeypoint};
     let first = || Variant::Enum(rbx_dom_weak::types::Enum::from_u32(0));
     let constant = |value| Variant::NumberSequence(NumberSequence { keypoints: vec![NumberSequenceKeypoint::new(0.0, value, 0.0), NumberSequenceKeypoint::new(1.0, value, 0.0)] });
@@ -895,6 +894,11 @@ fn default_supplement() -> [(&'static str, &'static str, Variant); 45] {
         ("AnimationPlayer", "Loop", Variant::Bool(true)),
         ("AnimationPlayer", "Speed", Variant::Float32(1.0)),
         ("AnimationPlayer", "TimePosition", Variant::Float64(0.0)),
+        // (WrapLayer's fitting maps: "Defaults to an empty Content", as a Studio 0.751 play test's client reads them:
+        // studio_defaults_meshes.luau)
+        ("WrapLayer", "NonUniformScaleContent", Variant::Content(Content::none())),
+        ("WrapLayer", "RotateUniformScaleContent", Variant::Content(Content::none())),
+        ("WrapLayer", "UniformScaleContent", Variant::Content(Content::none())),
     ]
 }
 
@@ -1025,6 +1029,12 @@ const PROPERTY_SUPPLEMENT: &[(&str, &str, &str, &str, bool, bool)] = &[
     ("TextChatCommand", "MatchMode", "EnumItem", "TextChatCommandMatchMode", true, true),
     ("TextChatCommand", "DeliverMessage", "boolean", "bool", true, true),
     ("AudioRecorder", "Layout", "EnumItem", "AudioChannelLayout", true, true),
+    // (WrapLayer's fitting maps, newer than the dump, as WrapLayer.yaml has them (security None, an empty Content by default); a
+    // Studio 0.751 play test's client and our own automation tool's server read each on a new instance:
+    // tools/parity/probes/studio_defaults_meshes.luau)
+    ("WrapLayer", "NonUniformScaleContent", "Content", "Content", true, true),
+    ("WrapLayer", "RotateUniformScaleContent", "Content", "Content", true, true),
+    ("WrapLayer", "UniformScaleContent", "Content", "Content", true, true),
     // ([`CLASS_SUPPLEMENT`]'s AnimationPlayer: the properties AnimationPlayer.yaml lists, each security None there)
     ("AnimationPlayer", "AnimationContent", "Content", "Content", true, true),
     ("AnimationPlayer", "AutoPlay", "boolean", "bool", true, true),

@@ -83,7 +83,7 @@ mod tests {
 
     /// The table is sorted by its lookup's key, and it is what data/reflection-security.json makes (tools/capability-properties.mjs, which
     /// tools/reflection-security.mjs runs): every method whose Call permit needs a capability a game script lacks, but the fifteen of
-    /// VoiceChatInternal's it calls
+    /// VoiceChatInternal's it calls and AudioEmitter's and AudioListener's GetWorldCFrame (Studio 0.751)
     #[test]
     fn refused_methods_are_what_the_security_data_makes() {
         use reflection_data::{SCRIPT_CAPS, caps_of, holds};
@@ -105,6 +105,8 @@ mod tests {
         for ((class, method), need) in &listed {
             assert_eq!(made.remove(&(*class, *method)), Some(*need), "{class}.{method}: run node tools/capability-properties.mjs");
         }
+        assert!(made.remove(&("AudioEmitter", "GetWorldCFrame")).is_some(), "AudioEmitter.GetWorldCFrame");
+        assert!(made.remove(&("AudioListener", "GetWorldCFrame")).is_some(), "AudioListener.GetWorldCFrame");
         assert!(made.len() == 15 && made.keys().all(|key| key.0 == "VoiceChatInternal"), "{made:?}");
         for &(class, method) in EMULATED {
             assert!(listed.iter().any(|row| row.0 == (class, method)), "{class}.{method}");

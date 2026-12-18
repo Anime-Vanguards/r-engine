@@ -628,6 +628,11 @@ Method("EditableImage", "DrawRectangle", function(Self, Position, Size, Color, T
 	if Position.X < 0 or Position.Y < 0 then
 		error("EditableImage:DrawRectangle expects position.X and position.Y to be greater than or equal to 0", 0)
 	end
+	-- (nor run past it: Studio 0.751, a play test's client, studio_editable_image_edges.luau rect-past-edge)
+	local Width, Height = ImageSize(Self)
+	if Position.X + Size.X > Width or Position.Y + Size.Y > Height then
+		error("EditableImage:DrawRectangle expects position + size to be within EditableImage bounds", 0)
+	end
 	local R_, G, B, A = Channel(Color.R), Channel(Color.G), Channel(Color.B), Opacity(Transparency)
 	local X1, Y1, X2, Y2, Width = Clip(Self, math.floor(Position.X), math.floor(Position.Y), math.floor(Size.X), math.floor(Size.Y))
 	if X1 then
@@ -920,6 +925,14 @@ local function Within(Self, Name, Position, Size)
 	if Position.X < 0 or Position.Y < 0 or Position.X + Size.X > Width or Position.Y + Size.Y > Height then error(`EditableImage:{Name} expects position + size to be within EditableImage bounds`, 0) end
 end
 Method("EditableImage", "ReadPixelsBuffer", function(Self, Position, Size)
+	-- (a position below 0 and a size below 1 have texts of their own, before the bounds': Studio 0.751, a play test's client,
+	-- studio_editable_image_edges.luau read-negative, read-zero-size)
+	if Position.X < 0 or Position.Y < 0 then
+		error("EditableImage:ReadPixelsBuffer expects position.X and position.Y to be greater than 0", 0)
+	end
+	if Size.X <= 0 or Size.Y <= 0 then
+		error("EditableImage:ReadPixelsBuffer expects size.X and size.Y to be greater than 0", 0)
+	end
 	Within(Self, "ReadPixelsBuffer", Position, Size)
 	local X, Y, W, H, Stride = Rectangle(Self, Position, Size)
 	local Out = buffer.create(W * H * 4)
@@ -2240,6 +2253,8 @@ end)
 -- thread that cannot yield gets "thread is not yieldable", then the web answers "HTTP 403" after a wait (WebAnswerWait: the time the
 -- requests took there). AnimationClipProvider:GetClipEvaluatorAsync casts its ContentId and raises
 -- "AnimationClipProvider:GetClipEvaluatorAsync is not currently enabled" at once, also where the thread cannot yield.
+-- AnimationClipProvider's refuses a user id below 1 before any request, both names with one text (Studio 0.751, a play test's client
+-- and server: tools/parity/probes/studio_anim_errors.luau).
 local WebAnswerWait = 0.2
 -- A "User" argument: the user id it is taken for (lua/users.rs argument)
 local function UserArg(Value)
@@ -2252,9 +2267,12 @@ end
 for _, Provider in { "KeyframeSequenceProvider", "AnimationClipProvider" } do
 	for _, Name in { "GetAnimationsAsync", "GetAnimations" } do
 		Method(Provider, Name, function(_, UserId)
-			UserArg(UserId)
+			local Id = UserArg(UserId)
 			if not coroutine.isyieldable() then
 				error("thread is not yieldable", 0)
+			end
+			if Provider == "AnimationClipProvider" and Id < 1 then
+				error("AnimationClipProvider:GetAnimations userId is not a positive number!", 0)
 			end
 			task.wait(WebAnswerWait)
 			error("HTTP 403", 0)
@@ -2826,6 +2844,21 @@ local function AccessoryIds(Text)
 	end
 	return Ids
 end
+-- A rigid list as a write stores it: each id it names once, joined by commas without spaces, what is no number left out (Studio
+-- 0.751 reads "4819740796, 4819740797,4819740796" back as its two ids, a play test's client and server:
+-- tools/parity/probes/studio_anim_errors.luau; Studio keeps no fixed order, this one keeps the written order)
+local function AccessoryText(Text)
+	local Seen, Kept = {}, {}
+	for Part in string.gmatch(tostring(Text or ""), "[^,]+") do
+		local Trimmed = string.gsub(Part, "^%s*(.-)%s*$", "%1")
+		local Id = tonumber(Trimmed)
+		if Id and not Seen[Id] then
+			Seen[Id] = true
+			table.insert(Kept, Trimmed)
+		end
+	end
+	return table.concat(Kept, ",")
+end
 local function TakeRigid(Found, Type, Text)
 	local Kept = {}
 	for _, Entry in Found.Accessories do
@@ -2858,8 +2891,9 @@ local function Accessories(Self)
 end
 for _, Type in RigidOrder do
 	ContentSetter("HumanoidDescription", RigidField[Type], function(Self, Value)
-		TakeRigid(Accessories(Self), Type, if type(Value) == "number" then tostring(Value) else Value)
-		return Value
+		local Text = AccessoryText(if type(Value) == "number" then tostring(Value) else Value)
+		TakeRigid(Accessories(Self), Type, Text)
+		return Text
 	end)
 end
 local function IncludeRigid(Value, Index)

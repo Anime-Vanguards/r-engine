@@ -3118,9 +3118,22 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
             behaviors.add_method(text_box, name, constant(|_| Ok(LuaValue::Boolean(false))));
         }
     }
+    // IsLoaded: false for an image with none set (Studio 0.751, a play test's client reads a new ImageLabel's and ImageButton's:
+    // tools/parity/probes/studio_defaults_gui1.luau); one that has an image reads true, as nothing loads here
     for class_name in ["ImageLabel", "ImageButton"] {
-        if let (Some(class), Some(name)) = (class(&reflection, class_name), n("IsLoaded")) {
-            behaviors.add_getter(class, name, getter(|_, _, _| Ok(LuaValue::Boolean(true))));
+        if let (Some(class), Some(name), Some(image), Some(image_content)) = (class(&reflection, class_name), n("IsLoaded"), n("Image"), n("ImageContent")) {
+            behaviors.add_getter(class, name, getter(move |_, engine, id| {
+                let state = engine.state.borrow();
+                let named = match state.dom.raw_get(id, image) {
+                    Some(Value::String(uri)) => !uri.as_bytes().is_empty(),
+                    _ => false,
+                };
+                let held = match state.dom.at(id).stored(image_content) {
+                    Some(Value::Content(content)) => content.uri().is_some_and(|uri| !uri.as_bytes().is_empty()),
+                    _ => false,
+                };
+                Ok(LuaValue::Boolean(named || held))
+            }));
         }
     }
     if let Some(gui_object) = class(&reflection, "GuiObject") {

@@ -893,8 +893,9 @@ fn read_curve(lua: &Lua, value: &LuaValue, angle: bool, method: &str) -> Result<
     if points.len() > MOST_POINTS {
         return Err(format!("{method} called with too many points"));
     }
-    // (sorted by the key given, so of keys that are held to one point the greatest given wins: measured -2 and -1, 181, 190 and 200)
-    points.sort_by(|a, b| a.0.total_cmp(&b.0));
+    // (in the table's own order, so of keys that are held to one point the last the table gives wins: Studio 0.751, a play test's
+    // client and our own automation tool's server, keep 0 = 0.2 of { [-1] = 0.2, [-2] = 0.7 } and 180 = 0.4 of { [200] = 0.2,
+    // [190] = 0.7, [181] = 0.4 }, which a Luau table gives as -2, -1 and 190, 200, 181: tools/parity/probes/audio_attenuation.luau)
     let top = if angle { 180.0 } else { f32::MAX };
     let mut curve: Vec<(f32, f32)> = Vec::with_capacity(points.len());
     for (key, value) in points {
@@ -1642,6 +1643,20 @@ pub(crate) fn install(engine: &Rc<Engine>) {
         } else {
             (names.emitter, |state, engine, listener, emitter| audibility(state, engine, emitter, listener))
         };
+        // GetWorldCFrame: where the node is, as its parent places it (a part's or an attachment's CFrame, a model's pivot, a
+        // camera's CFrame), nil where it has none: a game script calls it (Studio 0.751, a play test's client and our own automation
+        // tool's server read nil for a parentless one: tools/parity/probes/audio_attenuation.luau)
+        if let Some(member) = name("GetWorldCFrame") {
+            let names = names.clone();
+            behaviors.add_method(class, member, method(move |lua, engine, id, _| {
+                let place = place_of(&engine.state.borrow(), engine, &names, id);
+                let value = match place {
+                    Some(place) => convert::to_lua(lua, engine, &crate::world::frame::cframe_value(&place))?,
+                    None => LuaValue::Nil,
+                };
+                Ok(values([value]))
+            }));
+        }
         if let Some(member) = name("GetAudibilityFor") {
             behaviors.add_method(class, member, method(move |_, engine, id, args| {
                 // (no argument raises, an explicit nil answers 0, anything else that is no Instance raises: measured, argument_checks)

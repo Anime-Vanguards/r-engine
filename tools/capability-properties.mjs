@@ -64,12 +64,18 @@ const out = [
 ].join("\n");
 
 // Methods a game script calls though their permits name RobloxScript (measured in a 0.747 and a 0.748 playing client and server: every
-// other method reached is refused exactly when its Call permit needs a capability a game script lacks)
+// other method reached is refused exactly when its Call permit needs a capability a game script lacks; AudioEmitter's and
+// AudioListener's GetWorldCFrame in Studio 0.751, a play test's client and our own automation tool's server:
+// tools/parity/probes/audio_attenuation.luau)
 const CALLABLE = new Set([
-	"GetAudioProcessingSettings", "GetMicDevices", "GetParticipants", "GetVoiceChatApiVersion", "GetVoiceChatAvailable", "IsPublishPaused",
-	"IsSubscribePaused", "IsVoiceEnabledForUserIdAsync", "JoinByGroupId", "JoinByGroupIdToken", "Leave", "PublishPause", "SetMicDevice",
-	"SubscribePause", "SubscribePauseAll",
-].map((name) => `VoiceChatInternal.${name}`));
+	...[
+		"GetAudioProcessingSettings", "GetMicDevices", "GetParticipants", "GetVoiceChatApiVersion", "GetVoiceChatAvailable", "IsPublishPaused",
+		"IsSubscribePaused", "IsVoiceEnabledForUserIdAsync", "JoinByGroupId", "JoinByGroupIdToken", "Leave", "PublishPause", "SetMicDevice",
+		"SubscribePause", "SubscribePauseAll",
+	].map((name) => `VoiceChatInternal.${name}`),
+	"AudioEmitter.GetWorldCFrame",
+	"AudioListener.GetWorldCFrame",
+]);
 const methods = new Map();
 for (const c of [...security.classes, ...security.extend]) {
 	const permits = [...(c.methods || []).map((m) => [m.name, m.permits]), ...Object.entries(c.permits?.methods || {})];
