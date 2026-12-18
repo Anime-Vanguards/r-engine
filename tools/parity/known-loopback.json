@@ -45,22 +45,6 @@
 	],
 	"clients_join_lists": [
 		{
-			"line": "client2: before B2,B3,B4,B5,B6,B1",
-			"why": "a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
-		},
-		{
-			"line": "client2: long L14,L15,L16,L17,L18,L19,L8,L9,L10,L11,L12,L13,L1,L3,L4,L5,L6,L7,L20,L21,L22,L2",
-			"why": "a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
-		},
-		{
-			"line": "client2: joins J1a,J1b,J1c,K1,J2a,J2b,J2c,K2,J3a,J3b,J3c,K3,J4a,J4b,J4c,K4",
-			"why": "a roster's clients join together, at one frame boundary (the D02 boundary: no joins at separate frames), so what the server makes as each player comes in and the delay after is all made after every client joined; the real session's clients joined one after another, ten seconds apart, so each player's items and the one two seconds on came in before the next player"
-		},
-		{
-			"line": "client3: long L2,L21,L22,L20,L1,L3,L4,L5,L6,L7,L8,L9,L10,L11,L12,L13,L14,L15,L16,L17,L18,L19",
-			"why": "a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
-		},
-		{
 			"line": "client3: joins K1,J2a,J2b,J2c,J1b,J1c,J1a,K2,J3a,J3b,J3c,K3,J4a,J4b,J4c,K4",
 			"why": "a roster's clients join together, at one frame boundary (the D02 boundary: no joins at separate frames), so what the server makes as each player comes in and the delay after is all made after every client joined; the real session's clients joined one after another, ten seconds apart, so each player's items and the one two seconds on came in before the next player; a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
 		},
@@ -69,20 +53,32 @@
 			"why": "a roster's clients join together, at one frame boundary (the D02 boundary: no joins at separate frames), so what the server makes as each player comes in and the delay after is all made after every client joined; the real session's clients joined one after another, ten seconds apart, so each player's items and the one two seconds on came in before the next player; a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
 		},
 		{
-			"line": "client4: before B2,B3,B4,B5,B6,B1",
+			"line": "client2: before B6,B1,B2,B3,B4,B5",
 			"why": "a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
 		},
 		{
-			"line": "client4: long L14,L15,L16,L17,L18,L19,L8,L9,L10,L11,L12,L13,L1,L3,L20,L4,L5,L21,L22,L6,L7,L2",
+			"line": "client2: long L18,L19,L20,L21,L22,L2,L12,L13,L14,L15,L16,L17,L6,L7,L8,L9,L10,L11,L1,L3,L4,L5",
 			"why": "a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
 		},
 		{
-			"line": "client4: joins K2,J3a,J1a,J3b,J3c,J1b,J1c,J2b,J2c,J2a,K1,K3,J4a,J4b,J4c,K4",
-			"why": "a roster's clients join together, at one frame boundary (the D02 boundary: no joins at separate frames), so what the server makes as each player comes in and the delay after is all made after every client joined; the real session's clients joined one after another, ten seconds apart, so each player's items and the one two seconds on came in before the next player; a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
+			"line": "client3: long L1,L3,L4,L5,L6,L7,L8,L9,L10,L11,L12,L13,L14,L15,L16,L17,L18,L19,L20,L21,L22,L2",
+			"why": "a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
 		},
 		{
-			"line": "client4: nest N3,N2,N1,N4 N3:n1,n2,n3 N2:n2,n3,n1 N1:n2,n3,n1 N4:n1,n2,n3",
-			"why": "a roster's clients join together, at one frame boundary (the D02 boundary: no joins at separate frames), so what the server makes as each player comes in and the delay after is all made after every client joined; the real session's clients joined one after another, ten seconds apart, so each player's items and the one two seconds on came in before the next player; a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
+			"line": "client4: before B6,B1,B2,B3,B4,B5",
+			"why": "a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
+		},
+		{
+			"line": "client4: long L12,L13,L14,L15,L16,L17,L6,L7,L8,L9,L10,L11,L18,L19,L1,L3,L4,L5,L20,L21,L22,L2",
+			"why": "a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
+		},
+		{
+			"line": "client4: joins K2,J3a,J3b,J3c,J1a,J1b,J1c,J2b,J2c,J2a,K1,K3,J4a,J4b,J4c,K4",
+			"why": "a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
+		},
+		{
+			"line": "client4: nest N3,N1,N2,N4 N3:n1,n2,n3 N1:n1,n2,n3 N2:n2,n3,n1 N4:n1,n2,n3",
+			"why": "a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
 		}
 	],
 	"character_placement": [
@@ -169,6 +165,16 @@
 		{
 			"line": "client: ServerStorage find true",
 			"why": "an unmodified Studio 0.751 play test's client finds an empty ServerStorage from the start (FindService answers it); a 0.747 headless client had none, and r-engine's client makes it only when GetService asks. Whether to give a client in Studio one is open: the client's starting services (starting_tree) have no Studio recording yet"
+		}
+	],
+	"animation_replication_owner": [
+		{
+			"line": "server: D6 C1 played 2 again 1",
+			"why": "a 0.747 headless capture, where a client reused the copy of an ended track when its asset played again; r-engine makes a new copy, as a Studio 0.751 server and two clients our own automation tool ran do (recording automation/loopback/animation_replication). This probe's own new recording is still to be taken"
+		},
+		{
+			"line": "client2: D6 C1 played 2 again 1",
+			"why": "a 0.747 headless capture, where a client reused the copy of an ended track when its asset played again; r-engine makes a new copy, as a Studio 0.751 server and two clients our own automation tool ran do (recording automation/loopback/animation_replication). This probe's own new recording is still to be taken"
 		}
 	]
 }

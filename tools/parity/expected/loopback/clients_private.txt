@@ -1,6 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and 2 clients (each running the client's half, users 1 to 2 joined in that order) in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
-# repeated: 3 captures, the same lines
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and 2 clients, each with the client's half, our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/clients_private/20261218T074154Z-984b
+# captured: 2026-12-18
 server: player1 children {Backpack:Backpack PlayerGui:PlayerGui StarterGear:StarterGear} PlayerGui={Folder:Marker1} Backpack={Folder:Marker1} StarterGear={Folder:Marker1} Character=Body1@Workspace
 server: player2 children {Backpack:Backpack PlayerGui:PlayerGui StarterGear:StarterGear} PlayerGui={Folder:Marker2} Backpack={Folder:Marker2} StarterGear={Folder:Marker2} Character=Body2@Workspace
 client1: player1 children {Backpack:Backpack PlayerGui:PlayerGui PlayerScripts:PlayerScripts StarterGear:StarterGear} PlayerGui={Folder:Marker1} Backpack={Folder:Marker1} StarterGear={Folder:Marker1} PlayerScripts={} Character=Body1@Workspace

@@ -1007,8 +1007,10 @@ fn replicate_now(engine: &Engine, shared: &Shared, id: InstanceId, op: TrackOp) 
 /// The other side's track changed (loopback/replicate.rs): its copy here, the one track of `animator` for `asset` (however many
 /// tracks of the asset the sender has, they all drive the one copy: measured, two played on the server list one track on a client,
 /// with the weight of the last played and the Looped written to the first, and a stop of either stops it), made by the first Play
-/// (named "Animation" after its Animation, a new one that is in no place with the sender's AnimationId) and kept while the Animator
-/// is, takes the change as a script's own call would: AnimationPlayed fires at each Play, the fade starts from the weight it has,
+/// (named "Animation" after its Animation, a new one that is in no place with the sender's AnimationId) and let go once
+/// it has ended (the asset's next Play then makes a new one, whose fade starts from 0: a server and two clients
+/// of Studio 0.751 our own automation tool ran, two sessions alike, recording automation/loopback/animation_replication), takes the
+/// change as a script's own call would: AnimationPlayed fires at each Play, a playing copy's fade starts from the weight it has,
 /// the time runs on from the sender's time at the change, held while its asset is on the way here, and it steps and poses here. On
 /// the server, `from` is the player whose client sent it: its changes go on to the other clients ([`replicate`]).
 pub(crate) fn receive(engine: &Rc<Engine>, animator: InstanceId, asset: &Str, op: &TrackOp, from: Option<InstanceId>) {
@@ -1016,7 +1018,14 @@ pub(crate) fn receive(engine: &Rc<Engine>, animator: InstanceId, asset: &Str, op
     if engine.state.borrow().dom.get(animator).is_none_or(|instance| instance.class != names.animator_class || instance.has(crate::dom::flags::DESTROYED)) {
         return;
     }
-    let found = shared.borrow().copies.get(&animator).and_then(|copies| copies.iter().find(|(kept, _)| kept == asset).map(|&(_, track)| track));
+    let mut found = shared.borrow().copies.get(&animator).and_then(|copies| copies.iter().find(|(kept, _)| kept == asset).map(|&(_, track)| track));
+    if let Some(track) = found.filter(|track| matches!(op, TrackOp::Play { .. }) && !shared.borrow().active.contains(track)) {
+        if let Some(copies) = shared.borrow_mut().copies.get_mut(&animator) {
+            copies.retain(|&(_, kept)| kept != track);
+        }
+        engine.state.borrow_mut().dom.unpin(track);
+        found = None;
+    }
     let track = match found {
         Some(track) => track,
         None => {

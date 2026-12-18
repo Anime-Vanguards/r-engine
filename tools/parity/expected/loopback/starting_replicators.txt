@@ -1,6 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and 2 clients (the probe's the first to join, the others running no job) in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-01
-# repeated: 2 captures, the same lines
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and 2 clients, the probe's the first to join, our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/starting_replicators/20261218T073841Z-54e1
+# captured: 2026-12-18
 server: start {} {StatsItem:Packets Thread}
 server: added ServerReplicator ServerReplicator player nil players 0 player added 1
 server: now true 1
