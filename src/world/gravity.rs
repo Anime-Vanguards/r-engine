@@ -1524,7 +1524,8 @@ pub(super) fn flight_steps<const RIGID: bool>(input: Input, body: Option<Body>,
     let mut momentum = turning.map(|body| body.inertia * spin + twist).unwrap_or(Vec3::ZERO);
     let plain_scalar = part.is_some_and(|p| p.isotropic) && turning.is_some();
     // A fluid-forced body carries its angular velocity from step to step and takes the aero torque through the
-    // world inverse inertia (ball-spin replays to 1e-6 so). Carrying its world momentum with an explicit turn instead
+    // world inverse inertia (unverified in Studio: fitted to recordings removed in 59575c969).
+    // Carrying its world momentum with an explicit turn instead
     // turns any torque along a thin rod into spin about its tiny long-axis inertia: 0.4x12x0.4 rod-spin reached
     // 850 rad/s by frame 9.
     let scalar_spin = plain_scalar || (aero.is_some() && turning.is_some());

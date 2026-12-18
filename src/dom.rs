@@ -3078,8 +3078,9 @@ fn cframe_bits_eq(a: &rbx_dom_weak::types::CFrame, b: &rbx_dom_weak::types::CFra
 }
 
 /// A part's frame after its assembly turns by `turn` about its centre `c` and moves by `moved`. A part whose origin is
-/// the centre of mass lands on the integrated centre exactly, as in Studio (fuzz-reduce-c1/r1218-block); composing the
-/// affine about the world-space centre cancels two terms of size |c| and left pz 119 ulp off at f1, 16 studs up. Parts
+/// the centre of mass lands on the integrated centre exactly (unverified in Studio: the recording this was fitted to was
+/// removed in 59575c969); composing the affine about the world-space centre cancels two terms of size |c| and left pz 119 ulp
+/// off at f1, 16 studs up. Parts
 /// off the centre keep the affine composition (the turned offset left welded rows worse). Kill switch R_ENGINE_TURN_ABOUT_OFFSET=0.
 pub(crate) fn assembly_turn(c: glam::Vec3, moved: glam::Vec3, turn: glam::Quat) -> glam::Affine3A {
     // Keep the affine products in this order for float32 rounding at large world positions.
@@ -4097,10 +4098,10 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::approx_constant)] // -0.785398 is r1218-block's authored tilt as written, not pi/4
+    #[allow(clippy::approx_constant)] // -0.785398 is the authored tilt (-45 degrees) as written, not pi/4
     fn turning_a_part_about_its_own_centre_keeps_the_integrated_centre() {
-        // fuzz-reduce-c1/r1218-block: a centred block 16 studs up turning 0.2 rad in a frame. Studio publishes the
-        // integrated centre exactly; composing the turn about the world-space centre left pz 119 ulp off.
+        // A centred block 16 studs up turning 0.2 rad in a frame lands on the integrated centre exactly; composing the
+        // turn about the world-space centre left pz 119 ulp off.
         let c = glam::Vec3::new(0.0, 16.0, 0.0);
         let moved = glam::Vec3::new(0.0, -0.0368061, 0.008333334);
         let cur = glam::Affine3A::from_rotation_translation(glam::Quat::from_euler(glam::EulerRot::XYZ, -0.785398, -0.261799, 0.0), c);

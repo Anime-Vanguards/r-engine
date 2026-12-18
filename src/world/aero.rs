@@ -1,7 +1,7 @@
 //! Aerodynamics: Workspace.FluidForces = Experimental, BasePart.EnableFluidForces, Workspace.AirDensity and GlobalWind.
 //!
-//! Measured in Studio 0.749 with FluidForceSensor:EvaluateAsync sweeps and stepped truth scenes
-//! (results/AERO-O.md, spec/aerodynamics.md):
+//! Fitted to Studio 0.749 FluidForceSensor:EvaluateAsync sweeps and to stepped scenes whose recordings r-engine removed in
+//! 59575c969. None of these takes is in the repository: the model is unverified until recorded again.
 //! - Each face of a box takes a force along its inward normal at sample points: f = ρ·|u|²·w·C(s), with u the
 //!   point's velocity through the air, s = u·n/|u|, only where u·n > 0. A *plate* (smallest dimension at most 0.2 of
 //!   the middle one) uses a measured lift curve C(s); any other box C(s) = s. Dimensions below 0.05 count as 0.05.
@@ -125,7 +125,7 @@ impl AeroBody {
     pub fn add_box(&mut self, pos: Vec3, rot: Mat3, half: Vec3, forces: bool, volume_scale: f32) {
         let size = (half * 2.0).max(Vec3::splat(MIN_SIZE));
         let h = size * 0.5;
-        // (plate-glide PlateOff: a part with EnableFluidForces off falls at exactly 196.2, no buoyancy either)
+        // (a part with EnableFluidForces off takes no aerodynamic force, as its reference page says, and no buoyancy here)
         if !forces { return; }
         self.add_volume(pos, size.x * size.y * size.z * volume_scale);
         let dims = size.to_array();
@@ -173,9 +173,9 @@ impl AeroBody {
         let corners = [[-1.0f32, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]];
         // The assembly casts 30 rays per part, shared by area (one face of each axis per box): Studio 0.749 casts 29,
         // 36, 43, 48 and 54 rays per triangle from a 2-stud cube welded to 1-5 half-stud cubes and an occluder, 28 from
-        // each big face of two welded 4x0.2x4 plates and 2 from their edges (shield-tee's touching edge reads 3 of 4
-        // rays blocked at a 0.5 gap). A part keeps a budget of at least RAY_PART_MIN: a 0.05 cube welded to a 2-stud
-        // cube casts 5 per triangle (4 of its back face's 10 hit the cube; its area share alone gives 1).
+        // each big face of two welded 4x0.2x4 plates and 2 from their edges. A part keeps a budget of at least
+        // RAY_PART_MIN: a 0.05 cube welded to a 2-stud cube casts 5 per triangle (4 of its back face's 10 hit the cube;
+        // its area share alone gives 1).
         let total: f32 = self.parts.iter().map(|p| { let h = p.half; 4.0 * (h.y * h.z + h.z * h.x + h.x * h.y) }).sum();
         for (me, part) in self.parts.iter_mut().enumerate() {
             let h = part.half;
@@ -349,8 +349,7 @@ pub fn enabled() -> bool {
 }
 
 /// Stepped Studio takes the shielded part of the force at the step's starting state, not implicitly at its end
-/// (shield-stack-1 dropped from rest: the pair's drag ratio is 1.00 at frame 1 and reaches the ray model's 0.70 only as
-/// the speed grows; stack-fast: 0.72 from frame 2). R_ENGINE_AERO_SHIELD_LAG=0 takes it implicitly with the rest.
+/// (stack-fast: 0.72 from frame 2). R_ENGINE_AERO_SHIELD_LAG=0 takes it implicitly with the rest.
 pub fn shield_lag_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_AERO_SHIELD_LAG, &ON, |value| value != Some("0"))

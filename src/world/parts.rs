@@ -1008,11 +1008,10 @@ fn resize_part(engine: &Engine, id: InstanceId, normal: &str, delta: f32) -> boo
     true
 }
 
-/// How deep the resized box may overlap a part that can collide before Resize refuses. Studio 0.749 assembly-apis/resize-overlap
-/// (CORE-O, r0, 2 takes): a 2-stud box sunk 0.01 into its floor (0.00999999 in float32) grows away from it, grows sideways and
-/// shrinks, and one sunk 0.02 refuses all three; a box grown 0.005 into a lid succeeds and one grown 0.0100002 into it refuses.
-/// The whole resized box counts, not only the added slab, and a part that overlapped the box before the resize counts too. A
-/// touching part and one that cannot collide never refuse.
+/// How deep the resized box may overlap a part that can collide before Resize refuses. The whole resized box counts, not only
+/// the added slab, and a part that overlapped the box before the resize counts too; a touching part and one that cannot collide
+/// never refuse. Unverified in Studio: the depth and these rules were fitted to a Studio 0.749 recording that r-engine removed
+/// in 59575c969. Resize's reference page says only that it returns whether the part is resized.
 const RESIZE_OVERLAP: f32 = 0.01;
 
 /// Whether Resize uses [`RESIZE_OVERLAP`] (`R_ENGINE_RESIZE_OVERLAP=0`: any overlap or touch refuses, as before).
