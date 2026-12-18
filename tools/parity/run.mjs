@@ -250,6 +250,11 @@ export const TOPBAR_GAMEPAD_PROFILE = JSON.stringify({ device: { kind: "gamepad"
 // parity/gui_detached, 2026-12-16)
 export const STUDIO_PLAY_PROFILE = JSON.stringify({ device: { topbarInset: 58 } });
 
+// (and that client steps 240 frames a second, the Maximum Frame Rate of the Studio these recordings come from, so a probe that counts
+// frames reads what steps of 1/240 s give: recordings parity/deferred_points/2026-12-16-182428-c29bc9 and
+// parity/audio_player/2026-12-18-054005-58ad5c)
+export const STUDIO_PLAY_FPS = 240;
+
 // Whether a client probe's expected file was recorded in a Studio play test's client
 export function studioPlayClient(name) {
 	return Boolean(readExpected(name)?.header.some(line => line.startsWith("# engine:") && line.includes("a Studio play test's client")));
@@ -307,6 +312,8 @@ export function rEngineRun(name, scratch, server = false, realAssets = false) {
 	else if (options.rendered && !options.topbar && !server) context.push("--client-profile", RENDERED_PROFILE, "--scale", "1");
 	// (recorded in a Studio play test's client, whose GUI sits below its top bar's 58 px inset: STUDIO_PLAY_PROFILE)
 	else if (!options.topbar && !options.device && !server && studioPlayClient(name)) context.push("--client-profile", STUDIO_PLAY_PROFILE);
+	// (a Studio play test client's frame step, whatever else its profile: STUDIO_PLAY_FPS)
+	if (!server && studioPlayClient(name)) context.push("--fps", String(STUDIO_PLAY_FPS));
 	// ("sources": the probe's scripts are clones of the templates places/sources.project.json holds, P.script)
 	const place = options.sources ? ["--rojo", SOURCES_PROJECT] : ["--roots", emptyRoot(scratch)];
 	// (300 s of the run's clock, the capture's cap on one job: a probe may wait on the engine, ten seconds a translator)

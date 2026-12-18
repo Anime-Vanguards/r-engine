@@ -8,7 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { aloneTimeoutMs, batchWorkers, diffLines, probeNames, probeOptions, rEngineRun, rEngineRunLoopback, runBatch, longestFirst, runInREngine, SOURCES_PROJECT, STUDIO_PLAY_PROFILE, workerCap } from "./run.mjs";
+import { aloneTimeoutMs, batchWorkers, diffLines, probeNames, probeOptions, rEngineRun, rEngineRunLoopback, runBatch, longestFirst, runInREngine, SOURCES_PROJECT, STUDIO_PLAY_FPS, STUDIO_PLAY_PROFILE, workerCap } from "./run.mjs";
 import { sourcesProbes, sourcesProject } from "./sources.mjs";
 
 // The diff as it was: the table over all the lines of both
@@ -100,6 +100,15 @@ test("a probe recorded in a Studio play test's client runs under its top bar's 5
 	assert.equal(JSON.parse(STUDIO_PLAY_PROFILE).device.topbarInset, 58);
 	assert.equal(profile(rEngineRun("gui_objects_at_position_plain", os.tmpdir(), true).args), null, "a server has no top bar");
 	assert.notEqual(profile(rEngineRun("gui_objects_at_position", os.tmpdir()).args), STUDIO_PLAY_PROFILE, "device=desktop rendered keeps its profile");
+});
+
+test("a probe recorded in a Studio play test's client steps that client's 240 frames a second; a server and other clients keep r-engine's step", () => {
+	const fps = args => { const at = args.indexOf("--fps"); return at < 0 ? null : Number(args[at + 1]); };
+	// (recording parity/deferred_points: legacy wait and the frame phases read what steps of 1/240 s give)
+	assert.equal(fps(rEngineRun("deferred_points", os.tmpdir()).args), STUDIO_PLAY_FPS);
+	assert.equal(STUDIO_PLAY_FPS, 240);
+	assert.equal(fps(rEngineRun("deferred_points", os.tmpdir(), true).args), null, "a server keeps r-engine's step");
+	assert.equal(fps(rEngineRun("docs_text_channel", os.tmpdir()).args), null, "a client probe written from the docs keeps r-engine's step");
 });
 
 test("the paired character tools and spawn probes stand on the captured floor", t => {

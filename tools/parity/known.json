@@ -1795,18 +1795,6 @@
 			"why": "TextBox:IsFocused() after CaptureFocus: a client (and its server) reads true, r-engine's core false (focus is an input layer's: r-interface's TextBox input); the ContentText the line checks matches"
 		}
 	],
-	"deferred_flush": [
-		{
-			"line": "due-together start,[Heartbeat],[PreAnimation],[PreSimulation],[PostSimulation],delay-a,wait-a,delay-b,wait-b,delay-a-defer,wait-a-defer,[Heartbeat],[PreAnimation],[PreSimulation],[PostSimulation]",
-			"why": "legacy wait, delay and spawn: a Studio play test's client here runs about four frames to r-engine's one (about 240 a second against r-engine's 1/60 s step), so what the probe reads a fixed number of frames after a change follows Studio's frame rate, not a rule r-engine can match; open as STUDIO-FRAME-RATE (C10); at 240 frames a second their 1/30 s minimum spans more frames than the probe watches"
-		}
-	],
-	"deferred_points": [
-		{
-			"line": "from-legacy-wait ",
-			"why": "legacy wait: a Studio play test's client here runs about four frames to r-engine's one (about 240 a second against r-engine's 1/60 s step), so what the probe reads a fixed number of frames after a change follows Studio's frame rate, not a rule r-engine can match; open as STUDIO-FRAME-RATE (C10); at 240 frames a second its 1/30 s minimum spans more frames than the probe watches"
-		}
-	],
 	"gui_layout": [
 		{
 			"line": "clamped 2663 77.5 -1191.83325 1600.91663",
@@ -1947,12 +1935,6 @@
 		{
 			"line": "intersect-turned true true false",
 			"why": "the docs state this value (expected file names the page); r-engine does not make the geometry of UnionAsync, SubtractAsync and IntersectAsync"
-		}
-	],
-	"docs_animation_track_conflict": [
-		{
-			"line": "did-loop true",
-			"why": "Studio 0.751 prints what the docs state (recording 2026-12-17); r-engine prints false and is not fixed yet"
 		}
 	],
 	"docs_audio_player_playback_conflict": [
@@ -2797,16 +2779,6 @@
 		{
 			"line": "smooth-bad-type error Unsupported type (string) for argument #1 in TweenService.SmoothDamp. SmoothDamp supports number, Vector2, Vector3, and CFrame.",
 			"why": "Studio 0.751 prints this line; r-engine prints \"smooth-bad-type error SmoothDamp does not support string\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"task_order": [
-		{
-			"line": "ready-order hb3,hb4,hb5,e@1,de@1,hb6,hb7,hb8,hb9,hb10",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ready-order hb3,hb4,hb5,e@1,de@1,hb6,hb7,b@3,d@3,db@3,dd@3,hb8,c@4,dc@4,hb9,a@5,da@5,hb10\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "log b@10,d@10,db@10,dd@10,hb15,hb16,co x y,co resumed z",
-			"why": "Studio 0.751 prints this line; r-engine prints \"log hb15,hb16,co x y,co resumed z\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"audio_attenuation": [
@@ -4013,20 +3985,6 @@
 		{
 			"line": "user members ok UserId=UserId is not a valid member of User Name=Name is not a valid member of User DisplayName=DisplayName is not a valid member of User Id=number 0 ClassName=ClassName is not a valid member of User",
 			"why": "the probe now prints what the signed-in account decides (its age check, subscription, device trust, user id) as its type alone, and this expected file still prints the values; it waits for its Studio recording"
-		}
-	],
-	"audio_player": [
-		{
-			"line": "advanced 5 frames in 0.06..0.11 false",
-			"why": "Studio 0.751 prints this line; r-engine prints \"parented: ready false playing false len 0\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ended within 14..26 frames of the play false",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  A.Changed Parent\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "after end: ready true playing true len 0.3395918367346939",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  A.Changed IsReady\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"callback_threads": [
