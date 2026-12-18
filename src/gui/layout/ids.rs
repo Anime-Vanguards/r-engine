@@ -308,18 +308,20 @@ classes!(
     BillboardGui, BasePart, Frame, LocalizationTable,
 );
 
-/// The padding each FrameStyle gives a Frame on each side: `cap` GUI pixels, or `ratio` of the frame's size along that axis
-/// where that is less (Custom "has no padding"). Measured, not the docs' 15, 5 and 8: Studio 0.751.630 and our own automation
-/// tool running its client (ui-layout/frame-style-padding, Studio 2026-12-17-171310-e5d7db; ui-layout/frame-style-heights, frames 4 to
-/// 40 px, automation 2026-12-18-143520-c8662f): ChatBlue, ChatGreen and ChatRed pad 34/3 px, or 17/60 of a smaller frame's
-/// size; RobloxSquare, RobloxRound and DropShadow 8 px, or 8/21. The same in GUI pixels at device scales 1, 1.5 and 2.
+/// The padding each FrameStyle gives a Frame, the same on all four sides: `pixels` GUI pixels in a frame whose smaller side is
+/// `side` px or more, and that share of it in a smaller frame, `pixels * smaller / side` (Custom "has no padding"). Measured, not
+/// the docs' 15, 5 and 8: Studio 0.751.630 and our own automation tool running its client (ui-layout/frame-style-padding, Studio
+/// 2026-12-17-171310-e5d7db; ui-layout/frame-style-heights and frame-style-sizes, frames 4 to 120 px, automation
+/// 2026-12-18-143520-c8662f and 2026-12-18-155039-3cc14e): ChatBlue, ChatGreen and ChatRed pad 17 px from a 60 px side on,
+/// 11.333 in a frame 40 px high; RobloxSquare, RobloxRound and DropShadow 8 px from a 21 px side on. A frame 100 px wide and
+/// 4 high pads its sides as much as its top. The same in GUI pixels at device scales 1, 1.5 and 2.
 const FRAME_PADDINGS: [(&str, f64, f64); 6] = [
-    ("ChatBlue", 34.0 / 3.0, 17.0 / 60.0),
-    ("ChatGreen", 34.0 / 3.0, 17.0 / 60.0),
-    ("ChatRed", 34.0 / 3.0, 17.0 / 60.0),
-    ("RobloxSquare", 8.0, 8.0 / 21.0),
-    ("RobloxRound", 8.0, 8.0 / 21.0),
-    ("DropShadow", 8.0, 8.0 / 21.0),
+    ("ChatBlue", 17.0, 60.0),
+    ("ChatGreen", 17.0, 60.0),
+    ("ChatRed", 17.0, 60.0),
+    ("RobloxSquare", 8.0, 21.0),
+    ("RobloxRound", 8.0, 21.0),
+    ("DropShadow", 8.0, 21.0),
 ];
 
 /// Everything the layout resolves once per engine.
@@ -349,7 +351,7 @@ pub struct Ids {
     /// NormalId.Left, Right, Top and Bottom (Front and Back are a part's X by its Y)
     pub turned_faces: [Option<EnumItemId>; 4],
     /// The FrameStyles with a padding on all sides, and how many pixels of it
-    /// FrameStyle -> (cap, ratio) of its padding ([`FRAME_PADDINGS`])
+    /// FrameStyle -> (pixels, side) of its padding ([`FRAME_PADDINGS`])
     pub frame_paddings: Vec<(EnumItemId, (f64, f64))>,
 }
 
@@ -443,7 +445,7 @@ impl Ids {
             topbar_safe_insets: reflection.enum_item("ScreenInsets", "TopbarSafeInsets"),
             pixels_per_stud: reflection.enum_item("SurfaceGuiSizingMode", "PixelsPerStud"),
             turned_faces: ["Left", "Right", "Top", "Bottom"].map(|face| reflection.enum_item("NormalId", face)),
-            frame_paddings: FRAME_PADDINGS.iter().filter_map(|&(style, cap, ratio)| Some((reflection.enum_item("FrameStyle", style)?, (cap, ratio)))).collect(),
+            frame_paddings: FRAME_PADDINGS.iter().filter_map(|&(style, pixels, side)| Some((reflection.enum_item("FrameStyle", style)?, (pixels, side)))).collect(),
         }
     }
 

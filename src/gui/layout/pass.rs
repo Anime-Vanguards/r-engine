@@ -997,7 +997,7 @@ impl<'a> Pass<'a> {
 
     // Sizing
 
-    /// A Frame's FrameStyle padding as (cap, ratio) ([`super::ids`] FRAME_PADDINGS); None for Custom and other classes
+    /// A Frame's FrameStyle padding as (pixels, side) ([`super::ids`] FRAME_PADDINGS); None for Custom and other classes
     fn style_padding(&self, id: InstanceId) -> Option<(f64, f64)> {
         if self.class(id) != self.l.ids.c.Frame {
             return None;
@@ -1026,9 +1026,10 @@ impl<'a> Pass<'a> {
 
     fn padding(&self, id: InstanceId, width: f64, height: f64) -> (f64, f64, f64, f64) {
         let border = self.border_inset(id);
-        // (a FrameStyle's padding along an axis: its cap, or its ratio of the frame's size there where that is less)
-        let style = |basis: f64| self.style_padding(id).map_or(0.0, |(cap, ratio)| f32r(cap.min(ratio * basis)));
-        let (inset_x, inset_y) = (border + style(width), border + style(height));
+        // (a FrameStyle's padding, the same on all four sides: its pixels, or that share of a frame whose smaller side is less
+        // than its side)
+        let style = self.style_padding(id).map_or(0.0, |(pixels, side)| f32r(pixels * f32r(f32r(width.min(height)) / side).min(1.0)));
+        let (inset_x, inset_y) = (border + style, border + style);
         let Some(pad) = self.first_part_of(id, self.l.ids.c.UIPadding) else {
             return (inset_x, inset_x, inset_y, inset_y);
         };
@@ -1041,10 +1042,10 @@ impl<'a> Pass<'a> {
         (side(n.PaddingLeft, width), side(n.PaddingRight, width), side(n.PaddingTop, height), side(n.PaddingBottom, height))
     }
 
-    /// [`Self::padding`]'s offsets alone, for an automatic size: a FrameStyle's padding at its cap (the size it would be a ratio
-    /// of is what is being worked out)
+    /// [`Self::padding`]'s offsets alone, for an automatic size: a FrameStyle's full padding (the size it would be a share of
+    /// is what is being worked out)
     fn padding_offsets(&self, id: InstanceId) -> (f64, f64, f64, f64) {
-        let inset = self.border_inset(id) + self.style_padding(id).map_or(0.0, |(cap, _)| f32r(cap));
+        let inset = self.border_inset(id) + self.style_padding(id).map_or(0.0, |(pixels, _)| pixels);
         let Some(pad) = self.first_part_of(id, self.l.ids.c.UIPadding) else {
             return (inset, inset, inset, inset);
         };

@@ -1985,10 +1985,11 @@ fn an_always_inset_bar_adds_its_thickness_to_an_automatic_canvas() {
     );
 }
 
-/// The padding each FrameStyle gives what a Frame holds, as measured (not the docs' 15, 5 and 8): ChatBlue, ChatGreen and ChatRed
-/// 34/3 px or 17/60 of a smaller frame's size along that axis, RobloxSquare, RobloxRound and DropShadow 8 px or 8/21, added to an
-/// Inset border; a Frame's own size is as written. Studio 0.751.630, ui-layout/frame-style-padding 2026-12-17-171310-e5d7db; our
-/// own automation tool running its client, ui-layout/frame-style-heights 2026-12-18-143520-c8662f.
+/// The padding each FrameStyle gives what a Frame holds, as measured (not the docs' 15, 5 and 8), the same on all four sides:
+/// ChatBlue, ChatGreen and ChatRed 17 px from a 60 px smaller side on and 17/60 of a smaller one, RobloxSquare, RobloxRound and
+/// DropShadow 8 px from 21 px on and 8/21 of less, added to an Inset border; a Frame's own size is as written. Studio 0.751.630,
+/// ui-layout/frame-style-padding 2026-12-17-171310-e5d7db; our own automation tool running its client,
+/// ui-layout/frame-style-heights 2026-12-18-143520-c8662f and frame-style-sizes 2026-12-18-155039-3cc14e.
 #[test]
 fn a_frame_style_pads_what_is_in_the_frame() {
     let lines = run(
@@ -2013,6 +2014,8 @@ fn a_frame_style_pads_what_is_in_the_frame() {
             Frame.Style = Enum.FrameStyle.ChatBlue
             Frame.Size = UDim2.fromOffset(100, 20)
             Show("ChatBlue100x20")
+            Frame.Size = UDim2.fromOffset(100, 50)
+            Show("ChatBlue100x50")
             Frame.Style = Enum.FrameStyle.RobloxSquare
             Frame.Size = UDim2.fromOffset(100, 12)
             Show("RobloxSquare100x12")
@@ -2027,16 +2030,18 @@ fn a_frame_style_pads_what_is_in_the_frame() {
     );
     let wanted = [
         "Custom 0.000 0.000 200.000 100.000 200",
-        "ChatBlue 11.333 11.333 177.333 77.333 200",
-        "ChatGreen 11.333 11.333 177.333 77.333 200",
-        "ChatRed 11.333 11.333 177.333 77.333 200",
+        "ChatBlue 17.000 17.000 166.000 66.000 200",
+        "ChatGreen 17.000 17.000 166.000 66.000 200",
+        "ChatRed 17.000 17.000 166.000 66.000 200",
         "RobloxSquare 8.000 8.000 184.000 84.000 200",
         "RobloxRound 8.000 8.000 184.000 84.000 200",
         "DropShadow 8.000 8.000 184.000 84.000 200",
-        // (20 px high: 17/60 of 20 above and below)
-        "ChatBlue100x20 11.333 5.667 77.333 8.667 100",
-        // (12 px high: 8/21 of 12 above and below)
-        "RobloxSquare100x12 8.000 4.571 84.000 2.857 100",
+        // (a smaller side of 20: 17 * 20 / 60 on all four sides)
+        "ChatBlue100x20 5.667 5.667 88.667 8.667 100",
+        // (a smaller side of 50: 17 * 50 / 60)
+        "ChatBlue100x50 14.167 14.167 71.667 21.667 100",
+        // (a smaller side of 12: 8 * 12 / 21 on all four sides)
+        "RobloxSquare100x12 4.571 4.571 90.857 2.857 100",
         // (an Inset border of 6 and the style's 8)
         "RobloxSquareInset6 14.000 14.000 72.000 12.000 100",
     ];
