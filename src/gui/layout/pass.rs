@@ -3583,11 +3583,13 @@ impl<'a> Pass<'a> {
         let horizontal_inset = self.code(id, n.HorizontalScrollBarInset);
         let inset_x = vertical_inset != E::NONE && vertical_inset != E::EMPTY;
         let inset_y = horizontal_inset != E::NONE && horizontal_inset != E::EMPTY;
-        // (documented: ScrollBarInset.Always insets the canvas "regardless of whether that scroll bar is showing", and
-        // ScrollingEnabled false shows no bars)
+        // (documented: ScrollBarInset.Always insets the canvas "regardless of whether that scroll bar is showing". ScrollingEnabled
+        // false changes nothing here: its "no scroll bars will be rendered" is about drawing, and the bars keep their room in the
+        // layout. Studio 0.751, recording ui-layout/scrolling-disabled/2026-12-18-010304-c7fc35: a disabled 140 x 120 frame with
+        // a 300 x 400 canvas and 12 px bars has a window of 128 x 108 under every ScrollBarInset, disabled before or after its
+        // first frames, as an enabled one; a host leaves the bars undrawn.)
         let always_x = vertical_inset == E::ALWAYS;
         let always_y = horizontal_inset == E::ALWAYS;
-        let bars_on = !matches!(self.get(id, n.ScrollingEnabled), Some(Value::Bool(false)));
         let left_bar = self.code(id, n.VerticalScrollBarPosition) == E::LEFT;
         let auto_x = auto_canvas == E::X || auto_canvas == E::XY;
         let auto_y = auto_canvas == E::Y || auto_canvas == E::XY;
@@ -3715,8 +3717,8 @@ impl<'a> Pass<'a> {
                 need_vertical = need_vertical || (need_horizontal && content_h >= frame_h - gutter - 1e-6);
                 need_horizontal = need_horizontal || (need_vertical && content_w >= frame_w - gutter - 1e-6);
             }
-            show_vertical = need_vertical && direction != E::X && bars_on;
-            show_horizontal = need_horizontal && direction != E::Y && bars_on;
+            show_vertical = need_vertical && direction != E::X;
+            show_horizontal = need_horizontal && direction != E::Y;
 
             let new_w = frame_w - if show_vertical { gutter } else { 0.0 };
             let new_h = frame_h - if show_horizontal { gutter } else { 0.0 };

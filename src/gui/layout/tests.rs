@@ -1671,7 +1671,8 @@ fn a_page_layout_jumps_to_its_own_pages() {
 }
 
 /// ScrollBarInset.Always: "The canvas will always be inset for the respective scroll bar, regardless of whether that scroll bar is
-/// showing"; ScrollingFrame.ScrollingEnabled: "If false, no scroll bars will be rendered"
+/// showing". ScrollingEnabled false leaves the layout as it is: "no scroll bars will be rendered" is about drawing, and the bars keep
+/// their room (Studio 0.751, recording ui-layout/scrolling-disabled/2026-12-18-010304-c7fc35)
 #[test]
 fn a_scrolling_frame_insets_its_canvas_as_documented() {
     documented(
@@ -1692,7 +1693,7 @@ fn a_scrolling_frame_insets_its_canvas_as_documented() {
         Scroll.CanvasSize = UDim2.fromOffset(0, 300)
         assert(Child.AbsoluteSize.X == 190 and Scroll.AbsoluteWindowSize.X == 190)
         Scroll.ScrollingEnabled = false
-        assert(Child.AbsoluteSize.X == 200 and Scroll.AbsoluteWindowSize.X == 200, tostring(Child.AbsoluteSize))"#,
+        assert(Child.AbsoluteSize.X == 190 and Scroll.AbsoluteWindowSize.X == 190, tostring(Child.AbsoluteSize))"#,
     );
 }
 
