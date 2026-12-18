@@ -382,6 +382,43 @@ fn loaded(engine: &Engine, load: &str) -> bool {
     !faces.0.borrow_mut().insert(load.to_string())
 }
 
+/// The text objects a server laid out while their face was loading: the face and the text they were laid out with.
+#[derive(Default)]
+struct LoadingLabels(RefCell<HashMap<crate::dom::InstanceId, (String, Vec<u8>)>>);
+
+impl crate::Extension for LoadingLabels {}
+
+/// Whether a server lays the text object `id` out in SourceSans for now: one first laid out while its face was not loaded
+/// measures as SourceSans, and stays so until its text or face changes, though the load it started is done (a later label
+/// measures in the face). Studio 0.751, a play test's server, 3 new sessions alike (recording
+/// parity-server/text_face_load/2026-12-17-143303-ca5e3a): a wrapped 18 px Michroma pangram in 120 px reads SourceSans's
+/// 116 x 54 for 120 frames, 105 x 72 once a "." is added, and a second label 102 x 72. A client's labels are unmeasured
+/// (its own UI loads faces of its own), so a client lays them out in their face.
+pub fn laid_out_loading(engine: &Engine, id: crate::dom::InstanceId, family: &str, weight: f64, style: &str, text: &[u8]) -> bool {
+    if !engine.options.server() {
+        return false;
+    }
+    let weight = WEIGHTS[((weight / 100.0).round().clamp(1.0, 9.0) as usize) - 1];
+    let style = if style.eq_ignore_ascii_case("italic") { "Italic" } else { "Normal" };
+    let face = face_named(family, weight, style);
+    let labels = engine.extension_or_insert_with(LoadingLabels::default);
+    if let Some((load, shown)) = labels.0.borrow().get(&id)
+        && *load == face.load
+        && shown == text
+    {
+        return true;
+    }
+    labels.0.borrow_mut().remove(&id);
+    // (a face with no file a client has measures as SourceSans already; Legacy, a label's default, a server has from its start:
+    // text_face_load's Legacy label and gui_server's labels measure in it at once)
+    let legacy = engine.reflection.font_enum_faces.get("Legacy").map(|(family, weight, style)| format!("{family} {weight} {style}"));
+    if face.sized.is_err() || legacy.as_deref() == Some(face.load.as_str()) || loaded(engine, &face.load) {
+        return false;
+    }
+    labels.0.borrow_mut().insert(id, (face.load, text.to_vec()));
+    true
+}
+
 /// Whether the kern between `left` and the cluster starting with `right` is the one into the text's first letter, which is not
 /// applied: the characters before the first letter are shaped as a run of their own (".T" alone, after a space, a digit or at a
 /// paragraph's start is unkerned; "a.T", "a .T", "a1.T" and "a\n.T" kern: recording parity/text_fit; '"A', "'J", ",T", "(.T"

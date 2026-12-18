@@ -1,0 +1,17 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), 3 newly started sessions print the same 15 lines; recording parity-server/text_face_load/2026-12-17-143303-ca5e3a (with 143053-be25e8 and 143157-3df7ad)
+# captured: 2026-12-17
+Legacy label after 1 frames: 119 135 fits true
+Legacy label after 2 frames: 119 135 fits true
+Legacy label after 5 frames: 119 135 fits true
+Legacy label after 30 frames: 119 135 fits true
+Legacy label after 120 frames: 119 135 fits true
+Legacy label, text changed: 119 135 fits true
+Legacy GetTextSize after: 119 135
+Legacy second label: 119 135 fits true
+Michroma label after 1 frames: 116 54 fits true
+Michroma label after 2 frames: 116 54 fits true
+Michroma label after 5 frames: 116 54 fits true
+Michroma label after 30 frames: 116 54 fits true
+Michroma label after 120 frames: 116 54 fits true
+Michroma label, text changed: 105 72 fits true
+Michroma second label: 102 72 fits true

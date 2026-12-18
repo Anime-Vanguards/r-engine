@@ -949,6 +949,10 @@ impl<'a> Pass<'a> {
         if let Some(text) = &localized {
             object.text = text.as_bytes();
         }
+        // (a server's label first laid out while its face was loading measures as SourceSans until its text changes)
+        if crate::text_measure::laid_out_loading(self.engine, id, object.family, object.weight, object.style, object.text) {
+            (object.family, object.weight, object.style) = ("rbxasset://fonts/families/SourceSansPro.json", 400.0, "normal");
+        }
         // (only TextScaled text has a billboard rule of its own: the root is looked up for it alone)
         object.billboard = object.scaled && self.in_billboard(id);
         Rc::new(self.text.layout_text(self.engine, &object, width, height, scale, dpi, auto_width))
