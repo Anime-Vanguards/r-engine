@@ -160,7 +160,7 @@ fn a_filter_result_is_locked_and_copied_by_nothing() {
         print(Try(Set, "Parent", workspace), Try(Set, "Parent", nil))
         print(Try(Result.Clone, Result), Try(Instance.fromExisting, Result), Try(Instance.new, "TextFilterResult"), Try(Result.ResetPropertyToDefault, Result, "Name"))
         print(Try(function() return Result.Text end), Try(function() return Result.UserId end), Try(Set, "Text", "x"))
-        print(Try(Result.GetPropertyChangedSignal, Result, "Text"), Try(Result.IsPropertyModified, Result, "UserId"))
+        print(Try(function() return Result:GetPropertyChangedSignal("Text") end), Try(Result.IsPropertyModified, Result, "UserId"))
     "#);
     printed(&lines, &[
         "!Cannot change Parent of type TextFilterResult !Cannot change Parent of type TextFilterResult",

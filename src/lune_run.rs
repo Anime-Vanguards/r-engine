@@ -3144,7 +3144,8 @@ print("OK")
             "FeatureChannelEncoding", "FeatureMatchingSource", "FeatureNormalization", "FeatureSelectionMode", "FollowTwistBoneAxisMode",
             "GameDownloadPhase", "GameDownloadResult", "GameDownloadStartResult", "GuiNavigationDirection", "MetadataFieldType",
             "OrthographicMode", "ParticleEmitter2DEmissionMode", "PlayerDeviceTrustDecision", "PlayerDeviceTrustLevel", "PlayerPresence",
-            "ProjectionType", "ReplicationMode", "RobuxTransferEligibility", "SerializationFormat", "TestCaseStatus", "TestRunStatus", "UIBlurStrength",
+            "ProjectionType", "ReplicationMode", "RobuxTransferEligibility", "SerializationFormat", "TestCaseStatus", "TestRunStatus",
+            "TextChatCommandMatchMode", "UIBlurStrength",
             "VRPresentationMode",
             // items
             "AnimationValueNodeType.FeatureMatching", "AppShellActionType.CampaignPageLoaded", "AppShellActionType.TapCampaignPageTab",

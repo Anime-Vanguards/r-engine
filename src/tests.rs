@@ -11061,7 +11061,9 @@ fn instance_methods_read_a_string_parameter_as_a_client_does() {
         print("missing", select(2, pcall(Holder.GetAttribute, Holder, nil)), select(2, pcall(Holder.IsA, Holder)),
             select(2, pcall(function() return Root:IsA(nil) end)), select(2, pcall(function() return Holder:HasTag() end)),
             select(2, pcall(Holder.FindFirstAncestor, Holder, nil)))
-        print("property", select(2, pcall(Holder.GetPropertyChangedSignal, Holder, 0.1)), select(2, pcall(Holder.GetPropertyChangedSignal, Holder, Vector3.new(0.1, 1 / 3, 2))))
+        print("property", select(2, pcall(function() return Holder:GetPropertyChangedSignal(0.1) end)), select(2, pcall(function() return Holder:GetPropertyChangedSignal(Vector3.new(0.1, 1 / 3, 2)) end)))
+        -- (through its value, a name that is no property raises the error of a call without self: signals.luau's Studio 0.751 recordings)
+        print("property value", select(2, pcall(Holder.GetPropertyChangedSignal, Holder, 0.1)))
         local Calls = {}
         function Calls.Nested()
             return Holder:FindFirstAncestor(true)
@@ -11080,6 +11082,7 @@ fn instance_methods_read_a_string_parameter_as_a_client_does() {
         output.contains(&"print: property 0.10000000000000000555 is not a valid property name. 0.100000001, 0.333333343, 2 is not a valid property name.".to_string()),
         "{output:?}"
     );
+    assert!(output.contains(&"print: property value Expected ':' not '.' calling member function GetPropertyChangedSignal".to_string()), "{output:?}");
     // a warning for each value that is neither a string nor a number, WaitForChild's none
     let warned: Vec<&str> = output.iter().filter_map(|line| line.strip_prefix("warn: argument #1 expects a string, but ")).collect();
     let kinds = "boolean Instance EnumItem Enum RBXScriptSignal table boolean Instance EnumItem Instance EnumItem boolean boolean boolean Instance Vector3 boolean";
@@ -11088,7 +11091,7 @@ fn instance_methods_read_a_string_parameter_as_a_client_does() {
     let state = engine.state.borrow();
     let nested = state.output.entries.iter().rev().find(|entry| entry.kind == "warn").expect("the nested call's warning");
     let trace = nested.trace.as_deref().unwrap_or_default();
-    assert!(trace.starts_with("Test:30 function Nested\nTest:32\n"), "{trace:?}");
+    assert!(trace.starts_with("Test:32 function Nested\nTest:34\n"), "{trace:?}");
 }
 
 /// A service method's string parameter reads any other value as a client reads it (measured as above): GetService and FindService
