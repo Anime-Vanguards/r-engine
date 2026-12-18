@@ -3618,5 +3618,11 @@
 			"line": "cloud face 1",
 			"why": "cloud families (rbxassetid://, Roblox's font catalogue) have no open font file here, so r-engine measures them as SourceSans and reports them missing: their widths, which faces share one, and the 1-px differences that follow; open as TEXT-METRICS-751 (cloud)"
 		}
+	],
+	"docs_pathfinding_routes": [
+		{
+			"line": "door-too-narrow Success",
+			"why": "Studio 0.751 prints this line on a client (recording automation/client/docs_pathfinding_routes/20261218T160504Z-7ab1, made with our own automation tool); r-engine prints \"door-too-narrow NoPath\": an AgentRadius of 6 through a door 8 studs wide is the one case recorded, which does not tell a cap on the radius from another measure of the agent's space (2026-12-18)"
+		}
 	]
 }
