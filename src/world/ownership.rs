@@ -1,8 +1,7 @@
 //! Network authority for physics-enabled loopback sessions. Each sender names the assembly
 //! root in its own DataModel. An ownership change invalidates in-flight motion from the previous grant.
 //!
-//! A side starts simulating a body at once and stops at the end of its frame (Studio 0.749,
-//! loopback-ownership/auto-reassign-timing and awake-count-owners, 2 takes each): the server steps a body it gives to a
+//! A side starts simulating a body at once and stops at the end of its frame: the server steps a body it gives to a
 //! player in that frame and grants it at the frame's end ([`end_frame`]), in that frame's messages, and a client steps a
 //! body the server takes back through the frame the revocation reaches it. Taking a body applies at once on both sides.
 //! SetNetworkOwnershipAuto keeps the body's owner until the frame's end, where automatic ownership takes over.
@@ -13,15 +12,19 @@
 //! server's.
 //!
 //! A new owner goes on from its own view of the body, and a former one keeps its own last state until the new owner's
-//! poses reach it (Studio 0.749 loopback-ownership/remote-view-lag, 6 takes): a grant carries no motion, and a client
+//! poses reach it: a grant carries no motion, and a client
 //! takes neither the server's stepped pose nor its velocity writes for a body it simulates ([`keeps_own_motion`]). A body
 //! handed over at rest in the client's view stays at rest there. Only a CFrame the server writes (a teleport) reaches the
 //! owner, with a fresh grant that carries it.
 //!
-//! With `--receive-buffer` (off by default) each side shows a body the other side owns late, as Studio 0.749's
-//! interpolation buffer does (loopback-ownership/remote-view-lag): a client about 9 frames behind the server, the server
-//! about 14 behind the owning client. A side that gives a body away keeps its own last state for a while, and one that
-//! takes a body over jumps to the newest motion that had reached it ([`show_buffered`]).
+//! With `--receive-buffer` (off by default) each side shows a body the other side owns late, a client behind the server
+//! and the server behind the owning client. A side that gives a body away keeps its own last state for a while, and one
+//! that takes a body over jumps to the newest motion that had reached it ([`show_buffered`]).
+//!
+//! Roblox's documentation (physics/network-ownership) gives the server's default ownership and automatic ownership by a
+//! character's proximity. The rest (when a grant takes effect, the radius and its growth, the hold after a server write,
+//! the buffer's delays) was fitted to Studio 0.749 recordings that r-engine removed in 59575c969, with the solver they were
+//! made with. It is unverified until recorded again.
 use std::collections::VecDeque;
 
 use glam::{Affine3A, Vec3};
@@ -34,35 +37,29 @@ use crate::{
     value::Value,
 };
 
-/// `--receive-buffer` (Studio 0.749, loopback-ownership/remote-view-lag, 6 takes): frames a side waits before it shows the
-/// other side's motion of a body that has arrived (r-engine's own transit is a frame or less each way)
+/// `--receive-buffer`: frames a side waits before it shows the other side's motion of a body that has arrived (r-engine's own
+/// transit is a frame or less each way). Unverified, as the module notes say.
 const CLIENT_DELAY: u64 = 9;
 const SERVER_DELAY: u64 = 13;
 /// A client shows another player's body about as late as the server does: the server relays it as it shows it
 const RELAYED_DELAY: u64 = 3;
-/// Frames old the motion is that a side jumps to when it takes a body over: the newest that had reached it then (Studio's
-/// transit: a new owner goes on about level with the server's view, D 0.5, and a server that takes a body back about 6
-/// frames behind the client)
+/// Frames old the motion is that a side jumps to when it takes a body over: the newest that had reached it then
 const CLIENT_TRANSIT: u64 = 4;
 const SERVER_TRANSIT: u64 = 5;
-/// Frames a side keeps showing its own last state of a body it gave away (Studio: a client 12 frames, the server 15-18)
+/// Frames a side keeps showing its own last state of a body it gave away
 const CLIENT_HOLD: u64 = 11;
 const SERVER_HOLD: u64 = 17;
-/// Automatic ownership by distance (Studio 0.749, loopback-ownership/auto-owner-distance): the server gives a free assembly
-/// to the player whose character root is nearest while it lies within that player's simulation radius, and takes it back
-/// once it does not. The radius grows while the player stays, AUTO_GROWTH studs a frame (about 4.3 a second) up to
-/// AUTO_RADIUS_MAX: Studio's takes cross 18, 22 and 26 studs at PH9, 70 and 129, and a session's first take starts it at
-/// 12 to 17 studs (later takes about 20 studs further on each).
+/// Automatic ownership by distance: the server gives a free assembly to the player whose character root is nearest while it
+/// lies within that player's simulation radius, and takes it back once it does not. The radius grows while the player stays,
+/// AUTO_GROWTH studs a frame (about 4.3 a second) up to AUTO_RADIUS_MAX. The numbers are unverified, as the module notes say.
 const AUTO_RADIUS: f32 = 15.0;
 const AUTO_GROWTH: f32 = 0.0712;
 const AUTO_RADIUS_MAX: f32 = 1000.0;
 /// Frames a new assembly waits, from the frame the server's scene first lists it (the one after it was made), before a
-/// player can get it at that frame's end (Studio: parts made at PH50 and 150 are the player's at PH58 and 158 in every
-/// take; r-engine reads them at the same frames; one made with the scene at PH0 at PH9, Studio PH8)
+/// player can get it at that frame's end
 const AUTO_DELAY: u64 = 6;
-/// Frames the server keeps an automatic body a player had once a server script writes its motion; the player gets it back at
-/// the end of the last one (Studio: a velocity or a CFrame written at PH30 takes it back at once, and it is the player's
-/// again at PH211; a Color write leaves it alone)
+/// Frames the server keeps an automatic body a player had once a server script writes its velocity or CFrame; the player gets
+/// it back at the end of the last one
 const SERVER_WRITE_HOLD: u64 = 180;
 
 #[derive(Default)]
@@ -595,8 +592,7 @@ fn assign(engine: &Engine, frame_end: bool) {
             continue;
         }
         // (a body the server steps goes to its player at the frame's end; one passing between players goes at once, and
-        // so does one the server has not stepped yet: Studio 0.749 never counts a part or character given away as it
-        // is made in the server's awake parts, awake-count-owners and awake-count-characters)
+        // so does one the server has not stepped yet, so it never counts in the server's awake parts)
         if !frame_end && !grants.contains_key(&root) && !moved.contains(&root)
             && state.physics.as_ref().is_some_and(|scene| scene.stepped(root)) {
             state.ownership.deferred = true;

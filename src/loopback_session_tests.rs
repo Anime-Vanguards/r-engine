@@ -1478,7 +1478,8 @@ return {
 }
 
 /// `--receive-buffer`: a client shows a body the server simulates some frames late, and the server one the client
-/// simulates; without it each side shows the other's motion a frame or so after it was sent.
+/// simulates; without it each side shows the other's motion a frame or so after it was sent. The delays are r-engine's own,
+/// unverified in Studio (world/ownership.rs).
 #[test]
 fn a_receive_buffer_shows_the_other_sides_bodies_late() {
     let harness = r##"
@@ -1541,7 +1542,8 @@ return {
 }
 
 /// Automatic ownership by distance: a new part near a player's character goes to the player some frames after it is made, one
-/// far away stays the server's, and a server write of the near part's velocity takes it back for a while.
+/// far away stays the server's, and a server write of the near part's velocity takes it back for a while. The frame counts are
+/// r-engine's own, unverified in Studio (world/ownership.rs).
 #[test]
 fn a_part_near_a_character_goes_to_its_player() {
     let lines = lines(&run_pair(
@@ -1689,7 +1691,7 @@ return {
     }
 }
 
-/// Workspace:GetNumAwakeParts counts what each side simulates (Studio 0.749, tools/physics/scenarios/loopback-ownership): the
+/// Workspace:GetNumAwakeParts counts what each side simulates (r-engine's rule, unverified in Studio: world/ownership.rs): the
 /// server its own assemblies, a client those it owns and its local parts, never another owner's. An assembly handed to another
 /// owner still counts on the frame of the handover, on the server and on the client it reaches, and drops at the next; one taken
 /// over counts at once.
