@@ -1,5 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and one client in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/user_remotes/20261218T143945Z-3783
+# captured: 2026-12-18
 server: own User U1.AQAAAAAAAAAAAAAAAAAAAAA id 0 taken ok 1 found ok true
 server: server got 1 User U1.AQAAAAAAAAAAAAAAAAAAAAA id 0 taken ok 0 found ok false
 server: server got 2 User U1.AwAAAAAAAAAHAAAAAAAAAAU id 5 taken ok 5 found ok false

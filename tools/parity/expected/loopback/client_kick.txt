@@ -1,6 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and 2 clients (each running the client's half, users 1 to 2 joined in that order) in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-12
-# repeated: 3 captures, the same lines
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and 2 clients, each with the client's half, our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/client_kick/20261218T073857Z-d2e5
+# captured: 2026-12-18
 server: InvokeClient false Player Player disconnected during remote call to ReplicatedStorage.ProbeBack, frames after its last event 2 to 3
 server: PlayerRemoving 2, players 1, frames after its last event 2 to 3, events heard true
 server: heard from the clients: 1 client 1 after the leave
