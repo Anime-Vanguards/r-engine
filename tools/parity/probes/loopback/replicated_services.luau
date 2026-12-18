@@ -6,7 +6,7 @@ local SERVICES = {
 	"Workspace", "ReplicatedStorage", "ReplicatedFirst", "Lighting", "Players", "StarterGui", "StarterPack", "StarterPlayer",
 	"Teams", "SoundService", "Chat", "TextChatService", "LocalizationService", "MaterialService", "ServerStorage",
 	"ServerScriptService", "TestService", "Debris", "HttpService", "CollectionService", "TweenService", "RunService",
-	"InsertService", "PhysicsService", "VRService", "GroupService", "BadgeService", "MarketplaceService", "TeleportService",
+	"PhysicsService", "VRService", "GroupService", "BadgeService", "MarketplaceService", "TeleportService",
 	"ProximityPromptService", "AvatarEditorService", "SocialService", "PolicyService", "LogService", "AssetService",
 	"UserInputService", "GuiService", "ContextActionService", "HapticService", "StarterPlayer.StarterPlayerScripts",
 	"StarterPlayer.StarterCharacterScripts",

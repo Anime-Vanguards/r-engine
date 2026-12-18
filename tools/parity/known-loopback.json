@@ -164,5 +164,11 @@
 			"line": "client: client-host status dead dead dead dead",
 			"why": "an unmodified Studio 0.751 play test reads every RemoteFunction callback's thread as dead once its run is over, the threads it keeps for the next run included; r-engine reads the kept and the waiting ones as suspended, as a 0.747 headless client did. The threads themselves (which runs share one) match"
 		}
+	],
+	"replicated_services": [
+		{
+			"line": "client: ServerStorage find true",
+			"why": "an unmodified Studio 0.751 play test's client finds an empty ServerStorage from the start (FindService answers it); a 0.747 headless client had none, and r-engine's client makes it only when GetService asks. Whether to give a client in Studio one is open: the client's starting services (starting_tree) have no Studio recording yet"
+		}
 	]
 }
