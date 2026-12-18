@@ -1,12 +1,12 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), 3 sessions agree; recording parity/text_wrap_bounds/2026-12-17-045708-9c5e85
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; GUI 1920x1080 at device scale 1.5), all 12 sessions print the same 10 lines; recording parity/text_wrap_bounds/2026-12-17-221117-e07791
 # captured: 2026-12-17
-clips false height 24: TextBounds 112 27 TextFits false AbsoluteSize 120 24
-clips false height 27: TextBounds 112 27 TextFits false AbsoluteSize 120 27
-clips false height 54: TextBounds 112 54 TextFits false AbsoluteSize 120 54
-clips false height 60: TextBounds 112 54 TextFits false AbsoluteSize 120 60
-clips false height 200: TextBounds 112 108 TextFits true AbsoluteSize 120 200
-clips true height 24: TextBounds 112 27 TextFits false AbsoluteSize 120 24
-clips true height 27: TextBounds 112 27 TextFits false AbsoluteSize 120 27
-clips true height 54: TextBounds 112 54 TextFits false AbsoluteSize 120 54
-clips true height 60: TextBounds 112 54 TextFits false AbsoluteSize 120 60
-clips true height 200: TextBounds 112 108 TextFits true AbsoluteSize 120 200
+clips false height 24: TextBounds 116 27 TextFits false AbsoluteSize 120 24
+clips false height 27: TextBounds 116 27 TextFits false AbsoluteSize 120 27
+clips false height 54: TextBounds 116 54 TextFits false AbsoluteSize 120 54
+clips false height 60: TextBounds 116 54 TextFits false AbsoluteSize 120 60
+clips false height 200: TextBounds 116 134 TextFits true AbsoluteSize 120 200
+clips true height 24: TextBounds 116 27 TextFits false AbsoluteSize 120 24
+clips true height 27: TextBounds 116 27 TextFits false AbsoluteSize 120 27
+clips true height 54: TextBounds 116 54 TextFits false AbsoluteSize 120 54
+clips true height 60: TextBounds 116 54 TextFits false AbsoluteSize 120 60
+clips true height 200: TextBounds 116 134 TextFits true AbsoluteSize 120 200
