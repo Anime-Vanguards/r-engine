@@ -20,7 +20,8 @@
 //! - Its key (KeyboardKeyCode, GamepadKeyCode) presses every shown prompt that has it ("all visible prompts using the same keycode will
 //!   trigger"). HoldDuration 0: Triggered at the press; else PromptButtonHoldBegan, Triggered "after a specified amount of time holding
 //!   the button", PromptButtonHoldEnded as the hold ends: just before Triggered when it lasted HoldDuration, else as it is let go
-//!   (recorded in Studio 0.751). TriggerEnded fires as a press that triggered is let go. InputHoldBegin and
+//!   (recorded in Studio 0.751). TriggerEnded fires as a press that triggered is let go. InputHoldBegin presses a shown prompt
+//!   only (Studio 0.751: one not shown yet hears nothing). InputHoldBegin and
 //!   InputHoldEnd are a custom prompt's button pressed and let go. ProximityPromptService fires each of these with the prompt first.
 //! - An indicator is shown "while the player is farther than MaxActivationDistance but no farther than MaxIndicatorDistance"
 //!   (IndicatorShown, IndicatorHidden), MaxIndicatorsVisible at most.
@@ -862,9 +863,11 @@ pub(crate) fn install(engine: &Rc<Engine>) {
                 engine.missing(lua, "ProximityPrompt", "InputHoldBegin (a prompt that is not enabled in the Workspace)")?;
             } else if is_held(engine, id) {
                 engine.missing(lua, "ProximityPrompt", "InputHoldBegin (a prompt that is held already)")?;
-            } else {
+            } else if engine.state.borrow().interact.shown.contains(&id) {
                 hold_begin(engine, names, id, None);
             }
+            // (a prompt that is not shown, as one made and pressed in the same frame, is not pressed: a Studio 0.751 play test's
+            // client heard nothing from such a press with HoldDuration 0 or 0.1, tools/parity/probes/studio_proximity_prompt_input)
             Ok(crate::lua::none())
         });
         engine.behaviors.borrow_mut().add_method(names.prompt, method, behavior);

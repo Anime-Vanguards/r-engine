@@ -290,13 +290,26 @@ fn an_override_of_another_propertys_tween_reports_itself() {
 
 #[test]
 fn a_held_prompt_triggers_after_its_duration() {
-    let missing = run(
-        client(),
-        r##"
-        local Player = game:GetService("Players").LocalPlayer
+    let source = [SCENE, r##"
         local Service = game:GetService("ProximityPromptService")
         local Prompt = Instance.new("ProximityPrompt")
-        Prompt.Parent = Instance.new("Part", workspace)
+        -- (Custom: the game draws it; Roblox's own prompt UI is not drawn, and says so)
+        Prompt.Style = Enum.ProximityPromptStyle.Custom
+        local Shown = false
+        Prompt.PromptShown:Connect(function() Shown = true end)
+        Prompt.Parent = Block(workspace)
+        -- (a prompt that is not shown yet is not pressed: Studio 0.751 heard nothing from a press in the frame it was made)
+        local Early = 0
+        local EarlyConnection = Prompt.Triggered:Connect(function() Early += 1 end)
+        Prompt:InputHoldBegin()
+        Prompt:InputHoldEnd()
+        for _ = 1, 30 do
+            if Shown then break end
+            task.wait()
+        end
+        assert(Shown, "the prompt never showed")
+        assert(Early == 0, "a prompt not shown yet was pressed")
+        EarlyConnection:Disconnect()
         local Heard = {}
         for _, Name in { "PromptButtonHoldBegan", "PromptButtonHoldEnded", "Triggered", "TriggerEnded" } do
             (Prompt :: any)[Name]:Connect(function(...)
@@ -343,29 +356,31 @@ fn a_held_prompt_triggers_after_its_duration() {
         Hears("PromptButtonHoldBegan PromptButtonHoldEnded", "PromptButtonHoldBegan PromptButtonHoldEnded")
         Prompt:InputHoldEnd()
         Hears("", "")
-        "##,
-        3.0,
-    );
-    assert_eq!(missing, NOTHING);
+        "##].concat();
+    assert_eq!(run(client(), &source, 3.0), NOTHING);
 }
 
 #[test]
 fn presses_the_reference_leaves_open_report_themselves() {
-    let missing = run(
-        client(),
-        r##"
+    let source = [SCENE, r##"
         local Prompt = Instance.new("ProximityPrompt")
+        Prompt.Style = Enum.ProximityPromptStyle.Custom
         Prompt.Triggered:Connect(function() error("triggered") end)
         Prompt:InputHoldBegin()
         Prompt.HoldDuration = 0.1
-        Prompt.Parent = Instance.new("Part", workspace)
+        local Shown = false
+        Prompt.PromptShown:Connect(function() Shown = true end)
+        Prompt.Parent = Block(workspace)
+        for _ = 1, 30 do
+            if Shown then break end
+            task.wait()
+        end
         Prompt:InputHoldBegin()
         Prompt:InputHoldBegin()
         Prompt.Enabled = false
         task.wait(0.2)
-        "##,
-        1.0,
-    );
+        "##].concat();
+    let missing = run(client(), &source, 1.0);
     assert_eq!(
         missing,
         ["a prompt that is not enabled in the Workspace", "a prompt that is held already", "a prompt that went away while held"].map(|open| format!("ProximityPrompt.InputHoldBegin ({open}) is not emulated"))
