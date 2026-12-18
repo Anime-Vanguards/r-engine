@@ -125,7 +125,7 @@ const DEFAULT_LINES: [&str; 30] = [
     r#"print names Player John Doe 1 1"#,
     r#"print infos [{"Id":1,"Username":"Player","HasVerifiedBadge":false,"DisplayName":"Player"},{"Id":2,"Username":"John Doe","HasVerifiedBadge":false,"DisplayName":"John Doe"}]"#,
     r#"print blocked null"#,
-    r#"print player calls !IsVerified can only be called from the server 0.05"#,
+    r#"print player calls !isVerified() can only be called by the backend server 0.05"#,
     r#"print @done"#,
 ];
 
@@ -195,7 +195,7 @@ fn each_field_changes_what_scripts_read() {
             r#"print names Ada Bo 5 2"#,
             r#"print infos [{"Id":5,"Username":"Ada","HasVerifiedBadge":true,"DisplayName":"Ada L"},{"Id":2,"Username":"Bo","HasVerifiedBadge":false,"DisplayName":"Bobo"}]"#,
             r#"print blocked [4,6]"#,
-            r#"print player calls !IsVerified can only be called from the server 0.12"#,
+            r#"print player calls !isVerified() can only be called by the backend server 0.12"#,
             r#"print @done"#,
         ],
     );

@@ -1,0 +1,16 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 4611x1621 at device scale 0.62), only the 14 of 14 lines all 3 sessions print alike; recording parity/studio_players_client_writes/2026-12-18-032109-b574e6
+# captured: 2026-12-18
+dev-computer-camera error The current thread cannot set 'DevComputerCameraMode' (lacking capability RobloxScript) -> UserChoice
+dev-computer-movement error The current thread cannot set 'DevComputerMovementMode' (lacking capability RobloxScript) -> UserChoice
+dev-touch-camera error The current thread cannot set 'DevTouchCameraMode' (lacking capability RobloxScript) -> UserChoice
+dev-touch-movement error The current thread cannot set 'DevTouchMovementMode' (lacking capability RobloxScript) -> UserChoice
+dev-mouse-lock error The current thread cannot set 'DevEnableMouseLockOption' (lacking capability RobloxScript) -> true
+age-checked error The current thread cannot write 'AgeChecked' (lacking capability RobloxEngine) -> Checked
+subscription error The current thread cannot write 'HasRobloxSubscription' (lacking capability RobloxEngine) -> false
+presence error The current thread cannot write 'Presence' (lacking capability RobloxEngine) -> Connected
+user error The current thread cannot write 'User' (lacking capability RobloxEngine) -> User
+device-trust error Unable to assign property DeviceTrustLevel. Property is read only -> Pending
+dialog-in-use ok -> true
+is-verified error isVerified() can only be called by the backend server
+get-layered-clothing error The current thread cannot call 'GetLoadCharacterLayeredClothing' (lacking capability PluginOrOpenCloud)
+set-layered-clothing error The current thread cannot call 'GetLoadCharacterLayeredClothing' (lacking capability PluginOrOpenCloud)

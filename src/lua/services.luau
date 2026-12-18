@@ -1168,7 +1168,7 @@ end)
 -- (GetFriendsOnline and GetFriendsOnlineAsync are with the friends methods at this file's end: the local player's online
 -- friends, after the count's cast, the warning past 200 friends, the local player check and the wait for the web's answer;
 -- the lines here keep their place)
-Method("Player", "IsVerified", function() if not game:GetService("RunService"):IsServer() then error("IsVerified can only be called from the server", 0) end
+Method("Player", "IsVerified", function() if not game:GetService("RunService"):IsServer() then error("isVerified() can only be called by the backend server", 0) end
 	return false
 end)
 Method("Player", "GetNetworkPing", function()
@@ -2592,10 +2592,10 @@ Method("SoundService", "SetListener", function(Self, Type, ...)
 	Extra(Self).Listener = { Type, Value }
 	R.SoundListener(Type.Name, Value)
 end)
--- (ListenerObject "can only be set to Instances with a position, such as a BasePart or an Attachment": a Folder raises this in
--- the same recording, a client's. A server keeps its answer until studio_sound_edges is recorded there.)
+-- (ListenerObject "can only be set to Instances with a position, such as a BasePart or an Attachment": a Folder raises this on a
+-- client and on a server, the recordings of studio_sound_edges)
 ContentSetter("SoundService", "ListenerObject", function(_, Value)
-	if R.Side ~= "server" and typeof(Value) == "Instance" and not (Value:IsA("PVInstance") or Value:IsA("Attachment")) then
+	if typeof(Value) == "Instance" and not (Value:IsA("PVInstance") or Value:IsA("Attachment")) then
 		error("SoundService.ListenerObject value given does not have a location", 0)
 	end
 	return Value
