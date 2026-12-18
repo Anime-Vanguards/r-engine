@@ -311,8 +311,8 @@ impl Limits {
             ("UIGridLayout", "FillDirectionMaxCells") => Limits::Range(0.0, f64::INFINITY),
             ("UIPageLayout", "TweenTime") => Limits::Range(0.01, f64::INFINITY),
             ("UIScale", "Scale") => Limits::Range(1e-7_f32 as f64, 1000.0),
-            // (documented, not measured: "clamped to a minimum of 0.001 to avoid degenerate gradients")
-            ("UIGradient", "Scale") => Limits::Range(0.001_f32 as f64, f64::INFINITY),
+            // (UIGradient.Scale is not kept here, though its page says "clamped to a minimum of 0.001": Studio 0.751.630 reads 0,
+            // -2 and 0.0005 back as written, ui-world/defaults 2026-12-18-030430-9cf5cc; a gradient is drawn at 0.001 at least)
             ("UIAspectRatioConstraint", "AspectRatio") => Limits::Positive,
             // (documented: "constrained to values between 0° and 89°", "clamped to the range [0, 64]", "a maximum value of 10 and a
             // minimum value of 0". StarterPlayer.CharacterJumpPower's "minimum of 0, and maximum of 1000" is not kept: a Studio 0.751

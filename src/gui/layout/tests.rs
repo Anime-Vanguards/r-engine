@@ -2089,20 +2089,23 @@ fn a_surface_gui_takes_its_size_from_its_face() {
     assert_eq!(
         lines,
         [
-            "print: Front 40 20", "print: Back 40 20", "print: Left 60 20", "print: Right 60 20", "print: Top 40 60", "print: Bottom 40 60",
-            "print: part resized 50 70", "print: 20 px a stud 100 140", "print: FixedSize 300 200", "print: on no part 300 200",
+            // (Top and Bottom: Z across, X down, as Studio 0.751.630 sizes a 4 x 2 x 6 part's, ui-world/surface-billboard-values
+            // 2026-12-18-030431-eee538)
+            "print: Front 40 20", "print: Back 40 20", "print: Left 60 20", "print: Right 60 20", "print: Top 60 40", "print: Bottom 60 40",
+            "print: part resized 70 50", "print: 20 px a stud 140 100", "print: FixedSize 300 200", "print: on no part 300 200",
         ]
     );
 }
 
-/// "Note that Scale is clamped to a minimum of 0.001 to avoid degenerate gradients" (UIGradient.Scale)
+/// UIGradient.Scale reads back as written, though its page says "Scale is clamped to a minimum of 0.001 to avoid degenerate
+/// gradients": Studio 0.751.630 reads 0, -2 and 0.0005 back (ui-world/defaults 2026-12-18-030430-9cf5cc)
 #[test]
-fn a_gradients_scale_keeps_its_documented_minimum() {
+fn a_gradients_scale_reads_back_as_written() {
     let lines = run(
         r#"
         return function()
             local Gradient = Instance.new("UIGradient")
-            for _, Value in { 0, -2, 0.5, 3 } do
+            for _, Value in { 0, -2, 0.0005, 0.5, 3 } do
                 Gradient.Scale = Value
                 print(math.round(Gradient.Scale * 1e6) / 1e6)
             end
@@ -2111,7 +2114,7 @@ fn a_gradients_scale_keeps_its_documented_minimum() {
         1.0,
         0.1,
     );
-    assert_eq!(lines, ["print: 0.001", "print: 0.001", "print: 0.5", "print: 3"]);
+    assert_eq!(lines, ["print: 0", "print: -2", "print: 0.0005", "print: 0.5", "print: 3"]);
 }
 
 /// What the tests below build with: a frame of `Size` under `Parent`, and the numbers of a Vector2 as Studio's recordings print them

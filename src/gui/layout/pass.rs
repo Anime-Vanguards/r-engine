@@ -4021,7 +4021,9 @@ impl<'a> Pass<'a> {
         let (width, height) = if face.is_some() && (face == left || face == right) {
             (z, y)
         } else if face.is_some() && (face == top || face == bottom) {
-            (x, z)
+            // (Z across, X down: a 4 x 2 x 6 part's Top and Bottom at 50 px a stud are 300 x 200, Studio 0.751.630,
+            // ui-world/surface-billboard-values 2026-12-18-030431-eee538)
+            (z, x)
         } else {
             (x, y)
         };
