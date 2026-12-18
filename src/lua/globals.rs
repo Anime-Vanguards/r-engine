@@ -1134,6 +1134,12 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             core::raw_set_silent(&mut state, &reflection, player, name, Value::String(Str::from(crate::client_profile::ROBLOX_LOCALE)));
         }
         set_identity(&mut state, &reflection, player, &options.profile);
+        // (Player.Presence: "It changes to Enum.PlayerPresence.Connected once the player's device has finished loading the
+        // experience and nothing else is shown in front of it", Roblox's reference; a play test's client reads Connected,
+        // RUI-PLAY's docs_input_play_5, recorded with our own automation tool. A run has nothing in front of the experience.)
+        if let (Some(name), Some(item)) = (reflection.name_id("Presence"), reflection.enum_item("PlayerPresence", "Connected")) {
+            core::raw_set_silent(&mut state, &reflection, player, name, Value::EnumItem(item));
+        }
         // Measured: in edit mode the local player has PlayerScripts and Backpack but no PlayerGui
         let mut containers = vec!["PlayerScripts", "Backpack"];
         if !options.edit_mode() {

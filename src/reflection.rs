@@ -1088,6 +1088,9 @@ pub const CAPABILITY_ONLY: &[(&str, &str, &str)] = &[
     ("Players", "BanningEnabled", "PluginOrOpenCloud"),
     ("Players", "UseStrafingAnimations", "PluginOrOpenCloud"),
     ("StarterPlayer", "CreateDefaultPlayerModule", "PluginOrOpenCloud"),
+    // (a play test's client refuses a script's read of it, "The current thread cannot read 'VirtualCursorMode' (lacking capability
+    // PluginOrOpenCloud)": RUI-PLAY's docs_input_play_5, recorded with our own automation tool)
+    ("StarterGui", "VirtualCursorMode", "PluginOrOpenCloud"),
     // (a playing client and a server, Studio 0.747: tools/parity/probes/instances.luau, loopback/replicated_properties.luau)
     ("Model", "LevelOfDetail", "PluginOrOpenCloud"),
     // settings().Physics' debug drawing settings rbx-dom lists as not scriptable: a plugin's read raises as well (identity 4,

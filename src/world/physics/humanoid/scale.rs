@@ -31,8 +31,16 @@ impl Changes {
     }
 }
 
+/// The Humanoid's scale values a write of which resizes a live R15 (Roblox's reference, Humanoid.AutomaticScalingEnabled: "Changing the
+/// value of any of these causes the character's body parts and accessories to change size, but only if AutomaticScalingEnabled is true")
+const SCALES: [&[u8]; 6] = [b"BodyHeightScale", b"BodyWidthScale", b"BodyDepthScale", b"HeadScale", b"BodyTypeScale", b"BodyProportionScale"];
+
+fn scaled(state: &State, h: InstanceId) -> bool {
+    SCALES.iter().any(|name| state.dom.find_child(h, name).is_some())
+}
+
 pub(super) fn placed(state: &mut State, h: InstanceId) {
-    if state.dom.find_child(h, b"BodyHeightScale").is_some() { state.humanoids.scales.add(h, true); }
+    if scaled(state, h) { state.humanoids.scales.add(h, true); }
 }
 
 pub(super) fn install(engine: &Rc<Engine>) {
@@ -45,17 +53,17 @@ pub(super) fn install(engine: &Rc<Engine>) {
     // Only scale settings, Name and Value can queue a resize.
     hooks.add_non_motion_hook(&[value, name, enabled, rig_type], Box::new(move |state, id, prop| {
         let Some(obj) = state.dom.get(id) else { return };
-        if obj.class == humanoid && (prop == enabled || prop == rig_type) && state.dom.find_child(id, b"BodyHeightScale").is_some() {
+        if obj.class == humanoid && (prop == enabled || prop == rig_type) && scaled(state, id) {
             state.humanoids.scales.add(id, false);
         } else if obj.class == number && (prop == value || prop == name) && let Some(h) = obj.parent
-            && state.dom.at(h).class == humanoid && state.dom.find_child(h, b"BodyHeightScale") == Some(id) {
+            && state.dom.at(h).class == humanoid && SCALES.iter().any(|name| state.dom.find_child(h, name) == Some(id)) {
             state.humanoids.scales.add(h, false);
         }
     }));
     hooks.hierarchy_changed.push(Box::new(move |state, id, old, new| {
-        if !state.dom.get(id).is_some_and(|o| o.class == number && o.name.as_bytes() == b"BodyHeightScale") { return; }
+        if !state.dom.get(id).is_some_and(|o| o.class == number && SCALES.contains(&o.name.as_bytes())) { return; }
         for h in [old, new].into_iter().flatten() {
-            if state.dom.get(h).is_some_and(|o| o.class == humanoid) && state.dom.find_child(h, b"BodyHeightScale").is_some() {
+            if state.dom.get(h).is_some_and(|o| o.class == humanoid) && scaled(state, h) {
                 state.humanoids.scales.add(h, false);
             }
         }

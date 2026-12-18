@@ -907,7 +907,21 @@ function Rigs.ChangeHeight(Humanoid, Initial)
 	local Setting = Humanoid:FindFirstChild("BodyHeightScale")
 	local Model = Humanoid.Parent
 	local Root = Model and Model:FindFirstChild("HumanoidRootPart")
-	if not Setting or not Setting:IsA("NumberValue") or not Root or not Root:IsA("BasePart") then return end
+	if not Root or not Root:IsA("BasePart") then return end
+	-- A width, depth or head scale other than 1 sizes the whole body from its originals, as a description's apply does: "Changing
+	-- the value of any of these causes the character's body parts and accessories to change size, but only if
+	-- AutomaticScalingEnabled is true" (Humanoid.AutomaticScalingEnabled; a play test's client doubled an R15 UpperTorso's width
+	-- with BodyWidthScale twice as large, and kept it with AutomaticScalingEnabled false: RUI-PLAY's docs_input_play_5)
+	local function Read(Name, Default)
+		local Value = Humanoid:FindFirstChild(Name)
+		return if Value and Value:IsA("NumberValue") and Value.Value == Value.Value then Value.Value else Default
+	end
+	local Width, Depth, Head = Read("BodyWidthScale", 1), Read("BodyDepthScale", 1), Read("HeadScale", 1)
+	if not (Initial and Root:FindFirstChild("OriginalSize") and Humanoid:FindFirstChildOfClass("HumanoidDescription")) and (Width ~= 1 or Depth ~= 1 or Head ~= 1) then
+		Rigs.Rescale(Model, Humanoid, Read("BodyTypeScale", DEFAULT_BODY_TYPE), Read("BodyProportionScale", 1), Width, Read("BodyHeightScale", 1), Depth, Head)
+		return
+	end
+	if not Setting or not Setting:IsA("NumberValue") then return end
 	-- A description's saved body is already at its authored scale when it joins the world.
 	if Initial and Root:FindFirstChild("OriginalSize") and Humanoid:FindFirstChildOfClass("HumanoidDescription") then return end
 	local Height = Setting.Value
@@ -1186,6 +1200,8 @@ local function Rescale(Model, Humanoid, BodyType, Proportion, Width, Height, Dep
 		Humanoid.HipHeight = LegHipHeight(Model, Root, Foot)
 	end
 end
+
+Rigs.Rescale = Rescale
 
 -- Humanoid:ApplyDescription, ApplyDescriptionAsync, ApplyDescriptionReset and ApplyDescriptionResetAsync with what a description
 -- holds that needs no asset. Measured in a 0.747 server and a playing client, alike, two takes of each

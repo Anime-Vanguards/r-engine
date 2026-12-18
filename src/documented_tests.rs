@@ -1241,3 +1241,37 @@ fn members_answer_as_studio_recorded_them() {
     );
     assert_eq!(missing, NOTHING);
 }
+
+/// RUI-PLAY's docs_input_play_5, recorded with our own automation tool on a play test's client: a body scale value other than height
+/// resizes a live R15 with AutomaticScalingEnabled true and leaves it with false ("Changing the value of any of these causes the
+/// character's body parts and accessories to change size, but only if AutomaticScalingEnabled is true"); a script cannot read
+/// StarterGui.VirtualCursorMode; a joined client's Presence is Connected.
+#[test]
+fn width_scale_virtual_cursor_and_presence_answer_as_recorded() {
+    // (live scaling is the humanoid's, which runs with physics: world/physics/humanoid/scale.rs)
+    let missing = run(
+        Options { physics: true, ..client() },
+        r##"
+        local Ratio = {}
+        for _, On in { true, false } do
+            local Model = game:GetService("Players"):CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+            local Humanoid = Model:FindFirstChildOfClass("Humanoid")
+            Model:PivotTo(CFrame.new(400, 600, 0))
+            Model.Parent = workspace
+            Model.HumanoidRootPart.Anchored = true
+            Humanoid.AutomaticScalingEnabled = On
+            local Before = Model.UpperTorso.Size
+            Humanoid.BodyWidthScale.Value *= 2
+            Ratio[On] = Model.UpperTorso.Size.X / Before.X
+            Model:Destroy()
+        end
+        assert(math.abs(Ratio[true] - 2) < 0.02, tostring(Ratio[true]))
+        assert(Ratio[false] == 1, tostring(Ratio[false]))
+        local Read, Message = pcall(function() return (game:GetService("StarterGui") :: any).VirtualCursorMode end)
+        assert(not Read and Message == "The current thread cannot read 'VirtualCursorMode' (lacking capability PluginOrOpenCloud)", tostring(Message))
+        assert(game:GetService("Players").LocalPlayer.Presence == Enum.PlayerPresence.Connected, tostring(game:GetService("Players").LocalPlayer.Presence))
+        "##,
+        1.0,
+    );
+    assert_eq!(missing, NOTHING);
+}
