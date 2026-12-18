@@ -5019,4 +5019,39 @@ Getter("Players", "BubbleChat", function()
 	return ChatStyle[2]
 end)
 
+-- BackpackItem.TextureContent and ClickDetector.CursorIconContent take an image as the IMAGE_CONTENT properties above do: a
+-- Content.fromObject written to either reads back as that Content (a Studio 0.751 play test's client, recording
+-- eng-api-2/studio-untested/parity/studio_untested_client; the pages say "Only asset URIs are supported", which Studio does not
+-- enforce on a write). Here at the end, so no line above moves.
+for ClassName, Properties in { BackpackItem = { TextureContent = "TextureId" }, ClickDetector = { CursorIconContent = "CursorIcon" } } do
+	for Property, Sibling in Properties do
+		ContentSetter(ClassName, Property, function(Self, Value)
+			Unshow(Self, Sibling)
+			if typeof(Value) ~= "Content" or Value.SourceType ~= Enum.ContentSourceType.Object then
+				return Value
+			end
+			local Image = Value.Object
+			if typeof(Image) ~= "Instance" or not Image:IsA("EditableImage") then
+				return Value
+			end
+			local Data = Extra(Image)
+			Data.Users = Data.Users or setmetatable({}, { __mode = "k" })
+			Data.Users[Self] = Data.Users[Self] or {}
+			Data.Users[Self][Sibling] = true
+			Extra(Self).Shown = Extra(Self).Shown or {}
+			Extra(Self).Shown[Sibling] = Image R.ShowsImage(Self)
+			return (if Data.Source then Content.fromUri(Data.Source) else Snapshot(Image)) or Value
+		end)
+		R.ContentGetter(ClassName, Property, function(Self, Value)
+			local Image = ShownImage(Self, Sibling)
+			return if Image then Content.fromObject(Image) else Value
+		end)
+		if not Wrapped[ClassName .. "." .. Sibling] then
+			Wrapped[ClassName .. "." .. Sibling] = true
+			ContentSetter(ClassName, Sibling, function(Self, Value) Unshow(Self, Sibling) return Value end)
+			R.ContentGetter(ClassName, Sibling, function(Self, Value) return if ShownImage(Self, Sibling) then "" else Value end)
+		end
+	end
+end
+
 return true

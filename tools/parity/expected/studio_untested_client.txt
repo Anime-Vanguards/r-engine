@@ -1,0 +1,13 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 2880x1620 at device scale 1.5), two sessions agree; recording eng-api-2/studio-untested/parity/studio_untested_client/2026-12-18-075147-2a5741
+# captured: 2026-12-18
+brand-project-client error PolicyService:CanViewBrandProjectAsync can only be called on the server
+arriving-teleport-gui ok nil
+ColorMapContent-object ok Enum.ContentSourceType.Object
+ColorMapContent-file-uri ok Enum.ContentSourceType.Uri
+TextureContent-object ok Enum.ContentSourceType.Object
+TextureContent-file-uri ok Enum.ContentSourceType.Uri
+CursorIconContent-object ok Enum.ContentSourceType.Object
+CursorIconContent-file-uri ok Enum.ContentSourceType.Uri
+chat-translation ok false
+profilebegin-nil error debug.profilebegin(string) parameter must be string, got an unexpected type. Not opening profile block.
+profileend-unmatched ok nil

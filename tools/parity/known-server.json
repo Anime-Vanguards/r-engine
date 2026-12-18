@@ -1223,10 +1223,6 @@
 		{
 			"line": "service LocalizationService.SystemLocaleId \"en-150\"",
 			"why": "Studio 0.751 prints this line; r-engine prints \"service LocalizationService.SystemLocaleId \"en-us\"\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "service TextChatService.ChatTranslationEnabled false",
-			"why": "Studio 0.751 prints this line; r-engine prints \"service TextChatService.ChatTranslationEnabled true\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"rigid_constraints": [
