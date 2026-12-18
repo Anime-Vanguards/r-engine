@@ -1,0 +1,7 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 5 of 38 lines all 3 sessions print alike; frame time 241.6 fps (mean 4.14 ms, sd 0.98 ms, 2.00-6.03 ms over 60 Heartbeats) / 235.7 fps (mean 4.24 ms, sd 1.07 ms, 2.00-8.04 ms over 60 Heartbeats) / 235 fps (mean 4.26 ms, sd 1.09 ms, 1.98-8.99 ms over 60 Heartbeats); recording parity/style_motion/2026-12-18-195511-ff07a0
+# captured: 2026-12-18
+reversed after 6 frames ends 1.000
+text ends Label
+  text Label Label Label Label Label Label Label Label Label Label Label Label Label Label
+a bool ends true
+  a bool true true true true true true true true true true true true true true

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 126 of 127 lines all 3 sessions print alike; frame time 214.5 fps (mean 4.66 ms, sd 2.30 ms, 1.98-17.83 ms over 60 Heartbeats) / 232.8 fps (mean 4.30 ms, sd 1.72 ms, 2.00-15.01 ms over 60 Heartbeats) / 222 fps (mean 4.50 ms, sd 1.78 ms, 2.00-11.94 ms over 60 Heartbeats); recording parity/arg_checks/2026-12-18-195510-732b42
+# captured: 2026-12-18
 player true
 analytics LogCustomEvent 1 error Argument 2 missing or nil 
 analytics LogCustomEvent 2 error Argument 2 missing or nil 
@@ -57,7 +57,7 @@ subscription 4 error Invalid SubscriptionId
 subscription 5 error First argument to PromptSubscriptionPurchase must be a player 
 subscription 6 error Unable to cast value to Object 
 subscription 7 error First argument to PromptSubscriptionPurchase must be a player 
-subscription 8 error Invalid SubscriptionId [argument #2 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @107 / Script '<probe>', Line @44 / Stack End]
+subscription 8 error Invalid SubscriptionId [argument #2 expects a string, but table was passed]
 translator-for-locale 1 error Argument 1 missing or nil 
 translator-for-locale 2 error Argument 1 missing or nil 
 translator-for-locale 3 pending 
@@ -71,18 +71,18 @@ format-by-key 5 error Found parameter token but parameters was not a table
 format-by-key 6 error Key 5 not found for locale fr-fr 
 format-by-key 7 error Argument 1 missing or nil 
 format-by-key 8 error Key missing not found for locale fr-fr 
-format-by-key 9 error Key {} not found for locale fr-fr [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @123 / Script '<probe>', Line @44 / Stack End]
+format-by-key 9 error Key {} not found for locale fr-fr [argument #1 expects a string, but table was passed]
 translate 1 error Argument 2 missing or nil 
 translate 2 ok Bonjour {1} 
 translate 3 error Argument 2 missing or nil 
 translate 4 error Context must be an Instance. 
 translate 5 error Unable to cast value to Object 
 translate 6 ok 5 
-translate 7 ok {} [argument #2 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @128 / Script '<probe>', Line @44 / Stack End]
+translate 7 ok {} [argument #2 expects a string, but table was passed]
 refused CreateEditableMeshAsync-none error Argument 1 missing or nil
 refused CreateEditableMeshAsync-number error Unable to cast double to Content
 refused CreateEditableMeshAsync-table error Unable to cast Array to Content
-refused CreateEditableMeshAsync-content error UnpublishedPlaceNotInStudio
+refused CreateEditableMeshAsync-content error thread is not yieldable
 refused IsInGroup-none error Argument 1 missing or nil
 refused IsInGroup-text error Unable to cast string to int64
 refused IsInGroup-number error thread is not yieldable
@@ -99,7 +99,6 @@ refused InvokeServer-cyclic error tables cannot be cyclic
 refused InvokeServer-function error thread is not yieldable
 refused InvokeClient-cyclic error tables cannot be cyclic
 refused InvokeClient-nil-cyclic error tables cannot be cyclic
-loaders-logged [ContentId: rbxassetid://1 failed due to: Request asset was not found] [ContentId: rbxassetid://1 failed due to: Request asset was not found]
 FireServer-cyclic error tables cannot be cyclic 
 FireClient-cyclic error tables cannot be cyclic 
 FireClient-nil-cyclic error tables cannot be cyclic 
@@ -121,9 +120,9 @@ attribute-name 101 RBXaaa error Attempt to assign attribute RBXaaaaaaaaaaaaaaaaa
 attribute-name 4 rbx$ error Attribute name contains illegal character '$' ("rbx$") 
 attribute-name 3 RBX error Attempt to assign attribute RBX. CoreScript permission required 
 attribute-name 0  error Attribute name cannot be empty ("") 
-legacy-spawn-error ok  [@268: spawned / Stack Begin / Script '<probe>', Line @268 / Stack End]
-legacy-delay-error ok  [Error occurred, no output from Luau. / Stack Begin / Script '<probe>', Line @274 / Stack End]
-legacy-spawn-thread ok  [attempt to call a thread value / ]
+legacy-spawn-error pending [@268: spawned]
+legacy-delay-error pending [Error occurred, no output from Luau.]
+legacy-spawn-thread pending [attempt to call a thread value]
 renderstepped-wait ok number 
-renderstepped-connectparallel error Function Event.ConnectParallel can only be used inside scripts 
-heartbeat-connectparallel error Function Event.ConnectParallel can only be used inside scripts 
+renderstepped-connectparallel error Event.ConnectParallel: The calling script must be rooted under an Actor. 
+heartbeat-connectparallel error Event.ConnectParallel: The calling script must be rooted under an Actor. 

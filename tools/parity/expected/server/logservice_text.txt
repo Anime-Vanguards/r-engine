@@ -1,11 +1,11 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-14
-nested-functions out MessageError[@41: parity-text named /     Stack Begin /     Script '<probe>', Line @41 - function Named /     Script '<probe>', Line @44 - function Outer /     Stack End] trace [ServerScriptService.ParityProbe, line 241 - function Named / ServerScriptService.ParityProbe, line 244 - function Outer / ]
-direct out MessageError[parity-text direct /     Stack Begin /     Stack End] trace []
-level0 out MessageError[parity-text level0 /     Stack Begin /     Script '<probe>', Line @51 /     Stack End] trace [ServerScriptService.ParityProbe, line 251 / ]
-level2 out MessageError[@58: parity-text level2 /     Stack Begin /     Script '<probe>', Line @56 - function Inner /     Script '<probe>', Line @58 /     Stack End] trace [ServerScriptService.ParityProbe, line 256 - function Inner / ServerScriptService.ParityProbe, line 258 / ]
-index out MessageError[@63: attempt to index nil with 'parity-text field' /     Stack Begin /     Script '<probe>', Line @63 /     Stack End] trace [ServerScriptService.ParityProbe, line 263 / ]
-handler out MessageError[@68: parity-text handler /     Stack Begin /     Script '<probe>', Line @68 /     Stack End] trace [ServerScriptService.ParityProbe, line 268 / ]
-deferred out MessageError[@73: parity-text deferred /     Stack Begin /     Script '<probe>', Line @73 /     Stack End] trace [ServerScriptService.ParityProbe, line 273 / ]
-coroutine-wrap out MessageError[@77: parity-text wrapped /     Stack Begin /     Stack End] trace []
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 9 of 9 lines all 3 sessions print alike; frame time 242.1 fps (mean 4.13 ms, sd 0.96 ms, 1.00-7.00 ms over 60 Heartbeats) / 211.3 fps (mean 4.73 ms, sd 1.42 ms, 2.98-9.05 ms over 60 Heartbeats) / 239.8 fps (mean 4.17 ms, sd 0.91 ms, 1.00-6.02 ms over 60 Heartbeats); recording parity-server/logservice_text/2026-12-18-200105-04db1e
+# captured: 2026-12-18
+nested-functions out MessageError[@41: parity-text named] trace [ServerScriptService.HarnessProbes.P005, line 276 - function Named / ServerScriptService.HarnessProbes.P005, line 279 - function Outer / ]
+direct out MessageError[parity-text direct] trace []
+level0 out MessageError[parity-text level0] trace [ServerScriptService.HarnessProbes.P005, line 286 / ]
+level2 out MessageError[@58: parity-text level2] trace [ServerScriptService.HarnessProbes.P005, line 291 - function Inner / ServerScriptService.HarnessProbes.P005, line 293 / ]
+index out MessageError[@63: attempt to index nil with 'parity-text field'] trace [ServerScriptService.HarnessProbes.P005, line 298 / ]
+handler out MessageError[@68: parity-text handler] trace [ServerScriptService.HarnessProbes.P005, line 303 / ]
+deferred out MessageError[@73: parity-text deferred] trace [ServerScriptService.HarnessProbes.P005, line 308 / ]
+coroutine-wrap out MessageError[@77: parity-text wrapped] trace []
 warn-print out MessageWarning[parity-text warn 1 nil] MessageOutput[parity-text print	with tab] trace 

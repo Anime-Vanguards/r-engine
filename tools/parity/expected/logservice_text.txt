@@ -1,11 +1,11 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-14
-nested-functions out MessageError[@41: parity-text named /     Stack Begin /     Script '<probe>', Line @41 - function Named /     Script '<probe>', Line @44 - function Outer /     Stack End] trace [=ParticleSim, line 316 - function Named / =ParticleSim, line 319 - function Outer / ]
-direct out MessageError[parity-text direct /     Stack Begin /     Stack End] trace []
-level0 out MessageError[parity-text level0 /     Stack Begin /     Script '<probe>', Line @51 /     Stack End] trace [=ParticleSim, line 326 / ]
-level2 out MessageError[@58: parity-text level2 /     Stack Begin /     Script '<probe>', Line @56 - function Inner /     Script '<probe>', Line @58 /     Stack End] trace [=ParticleSim, line 331 - function Inner / =ParticleSim, line 333 / ]
-index out MessageError[@63: attempt to index nil with 'parity-text field' /     Stack Begin /     Script '<probe>', Line @63 /     Stack End] trace [=ParticleSim, line 338 / ]
-handler out MessageError[@68: parity-text handler /     Stack Begin /     Script '<probe>', Line @68 /     Stack End] trace [=ParticleSim, line 343 / ]
-deferred out MessageError[@73: parity-text deferred /     Stack Begin /     Script '<probe>', Line @73 /     Stack End] trace [=ParticleSim, line 348 / ]
-coroutine-wrap out MessageError[@77: parity-text wrapped /     Stack Begin /     Stack End] trace []
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 9 of 9 lines all 3 sessions print alike; frame time 240.4 fps (mean 4.16 ms, sd 0.76 ms, 1.99-6.01 ms over 60 Heartbeats) / 232.2 fps (mean 4.31 ms, sd 1.56 ms, 1.99-12.96 ms over 60 Heartbeats) / 211.5 fps (mean 4.73 ms, sd 1.97 ms, 2.47-17.95 ms over 60 Heartbeats); recording parity/logservice_text/2026-12-18-195511-d610e1
+# captured: 2026-12-18
+nested-functions out MessageError[@41: parity-text named] trace [Players.Player.PlayerScripts.HarnessProbes.P005, line 276 - function Named / Players.Player.PlayerScripts.HarnessProbes.P005, line 279 - function Outer / ]
+direct out MessageError[parity-text direct] trace []
+level0 out MessageError[parity-text level0] trace [Players.Player.PlayerScripts.HarnessProbes.P005, line 286 / ]
+level2 out MessageError[@58: parity-text level2] trace [Players.Player.PlayerScripts.HarnessProbes.P005, line 291 - function Inner / Players.Player.PlayerScripts.HarnessProbes.P005, line 293 / ]
+index out MessageError[@63: attempt to index nil with 'parity-text field'] trace [Players.Player.PlayerScripts.HarnessProbes.P005, line 298 / ]
+handler out MessageError[@68: parity-text handler] trace [Players.Player.PlayerScripts.HarnessProbes.P005, line 303 / ]
+deferred out MessageError[@73: parity-text deferred] trace [Players.Player.PlayerScripts.HarnessProbes.P005, line 308 / ]
+coroutine-wrap out MessageError[@77: parity-text wrapped] trace []
 warn-print out MessageWarning[parity-text warn 1 nil] MessageOutput[parity-text print	with tab] trace 

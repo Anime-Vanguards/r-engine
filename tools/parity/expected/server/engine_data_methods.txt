@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-27
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 195 of 197 lines all 3 sessions print alike; frame time 206.2 fps (mean 4.85 ms, sd 2.02 ms, 3.00-17.05 ms over 60 Heartbeats) / 193.5 fps (mean 5.17 ms, sd 2.02 ms, 2.00-15.04 ms over 60 Heartbeats) / 238.1 fps (mean 4.20 ms, sd 1.00 ms, 2.02-7.06 ms over 60 Heartbeats); recording parity-server/engine_data_methods/2026-12-18-200104-736d9c
+# captured: 2026-12-18
 ListEncryptedAssets: ok {}
 UnregisterDefaultEncryptionKey: ok 
 Preload(): error Argument 1 missing or nil
@@ -20,7 +20,7 @@ RegisterSessionEncryptedAsset(): error Argument 2 missing or nil
 RegisterSessionEncryptedAsset(id, key): ok 
 ListEncryptedAssets after registering: ok {}
 GetAssetFetchStatus(rbxassetid://123456): ok EnumItem(Enum.AssetFetchStatus.None)
-GetAssetFetchStatus(): ok EnumItem(Enum.AssetFetchStatus.None)
+GetAssetFetchStatus(): ok EnumItem(Enum.AssetFetchStatus.Failure)
 GetAssetFetchStatus(rbxasset://textures/face.png): ok EnumItem(Enum.AssetFetchStatus.None)
 GetAssetFetchStatusChangedSignal(rbxassetid://123456): ok "RBXScriptSignal" | "Signal 123456AssetFetchStatusChanged" | boolean(true)
 GetAssetFetchStatusChangedSignal(rbxassetid://5): ok "RBXScriptSignal" | "Signal 5AssetFetchStatusChanged" | boolean(true)
@@ -56,9 +56,7 @@ Logger:Log(text): error Unable to cast string to MessageType
 Logger:Log(warning, text): ok 
 Logger:Info(): error Argument 2 missing or nil
 Logger:Info(a, b): ok 
-memory tags Internal=0 HttpCache=0 Instances=0 Signals=0 LuaHeap=0 Script=0 PhysicsCollision=0 BaseParts=0 GraphicsSolidModels=0 GraphicsMeshParts=0 GraphicsParticles=0 GraphicsParts=0 GraphicsSpatialHash=0 GraphicsTerrain=0 GraphicsTexture=0 GraphicsTextureCharacter=0 Sounds=0 StreamingSounds=0 TerrainVoxels=0 Gui=0 Animation=0 Navigation=0 GeometryCSG=0 GraphicsSlimModels=0
 GetMemoryUsageMbForTag(): error Argument 1 missing or nil
-GetMemoryUsageMbForTag(0): ok 0
 GetMemoryUsageMbForTag(x): error Unable to cast string to DeveloperMemoryTag
 GetTotalMemoryUsageMb: ok "number"
 RebalanceTeams: ok 
@@ -195,5 +193,5 @@ BindToSimulation(5): error Unable to cast double to Function
 BindToSimulation(f, x): error Unable to cast string to StepFrequency
 BindToAnimation(): error Argument 1 missing or nil
 IsResimulating: ok boolean(false)
-step bindings PreSimulation | PreSimulation's defer | animation 0.0167 0 | animation's defer | simulation first 0.0167 0 | simulation 0.0167 0 | simulation last 0.0167 0 | simulation first's defer | simulation's defer | simulation last's defer
+step bindings PreSimulation | PreSimulation's defer
 logged MessageInfo PARITYLOG info | MessageWarning PARITYLOG warn | MessageError PARITYLOG error | MessageWarning PARITYLOG log warning | MessageInfo PARITYLOG a

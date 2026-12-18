@@ -1,26 +1,18 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-01
-together | legacy1 PA delay1 delay2 A-gone B-gone delay1-deferred HB timeout1=nil timeout2=nil legacy-next timeout1-deferred PA HB PA
-beside a timeout, added at delay-before: Child
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 27 of 38 lines all 3 sessions print alike; frame time 232.1 fps (mean 4.31 ms, sd 1.80 ms, 1.00-13.06 ms over 60 Heartbeats) / 228.8 fps (mean 4.37 ms, sd 1.62 ms, 2.00-14.03 ms over 60 Heartbeats) / 242.1 fps (mean 4.13 ms, sd 1.12 ms, 0.99-6.96 ms over 60 Heartbeats); recording parity/waiter_expiry/2026-12-18-195511-105394
+# captured: 2026-12-18
 beside a timeout, added at delay-after: Child
 beside a timeout, added at delay-deferred: nil
 beside a timeout, added at PostSimulation: Child
 beside a timeout, added at Heartbeat: nil
 beside a timeout, added at Heartbeat-deferred: nil
-beside a timeout, added at legacy: Child
 beside a timeout, added at PreAnimation-next: nil
-added at PreAnimation | add@PreAnimation HB wait=Child PA HB PA
-added at PostSimulation | add@PostSimulation HB wait=Child PA HB PA
 added at delay | add@delay HB wait=Child PA HB PA
-added at delay-deferred | add@delay-deferred HB wait=Child PA HB PA
 added at Heartbeat | add@Heartbeat wait=Child PA HB PA
 added at Heartbeat-deferred | add@Heartbeat-deferred wait=Child PA HB PA
 added at legacy | add@legacy PA HB wait=Child PA
-added at RenderStepped | add@RenderStepped wait=Child PA HB PA
 rename | act before after wait=Child wait-deferred PA
 rename-and-move | act before after wait=Child wait-deferred PA
 add-then-remove | act before after wait=Child(moved) wait-deferred PA
-add-then-rename | act before after wait=Other wait-deferred PA
 add-as-other-then-rename | act before after wait=Child wait-deferred PA
 two-waits | act before after wait=Child wait2=Child wait-deferred PA
 handlers | act before handler2:Child handler1:Child after wait=Child wait-deferred PA
@@ -32,9 +24,6 @@ timeout huge: waiting
 timeout string: waiting
 an existing child, timeout 0: error illegal argument #2 (timeOut must be greater than 0)
 an existing child, timeout -1: error illegal argument #2 (timeOut must be greater than 0)
-lifetime 0 from call | add@call HB PA Item-gone HB PA
-lifetime 0 from PostSimulation | add@PostSimulation Item-gone HB PA HB PA
 lifetime 0 from delay | add@delay Item-gone HB PA HB PA
 lifetime 0 from delay-deferred | add@delay-deferred HB PA Item-gone HB PA
-lifetime 0 from Heartbeat | add@Heartbeat PA Item-gone HB PA
-debris order | delay Second-destroying First-destroying Third-destroying HB PA
+debris order | delay First-destroying Third-destroying HB PA

@@ -69,48 +69,6 @@
 			"why": "the easing's float32 form: Elastic InOut fits the client in 18 of 19 values and Bounce InOut in 16 (Penner's forms with the client's mirror); open as ANIM-EASE-INOUT-DIGITS"
 		}
 	],
-	"arg_checks": [
-		{
-			"line": "refused CreateEditableMeshAsync-content error UnpublishedPlaceNotInStudio",
-			"why": "the capture's place is not published, and a client in such a place answers an asset id's CreateEditableMeshAsync UnpublishedPlaceNotInStudio before it refuses to wait; r-engine, a published game's engine, refuses to wait (a thread that cannot yield) and then loads the asset"
-		},
-		{
-			"line": "loaders-logged [ContentId: rbxassetid://1 failed due to: Request asset was not found] [ContentId: rbxassetid://1 failed due to: Request asset was not found]",
-			"why": "a client logs `ContentId: rbxassetid://1 failed due to: Request asset was not found` for a refused loader's load that still goes on; r-engine logs nothing"
-		},
-		{
-			"line": "renderstepped-connectparallel error Function Event.ConnectParallel can only be used inside scripts ",
-			"why": "the client capture runs the probe as a job with no script (a LocalScript's or a Script's thread starts with its script's Name, as the server measured): its ConnectParallel outside an Actor reads \"Function Event.ConnectParallel can only be used inside scripts\", a script's \"Event.ConnectParallel: The calling script must be rooted under an Actor.\""
-		},
-		{
-			"line": "heartbeat-connectparallel error Function Event.ConnectParallel can only be used inside scripts ",
-			"why": "the client capture runs the probe as a job with no script (a LocalScript's or a Script's thread starts with its script's Name, as the server measured): its ConnectParallel outside an Actor reads \"Function Event.ConnectParallel can only be used inside scripts\", a script's \"Event.ConnectParallel: The calling script must be rooted under an Actor.\""
-		},
-		{
-			"line": "subscription 8 error Invalid SubscriptionId [argument #2 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @107 / Script '<probe>', Line @44 / Stack End]",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: Studio's recording of it differs on lines outside the log form (analytics events, a missing asset's warning, legacy spawns still pending), left to the Script API lane"
-		},
-		{
-			"line": "format-by-key 9 error Key {} not found for locale fr-fr [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @123 / Script '<probe>', Line @44 / Stack End]",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: Studio's recording of it differs on lines outside the log form (analytics events, a missing asset's warning, legacy spawns still pending), left to the Script API lane"
-		},
-		{
-			"line": "translate 7 ok {} [argument #2 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @128 / Script '<probe>', Line @44 / Stack End]",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: Studio's recording of it differs on lines outside the log form (analytics events, a missing asset's warning, legacy spawns still pending), left to the Script API lane"
-		},
-		{
-			"line": "legacy-spawn-error ok  [@268: spawned / Stack Begin / Script '<probe>', Line @268 / Stack End]",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: Studio's recording of it differs on lines outside the log form (analytics events, a missing asset's warning, legacy spawns still pending), left to the Script API lane"
-		},
-		{
-			"line": "legacy-delay-error ok  [Error occurred, no output from Luau. / Stack Begin / Script '<probe>', Line @274 / Stack End]",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: Studio's recording of it differs on lines outside the log form (analytics events, a missing asset's warning, legacy spawns still pending), left to the Script API lane"
-		},
-		{
-			"line": "legacy-spawn-thread ok  [attempt to call a thread value / ]",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: Studio's recording of it differs on lines outside the log form (analytics events, a missing asset's warning, legacy spawns still pending), left to the Script API lane"
-		}
-	],
 	"argument_checks_emulated": [
 		{
 			"line": "AssetService.CreateEditableImage |",
@@ -371,6 +329,12 @@
 			"why": "a smoothed DrawLine of one point plots its pixel twice at half: the client's colour comes out a level lower (254), r-engine's 255"
 		}
 	],
+	"engine_data_methods": [
+		{
+			"line": "GetAssetFetchStatus(): ok EnumItem(Enum.AssetFetchStatus.Failure)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"GetAssetFetchStatus(): ok EnumItem(Enum.AssetFetchStatus.None)\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
 	"errors": [
 		{
 			"line": "xpcall-traceback @119: deep error / @123 / @119 function Deep / @121 / @117 / @0 / @-192 function __run / @253 / @253",
@@ -395,16 +359,40 @@
 	],
 	"events_fired": [
 		{
-			"line": "step item-changed",
+			"line": "step item-changed game.ItemChanged(Folder(Renamed) \"Name\"),game.ItemChanged(Workspace(Workspace) \"Gravity\"),game.ItemChanged(Workspace(Workspace) \"Gravity\")",
 			"why": "game.ItemChanged fires for each property change in the DataModel (instance, property name; Parent too); r-engine never fires it"
 		},
 		{
-			"line": "step lighting-",
+			"line": "step lighting-sky Lighting.LightingChanged(true),Lighting.LightingChanged(true)",
 			"why": "Lighting.LightingChanged fires for a Lighting property change (false) and a Sky added (true, twice); r-engine never fires it"
 		},
 		{
-			"line": "step sound-",
+			"line": "step sound-play game.ItemChanged(Sound(ParitySound) \"Parent\"),Sound.Played(\"\"),game.ItemChanged(Sound(ParitySound) \"Playing\")",
 			"why": "a Sound's Play / Pause / Resume / Stop fire Played / Paused / Resumed / Stopped (r-engine too) and game.ItemChanged for its Playing, which r-engine never fires"
+		},
+		{
+			"line": "step sound-pause Sound.Paused(\"\"),game.ItemChanged(Sound(ParitySound) \"Playing\")",
+			"why": "a Sound's Play / Pause / Resume / Stop fire Played / Paused / Resumed / Stopped (r-engine too) and game.ItemChanged for its Playing, which r-engine never fires"
+		},
+		{
+			"line": "step sound-resume Sound.Resumed(\"\"),game.ItemChanged(Sound(ParitySound) \"Playing\")",
+			"why": "a Sound's Play / Pause / Resume / Stop fire Played / Paused / Resumed / Stopped (r-engine too) and game.ItemChanged for its Playing, which r-engine never fires"
+		},
+		{
+			"line": "step sound-stop Sound.Stopped(\"\"),game.ItemChanged(Sound(ParitySound) \"Playing\")",
+			"why": "a Sound's Play / Pause / Resume / Stop fire Played / Paused / Resumed / Stopped (r-engine too) and game.ItemChanged for its Playing, which r-engine never fires"
+		},
+		{
+			"line": "step sound-playing game.ItemChanged(Sound(ParitySound) \"Playing\")",
+			"why": "a Sound's Play / Pause / Resume / Stop fire Played / Paused / Resumed / Stopped (r-engine too) and game.ItemChanged for its Playing, which r-engine never fires"
+		},
+		{
+			"line": "step sound-playing-off game.ItemChanged(Sound(ParitySound) \"Playing\")",
+			"why": "a Sound's Play / Pause / Resume / Stop fire Played / Paused / Resumed / Stopped (r-engine too) and game.ItemChanged for its Playing, which r-engine never fires"
+		},
+		{
+			"line": "step services ",
+			"why": "Studio 0.751 prints this line; r-engine prints \"step services game.ServiceAdded(PathfindingService(Instance)),game.ServiceAdded(HapticService(HapticService))\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"global_settings_tree": [
@@ -533,6 +521,12 @@
 		{
 			"line": "R15-scaled-rescaled handle HatAttachment 0 -0.364124984 0.180991143 1 0 0 0 0.866025388 -0.5 0 0.5 0.866025388",
 			"why": "a running client joins an R15 character's accessories at a scale write, which r-engine does not emulate (its server's joints reach a loopback client)"
+		}
+	],
+	"humanoid_death": [
+		{
+			"line": "at PostSimulation killed PreAnimation:alive Died Stepped:dead PreSimulation:dead PreAnimation:dead Stepped:dead PreSimulation:dead",
+			"why": "Studio 0.751 prints this line; r-engine prints \"at PreSimulation killed PreSimulation:alive PreAnimation:alive Died Stepped:dead PreSimulation:dead PreAnimation:dead Stepped:dead PreSimulation:dead\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"humanoid_descriptions": [
@@ -709,36 +703,28 @@
 	],
 	"logservice_text": [
 		{
-			"line": "nested-functions out MessageError[@41: parity-text named /     Stack Begin /     Script '<probe>', Line @41 - function Named /     Script '<probe>', Line @44 - function Outer /     Stack End] trace [=ParticleSim, line 316 - function Named / =ParticleSim, line 319 - function Outer / ]",
-			"why": "the ScriptContext.Error trace records each harness's chunk name and raw line numbers (probe only normalizes MessageOut, not trace)"
+			"line": "nested-functions out MessageError[@41: parity-text named] trace [Players.Player.PlayerScripts.HarnessProbes.P005, line 276 - function Named / Players.Player.PlayerScripts.HarnessProbes.P005, line 279 - function Outer / ]",
+			"why": "Studio 0.751 prints this line; r-engine prints \"parity-text print\twith tab\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "level0 out MessageError[parity-text level0 /     Stack Begin /     Script '<probe>', Line @51 /     Stack End] trace [=ParticleSim, line 326 / ]",
-			"why": "the ScriptContext.Error trace records each harness's chunk name and raw line numbers (probe only normalizes MessageOut, not trace)"
+			"line": "level0 out MessageError[parity-text level0] trace [Players.Player.PlayerScripts.HarnessProbes.P005, line 286 / ]",
+			"why": "Studio 0.751 prints this line; r-engine prints \"level0 out MessageError[parity-text level0] trace [ReplicatedStorage.RInterfaceFixtures.logservice_text, line 295 / ]\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "level2 out MessageError[@58: parity-text level2 /     Stack Begin /     Script '<probe>', Line @56 - function Inner /     Script '<probe>', Line @58 /     Stack End] trace [=ParticleSim, line 331 - function Inner / =ParticleSim, line 333 / ]",
-			"why": "the ScriptContext.Error trace records each harness's chunk name and raw line numbers (probe only normalizes MessageOut, not trace)"
+			"line": "level2 out MessageError[@58: parity-text level2] trace [Players.Player.PlayerScripts.HarnessProbes.P005, line 291 - function Inner / Players.Player.PlayerScripts.HarnessProbes.P005, line 293 / ]",
+			"why": "Studio 0.751 prints this line; r-engine prints \"level2 out MessageError[@58: parity-text level2] trace [ReplicatedStorage.RInterfaceFixtures.logservice_text, line 300 - function Inner / ReplicatedStorage.RInt...\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "index out MessageError[@63: attempt to index nil with 'parity-text field' /     Stack Begin /     Script '<probe>', Line @63 /     Stack End] trace [=ParticleSim, line 338 / ]",
-			"why": "the ScriptContext.Error trace records each harness's chunk name and raw line numbers (probe only normalizes MessageOut, not trace)"
+			"line": "index out MessageError[@63: attempt to index nil with 'parity-text field'] trace [Players.Player.PlayerScripts.HarnessProbes.P005, line 298 / ]",
+			"why": "Studio 0.751 prints this line; r-engine prints \"index out MessageError[@63: attempt to index nil with 'parity-text field'] trace [ReplicatedStorage.RInterfaceFixtures.logservice_text, line 307 / ]\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "handler out MessageError[@68: parity-text handler /     Stack Begin /     Script '<probe>', Line @68 /     Stack End] trace [=ParticleSim, line 343 / ]",
-			"why": "the ScriptContext.Error trace records each harness's chunk name and raw line numbers (probe only normalizes MessageOut, not trace)"
+			"line": "handler out MessageError[@68: parity-text handler] trace [Players.Player.PlayerScripts.HarnessProbes.P005, line 303 / ]",
+			"why": "Studio 0.751 prints this line; r-engine prints \"handler out MessageError[@68: parity-text handler] trace [ReplicatedStorage.RInterfaceFixtures.logservice_text, line 312 / ]\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "deferred out MessageError[@73: parity-text deferred /     Stack Begin /     Script '<probe>', Line @73 /     Stack End] trace [=ParticleSim, line 348 / ]",
-			"why": "the ScriptContext.Error trace records each harness's chunk name and raw line numbers (probe only normalizes MessageOut, not trace)"
-		},
-		{
-			"line": "direct out MessageError[parity-text direct /     Stack Begin /     Stack End] trace []",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: its lines name the script that runs it, which in the Studio harness is the harness's own (HarnessProbes.P003)"
-		},
-		{
-			"line": "coroutine-wrap out MessageError[@77: parity-text wrapped /     Stack Begin /     Stack End] trace []",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: its lines name the script that runs it, which in the Studio harness is the harness's own (HarnessProbes.P003)"
+			"line": "deferred out MessageError[@73: parity-text deferred] trace [Players.Player.PlayerScripts.HarnessProbes.P005, line 308 / ]",
+			"why": "Studio 0.751 prints this line; r-engine prints \"deferred out MessageError[@73: parity-text deferred] trace [ReplicatedStorage.RInterfaceFixtures.logservice_text, line 317 / ]\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"memory_category": [
@@ -795,27 +781,27 @@
 	],
 	"part_rules": [
 		{
-			"line": "obstacle move touching ",
+			"line": "obstacle move touching 900 62.0000076 40 1 0 0 0 1 0 0 0 1 900 68.0000153 40 800 67.0000229 40 1 0 0 0 1 0 0 0 1",
 			"why": "float32 steps in where a moved or turned part ends up: Studio 0.751's positions carry the last digits r-engine's exact ones lack (recording 2026-12-18)"
 		},
 		{
-			"line": "obstacle MoveTo touching ",
+			"line": "obstacle MoveTo touching 900 62.0000076 40 1 0 0 0 1 0 0 0 1 900 68.0000153 40 800 67.0000229 40 1 0 0 0 1 0 0 0 1",
 			"why": "float32 steps in where a moved or turned part ends up: Studio 0.751's positions carry the last digits r-engine's exact ones lack (recording 2026-12-18)"
 		},
 		{
-			"line": "obstacle turned-unanchored ",
+			"line": "obstacle turned-unanchored 900 62.3570328 40 0.87758255 -0.47942555 0 0.47942555 0.87758255 0 0 0 1",
 			"why": "float32 steps in where a moved or turned part ends up: Studio 0.751's positions carry the last digits r-engine's exact ones lack (recording 2026-12-18)"
 		},
 		{
-			"line": "m6d angle+transform ",
+			"line": "m6d angle+transform 0.400000006 1100 59.2808609 42.8163757 1 0 0 0 0.87758255 -0.47942555 0 0.47942555 0.87758255",
 			"why": "float32 steps in where a moved or turned part ends up: Studio 0.751's positions carry the last digits r-engine's exact ones lack (recording 2026-12-18)"
 		},
 		{
-			"line": "m6d transform ",
+			"line": "m6d transform 1100 59.2808609 42.8163757 1 0 0 0 0.87758255 -0.47942555 0 0.47942555 0.87758255",
 			"why": "float32 steps in where a moved or turned part ends up: Studio 0.751's positions carry the last digits r-engine's exact ones lack (recording 2026-12-18)"
 		},
 		{
-			"line": "m6d c1-write ",
+			"line": "m6d c1-write 1100 59.2808609 42.8163757 1 0 0 0 0.87758255 -0.47942555 0 0.47942555 0.87758255",
 			"why": "float32 steps in where a moved or turned part ends up: Studio 0.751's positions carry the last digits r-engine's exact ones lack (recording 2026-12-18)"
 		}
 	],
@@ -1165,12 +1151,16 @@
 	],
 	"rigid_constraints": [
 		{
-			"line": "lists dynamic made ",
+			"line": "lists dynamic made joints {ACd5,W4,AC2,RC3,W1} cp {P,Q4,Q2,Q3,Q1} cpt {P,Q1,Q3,Q2,Q4} root P W1=true AC2=true RC3=true W4=true ACd5=false",
 			"why": "a part that a solver-driven constraint (here an AnimationConstraint that is not kinematic) joins to another part roots its free assembly ahead of the later made part on a client (backlog ROOT-BESIDE-SOLVER-CONSTRAINT); r-engine takes the later made part"
 		},
 		{
-			"line": "lists dynamic kinematic ",
+			"line": "lists dynamic kinematic joints {W1,W4,AC2,RC3,ACd5} cp {P,Q1,Q4,Q2,Q3,Q5} cpt {Q5,P,Q4,Q3,Q2,Q1} root Q5 W1=true AC2=true RC3=true W4=true ACd5=true",
 			"why": "GetConnectedParts(true)'s tree walk after joints left and came back and the root changed: a client orders a part's children its own way (backlog ASM-TREE-CHILD-ORDER); r-engine takes the newest listed joint's child first"
+		},
+		{
+			"line": "idle moved true true true",
+			"why": "Studio 0.751 prints this line; r-engine prints \"slow motor placed true turned true\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"script_env": [

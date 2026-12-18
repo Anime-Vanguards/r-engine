@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 4; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-27
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 198 of 225 lines all 3 sessions print alike; frame time 233.3 fps (mean 4.29 ms, sd 0.97 ms, 3.00-7.99 ms over 60 Heartbeats) / 224.9 fps (mean 4.45 ms, sd 0.96 ms, 2.99-8.02 ms over 60 Heartbeats) / 180.1 fps (mean 5.55 ms, sd 2.03 ms, 2.00-13.00 ms over 60 Heartbeats); recording parity/actor_messages/2026-12-18-194650-72e163
+# captured: 2026-12-18
 0:-- at a resumption
 0:a defer there
 0:main Heartbeat
@@ -56,10 +56,6 @@
 1:A2 P from PostSimulation at PostSimulation
 1:A2 P synchronized from PostSimulation
 1:A2 P desynchronized from PostSimulation
-1:main Heartbeat
-2:main PreAnimation
-2:main PreSimulation
-2:main PostSimulation
 0:-- chain
 0:main Heartbeat
 0:A1 Chain, sending on
@@ -97,16 +93,6 @@
 1:main PreAnimation
 1:main PreSimulation
 1:main PostSimulation
-1:main Heartbeat
-1:A1 Heartbeat parallel handler
-1:A1 Heartbeat parallel handler synchronized
-1:A2 P from a parallel handler at Heartbeat
-1:A2 P synchronized from a parallel handler
-1:A2 P desynchronized from a parallel handler
-1:A2 S from a parallel handler
-2:main PreAnimation
-2:main PreSimulation
-2:main PostSimulation
 0:-- parallel handler sends
 0:main Heartbeat
 0:A1 PSend parallel
@@ -130,19 +116,13 @@
 1:main PreSimulation
 1:main PostSimulation
 1:main Heartbeat
-1:A1 binding Late
 2:main PreAnimation
 2:main PreSimulation
 2:main PostSimulation
 2:main Heartbeat
-2:A1 Late after the bind
 3:main PreAnimation
 3:main PreSimulation
 3:main PostSimulation
-3:main Heartbeat
-4:main PreAnimation
-4:main PreSimulation
-4:main PostSimulation
 0:-- two bindings
 0:main Heartbeat
 0:A1 Twice second binding 1
@@ -151,20 +131,13 @@
 1:main PreSimulation
 1:main PostSimulation
 1:main Heartbeat
-1:A1 dropped the second: true false
-1:A1 Twice first binding 2
 2:main PreAnimation
 2:main PreSimulation
 2:main PostSimulation
 2:main Heartbeat
-2:A1 Twice first binding 3
 3:main PreAnimation
 3:main PreSimulation
 3:main PostSimulation
-3:main Heartbeat
-4:main PreAnimation
-4:main PreSimulation
-4:main PostSimulation
 0:-- serial and parallel bindings
 0:main Heartbeat
 0:A2 Both second serial b
@@ -174,9 +147,6 @@
 1:main PreSimulation
 1:main PostSimulation
 1:main Heartbeat
-2:main PreAnimation
-2:main PreSimulation
-2:main PostSimulation
 0:-- top level desynchronize
 0:placed D
 0:D top level desynchronizing
@@ -187,9 +157,6 @@
 1:main PreSimulation
 1:main PostSimulation
 1:main Heartbeat
-2:main PreAnimation
-2:main PreSimulation
-2:main PostSimulation
 0:-- message handler desynchronize
 0:main Heartbeat
 0:A1 Desync d

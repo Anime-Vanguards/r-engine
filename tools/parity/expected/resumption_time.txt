@@ -1,16 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
-wait: between Heartbeat > PreAnimation; time() of the Heartbeat before true, of the Heartbeat after false; DistributedGameTime equal true
-delay: between Heartbeat > PreAnimation; time() of the Heartbeat before true, of the Heartbeat after false; DistributedGameTime equal true
-spawn: between Heartbeat > PreAnimation; time() of the Heartbeat before true, of the Heartbeat after false; DistributedGameTime equal true
-task.wait: between PostSimulation > Heartbeat; time() of the Heartbeat before false, of the Heartbeat after true; DistributedGameTime equal true
-task.delay: between PostSimulation > Heartbeat; time() of the Heartbeat before false, of the Heartbeat after true; DistributedGameTime equal true
-wait: task.defer: between Heartbeat > PreAnimation; time() of the Heartbeat before true, of the Heartbeat after false; DistributedGameTime equal true
-wait: BindableEvent: between Heartbeat > PreAnimation; time() of the Heartbeat before true, of the Heartbeat after false; DistributedGameTime equal true
-wait: BindableFunction: between Heartbeat > PreAnimation; time() of the Heartbeat before true, of the Heartbeat after false; DistributedGameTime equal true
-wait: Changed: between Heartbeat > PreAnimation; time() of the Heartbeat before true, of the Heartbeat after false; DistributedGameTime equal true
-task.wait: BindableEvent: between PostSimulation > Heartbeat; time() of the Heartbeat before false, of the Heartbeat after true; DistributedGameTime equal true
-Heartbeat: task.defer: between Heartbeat > PreAnimation; time() of the Heartbeat before true, of the Heartbeat after false; DistributedGameTime equal true
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 3 of 14 lines all 3 sessions print alike; frame time 231.6 fps (mean 4.32 ms, sd 1.51 ms, 1.99-12.96 ms over 60 Heartbeats) / 239.9 fps (mean 4.17 ms, sd 1.07 ms, 1.00-6.04 ms over 60 Heartbeats) / 241 fps (mean 4.15 ms, sd 1.23 ms, 1.00-6.98 ms over 60 Heartbeats); recording parity/resumption_time/2026-12-18-195511-f9014c
+# captured: 2026-12-18
 wait() returned number number true
 delay's function got 2 number number true
 spawn's function got 2 number number true

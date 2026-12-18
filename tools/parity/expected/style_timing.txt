@@ -1,0 +1,23 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 21 of 94 lines all 3 sessions print alike; frame time 239.1 fps (mean 4.18 ms, sd 0.87 ms, 1.98-6.17 ms over 60 Heartbeats) / 211.3 fps (mean 4.73 ms, sd 2.11 ms, 0.99-12.06 ms over 60 Heartbeats) / 241.2 fps (mean 4.15 ms, sd 1.00 ms, 1.99-5.98 ms over 60 Heartbeats); recording parity/style_timing/2026-12-18-195511-64c3ce
+# captured: 2026-12-18
+time 0 delay 0.1 ends 100.0
+  time 0 delay 0.1 100.0 100.0 100.0 100.0 100.0 100.0 100.0 100.0 100.0 100.0 100.0 100.0
+time 0 delay -0.1 ends 100.0
+  time 0 delay -0.1 100.0 100.0 100.0 100.0
+time 0.2 delay -0.3 ends 100.0
+  time 0.2 delay -0.3 100.0 100.0 100.0 100.0 100.0 100.0 100.0 100.0 100.0 100.0 100.0 100.0 100.0 100.0 100.0 100.0
+time 0.2 delay -0.1 reversed after 3 frames ends 0.0
+delay 0.1 retargeted to 50 after 3 frames ends 0.0
+  delay 0.1 retargeted to 50 after 3 frames 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+delay 0.1 back to the start after 3 frames ends 0.0
+  delay 0.1 back to the start after 3 frames 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+delay 0.1 back to the start after 9 frames ends 0.0
+  delay 0.1 back to the start after 9 frames 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+Quart In ends 0.7
+Exponential In ends 0.7
+Bezier In TweenInfo.new TweenInfo.new does not support Enum.EasingStyle.Spring or Enum.EasingStyle.Bezier
+Bezier Out TweenInfo.new TweenInfo.new does not support Enum.EasingStyle.Spring or Enum.EasingStyle.Bezier
+Bezier InOut TweenInfo.new TweenInfo.new does not support Enum.EasingStyle.Spring or Enum.EasingStyle.Bezier
+Spring In TweenInfo.new TweenInfo.new does not support Enum.EasingStyle.Spring or Enum.EasingStyle.Bezier
+Spring Out TweenInfo.new TweenInfo.new does not support Enum.EasingStyle.Spring or Enum.EasingStyle.Bezier
+Spring InOut TweenInfo.new TweenInfo.new does not support Enum.EasingStyle.Spring or Enum.EasingStyle.Bezier

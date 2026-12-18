@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 57 of 58 lines all 3 sessions print alike; frame time 239.8 fps (mean 4.17 ms, sd 0.82 ms, 1.98-6.00 ms over 60 Heartbeats) / 235 fps (mean 4.25 ms, sd 1.30 ms, 1.00-11.00 ms over 60 Heartbeats) / 199.9 fps (mean 5.00 ms, sd 2.46 ms, 2.00-19.98 ms over 60 Heartbeats); recording parity/part_rules/2026-12-18-195511-8183e5
+# captured: 2026-12-18
 active ring HA=true AB=false BC=true CH=true
 active ring-cut HA=false AB=true BC=true CH=true
 active ring-back HA=true AB=false BC=true CH=true
@@ -49,7 +49,6 @@ m6d angle+transform 0.400000006 1100 59.2808609 42.8163757 1 0 0 0 0.87758255 -0
 m6d transform 1100 59.2808609 42.8163757 1 0 0 0 0.87758255 -0.47942555 0 0.47942555 0.87758255
 m6d c1-write 1100 59.2808609 42.8163757 1 0 0 0 0.87758255 -0.47942555 0 0.47942555 0.87758255
 motor reverse 1110 60 40 0.764842212 -0.64421767 0 0.64421767 0.764842212 0 0 0 1 1110 60 43 1 0 0 0 1 0 0 0 1
-motor reached 0.800000012 1110 60 40 0.696706712 -0.717356086 0 0.717356086 0.696706712 0 0 0 1
 motor small step 0.800000012
 shared 1 H1 H1
 shared 2 H1,R2 H1,R2
