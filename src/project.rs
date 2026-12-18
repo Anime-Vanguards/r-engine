@@ -5020,8 +5020,8 @@ fn mount_stepping(engine: &Engine, target: InstanceId, start: WorkspaceStart) {
     if let Some(density) = start.density { set("AirDensity", Value::Number(density as f64)); }
     if let Some(wind) = start.wind { set("GlobalWind", Value::Vector3(wind)); }
     if start.other_solver { crate::world::physics::warn_place_solver(engine); }
-    // Studio 0.749 workspace-settings/touchgroups-pass-through: saved On, group-filtered parts fall through the slab with no
-    // Touched or TouchEnded. The engine knows the member (not scriptable), so its default would hide the saved value.
+    // TouchesUseCollisionGroups: when on, "parts in different groups set to not collide will ignore collisions and touch
+    // events" (its reference page). The engine knows the member (not scriptable), so its default would hide the saved value.
     if let Some(on) = start.touch_groups { set("TouchesUseCollisionGroups", Value::Bool(on)); }
 }
 
