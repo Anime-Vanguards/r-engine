@@ -3455,60 +3455,6 @@
 			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
 		}
 	],
-	"engine_threads": [
-		{
-			"line": "self-log MessageError:Requested module was required recursively /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Self', Line 1 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: it runs at the command bar's identity (4), which a game script in a play test does not have"
-		},
-		{
-			"line": "cycle-log MessageError:Requested module was required recursively /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.CycB', Line 1 /     Stack End | MessageError:Requested module experienced an error while loading /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.CycA', Line 1 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: it runs at the command bar's identity (4), which a game script in a play test does not have"
-		},
-		{
-			"line": "cycle3-log MessageError:Requested module was required recursively /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.C3C', Line 1 /     Stack End | MessageError:Requested module experienced an error while loading /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.C3B', Line 1 /     Stack End | MessageError:Requested module experienced an error while loading /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.C3A', Line 1 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: it runs at the command bar's identity (4), which a game script in a play test does not have"
-		},
-		{
-			"line": "err-plain-log MessageError:ReplicatedStorage.ParityThreads.Plain:2: parity-plain /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Plain', Line 2 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: it runs at the command bar's identity (4), which a game script in a play test does not have"
-		},
-		{
-			"line": "err-late-log MessageError:ReplicatedStorage.ParityThreads.Late:2: parity-late /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Late', Line 2 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: it runs at the command bar's identity (4), which a game script in a play test does not have"
-		},
-		{
-			"line": "err-level2-log MessageError:parity-level2 /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Level2', Line 1 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: it runs at the command bar's identity (4), which a game script in a play test does not have"
-		},
-		{
-			"line": "err-deep-log MessageError:ReplicatedStorage.ParityThreads.Deep:2: parity-deep /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Deep', Line 2 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: it runs at the command bar's identity (4), which a game script in a play test does not have"
-		},
-		{
-			"line": "err-table-log MessageError:Error occurred, no output from Luau. /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Tab', Line 1 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: it runs at the command bar's identity (4), which a game script in a play test does not have"
-		},
-		{
-			"line": "err-unprotected-log MessageError:ReplicatedStorage.ParityThreads.Unprot:1: parity-unprot /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Unprot', Line 1 /     Stack End | MessageError:Requested module experienced an error while loading /     Stack Begin /     Script '<probe>', Line @247 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: it runs at the command bar's identity (4), which a game script in a play test does not have"
-		},
-		{
-			"line": "err-late-waiters-log MessageError:ReplicatedStorage.ParityThreads.ErrLate:2: parity-late2 /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.ErrLate', Line 2 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: it runs at the command bar's identity (4), which a game script in a play test does not have"
-		},
-		{
-			"line": "invoke-err-log MessageError:@343: parity-inv-err /     Stack Begin /     Script '<probe>', Line @343 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: it runs at the command bar's identity (4), which a game script in a play test does not have"
-		},
-		{
-			"line": "invoke-level2-log MessageError:parity-inv-level2 /     Stack Begin /     Script '<probe>', Line @354 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: it runs at the command bar's identity (4), which a game script in a play test does not have"
-		},
-		{
-			"line": "invoke-wait parity-inv-wait/parity-inv-wait parity-inv-wait/parity-inv-wait reuse=false status=suspended",
-			"why": "a 0.747 headless client (this expected file's header) read a BindableFunction callback's thread \"suspended\" after a wait's resumption ended it; a Studio 0.751 play test's client and server read it \"dead\" (callback_threads.luau's wait run, and engine_threads' own 0.751 server recording), as r-engine now does; the client file waits for a 0.751 recording"
-		}
-	],
 	"logservice_methods": [
 		{
 			"line": "thrown 0",

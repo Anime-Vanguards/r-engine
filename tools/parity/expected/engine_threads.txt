@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 4; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-27
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1x1 at device scale null), only the 89 of 89 lines all 3 sessions print alike; frame time 239.6 fps (mean 4.17 ms, sd 0.75 ms, 3.00-6.00 ms over 60 Heartbeats) / 242 fps (mean 4.13 ms, sd 0.83 ms, 1.49-6.06 ms over 60 Heartbeats) / 228.4 fps (mean 4.38 ms, sd 1.45 ms, 2.00-13.95 ms over 60 Heartbeats); recording parity/engine_threads/2026-12-18-153018-254336
+# captured: 2026-12-18
 chunk got=probe same=false requirer=normal own=running yieldable=true after=suspended
 chunk cat=Probe requirer-cat-after=parity-req
 chunk resume-after=false status=dead
@@ -13,13 +13,13 @@ nested-trace ReplicatedStorage.ParityThreads.Inner:1 /
 nested-wait req=@132 /  | chunk=ReplicatedStorage.ParityThreads.Outer2:1 /  | suspended
 nested-wait done=s2
 self error Requested module experienced an error while loading
-self-log MessageError:Requested module was required recursively /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Self', Line 1 /     Stack End
+self-log MessageError:Requested module was required recursively | MessageInfo:Script 'ReplicatedStorage.ParityThreads.Self', Line 1
 self-errors Requested module was required recursively <ReplicatedStorage.ParityThreads.Self, line 1 / > ReplicatedStorage.ParityThreads.Self
 cycle error Requested module experienced an error while loading
-cycle-log MessageError:Requested module was required recursively /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.CycB', Line 1 /     Stack End | MessageError:Requested module experienced an error while loading /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.CycA', Line 1 /     Stack End
+cycle-log MessageError:Requested module was required recursively | MessageInfo:Script 'ReplicatedStorage.ParityThreads.CycB', Line 1 | MessageError:Requested module experienced an error while loading | MessageInfo:Script 'ReplicatedStorage.ParityThreads.CycA', Line 1
 cycle-errors Requested module was required recursively <ReplicatedStorage.ParityThreads.CycB, line 1 / > ReplicatedStorage.ParityThreads.CycB | Requested module experienced an error while loading <ReplicatedStorage.ParityThreads.CycA, line 1 / > ReplicatedStorage.ParityThreads.CycA
 cycle3 error Requested module experienced an error while loading
-cycle3-log MessageError:Requested module was required recursively /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.C3C', Line 1 /     Stack End | MessageError:Requested module experienced an error while loading /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.C3B', Line 1 /     Stack End | MessageError:Requested module experienced an error while loading /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.C3A', Line 1 /     Stack End
+cycle3-log MessageError:Requested module was required recursively | MessageInfo:Script 'ReplicatedStorage.ParityThreads.C3C', Line 1 | MessageError:Requested module experienced an error while loading | MessageInfo:Script 'ReplicatedStorage.ParityThreads.C3B', Line 1 | MessageError:Requested module experienced an error while loading | MessageInfo:Script 'ReplicatedStorage.ParityThreads.C3A', Line 1
 cycle3-errors Requested module was required recursively <ReplicatedStorage.ParityThreads.C3C, line 1 / > ReplicatedStorage.ParityThreads.C3C | Requested module experienced an error while loading <ReplicatedStorage.ParityThreads.C3B, line 1 / > ReplicatedStorage.ParityThreads.C3B | Requested module experienced an error while loading <ReplicatedStorage.ParityThreads.C3A, line 1 / > ReplicatedStorage.ParityThreads.C3A
 cycle-yield nil suspended | first nil suspended
 cross nil nil suspended suspended
@@ -34,25 +34,25 @@ loader-resumes ok res true nil
 loader-resumes-log 
 loader-resumes-errors 
 err-plain error Requested module experienced an error while loading
-err-plain-log MessageError:ReplicatedStorage.ParityThreads.Plain:2: parity-plain /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Plain', Line 2 /     Stack End
+err-plain-log MessageError:ReplicatedStorage.ParityThreads.Plain:2: parity-plain | MessageInfo:Script 'ReplicatedStorage.ParityThreads.Plain', Line 2
 err-plain-errors ReplicatedStorage.ParityThreads.Plain:2: parity-plain <ReplicatedStorage.ParityThreads.Plain, line 2 / > ReplicatedStorage.ParityThreads.Plain
 err-late error Requested module experienced an error while loading
-err-late-log MessageError:ReplicatedStorage.ParityThreads.Late:2: parity-late /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Late', Line 2 /     Stack End
+err-late-log MessageError:ReplicatedStorage.ParityThreads.Late:2: parity-late | MessageInfo:Script 'ReplicatedStorage.ParityThreads.Late', Line 2
 err-late-errors ReplicatedStorage.ParityThreads.Late:2: parity-late <ReplicatedStorage.ParityThreads.Late, line 2 / > ReplicatedStorage.ParityThreads.Late
 err-level2 error Requested module experienced an error while loading
-err-level2-log MessageError:parity-level2 /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Level2', Line 1 /     Stack End
+err-level2-log MessageError:parity-level2 | MessageInfo:Script 'ReplicatedStorage.ParityThreads.Level2', Line 1
 err-level2-errors parity-level2 <ReplicatedStorage.ParityThreads.Level2, line 1 / > ReplicatedStorage.ParityThreads.Level2
 err-deep error Requested module experienced an error while loading
-err-deep-log MessageError:ReplicatedStorage.ParityThreads.Deep:2: parity-deep /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Deep', Line 2 /     Stack End
+err-deep-log MessageError:ReplicatedStorage.ParityThreads.Deep:2: parity-deep | MessageInfo:Script 'ReplicatedStorage.ParityThreads.Deep', Line 2
 err-deep-errors ReplicatedStorage.ParityThreads.Deep:2: parity-deep <ReplicatedStorage.ParityThreads.Deep, line 2 / > ReplicatedStorage.ParityThreads.Deep
 err-table error Requested module experienced an error while loading
-err-table-log MessageError:Error occurred, no output from Luau. /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Tab', Line 1 /     Stack End
+err-table-log MessageError:Error occurred, no output from Luau. | MessageInfo:Script 'ReplicatedStorage.ParityThreads.Tab', Line 1
 err-table-errors Error occurred, no output from Luau. <ReplicatedStorage.ParityThreads.Tab, line 1 / > ReplicatedStorage.ParityThreads.Tab
-err-unprotected-log MessageError:ReplicatedStorage.ParityThreads.Unprot:1: parity-unprot /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Unprot', Line 1 /     Stack End | MessageError:Requested module experienced an error while loading /     Stack Begin /     Script '<probe>', Line @247 /     Stack End
+err-unprotected-log MessageError:ReplicatedStorage.ParityThreads.Unprot:1: parity-unprot | MessageInfo:Script 'ReplicatedStorage.ParityThreads.Unprot', Line 1 | MessageError:Requested module experienced an error while loading
 err-unprotected-errors ReplicatedStorage.ParityThreads.Unprot:1: parity-unprot <ReplicatedStorage.ParityThreads.Unprot, line 1 / > ReplicatedStorage.ParityThreads.Unprot | Requested module experienced an error while loading <<probe>, line @247 / > outside
 nothing-late error Module code did not return exactly one value | error Module code did not return exactly one value | later error Module code did not return exactly one value
 err-late-waiters error Requested module experienced an error while loading | error Requested module experienced an error while loading | later error Requested module experienced an error while loading
-err-late-waiters-log MessageError:ReplicatedStorage.ParityThreads.ErrLate:2: parity-late2 /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.ErrLate', Line 2 /     Stack End
+err-late-waiters-log MessageError:ReplicatedStorage.ParityThreads.ErrLate:2: parity-late2 | MessageInfo:Script 'ReplicatedStorage.ParityThreads.ErrLate', Line 2
 err-late-waiters-errors ReplicatedStorage.ParityThreads.ErrLate:2: parity-late2 <ReplicatedStorage.ParityThreads.ErrLate, line 2 / > ReplicatedStorage.ParityThreads.ErrLate
 cancel same=false ok 
 cancel req=suspended got=nil done=nil | again suspended nil
@@ -63,16 +63,16 @@ invoke same=false status=normal yieldable=true info2=nil nil info3=nil
 invoke cat a=parity-inv b=parity-inv2 invoker-after=parity-inv2
 invoke trace=@309 / 
 invoke reuse=true status=dead resume=false
-invoke-wait parity-inv-wait/parity-inv-wait parity-inv-wait/parity-inv-wait reuse=false status=suspended
+invoke-wait parity-inv-wait/parity-inv-wait parity-inv-wait/parity-inv-wait reuse=false status=dead
 invoke-yield suspended nil
 invoke-err error @343: parity-inv-err
-invoke-err-log MessageError:@343: parity-inv-err /     Stack Begin /     Script '<probe>', Line @343 /     Stack End
+invoke-err-log MessageError:@343: parity-inv-err
 invoke-err-errors @343: parity-inv-err <<probe>, line @343 / > outside
 invoke-late error @349: parity-inv-late
 invoke-late-log 
 invoke-late-errors 
 invoke-level2 error parity-inv-level2
-invoke-level2-log MessageError:parity-inv-level2 /     Stack Begin /     Script '<probe>', Line @354 /     Stack End
+invoke-level2-log MessageError:parity-inv-level2
 invoke-level2-errors parity-inv-level2 <<probe>, line @354 / > outside
 invoke-threads 010000
 invoke-nested 010
