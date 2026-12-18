@@ -345,6 +345,8 @@ fn an_open_floor_gives_a_straight_route() {
             end
             assert(#select(2, Compute({ WaypointSpacing = math.huge }, A, B)) == 2)
             assert(#select(2, Compute({ WaypointSpacing = 10 }, A, B)) == 5)
+            -- a part's material at math.huge is still crossed (Studio 0.751, the docs_pathfinding_routes probe)
+            assert(#select(2, Compute({ Costs = { Plastic = math.huge } }, A, B)) == 11)
             -- round a pillar, never nearer it than the agent's radius
             local Pillar = Part(Vector3.new(6, 20, 6), Vector3.new(0, 10, 0))
             local _, Round = Compute(nil, A, B)

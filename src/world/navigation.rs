@@ -11,7 +11,9 @@
 //!   ([`JUMP_COST`]). With AgentCanClimb it climbs a TrussPart, at the cost "Climb", 1 by default. A PathfindingLink takes it from one
 //!   attachment to the other, and back when IsBidirectional, at its Label's cost.
 //! - **Costs:** a stud costs the material's entry of Costs, 1 by default; in a PathfindingModifier's part, or on it, its Label's.
-//!   math.huge is not traversable. A modifier's PassThrough takes the parts its part encloses, and that part, out of the obstacles.
+//!   math.huge is not traversable, except a part's material, which costs [`DEAREST_MATERIAL`] then: Studio 0.751 routes across a
+//!   floor of a material whose cost is math.huge (r-engine's docs_pathfinding_routes probe, a client and a server). A modifier's
+//!   PassThrough takes the parts its part encloses, and that part, out of the obstacles.
 //! - **The answer:** waypoints from the start to the finish, WaypointSpacing apart at most between the turns, each on the floor. The
 //!   waypoint a jump lands on has the action Jump and the label "Jump", a climb's end the label "Climb", a link's end the action
 //!   Custom and the link's label; any other one Walk, and its area's label ("the name of the navigation area").
@@ -42,6 +44,8 @@ const RISE: f32 = 100.0;
 const LIMIT: f32 = 65_536.0;
 /// How far below a point its floor may be
 const FALL: f32 = 20.0;
+/// What a stud of a part's material costs when Costs gives it math.huge (own: a floor Studio still routes across, the module's notes)
+const DEAREST_MATERIAL: f32 = 1e6;
 
 /// CreatePath's agentParameters
 #[derive(Clone, Debug)]
@@ -276,6 +280,7 @@ impl<'a> Map<'a> {
             return known;
         }
         let cost = self.cost_of(&self.engine.reflection.enum_item_info(item).name);
+        let cost = if cost == f32::INFINITY { DEAREST_MATERIAL } else { cost };
         self.materials.insert(item, cost);
         cost
     }
