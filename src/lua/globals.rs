@@ -1097,7 +1097,7 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     {
         let mut state = engine.state.borrow_mut();
         state.collection.game = Some(game);
-        state.starting.begin(!options.edit_mode(), options.server());
+        state.starting.begin(!options.edit_mode(), options.server(), options.studio);
         state.starting.note(game, "DataModel");
     }
     // A provisional world so services can be reached while the rest is built

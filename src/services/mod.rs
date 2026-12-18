@@ -742,7 +742,7 @@ fn refused_service(engine: &Engine, name: &str) -> Option<&'static str> {
 /// asks, or all of them when one lists or searches the DataModel's children: FindService and an index find them as a client does
 /// (measured likewise: FindService before any GetService answers each).
 fn starting_service(engine: &Engine, name: &str) -> bool {
-    !engine.options.edit_mode() && starting::side_holds_service(name, engine.options.server())
+    !engine.options.edit_mode() && starting::side_holds_service(name, engine.options.server(), engine.options.studio)
 }
 
 /// An index of the DataModel `game` by `name` that names no member or child: nil for a hidden service the client holds
@@ -792,7 +792,7 @@ pub(crate) fn make_service(engine: &Engine, game: InstanceId, service_name: &str
     // from the start: starting.rs)
     if announce
         && Some(state.dom.at(game).class) == reflection.class_id("DataModel")
-        && !starting::holds_service(service_name, engine.options.server())
+        && !starting::holds_service(service_name, engine.options.server(), engine.options.studio)
         && let Some(added) = reflection.name_id("ServiceAdded")
     {
         core::fire_event(&mut state, game, added, vec![Value::Instance(service)]);

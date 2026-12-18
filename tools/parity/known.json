@@ -4236,5 +4236,11 @@
 			"line": "intersect-turned true true false",
 			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
 		}
+	],
+	"service_access": [
+		{
+			"line": "ServerStorage | nil | inst ServerStorage/ServerStorage | inst ServerStorage/ServerStorage | inst ServerStorage/ServerStorage | inst ServerStorage/ServerStorage",
+			"why": "a 0.747 headless capture, whose client had no ServerStorage until GetService made one; r-engine follows an unmodified Studio 0.751 play test, whose client finds its place's ServerStorage, empty, from the start (recording parity-loopback/replicated_services, three sessions). This probe has no Studio recording yet"
+		}
 	]
 }

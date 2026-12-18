@@ -67,6 +67,12 @@ const CLIENT_SERVICES: &[&str] = &[
     "GenerationService", "ScriptProfilerService", "HeapProfilerService", "ModerationService", "VideoService",
 ];
 
+/// What a Studio play test's client holds besides [`CLIENT_SERVICES`]: the place's ServerStorage, empty (Studio makes one in every
+/// place it opens, and the play test's client finds it from the start, with none of its children: an unmodified Studio 0.751 play
+/// test, three sessions, recording parity-loopback/replicated_services; a headless 0.747 client had none). It comes after
+/// ServerScriptService, where a server lists it. A run outside Studio (`--studio false`) has none.
+const STUDIO_CLIENT_SERVICES: &[&str] = &["ServerStorage"];
+
 /// [`CLIENT_SERVICES`] on a server. (ServerStorage is where Studio's server lists it; a place without one lists it last.)
 const SERVER_SERVICES: &[&str] = &[
     "Workspace", "RunService", "GuiService", "Stats", "TimerService", "SoundService", "VideoCaptureService", "LogService",
@@ -117,6 +123,8 @@ struct Connection {
 pub struct Starting {
     play: bool,
     server: bool,
+    /// A run in Studio: a client holds [`STUDIO_CLIENT_SERVICES`] too
+    studio: bool,
     /// What holds starting children that are not made yet
     waiting: Vec<InstanceId>,
     /// The highest slot in `waiting`: a look at the children of anything above it is one compare
@@ -146,8 +154,8 @@ enum Own {
 
 impl Starting {
     /// An engine's as it starts: a play run's or edit mode's, a server's or a client's
-    pub fn begin(&mut self, play: bool, server: bool) {
-        (self.play, self.server) = (play, server);
+    pub fn begin(&mut self, play: bool, server: bool, studio: bool) {
+        (self.play, self.server, self.studio) = (play, server, studio);
     }
 
     /// Whether no player's connection waits to end at the next network step ([`end_connections`])
@@ -222,13 +230,15 @@ pub fn finish_load(engine: &Engine) {
 /// Whether the DataModel's GetService of `name` makes nothing new (no ServiceAdded): a service either side's client holds from the
 /// start, and on a server its own. A server's SpawnerService is made by the first character's spawn (a game script gets it from then
 /// on; r-engine's spawns do not make it).
-pub fn holds_service(name: &str, server: bool) -> bool {
-    CLIENT_SERVICES.contains(&name) || (server && (name == "SpawnerService" || SERVER_SERVICES.contains(&name)))
+pub fn holds_service(name: &str, server: bool, studio: bool) -> bool {
+    CLIENT_SERVICES.contains(&name)
+        || (server && (name == "SpawnerService" || SERVER_SERVICES.contains(&name)))
+        || (!server && studio && STUDIO_CLIENT_SERVICES.contains(&name))
 }
 
 /// Whether the DataModel of a play run's client (a server's with `server`) holds `name` from the start
-pub fn side_holds_service(name: &str, server: bool) -> bool {
-    if server { SERVER_SERVICES.contains(&name) } else { CLIENT_SERVICES.contains(&name) }
+pub fn side_holds_service(name: &str, server: bool, studio: bool) -> bool {
+    if server { SERVER_SERVICES.contains(&name) } else { CLIENT_SERVICES.contains(&name) || (studio && STUDIO_CLIENT_SERVICES.contains(&name)) }
 }
 
 fn create(state: &mut State, reflection: &Reflection, class_name: &str, name: &str) -> Option<InstanceId> {
@@ -256,7 +266,16 @@ pub fn make(engine: &Engine, id: InstanceId) {
     match &*reflection.class(state.dom.at(id).class).name {
         "DataModel" => {
             let names = if state.starting.server { SERVER_SERVICES } else { CLIENT_SERVICES };
-            let services: Vec<InstanceId> = names.iter().filter_map(|name| service(state, reflection, id, name)).collect();
+            let mut services: Vec<InstanceId> = Vec::with_capacity(names.len() + 1);
+            for name in names {
+                services.extend(service(state, reflection, id, name));
+                // (a Studio play test's client: its place's ServerStorage, after ServerScriptService as a server lists it)
+                if *name == "ServerScriptService" && !state.starting.server && state.starting.studio {
+                    for extra in STUDIO_CLIENT_SERVICES {
+                        services.extend(service(state, reflection, id, extra));
+                    }
+                }
+            }
             state.dom.lead_children(id, &services);
         }
         "Workspace" => {
