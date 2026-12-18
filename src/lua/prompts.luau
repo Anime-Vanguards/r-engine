@@ -15,7 +15,11 @@ local ProfileOf, Web, Copied, ListPages, Holds = Profiles.ProfileOf, Profiles.We
 local SHOWN = 0.5 -- (how long a prompt is open: ours)
 local WEB_SECONDS = Profiles.WEB_SECONDS
 local Players = game:GetService("Players")
-local Market = game:GetService("MarketplaceService")
+-- (looked up where it is used: a service this script made at load would exist only in runs whose profile loads it, and every
+-- instance made after it would take another id; stubs.rs load_profile refuses a load that makes one)
+local function Market()
+	return game:GetService("MarketplaceService")
+end
 
 R.Bought = R.Bought or {}
 
@@ -78,7 +82,7 @@ local function Deliver(UserId)
 					Ok, Answer = pcall(Handler.Function, Info)
 					Granted = Ok and Answer == Enum.ReceiptDecision.Processed
 				else
-					local Callback = R.GetCallback(Market, "ProcessReceipt")
+					local Callback = R.GetCallback(Market(), "ProcessReceipt")
 					if Callback then
 						Ok, Answer = pcall(Callback, Info)
 						Granted = Ok and Answer == Enum.ProductPurchaseDecision.PurchaseGranted
@@ -166,7 +170,7 @@ local function Bulk(Player, LineItems, Done)
 		table.insert(Items, { type = Line.Type, id = tostring(Line.Id), status = Status })
 	end
 	local Status = if Done then Enum.MarketplaceBulkPurchasePromptStatus.Completed else Enum.MarketplaceBulkPurchasePromptStatus.Aborted
-	R.FireEvent(Market, "PromptBulkPurchaseFinished", Player, Status, { RobuxSpent = Spent, Items = Items })
+	R.FireEvent(Market(), "PromptBulkPurchaseFinished", Player, Status, { RobuxSpent = Spent, Items = Items })
 end
 -- A prompt has closed, on each side: what was bought is the player's before the event tells ("When `PromptGamePassPurchaseFinished`
 -- fires, it updates the cache"), then the server's part
@@ -180,7 +184,7 @@ local function Closed(Name, Player, Done, Id)
 		Give(Player, Purchase.Sells, Id, not Purchase.Ends)
 	end
 	if Purchase.Event then
-		R.FireEvent(Market, Purchase.Event, Purchase.Arguments(Player, Id, Done))
+		R.FireEvent(Market(), Purchase.Event, Purchase.Arguments(Player, Id, Done))
 	end
 	if Done and R.Side == "server" then
 		if Purchase.Status then
@@ -199,7 +203,7 @@ local function Show(Name, Player, Id)
 	task.delay(SHOWN, function()
 		Closed(Name, Player, Done, Id)
 		if R.Side ~= "server" and R.SendChat then
-			R.SendChat(Market, nil, Name, Done, Id)
+			R.SendChat(Market(), nil, Name, Done, Id)
 		end
 	end)
 end
@@ -220,7 +224,7 @@ end
 
 local function Purchase(Name, Player, Id)
 	if R.Side == "server" and R.SendChat then
-		R.SendChat(Market, Player, Name, Id)
+		R.SendChat(Market(), Player, Name, Id)
 	else
 		Show(Name, Player, Id)
 	end
@@ -464,7 +468,7 @@ R.PromptMethods = function()
 			end
 			Profiles.Join(Player, GroupId)
 			if R.SendChat then
-				R.SendChat(Market, nil, "PromptJoinAsync", true, GroupId)
+				R.SendChat(Market(), nil, "PromptJoinAsync", true, GroupId)
 			end
 			return Status.Joined
 		end)

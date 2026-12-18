@@ -140,6 +140,22 @@ fn profile_fields(lua: &Lua, profile: &crate::client_profile::ClientProfile) -> 
 /// The client profile's answers in the stubs (profile.luau, then prompts.luau over what it returns), loaded once into `r` (R): each
 /// member they replace is wrapped, found through `Original(Class, Name)`
 fn load_profile(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<()> {
+    // (they make no instance: a profile that sets a field loads them and one that sets none does not, so an instance made here,
+    // a service looked up at load, would exist in one run and not the other, and every instance after it would take another id)
+    let made = engine.state.borrow().dom.created();
+    load_profile_scripts(lua, engine, r)?;
+    let now = engine.state.borrow().dom.created();
+    if now != made {
+        return Err(LuaError::runtime(format!(
+            "loading the client profile's answers (profile.luau, prompts.luau) made {} instance(s): look a service up where it is used",
+            now - made
+        )));
+    }
+    Ok(())
+}
+
+/// [`load_profile`]'s loading
+fn load_profile_scripts(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<()> {
     let shared = engine.lua.borrow().shared.clone().ok_or_else(|| LuaError::runtime("shared globals"))?;
     let chunk = modules::load_engine_luau_in(lua, engine, PROFILE, "=r-interface.profile", Some(shared.clone()))?;
     let prompts = modules::load_engine_luau_in(lua, engine, PROMPTS, "=r-interface.prompts", Some(shared))?;
