@@ -30,7 +30,9 @@ jobs:
           export AR_aarch64_linux_android="$ndk/llvm-ar"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CC_aarch64_linux_android"
           export CXXSTDLIB_aarch64_linux_android=c++_static
-          export CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-lc++abi"
+          # Rust passes -nodefaultlibs, but Luau's ARM64 JIT needs compiler-rt's __clear_cache.
+          builtins=$("$CC_aarch64_linux_android" --print-libgcc-file-name)
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-lc++abi -C link-arg=$builtins"
           cargo build --release --locked --target "$TARGET" --bin r-engine
           mkdir assets
           for bin in r-engine; do
