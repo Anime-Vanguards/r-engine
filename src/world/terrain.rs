@@ -2,9 +2,10 @@
 //! occupancy, written by `FillBlock`, `FillBall`, `FillWedge`, `FillRegion`, `WriteVoxels` and an explosion's crater, read by
 //! `ReadVoxels` and counted by `CountCells`. Nothing collides with it yet: the cells are data only.
 //!
-//! Every rule below was fitted to Studio 0.749's cells, read back one by one with ReadVoxels (tools/physics/scenarios/terrain/
-//! voxels-fillblock, -fillball, -crater, -fillwedge and -edges): in float32 arithmetic, the fills and the crater give 52,626 of
-//! the 52,632 cells those dumps hold exactly.
+//! Every rule below gives the cells unmodified Studio 0.751 reads back one by one with ReadVoxels, in five scenes of documented
+//! terrain calls recorded on a server, two sessions alike each (eng-api-2/studio-terrain-voxels: studio_terrain_voxels_fillblock,
+//! _fillball, _crater and _fillwedge; eng-api-2/studio-terrain-edges: studio_terrain_count_cells_edges): in float32
+//! arithmetic, 53,495 of the 53,497 cells those dumps hold exactly (the crater's with physics on, which explosions need).
 //!
 //! - **A cell** holds a material and an occupancy byte `b` (0 to 255). ReadVoxels reads `(b + 1) / 256`, and a cell with `b`
 //!   0 is empty: Air at 0 (measured: every occupancy Studio returned is k/256 with k = 0 or 2 to 256).
@@ -26,9 +27,11 @@
 //! - **Regions** (ReadVoxels, WriteVoxels, FillRegion): the cells from `floor(min / 4)` to `floor(max / 4)`, the last one
 //!   excluded, so an unaligned region is read and written (a Region3 from +1 to +9 reads two cells, its first the cell at 0).
 //!
-//! Not matched: six cells of a wedge rolled by π (voxels-fillwedge upside-down), where the slope or an edge lands on a rounding
-//! tie that Studio's float order breaks the other way; and CountCells after voxels-edges' writes, where Studio counts 282 and
-//! the cells read back hold 261 non-empty ones (r-engine counts those).
+//! Not matched: two cells of a wedge rolled by π (studio_terrain_voxels_fillwedge upside-down), which read 0.5 in Studio and
+//! 0.50390625 here, where the slope or an edge lands on a rounding tie that Studio's float order breaks the other way; and
+//! CountCells after studio_terrain_count_cells_edges' writes, where Studio counts 282 and the cells read back hold 261 non-empty
+//! ones (r-engine counts those). Studio counts single cells in 8-cell blocks rounded up to even (studio-terrain-count-3), but
+//! that rule gives 288 for the scene's own cells, so CountCells' rule is not known.
 use std::rc::Rc;
 use std::sync::OnceLock;
 
@@ -434,7 +437,8 @@ fn axes(frame: &Affine3A) -> [Vec3; 3] {
 }
 
 /// A point in the frame's own axes, as Studio's float32 arithmetic gives it: each axis's dot product with the offset from the
-/// frame's position, summed from x to z (another order breaks the rounding ties of voxels-fillwedge's rolled wedge otherwise)
+/// frame's position, summed from x to z (another order breaks the rounding ties of studio_terrain_voxels_fillwedge's rolled wedge
+/// otherwise)
 fn local(point: Vec3, position: Vec3, axes: &[Vec3; 3]) -> [f32; 3] {
     let d = point - position;
     axes.map(|a| a.x * d.x + a.y * d.y + a.z * d.z)
@@ -1245,8 +1249,9 @@ mod tests {
 
     const ROCK: u8 = 8;
 
-    /// voxels-fillblock: an aligned 24-stud block fills 216 whole cells; one moved by (1, 0.5, 2) fills partial cells to the least
-    /// of its three overlaps (0.75 and 0.5 read 0.75 and 129/256), and a 2-stud block on a corner fills 8 cells at 65/256.
+    /// studio_terrain_voxels_fillblock: an aligned 24-stud block fills 216 whole cells; one moved by (1, 0.5, 2) fills partial
+    /// cells to the least of its three overlaps (0.75 and 0.5 read 0.75 and 129/256), and a 2-stud block on a corner fills 8
+    /// cells at 65/256.
     #[test]
     fn fill_block_takes_the_least_overlap() {
         let mut voxels = Voxels::default();
@@ -1265,8 +1270,8 @@ mod tests {
         assert_eq!(voxels.get(at(159, 31, -1)).read(), 0.25390625);
     }
 
-    /// voxels-fillblock yaw45: a 16-stud cube turned 45° fills the cells 12 studs (L1) from its axis at 98/256, the cells within
-    /// 8 whole.
+    /// studio_terrain_voxels_fillblock yaw45: a 16-stud cube turned 45° fills the cells 12 studs (L1) from its axis at 98/256,
+    /// the cells within 8 whole.
     #[test]
     fn fill_block_turns_with_its_frame() {
         let mut voxels = Voxels::default();
@@ -1290,7 +1295,7 @@ mod tests {
         assert_eq!(sum(&cut, at(13, 13, 13), at(18, 18, 18)), 180.15625);
     }
 
-    /// voxels-crater r8-water and r8-rock-water: a crater leaves Water and cuts the rock beside it.
+    /// studio_terrain_voxels_crater r8-water and r8-rock-water: a crater leaves Water and cuts the rock beside it.
     #[test]
     fn crater_leaves_water() {
         let mut voxels = Voxels::default();
@@ -1301,7 +1306,8 @@ mod tests {
         assert_eq!(voxels.get(at(16, 16, 15)), Cell::EMPTY);
     }
 
-    /// voxels-fillball fill-r4-corner: a radius-4 ball on a cell corner fills its 8 cells at (4 − √12)/4 + 0.5, 163/256.
+    /// studio_terrain_voxels_fillball fill-r4-corner: a radius-4 ball on a cell corner fills its 8 cells at (4 − √12)/4 + 0.5,
+    /// 163/256.
     #[test]
     fn fill_ball_falls_off_with_distance() {
         let mut voxels = Voxels::default();
@@ -1310,8 +1316,8 @@ mod tests {
         assert_eq!(voxels.get(at(31, 31, -1)).read(), 0.63671875);
     }
 
-    /// voxels-fillblock's overlapping fills: Water never replaces rock; rock replaces Water from an equal byte up and leaves a
-    /// fuller Water cell; Air leaves min(b, 255 − air).
+    /// studio_terrain_voxels_fillblock's overlapping fills: Water never replaces rock; rock replaces Water from an equal byte up
+    /// and leaves a fuller Water cell; Air leaves min(b, 255 − air).
     #[test]
     fn fills_meet_what_cells_hold() {
         let rock = |b| Cell { material: ROCK, occupancy: b };
@@ -1325,8 +1331,9 @@ mod tests {
         assert_eq!(merge(rock(255), Fill::Crater, 255).occupancy, 0);
     }
 
-    /// voxels-fillwedge plain: a 12 × 8 × 16 wedge on a cell corner fills, in a whole-x column, (y −2, z −2) at 129/256, (y −2, z 2
-    /// and 6) whole, (y 2, z 6) at 129/256 and nothing at z −6; plain-offset's cell past its tall face is whole.
+    /// studio_terrain_voxels_fillwedge plain: a 12 × 8 × 16 wedge on a cell corner fills, in a whole-x column, (y −2, z −2) at
+    /// 129/256, (y −2, z 2 and 6) whole, (y 2, z 6) at 129/256 and nothing at z −6; plain-offset's cell past its tall face is
+    /// whole.
     #[test]
     fn fill_wedge_fills_a_staircase() {
         let mut voxels = Voxels::default();
@@ -1339,7 +1346,7 @@ mod tests {
         assert_eq!(voxels.get(at(63, 32, 2)).occupancy, 223);
     }
 
-    /// voxels-edges write-odd: WriteVoxels stores floor(v · 255): 0.5 reads 0.5, 0.333 reads 85/256.
+    /// studio_terrain_count_cells_edges write-odd: WriteVoxels stores floor(v · 255): 0.5 reads 0.5, 0.333 reads 85/256.
     #[test]
     fn written_occupancy_floors() {
         assert_eq!(written_byte(0.5), 127);
@@ -1350,9 +1357,9 @@ mod tests {
         assert_eq!(Cell { material: ROCK, occupancy: 127 }.read(), 0.5);
     }
 
-    /// voxels-edges, through the methods: ReadVoxels' arrays and Size for aligned, unaligned, empty and flat regions, its errors,
-    /// WriteVoxels read back cell by cell and its shape errors, the fills' errors, Plastic filling Grass, FillRegion's whole cells
-    /// and CountCells.
+    /// studio_terrain_count_cells_edges, through the methods: ReadVoxels' arrays and Size for aligned, unaligned, empty and flat
+    /// regions, its errors, WriteVoxels read back cell by cell and its shape errors, the fills' errors, Plastic filling Grass,
+    /// FillRegion's whole cells and CountCells (the non-empty cells: Studio's count differs, in the notes at the top).
     #[test]
     fn voxel_methods_answer_as_studio_does() {
         let (lua, engine) = super::super::tests::start();
