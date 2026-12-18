@@ -1,0 +1,55 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 53 of 64 lines all 3 sessions print alike; recording parity-server/text_bounds_cloud/2026-12-17-102228-f44496
+# captured: 2026-12-17
+first call returned: 36 20
+the same face from a metamethod: ok 36 20
+family "rbxassetid://11702779409 " Bold from a metamethod: ok 36 20
+family "rbxassetid:// 11702779409" Bold from a metamethod: ok 36 20
+family "https://www.roblox.com/asset/?id=11702779409" Bold from a metamethod: ok 36 20
+family "HTTPS://www.roblox.com/asset?id=11702779409" Bold from a metamethod: ok 36 20
+PT Serif Regular: 38 20
+PT Serif Thin from a metamethod: ok 38 20
+PT Serif Medium from a metamethod: ok 38 20
+PT Serif Bold: 41 20
+PT Serif ExtraBold from a metamethod: ok 41 20
+cloud 11702779409 Bold Normal "Hello world, Level 12" 140 20
+cloud 11702779409 Bold Normal "Join Match" 79 20
+cloud 11702779409 Bold Normal "x2 +5%" 49 20
+cloud 11702779409 Bold Normal wraps 60 28
+cloud 11702779409 Bold Italic "Hello world, Level 12" 141 20
+cloud 11702779409 Bold Italic "Join Match" 80 20
+cloud 11702779409 Bold Italic "x2 +5%" 49 20
+cloud 11702779409 Bold Italic wraps 60 28
+cloud 11702779409 ExtraBold Normal "Hello world, Level 12" 141 20
+cloud 11702779409 ExtraBold Normal "Join Match" 80 20
+cloud 11702779409 ExtraBold Normal "x2 +5%" 50 20
+cloud 11702779409 ExtraBold Normal wraps 38 42
+cloud 11702779409 Medium Normal "Hello world, Level 12" 136 20
+cloud 11702779409 Medium Normal "Join Match" 78 20
+cloud 11702779409 Medium Normal "x2 +5%" 49 20
+cloud 11702779409 Medium Normal wraps 58 28
+cloud 12187607287 ExtraBold Normal "Hello world, Level 12" 141 20
+cloud 12187607287 ExtraBold Normal "Join Match" 73 20
+cloud 12187607287 ExtraBold Normal "x2 +5%" 48 20
+cloud 12187607287 ExtraBold Normal wraps 60 28
+cloud 12187606624 Bold Normal "Hello world, Level 12" 158 20
+cloud 12187606624 Bold Normal "Join Match" 83 20
+cloud 12187606624 Bold Normal "x2 +5%" 53 20
+cloud 12187606624 Bold Normal wraps 44 42
+cloud 12187365977 ExtraBold Normal "Hello world, Level 12" 182 20
+cloud 12187365977 ExtraBold Normal "Join Match" 101 20
+cloud 12187365977 ExtraBold Normal "x2 +5%" 63 20
+cloud 12187365977 ExtraBold Normal wraps 52 42
+cloud 16658246179 Regular Normal "Hello world, Level 12" 210 20
+cloud 16658246179 Regular Normal "Join Match" 100 20
+cloud 16658246179 Regular Normal "x2 +5%" 60 20
+cloud 16658246179 Regular Normal wraps 57 42
+cloud face 12187606624 ExtraLight Normal measures as 12187606624 Regular Normal true
+cloud face 12187606624 SemiBold Italic measures as 12187606624 Bold Italic true
+cloud face 12187365977 Thin Normal measures as 12187365977 Regular Normal true
+cloud face 12187365977 Thin Normal measures as 12187365977 Light Normal false
+cloud face 16658246179 Heavy Italic measures as 16658246179 Bold Normal true
+cloud face 11702779409 SemiBold Normal measures as 11702779409 Bold Normal false
+family "RBXASSETID://11702779409" error Temp read failed.
+family " rbxassetid://11702779409" error Temp read failed.
+family "foo://11702779409" error Temp read failed.
+family "11702779409" error Temp read failed.

@@ -1,0 +1,69 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 67 of 67 lines all 3 sessions print alike; recording parity-server/text_bounds_text/2026-12-17-103730-c6a66e
+# captured: 2026-12-17
+size 8 19 8
+size 10 23 10
+size 13 29 13
+size 15 33 15
+size 16 35 16
+size 24 52 24
+size 36 76 36
+size 48 101 48
+size 100 209 100
+width 0 378 14 as GetTextSize
+width 1 11 714 as GetTextSize
+width 10 10 672 as GetTextSize
+width 40 39 182 as GetTextSize
+width 100 100 56 as GetTextSize
+width 150 142 42 as GetTextSize
+width 220 212 28 as GetTextSize
+width 1000 378 14 as GetTextSize
+width -10 378 14 as GetTextSize
+width inf 378 14 as GetTextSize
+width 99.5 98 70 as GetTextSize
+text "" 0 0 20
+text "" 30 0 20
+text "\x0A" 0 0 40
+text "\x0A" 30 0 40
+text "a\x0Ab" 0 11 40
+text "a\x0Ab" 30 11 40
+text "Hello\x0A" 0 43 40
+text "Hello\x0A" 30 22 60
+text "\x0AHello" 0 43 40
+text "\x0AHello" 30 22 60
+text "a\x0A\x0Ab" 0 11 60
+text "a\x0A\x0Ab" 30 11 60
+text "  Hello  " 0 61 20
+text "  Hello  " 30 30 60
+text "Hello " 0 48 20
+text "Hello " 30 26 40
+text " " 0 4 20
+text " " 30 4 20
+text "Hello world again and again" 0 231 20
+text "Hello world again and again" 30 26 200
+text "a	b" 0 as GetTextSize
+text "a	b" 30 as GetTextSize
+text "héllo" 0 as GetTextSize
+text "héllo" 30 as GetTextSize
+text "日本" 0 as GetTextSize
+text "日本" 30 as GetTextSize
+text "a\x0Db" 0 as GetTextSize
+text "a\x0Db" 30 as GetTextSize
+rich "Hello" 43 20 | 43 20
+rich "<b>Hello</b>" 117 20 | 43 20
+rich "a &amp; b" 82 20 | 42 20
+rich "<font size="30">Big</font> small" 280 20 | 87 30
+rich "x<br/>y" 69 20 | 10 40
+rich "<b>Hello" 75 20 | error Error parsing rich text
+rich "a < b" 40 20 | error Error parsing rich text
+nil: error Argument 1 missing or nil
+no argument: error Argument 1 missing or nil
+a Part: error Argument 1 is invalid: expected 'GetTextBoundsParams' instance type
+a table: error Unable to cast value to Object
+a string: error Unable to cast value to Object
+a number: error Unable to cast value to Object
+a '.' call: error Expected ':' not '.' calling member function GetTextBoundsAsync
+a '.' call with the service: ok 15 20
+an empty family: error Font with empty asset ID passed to TextService:GetTextBoundsAsync()
+a family that is no file: error Temp read failed.
+destroyed params: ok 43 20
+a Font assigned an Enum.Font: error Unable to assign property Font. Font expected, got EnumItem

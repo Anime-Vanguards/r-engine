@@ -1,0 +1,89 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; GUI 1920x1080 at device scale 1.5), 3 sessions print the same 87 lines; recording parity/text_bounds_faces/2026-12-17-223550-e07a91
+# captured: 2026-12-17
+Enum.Font.Legacy measures as GetTextSize does
+Enum.Font.Arial measures as GetTextSize does
+Enum.Font.ArialBold measures as GetTextSize does
+Enum.Font.SourceSans measures as GetTextSize does
+Enum.Font.SourceSansBold measures as GetTextSize does
+Enum.Font.SourceSansLight measures as GetTextSize does
+Enum.Font.SourceSansItalic measures otherwise
+Enum.Font.Bodoni measures as GetTextSize does
+Enum.Font.Garamond measures as GetTextSize does
+Enum.Font.Cartoon measures as GetTextSize does
+Enum.Font.Code measures as GetTextSize does
+Enum.Font.Highway measures as GetTextSize does
+Enum.Font.SciFi measures as GetTextSize does
+Enum.Font.Arcade measures as GetTextSize does
+Enum.Font.Fantasy measures as GetTextSize does
+Enum.Font.Antique measures as GetTextSize does
+Enum.Font.SourceSansSemibold measures as GetTextSize does
+Enum.Font.Gotham measures as GetTextSize does
+Enum.Font.GothamMedium measures as GetTextSize does
+Enum.Font.GothamBold measures as GetTextSize does
+Enum.Font.GothamBlack measures as GetTextSize does
+Enum.Font.AmaticSC measures as GetTextSize does
+Enum.Font.Bangers measures as GetTextSize does
+Enum.Font.Creepster measures as GetTextSize does
+Enum.Font.DenkOne measures as GetTextSize does
+Enum.Font.Fondamento measures as GetTextSize does
+Enum.Font.FredokaOne measures as GetTextSize does
+Enum.Font.GrenzeGotisch measures as GetTextSize does
+Enum.Font.IndieFlower measures as GetTextSize does
+Enum.Font.JosefinSans measures as GetTextSize does
+Enum.Font.Jura measures as GetTextSize does
+Enum.Font.Kalam measures as GetTextSize does
+Enum.Font.LuckiestGuy measures as GetTextSize does
+Enum.Font.Merriweather measures as GetTextSize does
+Enum.Font.Michroma measures as GetTextSize does
+Enum.Font.Nunito measures as GetTextSize does
+Enum.Font.Oswald measures as GetTextSize does
+Enum.Font.PatrickHand measures as GetTextSize does
+Enum.Font.PermanentMarker measures as GetTextSize does
+Enum.Font.Roboto measures as GetTextSize does
+Enum.Font.RobotoCondensed measures as GetTextSize does
+Enum.Font.RobotoMono measures as GetTextSize does
+Enum.Font.Sarpanch measures as GetTextSize does
+Enum.Font.SpecialElite measures as GetTextSize does
+Enum.Font.TitilliumWeb measures as GetTextSize does
+Enum.Font.Ubuntu measures as GetTextSize does
+Enum.Font.BuilderSans measures as GetTextSize does
+Enum.Font.BuilderSansMedium measures as GetTextSize does
+Enum.Font.BuilderSansBold measures as GetTextSize does
+Enum.Font.BuilderSansExtraBold measures as GetTextSize does
+Enum.Font.Arimo measures as GetTextSize does
+Enum.Font.ArimoBold measures as GetTextSize does
+face FredokaOne.json Bold Normal measures as Enum.Font.FredokaOne
+face FredokaOne.json Heavy Italic measures as Enum.Font.FredokaOne
+face SourceSansPro.json Medium Normal measures as Enum.Font.SourceSans
+face SourceSansPro.json Thin Normal measures as Enum.Font.SourceSans
+face SourceSansPro.json ExtraBold Normal measures as Enum.Font.SourceSansBold
+face SourceSansPro.json Heavy Normal measures as no Enum.Font face
+face SourceSansPro.json Bold Italic measures as no Enum.Font face
+face GothamSSm.json Light Normal measures as no Enum.Font face
+face GothamSSm.json SemiBold Normal measures as no Enum.Font face
+face BuilderSans.json Heavy Normal measures as Enum.Font.BuilderSansBold
+face BuilderSans.json SemiBold Normal measures as no Enum.Font face
+face Bangers.json Bold Italic measures as Enum.Font.Bangers
+face Arial.json Regular Italic measures as Enum.Font.Arial
+face Roboto.json Bold Normal measures as no Enum.Font face
+FredokaOne Bold: 94 20
+face Montserrat.json SemiBold 175 20
+face GothamSSm.json SemiBold 175 20
+face Roboto.json Bold 165 20
+face SourceSansPro.json Heavy 155 20
+face Roboto.json ExtraBold Normal measures as Roboto.json Bold Normal true
+face Roboto.json ExtraLight Normal measures as Roboto.json Regular Normal true
+face Roboto.json Thin Normal measures as Roboto.json Regular Normal false
+face SourceSansPro.json ExtraBold Normal measures as SourceSansPro.json Bold Normal true
+face GrenzeGotisch.json SemiBold Italic measures as GrenzeGotisch.json Bold Normal true
+face Montserrat.json Regular Normal measures as GothamSSm.json Regular Normal true
+face LegacyArimo.json Bold Normal measures as Arimo.json Bold Normal true
+face BuilderMono.json Regular Normal measures as Inconsolata.json Regular Normal false
+family "roboto.json" 89 20
+family "ROBOTO.JSON" 89 20
+family "Roboto.json " 89 20
+family "../families/Roboto.json" 89 20
+family "Roboto" error Temp read failed.
+family "Gotham.json" error Temp read failed.
+family "SourceSans.json" error Temp read failed.
+a family with no scheme: error Temp read failed.
