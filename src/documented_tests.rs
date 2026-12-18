@@ -25,7 +25,7 @@ fn run(options: Options, source: &str, seconds: f64) -> Vec<String> {
 
 /// [`run`] for a player with a mouse and a keyboard when `hands`: `Point(x, y)` moves the mouse, `Button(right, down, taken)` presses
 /// it or lets it go and `Key(name, down)` a key, as a host that replays input does (world/interact.rs); `Press(button, down)`,
-/// `Push(stick, x, y)` and `At(pointer, x, y)` give the InputActions a GuiButton, a thumbstick and a pointer.
+/// `Push(stick, x, y)`, `At(pointer, x, y)` and `Moved(code, x, y)` give the InputActions a GuiButton, a thumbstick, a pointer and a movement.
 #[inline(never)]
 fn run_with_hands(options: Options, source: &str, seconds: f64, hands: bool) -> Vec<String> {
     let engine = Engine::new(options).expect("engine");
@@ -76,7 +76,12 @@ fn run_with_hands(options: Options, source: &str, seconds: f64, hands: bool) -> 
             input_actions::deliver_position(&at, code(&at, &pointer), [x, y]);
             Ok(())
         });
-        for (name, function) in [("Point", point), ("Button", button), ("Key", key), ("Mouse", mouse), ("Press", press), ("Push", push), ("At", at_point)] {
+        let at = engine.clone();
+        let moved = lua.create_function(move |_, (what, x, y): (String, f32, f32)| {
+            input_actions::deliver_motion(&at, code(&at, &what), [x, y]);
+            Ok(())
+        });
+        for (name, function) in [("Moved", moved), ("Point", point), ("Button", button), ("Key", key), ("Mouse", mouse), ("Press", press), ("Push", push), ("At", at_point)] {
             env.raw_set(name, function.unwrap()).unwrap();
         }
     }
@@ -1008,6 +1013,60 @@ fn gui_buttons_thumbsticks_and_pointers_drive_input_actions() {
         Instance.new("InputBinding", Both).KeyCode = Enum.KeyCode.ButtonA
         assert(Both.PreferredBinding == Keyboard)
         assert(Stick.PreferredBinding == nil)
+        "##;
+    assert_eq!(run_with_hands(client(), source, 1.0, true), NOTHING);
+}
+
+#[test]
+fn a_thumbsticks_directions_and_movements_drive_input_actions() {
+    let source = r##"
+        local Storage = game:GetService("ReplicatedStorage")
+        local function Make(Type, Props)
+            local Context, Action, Binding = Instance.new("InputContext"), Instance.new("InputAction"), Instance.new("InputBinding")
+            Action.Type, Action.Parent = Enum.InputActionType[Type], Context
+            for Name, Value in Props do Binding[Name] = Value end
+            Binding.Parent, Context.Parent = Action, Storage
+            return Action
+        end
+        local K = Enum.KeyCode
+        -- KeyCode.Thumbstick1Up: "Up vector on the gamepad primary thumbstick". InputBinding.Up: "a Vector2 with its Y component
+        -- between 0 and 1"
+        local Walk = Make("Direction2D", { Up = K.Thumbstick1Up, Down = K.Thumbstick1Down, Left = K.Thumbstick1Left, Right = K.Thumbstick1Right })
+        local Lift = Make("Direction1D", { Up = K.Thumbstick1Up, Down = K.Thumbstick1Down })
+        -- InputBinding.PressedThreshold: "Numerical value above which to fire an InputAction with a Type of Bool", 0.5 by default;
+        -- ReleasedThreshold: "below which", 0.2 by default
+        local Far = Make("Bool", { KeyCode = K.Thumbstick1Up })
+        Push("Thumbstick1", -0.5, 0.25)
+        assert(Walk:GetState() == Vector2.new(-0.5, 0.25), tostring(Walk:GetState()))
+        assert(Lift:GetState() == 0.25, tostring(Lift:GetState()))
+        assert(Far:GetState() == false)
+        Push("Thumbstick1", 0, 0.75)
+        assert(Walk:GetState() == Vector2.new(0, 0.75), tostring(Walk:GetState()))
+        assert(Far:GetState() == true)
+        Push("Thumbstick1", 0, 0.25)
+        assert(Far:GetState() == true)
+        Push("Thumbstick1", 0, 0.125)
+        assert(Far:GetState() == false)
+        Push("Thumbstick1", 0, -1)
+        assert(Lift:GetState() == -1 and Walk:GetState() == Vector2.new(0, -1))
+        Push("Thumbstick2", 1, 1)
+        assert(Walk:GetState() == Vector2.new(0, -1))
+        Push("Thumbstick1", 0, 0)
+        assert(Lift:GetState() == 0 and Walk:GetState() == Vector2.zero)
+
+        -- KeyCode.MouseDelta: "returning a velocity in pixels per second under a Direction2D action type"
+        local Look = Make("Direction2D", { KeyCode = K.MouseDelta })
+        Moved("MouseDelta", 2, 0)
+        local One = Look:GetState()
+        Moved("MouseDelta", 1, -3)
+        local Both = Look:GetState()
+        assert(One.X > 0 and One.Y == 0, tostring(One))
+        assert(math.abs(Both.X / One.X - 1.5) < 1e-4 and math.abs(Both.Y / One.X + 1.5) < 1e-4, tostring(Both))
+        Moved("TouchDelta", 5, 5)
+        assert(Look:GetState() == Both)
+        task.wait()
+        task.wait()
+        assert(Look:GetState() == Vector2.zero, tostring(Look:GetState()))
         "##;
     assert_eq!(run_with_hands(client(), source, 1.0, true), NOTHING);
 }

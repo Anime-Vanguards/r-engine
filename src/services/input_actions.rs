@@ -43,6 +43,12 @@
 //!   Heartbeat, and a notch the next frame keeps it. A Bool or Direction2D action bound to the wheel gets nothing; contexts,
 //!   priorities and Sink act as for a key; a modifier held does not stop a binding without one. Wheel input a GUI takes
 //!   (over a ScrollingFrame) reaches no action: a host does not deliver it.
+//! - From Roblox's reference, not measured: a thumbstick's four directions (KeyCode.Thumbstick1Up and so on, "Up vector on the gamepad
+//!   primary thumbstick") are inputs of their own, each as far as the stick is pushed its way, 0 to 1 ([`deliver_stick`]): a composite
+//!   takes that in place of a key's 1 ("a number between 0 and 1"), a Direction1D its Scale times it, and a Bool turns true above
+//!   PressedThreshold and false below ReleasedThreshold. The movement of the mouse, of a touch and of a trackpad's pan (MouseDelta,
+//!   TouchDelta, TrackpadPan: "a velocity in pixels per second under a Direction2D action type") is the frame's pixels over the frame's
+//!   time, y down as ViewportPosition's, and goes back to (0, 0) at the first frame without any ([`deliver_motion`]).
 //! - From Roblox's reference, not measured: a GuiButton drives the Bool bindings whose UIButton it is and gates those whose
 //!   UIModifier it is ([`deliver_button`]); a thumbstick drives Direction2D ([`deliver_stick`]) and a pointer
 //!   ViewportPosition ([`deliver_position`]); PreferredBinding follows UserInputService.PreferredInput.
@@ -180,6 +186,10 @@ struct Names {
     scriptable: EnumItemId,
     no_key: EnumItemId,
     mouse_wheel: Option<EnumItemId>,
+    pressed_threshold: NameId,
+    released_threshold: NameId,
+    /// The thumbsticks and their directions' KeyCodes: up, down, left, right
+    sticks: Vec<(EnumItemId, [EnumItemId; 4])>,
 }
 
 /// A binding's device input holding its action: the keys it holds (its KeyCode, or its composite's directions held).
@@ -207,6 +217,25 @@ struct InputActions {
     /// The (action, binding) pairs the wheel set, and the frame it last turned in ([`deliver_wheel`])
     wheel: RefCell<Vec<(InstanceId, InstanceId)>>,
     wheel_frame: std::cell::Cell<Option<u64>>,
+    /// How far the thumbsticks' directions that are down are pushed, 0 to 1 ([`deliver_stick`])
+    amounts: RefCell<Vec<(EnumItemId, f32)>>,
+    /// The inputs that moved ([`deliver_motion`]), by KeyCode
+    motions: RefCell<Vec<Motion>>,
+}
+
+/// A movement's pixels in the frame it last came in, and the (action, binding) pairs it set
+struct Motion {
+    code: EnumItemId,
+    frame: u64,
+    by: [f32; 2],
+    set: Vec<(InstanceId, InstanceId)>,
+}
+
+impl InputActions {
+    /// How far input `code` is down: a key and a button fully
+    fn amount(&self, code: EnumItemId) -> f32 {
+        self.amounts.borrow().iter().find(|(key, _)| *key == code).map_or(1.0, |&(_, amount)| amount)
+    }
 }
 
 #[derive(Default)]
@@ -257,6 +286,15 @@ fn names(engine: &Engine) -> Option<Rc<Names>> {
                 scriptable: r.enum_item("InputBindingType", "Scriptable")?,
                 no_key: r.enum_item("KeyCode", "None")?,
                 mouse_wheel: r.enum_item("KeyCode", "MouseWheel"),
+                pressed_threshold: n("PressedThreshold")?,
+                released_threshold: n("ReleasedThreshold")?,
+                sticks: ["Thumbstick1", "Thumbstick2"]
+                    .iter()
+                    .filter_map(|stick| {
+                        let way = |way: &str| r.enum_item("KeyCode", &format!("{stick}{way}"));
+                        Some((r.enum_item("KeyCode", stick)?, [way("Up")?, way("Down")?, way("Left")?, way("Right")?]))
+                    })
+                    .collect(),
             }))
         })
         .clone()
@@ -443,10 +481,13 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         let mut state = engine.state.borrow_mut();
         // (live count of InputAction instances so deliver / deliver_wheel skip the DataModel walk when none exist)
         state.dom.count_of_class(n.action);
-        let idle = crate::scheduler::IdleHook { idle: Rc::new(move |_| still.wheel_frame.get().is_none()), skipped: None };
+        let idle = crate::scheduler::IdleHook { idle: Rc::new(move |_| still.wheel_frame.get().is_none() && still.motions.borrow().is_empty()), skipped: None };
         state.sched.add_idle_hook(crate::scheduler::Phase::Simulation, Rc::new(move |_, engine, _| {
             if wheel_input.wheel_frame.get().is_some() {
                 wheel_rest(engine);
+            }
+            if !wheel_input.motions.borrow().is_empty() {
+                motion_rest(engine);
             }
             Ok(())
         }), idle);
@@ -670,6 +711,65 @@ fn wheel_rest(engine: &Engine) {
     }
 }
 
+/// Input `code` (MouseDelta, TouchDelta or TrackpadPan) moved by `by` pixels: the Direction2D actions bound to it by KeyCode take the
+/// frame's movement as "a velocity in pixels per second" (Roblox's reference, Enum.KeyCode), times Vector2Scale and Scale, and go back
+/// to (0, 0) at the first frame it does not move in. A host calls it as it calls [`deliver`].
+pub fn deliver_motion(engine: &Engine, code: EnumItemId, by: [f32; 2]) {
+    let Some(names) = names(engine) else { return };
+    let input = extension(engine);
+    let mut state = engine.state.borrow_mut();
+    if state.dom.count_of_class(names.action) == 0 {
+        return;
+    }
+    let frame = state.sched.frame;
+    let mut motion = {
+        let mut motions = input.motions.borrow_mut();
+        match motions.iter().position(|motion| motion.code == code) {
+            Some(index) => motions.swap_remove(index),
+            None => Motion { code, frame, by: [0.0; 2], set: Vec::new() },
+        }
+    };
+    if motion.frame != frame {
+        motion.frame = frame;
+        motion.by = [0.0; 2];
+    }
+    motion.by = [motion.by[0] + by[0], motion.by[1] + by[1]];
+    let seconds = if state.sched.frame_duration > 0.0 { state.sched.frame_duration as f32 } else { 1.0 / 60.0 };
+    let velocity = motion.by.map(|pixels| pixels / seconds);
+    walk(&mut state, input, &names, |state, action, kind, binding| {
+        if kind != Kind::Direction2D || key(state, binding, names.key_code) != Some(code) || !modifiers_down(state, input, &names, binding) {
+            return false;
+        }
+        let each = match state.dom.raw_get(binding, names.vector2_scale) {
+            Some(Value::Vector2(s)) => [s.x, s.y],
+            _ => [1.0, 1.0],
+        };
+        let scale = number(state, binding, names.scale, 1.0);
+        if !motion.set.contains(&(action, binding)) {
+            motion.set.push((action, binding));
+        }
+        set_state(state, input, &names, action, kind, ActionState::Vector2([velocity[0] * each[0] * scale, velocity[1] * each[1] * scale]));
+        true
+    });
+    if !motion.set.is_empty() {
+        input.motions.borrow_mut().push(motion);
+    }
+}
+
+/// What [`deliver_motion`] set goes back at the first frame its input did not move in.
+fn motion_rest(engine: &Engine) {
+    let Some(names) = names(engine) else { return };
+    let input = extension(engine);
+    let mut state = engine.state.borrow_mut();
+    let frame = state.sched.frame;
+    let rested: Vec<Motion> = input.motions.borrow_mut().extract_if(.., |motion| motion.frame < frame).collect();
+    for (action, binding) in rested.into_iter().flat_map(|motion| motion.set) {
+        if state.dom.get(action).is_some() && state.dom.get(binding).is_some() && kind_of(&state, &names, action) == Kind::Direction2D {
+            set_state(&mut state, input, &names, action, Kind::Direction2D, Kind::Direction2D.default_state());
+        }
+    }
+}
+
 /// A binding's UIModifier is pressed, or it has none ("If nil, no modifier is required").
 fn ui_modifier_down(state: &State, input: &InputActions, names: &Names, binding: InstanceId) -> bool {
     match state.dom.raw_get(binding, names.ui_modifier).and_then(Value::as_instance) {
@@ -777,6 +877,11 @@ pub fn deliver_stick(engine: &Engine, stick: EnumItemId, at: [f32; 2]) {
     if state.dom.count_of_class(names.action) == 0 {
         return;
     }
+    if let Some(&(_, ways)) = names.sticks.iter().find(|(code, _)| *code == stick) {
+        for (way, amount) in ways.into_iter().zip([at[1], -at[1], -at[0], at[0]]) {
+            stick_way(&mut state, input, &names, way, amount.clamp(0.0, 1.0));
+        }
+    }
     if at == [0.0, 0.0] {
         let held: Vec<(InstanceId, InstanceId)> = input.holds.borrow().iter().filter(|hold| hold.keys.contains(&stick)).map(|hold| (hold.action, hold.binding)).collect();
         for (action, binding) in held {
@@ -799,6 +904,31 @@ pub fn deliver_stick(engine: &Engine, stick: EnumItemId, at: [f32; 2]) {
         set_state(state, input, &names, action, kind, ActionState::Vector2([at[0] * each[0] * scale, at[1] * each[1] * scale]));
         true
     });
+}
+
+/// A thumbstick's direction `way` is pushed `amount` (0: not at all): its bindings take it as a key that is down that far.
+fn stick_way(state: &mut State, input: &InputActions, names: &Names, way: EnumItemId, amount: f32) {
+    let before = input.amounts.borrow().iter().find(|(code, _)| *code == way).map_or(0.0, |&(_, amount)| amount);
+    if amount == before {
+        return;
+    }
+    input.amounts.borrow_mut().retain(|(code, _)| *code != way);
+    input.down.borrow_mut().retain(|&code| code != way);
+    if amount == 0.0 {
+        release(state, input, names, way);
+        return;
+    }
+    input.amounts.borrow_mut().push((way, amount));
+    input.down.borrow_mut().push(way);
+    // ("Numerical value below which to fire": ReleasedThreshold)
+    let eased: Vec<(InstanceId, InstanceId)> = input.holds.borrow().iter().filter(|hold| hold.keys.contains(&way)).map(|hold| (hold.action, hold.binding)).collect();
+    for (action, binding) in eased {
+        let alive = state.dom.get(action).is_some() && state.dom.get(binding).is_some();
+        if alive && kind_of(state, names, action) == Kind::Bool && amount < number(state, binding, names.released_threshold, 0.2) {
+            let_go(state, input, names, action, binding);
+        }
+    }
+    press(state, input, names, way);
 }
 
 /// A pointer (`pointer`: MousePosition or TouchPosition) moved to `at`, in viewport pixels: the ViewportPosition actions bound to
@@ -846,14 +976,15 @@ fn preferred_binding(engine: &Engine, names: &Names, action: InstanceId) -> Opti
 }
 
 /// The value a composite binding's held directions give (`held`: the direction keys down), if its action's type has one.
-fn composite(state: &State, names: &Names, binding: InstanceId, kind: Kind, held: &[EnumItemId]) -> Option<ActionState> {
+fn composite(state: &State, input: &InputActions, names: &Names, binding: InstanceId, kind: Kind, held: &[EnumItemId]) -> Option<ActionState> {
+    let amounts = |code: Option<EnumItemId>| code.map_or(1.0, |code| input.amount(code));
     let scale = number(state, binding, names.scale, 1.0);
     let mut sum = [0f32; 3];
     // Up +Y, Down -Y, Left -X, Right +X, Forward -Z, Backward +Z
     let axes: [(usize, f32); 6] = [(1, 1.0), (1, -1.0), (0, -1.0), (0, 1.0), (2, -1.0), (2, 1.0)];
     for (&direction, &(axis, sign)) in names.directions.iter().zip(&axes) {
         if key(state, binding, direction).is_some_and(|k| k != names.no_key && held.contains(&k)) {
-            sum[axis] += sign;
+            sum[axis] += sign * amounts(key(state, binding, direction));
         }
     }
     let clamp = |v: glam::Vec3| if flag(state, binding, names.clamp) && v.length() > 1.0 { v.normalize() } else { v };
@@ -957,9 +1088,12 @@ fn press(state: &mut State, input: &InputActions, names: &Names, pressed: EnumIt
                             Some(modifier) if modifier != names.no_key => modifier != pressed && input.down.borrow().contains(&modifier),
                             _ => true,
                         });
+                        let amount = input.amount(pressed);
                         let value = match kind {
+                            // ("Numerical value above which to fire": PressedThreshold; a key and a button are down fully)
+                            Kind::Bool if amount < 1.0 && amount <= number(state, binding, names.pressed_threshold, 0.5) => None,
                             Kind::Bool => Some(ActionState::Bool(true)),
-                            Kind::Direction1D => Some(ActionState::Number(number(state, binding, names.scale, 1.0))),
+                            Kind::Direction1D => Some(ActionState::Number(number(state, binding, names.scale, 1.0) * amount)),
                             _ => None,
                         };
                         match value {
@@ -994,7 +1128,7 @@ fn press(state: &mut State, input: &InputActions, names: &Names, pressed: EnumIt
                                     }
                                 }
                             };
-                            if let Some(value) = composite(state, names, binding, kind, &held) {
+                            if let Some(value) = composite(state, input, names, binding, kind, &held) {
                                 set_state(state, input, names, action, kind, value);
                             }
                             true
@@ -1051,7 +1185,7 @@ fn release(state: &mut State, input: &InputActions, names: &Names, released: Enu
                         hold.keys = held.clone();
                     }
                 }
-                if let Some(value) = composite(state, names, binding, kind, &held) {
+                if let Some(value) = composite(state, input, names, binding, kind, &held) {
                     set_state(state, input, names, action, kind, value);
                 }
             }
