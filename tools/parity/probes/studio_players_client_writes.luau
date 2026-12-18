@@ -12,8 +12,10 @@ if not Player then
 	print("no local player")
 	return
 end
--- the value comes from a function: an enum the engine lacks prints an error line and the rest still run
-local function Write(Label, Object, Property, MakeValue)
+-- the value comes from a function: an enum the engine lacks prints an error line and the rest still run. With Private, the
+-- value read back is not printed: it is the signed-in account's (its age check, its subscription, its device's trust), and no
+-- account's data goes into an expected file
+local function Write(Label, Object, Property, MakeValue, Private)
 	local Made, Value = pcall(MakeValue)
 	if not Made then
 		print(Label .. " value error " .. P.err(Value))
@@ -35,7 +37,7 @@ local function Write(Label, Object, Property, MakeValue)
 	else
 		Shown = typeof(After)
 	end
-	print(Label .. " " .. (if Ok then "ok" else "error " .. P.err(Message)) .. " -> " .. Shown)
+	print(Label .. " " .. (if Ok then "ok" else "error " .. P.err(Message)) .. (if Private then "" else " -> " .. Shown))
 end
 Write("dev-computer-camera", Player, "DevComputerCameraMode", function()
 	return Enum.DevComputerCameraMovementMode.Follow
@@ -54,10 +56,10 @@ Write("dev-mouse-lock", Player, "DevEnableMouseLock", function()
 end)
 Write("age-checked", Player, "AgeChecked", function()
 	return Enum.AgeCheckStatus.Unchecked
-end)
+end, true)
 Write("subscription", Player, "HasRobloxSubscription", function()
 	return false
-end)
+end, true)
 Write("presence", Player, "Presence", function()
 	return Enum.PlayerPresence.Loading
 end)
@@ -66,7 +68,7 @@ Write("user", Player, "User", function()
 end)
 Write("device-trust", Player, "DeviceTrustLevel", function()
 	return Enum.PlayerDeviceTrustLevel.Pending
-end)
+end, true)
 Write("dialog-in-use", Instance.new("Dialog"), "InUse", function()
 	return true
 end)

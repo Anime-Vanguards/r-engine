@@ -2153,10 +2153,6 @@
 	],
 	"studio_players_client_writes": [
 		{
-			"line": "age-checked error The current thread cannot write 'AgeChecked' (lacking capability RobloxEngine) -> ",
-			"why": "the value after the refused write is the signed-in account's age check (the Studio 0.751.630 client recording parity/studio_players_client_writes/2026-12-18-032109-b574e6 reads Checked); r-engine's player is no account and reads Unchecked, its default"
-		},
-		{
 			"line": "presence error ",
 			"why": "the Studio 0.751.630 client recording parity/studio_players_client_writes/2026-12-18-032109-b574e6: a client's write of Player.Presence raises the RobloxEngine capability error and reads Connected; r-engine raises the read-only error and reads Loading"
 		}
