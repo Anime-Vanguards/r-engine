@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred; TextChatService.ChatVersion LegacyChatService), two sessions agree; recording eng-api-2/sim-services-client/20261218T154601
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred; TextChatService.ChatVersion LegacyChatService), two sessions agree; recording automation/client/studio_services_client/20261218T154601
 # captured: 2026-12-18
 # recorded-with: studio-automation
 party-players error SocialService:GetPlayersByPartyId Must be called from a server script.
