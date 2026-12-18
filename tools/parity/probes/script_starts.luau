@@ -1,4 +1,4 @@
--- parity: sources
+-- parity: sources studio=false
 -- Scripts a script parents in at run time: where a client starts a LocalScript and a server a Script (RunContext Legacy), when
 -- (its place in the deferred queue: after the Parent write's own events, the script's AncestryChanged among them; parented
 -- after a wait, in Heartbeat and PreSimulation handlers, in a deferred thread, by a script that just started; an Enabled

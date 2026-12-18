@@ -3797,16 +3797,6 @@
 			"why": "an unmodified Studio 0.751 play test's MessageOut hears nothing in this section, where LogService:Error and Log(MessageError) raise their table inside a pcall (three sessions, client and server); r-engine logs the four MessageError lines as each call is made"
 		}
 	],
-	"script_starts": [
-		{
-			"line": "log MessageError <path>.E3T1:4: E3T1 boom |     Stack Begin |     Script '<path>.E3T1', Line 4 |     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: two Studio sessions of it disagreed"
-		},
-		{
-			"line": "log MessageError <path>.E3T2:3: E3T2 boom after a wait |     Stack Begin |     Script '<path>.E3T2', Line 3 |     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: two Studio sessions of it disagreed"
-		}
-	],
 	"service_answers": [
 		{
 			"line": "CS.AddTag table ok  [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {{}}",
