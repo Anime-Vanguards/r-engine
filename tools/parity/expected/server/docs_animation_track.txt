@@ -1,4 +1,46 @@
-# recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_animation_track/20261218T061800Z-832d
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 44 of 44 lines all 3 sessions print alike; recording parity-server/docs_animation_track/2026-12-18-091550-9c3a91
 # captured: 2026-12-18
-probe-error Usage error: RegisterKeyframeSequence can only be called in Studio.
+animation true
+is-playing-new false
+length 0.25000
+looped-from-clip true
+priority-from-clip Action
+write-animation error
+write-is-playing error
+write-length error
+write-speed error
+write-weight-current error
+write-weight-target error
+time-of-keyframe 0.10000
+time-of-keyframe-end 0.25000
+time-of-keyframe-unknown error
+parameter-defaults table 0
+parameter-unset nil
+parameter-set 0.5
+parameter-nan 0
+parameter-inf 0
+marker-signal RBXScriptSignal
+play-is-playing true
+play-speed 1.00000
+play-weight-target 1.00000
+playing-tracks 1
+weight-current 1.00000
+marker-value spark
+still-playing true
+adjust-speed-zero 0.00000
+time-position 0.20000
+time-position-frozen 0.20000
+adjust-speed-negative -1.00000
+adjust-speed 2.50000
+adjust-speed-default 1.00000
+adjust-weight 0.50000
+adjust-weight-default 1.00000
+adjust-weight-current 0.25000
+looped-write false
+priority-write Action4
+stop-is-playing false
+stop-weight-target 0.00000
+events stopped ended
+playing-tracks-after-stop 0
+play-args 0.50000 2.00000 true
+play-args-weight-current 0.50000
