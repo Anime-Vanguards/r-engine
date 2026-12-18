@@ -1,5 +1,4 @@
-# recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_raycast_params/20261218T062005Z-36ab
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 19 of 19 lines all 3 sessions print alike; frame time 239.3 fps (mean 4.18 ms, sd 0.76 ms, 2.97-6.03 ms over 60 Heartbeats) / 242.6 fps (mean 4.12 ms, sd 0.89 ms, 1.84-5.97 ms over 60 Heartbeats) / 239.8 fps (mean 4.17 ms, sd 0.85 ms, 3.00-6.00 ms over 60 Heartbeats); recording parity-server/docs_raycast_params/2026-12-18-123611-81f39a
 # captured: 2026-12-18
 new-type RaycastParams
 margin-default 0
@@ -15,7 +14,7 @@ filter-type-set Include
 filter-set 1 true
 add-to-filter-instance 2
 add-to-filter-array 3 true
-include-nil miss
+include-nil hit
 include-empty miss
 include-folder hit
 exclude-folder miss
