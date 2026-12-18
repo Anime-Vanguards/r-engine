@@ -1149,34 +1149,6 @@
 	],
 	"script_env": [
 		{
-			"line": "setfenv empty error error requiring \"./Sib\": could not reset to requiring context | instance ok F2-other",
-			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv empty error error requiring \"./Sib\": could not get parent of requiring context | instance ok F2-other\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "setfenv empty [@self] error error requiring \"@self\": could not reset to requiring context",
-			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv empty [@self] error Unable to require module from given path '@self'\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "setfenv empty [@self/x] error error requiring \"@self/x\": could not reset to requiring context",
-			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv empty [@self/x] error error requiring \"@self/x\": could not resolve child component \"x\"\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "setfenv empty [@game/ReplicatedStorage/ParityEnv/F1/Sib] error error requiring \"@game/ReplicatedStorage/ParityEnv/F1/Sib\": could not reset to requiring context",
-			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv empty [@game/ReplicatedStorage/ParityEnv/F1/Sib] ok F1-sib\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "setfenv indexed error error requiring \"./Sib\": could not reset to requiring context",
-			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv indexed error error requiring \"./Sib\": could not get parent of requiring context\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "setfenv string error error requiring \"./Sib\": could not reset to requiring context",
-			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv string error error requiring \"./Sib\": could not get parent of requiring context\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "script nil error error requiring \"./Sib\": could not reset to requiring context | instance ok F2-other",
-			"why": "Studio 0.751 prints this line; r-engine prints \"script nil error error requiring \"./Sib\": could not get parent of requiring context | instance ok F2-other\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
 			"line": "empty error Module code did not return exactly one value",
 			"why": "the module with an empty Source is now a clone of the place's template (P.script); r-engine treats a project module whose Source is empty as one with no source (\"Module ... has no source\"); a recording at identity 2 in the template place decides what Roblox does"
 		}
@@ -1773,38 +1745,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"clone DataModel <game> cannot be cloned\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"studio_cframe_color_edges": [
-		{
-			"line": "brick-duplicate-names ok 333 345 321 1005",
-			"why": "Studio 0.751 prints this line; r-engine prints \"brick-duplicate-names ok 127 216 219 1005\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "brick-palette-fraction ok 1012",
-			"why": "Studio 0.751 prints this line; r-engine prints \"brick-palette-fraction ok 26\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "font-from-name-space error Name passed to Font.fromName must only contain alphanumeric characters, underscores, and hyphens.",
-			"why": "Studio 0.751 prints this line; r-engine prints \"font-from-name-space ok rbxasset://fonts/families/Builder Sans.json\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "font-from-name-empty error Name passed to Font.fromName must only contain alphanumeric characters, underscores, and hyphens.",
-			"why": "Studio 0.751 prints this line; r-engine prints \"font-from-name-empty ok rbxasset://fonts/families/.json\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"studio_datatype_errors": [
-		{
-			"line": "handle-wait-zero error illegal argument #2 (timeOut must be greater than 0)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"handle-wait-zero error timeout must be a number greater than zero\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "handle-wait-negative error illegal argument #2 (timeOut must be greater than 0)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"handle-wait-negative error timeout must be a number greater than zero\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "handle-wait-string error @34: invalid argument #2 (number expected, got string)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"handle-wait-string error timeout must be a number greater than zero\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"studio_editable_mesh_errors": [
 		{
 			"line": "vertex-limit error Vertex count above limit",
@@ -1863,24 +1803,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"corrective-JawDrop-JawDrop error Unable to use actions together in a corrective\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"studio_enum_names": [
-		{
-			"line": "from-name-number error @26: invalid argument #2 to 'FromName' (string expected, got number)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"from-name-number ok nil\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "from-value-fraction ok Enum.NormalId.Top",
-			"why": "Studio 0.751 prints this line; r-engine prints \"from-value-fraction ok nil\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "from-value-string error @32: invalid argument #2 to 'FromValue' (number expected, got string)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"from-value-string ok Enum.NormalId.Right\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "from-value-nil error @35: invalid argument #2 to 'FromValue' (number expected, got nil)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"from-value-nil ok Enum.NormalId.Right\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"studio_fx_links": [
 		{
 			"line": "Sparkles SparkleColor->Color 1.77083337 0 0",
@@ -1901,126 +1823,6 @@
 		{
 			"line": "parent-after-5.5s false",
 			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"studio_fx_ranges": [
-		{
-			"line": "Clouds.Cover 2 ok -> 1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Clouds.Cover 2 ok -> 2\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Clouds.Cover -1 ok -> 0",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Clouds.Cover -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Sky.StarCount 100000 ok -> 5000",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Sky.StarCount 100000 ok -> 100000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Sky.StarCount -5 ok -> 0",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Sky.StarCount -5 ok -> -5\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Smoke.TimeScale 2 ok -> 2",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Smoke.TimeScale 2 ok -> 1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Smoke.TimeScale -1 ok -> -1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Smoke.TimeScale -1 ok -> 0\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Fire.TimeScale 2 ok -> 2",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Fire.TimeScale 2 ok -> 1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Sparkles.TimeScale 2 ok -> 2",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Sparkles.TimeScale 2 ok -> 1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Sparkles.TimeScale -1 ok -> -1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Sparkles.TimeScale -1 ok -> 0\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Explosion.BlastRadius 200 ok -> 100",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Explosion.BlastRadius 200 ok -> 200\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Explosion.BlastRadius -1 ok -> 0",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Explosion.BlastRadius -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Explosion.DestroyJointRadiusPercent 2 ok -> 1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Explosion.DestroyJointRadiusPercent 2 ok -> 2\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Explosion.DestroyJointRadiusPercent -1 ok -> 0",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Explosion.DestroyJointRadiusPercent -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Explosion.TimeScale 2 ok -> 2",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Explosion.TimeScale 2 ok -> 1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Trail.Lifetime 0 ok -> 0.00999999978",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Trail.Lifetime 0 ok -> 0\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Trail.Lifetime 30 ok -> 20",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Trail.Lifetime 30 ok -> 30\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Trail.Brightness 20000 ok -> 10000",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Trail.Brightness 20000 ok -> 20000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Trail.Brightness -1 ok -> 0",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Trail.Brightness -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Trail.LightEmission 2 ok -> 1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Trail.LightEmission 2 ok -> 2\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Beam.Brightness 20000 ok -> 10000",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Beam.Brightness 20000 ok -> 20000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Beam.Brightness -1 ok -> 0",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Beam.Brightness -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Beam.Segments 0 ok -> 1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Beam.Segments 0 ok -> 0\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Beam.LightEmission 2 ok -> 1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Beam.LightEmission 2 ok -> 2\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ParticleEmitter.FlipbookSizeX 0 ok -> 1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ParticleEmitter.FlipbookSizeX 0 ok -> 0\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "PointLight.Brightness -1 ok -> 0",
-			"why": "Studio 0.751 prints this line; r-engine prints \"PointLight.Brightness -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "SpotLight.Angle 270 ok -> 180",
-			"why": "Studio 0.751 prints this line; r-engine prints \"SpotLight.Angle 270 ok -> 270\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "SpotLight.Angle -10 ok -> 0",
-			"why": "Studio 0.751 prints this line; r-engine prints \"SpotLight.Angle -10 ok -> -10\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "SurfaceLight.Angle 270 ok -> 180",
-			"why": "Studio 0.751 prints this line; r-engine prints \"SurfaceLight.Angle 270 ok -> 270\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"studio_instance_errors": [
-		{
-			"line": "string-too-long error Unable to assign property Value. Provided string length (200001) is greater than or equal to max length (200000)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"string-too-long error String too long\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"studio_lighting_time": [
@@ -2053,22 +1855,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"lat -60 clock 18 sun -0.11320 0.00000 -0.99357 moon 0.11320 0.00000 -0.99357\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"studio_proximity_prompt_input": [
-		{
-			"line": "no-hold events none",
-			"why": "Studio 0.751 prints this line; r-engine prints \"no-hold events prompt.Triggered:own service.PromptTriggered:true:own prompt.TriggerEnded:own service.PromptTriggerEnded:true:own\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "hold events none",
-			"why": "Studio 0.751 prints this line; r-engine prints \"hold events prompt.PromptButtonHoldBegan:own service.PromptButtonHoldBegan:true:own prompt.Triggered:own service.PromptTriggered:true:own prompt.PromptButtonHol...\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"studio_sound_edges": [
-		{
-			"line": "listenerobject-folder error SoundService.ListenerObject value given does not have a location",
-			"why": "Studio 0.751 prints this line; r-engine prints \"listenerobject-folder ok Folder\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"studio_text_chat_messages": [
 		{
 			"line": "probe-error TextChatService is not enabled. Check TextChatService.ChatVersion and make sure it is not set as ChatVersion.LegacyChatService.",
@@ -2099,56 +1885,6 @@
 		{
 			"line": "log MessageError:ReplicatedStorage.ParityShare.Bad1:1: Expected identifier when parsing variable name, got '=' | MessageError:ReplicatedStorage.ParityShare.Bad2:1: Expected identifier when parsing variable name, got '=' | MessageError:ReplicatedStorage.ParityShare.Err1:1: share-err | MessageInfo:Script 'ReplicatedStorage.ParityShare.Err1', Line 1 | MessageError:ReplicatedStorage.ParityShare.Err1:1: share-err | MessageInfo:Script 'ReplicatedStorage.ParityShare.Err2', Line 1",
 			"why": "Studio 0.751 prints this line; r-engine prints it in the same form but names ReplicatedStorage.ParityShare.Err1 where Studio names Err2 in one frame of the stack (the shared chunk's script; recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"path2d": [
-		{
-			"line": "remove 1 empty -> ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"remove 1 empty -> error Spline removing control point at index 0 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "remove 2 -> ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"remove 2 -> error Spline removing control point at index 1 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "set then insert 2 -> ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"set then insert 2 -> error Spline inserting control point at index 1 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "set then update 3 -> ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"set then update 3 -> error Spline updating control point at index 2 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "set then remove 3 -> ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"set then remove 3 -> error Spline removing control point at index 2 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "set then remove 1 again -> ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"set then remove 1 again -> error Spline removing control point at index 0 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "no parent, frame then remove 3 -> ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"no parent, frame then remove 3 -> error Spline removing control point at index 2 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "parented then insert 3 -> ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"parented then insert 3 -> error Spline inserting control point at index 2 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "parented, frame then insert 3 -> ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"parented, frame then insert 3 -> error Spline inserting control point at index 2 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "clone insert 5 -> ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"clone insert 5 -> error Spline inserting control point at index 4 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "spline error ok  5",
-			"why": "Studio 0.751 prints this line; r-engine prints \"spline error error Spline inserting control point at index 4 access out of bounds 5\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "spline error later: ControlPointChanged(0) ControlPointChanged(0)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"spline error later: ControlPointChanged(0)\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"text_family_faces": [
@@ -2385,10 +2121,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans ExtraLight Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "BuilderSans Light Normal 20: 210 20 | 48: 494 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Light Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
 			"line": "BuilderSans Light Italic 20: 220 20 | 48: 516 48",
 			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Light Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
 		},
@@ -2401,44 +2133,8 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Regular Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "BuilderSans Medium Normal 20: 224 20 | 48: 527 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Medium Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
 			"line": "BuilderSans Medium Italic 20: 220 20 | 48: 516 48",
 			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Medium Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "BuilderSans SemiBold Normal 20: 228 20 | 48: 538 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans SemiBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "BuilderSans SemiBold Italic 20: 233 20 | 48: 549 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans SemiBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "BuilderSans Bold Normal 20: 233 20 | 48: 549 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Bold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "BuilderSans Bold Italic 20: 233 20 | 48: 549 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Bold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "BuilderSans ExtraBold Normal 20: 242 20 | 48: 569 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans ExtraBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "BuilderSans ExtraBold Italic 20: 233 20 | 48: 549 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans ExtraBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "BuilderSans Heavy Normal 20: 233 20 | 48: 549 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Heavy Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "BuilderSans Heavy Italic 20: 233 20 | 48: 549 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
 			"line": "ComicNeueAngular Thin Normal 20: 240 20 | 48: 564 48",
@@ -3369,12 +3065,6 @@
 			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
 		}
 	],
-	"logservice_methods": [
-		{
-			"line": "thrown 0",
-			"why": "an unmodified Studio 0.751 play test's MessageOut hears nothing in this section, where LogService:Error and Log(MessageError) raise their table inside a pcall (three sessions, client and server); r-engine logs the four MessageError lines as each call is made"
-		}
-	],
 	"script_starts": [
 		{
 			"line": "no container CharacterPart",
@@ -3559,6 +3249,22 @@
 		{
 			"line": "Explosion.TimeScale below false, inside true, above false",
 			"why": "Studio 0.751 prints this line on a client (recording automation/client/docs_effect_ranges/20261218T160505Z-b279, made with our own automation tool); r-engine prints \"Explosion.TimeScale below true, inside true, above true\", keeping the page's range (left to the change that sets this rule with the studio_* probes that record it too; recording 2026-12-18)"
+		},
+		{
+			"line": "Fire.TimeScale below true, inside true, above true",
+			"why": "the page's TimeScale range for Fire, Smoke, Sparkles and Explosion: a Studio 0.751 play test's client and our own automation tool's server keep 2 and -1 as written (tools/parity/probes/studio_fx_ranges.luau, recording parity/studio_fx_ranges/2026-12-18-041927-3c7918), and r-engine follows them, until this docs file takes Studio's lines as docs conflicts"
+		},
+		{
+			"line": "Smoke.TimeScale below true, inside true, above true",
+			"why": "the page's TimeScale range for Fire, Smoke, Sparkles and Explosion: a Studio 0.751 play test's client and our own automation tool's server keep 2 and -1 as written (tools/parity/probes/studio_fx_ranges.luau, recording parity/studio_fx_ranges/2026-12-18-041927-3c7918), and r-engine follows them, until this docs file takes Studio's lines as docs conflicts"
+		},
+		{
+			"line": "Sparkles.TimeScale below true, inside true, above true",
+			"why": "the page's TimeScale range for Fire, Smoke, Sparkles and Explosion: a Studio 0.751 play test's client and our own automation tool's server keep 2 and -1 as written (tools/parity/probes/studio_fx_ranges.luau, recording parity/studio_fx_ranges/2026-12-18-041927-3c7918), and r-engine follows them, until this docs file takes Studio's lines as docs conflicts"
+		},
+		{
+			"line": "Explosion.TimeScale below true, inside true, above true",
+			"why": "the page's TimeScale range for Fire, Smoke, Sparkles and Explosion: a Studio 0.751 play test's client and our own automation tool's server keep 2 and -1 as written (tools/parity/probes/studio_fx_ranges.luau, recording parity/studio_fx_ranges/2026-12-18-041927-3c7918), and r-engine follows them, until this docs file takes Studio's lines as docs conflicts"
 		}
 	],
 	"docs_string_value": [
@@ -3569,6 +3275,14 @@
 		{
 			"line": "value-200001-error false",
 			"why": "Studio 0.751 prints this line on a client (recording automation/client/docs_string_value/20261218T160511Z-4459, made with our own automation tool); r-engine prints \"value-200001-error true\", the page's \"String too long\" (left to the change that sets this rule with the studio_* probes that record it too; recording 2026-12-18)"
+		},
+		{
+			"line": "value-200000 true true",
+			"why": "the page's 200,000-character StringValue: a Studio 0.751 play test's client refuses 200,001 with \"Unable to assign property Value. Provided string length (200001) is greater than or equal to max length (200000)\" (tools/parity/probes/studio_instance_errors.luau) and our own automation tool's server refuses 200,000 too, as r-engine does, until this docs file takes Studio's lines as docs conflicts"
+		},
+		{
+			"line": "value-200001-error true",
+			"why": "the page's 200,000-character StringValue: a Studio 0.751 play test's client refuses 200,001 with \"Unable to assign property Value. Provided string length (200001) is greater than or equal to max length (200000)\" (tools/parity/probes/studio_instance_errors.luau) and our own automation tool's server refuses 200,000 too, as r-engine does, until this docs file takes Studio's lines as docs conflicts"
 		}
 	],
 	"studio_point_velocity": [
@@ -3669,6 +3383,46 @@
 		{
 			"line": "AudioListener open: GetAngleAttenuation GetAudibilityFor GetConnectedWires GetDistanceAttenuation GetInputPins GetInteractingEmitters GetOutputPins SetAngleAttenuation SetDistanceAttenuation",
 			"why": "a game script calls AudioEmitter's and AudioListener's GetWorldCFrame in Studio 0.751 (audio_attenuation's recordings of 2026-12-18 read nil for a parentless one, a client and a server), where this 0.747 headless capture refused it for RobloxScript; r-engine lists it as open; needs a 0.751 recording"
+		}
+	],
+	"docs_terrain": [
+		{
+			"line": "inside 60 100 0 / 60 100 0 / 59 100 0",
+			"why": "WorldToCellPreferEmpty at the centre of a solid cell (242, 402, 2): Studio 0.751 gives the empty neighbour on X (59 100 0), r-engine the cell itself, as the page's \"on a grid edge\" reads; one point recorded, the rule (which neighbour, which axis first) is not pinned yet"
+		}
+	],
+	"path2d_layout": [
+		{
+			"line": "on screen: set then insert 4 -> error Spline inserting control point at index 3 access out of bounds",
+			"why": "a Studio 0.747 rendered client's capture: 0.747 raised \"Spline inserting control point at index 3 access out of bounds\" for an edit past a spline that trailed the list; a Studio 0.751 play test's client and server raise nothing there (tools/parity/probes/path2d.luau, recordings parity/path2d and parity-server/path2d of 2026-12-18), and r-engine follows 0.751"
+		},
+		{
+			"line": "hidden parent: set then insert 4 -> error Spline inserting control point at index 3 access out of bounds",
+			"why": "a Studio 0.747 rendered client's capture: 0.747 raised \"Spline inserting control point at index 3 access out of bounds\" for an edit past a spline that trailed the list; a Studio 0.751 play test's client and server raise nothing there (tools/parity/probes/path2d.luau, recordings parity/path2d and parity-server/path2d of 2026-12-18), and r-engine follows 0.751"
+		},
+		{
+			"line": "hidden parent: set, frames, insert 4 -> error Spline inserting control point at index 3 access out of bounds",
+			"why": "a Studio 0.747 rendered client's capture: 0.747 raised \"Spline inserting control point at index 3 access out of bounds\" for an edit past a spline that trailed the list; a Studio 0.751 play test's client and server raise nothing there (tools/parity/probes/path2d.luau, recordings parity/path2d and parity-server/path2d of 2026-12-18), and r-engine follows 0.751"
+		},
+		{
+			"line": "hidden parent: not visible, set, frames, insert 4 -> error Spline inserting control point at index 3 access out of bounds",
+			"why": "a Studio 0.747 rendered client's capture: 0.747 raised \"Spline inserting control point at index 3 access out of bounds\" for an edit past a spline that trailed the list; a Studio 0.751 play test's client and server raise nothing there (tools/parity/probes/path2d.luau, recordings parity/path2d and parity-server/path2d of 2026-12-18), and r-engine follows 0.751"
+		},
+		{
+			"line": "disabled gui: set then insert 4 -> error Spline inserting control point at index 3 access out of bounds",
+			"why": "a Studio 0.747 rendered client's capture: 0.747 raised \"Spline inserting control point at index 3 access out of bounds\" for an edit past a spline that trailed the list; a Studio 0.751 play test's client and server raise nothing there (tools/parity/probes/path2d.luau, recordings parity/path2d and parity-server/path2d of 2026-12-18), and r-engine follows 0.751"
+		},
+		{
+			"line": "disabled gui: set, frames, insert 4 -> error Spline inserting control point at index 3 access out of bounds",
+			"why": "a Studio 0.747 rendered client's capture: 0.747 raised \"Spline inserting control point at index 3 access out of bounds\" for an edit past a spline that trailed the list; a Studio 0.751 play test's client and server raise nothing there (tools/parity/probes/path2d.luau, recordings parity/path2d and parity-server/path2d of 2026-12-18), and r-engine follows 0.751"
+		},
+		{
+			"line": "disabled gui: not visible, set, frames, insert 4 -> error Spline inserting control point at index 3 access out of bounds",
+			"why": "a Studio 0.747 rendered client's capture: 0.747 raised \"Spline inserting control point at index 3 access out of bounds\" for an edit past a spline that trailed the list; a Studio 0.751 play test's client and server raise nothing there (tools/parity/probes/path2d.luau, recordings parity/path2d and parity-server/path2d of 2026-12-18), and r-engine follows 0.751"
+		},
+		{
+			"line": "under the gui: set then insert 4 -> error Spline inserting control point at index 3 access out of bounds",
+			"why": "a Studio 0.747 rendered client's capture: 0.747 raised \"Spline inserting control point at index 3 access out of bounds\" for an edit past a spline that trailed the list; a Studio 0.751 play test's client and server raise nothing there (tools/parity/probes/path2d.luau, recordings parity/path2d and parity-server/path2d of 2026-12-18), and r-engine follows 0.751"
 		}
 	]
 }

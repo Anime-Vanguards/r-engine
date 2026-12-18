@@ -181,18 +181,6 @@
 		{
 			"line": "loaders-logged [ContentId: rbxassetid://1 failed due to: Request asset was not found] [ContentId: rbxassetid://1 failed due to: Request asset was not found]",
 			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "legacy-spawn-error pending [@268: spawned]",
-			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "legacy-delay-error pending [Error occurred, no output from Luau.]",
-			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "legacy-spawn-thread pending [attempt to call a thread value]",
-			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"argument_checks_emulated": [
@@ -851,10 +839,6 @@
 		{
 			"line": "weak-values-left Closure,DelayedThread,EnumItem,HeldByHandler,HeldByOther,InWorld,String,Vector3",
 			"why": "garbage collection: r-engine keeps a table and a signal a script dropped one collection longer than a client"
-		},
-		{
-			"line": "debris 0->0,0.02->5,0.04->nil,0.06->nil,-1->0,default-after-1-frame true",
-			"why": "Studio 0.751 prints this line; r-engine prints \"debris 0->0,0.02->2,0.04->3,0.06->4,-1->0,default-after-1-frame true\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"logservice_text": [
@@ -1307,34 +1291,6 @@
 	],
 	"script_env": [
 		{
-			"line": "setfenv empty error error requiring \"./Sib\": could not reset to requiring context | instance ok F2-other",
-			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv empty error error requiring \"./Sib\": could not get parent of requiring context | instance ok F2-other\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "setfenv empty [@self] error error requiring \"@self\": could not reset to requiring context",
-			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv empty [@self] error Unable to require module from given path '@self'\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "setfenv empty [@self/x] error error requiring \"@self/x\": could not reset to requiring context",
-			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv empty [@self/x] error error requiring \"@self/x\": could not resolve child component \"x\"\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "setfenv empty [@game/ReplicatedStorage/ParityEnv/F1/Sib] error error requiring \"@game/ReplicatedStorage/ParityEnv/F1/Sib\": could not reset to requiring context",
-			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv empty [@game/ReplicatedStorage/ParityEnv/F1/Sib] ok F1-sib\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "setfenv indexed error error requiring \"./Sib\": could not reset to requiring context",
-			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv indexed error error requiring \"./Sib\": could not get parent of requiring context\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "setfenv string error error requiring \"./Sib\": could not reset to requiring context",
-			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv string error error requiring \"./Sib\": could not get parent of requiring context\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "script nil error error requiring \"./Sib\": could not reset to requiring context | instance ok F2-other",
-			"why": "Studio 0.751 prints this line; r-engine prints \"script nil error error requiring \"./Sib\": could not get parent of requiring context | instance ok F2-other\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
 			"line": "empty error Module code did not return exactly one value",
 			"why": "the module with an empty Source is now a clone of the place's template (P.script); r-engine treats a project module whose Source is empty as one with no source (\"Module ... has no source\"); a recording at identity 2 in the template place decides what Roblox does"
 		}
@@ -1397,12 +1353,6 @@
 		{
 			"line": "  fromEnum 474 48 upright false italic true",
 			"why": "SourceSansPro Italic widths: r-engine reads the open Source Sans Pro Italic file, a version whose advances run 1 to 3 px wider at these sizes than the face Studio 0.751 measures (GetTextSize and the upright lines match); open as TEXT-METRICS-751 (font versions)"
-		}
-	],
-	"tween": [
-		{
-			"line": "tween-frames after-play Enum.PlaybackState.Playing value 0 part 0,hb1=mm,hb2=mm,hb3=mm,hb4=mm,hb5=mm,hb6=mm,hb7=mm,hb8=mm,hb9=mm,hb10=mm",
-			"why": "Studio 0.751 prints this line; r-engine prints \"tween-frames after-play Enum.PlaybackState.Playing value 0 part 0,hb1=mm,hb2=mm,hb3=mm,hb4=mm,hb5=mm,hb6=ee,completed Enum.PlaybackState.Completed at hb6,hb7=ee...\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"yield_refused": [
@@ -1557,16 +1507,6 @@
 		{
 			"line": "a waiting thread, fired at step 80: fired suspended,handler again,later suspended [Maximum re-entrancy depth (80) exceeded | Maximum re-entrancy depth (80) exceeded calling task.defer | Stack Begin | Script 'ServerScriptService.HarnessProbes.P040', Line 328 - function Next | Stack End | Maximum event re-entrancy depth exceeded for BindableEvent.Event when calling anonymous function]",
 			"why": "the re-entrancy error as the Output window has it: Studio's message carries the stack (Stack Begin, the harness's script path and line, Stack End), r-engine's the message alone; not a signal rule (C10)"
-		}
-	],
-	"style_link_signals": [
-		{
-			"line": "transition the link's sheet changed start,moving,moving,moving | then moving",
-			"why": "a transition's per-frame signals: a Studio play test's client here runs about four frames to r-engine's one (about 240 a second against r-engine's 1/60 s step), so what the probe reads a fixed number of frames after a change follows Studio's frame rate, not a rule r-engine can match; open as STUDIO-FRAME-RATE (C10)"
-		},
-		{
-			"line": "transition a link of its own moving,moving,moving,moving | then moving",
-			"why": "a transition's per-frame signals: a Studio play test's client here runs about four frames to r-engine's one (about 240 a second against r-engine's 1/60 s step), so what the probe reads a fixed number of frames after a change follows Studio's frame rate, not a rule r-engine can match; open as STUDIO-FRAME-RATE (C10)"
 		}
 	],
 	"text_family_faces": [
@@ -1985,12 +1925,6 @@
 			"why": "Studio 0.751's play test has the animation's length (4.3 s) when LoadAnimation returns, on a client and a server, so the reads before it arrives see a loaded track; r-engine's arrives a frame or more later (recording 2026-12-17; an older capture arrived later too, so this may follow Studio's asset cache)"
 		}
 	],
-	"audio_mixer": [
-		{
-			"line": "moved in 15..20 of 20 frames false by whole blocks true",
-			"why": "a count of frames in which the audio clock moved: a Studio play test's server steps several frames to one audio block, so fewer than 15 of 20 frames see it move; r-engine steps 1/60 s"
-		}
-	],
 	"camera_cutoff": [
 		{
 			"line": "cut random 3 true 25.851 2",
@@ -2161,36 +2095,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"datastore-set deepest 300; one more: error Max lua stack size reached\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"tween_order": [
-		{
-			"line": "cframe Linear rot=lerp/end-off half=lerp/end-off move=lerp/end-off tiny=lerp/end-off near-half=lerp/end-off far=lerp/end-off",
-			"why": "Studio 0.751 prints this line; r-engine prints \"cframe Linear rot=lerp half=lerp move=lerp tiny=lerp near-half=lerp far=lerp\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "cframe Quad rot=lerp/end-off half=lerp/end-off move=lerp/end-off tiny=lerp/end-off near-half=lerp/end-off far=lerp/end-off",
-			"why": "Studio 0.751 prints this line; r-engine prints \"cframe Quad rot=lerp half=lerp move=lerp tiny=lerp near-half=lerp far=lerp\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "complete-b-e fedcba",
-			"why": "Studio 0.751 prints this line; r-engine prints \"complete-b-e fedcba fe+edcb+ba dcfa\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "completed-handler-cancels fedcba",
-			"why": "Studio 0.751 prints this line; r-engine prints \"completed-handler-cancels fedcba fedcb+ba xdecf ecf\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "completed-plays edcba",
-			"why": "Studio 0.751 prints this line; r-engine prints \"completed-plays edcba edcb+ba fdcea\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "delay-b fedca",
-			"why": "Studio 0.751 prints this line; r-engine prints \"delay-b fedca fedcba\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "many ABCDEFGHIJKLMNOPQRST xDABCEFGHIJLMNOPQRST BCAEFGHIJLMNOPQRST KCAEFGHIJBLMNOPQRST KC+CAEF+FGHI+IJBL+LMNO+OPQR+RST HAJBEMNKPQGST",
-			"why": "Studio 0.751 prints this line; r-engine prints \"many ABCDEFGHIJKLMNOPQRST ABC+CDEF+FGHI+IJKL+LMNO+OPQR+RST GHAJKDMNEPQBST xDGHAJMNEPQBST HAJGMNEPQBST KHAJGMNEPQBST K+F+CHAJ+IGMNEPQBST HAJKGMNEPQBST\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"capability_property_names": [
 		{
 			"line": "Lighting.LightingStyle modified ok true",
@@ -2211,79 +2115,7 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"log MessageError:ReplicatedStorage.ParityShare.Bad1:1: Expected identifier when parsing variable name, got '=' | MessageError:ReplicatedStorage.ParityShare.Bad2...\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"engine_threads": [
-		{
-			"line": "nested-trace ReplicatedStorage.ParityRequire.Trace:1 / ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"nested-trace ReplicatedStorage.ParityThreads.Inner:1 / \" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "self-errors Requested module was required recursively <ReplicatedStorage.ParityRequires.Cycle, line 1 / > ReplicatedStorage.ParityThreads.Self",
-			"why": "Studio 0.751 prints this line; r-engine prints \"self-errors Requested module was required recursively <ReplicatedStorage.ParityThreads.Self, line 1 / > ReplicatedStorage.ParityThreads.Self\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"path2d": [
-		{
-			"line": "remove 1 empty -> ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"remove 1 empty -> error Spline removing control point at index 0 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "remove 2 -> ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"remove 2 -> error Spline removing control point at index 1 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "set then insert 2 -> ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"set then insert 2 -> error Spline inserting control point at index 1 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "set then update 3 -> ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"set then update 3 -> error Spline updating control point at index 2 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "set then remove 3 -> ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"set then remove 3 -> error Spline removing control point at index 2 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "set then remove 1 again -> ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"set then remove 1 again -> error Spline removing control point at index 0 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "no parent, frame then remove 3 -> ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"no parent, frame then remove 3 -> error Spline removing control point at index 2 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "parented then insert 3 -> ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"parented then insert 3 -> error Spline inserting control point at index 2 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "parented, frame then insert 3 -> ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"parented, frame then insert 3 -> error Spline inserting control point at index 2 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "clone insert 5 -> ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"clone insert 5 -> error Spline inserting control point at index 4 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "spline error ok  5",
-			"why": "Studio 0.751 prints this line; r-engine prints \"spline error error Spline inserting control point at index 4 access out of bounds 5\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "spline error later: ControlPointChanged(0) ControlPointChanged(0)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"spline error later: ControlPointChanged(0)\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"audio_player": [
-		{
-			"line": "advanced 5 frames in 0.06..0.11 false",
-			"why": "Studio 0.751 prints this line; r-engine prints \"advanced 5 frames in 0.06..0.11 true\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ended within 14..26 frames of the play false",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  A.Changed IsPlaying\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "after end: ready true playing true len 0.3395918367346939",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  A.Ended n=0\" (recording 2026-12-18; cause not worked out yet)"
-		},
 		{
 			"line": "with a Sound holding it: ready false playing false len 0",
 			"why": "Studio 0.751 prints this line; r-engine prints \"ended frames after the write 1 0\" (recording 2026-12-18; cause not worked out yet)"
@@ -2525,48 +2357,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"view all classes 941 f92740aa properties 954 cd75f847 methods 954 20737742 events 954 082d05a0\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"string_parameter_casts": [
-		{
-			"line": "group vector-fraction ParityEventsA",
-			"why": "Studio 0.751 prints this line; r-engine prints \"group vector-fraction 0.100000001, 0.333333343, 2\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "group vector-large-negzero 0.100000001, 0.333333343, 2",
-			"why": "Studio 0.751 prints this line; r-engine prints \"group vector-large-negzero 1.00000002e+20, 123456.789, -0\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "group vector-nan-inf 1.00000002e+20, 123456.789, -0",
-			"why": "Studio 0.751 prints this line; r-engine prints \"group vector-nan-inf NAN, INF, -INF\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "group number-tenth NAN, INF, -INF",
-			"why": "Studio 0.751 prints this line; r-engine prints \"group number-tenth 0.10000000000000000555\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "group number-subnormal 0.10000000000000000555",
-			"why": "Studio 0.751 prints this line; r-engine prints \"group number-subnormal 9.9999999999999694493e-311\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "group number-nan 9.9999999999999694493e-311",
-			"why": "Studio 0.751 prints this line; r-engine prints \"group number-nan NAN\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "group number-inf NAN",
-			"why": "Studio 0.751 prints this line; r-engine prints \"group number-inf INF\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "group number-negative-inf INF",
-			"why": "Studio 0.751 prints this line; r-engine prints \"group number-negative-inf -INF\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "group number-2^63 -INF",
-			"why": "Studio 0.751 prints this line; r-engine prints \"group number-2^63 9223372036854775808\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "probe-error @90: attempt to index nil with number",
-			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"text_filter": [
 		{
 			"line": "text whole string: ok \"0\"",
@@ -2619,94 +2409,12 @@
 	],
 	"world_model_group_places": [
 		{
-			"line": "start ok 2",
-			"why": "Studio 0.751 prints this line; r-engine prints \"start ok 1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
 			"line": "parts-use-true-workspace-unregister ok  | -1 -1 -1 | Pw",
 			"why": "Studio 0.751 prints this line; r-engine prints \"parts-use-true-workspace-unregister ok  | -1 -1 1 | \" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
 			"line": "parts-use-true-workspace-register ok  | -1 -1 1 | Pw",
 			"why": "Studio 0.751 prints this line; r-engine prints \"parts-use-true-workspace-register ok  | -1 -1 1 | \" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "end Default=-1,9223372036854775808=-1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"end Default=-1\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"world_model_groups": [
-		{
-			"line": "start ok 2",
-			"why": "Studio 0.751 prints this line; r-engine prints \"start ok 1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "end Default=-1,9223372036854775808=-1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"end Default=-1\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"docs_animated_image_clips": [
-		{
-			"line": "probe-error AnimatedImage is not enabled",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"made changed image:Walk\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"docs_animation_clip_provider": [
-		{
-			"line": "probe-error Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"active-type string\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"docs_animation_track_conflict": [
-		{
-			"line": "did-loop true",
-			"why": "Studio 0.751 prints what the docs state on a client (recording 2026-12-17) and a server (recording 2026-12-18); r-engine prints false and is not fixed yet"
-		}
-	],
-	"docs_camera_diagonal_fov_conflict": [
-		{
-			"line": "from-vertical 70 error @23: attempt to index nil with 'FieldOfView'",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"from-vertical 70 false\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "from-vertical 40 error @23: attempt to index nil with 'FieldOfView'",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"from-vertical 40 false\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "from-diagonal error @29: attempt to index nil with 'DiagonalFieldOfView'",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"from-diagonal true vertical false\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"docs_camera_fov": [
-		{
-			"line": "from-vertical 70 error @23: attempt to index nil with 'FieldOfView'",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"from-vertical 70 true\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "from-vertical 40 error @23: attempt to index nil with 'FieldOfView'",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"from-vertical 40 true\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "from-longest error @29: attempt to index nil with 'MaxAxisFieldOfView'",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"from-longest true vertical true\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"docs_effect_ranges": [
-		{
-			"line": "Fire.TimeScale below false, inside true, above false",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Fire.TimeScale below true, inside true, above true\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Smoke.TimeScale below false, inside true, above false",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Smoke.TimeScale below true, inside true, above true\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Sparkles.TimeScale below false, inside true, above false",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Sparkles.TimeScale below true, inside true, above true\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Explosion.TimeScale below false, inside true, above false",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Explosion.TimeScale below true, inside true, above true\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"docs_pathfinding_routes": [
@@ -2715,70 +2423,10 @@
 			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"door-too-narrow NoPath\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"docs_string_value": [
-		{
-			"line": "value-200000 false false",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"value-200000 true true\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "value-200001-error false",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"value-200001-error true\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"docs_terrain": [
 		{
 			"line": "inside 60 100 0 / 60 100 0 / 59 100 0",
 			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"inside 60 100 0 / 60 100 0 / 60 100 0\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "slot-unset Enum.Material.Brick",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"slot-unset nil\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "probe-error @190: missing argument #1",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"slot-reset nil\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"docs_text_chat_service": [
-		{
-			"line": "bubble-displayed-count 1",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"probe-error DisplayBubble can only be called from the client\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "bubble-displayed-args true Instance TextChatMessage",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"studio_datatype_errors": [
-		{
-			"line": "handle-wait-zero error illegal argument #2 (timeOut must be greater than 0)",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"handle-wait-zero error timeout must be a number greater than zero\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "handle-wait-negative error illegal argument #2 (timeOut must be greater than 0)",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"handle-wait-negative error timeout must be a number greater than zero\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "handle-wait-string error @34: invalid argument #2 (number expected, got string)",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"handle-wait-string error timeout must be a number greater than zero\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"studio_enum_names": [
-		{
-			"line": "from-name-number error @26: invalid argument #2 to 'FromName' (string expected, got number)",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"from-name-number ok nil\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "from-value-fraction ok Enum.NormalId.Top",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"from-value-fraction ok nil\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "from-value-string error @32: invalid argument #2 to 'FromValue' (number expected, got string)",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"from-value-string ok Enum.NormalId.Right\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "from-value-nil error @35: invalid argument #2 to 'FromValue' (number expected, got nil)",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"from-value-nil ok Enum.NormalId.Right\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"studio_fx_links": [
@@ -2801,126 +2449,6 @@
 		{
 			"line": "parent-after-5.5s false",
 			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"studio_fx_ranges": [
-		{
-			"line": "Clouds.Cover 2 ok -> 1",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Clouds.Cover 2 ok -> 2\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Clouds.Cover -1 ok -> 0",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Clouds.Cover -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Sky.StarCount 100000 ok -> 5000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Sky.StarCount 100000 ok -> 100000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Sky.StarCount -5 ok -> 0",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Sky.StarCount -5 ok -> -5\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Smoke.TimeScale 2 ok -> 2",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Smoke.TimeScale 2 ok -> 1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Smoke.TimeScale -1 ok -> -1",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Smoke.TimeScale -1 ok -> 0\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Fire.TimeScale 2 ok -> 2",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Fire.TimeScale 2 ok -> 1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Sparkles.TimeScale 2 ok -> 2",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Sparkles.TimeScale 2 ok -> 1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Sparkles.TimeScale -1 ok -> -1",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Sparkles.TimeScale -1 ok -> 0\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Explosion.BlastRadius 200 ok -> 100",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Explosion.BlastRadius 200 ok -> 200\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Explosion.BlastRadius -1 ok -> 0",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Explosion.BlastRadius -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Explosion.DestroyJointRadiusPercent 2 ok -> 1",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Explosion.DestroyJointRadiusPercent 2 ok -> 2\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Explosion.DestroyJointRadiusPercent -1 ok -> 0",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Explosion.DestroyJointRadiusPercent -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Explosion.TimeScale 2 ok -> 2",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Explosion.TimeScale 2 ok -> 1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Trail.Lifetime 0 ok -> 0.00999999978",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Trail.Lifetime 0 ok -> 0\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Trail.Lifetime 30 ok -> 20",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Trail.Lifetime 30 ok -> 30\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Trail.Brightness 20000 ok -> 10000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Trail.Brightness 20000 ok -> 20000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Trail.Brightness -1 ok -> 0",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Trail.Brightness -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Trail.LightEmission 2 ok -> 1",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Trail.LightEmission 2 ok -> 2\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Beam.Brightness 20000 ok -> 10000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Beam.Brightness 20000 ok -> 20000\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Beam.Brightness -1 ok -> 0",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Beam.Brightness -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Beam.Segments 0 ok -> 1",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Beam.Segments 0 ok -> 0\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Beam.LightEmission 2 ok -> 1",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Beam.LightEmission 2 ok -> 2\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ParticleEmitter.FlipbookSizeX 0 ok -> 1",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"ParticleEmitter.FlipbookSizeX 0 ok -> 0\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "PointLight.Brightness -1 ok -> 0",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"PointLight.Brightness -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "SpotLight.Angle 270 ok -> 180",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"SpotLight.Angle 270 ok -> 270\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "SpotLight.Angle -10 ok -> 0",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"SpotLight.Angle -10 ok -> -10\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "SurfaceLight.Angle 270 ok -> 180",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"SurfaceLight.Angle 270 ok -> 270\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"studio_instance_errors": [
-		{
-			"line": "string-too-long error Unable to assign property Value. Provided string length (200001) is greater than or equal to max length (200000)",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"string-too-long error String too long\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"studio_lighting_time": [
@@ -2959,48 +2487,10 @@
 			"why": "this expected file is a 0.747 server's capture (2026-11-14), where task.spawn of the running thread returned it; a Studio 0.751 play test's server raises 'cannot spawn non-suspended coroutine with arguments' there (recording parity-server/task_spawn_dead/2026-12-18-053621-c271d1, and parity/task_order/2026-12-18-041928-713fd5 on the client), which r-engine follows; it waits for this probe's server recording"
 		}
 	],
-	"docs_keyframe_sequence_provider": [
-		{
-			"line": "probe-error Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line, the refusal a Studio play test's server prints for the same call (parity-server/docs_animation_clip_provider, 2026-12-18); r-engine lets a server register an active KeyframeSequence and prints \"active-type string\""
-		}
-	],
-	"studio_cframe_color_edges": [
-		{
-			"line": "brick-duplicate-names ok 333 345 321 1005",
-			"why": "Studio 0.751 prints this line; r-engine prints \"brick-duplicate-names ok 127 216 219 1005\" (recording 2026-12-18; cause not worked out yet) [this side recorded with our own automation tool]"
-		},
-		{
-			"line": "brick-palette-fraction ok 1012",
-			"why": "Studio 0.751 prints this line; r-engine prints \"brick-palette-fraction ok 26\" (recording 2026-12-18; cause not worked out yet) [this side recorded with our own automation tool]"
-		},
-		{
-			"line": "font-from-name-space error Name passed to Font.fromName must only contain alphanumeric characters, underscores, and hyphens.",
-			"why": "Studio 0.751 prints this line; r-engine prints \"font-from-name-space ok rbxasset://fonts/families/Builder Sans.json\" (recording 2026-12-18; cause not worked out yet) [this side recorded with our own automation tool]"
-		},
-		{
-			"line": "font-from-name-empty error Name passed to Font.fromName must only contain alphanumeric characters, underscores, and hyphens.",
-			"why": "Studio 0.751 prints this line; r-engine prints \"font-from-name-empty ok rbxasset://fonts/families/.json\" (recording 2026-12-18; cause not worked out yet) [this side recorded with our own automation tool]"
-		}
-	],
 	"studio_tween_service_curves": [
 		{
 			"line": "smooth-cframe ok 0.492493 -0.096901 -0.994446",
 			"why": "Studio 0.751 prints this line; r-engine prints \"smooth-cframe ok 0.492493 -0.096550 -0.995328\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"style_timing": [
-		{
-			"line": "delay 0.1 retargeted to 50 after 3 frames ends 0.0",
-			"why": "a style transition read a fixed number of frames after a change: Studio 0.751's play test server prints this line, r-engine's server (1/60 s steps) another; how many frames a second that server runs is not measured yet (recording 2026-12-18; r-engine prints \"time 0.2 delay -0.1 ends 100.0\")"
-		},
-		{
-			"line": "Quint In ends 0.2",
-			"why": "a style transition read a fixed number of frames after a change: Studio 0.751's play test server prints this line, r-engine's server (1/60 s steps) another; how many frames a second that server runs is not measured yet (recording 2026-12-18; r-engine prints \"Linear In ends 100.0\")"
-		},
-		{
-			"line": "a pseudo-instance's CornerRadius ends 5.0",
-			"why": "a style transition read a fixed number of frames after a change: Studio 0.751's play test server prints this line, r-engine's server (1/60 s steps) another; how many frames a second that server runs is not measured yet (recording 2026-12-18; r-engine prints \"a pseudo-instance's CornerRadius ends 12.0\")"
 		}
 	],
 	"engine_functions": [
@@ -3035,12 +2525,6 @@
 		{
 			"line": "uncaught SharedTable.update @469: parity uncaught update /     Stack Begin /     Script '<probe>', Line @469 /     Script '<probe>', Line @468 /     Stack End",
 			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
-		}
-	],
-	"logservice_methods": [
-		{
-			"line": "thrown 0",
-			"why": "an unmodified Studio 0.751 play test's MessageOut hears nothing in this section, where LogService:Error and Log(MessageError) raise their table inside a pcall (three sessions, client and server); r-engine logs the four MessageError lines as each call is made"
 		}
 	],
 	"service_answers": [
