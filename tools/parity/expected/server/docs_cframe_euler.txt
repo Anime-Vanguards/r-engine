@@ -1,0 +1,31 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_cframe_euler/20261218T095646Z-b412
+# captured: 2026-12-18
+example-xyz rx: 30.00, ry: 45.00, rz: 60.00
+example-yxz rx: 30.00, ry: 45.00, rz: 60.00
+default-is-xyz true
+order-xyz true
+order-xzy true
+order-yzx true
+order-yxz true
+order-zxy true
+order-zyx true
+xyz-is-order-xyz true
+yxz-is-order-yxz true
+angles-is-xyz true
+orientation-is-yxz true
+xyz-differs-from-yxz false
+euler-no-translation 0.00000 0.00000 0.00000
+to-xyz 0.30000 -0.40000 0.50000
+to-yxz 0.30000 -0.40000 0.50000
+to-orientation 0.30000 -0.40000 0.50000
+to-euler-default 0.30000 -0.40000 0.50000
+round-trip-XYZ 0.30000 -0.40000 0.50000
+round-trip-XZY 0.30000 -0.40000 0.50000
+round-trip-YZX 0.30000 -0.40000 0.50000
+round-trip-YXZ 0.30000 -0.40000 0.50000
+round-trip-ZXY 0.30000 -0.40000 0.50000
+round-trip-ZYX 0.30000 -0.40000 0.50000
+orientation-equals-yxz true
+identity-angles 0.00000 0.00000 0.00000 / 0.00000 0.00000 0.00000
+position-ignored 0.30000 -0.40000 0.50000

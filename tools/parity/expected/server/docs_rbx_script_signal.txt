@@ -1,0 +1,16 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_rbx_script_signal/20261218T095649Z-cd89
+# captured: 2026-12-18
+connect-type RBXScriptConnection
+connected true
+connect-calls 2 a,1 b,2
+disconnected false
+after-disconnect-calls 2
+once-type RBXScriptConnection
+once-connected true
+once-calls 1 first
+once-connected-inside false
+once-connected-after false
+once-disconnected-early 0 false
+wait-returns x 7 true
+wait-no-args 0

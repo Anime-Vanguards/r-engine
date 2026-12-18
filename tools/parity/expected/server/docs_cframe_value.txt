@@ -1,0 +1,14 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_cframe_value/20261218T095643Z-e434
+# captured: 2026-12-18
+classname CFrameValue
+isa-valuebase true
+value-type CFrame
+value-components 1 2 3 0 0 1 0 1 0 -1 0 0
+value-equal true
+value-position -4 5.5 6
+changed-count 1
+changed-args 1
+changed-type CFrame
+changed-value 7 8 9
+changed-on-rename 0

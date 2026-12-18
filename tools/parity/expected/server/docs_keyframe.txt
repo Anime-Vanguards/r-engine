@@ -1,0 +1,23 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_keyframe/20261218T095638Z-b25e
+# captured: 2026-12-18
+time 1.25
+time-zero 0
+poses-new 0
+markers-new 0
+add-pose-parent true true
+poses-two 2
+remove-pose nil 1
+re-add-pose true 2
+add-marker-parent true
+markers-two 2
+markers-only true
+remove-marker nil 1
+reparent-marker 2
+add-pose-other ok true
+remove-pose-other ok nil
+add-marker-other ok true
+markers-skip-other 2
+remove-marker-other ok nil
+marker-value spark
+marker-value-type string

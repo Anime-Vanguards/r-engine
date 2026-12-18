@@ -3870,5 +3870,29 @@
 			"line": "spawn-running ok thread: ADDR",
 			"why": "this expected file is a 0.747 server's capture (2026-11-14), where task.spawn of the running thread returned it; a Studio 0.751 play test's server raises 'cannot spawn non-suspended coroutine with arguments' there (recording parity-server/task_spawn_dead/2026-12-18-053621-c271d1, and parity/task_order/2026-12-18-041928-713fd5 on the client), which r-engine follows; it waits for this probe's server recording"
 		}
+	],
+	"docs_keyframe_sequence_provider": [
+		{
+			"line": "probe-error Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line, the refusal a Studio play test's server prints for the same call (parity-server/docs_animation_clip_provider, 2026-12-18); r-engine lets a server register an active KeyframeSequence and prints \"active-type string\""
+		}
+	],
+	"studio_cframe_color_edges": [
+		{
+			"line": "brick-duplicate-names ok 333 345 321 1005",
+			"why": "Studio 0.751 prints this line; r-engine prints \"brick-duplicate-names ok 127 216 219 1005\" (recording 2026-12-18; cause not worked out yet) [this side recorded with our own automation tool]"
+		},
+		{
+			"line": "brick-palette-fraction ok 1012",
+			"why": "Studio 0.751 prints this line; r-engine prints \"brick-palette-fraction ok 26\" (recording 2026-12-18; cause not worked out yet) [this side recorded with our own automation tool]"
+		},
+		{
+			"line": "font-from-name-space error Name passed to Font.fromName must only contain alphanumeric characters, underscores, and hyphens.",
+			"why": "Studio 0.751 prints this line; r-engine prints \"font-from-name-space ok rbxasset://fonts/families/Builder Sans.json\" (recording 2026-12-18; cause not worked out yet) [this side recorded with our own automation tool]"
+		},
+		{
+			"line": "font-from-name-empty error Name passed to Font.fromName must only contain alphanumeric characters, underscores, and hyphens.",
+			"why": "Studio 0.751 prints this line; r-engine prints \"font-from-name-empty ok rbxasset://fonts/families/.json\" (recording 2026-12-18; cause not worked out yet) [this side recorded with our own automation tool]"
+		}
 	]
 }

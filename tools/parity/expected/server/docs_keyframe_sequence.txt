@@ -1,0 +1,20 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_keyframe_sequence/20261218T094620Z-7971
+# captured: 2026-12-18
+keyframes-new 0
+add-parent true true
+keyframes-three 3
+keyframes-members true
+keyframes-class Keyframe
+length 2
+length-write error
+remove-parent nil
+keyframes-after-remove 2
+reparent true 3
+add-other ok true
+remove-other ok nil
+loop-true true
+loop-false false
+priority Action2
+priority-idle Idle
+curve-animation true Movement
