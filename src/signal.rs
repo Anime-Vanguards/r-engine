@@ -29,7 +29,7 @@ fn signal_flags(label: &[u8]) -> u8 {
     match label {
         b"RunService.RenderStepped" => FLAG_RENDER_STEPPED,
         b"Tool.Equipped" => FLAG_EQUIPPED,
-        b"BasePart.Touched" | b"BasePart.TouchEnded" => FLAG_TOUCH,
+        b"BasePart.Touched" | b"BasePart.TouchEnded" | b"Humanoid.Touched" => FLAG_TOUCH,
         _ => {
             if label.ends_with(b".OnServerEvent") || label.ends_with(b".OnClientEvent") {
                 FLAG_REMOTE_EVENT

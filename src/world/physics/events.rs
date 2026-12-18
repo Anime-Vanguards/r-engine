@@ -21,12 +21,17 @@ struct TouchNames {
     end: NameId,
     can_touch: NameId,
     transmitter: ClassId,
+    humanoid: ClassId,
+    model: ClassId,
+    world_root: ClassId,
+    part: ClassId,
 }
 
 impl TouchNames {
     fn resolve(r: &Reflection) -> Option<Self> {
         Some(Self { begin: r.name_id("Touched")?, end: r.name_id("TouchEnded")?, can_touch: r.name_id("CanTouch")?,
-            transmitter: r.class_id("TouchTransmitter")? })
+            transmitter: r.class_id("TouchTransmitter")?, humanoid: r.class_id("Humanoid")?, model: r.class_id("Model")?,
+            world_root: r.class_id("WorldRoot")?, part: r.class_id("BasePart")? })
     }
 }
 
@@ -42,6 +47,12 @@ pub(super) struct Events {
     pub changed_parts: Vec<InstanceId>,
     owners: FxHashMap<SignalId, InstanceId>,
     interested: FxHashSet<InstanceId>,
+    /// The Humanoids whose Touched has a listener ([`sync_humanoid`])
+    humanoids: FxHashSet<InstanceId>,
+    /// Their characters' parts, each with its Humanoid: watched as a listened part is, though they have no TouchInterest
+    limbs: FxHashMap<InstanceId, InstanceId>,
+    /// A listening Humanoid or a part of its character moved since [`refresh_limbs`] last looked
+    limbs_moved: bool,
     touches: TouchPairs,
     /// A loopback session's touches of the parts a player owns
     reports: reports::Reports,
@@ -52,11 +63,18 @@ impl Events {
         Self { names: TouchNames::resolve(r), groups: r.name_id("TouchesUseCollisionGroups"),
             blast: BlastNames::resolve(r), pending_blasts: Vec::new(), armed_blasts: FxHashSet::default(), blast_expiries: VecDeque::new(),
             deferred_touches: false, spent: Vec::new(), changed_parts: Vec::new(),
-            owners: FxHashMap::default(), interested: FxHashSet::default(), touches: TouchPairs::default(),
+            owners: FxHashMap::default(), interested: FxHashSet::default(), humanoids: FxHashSet::default(), limbs: FxHashMap::default(),
+            limbs_moved: false, touches: TouchPairs::default(),
             reports: reports::Reports::default() }
     }
 
-    pub fn listening(&self) -> bool { !self.interested.is_empty() }
+    pub fn listening(&self) -> bool { !self.interested.is_empty() || !self.limbs.is_empty() }
+
+    /// Whether the part's touches are watched: it has a listener, or it is a part of a character whose Humanoid's Touched has one.
+    fn interesting(&self, part: InstanceId) -> bool {
+        self.interested.contains(&part) || !self.limbs.is_empty() && self.limbs.contains_key(&part)
+    }
+
 
     pub fn freed(&mut self, dom: &crate::dom::Dom, part: InstanceId) {
         if self.blast.is_some_and(|names| dom.at(part).class == names.class) { self.armed_blasts.remove(&part); }
@@ -67,6 +85,8 @@ impl Events {
             }
         }
         self.interested.remove(&part);
+        if !self.humanoids.is_empty() && self.humanoids.remove(&part) { self.limbs_moved = true; }
+        if !self.limbs.is_empty() { self.limbs.remove(&part); }
         self.invalidate(part);
     }
 
@@ -83,7 +103,7 @@ impl Events {
     pub fn flags(&self, state: &State, part: InstanceId) -> (bool, bool) {
         if !self.listening() { return (false, false); }
         let can_touch = self.names.is_some_and(|names| state.dom.boolean(part, names.can_touch) != Some(false));
-        (can_touch, self.interested.contains(&part))
+        (can_touch, self.interested.contains(&part) || can_touch && self.interesting(part))
     }
 
     pub fn invalidate(&mut self, part: InstanceId) {
@@ -104,7 +124,7 @@ impl Events {
     }
 
     pub fn pivot_changed(&mut self, a: InstanceId, b: InstanceId) {
-        if let Some(part) = [a, b].into_iter().find(|p| self.interested.contains(p)) {
+        if let Some(part) = [a, b].into_iter().find(|&p| self.interesting(p)) {
             self.changed_parts.push(part);
             if let Some(edge) = self.touches.find([a, b]) && !self.touches.edges[edge].scheduled {
                 self.touches.edges[edge].scheduled = true;
@@ -227,9 +247,16 @@ impl Events {
             if reporting { self.reports.found.push((began, pair, ends)); }
             // (a body a player had until now: what it touched goes on)
             let ends = if began { ends & !self.reports.taken_over(pair) } else { ends };
-            self.deferred_touches |= reports::fire(state, &names, began, pair, ends, &mut self.spent);
+            let limbs = limb_owners(&self.limbs, pair);
+            self.deferred_touches |= reports::fire(state, &names, began, pair, ends, limbs, &mut self.spent);
         }
     }
+}
+
+/// The listening Humanoid each end of a pair is a part of the character of.
+fn limb_owners(limbs: &FxHashMap<InstanceId, InstanceId>, (a, b): PartPair) -> [Option<InstanceId>; 2] {
+    if limbs.is_empty() { return [None; 2]; }
+    [limbs.get(&a).copied(), limbs.get(&b).copied()]
 }
 
 pub(crate) fn signal_created(state: &mut State, part: InstanceId, event: NameId, signal: SignalId) {
@@ -258,6 +285,8 @@ pub(super) enum InterestChange {
     CanTouch,
     /// A client got the server's TouchInterest of the part ([`reports::watch_copies`])
     Copied,
+    /// The part became a part of a listening Humanoid's character (`Some`, with the Humanoid) or stopped being one ([`refresh_limbs`])
+    Limb(Option<InstanceId>),
 }
 
 /// Studio 0.747 events/touch-lifecycle: the first listener creates TouchInterest, and the last
@@ -266,6 +295,10 @@ pub(super) enum InterestChange {
 pub(super) fn sync_interest(engine: &Engine, state: &mut State, part: InstanceId, change: InterestChange) -> Result<(), crate::lua::Flow> {
     let Some(names) = state.physics.as_ref().and_then(|scene| scene.events.names) else { return Ok(()) };
     if state.dom.get(part).is_none() { return Ok(()); }
+    if state.dom.at(part).class == names.humanoid {
+        sync_humanoid(engine, state, &names, part, change);
+        return Ok(());
+    }
     let can_touch = state.dom.boolean(part, names.can_touch) != Some(false);
     let copied = state.physics.as_ref().is_some_and(|scene| scene.events.reports.copied.contains(&part));
     let enabled = can_touch && (change == InterestChange::Connect || copied
@@ -276,15 +309,28 @@ pub(super) fn sync_interest(engine: &Engine, state: &mut State, part: InstanceId
     // endpoint. Only the part whose CanTouch returned to true receives the second Touched.
     if change == InterestChange::CanTouch && !can_touch { owned.events.mute_part(part); }
     let changed = if enabled { owned.events.interested.insert(part) } else { owned.events.interested.remove(&part) };
-    if !changed && (change != InterestChange::CanTouch || !was_listening) {
+    // (a part of a listening Humanoid's character is watched as a listened part is, and makes no TouchInterest: only its own
+    // listeners do)
+    let limb_changed = match change {
+        InterestChange::Limb(Some(humanoid)) => owned.events.limbs.insert(part, humanoid).is_none(),
+        InterestChange::Limb(None) => owned.events.limbs.remove(&part).is_some(),
+        _ => false,
+    };
+    let limb = owned.events.limbs.contains_key(&part);
+    let watched = enabled || can_touch && limb;
+    // (one the part's own listener watches already is no change)
+    let limb_watch = limb_changed && !enabled && can_touch;
+    if !changed && !limb_watch && (change != InterestChange::CanTouch || !was_listening) {
         state.physics = Some(owned);
         return Ok(());
     }
     // events/touch-sleep: connecting the floor at frame 48 reopens its resting
     // contact. Both endpoints receive TouchEnded followed by Touched.
-    // (the copy of a TouchInterest made anew as CanTouch came back finds the muted contact, and goes on with it)
+    // (the copy of a TouchInterest made anew as CanTouch came back finds the muted contact, and goes on with it; a Humanoid's
+    // listener is taken as a listener on each part of its character)
     let renewed = change == InterestChange::Copied && owned.events.touches.muted(part);
-    if matches!(change, InterestChange::Connect | InterestChange::Copied) && !renewed { owned.events.reset_part(part); } else { owned.events.invalidate(part); }
+    let connected = matches!(change, InterestChange::Connect | InterestChange::Copied) || limb_changed && limb;
+    if connected && !renewed { owned.events.reset_part(part); } else { owned.events.invalidate(part); }
     if let Some((_, body, index)) = owned.bodies.slot(part) {
         owned.events.changed_parts.push(part);
         let shapes = owned.bodies.part_shapes[index].clone();
@@ -294,7 +340,7 @@ pub(super) fn sync_interest(engine: &Engine, state: &mut State, part: InstanceId
         }
         for collider in &mut owned.bodies.shapes[shapes] {
             collider.can_touch = can_touch;
-            collider.interested = enabled;
+            collider.interested = watched;
         }
     }
     // The first listener admits touch-only shapes. The last one releases them.
@@ -313,7 +359,7 @@ pub(super) fn sync_interest(engine: &Engine, state: &mut State, part: InstanceId
                     meta.resized_asleep |= owned.sleep.sleeping(body);
                     owned.pending.add(part);
                 } else if listening {
-                    let interested = owned.events.interested.contains(&part);
+                    let interested = owned.events.interested.contains(&part) || can_touch && owned.events.limbs.contains_key(&part);
                     for collider in &mut b.shapes[shapes] {
                         collider.can_touch = can_touch;
                         collider.interested = interested;
@@ -336,6 +382,57 @@ pub(super) fn sync_interest(engine: &Engine, state: &mut State, part: InstanceId
         state.dom.at_mut(child).set_flag(crate::dom::flags::PARENT_LOCKED, true);
     }
     Ok(())
+}
+
+/// Humanoid.Touched fires "when one of the humanoid's limbs comes in contact with another BasePart" (Roblox's Humanoid reference):
+/// a listener on it watches each BasePart of its character, the Model the Humanoid is in, as one on the part would, those added
+/// later too ([`refresh_limbs`]). A Studio play test (0.751) named the HumanoidRootPart among the limbs. Unlike a part's own
+/// listener it makes no TouchInterest: the reference names none.
+fn sync_humanoid(engine: &Engine, state: &mut State, names: &TouchNames, humanoid: InstanceId, change: InterestChange) {
+    let listening = change == InterestChange::Connect || instance::has_event_handlers(state, humanoid, names.begin);
+    let Some(scene) = &mut state.physics else { return };
+    let changed = if listening { scene.events.humanoids.insert(humanoid) } else { scene.events.humanoids.remove(&humanoid) };
+    if changed { update_limbs(engine, state, names); }
+}
+
+/// The character a Humanoid is in: its parent, a Model that is no Workspace.
+fn character_of(state: &State, r: &Reflection, names: &TouchNames, humanoid: InstanceId) -> Option<InstanceId> {
+    let character = state.dom.get(humanoid)?.parent?;
+    let class = r.class(state.dom.at(character).class);
+    (class.is_a(names.model) && !class.is_a(names.world_root)).then_some(character)
+}
+
+/// Makes the parts of the listening Humanoids' characters, and only those, the watched limbs.
+fn update_limbs(engine: &Engine, state: &mut State, names: &TouchNames) {
+    let Some(scene) = &mut state.physics else { return };
+    scene.events.limbs_moved = false;
+    let mut humanoids: Vec<InstanceId> = scene.events.humanoids.iter().copied().collect();
+    humanoids.sort_unstable();
+    let r = &engine.reflection;
+    let mut next: FxHashMap<InstanceId, InstanceId> = FxHashMap::default();
+    for humanoid in humanoids {
+        let Some(character) = character_of(state, r, names, humanoid) else { continue };
+        for part in state.dom.descendants_where(character, |node| r.class(node.class).is_a(names.part)) {
+            next.entry(part).or_insert(humanoid);
+        }
+    }
+    let limbs = &state.physics.as_ref().expect("installed physics state").events.limbs;
+    let mut changes: Vec<(InstanceId, Option<InstanceId>)> = limbs.keys().filter(|part| !next.contains_key(part)).map(|&part| (part, None)).collect();
+    changes.extend(next.iter().filter(|&(part, humanoid)| limbs.get(part) != Some(humanoid)).map(|(&part, &humanoid)| (part, Some(humanoid))));
+    changes.sort_unstable();
+    for (part, humanoid) in changes {
+        let _ = sync_interest(engine, state, part, InterestChange::Limb(humanoid));
+    }
+    // (a freed part's own entry goes too)
+    let events = &mut state.physics.as_mut().expect("installed physics state").events;
+    events.limbs.retain(|part, _| next.contains_key(part));
+}
+
+/// Before a step: the limbs of the listening Humanoids, if one of them or a part of its character moved.
+pub(super) fn refresh_limbs(engine: &Engine) {
+    let mut state = engine.state.borrow_mut();
+    let Some(names) = state.physics.as_ref().filter(|scene| scene.events.limbs_moved).and_then(|scene| scene.events.names) else { return };
+    update_limbs(engine, &mut state, &names);
 }
 
 /// Studio 0.747, measure-constraints/pair-collision: enabling the constraint on a resting
@@ -668,6 +765,15 @@ pub(super) fn install(engine: &std::rc::Rc<crate::Engine>) {
     install_explosions(engine);
     engine.hooks.borrow_mut().hierarchy_changed.push(Box::new(|state, _, _, _| {
         if state.ownership.client.is_some() && let Some(scene) = &mut state.physics { scene.events.reports.moved = true; }
+    }));
+    // (a listening Humanoid that moved, or a part that entered or left its character: refresh_limbs looks again)
+    engine.hooks.borrow_mut().hierarchy_changed.push(Box::new(|state, id, old, new| {
+        let Some(scene) = &mut state.physics else { return };
+        if scene.events.humanoids.is_empty() || scene.events.limbs_moved { return; }
+        let dom = &state.dom;
+        let within = |node: Option<InstanceId>, character: InstanceId| node.is_some_and(|node| node == character || dom.is_descendant_of(node, character));
+        scene.events.limbs_moved = scene.events.humanoids.iter().any(|&humanoid| id == humanoid
+            || dom.get(humanoid).and_then(|node| node.parent).is_some_and(|character| within(old, character) || within(new, character)));
     }));
     let reflection = &engine.reflection;
     let (Some(class), Some(method), Some(collide), Some(touch)) = (reflection.class_id("BasePart"),

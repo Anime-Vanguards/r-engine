@@ -113,6 +113,64 @@ return {
     }
 }
 
+/// A client's Humanoid.Touched fires for its own character as it walks through a part, with every limb that touched it, the
+/// HumanoidRootPart too (a Studio 0.751 play test), and never for two parts of the character; the server's fires for the touches the
+/// client reports to it (Roblox's Humanoid reference)
+#[test]
+fn a_walking_characters_humanoid_touched_fires_on_the_client_and_the_server() {
+    let runs = everywhere(
+        "touch-humanoid",
+        r##"
+local Players = game:GetService("Players")
+local function Watch(Character)
+    local Limbs, Own = {}, 0
+    Character:WaitForChild("Humanoid").Touched:Connect(function(Other, Limb)
+        if Other:IsDescendantOf(Character) then Own += 1 elseif Other.Name == "Sensor" then Limbs[Limb.Name] = true end
+    end)
+    return Limbs, function() return Own end
+end
+local function Show(Side, Limbs, Own)
+    print(Side, "sensor", next(Limbs) ~= nil, "root", Limbs.HumanoidRootPart == true, "own", Own)
+end
+return {
+    Server = function()
+        Players.CharacterAutoLoads = false
+        local Player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        local Floor = Instance.new("Part")
+        Floor.Name, Floor.Anchored, Floor.Size, Floor.Position, Floor.Parent = "Floor", true, Vector3.new(256, 1, 256), Vector3.new(0, -.5, 0), workspace
+        local Sensor = Instance.new("Part")
+        Sensor.Name, Sensor.Anchored, Sensor.CanCollide, Sensor.Size, Sensor.Position, Sensor.Parent = "Sensor", true, false, Vector3.new(4, 12, 40), Vector3.new(24, 6, 0), workspace
+        Sensor.Touched:Connect(function() end)
+        local Report = Instance.new("RemoteEvent")
+        Report.Name, Report.Parent = "Report", workspace
+        Player:LoadCharacter()
+        local Limbs, Own = Watch(Player.Character)
+        local _, Theirs, TheirOwn = Report.OnServerEvent:Wait()
+        task.wait(.5)
+        Show("client", Theirs, TheirOwn)
+        Show("server", Limbs, Own())
+    end,
+    Client = function()
+        local Me = Players.LocalPlayer
+        local Character = Me.Character or Me.CharacterAdded:Wait()
+        local Limbs, Own = Watch(Character)
+        local Humanoid = Character:WaitForChild("Humanoid")
+        task.wait(1)
+        Humanoid:MoveTo(Vector3.new(40, 0, 0))
+        Humanoid.MoveToFinished:Wait()
+        task.wait(.5)
+        workspace:WaitForChild("Report"):FireServer(Limbs, Own())
+    end,
+}
+"##,
+        12,
+    );
+    for lines in &runs {
+        printed(lines, "server print: client sensor true root true own 0");
+        printed(lines, "server print: server sensor true root true own 0");
+    }
+}
+
 /// A part that changes hands inside a sensor, one whose CanTouch is off, one a server handler destroys, a part only one side has and
 /// a pair the server simulates an end of: each touch is told once on the server
 #[test]

@@ -2263,12 +2263,6 @@
 			"why": "r-engine's turn closes in on its goal as a spring and still turns at 0.003 radians a second when the case reads it; Studio 0.751 has stopped (the case's docs conflict names the recording). Open: SWIM-SETTLE"
 		}
 	],
-	"studio_physics_humanoid_state_times": [
-		{
-			"line": "Humanoid.Touched, a part dropped on the head: Dropped touched Head; events for the rig's own parts 0",
-			"why": "Humanoid.Touched does not fire in r-engine yet. Open: HUMANOID-TOUCHED"
-		}
-	],
 	"docs_climb_controller_balance": [
 		{
 			"line": "BalanceSpeed 0.25 turns at 0",

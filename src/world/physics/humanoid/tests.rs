@@ -2609,3 +2609,50 @@ fn humanoid_lowering_hip_height_pulls_toward_a_retained_floor_at_zero_gravity() 
         assert(math.abs(root.Position.Y - 4) < 0.003 and h.FloorMaterial == Enum.Material.Concrete, tostring(root.Position))
     "#);
 }
+
+/// Humanoid.Touched (Roblox's Humanoid reference; tools/parity/probes/studio_physics_humanoid_state_times.luau): a part outside the
+/// character that lands on a limb fires it with (that part, the limb), a part of the character itself never does, a part added to
+/// the character later is a limb too, and Disconnect stops it. No part gets a TouchInterest. On a server and on a client.
+#[test]
+fn humanoid_touched_names_the_outside_part_and_the_limb() {
+    let case = r#"
+        local seen, own = {}, 0
+        local connection = h.Touched:Connect(function(other, limb)
+            assert(other:IsA("BasePart") and limb:IsDescendantOf(model), "arguments")
+            if other:IsDescendantOf(model) then own += 1 end
+            table.insert(seen, other.Name .. ">" .. limb.Name)
+        end)
+        local function since(n) return table.concat(seen, ",", n + 1) end
+        frames(2)
+        assert(not model:FindFirstChildWhichIsA("TouchTransmitter", true), "a TouchInterest")
+        -- (a loose part of the character's own lands on its head)
+        local loose = part(model, "Loose", Vector3.one, model.Head.Position + Vector3.new(0, 4, 0), true)
+        frames(60)
+        assert(own == 0, "the character's own parts: " .. since(0))
+        loose:Destroy()
+        local before = #seen
+        local dropped = part(workspace, "Dropped", Vector3.one, model.Head.Position + Vector3.new(0, 4, 0), true)
+        frames(60)
+        assert(table.find(seen, "Dropped>Head"), "on the head: " .. since(before))
+        dropped:Destroy()
+        -- (a part added to the character after the connection)
+        local hat = part(model, "Hat", Vector3.new(2, 1, 2), Vector3.new(10, 0.5, 0), true)
+        hat.Anchored = true
+        before = #seen
+        local ball = part(workspace, "Ball", Vector3.one, Vector3.new(10, 4, 0), true)
+        frames(60)
+        assert(table.find(seen, "Ball>Hat"), "on a part added later: " .. since(before))
+        assert(own == 0, "the character's own parts: " .. since(0))
+        ball:Destroy()
+        connection:Disconnect()
+        before = #seen
+        part(workspace, "Late", Vector3.one, model.Head.Position + Vector3.new(0, 4, 0), true)
+        part(workspace, "LateBall", Vector3.one, Vector3.new(10, 4, 0), true)
+        frames(60)
+        assert(#seen == before, "after Disconnect: " .. since(before))
+        assert(not model:FindFirstChildWhichIsA("TouchTransmitter", true), "a TouchInterest")
+    "#;
+    for context in [RunContext::Server, RunContext::Client] {
+        check(context, case);
+    }
+}

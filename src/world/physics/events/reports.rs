@@ -90,18 +90,29 @@ impl Reports {
     }
 }
 
-/// Fires Touched or TouchEnded on the `ends` of a pair; a part that has no listener left after it is `spent`.
-pub(super) fn fire(state: &mut State, names: &TouchNames, began: bool, (a, b): PartPair, ends: u8, spent: &mut Vec<InstanceId>) -> bool {
+/// Fires Touched or TouchEnded on the `ends` of a pair, and a Touched that begins on an end that is a part of a listening Humanoid's
+/// character (`limbs`, [`super::sync_humanoid`]) on that Humanoid too, with the other part and the limb, unless the other part is of the
+/// same character ("This event will not fire when limbs belonging to the Humanoid come into contact with themselves", Roblox's Humanoid
+/// reference). A part or Humanoid that has no listener left after it is `spent`.
+pub(super) fn fire(state: &mut State, names: &TouchNames, began: bool, (a, b): PartPair, ends: u8, limbs: [Option<InstanceId>; 2], spent: &mut Vec<InstanceId>) -> bool {
     let event = if began { names.begin } else { names.end };
     let mut fired = false;
     if state.dom.get(a).is_none() || state.dom.get(b).is_none() { return false; }
     for (end, (part, other)) in [(a, b), (b, a)].into_iter().enumerate() {
-        if ends & (1 << end) != 0 && instance::has_event_handlers(state, part, event) {
+        if ends & (1 << end) == 0 { continue; }
+        if instance::has_event_handlers(state, part, event) {
             instance::fire_event(state, part, event, vec![Value::Instance(other)]);
             fired = true;
             if !instance::has_event_handlers(state, part, names.begin) && !instance::has_event_handlers(state, part, names.end) {
                 spent.push(part);
             }
+        }
+        let Some(humanoid) = limbs[end].filter(|&humanoid| began && state.dom.get(humanoid).is_some()) else { continue };
+        let own = state.dom.at(humanoid).parent.is_some_and(|character| other == character || state.dom.is_descendant_of(other, character));
+        if !own && instance::has_event_handlers(state, humanoid, names.begin) {
+            instance::fire_event(state, humanoid, names.begin, vec![Value::Instance(other), Value::Instance(part)]);
+            fired = true;
+            if !instance::has_event_handlers(state, humanoid, names.begin) { spent.push(humanoid); }
         }
     }
     fired
@@ -113,7 +124,8 @@ fn fire_now(engine: &Engine, state: &mut State, began: bool, pair: PartPair, end
     let can = |part| state.dom.get(part).is_some() && state.dom.boolean(part, names.can_touch) != Some(false);
     if ends == 0 || !can(pair.0) || !can(pair.1) { return false; }
     let mut spent = Vec::new();
-    let fired = fire(state, &names, began, pair, ends, &mut spent);
+    let limbs = state.physics.as_ref().map_or([None; 2], |scene| super::limb_owners(&scene.events.limbs, pair));
+    let fired = fire(state, &names, began, pair, ends, limbs, &mut spent);
     for part in spent { let _ = sync_interest(engine, state, part, InterestChange::Disconnect); }
     fired
 }
