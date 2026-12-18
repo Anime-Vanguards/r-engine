@@ -337,6 +337,7 @@ pub(crate) struct Distances {
     containers: [Option<ClassId>; 3],
     current: NameId,
     step: NameId,
+    fov: NameId,
     w: Ids,
 }
 
@@ -347,6 +348,7 @@ impl Distances {
             containers: [reflection.class_id("Workspace"), reflection.class_id("PlayerGui"), reflection.class_id("CoreGui")],
             current: reflection.name_id("CurrentDistance")?,
             step: reflection.name_id("DistanceStep")?,
+            fov: reflection.name_id("FieldOfView")?,
             w: Ids::new(reflection)?,
         })
     }
@@ -369,13 +371,20 @@ impl Distances {
             return;
         }
         let Some(camera) = engine_world::camera::current(engine) else { return };
+        // (a BillboardGui sized in studs is that many studs at its anchor's depth before the camera, in GUI pixels: the view's
+        // height over 2 tan(FieldOfView / 2) times the depth; the layout rounds it to device pixels, Layout::set_billboard_scale)
+        let (_, view_height) = engine_world::camera::viewport_size(engine, camera);
+        let mut scales = Vec::new();
         let writes = {
             let mut state = engine.state.borrow_mut();
             let billboards = state.dom.instances_of_class(self.billboard);
             if billboards.is_empty() {
                 return;
             }
-            let eye = Frame::of(engine_world::frame::affine_of(state.dom.raw_get(camera, engine_world::cframe_name(engine)))).at;
+            let view = Frame::of(engine_world::frame::affine_of(state.dom.raw_get(camera, engine_world::cframe_name(engine))));
+            let eye = view.at;
+            let look = view.axes[2].scale(-1.0);
+            let half_fov = (state.dom.number(camera, self.fov).unwrap_or(70.0) / 2.0).to_radians();
             let mut writes = Vec::with_capacity(billboards.len());
             for id in billboards {
                 if !self.shown(&state, id) {
@@ -383,6 +392,8 @@ impl Distances {
                 }
                 let Some((frame, _)) = anchor(engine, &state, &self.w, id) else { continue };
                 let distance = frame.at.sub(eye).length();
+                let depth = f64::from(frame.at.sub(eye).dot(look));
+                scales.push((id, (depth > 0.0).then(|| f64::from(view_height) / (2.0 * half_fov.tan() * depth))));
                 let step = state.dom.number(id, self.step).unwrap_or(0.0) as f32;
                 let stepped = step > 0.0;
                 let value = if stepped { (distance / step).round() * step } else { distance };
@@ -390,13 +401,21 @@ impl Distances {
             }
             writes
         };
-        let hooks = engine.hooks.borrow();
-        let mut state = engine.state.borrow_mut();
-        for (id, value, stepped) in writes {
-            if stepped {
-                crate::instance::raw_set(&mut state, &engine.reflection, &hooks, id, self.current, Value::Number(value));
-            } else {
-                crate::instance::raw_set_unsignalled(&mut state, &engine.reflection, &hooks, id, self.current, Value::Number(value));
+        {
+            let hooks = engine.hooks.borrow();
+            let mut state = engine.state.borrow_mut();
+            for (id, value, stepped) in writes {
+                if stepped {
+                    crate::instance::raw_set(&mut state, &engine.reflection, &hooks, id, self.current, Value::Number(value));
+                } else {
+                    crate::instance::raw_set_unsignalled(&mut state, &engine.reflection, &hooks, id, self.current, Value::Number(value));
+                }
+            }
+        }
+        if let Ok(mut guard) = engine.layout().try_borrow_mut() && let Some(layout) = guard.as_mut() {
+            let state = engine.state.borrow();
+            for (id, scale) in scales {
+                layout.set_billboard_scale(&state, id, scale);
             }
         }
     }

@@ -183,6 +183,65 @@ fn the_starter_guis_own_call_lists_its_screen_guis_on_a_client() {
     assert_eq!(lines, ["[B,A] [B,A] []", "[Mine] [B,A] []"]);
 }
 
+/// A BillboardGui sized in studs on a playing client is that many studs at its anchor's depth before the camera, rounded to device
+/// pixels: round(scale x (studs x view height / (2 tan(FieldOfView / 2) depth) + offset)) / scale. Recorded in Studio 0.751.630 at
+/// device scale 1.5 in a 1920 x 1080 view (ui-world/surface-billboard-values/2026-12-18-030431-eee538, these billboards and camera):
+/// (4, 0, 2, 0) reads 151.333 x 75.333 20.4 studs away and 110.667 x 55.333 27.9 away, (4, 10, 2, 20) 161.333 x 95.333 and
+/// 120.667 x 75.333; one in pixels alone keeps them.
+#[test]
+fn a_billboard_sized_in_studs_follows_its_depth() {
+    let mut options = client();
+    options.pixel_scale = 1.5;
+    options.profile.device.camera = Some((1920.0, 1080.0));
+    let lines = run(
+        options,
+        r#"
+        local camera = workspace.CurrentCamera
+        camera.CameraType = Enum.CameraType.Scriptable
+        camera.FieldOfView = 70
+        camera.CFrame = CFrame.lookAt(Vector3.new(0, 5, 20.4), Vector3.new(0, 5, 0))
+        local post = Instance.new("Part")
+        post.Anchored = true
+        post.Size = Vector3.new(2, 2, 2)
+        post.Position = Vector3.new(0, 5, 0)
+        post.Parent = workspace
+        local boards = {}
+        for _, each in { { "studs", UDim2.fromScale(4, 2) }, { "both", UDim2.new(4, 10, 2, 20) }, { "pixels", UDim2.fromOffset(200, 100) } } do
+            local gui = Instance.new("BillboardGui")
+            gui.Size = each[2]
+            gui.Parent = post
+            table.insert(boards, { each[1], gui })
+        end
+        local function show(when)
+            for _, each in boards do
+                local size = each[2].AbsoluteSize
+                print(string.format("%s %s %.9g %.9g", each[1], when, size.X, size.Y))
+            end
+        end
+        for _ = 1, 20 do
+            task.wait()
+        end
+        show("near")
+        camera.CFrame = CFrame.lookAt(Vector3.new(0, 5, 27.9), Vector3.new(0, 5, 0))
+        for _ = 1, 20 do
+            task.wait()
+        end
+        show("far")
+    "#,
+    );
+    assert_eq!(
+        lines,
+        [
+            "studs near 151.333328 75.3333359",
+            "both near 161.333328 95.3333359",
+            "pixels near 200 100",
+            "studs far 110.666664 55.3333321",
+            "both far 120.666664 75.3333359",
+            "pixels far 200 100",
+        ]
+    );
+}
+
 /// BillboardGui.CurrentDistance on a playing client follows the camera each frame: the distance in float32 from the camera to the
 /// part or Adornee it sits on (StudsOffset left out), DistanceStep's nearest multiple when that is above 0, 0 before its first frame.
 /// Recorded in a Studio 0.751 play test's client: r-interface's scene ui-world/surface-billboard-values (recording

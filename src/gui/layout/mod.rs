@@ -575,6 +575,8 @@ pub struct Layout {
     kept_screens: FxHashMap<InstanceId, [f64; 4]>,
     /// The SurfaceGuis sized from a part's face (SizingMode PixelsPerStud) and that part: a new Size of it lays them out again
     faced: FxHashMap<InstanceId, InstanceId>,
+    /// A client's BillboardGuis' GUI pixels per stud at their anchor's depth this frame (hit/world.rs Distances)
+    pub(crate) billboard_scales: FxHashMap<InstanceId, f64>,
     /// What automatic localization reads, and the texts it gave at their last layout (an object that shows its Text has none)
     pub(crate) automatic: Option<crate::services::localization::Automatic>,
     pub(crate) localized: FxHashMap<InstanceId, crate::value::Str>,
@@ -652,6 +654,7 @@ impl Layout {
             kept: FxHashMap::default(),
             kept_screens: FxHashMap::default(),
             faced: FxHashMap::default(),
+            billboard_scales: FxHashMap::default(),
             automatic: crate::services::localization::Automatic::new(reflection),
             localized: Default::default(),
             localization_writes: 0,
@@ -1075,6 +1078,17 @@ impl Layout {
         }
     }
 
+    /// A BillboardGui's pixels per stud this frame (None: its anchor is not before the camera); a new value lays it out again
+    pub(crate) fn set_billboard_scale(&mut self, state: &State, id: InstanceId, scale: Option<f64>) {
+        if self.billboard_scales.get(&id).copied() != scale {
+            match scale {
+                Some(scale) => _ = self.billboard_scales.insert(id, scale),
+                None => _ = self.billboard_scales.remove(&id),
+            }
+            self.mark_changed(state, id);
+        }
+    }
+
     /// Marks the SurfaceGuis sized from a face of `part`, whose Size changed
     fn resize_faces(&mut self, state: &State, part: InstanceId) {
         let on_it: Vec<InstanceId> = self.faced.iter().filter(|&(_, &on)| on == part).map(|(&gui, _)| gui).collect();
@@ -1087,6 +1101,9 @@ impl Layout {
     pub fn forget(&mut self, id: InstanceId) {
         if !self.faced.is_empty() {
             self.faced.retain(|&gui, &mut part| gui != id && part != id);
+        }
+        if !self.billboard_scales.is_empty() {
+            self.billboard_scales.remove(&id);
         }
         if !self.localized.is_empty() {
             self.localized.remove(&id);

@@ -3976,10 +3976,12 @@ impl<'a> Pass<'a> {
         }
     }
 
-    /// A BillboardGui root sized in pixels alone (no studs in its Size): its AbsoluteSize, its offsets as a client reads them
-    /// at this device scale, round(scale x offset) / scale (r-object's gui-billboard-basics probes in a 0.747 client: a billboard
-    /// reads round(1.5 x (studs x pixels per stud + offset)) / 1.5 at device scale 1.5). One sized in studs takes its size
-    /// from its depth before the camera each frame, which this layout does not follow: None (it keeps 800 x 600).
+    /// A BillboardGui root's AbsoluteSize as a client reads it at this device scale: round(scale x (studs x pixels per stud +
+    /// offset)) / scale (r-object's gui-billboard-basics probes in a 0.747 client). Pixels per stud are those of its anchor's depth
+    /// before the camera this frame (hit/world.rs Distances): Studio 0.751.630 reads a (4, 0, 2, 0) billboard 20.4 studs before
+    /// a camera of FieldOfView 70 in a 1080 px high view at 151.333 x 75.333, (4, 10, 2, 20) at 161.333 x 95.333, and at 27.9
+    /// studs 110.667 x 55.333 (ui-world/surface-billboard-values 2026-12-18-030431-eee538). One sized in studs with no such
+    /// depth yet (before its first frame, behind the camera): None (it keeps 800 x 600).
     fn billboard_pixels(&self, root: InstanceId, class: ClassId) -> Option<[f64; 2]> {
         if class != self.l.ids.c.BillboardGui {
             return None;
@@ -3990,11 +3992,9 @@ impl<'a> Pass<'a> {
             return Some([0.0, 0.0]);
         }
         let [x_scale, x_offset, y_scale, y_offset] = self.udim2(root, self.l.ids.n.Size);
-        if x_scale != 0.0 || y_scale != 0.0 {
-            return None;
-        }
+        let per_stud = if x_scale != 0.0 || y_scale != 0.0 { self.l.billboard_scales.get(&root).copied()? } else { 0.0 };
         let dpi = self.l.pixel_scale.max(1e-6);
-        Some([x_offset, y_offset].map(|offset| ((offset * dpi).round() / dpi).max(0.0)))
+        Some([(x_scale, x_offset), (y_scale, y_offset)].map(|(studs, offset)| (((studs * per_stud + offset) * dpi).round() / dpi).max(0.0)))
     }
 
     /// The size of a SurfaceGui whose SizingMode is PixelsPerStud: the face it is on, in studs, times its PixelsPerStud
