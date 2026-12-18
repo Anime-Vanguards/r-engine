@@ -1355,12 +1355,6 @@
 			"why": "r-engine stops a copy past its own guard of 4,194,304 values (lua/bindable.rs COPY_VALUES); a 0.747 client and server wrote all 10,000,000"
 		}
 	],
-	"text_bounds": [
-		{
-			"line": "Enum.Font faces ready: ",
-			"why": "which Enum.Font faces a client has loaded when a script starts: the automation client (Studio 0.751.0.7511587 at scale 1.5) lists SourceSans's five, Bangers and Creepster; r-engine also counts Arial's and Arimo's two, from a 0.747 client's metamethod calls; a Studio take at scale 1.5 settles it (STUDIO-HARNESS audit); open as TEXT-METRICS-751 (start faces)"
-		}
-	],
 	"tween_args": [
 		{
 			"line": "create info-string ok",
@@ -3595,6 +3589,20 @@
 		{
 			"line": "upside-down-sum 10.0273438 16 8 8 8 752 112 -16",
 			"why": "the same two cells: r-engine's sum reads 10.0351562 (recording eng-api-2/terrain-probes/client/parity/studio_terrain_voxels_fillwedge/2026-12-18-164643-966e17)"
+		}
+	],
+	"text_bounds_cloud": [
+		{
+			"line": "PT Serif ",
+			"why": "cloud families (rbxassetid://, Roblox's font catalogue) have no open font file here, so r-engine measures them as SourceSans and reports them missing: their widths, which faces share one, and the 1-px differences that follow; open as TEXT-METRICS-751 (cloud)"
+		},
+		{
+			"line": "cloud 1",
+			"why": "cloud families (rbxassetid://, Roblox's font catalogue) have no open font file here, so r-engine measures them as SourceSans and reports them missing: their widths, which faces share one, and the 1-px differences that follow; open as TEXT-METRICS-751 (cloud)"
+		},
+		{
+			"line": "cloud face 1",
+			"why": "cloud families (rbxassetid://, Roblox's font catalogue) have no open font file here, so r-engine measures them as SourceSans and reports them missing: their widths, which faces share one, and the 1-px differences that follow; open as TEXT-METRICS-751 (cloud)"
 		}
 	]
 }

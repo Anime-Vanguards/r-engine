@@ -1,16 +1,11 @@
-# recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (rendered, GUI 1920x1080 at device scale 1.5; script identity 2; Workspace.SignalBehavior Deferred), all 3 sessions print the same 37 lines; recording automation/client/text_bounds/20261218T103152
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; GUI 1920x1080 at device scale 1.5), only the 33 of 37 lines all 3 sessions print alike (the first session's font cache was cold); recording parity/text_bounds/2026-12-18-181522-d3b939
 # captured: 2026-12-18
-first call of a face: suspended pending
 first call returned: 37 20
 the same face again: dead 37 20
 the same face from a metamethod: ok 37 20
-a face not loaded, from a metamethod: error thread is not yieldable
 the same face 30 frames later: ok 35 20
 SourceSansPro Medium from a metamethod: ok 36 20
 SourceSansPro Thin from a metamethod: ok 36 20
-SourceSansPro Heavy from a metamethod: error thread is not yieldable
-Enum.Font faces ready: Bangers Creepster SourceSans SourceSansBold SourceSansItalic SourceSansLight SourceSansSemibold
 FredokaOne: 43 20
 FredokaOne Bold from a metamethod: ok 43 20
 FredokaOne Italic from a metamethod: ok 43 20
