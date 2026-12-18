@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (loadstring in the server's bridge, script identity 4; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-27
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 184 of 196 lines all 3 sessions print alike; recording parity-server/script_starts/2026-12-18-085714-217d1c
+# captured: 2026-12-18
 == where
 made all
 AtWorkspace start
@@ -20,9 +20,6 @@ A_s start
 A defer-after
 A M0 Heartbeat
 A_s s-defer
-A M1 PreAnimation
-A M1 PreSimulation
-A M1 PostSimulation
 A delay0
 A resumed
 A_s s-resumed
@@ -88,9 +85,6 @@ D M1 PostSimulation
 D delay0
 D_s s-resumed
 D M1 Heartbeat
-D M2 PreAnimation
-D M2 PreSimulation
-D M2 PostSimulation
 D M2 Heartbeat
 E before
 E after
@@ -128,9 +122,6 @@ F M1 PostSimulation
 F_one s-resumed
 F_two s-resumed
 F M1 Heartbeat
-F M2 PreAnimation
-F M2 PreSimulation
-F M2 PostSimulation
 F M2 Heartbeat
 G before
 G after
@@ -142,15 +133,9 @@ G_s start
 G defer-after
 G M0 Heartbeat
 G_s s-defer
-G M1 PreAnimation
-G M1 PreSimulation
-G M1 PostSimulation
 G delay0
 G_s s-resumed
 G M1 Heartbeat
-G M2 PreAnimation
-G M2 PreSimulation
-G M2 PostSimulation
 G M2 Heartbeat
 H before
 H after
@@ -193,7 +178,9 @@ Tc start
 E3T1 status running, below it 0 values
 E3T1 traceback 1 lines
 ScriptContext.Error <path>.E3T1:4: E3T1 boom || <path>.E3T1, line 4 |  || E3T1
-log MessageError <path>.E3T1:4: E3T1 boom |     Stack Begin |     Script '<path>.E3T1', Line 4 |     Stack End
+log MessageError <path>.E3T1:4: E3T1 boom
+log MessageInfo Script '<path>.E3T1', Line 4
 ScriptContext.Error <path>.E3T2:3: E3T2 boom after a wait || <path>.E3T2, line 3 |  || E3T2
-log MessageError <path>.E3T2:3: E3T2 boom after a wait |     Stack Begin |     Script '<path>.E3T2', Line 3 |     Stack End
+log MessageError <path>.E3T2:3: E3T2 boom after a wait
+log MessageInfo Script '<path>.E3T2', Line 3
 log MessageError <path>.E3T3:2: Expected identifier when parsing expression, got '='

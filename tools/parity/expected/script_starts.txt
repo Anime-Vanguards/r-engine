@@ -1,5 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 4; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-27
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 193 of 202 lines all 3 sessions print alike; recording parity/script_starts/2026-12-18-085501-79b046
+# captured: 2026-12-18
+no container CharacterPart
 == where
 made all
 AtPlayerGui start
@@ -7,7 +8,6 @@ AtPlayerGuiScreenGui start
 AtBackpack start
 AtBackpackTool start
 AtCharacter start
-AtCharacterPart start
 AtPlayerScripts start
 AtPlayerScriptsFolder start
 AtReplicatedFirst start
@@ -44,9 +44,6 @@ B childadded B_s
 B_s start
 B defer-after
 B_s s-defer
-B M1 PreAnimation
-B M1 PreSimulation
-B M1 PostSimulation
 B delay0
 B_s s-resumed
 B M1 Heartbeat
@@ -125,9 +122,6 @@ F_two start
 F M0 Heartbeat
 F_one s-defer
 F_two s-defer
-F M1 PreAnimation
-F M1 PreSimulation
-F M1 PostSimulation
 F_one s-resumed
 F_two s-resumed
 F M1 Heartbeat
@@ -171,9 +165,6 @@ H M1 PostSimulation
 H delay0
 H_s s-resumed
 H M1 Heartbeat
-H M2 PreAnimation
-H M2 PreSimulation
-H M2 PostSimulation
 H M2 Heartbeat
 == order
 defer-before
@@ -196,7 +187,9 @@ Tc start
 E3T1 status running, below it 0 values
 E3T1 traceback 1 lines
 ScriptContext.Error <path>.E3T1:4: E3T1 boom || <path>.E3T1, line 4 |  || E3T1
-log MessageError <path>.E3T1:4: E3T1 boom |     Stack Begin |     Script '<path>.E3T1', Line 4 |     Stack End
+log MessageError <path>.E3T1:4: E3T1 boom
+log MessageInfo Script '<path>.E3T1', Line 4
 ScriptContext.Error <path>.E3T2:3: E3T2 boom after a wait || <path>.E3T2, line 3 |  || E3T2
-log MessageError <path>.E3T2:3: E3T2 boom after a wait |     Stack Begin |     Script '<path>.E3T2', Line 3 |     Stack End
+log MessageError <path>.E3T2:3: E3T2 boom after a wait
+log MessageInfo Script '<path>.E3T2', Line 3
 log MessageError <path>.E3T3:2: Expected identifier when parsing expression, got '='

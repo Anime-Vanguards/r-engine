@@ -4197,6 +4197,12 @@
 			"why": "an unmodified Studio 0.751 play test's MessageOut hears nothing in this section, where LogService:Error and Log(MessageError) raise their table inside a pcall (three sessions, client and server); r-engine logs the four MessageError lines as each call is made"
 		}
 	],
+	"script_starts": [
+		{
+			"line": "no container CharacterPart",
+			"why": "in an unmodified Studio 0.751 play test the player's character has not spawned yet when the probe starts (three sessions alike), so a script it parents into the character has no container; r-engine's client has its character from the start"
+		}
+	],
 	"docs_base_part_csg": [
 		{
 			"line": "union-ok true",
