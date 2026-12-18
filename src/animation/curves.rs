@@ -7,8 +7,10 @@
 //! - `Length` is the number of keys, read only. No member fires Changed.
 //! - GetKeyAtIndex and GetMarkerAtIndex count from 1 and raise "FloatCurve index is out of range";
 //!   an index rounds to the nearest whole number (1.5 is 2, 0.4 is 0). The keys they and GetKeys
-//!   return are copies. RotationCurve:GetKeyAtIndex of one past the last key gives the last key
-//!   (Studio 0.747 does). GetValueAtTime of a curve without keys is nil.
+//!   return are copies. RotationCurve:GetKeyAtIndex counts from 2: its first key is index 2 and
+//!   index 1 is out of range (Studio 0.747: of two keys, 3 gives the second; Studio 0.751: 1 is out
+//!   of range with two keys and with three, r-engine's docs_curve_key_values and docs_rotation_curve
+//!   probes). GetValueAtTime of a curve without keys is nil.
 //! - InsertKey and InsertMarkerAtTime return `{true, index}` (from 0) for a new key and
 //!   `{false, index}` when one of that time was replaced. SetKeys sorts the keys by time, drops each
 //!   that comes less than 1/2400 s (in float32) after the one kept before it and returns how many it
@@ -408,9 +410,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     add(behaviors, "RotationCurve", "GetKeyAtIndex", method(move |lua, engine, id, args| {
         let index = index_arg(lua, engine, args, 1)?;
         let keys = rotations(engine, id);
-        // (measured: the index one past the last key gives the last key; of two keys, 3 does)
-        let index = if index >= 2 && index as usize == keys.len() + 1 { index - 1 } else { index };
-        Ok(values([curve_keys::rotation_key_value(lua, key_at(&keys, index, "RotationCurve")?)?]))
+        // (counting from 2: the module's notes)
+        Ok(values([curve_keys::rotation_key_value(lua, key_at(&keys, index.saturating_sub(1), "RotationCurve")?)?]))
     }));
     add(behaviors, "RotationCurve", "GetKeys", method(move |lua, engine, id, _| {
         let table = lua.create_table()?;

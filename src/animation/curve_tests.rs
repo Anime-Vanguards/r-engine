@@ -110,6 +110,26 @@ fn the_other_curves_match_studio() {
     assert_golden(&golden(include_str!("curve_golden/curves.luau")), include_str!("curve_golden/curves.txt"), 2e-6);
 }
 
+/// RotationCurve:GetKeyAtIndex counts from 2: index 1 is out of range with two keys and with three (Studio 0.751, r-engine's
+/// docs_curve_key_values and docs_rotation_curve probes), and 3 gives the second of two (Studio 0.747, curves.txt).
+#[test]
+fn rotation_curve_keys_count_from_two() {
+    check(
+        r#"
+        local Curve = Instance.new("RotationCurve")
+        for Time = 0, 2 do
+            Curve:InsertKey(RotationCurveKey.new(Time, CFrame.identity, Enum.KeyInterpolationMode.Linear))
+        end
+        for _, Index in { 0, 1, 5 } do
+            local Ok, Why = pcall(Curve.GetKeyAtIndex, Curve, Index)
+            assert(not Ok and Why == "RotationCurve index is out of range", Index)
+        end
+        assert(Curve:GetKeyAtIndex(2).Time == 0 and Curve:GetKeyAtIndex(3).Time == 1 and Curve:GetKeyAtIndex(4).Time == 2)
+        "#,
+        0.1,
+    );
+}
+
 /// 90 curves of three and five Cubic keys with no tangent set, their steps from equal to a thousand times apart,
 /// with peaks, dips and level steps among them: every value is Studio's to the last digit.
 #[test]

@@ -2721,12 +2721,6 @@
 			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"from-longest true vertical true\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"docs_curve_key_values": [
-		{
-			"line": "rotation error RotationCurve index is out of range",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"rotation first 0.5 true, at 0.5 true, at 2 true\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"docs_effect_ranges": [
 		{
 			"line": "Fire.TimeScale below false, inside true, above false",
@@ -2769,12 +2763,6 @@
 		{
 			"line": "material-cost-huge Success",
 			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"material-cost-huge NoPath\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"docs_rotation_curve": [
-		{
-			"line": "probe-error RotationCurve index is out of range",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"key-at-1 0 true\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"docs_string_value": [
