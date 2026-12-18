@@ -23,7 +23,9 @@
 //!   argument or a request too long leaves the Path as it was. With a route (the reference: Path.yaml) its Status is Success and
 //!   GetWaypoints a new array of its PathWaypoints "ordered from path start to path end"; CheckOcclusionAsync(start) is "the 1-based
 //!   index of the first blocked waypoint starting from `start`, or -1 if the path is not blocked", and an error for a start "less than
-//!   0 or greater than the number of waypoints" (the text is r-engine's own).
+//!   0 or greater than the number of waypoints" (the text is r-engine's own). `start` counts from 0, as that range says: from the
+//!   index the call gave for the first blocked waypoint, it no longer answers that index (Studio 0.751, r-engine's docs_path_blocked
+//!   probe, a client and a server), and the number of waypoints itself answers -1.
 //! - **Blocked(index)** "fires when the computed path becomes blocked" and **Unblocked(index)** when it becomes free again, each with
 //!   the 1-based waypoint: a Path with a handler is looked at 10 times a second ([`watch`]), when something near it changed.
 //! - EmptyCutoff reads 0 and takes any value, keeping none.
@@ -438,7 +440,7 @@ pub(super) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             return raise("CheckOcclusionAsync: start is not a waypoint of the Path");
         }
         let agent = engine.state.borrow().sched.paths.get(&path).map(|known| known.agent.clone()).unwrap_or_default();
-        let blocked = navigation::first_blocked(engine, &agent, &waypoints, (start as usize).saturating_sub(1));
+        let blocked = navigation::first_blocked(engine, &agent, &waypoints, start as usize);
         Ok(values([LuaValue::Number(blocked.map_or(-1.0, |index| index as f64 + 1.0))]))
     }));
     // (the service's, where another service raises "cannot be cloned")

@@ -451,7 +451,9 @@ fn a_route_tells_when_it_is_blocked() {
             local Wall = Part(Vector3.new(1, 10, 60), Vector3.new(0, 5, 0))
             task.wait(0.5)
             assert(table.concat(Told, " ") == "6", table.concat(Told, " "))
-            assert(Path:CheckOcclusionAsync(1) == 6 and Path:CheckOcclusionAsync(6) == 6 and Path:CheckOcclusionAsync(8) == -1)
+            -- (start counts from 0: 5 is the sixth waypoint, and from 6 the blocked sixth is behind)
+            assert(Path:CheckOcclusionAsync(1) == 6 and Path:CheckOcclusionAsync(5) == 6 and Path:CheckOcclusionAsync(6) ~= 6)
+            assert(Path:CheckOcclusionAsync(8) == -1)
             Wall.CanCollide = false
             task.wait(0.5)
             assert(table.concat(Told, " ") == "6 -6", table.concat(Told, " "))
