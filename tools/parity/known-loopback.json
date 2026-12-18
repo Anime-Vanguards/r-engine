@@ -132,11 +132,5 @@
 			"line": "client: a dropped tool picked up: unequip: ",
 			"why": "the server's change made as it takes the client's tool move or EquipTool (the drop's grip removal, the pick-up's move and grip) reaches a real client 2 or more frames after its call (two sim sessions, 0.747, alike), r-engine's the next frame as a remote event's echo (backlog CLIENT-TOOL-REPLY-FRAME)"
 		}
-	],
-	"replication_client_moved": [
-		{
-			"line": "client: direct events: Direct Destroying, KeptDirect Destroying, KeptDirect.Root Destroying, StaysDirect Destroying, StaysDirect.Inner Destroying",
-			"why": "the order only: Studio's client destroys a tree the server destroyed in the containers in the server's order, the instance the client had moved out of it (into a folder of its own) in its server place, between its server siblings; r-engine's client destroys its copy of the tree with what is still in it there, then the copy it moved out (each instance destroyed, its Destroying fired, as in Studio)"
-		}
 	]
 }

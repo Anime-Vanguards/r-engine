@@ -3263,6 +3263,45 @@ pub(super) fn copy_import(server: &Engine, client: &Engine, bridge: &Bridge, ori
 
 /// A replication message at the client's receive point: through the engine's setters, so its events queue as for a
 /// script's change (deferred: they run at the legacy step's flush)
+/// A run of the server's Destroy messages, in the order they came: the server's own order of the tree it destroyed (an instance,
+/// then each child's subtree in turn). Each copy is destroyed in that order, leaving out the copies the run names later, so a copy
+/// the client had moved out of the tree goes in its server place, between its server siblings, and not after what is still in the
+/// copy of its old parent: an unmodified Studio 0.751 play test's client fires Destroying so (three sessions: recording
+/// parity-loopback/replication_client_moved). What the client made inside a copy goes with it, as before.
+pub(super) fn destroy_run(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, ids: &[InstanceId]) -> LuaResult<()> {
+    if let [id] = ids {
+        return apply(lua, client, endpoint, Msg::Destroy { id: *id });
+    }
+    // (an import kept for a copy whose tree never arrived goes with it)
+    {
+        let mut deferred = endpoint.bridge.deferred.borrow_mut();
+        if !deferred.is_empty() {
+            for id in ids {
+                deferred.remove(id);
+            }
+        }
+    }
+    let copies: Vec<InstanceId> = ids
+        .iter()
+        .filter_map(|&id| {
+            let copy = super::lazy::to_client(client, endpoint, id)?;
+            let state = client.state.borrow();
+            state.dom.get(copy).filter(|instance| instance.flags & flags::DESTROYED == 0).map(|_| copy)
+        })
+        .collect();
+    let later: rustc_hash::FxHashSet<InstanceId> = copies.iter().copied().collect();
+    for copy in copies {
+        if client.state.borrow().dom.at(copy).has(flags::DESTROYED) {
+            continue;
+        }
+        if client.state.borrow().dom.is_pinned(copy) {
+            client.state.borrow_mut().dom.unpin(copy);
+        }
+        let _ = crate::lua::instance::destroy_leaving(lua, client, copy, Some(&later));
+    }
+    Ok(())
+}
+
 pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: Msg) -> LuaResult<()> {
     let bridge = &endpoint.bridge;
     // (the server's Studio-only instances are paired as they are met: lazy.rs)

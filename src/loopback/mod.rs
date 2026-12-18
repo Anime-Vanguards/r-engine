@@ -1738,6 +1738,16 @@ fn apply_owned_slice(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, br
             i = replicate::apply_props_owned_slice(engine, endpoint, messages, i);
             continue;
         }
+        // (a run of the server's destroys goes in its order, as one: replicate.rs destroy_run)
+        if client && matches!(messages[i], Msg::Destroy { .. }) {
+            let mut ids = Vec::new();
+            while let Some(&Msg::Destroy { id }) = messages.get(i) {
+                ids.push(id);
+                i += 1;
+            }
+            replicate::destroy_run(lua, engine, endpoint, &ids)?;
+            continue;
+        }
         let message = std::mem::replace(&mut messages[i], EMPTY_MSG);
         i += 1;
         match message {
@@ -1753,6 +1763,24 @@ fn apply_owned_slice(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, br
     Ok(())
 }
 
+/// The run of this client's Destroy messages in a shared list from `from` (the other clients' entries between them passed over):
+/// destroyed as one ([`replicate::destroy_run`]); returns where the run ended
+fn destroy_run_shared(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, list: &[(u64, bridge::Msg)], bit: u64, from: usize) -> LuaResult<usize> {
+    let mut ids = Vec::new();
+    let mut i = from;
+    while let Some((mask, message)) = list.get(i) {
+        if mask & bit == 0 {
+            i += 1;
+            continue;
+        }
+        let &bridge::Msg::Destroy { id } = message else { break };
+        ids.push(id);
+        i += 1;
+    }
+    replicate::destroy_run(lua, engine, endpoint, &ids)?;
+    Ok(i)
+}
+
 fn apply_shared_owned_slice(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, bridge: &Rc<Bridge>, list: &mut [(u64, bridge::Msg)], bit: u64) -> LuaResult<()> {
     use bridge::Msg;
     let client = endpoint.side == Side::Client;
@@ -1764,6 +1792,10 @@ fn apply_shared_owned_slice(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoi
         }
         if client && matches!(list[i].1, Msg::Prop { .. }) {
             i = replicate::apply_props_shared_owned_slice(engine, endpoint, list, bit, i);
+            continue;
+        }
+        if client && matches!(list[i].1, Msg::Destroy { .. }) {
+            i = destroy_run_shared(lua, engine, endpoint, list, bit, i)?;
             continue;
         }
         let message = std::mem::replace(&mut list[i].1, EMPTY_MSG);
@@ -1793,6 +1825,10 @@ fn apply_shared_ref_slice(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint
         }
         if client && matches!(message, Msg::Prop { .. }) {
             i = replicate::apply_props_shared_ref_slice(engine, endpoint, list, bit, i);
+            continue;
+        }
+        if client && matches!(message, Msg::Destroy { .. }) {
+            i = destroy_run_shared(lua, engine, endpoint, list, bit, i)?;
             continue;
         }
         i += 1;

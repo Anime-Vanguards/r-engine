@@ -1603,7 +1603,13 @@ pub fn fire_immediate_costing(lua: &Lua, engine: &Rc<Engine>, signal: SignalId, 
 }
 
 /// InstanceModule.Destroy.
-pub fn destroy(_lua: &Lua, engine: &Rc<Engine>, id: InstanceId) -> Result<(), Flow> {
+pub fn destroy(lua: &Lua, engine: &Rc<Engine>, id: InstanceId) -> Result<(), Flow> {
+    destroy_leaving(lua, engine, id, None)
+}
+
+/// [`destroy`] of `id`, leaving out the subtrees of the descendants in `later` (each destroyed on its own afterwards, in the
+/// caller's order: a loopback client's copies of a tree its server destroyed, loopback/replicate.rs destroy_run)
+pub fn destroy_leaving(_lua: &Lua, engine: &Rc<Engine>, id: InstanceId, later: Option<&rustc_hash::FxHashSet<InstanceId>>) -> Result<(), Flow> {
     // (the frame's first destroy, and of each class, runs the engine's code for it cold; an instance in the Workspace since an
     // earlier frame has render, physics and particle state to undo: cost.rs Path::Destroy, first_destroyed, destroy_live. Priced
     // for the whole subtree before it leaves.)
@@ -1614,16 +1620,18 @@ pub fn destroy(_lua: &Lua, engine: &Rc<Engine>, id: InstanceId) -> Result<(), Fl
         }
         let mut touched = state.sched.touched.borrow_mut();
         let mut cold = touched.first_path(crate::cost::Path::Destroy);
-        for node in std::iter::once(id).chain(state.dom.descendants(id)) {
+        let mut nodes = vec![id];
+        while let Some(node) = nodes.pop() {
             cold += touched.destroyed(node.index, state.dom.at(node).class);
             touched.count(|ops| ops.destroyed += 1);
+            nodes.extend(state.dom.at(node).children.iter().copied().filter(|child| later.is_none_or(|later| !later.contains(child))));
         }
         drop(touched);
         state.sched.charge(cold);
         crate::boundary::add_cost(cold);
     }
     let outer = engine.state.borrow_mut().dom.begin_destroy_call();
-    let destroyed = destroy_subtree(engine, id);
+    let destroyed = destroy_subtree(engine, id, later);
     engine.state.borrow_mut().dom.end_destroy_call(outer);
     destroyed
 }
@@ -1631,7 +1639,7 @@ pub fn destroy(_lua: &Lua, engine: &Rc<Engine>, id: InstanceId) -> Result<(), Fl
 /// Destroys `id`, then each of its children's subtrees in turn, then finishes `id`: a stack of steps in place of recursion, since a
 /// script can build a chain deeper than any thread's stack holds frames for. An error ends the whole destroy where it stands, the
 /// instances above it unfinished.
-fn destroy_subtree(engine: &Rc<Engine>, id: InstanceId) -> Result<(), Flow> {
+fn destroy_subtree(engine: &Rc<Engine>, id: InstanceId, later: Option<&rustc_hash::FxHashSet<InstanceId>>) -> Result<(), Flow> {
     enum Step {
         Destroy(InstanceId, bool),
         /// Its subtree destroyed: the instance's own price (with its extra) and its deferred cleanup
@@ -1700,7 +1708,7 @@ fn destroy_subtree(engine: &Rc<Engine>, id: InstanceId) -> Result<(), Flow> {
         };
         // (the first child on top: each child's subtree is destroyed in turn, then the instance finishes)
         steps.push(Step::Finish(id, extra));
-        steps.extend(children.into_iter().rev().map(|child| Step::Destroy(child, placed)));
+        steps.extend(children.into_iter().rev().filter(|child| later.is_none_or(|later| !later.contains(child))).map(|child| Step::Destroy(child, placed)));
     }
     Ok(())
 }
