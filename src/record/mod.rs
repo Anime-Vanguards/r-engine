@@ -3091,6 +3091,27 @@ fn is_world_camera(state: &State, engine: &Engine, id: InstanceId) -> bool {
     false
 }
 
+/// A Camera in a ViewportFrame (in it, or in a Folder, Model or WorldModel of it): not recorded itself, but what is parented to it
+/// draws in the frame, recorded under the camera's parent ([`placed_parent`]), as a part placed in the frame is. An item icon
+/// clones its model into the frame's CurrentCamera. Measured 2026-12-18 on a rendered Roblox Studio 0.751 client run with our own
+/// automation tool, two takes: a part, or a model's part, under the frame's CurrentCamera, under another Camera of the frame, under
+/// a camera in a Folder, Model or WorldModel of the frame, and under a CurrentCamera that is itself in a Folder or WorldModel of the
+/// frame each drew in the frame as a part placed in it did; one under a CurrentCamera parented outside the frame drew in none.
+fn is_frame_camera(state: &State, engine: &Engine, id: InstanceId) -> bool {
+    if !engine.reflection.is_k(state.dom.at(id).class, crate::reflection::KClass::Camera) {
+        return false;
+    }
+    let mut at = state.dom.parent_of(id);
+    while let Some(node) = at {
+        let class = state.dom.at(node).class;
+        if is_a(engine, class, "GuiBase") {
+            return is_a(engine, class, "ViewportFrame");
+        }
+        at = state.dom.parent_of(node);
+    }
+    false
+}
+
 /// The Workspace's Terrain: its voxels are not recorded, but what is parented to it is drawn in the
 /// world as Roblox draws it (measured in a capture Studio 2026-10-17: a Neon part and its particles
 /// under workspace.Terrain draw), recorded as roots. Effect modules can clone their meshes into it.
@@ -3883,10 +3904,10 @@ fn drawn_parent(inner: &Inner, state: &State, engine: &Engine, id: InstanceId) -
 }
 
 /// The nearest instance above `id` that is not a Studio-only placeholder the recording passes over (one that draws; a folder or
-/// model is drawn once something the run made is under it, [`push_holders`]).
+/// model is drawn once something the run made is under it, [`push_holders`]) nor a ViewportFrame's camera ([`is_frame_camera`]).
 fn placed_parent(state: &State, engine: &Engine, id: InstanceId) -> Option<InstanceId> {
     let mut parent = state.dom.parent_of(id)?;
-    while state.dom.at(parent).has(flags::STUDIO_ONLY) && !holds(state, engine, parent) {
+    while (state.dom.at(parent).has(flags::STUDIO_ONLY) && !holds(state, engine, parent)) || is_frame_camera(state, engine, parent) {
         parent = state.dom.parent_of(parent)?;
     }
     Some(parent)
@@ -4445,7 +4466,7 @@ fn walk_world(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lighting: O
                 let current = Some(id) == inner.drawn_camera;
                 stack.extend(state.dom.children_of(id).iter().rev().copied().filter(|&child| current || !is_a(engine, state.dom.at(child).class, "PostEffect")).map(|child| Visit::Enter(child, Above::Placed)));
                 taint(&mut open);
-            } else if is_drawn_terrain(state, engine, id) {
+            } else if is_drawn_terrain(state, engine, id) || is_frame_camera(state, engine, id) {
                 stack.extend(state.dom.children_of(id).iter().rev().map(|&child| Visit::Enter(child, Above::Placed)));
                 taint(&mut open);
             } else if is_a(engine, class, "Camera") || is_a(engine, class, "Terrain") {
@@ -4598,6 +4619,10 @@ fn walk_world(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lighting: O
                     let item_class = state.dom.at(item).class;
                     let walk = walk_of(inner, engine, item_class);
                     if walk == Walk::Skip {
+                        // (what a ViewportFrame's camera holds draws in the frame)
+                        if is_frame_camera(state, engine, item) {
+                            subtree.extend(state.dom.children_of(item).iter().rev().copied());
+                        }
                         continue;
                     }
                     if screen && item != id && (is_a(engine, item_class, "SurfaceGuiBase") || is_a(engine, item_class, "BillboardGui")) {
@@ -5048,7 +5073,7 @@ fn walked_whole(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lighting:
             if is_world_camera(state, engine, id) {
                 let current = Some(id) == inner.drawn_camera;
                 stack.extend(state.dom.children_of(id).iter().rev().copied().filter(|&child| current || !is_a(engine, state.dom.at(child).class, "PostEffect")));
-            } else if is_drawn_terrain(state, engine, id) {
+            } else if is_drawn_terrain(state, engine, id) || is_frame_camera(state, engine, id) {
                 stack.extend(state.dom.children_of(id).iter().rev().copied());
             }
             continue;

@@ -1448,6 +1448,85 @@ fn a_player_gui_window_is_recorded_under_its_adornee() {
     assert_eq!(playback["play"], true, "a recording of play");
 }
 
+/// What a ViewportFrame's camera holds draws in the frame, as an item icon builds one by cloning its model into the frame's
+/// CurrentCamera: a part or a model under the CurrentCamera, a part under another Camera of the frame, under a camera in a
+/// Folder or a WorldModel of the frame, in a ScreenGui or in a SurfaceGui in the Workspace, there from the start or cloned in
+/// later. Each is recorded under the camera's parent (the camera itself is not), and a spinning one's motion is followed. A
+/// part under a CurrentCamera parented outside its frame draws in no frame and is not recorded.
+#[test]
+fn what_a_viewport_frames_camera_holds_is_recorded_in_the_frame() {
+    let (playback, _, scene, _) = record(
+        r#"
+        local PlayerGui = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+        local Icons = Instance.new("ScreenGui")
+        Icons.Name = "Icons"
+        Icons.Parent = PlayerGui
+        local function Make(Class, Name, Parent)
+            local Made = Instance.new(Class)
+            Made.Name = Name
+            if Made:IsA("BasePart") then
+                Made.Anchored = true
+            end
+            Made.Parent = Parent
+            return Made
+        end
+        local function Frame(Name, Parent)
+            local Frame = Make("ViewportFrame", Name, Parent or Icons)
+            local Lens = Instance.new("Camera")
+            Lens.Name = "Lens"
+            Frame.CurrentCamera = Lens
+            Lens.Parent = Frame
+            return Frame, Lens
+        end
+        local _, Lens = Frame("Current")
+        local Spinning = Make("Part", "Block", Lens)
+        local _, Lens = Frame("Item")
+        local Sword = Make("Model", "Sword", Lens)
+        Make("Part", "Blade", Sword)
+        Make("Part", "Block", Make("Camera", "Spare", Frame("Other")))
+        Make("Part", "Block", Make("Camera", "Spare", Make("Folder", "Cameras", Frame("InFolder"))))
+        Make("Part", "Block", Make("Camera", "Spare", Make("WorldModel", "World", Frame("InWorld"))))
+        -- a SurfaceGui on a part in the Workspace
+        local _, Lens = Frame("Shown", Make("SurfaceGui", "Face", Make("Part", "Sign", workspace)))
+        Make("Part", "Block", Lens)
+        -- a CurrentCamera parented outside its frame
+        local Outside = Make("ViewportFrame", "Outside", Icons)
+        local Loose = Make("Camera", "Loose", Icons)
+        Outside.CurrentCamera = Loose
+        Make("Part", "Stray", Loose)
+        task.delay(0.05, function()
+            local _, Lens = Frame("Late")
+            Sword:Clone().Parent = Lens
+        end)
+        game:GetService("RunService").RenderStepped:Connect(function(Step)
+            Spinning.CFrame = Spinning.CFrame * CFrame.Angles(0, Step, 0)
+        end)
+        "#,
+        10,
+    );
+    for path in [
+        &["PlayerGui", "Icons", "Current", "Block"][..],
+        &["PlayerGui", "Icons", "Item", "Sword", "Blade"],
+        &["PlayerGui", "Icons", "Other", "Block"],
+        &["PlayerGui", "Icons", "InFolder", "Cameras", "Block"],
+        &["PlayerGui", "Icons", "InWorld", "World", "Block"],
+        &["PlayerGui", "Icons", "Late", "Sword", "Blade"],
+        &["Sign", "Face", "Shown", "Block"],
+    ] {
+        assert_eq!(instance(&scene, path).class, "Part", "{path:?}");
+    }
+    let mut stack = vec![scene.root_ref()];
+    while let Some(at) = stack.pop() {
+        let item = scene.get_by_ref(at).unwrap();
+        assert!(item.class != "Camera", "a camera is not recorded: {}", item.name);
+        assert!(item.name != "Stray", "a part under a camera outside its frame draws in none");
+        stack.extend(item.children());
+    }
+    assert!(instance(&scene, &["PlayerGui", "Icons", "Outside"]).children().is_empty());
+    let motion = find(&playback["motion"], |m| m["target"] == "PlayerGui.Icons.Current.Block");
+    assert_eq!(motion.len(), 1, "the spinning icon's motion: {}", playback["motion"]);
+}
+
 /// BillboardGuis in the PlayerGui draw on whatever they are adorned to in the world, as Roblox draws
 /// them: an invisible HumanoidRootPart (an emote can hang its portrait on one), an attachment, a
 /// part in the CurrentCamera, a part that enters the world after the GUI. The Adornee may be written
