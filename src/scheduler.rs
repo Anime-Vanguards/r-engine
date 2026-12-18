@@ -1995,18 +1995,27 @@ pub(crate) fn resumption_point(engine: &Engine) -> crate::watchdog::Point {
 /// What a client logs for a thread the task library cannot resume ([`refused_resume`])
 pub const NOT_SUSPENDED: &str = "cannot resume non-suspended coroutine";
 
-/// What task.spawn of a thread it cannot resume raises when it is given arguments (Studio 0.747, a playing client and a server: a
-/// thread that returned, died on an error, was cancelled, or is running; tools/parity/probes/task_spawn_dead.luau)
+/// What task.spawn of a thread it cannot resume raises when it is given arguments (a thread that returned, died on an error, was
+/// cancelled, is running or resumes another), and without them for one [`not_suspended`] names. Recorded in a Studio 0.751 play
+/// test's client and server (tools/parity/probes/task_spawn_dead.luau, 2026-12-18)
 pub const NOT_SUSPENDED_ARGUMENTS: &str = "cannot spawn non-suspended coroutine with arguments";
 
-/// task.spawn of `thread`, which [`can_resume`] said cannot run, or a task.defer / task.delay of it coming due: a thread that
-/// returned or was cancelled is left as it is, and one that died on an error, the running one and one resuming another log
-/// [`NOT_SUSPENDED`] as an uncaught error of that thread (its stack: where it raised, or where it runs now; ScriptContext.Error
-/// with its script), task.spawn at once and the others when they come due. Measured in a 0.747 playing client and a server
-/// (tools/parity/probes/task_spawn_dead.luau); the log costs a script what a client spends on it, by the frames of its stack
+/// Whether `thread`, which [`can_resume`] said cannot run, died on an error, is running or resumes another (and was not
+/// cancelled): task.spawn of it raises [`NOT_SUSPENDED_ARGUMENTS`] even without arguments, and a task.defer or task.delay of it
+/// logs [`NOT_SUSPENDED`] when it comes due ([`refused_resume`]). A thread that returned or was cancelled is neither.
+pub(crate) fn not_suspended(engine: &Engine, thread: &LuaThread) -> bool {
+    !engine.state.borrow().sched.is_cancelled(thread)
+        && matches!(thread.status(), LuaThreadStatus::Error | LuaThreadStatus::Running | LuaThreadStatus::Normal)
+}
+
+/// A deferred or delayed resumption of `thread` coming due (task.defer, task.delay), which [`can_resume`] said cannot run: a thread that returned or was
+/// cancelled is left as it is, and one [`not_suspended`] names logs [`NOT_SUSPENDED`] as an uncaught error of that thread (its
+/// stack: where it raised, or where it runs now; ScriptContext.Error with its script). Recorded in a Studio 0.751 play test's
+/// client and server (tools/parity/probes/task_spawn_dead.luau, 2026-12-18; task.spawn raises there instead: lua/globals.rs
+/// TaskSpawn); the log costs a script what a 0.747 client spent on it, by the frames of its stack
 /// (cost.rs [`crate::cost::not_suspended_logged`]).
 pub(crate) fn refused_resume(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread) {
-    if engine.state.borrow().sched.is_cancelled(thread) || !matches!(thread.status(), LuaThreadStatus::Error | LuaThreadStatus::Running | LuaThreadStatus::Normal) {
+    if !not_suspended(engine, thread) {
         return;
     }
     // SAFETY: a live thread of the running VM

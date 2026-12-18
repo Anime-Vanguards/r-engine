@@ -2161,7 +2161,7 @@ fn a_bindable_functions_callback_error_is_logged_until_it_yields() {
 /// proxy over a script's environment names that script), and one whose `__index` is a function, or a chain that loops, names
 /// none, so the outer frames' or the thread's script is named. No `__index` function runs, so one that raises, yields or writes
 /// the DataModel changes nothing, in a spawned thread's error, a deferred one's, a BindableFunction's callback's, a dead
-/// thread's refused resume and R.RunAs's runs (its first, and the one that reuses its thread). On main each report ran the
+/// thread's refused resume (task.defer of it coming due) and R.RunAs's runs (its first, and the one that reuses its thread). On main each report ran the
 /// environment's `__index`.
 #[test]
 fn a_frames_script_is_read_from_its_environment_without_running_its_metamethods() {
@@ -2216,7 +2216,9 @@ fn a_frames_script_is_read_from_its_environment_without_running_its_metamethods(
         pcall(Function.Invoke, Function)
         local Dead = coroutine.create(Outer.Call)
         coroutine.resume(Dead, Failing("dead"))
-        task.spawn(Dead)
+        -- (task.spawn of a thread that died on an error raises; task.defer of it logs when it comes due)
+        task.defer(Dead)
+        task.wait()
         print(RunAs(Me, Outer.Call, Failing("run-as"), nil))
         print(RunAs(Me, Outer.Call, function() end, nil))
         print(RunAs(Me, Outer.Call, Failing("run-as-reused"), nil))

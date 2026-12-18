@@ -2345,24 +2345,12 @@
 	],
 	"task_states": [
 		{
-			"line": "errored spawn before,after error cannot spawn non-suspended coroutine with arguments []",
-			"why": "Studio 0.751 refuses task.spawn of a thread that died on an error or is running, with no arguments as with them ('cannot spawn non-suspended coroutine with arguments'); r-engine resumes it and logs its error as a 0.747 client did (recording 2026-12-18); the fix follows"
-		},
-		{
-			"line": "errored three deep spawn []error cannot spawn non-suspended coroutine with arguments []",
-			"why": "Studio 0.751 refuses task.spawn of a thread that died on an error or is running, with no arguments as with them ('cannot spawn non-suspended coroutine with arguments'); r-engine resumes it and logs its error as a 0.747 client did (recording 2026-12-18); the fix follows"
-		},
-		{
 			"line": "errored defer [ScriptContext.Error: cannot resume non-suspended coroutine {@57} | MessageError: cannot resume non-suspended coroutine {} | MessageInfo: Stack Begin {} | MessageInfo: Script 'ServerScriptService.HarnessProbes.P036', Line 292 {@57} | MessageInfo: Stack End {}] after defer ok thread,deferred mark",
 			"why": "a Studio 0.751 play test logs a thread's uncaught error as a MessageError with the message alone, then its stack as MessageInfo lines between Stack Begin and Stack End; r-engine puts the stack in the error's text (ENG-NET-2's change to the log form follows) (recording 2026-12-18)"
 		},
 		{
 			"line": "errored delay ok thread [ScriptContext.Error: cannot resume non-suspended coroutine {@57} | MessageError: cannot resume non-suspended coroutine {} | MessageInfo: Stack Begin {} | MessageInfo: Script 'ServerScriptService.HarnessProbes.P036', Line 292 {@57} | MessageInfo: Stack End {}]",
 			"why": "a Studio 0.751 play test logs a thread's uncaught error as a MessageError with the message alone, then its stack as MessageInfo lines between Stack Begin and Stack End; r-engine puts the stack in the error's text (ENG-NET-2's change to the log form follows) (recording 2026-12-18)"
-		},
-		{
-			"line": "running spawn error cannot spawn non-suspended coroutine with arguments []",
-			"why": "Studio 0.751 refuses task.spawn of a thread that died on an error or is running, with no arguments as with them ('cannot spawn non-suspended coroutine with arguments'); r-engine resumes it and logs its error as a 0.747 client did (recording 2026-12-18); the fix follows"
 		}
 	],
 	"query_params": [
@@ -2973,20 +2961,6 @@
 		{
 			"line": "probe-error @90: attempt to index nil with number",
 			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"task_spawn_dead": [
-		{
-			"line": "errored spawn error cannot spawn non-suspended coroutine with arguments []",
-			"why": "Studio 0.751 refuses task.spawn of a thread that died on an error, of the running thread and of one resuming another, with no arguments as with them ('cannot spawn non-suspended coroutine with arguments'), where r-engine resumes it and logs its error as a 0.747 client did (recording 2026-12-18); the fix follows"
-		},
-		{
-			"line": "running spawn error cannot spawn non-suspended coroutine with arguments []",
-			"why": "Studio 0.751 refuses task.spawn of a thread that died on an error, of the running thread and of one resuming another, with no arguments as with them ('cannot spawn non-suspended coroutine with arguments'), where r-engine resumes it and logs its error as a 0.747 client did (recording 2026-12-18); the fix follows"
-		},
-		{
-			"line": "normal spawn error cannot spawn non-suspended coroutine with arguments []",
-			"why": "Studio 0.751 refuses task.spawn of a thread that died on an error, of the running thread and of one resuming another, with no arguments as with them ('cannot spawn non-suspended coroutine with arguments'), where r-engine resumes it and logs its error as a 0.747 client did (recording 2026-12-18); the fix follows"
 		}
 	],
 	"text_filter": [
@@ -3917,6 +3891,12 @@
 		{
 			"line": "probe-error TextChatService.OnIncomingMessage can only be implemented on the client",
 			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"probe-error DisplaySystemMessage can only be called from the client\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"task_order": [
+		{
+			"line": "spawn-running ok thread: ADDR",
+			"why": "this expected file is a 0.747 server's capture (2026-11-14), where task.spawn of the running thread returned it; a Studio 0.751 play test's server raises 'cannot spawn non-suspended coroutine with arguments' there (recording parity-server/task_spawn_dead/2026-12-18-053621-c271d1, and parity/task_order/2026-12-18-041928-713fd5 on the client), which r-engine follows; it waits for this probe's server recording"
 		}
 	]
 }

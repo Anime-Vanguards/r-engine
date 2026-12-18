@@ -2069,24 +2069,12 @@
 	],
 	"task_states": [
 		{
-			"line": "errored spawn before,after error cannot spawn non-suspended coroutine with arguments []",
-			"why": "Studio 0.751 refuses task.spawn of a thread that died on an error or is running, with no arguments as with them ('cannot spawn non-suspended coroutine with arguments'); r-engine resumes it and logs its error as a 0.747 client did (recording 2026-12-18); the fix follows"
-		},
-		{
-			"line": "errored three deep spawn []error cannot spawn non-suspended coroutine with arguments []",
-			"why": "Studio 0.751 refuses task.spawn of a thread that died on an error or is running, with no arguments as with them ('cannot spawn non-suspended coroutine with arguments'); r-engine resumes it and logs its error as a 0.747 client did (recording 2026-12-18); the fix follows"
-		},
-		{
 			"line": "errored defer [ScriptContext.Error: cannot resume non-suspended coroutine {@57} | MessageError: cannot resume non-suspended coroutine {} | MessageInfo: Stack Begin {} | MessageInfo: Script 'Players.Player.PlayerScripts.HarnessProbes.P039', Line 292 {@57} | MessageInfo: Stack End {}] after defer ok thread,deferred mark",
 			"why": "a Studio 0.751 play test logs a thread's uncaught error as a MessageError with the message alone, then its stack as MessageInfo lines between Stack Begin and Stack End; r-engine puts the stack in the error's text (ENG-NET-2's change to the log form follows) (recording 2026-12-18)"
 		},
 		{
 			"line": "errored delay ok thread [ScriptContext.Error: cannot resume non-suspended coroutine {@57} | MessageError: cannot resume non-suspended coroutine {} | MessageInfo: Stack Begin {} | MessageInfo: Script 'Players.Player.PlayerScripts.HarnessProbes.P039', Line 292 {@57} | MessageInfo: Stack End {}]",
 			"why": "a Studio 0.751 play test logs a thread's uncaught error as a MessageError with the message alone, then its stack as MessageInfo lines between Stack Begin and Stack End; r-engine puts the stack in the error's text (ENG-NET-2's change to the log form follows) (recording 2026-12-18)"
-		},
-		{
-			"line": "running spawn error cannot spawn non-suspended coroutine with arguments []",
-			"why": "Studio 0.751 refuses task.spawn of a thread that died on an error or is running, with no arguments as with them ('cannot spawn non-suspended coroutine with arguments'); r-engine resumes it and logs its error as a 0.747 client did (recording 2026-12-18); the fix follows"
 		}
 	],
 	"query_params": [
@@ -2819,10 +2807,6 @@
 		{
 			"line": "ready-order hb3,hb4,hb5,e@1,de@1,hb6,hb7,hb8,hb9,hb10",
 			"why": "Studio 0.751 prints this line; r-engine prints \"ready-order hb3,hb4,hb5,e@1,de@1,hb6,hb7,b@3,d@3,db@3,dd@3,hb8,c@4,dc@4,hb9,a@5,da@5,hb10\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "spawn-running error cannot spawn non-suspended coroutine with arguments",
-			"why": "Studio 0.751 prints this line; r-engine prints \"spawn-running ok thread: ADDR\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
 			"line": "log b@10,d@10,db@10,dd@10,hb15,hb16,co x y,co resumed z",
@@ -4285,20 +4269,6 @@
 		{
 			"line": "log-history-async error RemoteLogsUnavailable",
 			"why": "Studio 0.751 prints this line; r-engine prints \"log-history-async ok table\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"task_spawn_dead": [
-		{
-			"line": "errored spawn error cannot spawn non-suspended coroutine with arguments []",
-			"why": "Studio 0.751 refuses task.spawn of a thread that died on an error, of the running thread and of one resuming another, with no arguments as with them ('cannot spawn non-suspended coroutine with arguments'), where r-engine resumes it and logs its error as a 0.747 client did (recording 2026-12-18); the fix follows"
-		},
-		{
-			"line": "running spawn error cannot spawn non-suspended coroutine with arguments []",
-			"why": "Studio 0.751 refuses task.spawn of a thread that died on an error, of the running thread and of one resuming another, with no arguments as with them ('cannot spawn non-suspended coroutine with arguments'), where r-engine resumes it and logs its error as a 0.747 client did (recording 2026-12-18); the fix follows"
-		},
-		{
-			"line": "normal spawn error cannot spawn non-suspended coroutine with arguments []",
-			"why": "Studio 0.751 refuses task.spawn of a thread that died on an error, of the running thread and of one resuming another, with no arguments as with them ('cannot spawn non-suspended coroutine with arguments'), where r-engine resumes it and logs its error as a 0.747 client did (recording 2026-12-18); the fix follows"
 		}
 	]
 }

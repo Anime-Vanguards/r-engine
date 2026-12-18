@@ -2020,12 +2020,14 @@ pub const THREAD: f64 = 0.72e-6;
 /// sessions) 0.37 to 0.65 us where a suspended one costs 0.47 to 1.13 in the same session, 0.6 of it
 pub const THREAD_NOT_RESUMED: f64 = 0.43e-6;
 /// The task library's refusals beyond the error's own price ([`RAISED`]): a thread already 'deferred', 'delayed' or 'waiting', and
-/// task.spawn of one it cannot resume given arguments (lua/globals.rs charge_refused). The same sessions: `pcall(task.spawn, t, 1)`
-/// of a dead thread 4.4 to 5.1 us more than `pcall(task.spawn, t)` of a suspended one, `pcall(task.spawn, t)` and
+/// task.spawn of one it cannot resume given arguments (lua/globals.rs charge_refused), or without them of one that died on an error,
+/// is running or resumes another (Studio 0.751 raises there; priced as the call with arguments, not timed apart). The same
+/// sessions: `pcall(task.spawn, t, 1)` of a dead thread 4.4 to 5.1 us more than `pcall(task.spawn, t)` of a suspended one, `pcall(task.spawn, t)` and
 /// `pcall(task.defer, t)` of a thread in task.wait 4.7 to 5.4, where r-engine charged RAISED alone (3.4)
 pub const TASK_REFUSED: f64 = 1.9e-6;
 /// The log of a thread the task library cannot resume (scheduler.rs refused_resume: `cannot resume non-suspended coroutine` with
-/// the thread's stack), by its frames ([`not_suspended_logged`]): the same sessions, task.spawn of a thread that died on an error
+/// the thread's stack, from a task.defer or task.delay of it coming due), by its frames ([`not_suspended_logged`]), timed where a
+/// 0.747 task.spawn logged it at once (0.751's raises instead): the same sessions, task.spawn of a thread that died on an error
 /// one frame deep 8.3 to 8.6 us more than one that returned (a server's two sessions and a quiet client's), ten frames deeper 12.5 to
 /// 13.7 us more again (1.25 to 1.37 a frame), the running thread (a deeper stack) 13 to 16; a client that read 1.6 to 1.8 times
 /// slower for every call read them as much slower

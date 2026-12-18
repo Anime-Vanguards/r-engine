@@ -509,17 +509,17 @@ fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 let args = Args::new(args);
                 let (thread, is_thread) = to_thread(lua, engine, args.get(0), 1, "spawn")?;
                 refs::admit(engine, Hold::Work, "task.spawn")?;
-                // A thread it cannot resume (dead, running, resuming another, cancelled): given arguments the call raises; else a
-                // thread that returned or was cancelled is left as it is and any other logs the client's error (scheduler.rs
-                // refused_resume), at a price of its own (cost.rs THREAD_NOT_RESUMED). Measured in a 0.747 playing client and a
-                // server: tools/parity/probes/task_spawn_dead.luau
+                // A thread it cannot resume (dead, running, resuming another, cancelled): given arguments the call raises, and so
+                // does it without them for a thread that died on an error, the running one and one resuming another
+                // (scheduler.rs not_suspended), logging nothing; a thread that returned or was cancelled is left as it is and
+                // returned, at a price of its own (cost.rs THREAD_NOT_RESUMED). Recorded in a Studio 0.751 play test's client and
+                // server (tools/parity/probes/task_spawn_dead.luau, 2026-12-18), where a 0.747 client logged the error instead
                 if is_thread && !scheduler::can_resume(engine, &thread) {
-                    if args.0.len() > 1 {
+                    if args.0.len() > 1 || scheduler::not_suspended(engine, &thread) {
                         charge_refused(engine);
                         return raise_plain(scheduler::NOT_SUSPENDED_ARGUMENTS);
                     }
                     charge_thread_at(lua, engine, "spawn", crate::cost::THREAD_NOT_RESUMED);
-                    scheduler::refused_resume(lua, engine, &thread);
                     return Ok(values([LuaValue::Thread(thread)]));
                 }
                 refuse_too_many_arguments(&thread, args.0.len().saturating_sub(1))?;

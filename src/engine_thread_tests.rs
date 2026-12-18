@@ -426,6 +426,53 @@ fn task_defer_and_delay_refuse_arguments_for_a_thread_that_cannot_run() {
     done(&lines);
 }
 
+/// task.spawn without arguments of a thread that died on an error, of the running thread and of one resuming another raises
+/// "cannot spawn non-suspended coroutine with arguments" and logs nothing; of a thread that returned or that task.cancel cancelled
+/// it returns the thread and logs nothing; task.defer of one that died on an error still logs "cannot resume non-suspended
+/// coroutine" when it comes due (recorded, a Studio 0.751 play test's client and server: tools/parity/probes/task_spawn_dead.luau).
+#[test]
+fn task_spawn_raises_for_a_thread_that_errored_runs_or_resumes_another() {
+    for run_context in [RunContext::Client, RunContext::Server] {
+        let lines = run(
+            run_context,
+            r##"
+            local Expected = "cannot spawn non-suspended coroutine with arguments"
+            local Errored = coroutine.create(function() error("inner", 0) end)
+            coroutine.resume(Errored)
+            local Ok, Error = pcall(task.spawn, Errored)
+            assert(not Ok and Error == Expected, tostring(Error))
+            Ok, Error = pcall(task.spawn, coroutine.running())
+            assert(not Ok and Error == Expected, tostring(Error))
+            local Outer
+            Outer = coroutine.create(function()
+                local Inner = coroutine.create(function() return pcall(task.spawn, Outer) end)
+                return select(2, coroutine.resume(Inner))
+            end)
+            local _, InnerOk, InnerError = coroutine.resume(Outer)
+            assert(not InnerOk and InnerError == Expected, tostring(InnerError))
+            local Returned = coroutine.create(function() return 1 end)
+            coroutine.resume(Returned)
+            assert(task.spawn(Returned) == Returned)
+            local Cancelled = task.delay(10, function() end)
+            task.cancel(Cancelled)
+            assert(task.spawn(Cancelled) == Cancelled)
+            task.wait()
+            print("spawned")
+            local Deferred = coroutine.create(function() error("inner", 0) end)
+            coroutine.resume(Deferred)
+            task.defer(Deferred)
+            task.wait()
+            print("done")
+            "##,
+            0.1,
+        );
+        done(&lines);
+        let spawned = lines.iter().position(|line| line == "print: spawned").expect("spawned");
+        assert!(!lines[..spawned].iter().any(|line| line.starts_with("error: ")), "{run_context:?}: {lines:?}");
+        assert!(lines[spawned..].iter().any(|line| line == "error: cannot resume non-suspended coroutine"), "{run_context:?}: {lines:?}");
+    }
+}
+
 /// A RunService binding's call (BindToRenderStep's on a client, BindToSimulation's) runs on the thread the last call of any binding
 /// returned on, any function's and an unbound one's too: a new one after a yield or an error. Each call starts with the memory
 /// category its own binder has then (measured, a 0.747 client and server: tools/parity/probes/render_step_threads.luau).
