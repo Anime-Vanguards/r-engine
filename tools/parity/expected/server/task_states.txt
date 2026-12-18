@@ -1,10 +1,10 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-27
-errored spawn before,after [ScriptContext.Error: cannot resume non-suspended coroutine {@55} | MessageError: cannot resume non-suspended coroutine {@55}]
-errored three deep spawn []ok thread [ScriptContext.Error: cannot resume non-suspended coroutine {@63 - function F,@65 - function F,@65} | MessageError: cannot resume non-suspended coroutine {@63 - function F,@65 - function F,@65}]
-errored defer [ScriptContext.Error: cannot resume non-suspended coroutine {@55} | MessageError: cannot resume non-suspended coroutine {@55}] after defer,deferred mark
-errored delay ok thread [ScriptContext.Error: cannot resume non-suspended coroutine {@55} | MessageError: cannot resume non-suspended coroutine {@55}]
-running spawn ok true [ScriptContext.Error: cannot resume non-suspended coroutine {@94,@93} | MessageError: cannot resume non-suspended coroutine {@94,@93}]
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/task_states/2026-12-18-053621-6a1c56
+# captured: 2026-12-18
+errored spawn before,after error cannot spawn non-suspended coroutine with arguments []
+errored three deep spawn []error cannot spawn non-suspended coroutine with arguments []
+errored defer [ScriptContext.Error: cannot resume non-suspended coroutine {@57} | MessageError: cannot resume non-suspended coroutine {} | MessageInfo: Stack Begin {} | MessageInfo: Script 'ServerScriptService.HarnessProbes.P036', Line 292 {@57} | MessageInfo: Stack End {}] after defer ok thread,deferred mark
+errored delay ok thread [ScriptContext.Error: cannot resume non-suspended coroutine {@57} | MessageError: cannot resume non-suspended coroutine {} | MessageInfo: Stack Begin {} | MessageInfo: Script 'ServerScriptService.HarnessProbes.P036', Line 292 {@57} | MessageInfo: Stack End {}]
+running spawn error cannot spawn non-suspended coroutine with arguments []
 running defer then wait ok true / error Cannot call task.wait on a thread that is already 'deferred' in the task library []
 running defer twice error Cannot call task.defer on a thread that is already 'deferred' in the task library []
 deferred spawn error Cannot call task.spawn on a thread that is already 'deferred' in the task library suspended []

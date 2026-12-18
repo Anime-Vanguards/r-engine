@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 92 of 92 lines all 3 sessions print alike; recording parity/humanoid_move_to/2026-12-18-054006-e801f7
+# captured: 2026-12-18
 argument none error Argument 1 missing or nil 9 9 9 false 0 0 0
 argument nil error Argument 1 missing or nil 9 9 9 false 0 0 0
 argument str error Unable to cast string to Vector3 9 9 9 false 0 0 0
@@ -81,14 +81,14 @@ step part destroyed | MoveToFinished true | true 0 0 0
 step part unparented | MoveToFinished true | true 0 0 0
 step part stored | MoveToFinished true | true 0 0 0
 step WalkToPart nil | Changed WalkToPart | false 
-clock plain false after 8
-clock nan false after 8
-clock WalkToPoint false after 8
-clock dies at 2 s false after 8
-clock anchored, WalkSpeed 0 false after 8
-clock Move at 2 s false after 8
-clock again at 2 s false after 10
-clock WalkToPoint at 2 s false after 10
-clock out for 2 s false after 10
-clock a root at 2 s false after 10
+clock plain false from 6 to 9 s
+clock nan false from 6 to 9 s
+clock WalkToPoint false from 6 to 9 s
+clock dies at 2 s false from 6 to 9 s
+clock anchored, WalkSpeed 0 false from 6 to 9 s
+clock Move at 2 s false from 6 to 9 s
+clock again at 2 s false from 9 to 12 s
+clock WalkToPoint at 2 s false from 9 to 12 s
+clock out for 2 s false from 9 to 12 s
+clock a root at 2 s false from 9 to 12 s
 clock stored nil

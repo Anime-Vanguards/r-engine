@@ -2061,84 +2061,32 @@
 			"why": "Studio 0.751 lets a game script make an AnimationPlayer; r-engine refuses it for lacking RobloxScript (recording 2026-12-17)"
 		}
 	],
-	"docs_run_service_bindings_conflict": [
-		{
-			"line": "BindToAnimation-frequency default as often as Hz60 true, Hz15 a quarter as often true, steps default true Hz60 true Hz15 true",
-			"why": "the docs state this value (expected file names the page): a binding with no frequency runs as often as one at Enum.StepFrequency.Hz60 and its deltaTime is 1/60 s; r-engine's default binding runs at 30 Hz"
-		},
-		{
-			"line": "BindToSimulation-frequency default as often as Hz60 true, Hz15 a quarter as often true, steps default true Hz60 true Hz15 true",
-			"why": "the docs state this value (expected file names the page): a binding with no frequency runs as often as one at Enum.StepFrequency.Hz60 and its deltaTime is 1/60 s; r-engine's default binding runs at 30 Hz"
-		}
-	],
 	"studio_players_client_writes": [
 		{
 			"line": "presence error ",
 			"why": "the Studio 0.751.630 client recording parity/studio_players_client_writes/2026-12-18-032109-b574e6: a client's write of Player.Presence raises the RobloxEngine capability error and reads Connected; r-engine raises the read-only error and reads Loading"
 		}
 	],
-	"humanoid_move_to": [
-		{
-			"line": "clock plain false after 8",
-			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
-		},
-		{
-			"line": "clock nan false after 8",
-			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
-		},
-		{
-			"line": "clock WalkToPoint false after 8",
-			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
-		},
-		{
-			"line": "clock dies at 2 s false after 8",
-			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
-		},
-		{
-			"line": "clock anchored, WalkSpeed 0 false after 8",
-			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
-		},
-		{
-			"line": "clock Move at 2 s false after 8",
-			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
-		},
-		{
-			"line": "clock again at 2 s false after 10",
-			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
-		},
-		{
-			"line": "clock WalkToPoint at 2 s false after 10",
-			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
-		},
-		{
-			"line": "clock out for 2 s false after 10",
-			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
-		},
-		{
-			"line": "clock a root at 2 s false after 10",
-			"why": "the probe now prints which side of 6, 9 and 12 s MoveToFinished fired, and this expected file still prints the seconds; it waits for its Studio recording"
-		}
-	],
 	"task_states": [
 		{
-			"line": "errored spawn before,after [ScriptContext.Error: cannot resume non-suspended coroutine {@55} | MessageError: cannot resume non-suspended coroutine {@55}]",
-			"why": "the probe now catches each spawn and defer on its own (a Studio 0.751 play test raises at the first, recordings parity/task_states/2026-12-18-012531-5d3f2b and parity-server/task_states/2026-12-18-012925-00cc75), and this expected file is an older capture's; it waits for its Studio recording"
+			"line": "errored spawn before,after error cannot spawn non-suspended coroutine with arguments []",
+			"why": "Studio 0.751 refuses task.spawn of a thread that died on an error or is running, with no arguments as with them ('cannot spawn non-suspended coroutine with arguments'); r-engine resumes it and logs its error as a 0.747 client did (recording 2026-12-18); the fix follows"
 		},
 		{
-			"line": "errored three deep spawn []ok thread [ScriptContext.Error: cannot resume non-suspended coroutine {@63 - function F,@65 - function F,@65} | MessageError: cannot resume non-suspended coroutine {@63 - function F,@65 - function F,@65}]",
-			"why": "the probe now catches each spawn and defer on its own (a Studio 0.751 play test raises at the first, recordings parity/task_states/2026-12-18-012531-5d3f2b and parity-server/task_states/2026-12-18-012925-00cc75), and this expected file is an older capture's; it waits for its Studio recording"
+			"line": "errored three deep spawn []error cannot spawn non-suspended coroutine with arguments []",
+			"why": "Studio 0.751 refuses task.spawn of a thread that died on an error or is running, with no arguments as with them ('cannot spawn non-suspended coroutine with arguments'); r-engine resumes it and logs its error as a 0.747 client did (recording 2026-12-18); the fix follows"
 		},
 		{
-			"line": "errored defer [ScriptContext.Error: cannot resume non-suspended coroutine {@55} | MessageError: cannot resume non-suspended coroutine {@55}] after defer,deferred mark",
-			"why": "the probe now catches each spawn and defer on its own (a Studio 0.751 play test raises at the first, recordings parity/task_states/2026-12-18-012531-5d3f2b and parity-server/task_states/2026-12-18-012925-00cc75), and this expected file is an older capture's; it waits for its Studio recording"
+			"line": "errored defer [ScriptContext.Error: cannot resume non-suspended coroutine {@57} | MessageError: cannot resume non-suspended coroutine {} | MessageInfo: Stack Begin {} | MessageInfo: Script 'Players.Player.PlayerScripts.HarnessProbes.P039', Line 292 {@57} | MessageInfo: Stack End {}] after defer ok thread,deferred mark",
+			"why": "a Studio 0.751 play test logs a thread's uncaught error as a MessageError with the message alone, then its stack as MessageInfo lines between Stack Begin and Stack End; r-engine puts the stack in the error's text (ENG-NET-2's change to the log form follows) (recording 2026-12-18)"
 		},
 		{
-			"line": "errored delay ok thread [ScriptContext.Error: cannot resume non-suspended coroutine {@55} | MessageError: cannot resume non-suspended coroutine {@55}]",
-			"why": "the probe now catches each spawn and defer on its own (a Studio 0.751 play test raises at the first, recordings parity/task_states/2026-12-18-012531-5d3f2b and parity-server/task_states/2026-12-18-012925-00cc75), and this expected file is an older capture's; it waits for its Studio recording"
+			"line": "errored delay ok thread [ScriptContext.Error: cannot resume non-suspended coroutine {@57} | MessageError: cannot resume non-suspended coroutine {} | MessageInfo: Stack Begin {} | MessageInfo: Script 'Players.Player.PlayerScripts.HarnessProbes.P039', Line 292 {@57} | MessageInfo: Stack End {}]",
+			"why": "a Studio 0.751 play test logs a thread's uncaught error as a MessageError with the message alone, then its stack as MessageInfo lines between Stack Begin and Stack End; r-engine puts the stack in the error's text (ENG-NET-2's change to the log form follows) (recording 2026-12-18)"
 		},
 		{
-			"line": "running spawn ok true [ScriptContext.Error: cannot resume non-suspended coroutine {@94,@93} | MessageError: cannot resume non-suspended coroutine {@94,@93}]",
-			"why": "the probe now catches each spawn and defer on its own (a Studio 0.751 play test raises at the first, recordings parity/task_states/2026-12-18-012531-5d3f2b and parity-server/task_states/2026-12-18-012925-00cc75), and this expected file is an older capture's; it waits for its Studio recording"
+			"line": "running spawn error cannot spawn non-suspended coroutine with arguments []",
+			"why": "Studio 0.751 refuses task.spawn of a thread that died on an error or is running, with no arguments as with them ('cannot spawn non-suspended coroutine with arguments'); r-engine resumes it and logs its error as a 0.747 client did (recording 2026-12-18); the fix follows"
 		}
 	],
 	"query_params": [
