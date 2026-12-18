@@ -1,6 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and 3 clients (each running the client's half, users 1 to 3 joined in that order) in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
-# repeated: 3 captures, the same lines
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and 3 clients, each with the client's half, our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/clients_relay/20261218T115016Z-ff76
+# captured: 2026-12-18
 server: players 1,2,3
 server: from 1 tell 2
 server: InvokeClient 1 -> true 101 c1

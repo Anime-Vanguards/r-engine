@@ -166,15 +166,5 @@
 			"line": "client: ServerStorage find true",
 			"why": "an unmodified Studio 0.751 play test's client finds an empty ServerStorage from the start (FindService answers it); a 0.747 headless client had none, and r-engine's client makes it only when GetService asks. Whether to give a client in Studio one is open: the client's starting services (starting_tree) have no Studio recording yet"
 		}
-	],
-	"animation_replication_owner": [
-		{
-			"line": "server: D6 C1 played 2 again 1",
-			"why": "a 0.747 headless capture, where a client reused the copy of an ended track when its asset played again; r-engine makes a new copy, as a Studio 0.751 server and two clients our own automation tool ran do (recording automation/loopback/animation_replication). This probe's own new recording is still to be taken"
-		},
-		{
-			"line": "client2: D6 C1 played 2 again 1",
-			"why": "a 0.747 headless capture, where a client reused the copy of an ended track when its asset played again; r-engine makes a new copy, as a Studio 0.751 server and two clients our own automation tool ran do (recording automation/loopback/animation_replication). This probe's own new recording is still to be taken"
-		}
 	]
 }
