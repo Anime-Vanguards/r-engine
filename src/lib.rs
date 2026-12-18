@@ -1741,8 +1741,10 @@ impl Engine {
         // message alone and the stack after it as MessageInfo lines of their own, "Stack Begin", a line per frame (stack_frames)
         // and "Stack End", to MessageOut and to the history, for a plugin's code (identity 5) and Studio's MCP code (10) alike
         // (measured in 0.748: tools/parity/probes/logservice_edit.luau): an edit run does the same, given `--identity 2` too, as
-        // the lines are the session's (an edit session runs no game script to measure).
-        if self.options.edit_mode() {
+        // the lines are the session's (an edit session runs no game script to measure). A Studio play test's game scripts log the
+        // same way, on its client and its server (unmodified Studio 0.751, three sessions: recordings parity-loopback/
+        // remote_callback_errors and remote_keys), so every run in Studio does; a run outside it (`--studio false`) keeps the one text.
+        if self.options.edit_mode() || self.options.studio {
             log_line(&mut state, kind, Rc::from(message.as_str()), context);
             if let Some(trace) = stack {
                 log_line(&mut state, "info", Rc::from("Stack Begin"), None);

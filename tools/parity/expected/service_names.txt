@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 3322x1080 at device scale 0.72), only the 188 of 188 lines all 3 sessions print alike; recording parity/service_names/2026-12-18-005403-506c46
+# captured: 2026-12-18
 class 'Part' find nil get nil
 class 'Folder' find nil get nil
 class 'Model' find nil get nil

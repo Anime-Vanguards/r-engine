@@ -1,14 +1,14 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-14
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 3322x1080 at device scale 0.72), only the 12 of 12 lines all 3 sessions print alike; recording parity/logservice/2026-12-18-005403-5ed939
+# captured: 2026-12-18
 warn after-call,end-of-step,deferred,event,|Hear,out(MessageWarning:parity-log warn one)
 print-and-warns after-calls,|Hear,out(MessageOutput:parity-log print 1 nil true),out(MessageWarning:parity-log warn two),out(MessageWarning:parity-log warn three)
 from-heartbeat hb-after-call,|Hear,out(MessageWarning:parity-log from heartbeat)
 from-defer defer-after-call,|Hear,out(MessageWarning:parity-log from defer)
-spawned-error after-spawn,error(parity-log spawned error;nil),|Hear,out(MessageError:parity-log spawned error +2 lines)
-index-error error(@103: attempt to index nil with 'parity-log field';nil),|Hear,out(MessageError:@103: attempt to index nil with 'parity-log field' +3 lines)
-table-error |Hear,out(MessageError:Error occurred, no output from Luau. +3 lines)
-handler-error after-fire,|Hear,error(@115: parity-log handler error;nil),out(MessageError:@115: parity-log handler error +3 lines)
-deferred-error |Hear,error(parity-log deferred error;nil),out(MessageError:parity-log deferred error +2 lines)
+spawned-error after-spawn,error(parity-log spawned error;Instance),|Hear,out(MessageError:parity-log spawned error),out(MessageInfo:Stack Begin),out(MessageInfo:Stack End)
+index-error error(@103: attempt to index nil with 'parity-log field';Instance),|Hear,out(MessageError:@103: attempt to index nil with 'parity-log field'),out(MessageInfo:Stack Begin),out(MessageInfo:Script '<probe>', Line @103),out(MessageInfo:Stack End)
+table-error |Hear,out(MessageError:Error occurred, no output from Luau.),out(MessageInfo:Stack Begin),out(MessageInfo:Script '<probe>', Line @107),out(MessageInfo:Stack End)
+handler-error after-fire,|Hear,error(@115: parity-log handler error;Instance),out(MessageError:@115: parity-log handler error)
+deferred-error |Hear,error(parity-log deferred error;Instance),out(MessageError:parity-log deferred error)
 engine-message after-connect
 nested |Hear,nested-after-call,out(MessageWarning:parity-log outer)
 history got=true:table,MessageWarning:parity-log warn one:number,MessageWarning:parity-log warn two:number,MessageWarning:parity-log warn three:number

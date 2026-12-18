@@ -71,32 +71,68 @@
 	],
 	"arg_checks": [
 		{
-			"line": "player ",
+			"line": "player true",
 			"why": "r-engine's server run has no player (the capture's server has its client's); lines that pass the player differ for that alone"
 		},
 		{
-			"line": "subscription ",
+			"line": "subscription 3 ok  ",
 			"why": "r-engine's server run has no player (the capture's server has its client's); PromptSubscriptionPurchase's lines that pass the player differ for that alone"
 		},
 		{
-			"line": "refused CreateEditableMeshAsync-content",
+			"line": "subscription 4 error Invalid SubscriptionId ",
+			"why": "r-engine's server run has no player (the capture's server has its client's); PromptSubscriptionPurchase's lines that pass the player differ for that alone"
+		},
+		{
+			"line": "subscription 8 error Invalid SubscriptionId [argument #2 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @107 / Script '<probe>', Line @44 / Stack End]",
+			"why": "r-engine's server run has no player (the capture's server has its client's); PromptSubscriptionPurchase's lines that pass the player differ for that alone"
+		},
+		{
+			"line": "refused CreateEditableMeshAsync-content error UnpublishedPlaceNotInStudio",
 			"why": "the capture's place is not published, and a client in such a place answers an asset id's CreateEditableMeshAsync UnpublishedPlaceNotInStudio before it refuses to wait; r-engine, a published game's engine, refuses to wait (a thread that cannot yield) and then loads the asset"
 		},
 		{
-			"line": "refused IsInGroup",
+			"line": "refused IsInGroup-none error Argument 1 missing or nil",
 			"why": "r-engine's server run has no player (the capture's server has its client's); lines that pass the player differ for that alone"
 		},
 		{
-			"line": "refused GetRankInGroup",
+			"line": "refused IsInGroup-text error Unable to cast string to int64",
 			"why": "r-engine's server run has no player (the capture's server has its client's); lines that pass the player differ for that alone"
 		},
 		{
-			"line": "refused GetKeyframeSequenceAsync",
+			"line": "refused IsInGroup-number error thread is not yieldable",
+			"why": "r-engine's server run has no player (the capture's server has its client's); lines that pass the player differ for that alone"
+		},
+		{
+			"line": "refused GetRankInGroup-table error Unable to cast Array to int64",
+			"why": "r-engine's server run has no player (the capture's server has its client's); lines that pass the player differ for that alone"
+		},
+		{
+			"line": "refused GetKeyframeSequenceAsync-id error Invalid animation id 'rbxassetid://1': Unrecognized scheme",
 			"why": "the capture server's animation loader knows no rbxassetid scheme and raises `Invalid animation id 'rbxassetid://1': Unrecognized scheme` at once, where a client refuses to wait first; the same server fetches the same assets by their http://www.roblox.com/asset/?id= URL and meshes by rbxassetid (animation_stepping.luau), so r-engine keeps the client's rule on a server too (a capture artifact, not followed)"
 		},
 		{
-			"line": "refused GetAnimationClipAsync",
+			"line": "refused GetAnimationClipAsync-id error Invalid animation id 'rbxassetid://1': Unrecognized scheme",
 			"why": "the capture server's animation loader knows no rbxassetid scheme and raises `Invalid animation id 'rbxassetid://1': Unrecognized scheme` at once, where a client refuses to wait first; the same server fetches the same assets by their http://www.roblox.com/asset/?id= URL and meshes by rbxassetid (animation_stepping.luau), so r-engine keeps the client's rule on a server too (a capture artifact, not followed)"
+		},
+		{
+			"line": "format-by-key 9 error Key {} not found for locale fr-fr [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @123 / Script '<probe>', Line @44 / Stack End]",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: Studio's recording of it differs on lines outside the log form (analytics events, a missing asset's warning, legacy spawns still pending), left to the Script API lane"
+		},
+		{
+			"line": "translate 7 ok {} [argument #2 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @128 / Script '<probe>', Line @44 / Stack End]",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: Studio's recording of it differs on lines outside the log form (analytics events, a missing asset's warning, legacy spawns still pending), left to the Script API lane"
+		},
+		{
+			"line": "legacy-spawn-error ok  [@268: spawned / Stack Begin / Script '<probe>', Line @268 / Stack End]",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: Studio's recording of it differs on lines outside the log form (analytics events, a missing asset's warning, legacy spawns still pending), left to the Script API lane"
+		},
+		{
+			"line": "legacy-delay-error ok  [Error occurred, no output from Luau. / Stack Begin / Script '<probe>', Line @274 / Stack End]",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: Studio's recording of it differs on lines outside the log form (analytics events, a missing asset's warning, legacy spawns still pending), left to the Script API lane"
+		},
+		{
+			"line": "legacy-spawn-thread ok  [attempt to call a thread value / ]",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: Studio's recording of it differs on lines outside the log form (analytics events, a missing asset's warning, legacy spawns still pending), left to the Script API lane"
 		}
 	],
 	"argument_checks_emulated": [
@@ -791,6 +827,14 @@
 		{
 			"line": "deferred out MessageError[@73: parity-text deferred /     Stack Begin /     Script '<probe>', Line @73 /     Stack End] trace [ServerScriptService.ParityProbe, line 273 / ]",
 			"why": "the ScriptContext.Error trace records each harness's chunk name and raw line numbers (probe only normalizes MessageOut, not trace)"
+		},
+		{
+			"line": "direct out MessageError[parity-text direct /     Stack Begin /     Stack End] trace []",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: its lines name the script that runs it, which in the Studio harness is the harness's own (HarnessProbes.P003)"
+		},
+		{
+			"line": "coroutine-wrap out MessageError[@77: parity-text wrapped /     Stack Begin /     Stack End] trace []",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: its lines name the script that runs it, which in the Studio harness is the harness's own (HarnessProbes.P003)"
 		}
 	],
 	"memory_category": [
@@ -1253,10 +1297,6 @@
 	],
 	"script_env": [
 		{
-			"line": "empty error Module code did not return exactly one value",
-			"why": "the module with an empty Source is now a clone of the place's template (P.script); r-engine treats a project module whose Source is empty as one with no source (\"Module ... has no source\"); a recording at identity 2 in the template place decides what Roblox does"
-		},
-		{
 			"line": "setfenv empty error error requiring \"./Sib\": could not reset to requiring context | instance ok F2-other",
 			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv empty error error requiring \"./Sib\": could not get parent of requiring context | instance ok F2-other\" (recording 2026-12-18; cause not worked out yet)"
 		},
@@ -1285,8 +1325,8 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"script nil error error requiring \"./Sib\": could not get parent of requiring context | instance ok F2-other\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "syntax inner log MessageError:ReplicatedStorage.ParityEnv.BadInner:1: Expected identifier when parsing expression, got <eof> | MessageError:Requested module experienced an error while loading | MessageInfo:Script 'ReplicatedStorage.ParityEnv.Outer', Line 1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"syntax inner log MessageError:ReplicatedStorage.ParityEnv.BadInner:1: Expected identifier when parsing expression, got <eof> | MessageError:Requested module exp...\" (recording 2026-12-18; cause not worked out yet)"
+			"line": "empty error Module code did not return exactly one value",
+			"why": "the module with an empty Source is now a clone of the place's template (P.script); r-engine treats a project module whose Source is empty as one with no source (\"Module ... has no source\"); a recording at identity 2 in the template place decides what Roblox does"
 		}
 	],
 	"table_breadth": [
@@ -2491,60 +2531,12 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"nested-trace ReplicatedStorage.ParityThreads.Inner:1 / \" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "self-log MessageError:Requested module was required recursively | MessageInfo:Script 'ReplicatedStorage.ParityThreads.Self', Line 1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"self-log MessageError:Requested module was required recursively /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Self', Line 1 /     Stack End\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
 			"line": "self-errors Requested module was required recursively <ReplicatedStorage.ParityRequires.Cycle, line 1 / > ReplicatedStorage.ParityThreads.Self",
 			"why": "Studio 0.751 prints this line; r-engine prints \"self-errors Requested module was required recursively <ReplicatedStorage.ParityThreads.Self, line 1 / > ReplicatedStorage.ParityThreads.Self\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "cycle-log MessageError:Requested module was required recursively | MessageInfo:Script 'ReplicatedStorage.ParityThreads.CycB', Line 1 | MessageError:Requested module experienced an error while loading | MessageInfo:Script 'ReplicatedStorage.ParityThreads.CycA', Line 1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"cycle-log MessageError:Requested module was required recursively /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.CycB', Line 1 /     Stack End |...\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "cycle3-log MessageError:Requested module was required recursively | MessageInfo:Script 'ReplicatedStorage.ParityThreads.C3C', Line 1 | MessageError:Requested module experienced an error while loading | MessageInfo:Script 'ReplicatedStorage.ParityThreads.C3B', Line 1 | MessageError:Requested module experienced an error while loading | MessageInfo:Script 'ReplicatedStorage.ParityThreads.C3A', Line 1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"cycle3-log MessageError:Requested module was required recursively /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.C3C', Line 1 /     Stack End |...\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "err-plain-log MessageError:ReplicatedStorage.ParityThreads.Plain:2: parity-plain | MessageInfo:Script 'ReplicatedStorage.ParityThreads.Plain', Line 2",
-			"why": "Studio 0.751 prints this line; r-engine prints \"err-plain-log MessageError:ReplicatedStorage.ParityThreads.Plain:2: parity-plain /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Plain', Line 2 ...\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "err-late-log MessageError:ReplicatedStorage.ParityThreads.Late:2: parity-late | MessageInfo:Script 'ReplicatedStorage.ParityThreads.Late', Line 2",
-			"why": "Studio 0.751 prints this line; r-engine prints \"err-late-log MessageError:ReplicatedStorage.ParityThreads.Late:2: parity-late /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Late', Line 2 /   ...\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "err-level2-log MessageError:parity-level2 | MessageInfo:Script 'ReplicatedStorage.ParityThreads.Level2', Line 1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"err-level2-log MessageError:parity-level2 /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Level2', Line 1 /     Stack End\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "err-deep-log MessageError:ReplicatedStorage.ParityThreads.Deep:2: parity-deep | MessageInfo:Script 'ReplicatedStorage.ParityThreads.Deep', Line 2",
-			"why": "Studio 0.751 prints this line; r-engine prints \"err-deep-log MessageError:ReplicatedStorage.ParityThreads.Deep:2: parity-deep /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Deep', Line 2 /   ...\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "err-table-log MessageError:Error occurred, no output from Luau. | MessageInfo:Script 'ReplicatedStorage.ParityThreads.Tab', Line 1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"err-table-log MessageError:Error occurred, no output from Luau. /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Tab', Line 1 /     Stack End\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "err-unprotected-log MessageError:ReplicatedStorage.ParityThreads.Unprot:1: parity-unprot | MessageInfo:Script 'ReplicatedStorage.ParityThreads.Unprot', Line 1 | MessageError:Requested module experienced an error while loading",
-			"why": "Studio 0.751 prints this line; r-engine prints \"err-unprotected-log MessageError:ReplicatedStorage.ParityThreads.Unprot:1: parity-unprot /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Unprot'...\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "err-late-waiters-log MessageError:ReplicatedStorage.ParityThreads.ErrLate:2: parity-late2 | MessageInfo:Script 'ReplicatedStorage.ParityThreads.ErrLate', Line 2",
-			"why": "Studio 0.751 prints this line; r-engine prints \"err-late-waiters-log MessageError:ReplicatedStorage.ParityThreads.ErrLate:2: parity-late2 /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.ErrLat...\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
 			"line": "invoke-wait parity-inv-wait/parity-inv-wait parity-inv-wait/parity-inv-wait reuse=false status=dead",
 			"why": "Studio 0.751 prints this line; r-engine prints \"invoke-wait parity-inv-wait/parity-inv-wait parity-inv-wait/parity-inv-wait reuse=false status=suspended\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "invoke-err-log MessageError:@343: parity-inv-err",
-			"why": "Studio 0.751 prints this line; r-engine prints \"invoke-err-log MessageError:@343: parity-inv-err /     Stack Begin /     Script '<probe>', Line @343 /     Stack End\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "invoke-level2-log MessageError:parity-inv-level2",
-			"why": "Studio 0.751 prints this line; r-engine prints \"invoke-level2-log MessageError:parity-inv-level2 /     Stack Begin /     Script '<probe>', Line @354 /     Stack End\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"path2d": [
@@ -2595,32 +2587,6 @@
 		{
 			"line": "spline error later: ControlPointChanged(0) ControlPointChanged(0)",
 			"why": "Studio 0.751 prints this line; r-engine prints \"spline error later: ControlPointChanged(0)\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"require_errors": [
-		{
-			"line": "pcall-broken-log MessageError:ReplicatedStorage.ParityRequireLog.Broken:2: parity-req failed | info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Broken', Line 2 | info:Stack End",
-			"why": "Studio 0.751 prints this line; r-engine prints \"pcall-broken-log MessageError:ReplicatedStorage.ParityRequireLog.Broken:2: parity-req failed\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "pcall-table-log info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Thrower', Line 1 | info:Stack End",
-			"why": "Studio 0.751 prints this line; r-engine prints \"pcall-table-log \" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "pcall-index-log MessageError:ReplicatedStorage.ParityRequireLog.Indexer:2: attempt to index nil with 'parity-req index' | info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Indexer', Line 2 | info:Stack End",
-			"why": "Studio 0.751 prints this line; r-engine prints \"pcall-index-log MessageError:ReplicatedStorage.ParityRequireLog.Indexer:2: attempt to index nil with 'parity-req index'\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "pcall-cycle-log MessageError:Requested module was required recursively | info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Cycle', Line 1 | info:Stack End",
-			"why": "Studio 0.751 prints this line; r-engine prints \"pcall-cycle-log MessageError:Requested module was required recursively\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "spawned-log MessageError:ReplicatedStorage.ParityRequireLog.Spawned:1: parity-req spawned | info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Spawned', Line 1 | info:Stack End | MessageError:Requested module experienced an error while loading | info:Stack Begin | info:Script '<probe>', Line n | info:Stack End",
-			"why": "Studio 0.751 prints this line; r-engine prints \"spawned-log MessageError:ReplicatedStorage.ParityRequireLog.Spawned:1: parity-req spawned | MessageError:Requested module experienced an error while loading\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "pcall-outer-log MessageError:Requested module experienced an error while loading | info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Outer', Line 1 | info:Stack End",
-			"why": "Studio 0.751 prints this line; r-engine prints \"pcall-outer-log MessageError:Requested module experienced an error while loading\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"audio_player": [
@@ -3789,6 +3755,118 @@
 		{
 			"line": "a pseudo-instance's CornerRadius ends 5.0",
 			"why": "a style transition read a fixed number of frames after a change: Studio 0.751's play test server prints this line, r-engine's server (1/60 s steps) another; how many frames a second that server runs is not measured yet (recording 2026-12-18; r-engine prints \"a pseudo-instance's CornerRadius ends 12.0\")"
+		}
+	],
+	"engine_functions": [
+		{
+			"line": "uncaught SharedTable.size @444: invalid argument #1 to 'size' (SharedTable expected, got number) /     Stack Begin /     Script '<probe>', Line @444 /     Stack End",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
+		},
+		{
+			"line": "uncaught task.spawn @447: invalid argument #1 to 'spawn' (function or thread expected) /     Stack Begin /     Script '<probe>', Line @447 /     Stack End",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
+		},
+		{
+			"line": "uncaught game:GetService 'NotAService' is not a valid Service name /     Stack Begin /     Script '<probe>', Line @450 /     Stack End",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
+		},
+		{
+			"line": "uncaught game.GetService 'NotAService' is not a valid Service name /     Stack Begin /     Script '<probe>', Line @453 /     Stack End",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
+		},
+		{
+			"line": "uncaught SharedTableRegistry:GetSharedTable Argument 1 missing or nil /     Stack Begin /     Script '<probe>', Line @456 /     Stack End",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
+		},
+		{
+			"line": "uncaught print @314: from __tostring /     Stack Begin /     Script '<probe>', Line @314 - function __tostring /     Script '<probe>', Line @462 /     Stack End",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
+		},
+		{
+			"line": "uncaught Random.new @465: invalid argument #1 to 'new' (number expected, got string) /     Stack Begin /     Script '<probe>', Line @465 /     Stack End",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
+		},
+		{
+			"line": "uncaught SharedTable.update @469: parity uncaught update /     Stack Begin /     Script '<probe>', Line @469 /     Script '<probe>', Line @468 /     Stack End",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
+		}
+	],
+	"logservice_methods": [
+		{
+			"line": "thrown 0",
+			"why": "an unmodified Studio 0.751 play test's MessageOut hears nothing in this section, where LogService:Error and Log(MessageError) raise their table inside a pcall (three sessions, client and server); r-engine logs the four MessageError lines as each call is made"
+		}
+	],
+	"script_starts": [
+		{
+			"line": "log MessageError <path>.E3T1:4: E3T1 boom |     Stack Begin |     Script '<path>.E3T1', Line 4 |     Stack End",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: two Studio sessions of it disagreed"
+		},
+		{
+			"line": "log MessageError <path>.E3T2:3: E3T2 boom after a wait |     Stack Begin |     Script '<path>.E3T2', Line 3 |     Stack End",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: two Studio sessions of it disagreed"
+		}
+	],
+	"service_answers": [
+		{
+			"line": "CS.AddTag table ok  [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {{}}",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
+		},
+		{
+			"line": "CS.AddTag vector ok  [argument #1 expects a string, but Vector3 was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0}",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
+		},
+		{
+			"line": "CS.AddTag enumitem ok  [argument #1 expects a string, but EnumItem was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {Plastic}",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
+		},
+		{
+			"line": "CS.RemoveTag table ok  [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0,5,Plastic,nil,t,x}",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
+		},
+		{
+			"line": "CS.RemoveTag vector ok  [argument #1 expects a string, but Vector3 was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {5,Plastic,nil,t,x,{}}",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
+		},
+		{
+			"line": "CS.RemoveTag enumitem ok  [argument #1 expects a string, but EnumItem was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0,5,nil,t,x,{}}",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
+		},
+		{
+			"line": "CS.HasTag table ok true [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0,5,Plastic,nil,t,x,{}}",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
+		},
+		{
+			"line": "CS.HasTag vector ok true [argument #1 expects a string, but Vector3 was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0,5,Plastic,nil,t,x,{}}",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
+		},
+		{
+			"line": "CS.HasTag enumitem ok true [argument #1 expects a string, but EnumItem was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0,5,Plastic,nil,t,x,{}}",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
+		},
+		{
+			"line": "CS.HasTag instance-only 1 ok false ok false [argument #1 expects a string, but Instance was passed / Stack Begin / Script '<probe>', Line @171 / Script '<probe>', Line @66 / Stack End]",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
+		},
+		{
+			"line": "CS.HasTag instance-only 2 ok false ok false [argument #1 expects a string, but Instance was passed / Stack Begin / Script '<probe>', Line @171 / Script '<probe>', Line @66 / Stack End]",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
+		},
+		{
+			"line": "CS.HasTag instance-only 3 ok false ok false [argument #1 expects a string, but Instance was passed / Stack Begin / Script '<probe>', Line @171 / Script '<probe>', Line @66 / Stack End]",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
+		},
+		{
+			"line": "CS.GetInstanceAddedSignal table ok 'Signal {}InstanceAdded' true [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @178 / Script '<probe>', Line @68 / Stack End] [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @179 / Script '<probe>', Line @68 / Stack End]",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
+		},
+		{
+			"line": "CS.GetInstanceRemovedSignal table ok 'Signal {}InstanceRemoved' true [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @178 / Script '<probe>', Line @68 / Stack End] [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @179 / Script '<probe>', Line @68 / Stack End]",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
+		},
+		{
+			"line": "UrlEncode true ok 'true' [argument #1 expects a string, but boolean was passed / Stack Begin / Script '<probe>', Line @230 / Script '<probe>', Line @68 / Stack End]",
+			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
 		}
 	]
 }
