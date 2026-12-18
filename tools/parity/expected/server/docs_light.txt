@@ -1,0 +1,39 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_light/20261218T062007Z-36ab
+# captured: 2026-12-18
+PointLight-isa-Light true
+PointLight-default-Brightness 1.00000
+PointLight-type-Brightness number
+PointLight-type-Color Color3
+PointLight-type-Enabled boolean
+PointLight-type-Shadows boolean
+PointLight-set-Brightness 2.50000
+PointLight-set-Color 255 170 0
+PointLight-set-Enabled false false
+PointLight-set-Enabled true true
+PointLight-set-Shadows false false
+PointLight-set-Shadows true true
+SpotLight-isa-Light true
+SpotLight-default-Brightness 1.00000
+SpotLight-type-Brightness number
+SpotLight-type-Color Color3
+SpotLight-type-Enabled boolean
+SpotLight-type-Shadows boolean
+SpotLight-set-Brightness 2.50000
+SpotLight-set-Color 255 170 0
+SpotLight-set-Enabled false false
+SpotLight-set-Enabled true true
+SpotLight-set-Shadows false false
+SpotLight-set-Shadows true true
+SurfaceLight-isa-Light true
+SurfaceLight-default-Brightness 1.00000
+SurfaceLight-type-Brightness number
+SurfaceLight-type-Color Color3
+SurfaceLight-type-Enabled boolean
+SurfaceLight-type-Shadows boolean
+SurfaceLight-set-Brightness 2.50000
+SurfaceLight-set-Color 255 170 0
+SurfaceLight-set-Enabled false false
+SurfaceLight-set-Enabled true true
+SurfaceLight-set-Shadows false false
+SurfaceLight-set-Shadows true true

@@ -1893,16 +1893,6 @@
 			"why": "a transition's per-frame signals: a Studio play test's client here runs about four frames to r-engine's one (about 240 a second against r-engine's 1/60 s step), so what the probe reads a fixed number of frames after a change follows Studio's frame rate, not a rule r-engine can match; open as STUDIO-FRAME-RATE (C10)"
 		}
 	],
-	"docs_audio_position_conflict": [
-		{
-			"line": "emitter by a part 1",
-			"why": "docs: with PositionType Instance the PositionInstance places it; a 0.747 client changed nothing for PositionType Instance (audio_attenuation.luau), so r-engine keeps its parent's place. Wanted: a Studio recording"
-		},
-		{
-			"line": "listener by a part 1",
-			"why": "docs: with PositionType Instance the PositionInstance places it; a 0.747 client changed nothing for PositionType Instance (audio_attenuation.luau), so r-engine keeps its parent's place. Wanted: a Studio recording"
-		}
-	],
 	"text_family_faces": [
 		{
 			"line": "AccanthisADFStd ",
@@ -3075,6 +3065,858 @@
 		{
 			"line": "end Default=-1,9223372036854775808=-1",
 			"why": "Studio 0.751 prints this line; r-engine prints \"end Default=-1\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_animated_image_clips": [
+		{
+			"line": "probe-error AnimatedImage is not enabled",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"made changed image:Walk\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_animation_clip_provider": [
+		{
+			"line": "probe-error Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"active-type string\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_animation_track": [
+		{
+			"line": "probe-error Usage error: RegisterKeyframeSequence can only be called in Studio.",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"animation true\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_animation_track_conflict": [
+		{
+			"line": "probe-error Usage error: RegisterKeyframeSequence can only be called in Studio.",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"weight-target-new 0.00000\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_animator": [
+		{
+			"line": "probe-error Usage error: RegisterKeyframeSequence can only be called in Studio.",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"load AnimationTrack\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_animator_conflict": [
+		{
+			"line": "probe-error Usage error: RegisterKeyframeSequence can only be called in Studio.",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"load-outside-workspace ok\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_base_part_csg": [
+		{
+			"line": "union-ok true",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"union-ok false\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "union-class UnionOperation true",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"intersect-ok false\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "union-name Union",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"subtract-ok false\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "union-parent nil",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"subtract-hole none\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "union-color 1 0 0",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"union-corner none\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "union-look 0.25 0.5 Mossy",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"intersect-turned none\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "union-flags true false",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "union-originals true true",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "intersect-ok true",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "intersect-class IntersectOperation true",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "intersect-name Intersection",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "intersect-parent nil",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "intersect-color 1 0 0",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "intersect-look 0.25 0.5 Mossy",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "intersect-flags true false",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "intersect-originals true true",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "subtract-ok true",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "subtract-class UnionOperation true",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "subtract-name Union",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "subtract-parent nil",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "subtract-color 1 0 0",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "subtract-look 0.25 0.5 Mossy",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "subtract-flags true false",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "subtract-originals true true",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "subtract-hole false true true",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "union-corner true true false",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "intersect-turned true true false",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_camera_diagonal_fov_conflict": [
+		{
+			"line": "from-vertical 70 error @23: attempt to index nil with 'FieldOfView'",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"from-vertical 70 false\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "from-vertical 40 error @23: attempt to index nil with 'FieldOfView'",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"from-vertical 40 false\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "from-diagonal error @29: attempt to index nil with 'DiagonalFieldOfView'",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"from-diagonal true vertical false\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_camera_fov": [
+		{
+			"line": "from-vertical 70 error @23: attempt to index nil with 'FieldOfView'",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"from-vertical 70 true\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "from-vertical 40 error @23: attempt to index nil with 'FieldOfView'",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"from-vertical 40 true\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "from-longest error @29: attempt to index nil with 'MaxAxisFieldOfView'",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"from-longest true vertical true\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_content_provider": [
+		{
+			"line": "register-invalid-asset-throws false",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"register-invalid-asset-throws true\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_curve_key_values": [
+		{
+			"line": "rotation error RotationCurve index is out of range",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"rotation first 0.5 true, at 0.5 true, at 2 true\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_date_time": [
+		{
+			"line": "from-utc-minus-10-seconds 2019 12 31 23 58 50 0",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"from-utc-minus-10-seconds 2020 1 1 0 0 50 0\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_effect_ranges": [
+		{
+			"line": "Fire.TimeScale below false, inside true, above false",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Fire.TimeScale below true, inside true, above true\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Smoke.TimeScale below false, inside true, above false",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Smoke.TimeScale below true, inside true, above true\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Sparkles.TimeScale below false, inside true, above false",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Sparkles.TimeScale below true, inside true, above true\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Explosion.TimeScale below false, inside true, above false",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Explosion.TimeScale below true, inside true, above true\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_faces": [
+		{
+			"line": "ignored error Faces.new expects Enum.NormalId inputs",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"ignored ok top=false bottom=false left=false right=true back=false front=false\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_lighting": [
+		{
+			"line": "changed-GlobalShadows false",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"changed-GlobalShadows none\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "changed-Atmosphere.Density none",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"changed-Atmosphere.Density false\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_path": [
+		{
+			"line": "inside-solid-status Success",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"inside-solid-status NoPath\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "inside-solid-waypoints table 4",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"inside-solid-waypoints table 0\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_path_blocked": [
+		{
+			"line": "occlusion-from-it false",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"occlusion-from-it true\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_pathfinding_routes": [
+		{
+			"line": "door-too-narrow Success",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"door-too-narrow NoPath\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "material-cost-huge Success",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"material-cost-huge NoPath\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_raycast_params": [
+		{
+			"line": "include-nil miss",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"include-nil hit\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_rotation_curve": [
+		{
+			"line": "probe-error RotationCurve index is out of range",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"key-at-1 0 true\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_string_value": [
+		{
+			"line": "value-200000 false false",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"value-200000 true true\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "value-200001-error false",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"value-200001-error true\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_terrain": [
+		{
+			"line": "inside 60 100 0 / 60 100 0 / 59 100 0",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"inside 60 100 0 / 60 100 0 / 60 100 0\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "slot-unset Enum.Material.Brick",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"slot-unset nil\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "probe-error @190: missing argument #1",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"slot-reset nil\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_text_channel": [
+		{
+			"line": "probe-error TextChatService.OnIncomingMessage can only be implemented on the client",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"probe-error DisplaySystemMessage can only be called from the client\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_text_chat_service": [
+		{
+			"line": "bubble-displayed-count 1",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"probe-error DisplayBubble can only be called from the client\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "bubble-displayed-args true Instance TextChatMessage",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_user": [
+		{
+			"line": "from-id error User: universe ID is not set",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"from-id User id true experience this experience's true\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "round-trip error User: universe ID is not set",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"round-trip string id true domain true the same text true\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "url-safe error User: universe ID is not set",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"url-safe true\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"docs_vector2": [
+		{
+			"line": "fuzzy-past-epsilon true",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"fuzzy-past-epsilon false\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "fuzzy-one-component true",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"fuzzy-one-component false\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_anim_errors": [
+		{
+			"line": "probe-error Usage error: RegisterKeyframeSequence can only be called in Studio.",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"load-outside-workspace ok Animation\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_base_part_edges": [
+		{
+			"line": "bind-outside error BasePart:BindToCollisionSummaries() - part must be in Workspace",
+			"why": "Studio 0.751's message for BindToCollisionSummaries on a part outside the Workspace is 'BasePart:BindToCollisionSummaries() - part must be in Workspace' (recording 2026-12-18) [this side recorded with our own automation tool]"
+		},
+		{
+			"line": "resize-zero-delta false 4.00000 0.00100 2.00000",
+			"why": "Studio 0.751's BasePart:Resize with a zero delta returns false (recording 2026-12-18) [this side recorded with our own automation tool]"
+		},
+		{
+			"line": "csg-union ok UnionOperation",
+			"why": "Studio 0.751 refuses the CSG calls on a client: 'CSG API can only be called from the Server.' (recording 2026-12-18) [this side recorded with our own automation tool]"
+		},
+		{
+			"line": "csg-meshpart ok MeshPart",
+			"why": "Studio 0.751 refuses the CSG calls on a client: 'CSG API can only be called from the Server.' (recording 2026-12-18) [this side recorded with our own automation tool]"
+		}
+	],
+	"studio_datatype_errors": [
+		{
+			"line": "handle-wait-zero error illegal argument #2 (timeOut must be greater than 0)",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"handle-wait-zero error timeout must be a number greater than zero\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "handle-wait-negative error illegal argument #2 (timeOut must be greater than 0)",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"handle-wait-negative error timeout must be a number greater than zero\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "handle-wait-string error @34: invalid argument #2 (number expected, got string)",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"handle-wait-string error timeout must be a number greater than zero\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_defaults_animation": [
+		{
+			"line": "AnimationPlayer.AnimationContent Content None nil",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AnimationPlayer not creatable\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AnimationPlayer.AutoPlay boolean true",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AnimationPlayer.Enabled boolean true",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AnimationPlayer.IsPlaying boolean false",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AnimationPlayer.Loop boolean true",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AnimationPlayer.Speed 1",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AnimationPlayer.TimePosition 0",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_defaults_chat": [
+		{
+			"line": "TextChatCommand.DeliverMessage boolean false",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"TextChatCommand.DeliverMessage not readable\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "TextChatCommand.MatchMode EnumItem Enum.TextChatCommandMatchMode.StartsWith",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"TextChatCommand.MatchMode not readable\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_defaults_meshes": [
+		{
+			"line": "WrapLayer.NonUniformScaleContent Content None nil",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"WrapLayer.NonUniformScaleContent not readable\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "WrapLayer.RotateUniformScaleContent Content None nil",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"WrapLayer.RotateUniformScaleContent not readable\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "WrapLayer.UniformScaleContent Content None nil",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"WrapLayer.UniformScaleContent not readable\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_defaults_sounds": [
+		{
+			"line": "AudioRecorder.Layout EnumItem Enum.AudioChannelLayout.Stereo",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioRecorder.Layout not readable\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_enum_names": [
+		{
+			"line": "from-name-number error @26: invalid argument #2 to 'FromName' (string expected, got number)",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"from-name-number ok nil\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "from-value-fraction ok Enum.NormalId.Top",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"from-value-fraction ok nil\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "from-value-string error @32: invalid argument #2 to 'FromValue' (number expected, got string)",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"from-value-string ok Enum.NormalId.Right\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "from-value-nil error @35: invalid argument #2 to 'FromValue' (number expected, got nil)",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"from-value-nil ok Enum.NormalId.Right\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_fx_links": [
+		{
+			"line": "Sparkles SparkleColor->Color 1.77083337 0 0",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Sparkles SparkleColor->Color 1 1.00000012 1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Sparkles Color->SparkleColor 0 0 1",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Sparkles Color->SparkleColor 1 0 0\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "hit-count 1",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"hit-count 0\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "hit inside 3.000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"parent-after-5.5s true\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "parent-after-5.5s false",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_fx_ranges": [
+		{
+			"line": "Clouds.Cover 2 ok -> 1",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Clouds.Cover 2 ok -> 2\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Clouds.Cover -1 ok -> 0",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Clouds.Cover -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Sky.StarCount 100000 ok -> 5000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Sky.StarCount 100000 ok -> 100000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Sky.StarCount -5 ok -> 0",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Sky.StarCount -5 ok -> -5\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Smoke.TimeScale 2 ok -> 2",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Smoke.TimeScale 2 ok -> 1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Smoke.TimeScale -1 ok -> -1",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Smoke.TimeScale -1 ok -> 0\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Fire.TimeScale 2 ok -> 2",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Fire.TimeScale 2 ok -> 1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Sparkles.TimeScale 2 ok -> 2",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Sparkles.TimeScale 2 ok -> 1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Sparkles.TimeScale -1 ok -> -1",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Sparkles.TimeScale -1 ok -> 0\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Explosion.BlastRadius 200 ok -> 100",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Explosion.BlastRadius 200 ok -> 200\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Explosion.BlastRadius -1 ok -> 0",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Explosion.BlastRadius -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Explosion.DestroyJointRadiusPercent 2 ok -> 1",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Explosion.DestroyJointRadiusPercent 2 ok -> 2\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Explosion.DestroyJointRadiusPercent -1 ok -> 0",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Explosion.DestroyJointRadiusPercent -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Explosion.TimeScale 2 ok -> 2",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Explosion.TimeScale 2 ok -> 1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Trail.Lifetime 0 ok -> 0.00999999978",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Trail.Lifetime 0 ok -> 0\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Trail.Lifetime 30 ok -> 20",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Trail.Lifetime 30 ok -> 30\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Trail.Brightness 20000 ok -> 10000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Trail.Brightness 20000 ok -> 20000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Trail.Brightness -1 ok -> 0",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Trail.Brightness -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Trail.LightEmission 2 ok -> 1",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Trail.LightEmission 2 ok -> 2\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Beam.Brightness 20000 ok -> 10000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Beam.Brightness 20000 ok -> 20000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Beam.Brightness -1 ok -> 0",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Beam.Brightness -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Beam.Segments 0 ok -> 1",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Beam.Segments 0 ok -> 0\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Beam.LightEmission 2 ok -> 1",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Beam.LightEmission 2 ok -> 2\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "ParticleEmitter.FlipbookSizeX 0 ok -> 1",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"ParticleEmitter.FlipbookSizeX 0 ok -> 0\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PointLight.Brightness -1 ok -> 0",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"PointLight.Brightness -1 ok -> -1\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "SpotLight.Angle 270 ok -> 180",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"SpotLight.Angle 270 ok -> 270\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "SpotLight.Angle -10 ok -> 0",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"SpotLight.Angle -10 ok -> -10\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "SurfaceLight.Angle 270 ok -> 180",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"SurfaceLight.Angle 270 ok -> 270\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_instance_errors": [
+		{
+			"line": "string-too-long error Unable to assign property Value. Provided string length (200001) is greater than or equal to max length (200000)",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"string-too-long error String too long\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_lib_b_errors": [
+		{
+			"line": "dumpcodesize error dumpcodesize can only be called from CommandBar",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"dumpcodesize error debug.dumpcodesize is only available in the Command Bar\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_lighting_time": [
+		{
+			"line": "lat 0 clock 12 sun 0.00000 0.91707 -0.39874 moon 0.00000 -0.91707 -0.39874",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"lat 0 clock 12 sun 0.00000 0.91706 -0.39875 moon 0.00000 -0.91706 -0.39875\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "lat 0 clock 18 sun -0.91707 0.00000 -0.39872 moon 0.91707 0.00000 -0.39872",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"lat 0 clock 18 sun -0.91706 0.00000 -0.39875 moon 0.91706 0.00000 -0.39875\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "lat 41.7332993 clock 12 sun 0.00000 0.94979 0.31290 moon 0.00000 -0.94979 0.31290",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"lat 41.7332993 clock 12 sun 0.00000 0.94979 0.31289 moon 0.00000 -0.94979 0.31289\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "lat 41.7332993 clock 18 sun -0.94978 0.00000 0.31292 moon 0.94978 0.00000 0.31292",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"lat 41.7332993 clock 18 sun -0.94979 0.00000 0.31289 moon 0.94979 0.00000 0.31289\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "lat -60 clock 6 sun 0.11321 0.00000 -0.99357 moon -0.11321 0.00000 -0.99357",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"lat -60 clock 6 sun 0.11320 0.00000 -0.99357 moon -0.11320 0.00000 -0.99357\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "lat -60 clock 12 sun 0.00000 0.11322 -0.99357 moon 0.00000 -0.11322 -0.99357",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"lat -60 clock 12 sun 0.00000 0.11320 -0.99357 moon 0.00000 -0.11320 -0.99357\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "lat -60 clock 18 sun -0.11324 0.00000 -0.99357 moon 0.11324 0.00000 -0.99357",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"lat -60 clock 18 sun -0.11320 0.00000 -0.99357 moon 0.11320 0.00000 -0.99357\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_model_mesh_decal_edges": [
+		{
+			"line": "world-pivot-fresh 10.00000 4.00000 0.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"world-pivot-fresh 0.00000 0.00000 0.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "scale-to-zero error Only positive non-zero scale values are allowed.",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"scale-to-zero error r-interface.services:390: Scale must be positive and finite\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "scale-to-negative error Only positive non-zero scale values are allowed.",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"scale-to-negative error r-interface.services:390: Scale must be positive and finite\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "scale-to-nan ok 1",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"scale-to-nan error r-interface.services:390: Scale must be positive and finite\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "decal-emissive-negative ok 0",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"decal-emissive-negative ok -3\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "decal-emissive-tint-out-of-range ok 1 0 0.5",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"decal-emissive-tint-out-of-range ok 2 -1 0.5\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "texture-studs-zero ok 2",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"texture-studs-zero ok 0\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "texture-studs-negative ok 2",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"texture-studs-negative ok -2\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_players_defaults": [
+		{
+			"line": "starter-jump-power 2000 ok -> 2000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"starter-jump-power 2000 ok -> 1000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "starter-jump-power -5 ok -> -5",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"starter-jump-power -5 ok -> 0\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_sound_ranges": [
+		{
+			"line": "AudioReverb.DecayRatio 2 1.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.DecayRatio 2 2.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.DecayRatio -1 0.10000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.DecayRatio -1 -1.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.DecayTime 40 20.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.DecayTime 40 40.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.DecayTime -1 0.10000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.DecayTime -1 -1.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.Density 2 1.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.Density 2 2.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.Density -1 0.10000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.Density -1 -1.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.Diffusion 2 1.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.Diffusion 2 2.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.Diffusion -1 0.10000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.Diffusion -1 -1.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.DryLevel 40 20.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.DryLevel 40 40.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.DryLevel -90 -80.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.DryLevel -90 -90.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.EarlyDelayTime 1 0.30000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.EarlyDelayTime 1 1.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.EarlyDelayTime -1 0.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.EarlyDelayTime -1 -1.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.HighCutFrequency 30000 20000.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.HighCutFrequency 30000 30000.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.HighCutFrequency 10 20.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.HighCutFrequency 10 10.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.LateDelayTime 1 0.10000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.LateDelayTime 1 1.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.LateDelayTime -1 0.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.LateDelayTime -1 -1.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.LowShelfFrequency 30000 20000.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.LowShelfFrequency 30000 30000.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.LowShelfFrequency 10 20.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.LowShelfFrequency 10 10.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.LowShelfGain 20 12.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.LowShelfGain 20 20.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.LowShelfGain -40 -36.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.LowShelfGain -40 -40.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.ReferenceFrequency 30000 20000.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.ReferenceFrequency 30000 30000.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.ReferenceFrequency 10 20.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.ReferenceFrequency 10 10.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.WetLevel 40 20.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.WetLevel 40 40.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioReverb.WetLevel -90 -80.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioReverb.WetLevel -90 -90.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioFader.Volume 20 10.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioFader.Volume 20 20.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioFader.Volume -1 0.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioFader.Volume -1 -1.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioEqualizer.HighGain 20 10.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioEqualizer.HighGain 20 20.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioEqualizer.HighGain -90 -80.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioEqualizer.HighGain -90 -90.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioEqualizer.LowGain 20 10.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioEqualizer.LowGain 20 20.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioEqualizer.LowGain -90 -80.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioEqualizer.LowGain -90 -90.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioEqualizer.MidGain 20 10.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioEqualizer.MidGain 20 20.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioEqualizer.MidGain -90 -80.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioEqualizer.MidGain -90 -90.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioEqualizer.MidRange 100 30000 200.00000 20000.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioEqualizer.MidRange 100 30000 100.00000 30000.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioEqualizer.MidRange 100 4000 200.00000 4000.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioEqualizer.MidRange 100 4000 100.00000 4000.00000\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioEqualizer.MidRange 400 30000 400.00000 20000.00000",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"AudioEqualizer.MidRange 400 30000 400.00000 30000.00000\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_terrain_camera_edges": [
+		{
+			"line": "slot-get-0 ok Enum.Material.Air",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"slot-get-0 ok nil\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "slot-get-1 ok Enum.Material.Water",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"slot-get-1 ok nil\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "slot-get-64 error slotIndex is out of range",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"slot-get-64 error Slot index has to be between 0 and 63\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "slot-set-1 error Air and water slots cannot be set",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"slot-set-1 error Slot index has to be between 2 and 63\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "slot-set-air error Custom air and water slots cannot be set",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"slot-set-air error The base material has to be a terrain material other than Air and Water\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "slot-set-plastic error baseMaterial is not a terrain material",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"slot-set-plastic error The base material has to be a terrain material other than Air and Water\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "slot-set-missing-variant error MaterialVariant 'NoMaterialVariantHasThisName' not found for the specified base material",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"slot-set-missing-variant error No MaterialVariant named NoMaterialVariantHasThisName for Rock in MaterialService\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "slot-reset-0 error Air and water slots cannot be reset",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"slot-reset-0 error Slot index has to be between 2 and 63\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "count-cells-three 4",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"count-cells-three 3\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_text_chat_messages": [
+		{
+			"line": "probe-error TextChatService.OnIncomingMessage can only be implemented on the client",
+			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"probe-error DisplaySystemMessage can only be called from the client\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	]
 }

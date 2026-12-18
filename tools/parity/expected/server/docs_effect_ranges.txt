@@ -1,0 +1,12 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_effect_ranges/20261218T061758Z-0907
+# captured: 2026-12-18
+Fire.Size below true, inside true, above true
+Fire.TimeScale below false, inside true, above false
+Smoke.Opacity below true, inside true, above true
+Smoke.RiseVelocity below true, inside true, above true
+Smoke.Size below true, inside true, above true
+Smoke.TimeScale below false, inside true, above false
+Sparkles.TimeScale below false, inside true, above false
+Explosion.TimeScale below false, inside true, above false
+ParticleEmitter.TimeScale below true, inside true, above true

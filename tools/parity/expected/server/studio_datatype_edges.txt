@@ -1,0 +1,26 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_datatype_edges/20261218T061753Z-f4ef
+# captured: 2026-12-18
+v2i16-new-negative-fraction -2 0
+v2i16-new-positive-fraction 2 0
+v2i16-new-overflow-negative 32767 0
+v2i16-div-vector-negative 3 -3
+v2i16-div-number-negative 3 -3
+v2i16-mul-number-fraction 4 -4
+v2i16-add-overflow -32768 32767
+v3i16-new-negative-fraction -2 0 -7
+v3i16-div-vector-negative 3 -3 -2
+v3i16-div-number-negative 3 -3 -4
+v2-sign-zero 0 0
+udim-offset-fraction 7 -7
+random-seed-negative-half true false
+random-seed-negative-one-half true false
+random-seed-max false
+rotation-key-tangents 0 0
+raycast-blank Default nil nil Exclude false false false
+overlap-blank Default nil nil Exclude 0.00000 false false
+material-Plastic 0.70000 0.30000 0.50000 1.00000 1.00000 0.30000
+material-Wood 0.35000 0.48000 0.20000 1.00000 1.00000 0.25000
+material-Ice 0.91900 0.02000 0.15000 3.00000 1.00000 0.20000
+material-Metal 7.85000 0.40000 0.25000 1.00000 1.00000 0.10000
+physical-three-defaults 1.00000 1.00000 1.00000

@@ -1,0 +1,27 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_explosion/20261218T061758Z-63a8
+# captured: 2026-12-18
+type-BlastPressure number
+type-BlastRadius number
+type-DestroyJointRadiusPercent number
+type-ExplosionType EnumItem
+type-Position Vector3
+type-TimeScale number
+type-Visible boolean
+enum-ExplosionType true
+set-BlastPressure 0 0.00000
+set-BlastPressure 500000 500000.00000
+set-BlastRadius 0 0.00000
+set-BlastRadius 4 4.00000
+set-BlastRadius 100 100.00000
+set-DestroyJointRadiusPercent 0 0.00000
+set-DestroyJointRadiusPercent 0.5 0.50000
+set-DestroyJointRadiusPercent 1 1.00000
+set-ExplosionType Craters Craters
+set-ExplosionType NoCraters NoCraters
+set-Position 10.00000 20.00000 -30.00000
+set-TimeScale 0 0.00000
+set-TimeScale 0.5 0.50000
+set-TimeScale 1 1.00000
+set-Visible false false
+set-Visible true true

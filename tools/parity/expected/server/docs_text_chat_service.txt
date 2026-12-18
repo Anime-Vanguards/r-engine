@@ -1,0 +1,11 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_text_chat_service/20261218T061754Z-4c24
+# captured: 2026-12-18
+chat-translation-enabled boolean
+create-default-commands boolean
+create-default-text-channels boolean
+can-user-chat-absent false
+can-users-chat-absent false
+can-users-direct-chat-absent false
+bubble-displayed-count 1
+bubble-displayed-args true Instance TextChatMessage

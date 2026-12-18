@@ -1,0 +1,20 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_proximity_prompt/20261218T062006Z-36ab
+# captured: 2026-12-18
+object-text-default []
+action-text-default Interact
+keyboard-key-default E
+gamepad-key-default ButtonX
+max-indicator-distance-default 0
+root-localization-table true
+exclusivity-enum true
+style-enum true
+ui-offset-type Vector2
+hold-duration-type number
+max-activation-distance-type number
+bool-types boolean boolean boolean boolean
+max-indicators-default 16
+max-indicators-above 64
+max-indicators-below 0
+max-indicators-inside 64 0
+service-types boolean number

@@ -1,0 +1,19 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_collection/20261218T061759Z-0907
+# captured: 2026-12-18
+query Part.DocsCollectionProbe
+root true
+enabled-default true
+root-default true
+on-added-existing 3 P1,P2,P3
+get-count 3
+for-each 3 P1,P2,P3
+reassign-errors true
+misspelled-errors true
+enabled-non-boolean-errors true true
+tag-removed 1 P1 count 2
+tag-added 4 P1,P2,P3,Untagged count 3
+disabled true removed 3 P2,P3,Untagged
+enabled-again added 3 P2,P3,Untagged count 3
+destroy-removed true 3 P2,P3,Untagged
+for-each-after-destroy-errors true

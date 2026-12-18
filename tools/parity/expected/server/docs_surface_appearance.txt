@@ -1,0 +1,25 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_surface_appearance/20261218T061754Z-0907
+# captured: 2026-12-18
+classname SurfaceAppearance
+resample-default Default
+resample-set Pixelated
+map-default ColorMapContent Content None
+map-default NormalMapContent Content None
+map-default RoughnessMapContent Content None
+map-default MetalnessMapContent Content None
+map-write-fails ColorMapContent true
+map-write-fails NormalMapContent true
+map-write-fails RoughnessMapContent true
+map-write-fails MetalnessMapContent true
+map-write-fails EmissiveMaskContent true
+emissive-mask-type Content
+alpha-mode-type EnumItem true
+alpha-mode Overlay Overlay
+alpha-mode Transparency Transparency
+alpha-mode TintMask TintMask
+alpha-mode Opaque Opaque
+color Color3 0.5 0.25 1
+emissive-strength-type number
+emissive-strength-set 3
+emissive-tint Color3 0 0.5 1

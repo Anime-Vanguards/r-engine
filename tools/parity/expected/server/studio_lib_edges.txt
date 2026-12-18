@@ -1,0 +1,37 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_lib_edges/20261218T061752Z-4c24
+# captured: 2026-12-18
+format-e ok 3.296000e+02
+format-E-precision ok 3.296E+02
+format-g-large ok 3e+14
+format-G-large ok 3E+14
+format-g-small ok 0.0001
+format-g-plain ok 100
+format-hash-g ok 1.50000
+format-c ok A
+format-f-default ok 1.500000
+format-e-hash ok 3.e+00
+format-q-newline ok "a\\x0Ab"
+format-q-zero ok "a\000b"
+format-q-cr ok "a\rb"
+format-d-fraction ok 1
+format-x-negative ok ffffffffffffffff
+format-too-few error missing argument #3
+frexp-zero ok 0 0
+log-zero ok -inf
+log-negative ok nan
+sqrt-negative ok nan
+gmatch-empty-count 4
+insert-end-plus-one ok  1 2 3 x
+insert-end-plus-two ok 
+insert-zero ok 
+u8-256 ok  bytes 0 0 0 0
+u8-negative ok  bytes 255 0 0 0
+u8-fraction ok  bytes 1 0 0 0
+u8-negative-fraction ok  bytes 255 0 0 0
+i8-200 ok  bytes 200 0 0 0
+u16-65536 ok  bytes 1 0 0 0
+u32-2^32 ok  bytes 5 0 0 0
+i32-2^31 ok  bytes 0 0 0 128
+u8-nan ok  bytes 0 0 0 0
+u8-huge ok  bytes 0 0 0 0

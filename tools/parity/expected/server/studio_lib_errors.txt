@@ -1,0 +1,31 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_lib_errors/20261218T061752Z-892d
+# captured: 2026-12-18
+random-0 error invalid argument #1 to 'random' (interval is empty)
+random-5-1 error invalid argument #2 to 'random' (interval is empty)
+random-negative error invalid argument #1 to 'random' (interval is empty)
+clamp-min-above-max error invalid argument #3 to 'clamp' (max must be greater than or equal to min)
+char-256 error invalid argument #1 to 'char' (invalid value)
+char-negative error invalid argument #1 to 'char' (invalid value)
+sub-no-i error missing argument #2 to 'sub' (number expected)
+rep-huge ok 0
+packsize-s error invalid argument #1 to 'packsize' (variable-length format)
+packsize-z error invalid argument #1 to 'packsize' (variable-length format)
+sort-invalid-order error invalid order function for sorting
+remove-past-end ok 
+remove-end-plus-one ok 
+remove-zero ok 
+frozen-write error @34: attempt to modify a readonly table
+frozen-insert error attempt to modify a readonly table
+create-negative error invalid argument #1 to 'create' (size)
+create-over-limit error memory allocation error: block too big
+readu8-past-end error buffer access out of bounds
+readu8-negative error buffer access out of bounds
+writeu32-past-end error buffer access out of bounds
+readstring-past-end error buffer access out of bounds
+copy-past-end error buffer access out of bounds
+fill-past-end error buffer access out of bounds
+readbits-33 error bit count is out of range of [0; 32]
+readbits-past-end error buffer access out of bounds
+writebits-negative-count error bit count is out of range of [0; 32]
+writestring-count-long error string length overflow

@@ -1,0 +1,56 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_base_part/20261218T061800Z-892d
+# captured: 2026-12-18
+new-basepart error
+part-isa-basepart true
+backsurface EnumItem true Studs
+backsurface-smooth Smooth
+bottomsurface EnumItem true Inlet
+bottomsurface-smooth Smooth
+frontsurface EnumItem true Weld
+frontsurface-smooth Smooth
+leftsurface EnumItem true Glue
+leftsurface-smooth Smooth
+rightsurface EnumItem true Universal
+rightsurface-smooth Smooth
+topsurface EnumItem true SmoothNoOutlines
+topsurface-smooth Smooth
+color-red-brickcolor Really red
+color-blue-brickcolor Really blue
+color-bright-red-brickcolor Bright red
+color-type Color3 BrickColor
+brickcolor-color 0 0 1
+brickcolor-name Really red 1 0 0
+transparency 0 0
+reflectance 0 0
+transparency 0.25 0.25
+reflectance 0.25 0.25
+transparency 0.5 0.5
+reflectance 0.5 0.5
+transparency 1 1
+reflectance 1 1
+transparency-type number
+audiocancollide boolean true false
+castshadow boolean true false
+locked boolean true false
+materialvariant string Mossy
+materialvariant-empty []
+size 4 1 2 Vector3
+size-max 2048 0.5 16
+size-clamped 0.00100 1.00000 2048.00000
+cframe-exact true CFrame
+cframe-overlap 0.5 50 0
+rotation-y 0.00000 30.00000 0.00000
+rotation-x -45.00000 0.00000 0.00000
+rotation-set 0.00000 0.00000 60.00000 Vector3
+pivotoffset 1 7 3 CFrame
+pivotoffset-product true
+pivotoffset-readback true
+resizeincrement-part 1 number
+resizeincrement-truss 2
+resizeincrement-write error
+resizeincrement-after 1
+resizeablefaces-part Faces Top=true Bottom=true Left=true Right=true Back=true Front=true
+resizeablefaces-wedge Top=true Bottom=true Left=true Right=true Back=true Front=true
+resizeablefaces-write error
+resizeablefaces-after 6

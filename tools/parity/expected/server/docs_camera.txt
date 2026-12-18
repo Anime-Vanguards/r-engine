@@ -1,0 +1,54 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_camera/20261218T061759Z-63a8
+# captured: 2026-12-18
+classname Camera
+isa-pvinstance true
+field-of-view-default 70
+field-of-view 50 50
+field-of-view 0 1
+field-of-view -5 1
+field-of-view 200 120
+field-of-view 120 120
+field-of-view 1 1
+head-locked-default true
+projection-type-default Perspective
+viewport-size-type Vector2
+viewport-size-initial 1 1
+viewport-size-write-fails true
+near-plane-z-in-range true
+near-plane-z-write-fails true
+camera-type true
+field-of-view-mode true
+orthographic-mode true
+diagonal-field-of-view number
+max-axis-field-of-view number
+head-scale number
+orthographic-size number
+view-stretch number
+vr-tilt-and-roll-enabled boolean
+camera-type-set Scriptable
+head-scale-set 0.5
+camera-subject-set true
+camera-subject-nil-reverts true
+cframe-position 0.00000 10.00000 0.00000
+cframe-look 0.70711 -0.70711 0.00000
+focus 50.00000 60.00000 70.00000
+focus-leaves-cframe 0.00000 10.00000 0.00000
+render-cframe-type CFrame
+render-cframe 0.00000 10.00000 0.00000 / 0.70711 -0.70711 0.00000
+viewport-point-ahead 0.50000 0.50000 true
+viewport-point-behind-on-screen false
+zoom-to-extents-corners-visible 8
+obscuring 1 true
+obscuring-ignored 0
+obscuring-ignored-ancestor 0
+obscuring-in-front 0
+screen-ray-type Ray
+screen-ray-unit 1.00000
+screen-ray-deep-unit 1.00000
+viewport-ray-type Ray
+viewport-ray-unit 1.00000
+viewport-ray-deep-unit 1.00000
+current-viewport-ahead Vector3 true
+current-screen-ahead Vector3 true
+current-behind-on-screen false false

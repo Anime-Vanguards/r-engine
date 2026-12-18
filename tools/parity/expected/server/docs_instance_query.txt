@@ -1,0 +1,24 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_instance_query/20261218T061757Z-892d
+# captured: 2026-12-18
+query-class table 4 Leaf,RedTree,Rock,Trunk
+query-class-isa table 4 Leaf,RedTree,Rock,Trunk
+query-class-model table 2 Tree1,Tree2
+query-tag table 2 Tree1,Tree2
+query-name table 1 RedTree
+query-property table 1 Trunk
+query-attribute-set table 2 RedTree,Rock
+query-attribute-value table 1 RedTree
+query-combined table 1 Tree1
+query-child-combinator table 1 Trunk
+query-direct-children table 2 RedTree,Rock
+query-descendant-combinator table 1 Leaf
+query-default-first table 1 Red
+query-explicit-first table 1 Red
+query-list table 2 Leaf,Trunk
+query-not table 8 Bag,Glow,Leaf,RedTree,Rock,Tree1,Tree2,Trunk
+query-not-list table 7 Bag,Leaf,RedTree,Rock,Tree1,Tree2,Trunk
+query-not-attribute table 8 Bag,Glow,Red,RedTree,Rock,Tree1,Tree2,Trunk
+query-has table 1 Tree1
+query-has-child table 1 Tree1
+query-none table 0

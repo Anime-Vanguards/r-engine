@@ -1,0 +1,126 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_particle_emitter/20261218T061756Z-892d
+# captured: 2026-12-18
+new-LightInfluence 0.00000
+new-Orientation FacingCamera
+type-Acceleration Vector3
+type-Brightness number
+type-Color ColorSequence
+type-Drag number
+type-EmissionDirection EnumItem
+type-Enabled boolean
+type-FlipbookBlendFrames boolean
+type-FlipbookFramerate NumberRange
+type-FlipbookIncompatible string
+type-FlipbookLayout EnumItem
+type-FlipbookMode EnumItem
+type-FlipbookSizeX number
+type-FlipbookSizeY number
+type-FlipbookStartRandom boolean
+type-Lifetime NumberRange
+type-LightEmission number
+type-LightInfluence number
+type-LockedToPart boolean
+type-Orientation EnumItem
+type-Rate number
+type-RotSpeed NumberRange
+type-Rotation NumberRange
+type-Shape EnumItem
+type-ShapeInOut EnumItem
+type-ShapePartial number
+type-ShapeStyle EnumItem
+type-Size NumberSequence
+type-Speed NumberRange
+type-SpreadAngle Vector2
+type-Squash NumberSequence
+type-Texture string
+type-TextureContent Content
+type-TimeScale number
+type-Transparency NumberSequence
+type-VelocityInheritance number
+type-WindAffectsDrag boolean
+type-ZOffset number
+enum-EmissionDirection true
+set-EmissionDirection Top Top
+set-EmissionDirection Bottom Bottom
+set-EmissionDirection Left Left
+set-EmissionDirection Right Right
+set-EmissionDirection Front Front
+set-EmissionDirection Back Back
+enum-FlipbookLayout true
+set-FlipbookLayout Grid2x2 Grid2x2
+set-FlipbookLayout Grid4x4 Grid4x4
+set-FlipbookLayout Grid8x8 Grid8x8
+set-FlipbookLayout Custom Custom
+set-FlipbookLayout None None
+enum-FlipbookMode true
+set-FlipbookMode OneShot OneShot
+set-FlipbookMode PingPong PingPong
+set-FlipbookMode Random Random
+set-FlipbookMode Loop Loop
+enum-Orientation true
+set-Orientation FacingCameraWorldUp FacingCameraWorldUp
+set-Orientation VelocityParallel VelocityParallel
+set-Orientation VelocityPerpendicular VelocityPerpendicular
+set-Orientation FacingCamera FacingCamera
+enum-Shape true
+set-Shape Sphere Sphere
+set-Shape Cylinder Cylinder
+set-Shape Disc Disc
+set-Shape Box Box
+enum-ShapeInOut true
+set-ShapeInOut Inward Inward
+set-ShapeInOut InAndOut InAndOut
+set-ShapeInOut Outward Outward
+enum-ShapeStyle true
+set-ShapeStyle Surface Surface
+set-ShapeStyle Volume Volume
+set-Acceleration 0.00000 -10.00000 2.50000
+set-Brightness 2.00000
+set-Color 0.00000:255,0,0 0.50000:0,255,0 1.00000:0,0,255
+set-Drag 2 2.00000
+set-Drag -1 -1.00000
+set-Enabled false false
+set-Enabled true true
+set-FlipbookBlendFrames false false
+set-FlipbookBlendFrames true true
+set-FlipbookStartRandom false false
+set-FlipbookStartRandom true true
+set-LockedToPart false false
+set-LockedToPart true true
+set-WindAffectsDrag false false
+set-WindAffectsDrag true true
+set-FlipbookFramerate 10.00000 30.00000
+set-FlipbookSizeX 3
+set-FlipbookSizeY 5
+set-Lifetime 1-2 1.00000 2.00000
+set-Lifetime 0 0.00000 0.00000
+set-LightEmission 1 1.00000
+set-LightEmission 0 0.00000
+set-LightInfluence 1 1.00000
+set-LightInfluence 0.5 0.50000
+set-Rate 5.00000
+set-Rotation 0.00000 360.00000
+set-RotSpeed -90.00000 90.00000
+set-ShapePartial 0 0.00000
+set-ShapePartial 0.5 0.50000
+set-ShapePartial 1 1.00000
+set-Size 0.00000:1.00000:0.00000 1.00000:2.00000:0.50000
+set-Speed 5-10 5.00000 10.00000
+set-Speed -5 -5.00000 -5.00000
+set-SpreadAngle 360.00000 360.00000
+set-Squash 0.00000:-1.00000:0.00000 1.00000:1.00000:0.00000
+set-Texture rbxassetid://456
+set-TextureContent uri rbxassetid://123
+set-TextureContent texture rbxassetid://123
+set-TimeScale 0 0.00000
+set-TimeScale 0.5 0.50000
+set-TimeScale 1 1.00000
+set-Transparency 0.00000:0.00000:0.00000 1.00000:1.00000:0.00000
+set-VelocityInheritance 1 1.00000
+set-VelocityInheritance 0 0.00000
+set-ZOffset 0.25 0.25000
+set-ZOffset -2 -2.00000
+emit-results 0
+emit-default-results 0
+clear-results 0

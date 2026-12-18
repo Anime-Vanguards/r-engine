@@ -1,0 +1,19 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_character_mesh/20261218T061759Z-4c24
+# captured: 2026-12-18
+base-texture-content-default Content None
+base-texture-content-to-id 1001
+base-texture-id 2001
+base-texture-id-to-content Uri
+mesh-content-default Content None
+mesh-content-to-id 1002
+mesh-id 2002
+mesh-id-to-content Uri
+overlay-texture-content-default Content None
+overlay-texture-content-to-id 1003
+overlay-texture-id 2003
+overlay-texture-id-to-content Uri
+body-part Head
+body-part Torso
+body-part LeftArm
+body-part RightLeg

@@ -1,0 +1,40 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_coroutine/20261218T061759Z-f4ef
+# captured: 2026-12-18
+create-type thread
+create-status suspended
+create-not-run false
+resume-return true 5
+resume-ran true
+status-finished dead
+resume-dead false string
+yield-first true 10 y
+status-yielded suspended
+yield-second true end
+yield-received 5 a b
+status-returned dead
+resume-error false boom
+status-errored dead
+status-running-normal running normal
+running-outside thread
+running-inside true true
+running-wrap thread true running
+isyieldable coroutine true pcall true metamethod false c-callback false
+wrap-type function
+wrap-first 10
+wrap-second 15
+wrap-return done
+wrap-error false same-object true
+close-suspended true
+close-status dead
+close-then-resume false
+close-errored false bad
+close-finished true
+close-fresh true dead
+close-running false
+finally-finished second:finished 1 two | caller:true | first:finished 1 two | resume:true 1 two
+finally-error error fail n=2
+finally-close cancelled n=1
+finally-callback-error false callback failed earlier-ran false
+finally-dead-raises true
+finally-wrapped false true

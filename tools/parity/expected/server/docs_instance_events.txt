@@ -1,0 +1,26 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_instance_events/20261218T061757Z-3a20
+# captured: 2026-12-18
+child-added A
+child-added-parent-set true
+descendant-added 3 A,A1,A2
+removed-on-add 0
+grandchild-child-added 0
+grandchild-descendant-added X
+descendant-removing-count 4
+descendant-removing-first A
+descendant-removing-all A,A1,A2,X
+child-removed A
+descendant-removing-before-child-removed true
+child-removed-moved Moved
+descendant-removing-moved Moved
+child-removed-destroyed Doomed
+descendant-removing-destroyed Doomed
+grandchild-child-removed 0
+grandchild-descendant-removing Inner
+ancestry-ancestor-moved M<M>Top2,N<M>Top2
+ancestry-self-moved N<N>Top1
+ancestry-to-nil N<N>nil
+destroying-before-resume 0
+destroying Q,R
+destroying-descendant-parent nil

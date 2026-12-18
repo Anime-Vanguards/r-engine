@@ -1,0 +1,24 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_mesh_part/20261218T061757Z-892d
+# captured: 2026-12-18
+classname MeshPart
+isa true true
+render-fidelity-default Automatic
+double-sided-type boolean
+double-sided-set true
+double-sided-reset false
+mesh-id-type string
+mesh-content-type Content
+mesh-id-write-fails true
+mesh-content-write-fails true
+texture-id rbxassetid://123
+texture-id-content Uri rbxassetid://123
+texture-content Uri rbxassetid://456
+texture-content-id rbxassetid://456
+texture-content-none None
+apply-mesh true 0
+apply-mesh-texture Uri rbxassetid://789
+apply-mesh-texture-id rbxassetid://789
+apply-mesh-part-fails true
+apply-mesh-folder-fails true
+apply-mesh-nil-fails true

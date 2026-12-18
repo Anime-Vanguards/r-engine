@@ -1,0 +1,14 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_content/20261218T061759Z-832d
+# captured: 2026-12-18
+none None nil nil
+none-type Content
+from-uri Uri rbxassetid://123 nil
+from-uri-http Uri rbxasset://textures/face.png nil
+from-uri-empty None nil nil
+from-asset-id Uri rbxassetid://123 nil
+from-asset-id-large Uri rbxassetid://9876543210 nil
+from-asset-id-huge-throws true
+from-asset-id-nan-throws true
+from-asset-id-negative-huge-throws true
+from-object-nil-throws true

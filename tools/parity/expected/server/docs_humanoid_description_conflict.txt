@@ -1,0 +1,11 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_humanoid_description_conflict/20261218T061757Z-892d
+# captured: 2026-12-18
+body-type 0.25
+body-type-above 1.5
+body-type-below -0.5
+body-type-one 1
+proportion 0.25
+proportion-above 1.5
+proportion-below -0.5
+proportion-one 1

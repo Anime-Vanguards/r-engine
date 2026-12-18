@@ -1,0 +1,463 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_defaults_character/20261218T061753Z-63a8
+# captured: 2026-12-18
+Accessory.AccessoryType EnumItem Enum.AccessoryType.Unknown
+Accessory.AttachmentPoint CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+AccessoryDescription.AccessoryType EnumItem Enum.AccessoryType.Unknown
+AccessoryDescription.AssetId 0
+AccessoryDescription.Instance nil nil
+AccessoryDescription.IsLayered boolean false
+AccessoryDescription.Order 0
+AccessoryDescription.Position Vector3 0, 0, 0
+AccessoryDescription.Puffiness 1
+AccessoryDescription.Rotation Vector3 0, 0, 0
+AccessoryDescription.Scale Vector3 1, 1, 1
+Accoutrement.AttachmentPoint CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+AirController.BalanceMaxTorque 10000
+AirController.BalanceSpeed 100
+AirController.MaintainAngularMomentum boolean true
+AirController.MaintainLinearMomentum boolean true
+AirController.MoveMaxForce 1000
+AirController.TurnMaxTorque 10000
+AirController.TurnSpeedFactor 1
+AirController.Active boolean false
+AirController.BalanceRigidityEnabled boolean false
+AirController.MoveSpeedFactor 1
+AtmosphereSensor.AirDensity 0
+AtmosphereSensor.RelativeWindVelocity Vector3 0, 0, 0
+AtmosphereSensor.UpdateType EnumItem Enum.SensorUpdateType.OnRead
+AvatarAccessoryRules.AccessoryMode EnumItem Enum.AvatarSettingsAccessoryMode.PlayerChoice
+AvatarAccessoryRules.BackAccessoryOverride -1
+AvatarAccessoryRules.EnableEmissives boolean true
+AvatarAccessoryRules.EnableSound boolean true
+AvatarAccessoryRules.EnableSpawnEffects boolean true
+AvatarAccessoryRules.EnableVFX boolean true
+AvatarAccessoryRules.FaceAccessoryOverride -1
+AvatarAccessoryRules.FrontAccessoryOverride -1
+AvatarAccessoryRules.HairAccessoryOverride -1
+AvatarAccessoryRules.HeadAccessoryOverride -1
+AvatarAccessoryRules.LimitBounds Vector3 0, 0, 0
+AvatarAccessoryRules.LimitMethod EnumItem Enum.AvatarSettingsAccessoryLimitMethod.Remove
+AvatarAccessoryRules.NeckAccessoryOverride -1
+AvatarAccessoryRules.ShoulderAccessoryOverride -1
+AvatarAccessoryRules.WaistAccessoryOverride -1
+BodyColors.HeadColor BrickColor Cool yellow
+BodyColors.HeadColor3 Color3 0.992157, 0.917647, 0.552941
+BodyColors.LeftArmColor BrickColor Cool yellow
+BodyColors.LeftArmColor3 Color3 0.992157, 0.917647, 0.552941
+BodyColors.LeftLegColor BrickColor Bright blue
+BodyColors.LeftLegColor3 Color3 0.0509804, 0.411765, 0.67451
+BodyColors.RightArmColor BrickColor Cool yellow
+BodyColors.RightArmColor3 Color3 0.992157, 0.917647, 0.552941
+BodyColors.RightLegColor BrickColor Bright blue
+BodyColors.RightLegColor3 Color3 0.0509804, 0.411765, 0.67451
+BodyColors.TorsoColor BrickColor Dark green
+BodyColors.TorsoColor3 Color3 0.156863, 0.498039, 0.278431
+BuoyancySensor.FullySubmerged boolean false
+BuoyancySensor.TouchingSurface boolean false
+BuoyancySensor.UpdateType EnumItem Enum.SensorUpdateType.OnRead
+Camera.CFrame CFrame 0, 20, 20, 1, 0, -0, -0, 0.707106829, 0.707106829, 0, -0.707106829, 0.707106829
+Camera.CameraSubject nil nil
+Camera.CameraType EnumItem Enum.CameraType.Fixed
+Camera.DiagonalFieldOfView 88.8765
+Camera.FieldOfView 70
+Camera.FieldOfViewMode EnumItem Enum.FieldOfViewMode.Vertical
+Camera.Focus CFrame 0, 0, -5, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Camera.HeadLocked boolean true
+Camera.HeadScale 1
+Camera.MaxAxisFieldOfView 70
+Camera.NearPlaneZ -0.5
+Camera.OrthographicMode EnumItem Enum.OrthographicMode.Vertical
+Camera.OrthographicSize 35
+Camera.ProjectionType EnumItem Enum.ProjectionType.Perspective
+Camera.VRTiltAndRollEnabled boolean false
+Camera.ViewStretch 1
+Camera.ViewportSize Vector2 1, 1
+Camera.focus CFrame 0, 0, -5, 1, 0, 0, 0, 1, 0, 0, 0, 1
+CharacterMesh.BaseTextureContent Content None nil
+CharacterMesh.BaseTextureId 0
+CharacterMesh.BodyPart EnumItem Enum.BodyPart.Head
+CharacterMesh.MeshContent Content None nil
+CharacterMesh.MeshId 0
+CharacterMesh.OverlayTextureContent Content None nil
+CharacterMesh.OverlayTextureId 0
+ClickDetector.CursorIcon ""
+ClickDetector.CursorIconContent Content None nil
+ClickDetector.MaxActivationDistance 32
+ClimbController.AccelerationTime 0
+ClimbController.BalanceMaxTorque 10000
+ClimbController.BalanceSpeed 100
+ClimbController.MoveMaxForce 10000
+ClimbController.Active boolean false
+ClimbController.BalanceRigidityEnabled boolean false
+ClimbController.MoveSpeedFactor 1
+ControllerManager.ActiveController nil nil
+ControllerManager.BaseMoveSpeed 16
+ControllerManager.BaseTurnSpeed 8
+ControllerManager.ClimbSensor nil nil
+ControllerManager.FacingDirection Vector3 0, 0, 1
+ControllerManager.GroundSensor nil nil
+ControllerManager.MovingDirection Vector3 0, 0, 0
+ControllerManager.RootPart nil nil
+ControllerManager.UpDirection Vector3 0, 1, 0
+ControllerPartSensor.HitFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+ControllerPartSensor.HitNormal Vector3 0, 1, 0
+ControllerPartSensor.LadderSearchHeight 6
+ControllerPartSensor.LadderSearchOffset 5
+ControllerPartSensor.SearchDistance 0
+ControllerPartSensor.SensedMaterial EnumItem Enum.Material.Air
+ControllerPartSensor.SensedPart nil nil
+ControllerPartSensor.SensorMode EnumItem Enum.SensorMode.Floor
+ControllerPartSensor.UpdateType EnumItem Enum.SensorUpdateType.OnRead
+Dialog.BehaviorType EnumItem Enum.DialogBehaviorType.SinglePlayer
+Dialog.ConversationDistance 25
+Dialog.GoodbyeChoiceActive boolean true
+Dialog.GoodbyeDialog ""
+Dialog.InUse boolean false
+Dialog.InitialPrompt ""
+Dialog.Purpose EnumItem Enum.DialogPurpose.Help
+Dialog.Tone EnumItem Enum.DialogTone.Neutral
+Dialog.TriggerDistance 0
+Dialog.TriggerOffset Vector3 0, 0, 0
+DialogChoice.GoodbyeChoiceActive boolean true
+DialogChoice.GoodbyeDialog ""
+DialogChoice.ResponseDialog ""
+DialogChoice.UserDialog ""
+DragDetector.ActivatedCursorIcon ""
+DragDetector.ActivatedCursorIconContent Content None nil
+DragDetector.ApplyAtCenterOfMass boolean false
+DragDetector.Axis Vector3 0, 1, 0
+DragDetector.DragFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+DragDetector.DragStyle EnumItem Enum.DragDetectorDragStyle.TranslatePlane
+DragDetector.Enabled boolean true
+DragDetector.GamepadModeSwitchKeyCode EnumItem Enum.KeyCode.ButtonR1
+DragDetector.KeyboardModeSwitchKeyCode EnumItem Enum.KeyCode.LeftControl
+DragDetector.MaxDragAngle 0
+DragDetector.MaxDragTranslation Vector3 0, 0, 0
+DragDetector.MaxForce 1e+07
+DragDetector.MaxTorque 10000
+DragDetector.MinDragAngle 0
+DragDetector.MinDragTranslation Vector3 0, 0, 0
+DragDetector.Orientation Vector3 -0, 180, 90
+DragDetector.PermissionPolicy EnumItem Enum.DragDetectorPermissionPolicy.Everybody
+DragDetector.ReferenceInstance nil nil
+DragDetector.ResponseStyle EnumItem Enum.DragDetectorResponseStyle.Physical
+DragDetector.Responsiveness 10
+DragDetector.RunLocally boolean false
+DragDetector.SecondaryAxis Vector3 1, 0, 0
+DragDetector.TrackballRadialPullFactor 1
+DragDetector.TrackballRollFactor 1
+DragDetector.VRSwitchKeyCode EnumItem Enum.KeyCode.ButtonL2
+DragDetector.WorldAxis Vector3 0, 1, 0
+DragDetector.WorldSecondaryAxis Vector3 1, 0, 0
+DragDetector.CursorIcon ""
+DragDetector.CursorIconContent Content None nil
+DragDetector.MaxActivationDistance 32
+FluidForceSensor.CenterOfPressure Vector3 0, 0, 0
+FluidForceSensor.Force Vector3 0, 0, 0
+FluidForceSensor.Torque Vector3 0, 0, 0
+FluidForceSensor.UpdateType EnumItem Enum.SensorUpdateType.OnRead
+GroundController.AccelerationTime 0
+GroundController.BalanceMaxTorque 10000
+GroundController.BalanceSpeed 100
+GroundController.DecelerationTime 0
+GroundController.Friction 2
+GroundController.FrictionWeight 1
+GroundController.GroundOffset 1
+GroundController.TurnSpeedFactor 1
+GroundController.Active boolean false
+GroundController.BalanceRigidityEnabled boolean false
+GroundController.MoveSpeedFactor 1
+Hat.AttachmentPoint CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Humanoid.AutoJumpEnabled boolean true
+Humanoid.AutoRotate boolean true
+Humanoid.AutomaticScalingEnabled boolean true
+Humanoid.BreakJointsOnDeath boolean true
+Humanoid.CameraOffset Vector3 0, 0, 0
+Humanoid.CollisionType EnumItem Enum.HumanoidCollisionType.OuterBox
+Humanoid.DisplayDistanceType EnumItem Enum.HumanoidDisplayDistanceType.Viewer
+Humanoid.DisplayName ""
+Humanoid.EvaluateStateMachine boolean true
+Humanoid.FloorMaterial EnumItem Enum.Material.Air
+Humanoid.Health 100
+Humanoid.HealthDisplayDistance 100
+Humanoid.HealthDisplayType EnumItem Enum.HumanoidHealthDisplayType.DisplayWhenDamaged
+Humanoid.HipHeight 0
+Humanoid.Jump boolean false
+Humanoid.JumpHeight 7.2
+Humanoid.JumpPower 50
+Humanoid.MaxHealth 100
+Humanoid.MaxSlopeAngle 89
+Humanoid.MoveDirection Vector3 0, 0, 0
+Humanoid.NameDisplayDistance 100
+Humanoid.NameOcclusion EnumItem Enum.NameOcclusion.OccludeAll
+Humanoid.PlatformStand boolean false
+Humanoid.RequiresNeck boolean true
+Humanoid.RigType EnumItem Enum.HumanoidRigType.R6
+Humanoid.RootPart nil nil
+Humanoid.SeatPart nil nil
+Humanoid.Sit boolean false
+Humanoid.TargetPoint Vector3 0, 0, 0
+Humanoid.UseJumpPower boolean true
+Humanoid.WalkSpeed 16
+Humanoid.WalkToPart nil nil
+Humanoid.WalkToPoint Vector3 0, 0, 0
+Humanoid.maxHealth 100
+HumanoidDescription.BackAccessory ""
+HumanoidDescription.BodyTypeScale 0.3
+HumanoidDescription.ClimbAnimation 0
+HumanoidDescription.DepthScale 1
+HumanoidDescription.Face 0
+HumanoidDescription.FaceAccessory ""
+HumanoidDescription.FallAnimation 0
+HumanoidDescription.FrontAccessory ""
+HumanoidDescription.GraphicTShirt 0
+HumanoidDescription.HairAccessory ""
+HumanoidDescription.HatAccessory ""
+HumanoidDescription.Head 0
+HumanoidDescription.HeadColor Color3 0, 0, 0
+HumanoidDescription.HeadScale 1
+HumanoidDescription.HeightScale 1
+HumanoidDescription.IdleAnimation 0
+HumanoidDescription.JumpAnimation 0
+HumanoidDescription.LeftArm 0
+HumanoidDescription.LeftArmColor Color3 0, 0, 0
+HumanoidDescription.LeftLeg 0
+HumanoidDescription.LeftLegColor Color3 0, 0, 0
+HumanoidDescription.MoodAnimation 0
+HumanoidDescription.NeckAccessory ""
+HumanoidDescription.Pants 0
+HumanoidDescription.ProportionScale 1
+HumanoidDescription.RightArm 0
+HumanoidDescription.RightArmColor Color3 0, 0, 0
+HumanoidDescription.RightLeg 0
+HumanoidDescription.RightLegColor Color3 0, 0, 0
+HumanoidDescription.RunAnimation 0
+HumanoidDescription.Shirt 0
+HumanoidDescription.ShouldersAccessory ""
+HumanoidDescription.StaticFacialAnimation boolean false
+HumanoidDescription.SwimAnimation 0
+HumanoidDescription.Torso 0
+HumanoidDescription.TorsoColor Color3 0, 0, 0
+HumanoidDescription.UseAvatarSettings boolean false
+HumanoidDescription.WaistAccessory ""
+HumanoidDescription.WalkAnimation 0
+HumanoidDescription.WidthScale 1
+HumanoidRigDescription.Chest nil nil
+HumanoidRigDescription.ChestRangeMax Vector3 0, 0, 0
+HumanoidRigDescription.ChestRangeMin Vector3 0, 0, 0
+HumanoidRigDescription.ChestSize 0
+HumanoidRigDescription.ChestTposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+HumanoidRigDescription.HeadBase nil nil
+HumanoidRigDescription.HeadBaseRangeMax Vector3 0, 0, 0
+HumanoidRigDescription.HeadBaseRangeMin Vector3 0, 0, 0
+HumanoidRigDescription.HeadBaseSize 0
+HumanoidRigDescription.HeadBaseTposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+HumanoidRigDescription.LeftAnkle nil nil
+HumanoidRigDescription.LeftAnkleRangeMax Vector3 0, 0, 0
+HumanoidRigDescription.LeftAnkleRangeMin Vector3 0, 0, 0
+HumanoidRigDescription.LeftAnkleSize 0
+HumanoidRigDescription.LeftAnkleTposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+HumanoidRigDescription.LeftClavicle nil nil
+HumanoidRigDescription.LeftClavicleRangeMax Vector3 0, 0, 0
+HumanoidRigDescription.LeftClavicleRangeMin Vector3 0, 0, 0
+HumanoidRigDescription.LeftClavicleSize 0
+HumanoidRigDescription.LeftClavicleTposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+HumanoidRigDescription.LeftElbow nil nil
+HumanoidRigDescription.LeftElbowRangeMax Vector3 0, 0, 0
+HumanoidRigDescription.LeftElbowRangeMin Vector3 0, 0, 0
+HumanoidRigDescription.LeftElbowSize 0
+HumanoidRigDescription.LeftElbowTposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+HumanoidRigDescription.LeftHip nil nil
+HumanoidRigDescription.LeftHipRangeMax Vector3 0, 0, 0
+HumanoidRigDescription.LeftHipRangeMin Vector3 0, 0, 0
+HumanoidRigDescription.LeftHipSize 0
+HumanoidRigDescription.LeftHipTposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+HumanoidRigDescription.LeftKnee nil nil
+HumanoidRigDescription.LeftKneeRangeMax Vector3 0, 0, 0
+HumanoidRigDescription.LeftKneeRangeMin Vector3 0, 0, 0
+HumanoidRigDescription.LeftKneeSize 0
+HumanoidRigDescription.LeftKneeTposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+HumanoidRigDescription.LeftShoulder nil nil
+HumanoidRigDescription.LeftShoulderRangeMax Vector3 0, 0, 0
+HumanoidRigDescription.LeftShoulderRangeMin Vector3 0, 0, 0
+HumanoidRigDescription.LeftShoulderSize 0
+HumanoidRigDescription.LeftShoulderTposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+HumanoidRigDescription.LeftToeBase nil nil
+HumanoidRigDescription.LeftToeBaseRangeMax Vector3 0, 0, 0
+HumanoidRigDescription.LeftToeBaseRangeMin Vector3 0, 0, 0
+HumanoidRigDescription.LeftToeBaseSize 0
+HumanoidRigDescription.LeftToeBaseTposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+HumanoidRigDescription.LeftWrist nil nil
+HumanoidRigDescription.LeftWristRangeMax Vector3 0, 0, 0
+HumanoidRigDescription.LeftWristRangeMin Vector3 0, 0, 0
+HumanoidRigDescription.LeftWristSize 0
+HumanoidRigDescription.LeftWristTposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+HumanoidRigDescription.Neck nil nil
+HumanoidRigDescription.NeckRangeMax Vector3 0, 0, 0
+HumanoidRigDescription.NeckRangeMin Vector3 0, 0, 0
+HumanoidRigDescription.NeckSize 0
+HumanoidRigDescription.NeckTposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+HumanoidRigDescription.OriginOffset not readable
+HumanoidRigDescription.RightAnkle nil nil
+HumanoidRigDescription.RightAnkleRangeMax Vector3 0, 0, 0
+HumanoidRigDescription.RightAnkleRangeMin Vector3 0, 0, 0
+HumanoidRigDescription.RightAnkleSize 0
+HumanoidRigDescription.RightAnkleTposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+HumanoidRigDescription.RightClavicle nil nil
+HumanoidRigDescription.RightClavicleRangeMax Vector3 0, 0, 0
+HumanoidRigDescription.RightClavicleRangeMin Vector3 0, 0, 0
+HumanoidRigDescription.RightClavicleSize 0
+HumanoidRigDescription.RightClavicleTposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+HumanoidRigDescription.RightElbow nil nil
+HumanoidRigDescription.RightElbowRangeMax Vector3 0, 0, 0
+HumanoidRigDescription.RightElbowRangeMin Vector3 0, 0, 0
+HumanoidRigDescription.RightElbowSize 0
+HumanoidRigDescription.RightElbowTposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+HumanoidRigDescription.RightHip nil nil
+HumanoidRigDescription.RightHipRangeMax Vector3 0, 0, 0
+HumanoidRigDescription.RightHipRangeMin Vector3 0, 0, 0
+HumanoidRigDescription.RightHipSize 0
+HumanoidRigDescription.RightHipTposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+HumanoidRigDescription.RightKnee nil nil
+HumanoidRigDescription.RightKneeRangeMax Vector3 0, 0, 0
+HumanoidRigDescription.RightKneeRangeMin Vector3 0, 0, 0
+HumanoidRigDescription.RightKneeSize 0
+HumanoidRigDescription.RightKneeTposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+HumanoidRigDescription.RightShoulder nil nil
+HumanoidRigDescription.RightShoulderRangeMax Vector3 0, 0, 0
+HumanoidRigDescription.RightShoulderRangeMin Vector3 0, 0, 0
+HumanoidRigDescription.RightShoulderSize 0
+HumanoidRigDescription.RightShoulderTposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+HumanoidRigDescription.RightToeBase nil nil
+HumanoidRigDescription.RightToeBaseRangeMax Vector3 0, 0, 0
+HumanoidRigDescription.RightToeBaseRangeMin Vector3 0, 0, 0
+HumanoidRigDescription.RightToeBaseSize 0
+HumanoidRigDescription.RightToeBaseTposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+HumanoidRigDescription.RightWrist nil nil
+HumanoidRigDescription.RightWristRangeMax Vector3 0, 0, 0
+HumanoidRigDescription.RightWristRangeMin Vector3 0, 0, 0
+HumanoidRigDescription.RightWristSize 0
+HumanoidRigDescription.RightWristTposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+HumanoidRigDescription.Root nil nil
+HumanoidRigDescription.RootRangeMax Vector3 0, 0, 0
+HumanoidRigDescription.RootRangeMin Vector3 0, 0, 0
+HumanoidRigDescription.RootSize 0
+HumanoidRigDescription.RootTposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+HumanoidRigDescription.Spine nil nil
+HumanoidRigDescription.SpineRangeMax Vector3 0, 0, 0
+HumanoidRigDescription.SpineRangeMin Vector3 0, 0, 0
+HumanoidRigDescription.SpineSize 0
+HumanoidRigDescription.SpineTposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+HumanoidRigDescription.Waist nil nil
+HumanoidRigDescription.WaistRangeMax Vector3 0, 0, 0
+HumanoidRigDescription.WaistRangeMin Vector3 0, 0, 0
+HumanoidRigDescription.WaistSize 0
+HumanoidRigDescription.WaistTposeAdjustment CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+InputAction.DisplayName ""
+InputAction.Enabled boolean true
+InputAction.PreferredBinding nil nil
+InputAction.Type EnumItem Enum.InputActionType.Bool
+InputBinding.Backward EnumItem Enum.KeyCode.None
+InputBinding.ClampMagnitudeToOne boolean true
+InputBinding.DisplayImage Content None nil
+InputBinding.DisplayName ""
+InputBinding.Down EnumItem Enum.KeyCode.None
+InputBinding.Forward EnumItem Enum.KeyCode.None
+InputBinding.KeyCode EnumItem Enum.KeyCode.None
+InputBinding.Left EnumItem Enum.KeyCode.None
+InputBinding.PointerIndex 0
+InputBinding.PressedThreshold 0.5
+InputBinding.PrimaryModifier EnumItem Enum.KeyCode.None
+InputBinding.ReleasedThreshold 0.2
+InputBinding.ResponseCurve 1
+InputBinding.Right EnumItem Enum.KeyCode.None
+InputBinding.Scale 1
+InputBinding.SecondaryModifier EnumItem Enum.KeyCode.None
+InputBinding.Type EnumItem Enum.InputBindingType.Automatic
+InputBinding.UIButton nil nil
+InputBinding.UIModifier nil nil
+InputBinding.Up EnumItem Enum.KeyCode.None
+InputBinding.Vector2Scale Vector2 1, 1
+InputBinding.Vector3Scale Vector3 1, 1, 1
+InputContext.Enabled boolean true
+InputContext.Priority 1000
+InputContext.Sink boolean false
+Pants.PantsTemplate ""
+Pants.PantsTemplateContent Content None nil
+Pants.Color3 Color3 1, 1, 1
+Player not creatable
+ProximityPrompt.ActionText "Interact"
+ProximityPrompt.AutoLocalize boolean true
+ProximityPrompt.ClickablePrompt boolean true
+ProximityPrompt.Enabled boolean true
+ProximityPrompt.Exclusivity EnumItem Enum.ProximityPromptExclusivity.OnePerButton
+ProximityPrompt.GamepadKeyCode EnumItem Enum.KeyCode.ButtonX
+ProximityPrompt.HoldDuration 0
+ProximityPrompt.KeyboardKeyCode EnumItem Enum.KeyCode.E
+ProximityPrompt.MaxActivationDistance 10
+ProximityPrompt.MaxIndicatorDistance 0
+ProximityPrompt.ObjectText ""
+ProximityPrompt.RequiresLineOfSight boolean true
+ProximityPrompt.RootLocalizationTable nil nil
+ProximityPrompt.Style EnumItem Enum.ProximityPromptStyle.Default
+ProximityPrompt.UIOffset Vector2 0, 0
+Shirt.ShirtTemplate ""
+Shirt.ShirtTemplateContent Content None nil
+Shirt.Color3 Color3 1, 1, 1
+ShirtGraphic.Color3 Color3 1, 1, 1
+ShirtGraphic.Graphic ""
+ShirtGraphic.TextureContent Content None nil
+SkateboardController.Steer 0
+SkateboardController.Throttle 0
+Skin.SkinColor BrickColor Cool yellow
+SwimController.PitchMaxTorque 10000
+SwimController.PitchSpeedFactor 1
+SwimController.RollMaxTorque 10000
+SwimController.RollSpeedFactor 1
+SwimController.Active boolean false
+SwimController.BalanceRigidityEnabled boolean false
+SwimController.MoveSpeedFactor 1
+Team.AutoAssignable boolean true
+Team.AutoColorCharacters boolean true
+Team.Score 0
+Team.TeamColor BrickColor White
+Tool.CanBeDropped boolean true
+Tool.Enabled boolean true
+Tool.Grip CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Tool.ManualActivationOnly boolean false
+Tool.RequiresHandle boolean true
+Tool.ToolTip ""
+Tool.TextureContent Content None nil
+Tool.TextureId ""
+Tool.LevelOfDetail not readable
+Tool.ModelStreamingMode EnumItem Enum.ModelStreamingMode.Default
+Tool.PrimaryPart nil nil
+Tool.WorldPivot CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+VideoPlayer.IsLoaded boolean false
+VideoPlayer.IsPlaying boolean false
+VideoPlayer.Looping boolean false
+VideoPlayer.PlaybackSpeed 1
+VideoPlayer.Resolution Vector2 0, 0
+VideoPlayer.TimeLength 0
+VideoPlayer.TimePosition 0
+VideoPlayer.VideoContent Content None nil
+VideoPlayer.Volume 1
+ViewportCamera.CFrame CFrame 0, 20, 20, 1, 0, -0, -0, 0.707106829, 0.707106829, 0, -0.707106829, 0.707106829
+ViewportCamera.CameraSubject nil nil
+ViewportCamera.CameraType EnumItem Enum.CameraType.Fixed
+ViewportCamera.DiagonalFieldOfView 88.8765
+ViewportCamera.FieldOfView 70
+ViewportCamera.FieldOfViewMode EnumItem Enum.FieldOfViewMode.Vertical
+ViewportCamera.Focus CFrame 0, 0, -5, 1, 0, 0, 0, 1, 0, 0, 0, 1
+ViewportCamera.HeadLocked boolean true
+ViewportCamera.HeadScale 1
+ViewportCamera.MaxAxisFieldOfView 70
+ViewportCamera.NearPlaneZ -0.5
+ViewportCamera.OrthographicMode EnumItem Enum.OrthographicMode.Vertical
+ViewportCamera.OrthographicSize 35
+ViewportCamera.ProjectionType EnumItem Enum.ProjectionType.Perspective
+ViewportCamera.VRTiltAndRollEnabled boolean false
+ViewportCamera.ViewStretch 1
+ViewportCamera.ViewportSize Vector2 1, 1
+ViewportCamera.focus CFrame 0, 0, -5, 1, 0, 0, 0, 1, 0, 0, 0, 1

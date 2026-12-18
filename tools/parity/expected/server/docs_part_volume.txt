@@ -1,0 +1,12 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_part_volume/20261218T061756Z-4c24
+# captured: 2026-12-18
+mass-Block 128.00
+mass-Ball 67.02
+mass-Cylinder 100.53
+mass-Wedge 64.00
+mass-CornerWedge 42.67
+variant-unset true
+variant-set 5 0.25 0.75 mass 320.00
+variant-other-material true
+part-first 1 0.5 0.25

@@ -1,0 +1,27 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_lib_b_errors/20261218T061752Z-0907
+# captured: 2026-12-18
+extract-field-32 error trying to access non-existent bits
+extract-width-0 error invalid argument #3 to 'extract' (width must be positive)
+replace-width-past error trying to access non-existent bits
+resume-dead ok false cannot resume dead coroutine
+close-running error cannot close running coroutine
+finally-dead error cannot register a finalizer on dead coroutine
+wrap-string-error error @24: wrapped failure
+wrap-dead error @29: cannot resume dead coroutine
+finally-wrapped error cannot run finalizers from a wrapped coroutine
+cancel-running error cannot cancel thread
+desynchronize-outside-actor error task.desynchronize() may only be called from a script that is a descendant of an Actor
+codepoint-invalid error invalid UTF-8 code
+codes-invalid error @55: invalid UTF-8 code
+char-out-of-range error invalid argument #1 to 'char' (value out of range)
+char-negative error invalid argument #1 to 'char' (value out of range)
+clamp-max-below-min error invalid argument #3 to 'clamp' (max.x must be greater than or equal to min.x)
+dumpcodesize error dumpcodesize can only be called from CommandBar
+assert-default error @66: assertion failed!
+assert-pcall-direct error assertion failed!
+error-nil error nil
+rawlen-number error invalid argument #1 to 'rawlen' (table or string expected)
+setmetatable-locked error cannot change a protected metatable
+unpack-too-large error too many results to unpack
+require-missing error error requiring "./DocsProbeModuleThatDoesNotExist": could not resolve child component "DocsProbeModuleThatDoesNotExist"

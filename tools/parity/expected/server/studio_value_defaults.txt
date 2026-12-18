@@ -1,0 +1,28 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_value_defaults/20261218T061752Z-f4ef
+# captured: 2026-12-18
+name-default Folder
+archivable-default true
+bool-default false
+int-default 0
+number-default 0
+string-default 0
+object-default nil
+vector3-default 0 0 0
+color3-default 0 0 0
+cframe-default 0 0 0 1 0 0 0 1 0 0 0 1
+brickcolor-default Medium stone grey
+ray-default 0 0 0 0 0 0
+int 9.2233720368547758e+18 ok -9.2233720368547758e+18
+int -9.2233720368547758e+18 ok -9.2233720368547758e+18
+int 1.8446744073709552e+19 ok 0
+int nan ok 0
+int inf ok 0
+int -inf ok 0
+int 1.5 ok 2
+int -1.5 ok -2
+number nan ok nan
+number inf ok inf
+number -inf ok -inf
+number -0 ok -0
+changed-same-value 0

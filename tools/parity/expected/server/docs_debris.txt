@@ -1,0 +1,8 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_debris/20261218T061758Z-3a20
+# captured: 2026-12-18
+no-yield 0 true
+short-destroyed true child true
+default-kept true
+at-limit true true
+over-limit true true true

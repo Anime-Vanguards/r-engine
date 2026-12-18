@@ -1,0 +1,51 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_defaults_chat/20261218T061753Z-36ab
+# captured: 2026-12-18
+BubbleChatMessageProperties.BackgroundColor3 Color3 0.980392, 0.980392, 0.980392
+BubbleChatMessageProperties.BackgroundTransparency 0.1
+BubbleChatMessageProperties.FontFace Font Font { Family = rbxasset://fonts/families/GothamSSm.json, Weight = Medium, Style = Normal }
+BubbleChatMessageProperties.TailVisible boolean true
+BubbleChatMessageProperties.TextColor3 Color3 0.223529, 0.231373, 0.239216
+BubbleChatMessageProperties.TextSize 16
+BubbleChatMessageProperties.PrefixText ""
+BubbleChatMessageProperties.Text ""
+BubbleChatMessageProperties.Translation ""
+TextChannel.DirectChatRequester nil nil
+TextChatCommand.AutocompleteVisible boolean true
+TextChatCommand.DeliverMessage boolean false
+TextChatCommand.Enabled boolean true
+TextChatCommand.MatchMode EnumItem Enum.TextChatCommandMatchMode.StartsWith
+TextChatCommand.PrimaryAlias ""
+TextChatCommand.SecondaryAlias ""
+TextChatMessageProperties.PrefixText ""
+TextChatMessageProperties.Text ""
+TextChatMessageProperties.Translation ""
+TextGenerator.Seed 0
+TextGenerator.SystemPrompt ""
+TextGenerator.Temperature 0.7
+TextGenerator.TopP 0.9
+Texture.OffsetStudsU 0
+Texture.OffsetStudsV 0
+Texture.StudsPerTileU 2
+Texture.StudsPerTileV 2
+Texture.AutoLocalize boolean true
+Texture.Color3 Color3 1, 1, 1
+Texture.ColorMap ""
+Texture.ColorMapContent Content None nil
+Texture.EmissiveMaskContent Content None nil
+Texture.EmissiveStrength 1
+Texture.EmissiveTint Color3 1, 1, 1
+Texture.MetalnessMapContent Content None nil
+Texture.NormalMapContent Content None nil
+Texture.ResampleMode EnumItem Enum.ResamplerMode.Default
+Texture.Rotation 0
+Texture.RoughnessMapContent Content None nil
+Texture.Shiny 20
+Texture.Specular 0
+Texture.Texture ""
+Texture.TextureContent Content None nil
+Texture.Transparency 0
+Texture.UVOffset Vector2 0, 0
+Texture.UVScale Vector2 1, 1
+Texture.ZIndex 1
+Texture.Face EnumItem Enum.NormalId.Front

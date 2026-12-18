@@ -1,0 +1,14 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_chat_defaults_conflict/20261218T061759Z-832d
+# captured: 2026-12-18
+channels error @18: attempt to index nil with 'WaitForChild'
+commands error @24: attempt to index nil with 'ClassName'
+RBXClearCommand error @28: attempt to index nil with 'WaitForChild'
+RBXConsoleCommand error @28: attempt to index nil with 'WaitForChild'
+RBXEmoteCommand error @28: attempt to index nil with 'WaitForChild'
+RBXHelpCommand error @28: attempt to index nil with 'WaitForChild'
+RBXMuteCommand error @28: attempt to index nil with 'WaitForChild'
+RBXTeamCommand error @28: attempt to index nil with 'WaitForChild'
+RBXUnmuteCommand error @28: attempt to index nil with 'WaitForChild'
+RBXVersionCommand error @28: attempt to index nil with 'WaitForChild'
+RBXWhisperCommand error @28: attempt to index nil with 'WaitForChild'

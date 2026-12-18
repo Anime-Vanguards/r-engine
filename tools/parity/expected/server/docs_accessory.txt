@@ -1,0 +1,9 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_accessory/20261218T061801Z-3a20
+# captured: 2026-12-18
+accessory-type-default Unknown
+accessory-type-hat Hat
+accessory-type-face Face
+attachment-point CFrame 0 0.5 -0.25
+accoutrement-point 1 2 3
+accessory-is-accoutrement true

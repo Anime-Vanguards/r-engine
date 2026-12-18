@@ -1,0 +1,16 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_faces/20261218T062008Z-36ab
+# captured: 2026-12-18
+none top=false bottom=false left=false right=false back=false front=false
+front-left top=false bottom=false left=true right=false back=false front=true
+only-top top=true bottom=false left=false right=false back=false front=false
+only-bottom top=false bottom=true left=false right=false back=false front=false
+only-left top=false bottom=false left=true right=false back=false front=false
+only-right top=false bottom=false left=false right=true back=false front=false
+only-back top=false bottom=false left=false right=false back=true front=false
+only-front top=false bottom=false left=false right=false back=false front=true
+all top=true bottom=true left=true right=true back=true front=true
+unpack top=true bottom=false left=false right=false back=true front=false
+ignored error Faces.new expects Enum.NormalId inputs
+ignored-only ok top=false bottom=false left=false right=false back=false front=false
+typeof Faces

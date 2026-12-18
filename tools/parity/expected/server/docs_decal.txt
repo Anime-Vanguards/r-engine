@@ -1,0 +1,40 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_decal/20261218T061758Z-0907
+# captured: 2026-12-18
+face-instance-new-fails true
+decal-isa Decal true
+texture-isa Texture true true
+face-type EnumItem true
+face Right Right Right
+face Top Top Top
+face Back Back Back
+face Left Left Left
+face Bottom Bottom Bottom
+face Front Front Front
+emissive-strength-default 1
+emissive-strength-set 2.5
+emissive-tint-default 1 1 1
+emissive-tint-set 1 0.5 0
+map-default EmissiveMaskContent None
+map-default NormalMapContent None
+map-default RoughnessMapContent None
+map-default MetalnessMapContent None
+resample-default Default Default
+resample-set Pixelated Pixelated
+color3 Color3 0.5 0.25 1
+transparency 0
+transparency 0.5
+transparency 1
+rotation 45
+uv-offset Vector2 0.5 0.25
+uv-scale Vector2 2 4
+z-index 10
+z-index-100 100
+auto-localize-type boolean
+auto-localize-off false
+auto-localize-on true
+color-map string rbxassetid://66
+color-map-content Content Uri rbxassetid://77
+offset-studs 0.5 -1.25
+studs-per-tile 4 0.25
+texture-types number number number number

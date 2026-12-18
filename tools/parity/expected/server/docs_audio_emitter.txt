@@ -1,0 +1,35 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_audio_emitter/20261218T061800Z-892d
+# captured: 2026-12-18
+classname AudioEmitter
+inputs [Input]
+outputs []
+positiontype-default Parent
+attenuationmode-default Custom
+bounds-default 4.00000 10000.00000
+angle-curve-default {}
+distance-curve-default {}
+positiontype-set Instance true
+attenuationmode InverseTapered InverseTapered
+attenuationmode Linear Linear
+attenuationmode LinearSquared LinearSquared
+attenuationmode Inverse Inverse
+attenuationmode Custom Custom
+bounds-set 2.00000 50.00000
+acoustic-off false
+acoustic-on true
+distance-curve {0=1.00000 10=0.50000 20=0.00000}
+distance-curve-linear-mode {0=1.00000 10=0.50000 20=0.00000}
+distance-curve-empty {}
+distance-curve-nil {}
+angle-curve {0=1.00000 90=0.50000 180=0.25000}
+angle-curve-nil {}
+group DocsProbeGroupA
+interacting 1 true
+audibility-5 0.50000
+audibility-20 0.00000
+audibility-side 0.25000
+connected-wires 1 true
+wiring-events 2
+wiring 1 true Input true true
+wiring 2 false Input true true

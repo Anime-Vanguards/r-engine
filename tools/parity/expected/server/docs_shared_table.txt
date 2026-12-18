@@ -1,0 +1,35 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_shared_table/20261218T061755Z-63a8
+# captured: 2026-12-18
+new-empty SharedTable 0
+new-values 1 2 abc
+new-nested-type SharedTable
+new-size 3
+new-mixed true
+new-bad-key-boolean true
+new-bad-key-negative true
+new-bad-key-fraction true
+new-bad-key-table true
+new-bad-value-function true
+size 3
+size-after-remove 2
+clear 0
+distinct-not-equal false
+increment 1 2
+increment-negative 2 -3
+increment-not-number-fails true
+update a a,x
+update-number 2
+is-frozen-new false
+is-frozen-clone-and-freeze true
+frozen-contents abc
+frozen-write-fails true a
+frozen-clear-fails true 3
+frozen-increment-fails true 1
+frozen-update-fails true 1
+clone-of-frozen false SharedTable
+clone-shallow shared 1
+clone-shallow-false shared-again
+clone-deep shared-again deep
+freeze-deep true true
+freeze-shallow true false

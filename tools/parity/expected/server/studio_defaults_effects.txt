@@ -1,0 +1,259 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_defaults_effects/20261218T061753Z-f4ef
+# captured: 2026-12-18
+Atmosphere.Color Color3 0.7843, 0.6667, 0.4235
+Atmosphere.Decay Color3 0.3608, 0.2353, 0.0549
+Atmosphere.Density 0.395
+Atmosphere.Glare 0
+Atmosphere.Haze 0
+Atmosphere.Offset 0
+Atmosphere.StartDistance 0
+Beam.Attachment0 nil nil
+Beam.Attachment1 nil nil
+Beam.Brightness 1
+Beam.Color ColorSequence 0 1 1 1 0 1 1 1 1 0 
+Beam.CurveSize0 0
+Beam.CurveSize1 0
+Beam.Enabled boolean true
+Beam.FaceCamera boolean false
+Beam.LightEmission 0
+Beam.LightInfluence 0
+Beam.Segments 10
+Beam.Texture ""
+Beam.TextureContent Content None nil
+Beam.TextureLength 1
+Beam.TextureMode EnumItem Enum.TextureMode.Stretch
+Beam.TextureSpeed 1
+Beam.Transparency NumberSequence 0 0.5 0 1 0.5 0 
+Beam.Width0 1
+Beam.Width1 1
+Beam.ZOffset 0
+BloomEffect.Intensity 0.4
+BloomEffect.Size 24
+BloomEffect.Threshold 0.95
+BloomEffect.Enabled boolean true
+BlurEffect.Size 24
+BlurEffect.Enabled boolean true
+Clouds.Color Color3 1, 1, 1
+Clouds.Cover 0.5
+Clouds.Density 0.7
+Clouds.Enabled boolean true
+ColorCorrectionEffect.Brightness 0
+ColorCorrectionEffect.Contrast 0
+ColorCorrectionEffect.Saturation 0
+ColorCorrectionEffect.TintColor Color3 1, 1, 1
+ColorCorrectionEffect.Enabled boolean true
+ColorGradingEffect.TonemapperPreset EnumItem Enum.TonemapperPreset.Default
+ColorGradingEffect.Enabled boolean true
+Decal.AutoLocalize boolean true
+Decal.Color3 Color3 1, 1, 1
+Decal.ColorMap ""
+Decal.ColorMapContent Content None nil
+Decal.EmissiveMaskContent Content None nil
+Decal.EmissiveStrength 1
+Decal.EmissiveTint Color3 1, 1, 1
+Decal.MetalnessMapContent Content None nil
+Decal.NormalMapContent Content None nil
+Decal.ResampleMode EnumItem Enum.ResamplerMode.Default
+Decal.Rotation 0
+Decal.RoughnessMapContent Content None nil
+Decal.Shiny 20
+Decal.Specular 0
+Decal.Texture ""
+Decal.TextureContent Content None nil
+Decal.Transparency 0
+Decal.UVOffset Vector2 0, 0
+Decal.UVScale Vector2 1, 1
+Decal.ZIndex 1
+Decal.Face EnumItem Enum.NormalId.Front
+DepthOfFieldEffect.FarIntensity 0.75
+DepthOfFieldEffect.FocusDistance 0.05
+DepthOfFieldEffect.InFocusRadius 10
+DepthOfFieldEffect.NearIntensity 0.75
+DepthOfFieldEffect.Enabled boolean true
+Explosion.BlastPressure 500000
+Explosion.BlastRadius 4
+Explosion.DestroyJointRadiusPercent 1
+Explosion.ExplosionType EnumItem Enum.ExplosionType.Craters
+Explosion.Position Vector3 0, 0, 0
+Explosion.TimeScale 1
+Explosion.Visible boolean true
+Fire.Color Color3 0.92549, 0.545098, 0.27451
+Fire.Enabled boolean true
+Fire.Heat 9
+Fire.SecondaryColor Color3 0.545098, 0.313726, 0.215686
+Fire.Size 5
+Fire.TimeScale 1
+Fire.size 5
+Highlight.Adornee nil nil
+Highlight.DepthMode EnumItem Enum.HighlightDepthMode.AlwaysOnTop
+Highlight.Enabled boolean true
+Highlight.FillColor Color3 1, 0, 0
+Highlight.FillTransparency 0.5
+Highlight.OutlineColor Color3 1, 1, 1
+Highlight.OutlineTransparency 0
+MaterialVariant.AlphaMode EnumItem Enum.AlphaMode.Opaque
+MaterialVariant.BaseMaterial EnumItem Enum.Material.Plastic
+MaterialVariant.CustomPhysicalProperties nil nil
+MaterialVariant.EmissiveStrength 1
+MaterialVariant.EmissiveTint Color3 1, 1, 1
+MaterialVariant.MaterialPattern EnumItem Enum.MaterialPattern.Regular
+MaterialVariant.StudsPerTile 10
+ParticleEmitter.Acceleration Vector3 0, 0, 0
+ParticleEmitter.Brightness 1
+ParticleEmitter.Color ColorSequence 0 1 1 1 0 1 1 1 1 0 
+ParticleEmitter.Drag 0
+ParticleEmitter.EmissionDirection EnumItem Enum.NormalId.Top
+ParticleEmitter.Enabled boolean true
+ParticleEmitter.FlipbookBlendFrames boolean true
+ParticleEmitter.FlipbookFramerate NumberRange 1 1 
+ParticleEmitter.FlipbookIncompatible "Particle texture must be 1024 by 1024 to use flipbooks."
+ParticleEmitter.FlipbookLayout EnumItem Enum.ParticleFlipbookLayout.None
+ParticleEmitter.FlipbookMode EnumItem Enum.ParticleFlipbookMode.Loop
+ParticleEmitter.FlipbookSizeX 1
+ParticleEmitter.FlipbookSizeY 1
+ParticleEmitter.FlipbookStartRandom boolean false
+ParticleEmitter.Lifetime NumberRange 5 10 
+ParticleEmitter.LightEmission 0
+ParticleEmitter.LightInfluence 0
+ParticleEmitter.LockedToPart boolean false
+ParticleEmitter.Orientation EnumItem Enum.ParticleOrientation.FacingCamera
+ParticleEmitter.Rate 20
+ParticleEmitter.RotSpeed NumberRange 0 0 
+ParticleEmitter.Rotation NumberRange 0 0 
+ParticleEmitter.Shape EnumItem Enum.ParticleEmitterShape.Box
+ParticleEmitter.ShapeInOut EnumItem Enum.ParticleEmitterShapeInOut.Outward
+ParticleEmitter.ShapePartial 1
+ParticleEmitter.ShapeStyle EnumItem Enum.ParticleEmitterShapeStyle.Volume
+ParticleEmitter.Size NumberSequence 0 1 0 1 1 0 
+ParticleEmitter.Speed NumberRange 5 5 
+ParticleEmitter.SpreadAngle Vector2 0, 0
+ParticleEmitter.Squash NumberSequence 0 0 0 1 0 0 
+ParticleEmitter.Texture "rbxasset://textures/particles/sparkles_main.dds"
+ParticleEmitter.TextureContent Content Uri rbxasset://textures/particles/sparkles_main.dds
+ParticleEmitter.TimeScale 1
+ParticleEmitter.Transparency NumberSequence 0 0 0 1 0 0 
+ParticleEmitter.VelocityInheritance 0
+ParticleEmitter.VelocitySpread 0
+ParticleEmitter.WindAffectsDrag boolean false
+ParticleEmitter.ZOffset 0
+ParticleEmitter2D.Acceleration Vector2 0, 0
+ParticleEmitter2D.Blend 0
+ParticleEmitter2D.Brightness 1
+ParticleEmitter2D.Color ColorSequence 0 1 1 1 0 1 1 1 1 0 
+ParticleEmitter2D.Drag 0
+ParticleEmitter2D.EmissionAngle 0
+ParticleEmitter2D.EmissionMode EnumItem Enum.ParticleEmitter2DEmissionMode.BoundingBox
+ParticleEmitter2D.EmissionOffset Vector2 0, 0
+ParticleEmitter2D.EmissionSpread Vector2 0, 0
+ParticleEmitter2D.Enabled boolean true
+ParticleEmitter2D.FlipbookBlendFrames boolean true
+ParticleEmitter2D.FlipbookFramerate NumberRange 1 1 
+ParticleEmitter2D.FlipbookLayout EnumItem Enum.ParticleFlipbookLayout.None
+ParticleEmitter2D.FlipbookMode EnumItem Enum.ParticleFlipbookMode.Loop
+ParticleEmitter2D.FlipbookSizeX 1
+ParticleEmitter2D.FlipbookSizeY 1
+ParticleEmitter2D.FlipbookStartRandom boolean false
+ParticleEmitter2D.Lifetime NumberRange 5 10 
+ParticleEmitter2D.LightInfluence 0
+ParticleEmitter2D.LockedToParent boolean false
+ParticleEmitter2D.Rate 20
+ParticleEmitter2D.RotSpeed NumberRange 0 0 
+ParticleEmitter2D.Rotation NumberRange 0 0 
+ParticleEmitter2D.Size NumberSequence 0 32 0 1 32 0 
+ParticleEmitter2D.Speed NumberRange 64 64 
+ParticleEmitter2D.SpreadAngle 0
+ParticleEmitter2D.Squash NumberSequence 0 0 0 1 0 0 
+ParticleEmitter2D.TextureContent Content Uri rbxasset://textures/particles/sparkles_main.dds
+ParticleEmitter2D.TimeScale 1
+ParticleEmitter2D.Transparency NumberSequence 0 0 0 1 0 0 
+ParticleEmitter2D.ZIndex 1
+PointLight.Range 8
+PointLight.Brightness 1
+PointLight.Color Color3 1, 1, 1
+PointLight.Enabled boolean true
+PointLight.Shadows boolean false
+Sky.CelestialBodiesShown boolean true
+Sky.MoonAngularSize 11
+Sky.MoonTextureContent Content Uri rbxasset://sky/moon.jpg
+Sky.MoonTextureId "rbxasset://sky/moon.jpg"
+Sky.SkyboxBackContent Content Uri rbxasset://textures/sky/sky512_bk.tex
+Sky.SkyboxBk "rbxasset://textures/sky/sky512_bk.tex"
+Sky.SkyboxDn "rbxasset://textures/sky/sky512_dn.tex"
+Sky.SkyboxDownContent Content Uri rbxasset://textures/sky/sky512_dn.tex
+Sky.SkyboxFrontContent Content Uri rbxasset://textures/sky/sky512_ft.tex
+Sky.SkyboxFt "rbxasset://textures/sky/sky512_ft.tex"
+Sky.SkyboxLeftContent Content Uri rbxasset://textures/sky/sky512_lf.tex
+Sky.SkyboxLf "rbxasset://textures/sky/sky512_lf.tex"
+Sky.SkyboxOrientation Vector3 0, 0, 0
+Sky.SkyboxRightContent Content Uri rbxasset://textures/sky/sky512_rt.tex
+Sky.SkyboxRt "rbxasset://textures/sky/sky512_rt.tex"
+Sky.SkyboxUp "rbxasset://textures/sky/sky512_up.tex"
+Sky.SkyboxUpContent Content Uri rbxasset://textures/sky/sky512_up.tex
+Sky.StarCount 3000
+Sky.SunAngularSize 21
+Sky.SunTextureContent Content Uri rbxasset://sky/sun.jpg
+Sky.SunTextureId "rbxasset://sky/sun.jpg"
+Smoke.Color Color3 1, 1, 1
+Smoke.Enabled boolean true
+Smoke.Opacity 0.5
+Smoke.RiseVelocity 1
+Smoke.Size 1
+Smoke.TimeScale 1
+Sparkles.Enabled boolean true
+Sparkles.SparkleColor Color3 0.564706, 0.0980392, 1
+Sparkles.TimeScale 1
+SpotLight.Angle 90
+SpotLight.Face EnumItem Enum.NormalId.Front
+SpotLight.Range 16
+SpotLight.Brightness 1
+SpotLight.Color Color3 1, 1, 1
+SpotLight.Enabled boolean true
+SpotLight.Shadows boolean false
+SunRaysEffect.Intensity 0.25
+SunRaysEffect.Spread 1
+SunRaysEffect.Enabled boolean true
+SurfaceAppearance.AlphaMode EnumItem Enum.AlphaMode.Overlay
+SurfaceAppearance.Color Color3 1, 1, 1
+SurfaceAppearance.ColorMapContent Content None nil
+SurfaceAppearance.EmissiveMaskContent Content None nil
+SurfaceAppearance.EmissiveStrength 1
+SurfaceAppearance.EmissiveTint Color3 1, 1, 1
+SurfaceAppearance.MetalnessMapContent Content None nil
+SurfaceAppearance.NormalMapContent Content None nil
+SurfaceAppearance.ResampleMode EnumItem Enum.ResamplerMode.Default
+SurfaceAppearance.RoughnessMapContent Content None nil
+SurfaceLight.Angle 90
+SurfaceLight.Face EnumItem Enum.NormalId.Front
+SurfaceLight.Range 16
+SurfaceLight.Brightness 1
+SurfaceLight.Color Color3 1, 1, 1
+SurfaceLight.Enabled boolean true
+SurfaceLight.Shadows boolean false
+TerrainDetail.EmissiveStrength 1
+TerrainDetail.EmissiveTint Color3 1, 1, 1
+TerrainDetail.Face EnumItem Enum.TerrainFace.Side
+TerrainDetail.MaterialPattern EnumItem Enum.MaterialPattern.Regular
+TerrainDetail.StudsPerTile 10
+TerrainRegion.IsSmooth boolean true
+TerrainRegion.SizeInCells Vector3 1, 1, 1
+Trail.Attachment0 nil nil
+Trail.Attachment1 nil nil
+Trail.Brightness 1
+Trail.Color ColorSequence 0 1 1 1 0 1 1 1 1 0 
+Trail.Enabled boolean true
+Trail.FaceCamera boolean false
+Trail.Lifetime 2
+Trail.LightEmission 0
+Trail.LightInfluence 0
+Trail.MaxLength 0
+Trail.MinLength 0.1
+Trail.Texture ""
+Trail.TextureContent Content None nil
+Trail.TextureLength 1
+Trail.TextureMode EnumItem Enum.TextureMode.Stretch
+Trail.Transparency NumberSequence 0 0.5 0 1 0.5 0 
+Trail.WidthScale NumberSequence 0 1 0 1 1 0 
+WrapTextureTransfer.ReferenceCageMeshContent Content None nil
+WrapTextureTransfer.UVMaxBound Vector2 -INF, -INF
+WrapTextureTransfer.UVMinBound Vector2 INF, INF

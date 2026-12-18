@@ -1,0 +1,13 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_brick_color_value/20261218T061759Z-892d
+# captured: 2026-12-18
+classname BrickColorValue
+isa-valuebase true
+value-type BrickColor
+value Bright blue true
+value-red Really red
+changed-count 1
+changed-args 1
+changed-type BrickColor
+changed-value Bright blue
+changed-on-rename 0

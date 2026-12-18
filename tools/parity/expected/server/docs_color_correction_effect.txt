@@ -1,0 +1,16 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_color_correction_effect/20261218T062009Z-36ab
+# captured: 2026-12-18
+type-Brightness number
+type-Contrast number
+type-Saturation number
+type-TintColor Color3
+set-Brightness -1 -1.00000
+set-Brightness 1 1.00000
+set-Brightness 0.25 0.25000
+set-Contrast -0.5 -0.50000
+set-Contrast 0.5 0.50000
+set-Saturation -1 -1.00000
+set-Saturation 2 2.00000
+set-Saturation 0.5 0.50000
+set-TintColor 255 0 0

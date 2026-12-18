@@ -1,0 +1,25 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_catalog_search_params/20261218T061759Z-0907
+# captured: 2026-12-18
+new-type CatalogSearchParams
+min-price-default 0
+max-price-default 2147483647
+sort-type-default Relevance
+sort-aggregation-default AllTime
+category-filter-default None
+sales-type-filter-default All
+bundle-types-default 0
+include-off-sale-default false
+creator-type-default All
+creator-id-default 0
+limit-default 30
+search-keyword Test
+prices 5000 10000
+bundle-types 2 Animations,BodyParts
+bundle-types-read-only true 2
+asset-types 1 Hat
+asset-types-read-only true 1
+sort MostFavorited PastWeek
+filters Featured Premium true
+creator Roblox Group 0
+limit 120

@@ -1,0 +1,5 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_pv_instance_conflict/20261218T061756Z-0907
+# captured: 2026-12-18
+changed-position 1
+changed-orientation 1

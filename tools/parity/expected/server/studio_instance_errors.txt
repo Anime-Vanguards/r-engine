@@ -1,0 +1,23 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_instance_errors/20261218T061752Z-3a20
+# captured: 2026-12-18
+destroyed-parent error The Parent property of Folder is locked, current parent: NULL, new parent Folder
+classname-write error Unable to assign property ClassName. Property is read only
+new-Instance error Unable to create an Instance of type "Instance"
+new-BasePart error Unable to create an Instance of type "BasePart"
+new-ValueBase error Unable to create an Instance of type "ValueBase"
+new-Object error Unable to create an Instance of type "Object"
+new-Workspace error Unable to create an Instance of type "Workspace"
+new-NotAClass error Unable to create an Instance of type "NotAClass"
+missing-child error Nothing is not a valid member of Folder "Folder"
+find-first-descendant error FindFirstDescendant is not enabled
+is-descendant-nil ok true
+attribute-name-1 error Attribute name contains illegal character ' ' ("a b")
+attribute-name-2 error Attribute name contains illegal character '@' ("a@b")
+attribute-name-3 error Attribute name exceeds 100 character limit ("yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy")
+attribute-name-4 error Attempt to assign attribute RBXName. CoreScript permission required
+attribute-name-5 error Attribute name cannot be empty ("")
+string-too-long error Unable to assign property Value. Provided string length (200001) is greater than or equal to max length (200000)
+string-too-long-kept 0
+name-101 ok 
+name-101-length 100

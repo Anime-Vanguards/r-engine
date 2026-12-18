@@ -1,0 +1,25 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_base_part_methods/20261218T062010Z-36ab
+# captured: 2026-12-18
+torque-outside Vector3 inf inf inf
+accel-outside 0.00000 0.00000 0.00000
+torque-anchored inf inf inf
+accel-anchored 0.00000 0.00000 0.00000
+torque-finite true
+torque-default-omega true
+inverse 1.00000 -2.00000 3.00000
+accel-default-omega true
+inverse-gyro 1.00000 -2.00000 3.00000
+zero-accel-zero-omega 0.00000 0.00000 0.00000
+closest-inside Vector3 0.50000 300.25000 -0.50000
+closest-face 2.00000 300.00000 0.00000
+closest-face-offset 1.00000 300.50000 -2.00000
+closest-corner 2.00000 302.00000 2.00000
+bind-nil error
+bind-outside error
+bind-returns RBXScriptConnection true
+bind-disconnect false
+bind-destroyed false
+resize-top boolean 4 2 2
+resize-right 6 2 2
+resize-shrink 6 2 1

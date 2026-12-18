@@ -1,0 +1,155 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_defaults_adornments/20261218T061753Z-892d
+# captured: 2026-12-18
+ArcHandles.Axes Axes X, Y, Z
+ArcHandles.Adornee nil nil
+ArcHandles.Color3 Color3 0.0509804, 0.411765, 0.67451
+ArcHandles.Transparency 0
+ArcHandles.Visible boolean true
+BoxHandleAdornment.DoubleSided boolean false
+BoxHandleAdornment.Shading EnumItem Enum.AdornShading.Default
+BoxHandleAdornment.Size Vector3 1, 1, 1
+BoxHandleAdornment.AdornCullingMode EnumItem Enum.AdornCullingMode.Automatic
+BoxHandleAdornment.AlwaysOnTop boolean false
+BoxHandleAdornment.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+BoxHandleAdornment.SizeRelativeOffset Vector3 0, 0, 0
+BoxHandleAdornment.ZIndex -1
+BoxHandleAdornment.Adornee nil nil
+BoxHandleAdornment.Color3 Color3 0.0509804, 0.411765, 0.67451
+BoxHandleAdornment.Transparency 0
+BoxHandleAdornment.Visible boolean true
+ConeHandleAdornment.DoubleSided boolean false
+ConeHandleAdornment.Height 2
+ConeHandleAdornment.Hollow boolean false
+ConeHandleAdornment.Radius 0.5
+ConeHandleAdornment.Shading EnumItem Enum.AdornShading.Default
+ConeHandleAdornment.AdornCullingMode EnumItem Enum.AdornCullingMode.Automatic
+ConeHandleAdornment.AlwaysOnTop boolean false
+ConeHandleAdornment.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+ConeHandleAdornment.SizeRelativeOffset Vector3 0, 0, 0
+ConeHandleAdornment.ZIndex -1
+ConeHandleAdornment.Adornee nil nil
+ConeHandleAdornment.Color3 Color3 0.0509804, 0.411765, 0.67451
+ConeHandleAdornment.Transparency 0
+ConeHandleAdornment.Visible boolean true
+CylinderHandleAdornment.Angle 360
+CylinderHandleAdornment.DoubleSided boolean false
+CylinderHandleAdornment.Height 1
+CylinderHandleAdornment.InnerRadius 0
+CylinderHandleAdornment.Radius 1
+CylinderHandleAdornment.Shading EnumItem Enum.AdornShading.Default
+CylinderHandleAdornment.AdornCullingMode EnumItem Enum.AdornCullingMode.Automatic
+CylinderHandleAdornment.AlwaysOnTop boolean false
+CylinderHandleAdornment.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+CylinderHandleAdornment.SizeRelativeOffset Vector3 0, 0, 0
+CylinderHandleAdornment.ZIndex -1
+CylinderHandleAdornment.Adornee nil nil
+CylinderHandleAdornment.Color3 Color3 0.0509804, 0.411765, 0.67451
+CylinderHandleAdornment.Transparency 0
+CylinderHandleAdornment.Visible boolean true
+FloorWire.CycleOffset 0
+FloorWire.From nil nil
+FloorWire.StudsBetweenTextures 4
+FloorWire.Texture ""
+FloorWire.TextureSize Vector2 1, 1
+FloorWire.To nil nil
+FloorWire.Velocity 2
+FloorWire.WireRadius 0.0625
+FloorWire.Color3 Color3 0.0509804, 0.411765, 0.67451
+FloorWire.Transparency 0
+FloorWire.Visible boolean true
+Handles.Faces Faces Right, Top, Back, Left, Bottom, Front
+Handles.Style EnumItem Enum.HandlesStyle.Resize
+Handles.Adornee nil nil
+Handles.Color3 Color3 0.0509804, 0.411765, 0.67451
+Handles.Transparency 0
+Handles.Visible boolean true
+ImageHandleAdornment.DoubleSided boolean false
+ImageHandleAdornment.Image "rbxasset://textures/SurfacesDefault.png"
+ImageHandleAdornment.ImageContent Content Uri rbxasset://textures/SurfacesDefault.png
+ImageHandleAdornment.Size Vector2 1, 1
+ImageHandleAdornment.AdornCullingMode EnumItem Enum.AdornCullingMode.Automatic
+ImageHandleAdornment.AlwaysOnTop boolean false
+ImageHandleAdornment.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+ImageHandleAdornment.SizeRelativeOffset Vector3 0, 0, 0
+ImageHandleAdornment.ZIndex -1
+ImageHandleAdornment.Adornee nil nil
+ImageHandleAdornment.Color3 Color3 0.94902, 0.952941, 0.952941
+ImageHandleAdornment.Transparency 0
+ImageHandleAdornment.Visible boolean true
+LineHandleAdornment.Length 5
+LineHandleAdornment.Thickness 1
+LineHandleAdornment.AdornCullingMode EnumItem Enum.AdornCullingMode.Automatic
+LineHandleAdornment.AlwaysOnTop boolean false
+LineHandleAdornment.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+LineHandleAdornment.SizeRelativeOffset Vector3 0, 0, 0
+LineHandleAdornment.ZIndex -1
+LineHandleAdornment.Adornee nil nil
+LineHandleAdornment.Color3 Color3 0.0509804, 0.411765, 0.67451
+LineHandleAdornment.Transparency 0
+LineHandleAdornment.Visible boolean true
+PyramidHandleAdornment.DoubleSided boolean false
+PyramidHandleAdornment.Height 2
+PyramidHandleAdornment.Shading EnumItem Enum.AdornShading.Default
+PyramidHandleAdornment.Sides 4
+PyramidHandleAdornment.Size 1
+PyramidHandleAdornment.AdornCullingMode EnumItem Enum.AdornCullingMode.Automatic
+PyramidHandleAdornment.AlwaysOnTop boolean false
+PyramidHandleAdornment.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+PyramidHandleAdornment.SizeRelativeOffset Vector3 0, 0, 0
+PyramidHandleAdornment.ZIndex -1
+PyramidHandleAdornment.Adornee nil nil
+PyramidHandleAdornment.Color3 Color3 0.0509804, 0.411765, 0.67451
+PyramidHandleAdornment.Transparency 0
+PyramidHandleAdornment.Visible boolean true
+SelectionBox.LineThickness 0.15
+SelectionBox.SurfaceColor3 Color3 0.0509804, 0.411765, 0.67451
+SelectionBox.SurfaceTransparency 1
+SelectionBox.Adornee nil nil
+SelectionBox.Color3 Color3 0.0509804, 0.411765, 0.67451
+SelectionBox.Transparency 0
+SelectionBox.Visible boolean true
+SelectionPartLasso.Part nil nil
+SelectionPartLasso.Humanoid nil nil
+SelectionPartLasso.Color3 Color3 0.0509804, 0.411765, 0.67451
+SelectionPartLasso.Transparency 0
+SelectionPartLasso.Visible boolean true
+SelectionPointLasso.Point Vector3 0, 0, 0
+SelectionPointLasso.Humanoid nil nil
+SelectionPointLasso.Color3 Color3 0.0509804, 0.411765, 0.67451
+SelectionPointLasso.Transparency 0
+SelectionPointLasso.Visible boolean true
+SelectionSphere.SurfaceColor3 Color3 0.0509804, 0.411765, 0.67451
+SelectionSphere.SurfaceTransparency 1
+SelectionSphere.Adornee nil nil
+SelectionSphere.Color3 Color3 0.0509804, 0.411765, 0.67451
+SelectionSphere.Transparency 0
+SelectionSphere.Visible boolean true
+SphereHandleAdornment.DoubleSided boolean false
+SphereHandleAdornment.Radius 1
+SphereHandleAdornment.Shading EnumItem Enum.AdornShading.Default
+SphereHandleAdornment.AdornCullingMode EnumItem Enum.AdornCullingMode.Automatic
+SphereHandleAdornment.AlwaysOnTop boolean false
+SphereHandleAdornment.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+SphereHandleAdornment.SizeRelativeOffset Vector3 0, 0, 0
+SphereHandleAdornment.ZIndex -1
+SphereHandleAdornment.Adornee nil nil
+SphereHandleAdornment.Color3 Color3 0.0509804, 0.411765, 0.67451
+SphereHandleAdornment.Transparency 0
+SphereHandleAdornment.Visible boolean true
+SurfaceSelection.TargetSurface EnumItem Enum.NormalId.Right
+SurfaceSelection.Adornee nil nil
+SurfaceSelection.Color3 Color3 0.0509804, 0.411765, 0.67451
+SurfaceSelection.Transparency 0
+SurfaceSelection.Visible boolean true
+WireframeHandleAdornment.Scale Vector3 1, 1, 1
+WireframeHandleAdornment.Thickness 1
+WireframeHandleAdornment.AdornCullingMode EnumItem Enum.AdornCullingMode.Automatic
+WireframeHandleAdornment.AlwaysOnTop boolean false
+WireframeHandleAdornment.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+WireframeHandleAdornment.SizeRelativeOffset Vector3 0, 0, 0
+WireframeHandleAdornment.ZIndex -1
+WireframeHandleAdornment.Adornee nil nil
+WireframeHandleAdornment.Color3 Color3 0.0509804, 0.411765, 0.67451
+WireframeHandleAdornment.Transparency 0
+WireframeHandleAdornment.Visible boolean true

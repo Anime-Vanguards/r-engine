@@ -1,0 +1,43 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_model/20261218T061757Z-63a8
+# captured: 2026-12-18
+primary-default nil
+world-pivot-type CFrame
+new-pivot 5.00000 2.00000 0.00000
+set-pivot 1.00000 2.00000 3.00000
+world-pivot 1.00000 2.00000 3.00000
+pivot-after-part-moved 1.00000 2.00000 3.00000
+primary-set true
+primary-pivot 10.00000 4.00000 0.00000
+primary-pivot-follows 0.00000 40.00000 0.00000
+primary-outside-read true
+primary-cleared nil
+bbox-count 2
+bbox-types CFrame Vector3
+bbox-center 5.00000 0.00000 0.00000
+bbox-size 12.00000 4.00000 6.00000
+extents 12.00000 4.00000 6.00000
+extents-type Vector3
+bbox-primary-center 5.00000 0.00000 0.00000
+bbox-primary-look -1.00000 0.00000 0.00000
+bbox-primary-size 6.00000 4.00000 12.00000
+extents-primary 6.00000 4.00000 12.00000
+scale-default 1
+scale-type number
+scale-to-2 2
+scale-to-2-size 4.00000 8.00000 12.00000
+scale-to-2-position 20.00000 0.00000 0.00000
+scale-to-2-rolloff 10.00000
+scale-to-half 0.5
+scale-to-half-size 1.00000 2.00000 3.00000
+scale-to-half-position 5.00000 0.00000 0.00000
+scale-back 1
+scale-back-size 2 4 6
+scale-back-position 10 0 0
+scale-back-rolloff 5
+move-to-primary 5000.00000 500.00000 5000.00000
+move-to-other 5004.00000 500.00000 5000.00000
+move-to-blocked-up true
+move-to-blocked-xz 6000.00000 6000.00000
+translate-root 1.00000 2.00000 3.00000 look -1.00000 0.00000 0.00000
+translate-other 1.00000 5.00000 3.00000 look 0.00000 0.00000 -1.00000

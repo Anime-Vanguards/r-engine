@@ -1,0 +1,50 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_vector/20261218T061754Z-4c24
+# captured: 2026-12-18
+zero 0 0 0
+one 1 1 1
+zero-equals-create true one true
+create-two 1 2 0
+create 1 2 3
+create-equal true
+create-type vector
+fields-upper 4 5 6
+magnitude 13
+magnitude-zero 0
+magnitude-negative 7
+normalize 0 0 1
+normalize-negative -1 0 0
+normalize-magnitude 1.00000
+normalize-zero nan nan nan
+cross -3 6 -3
+cross-xy 0 0 1
+cross-yx 0 0 -1
+cross-parallel 0 0 0
+dot 32
+dot-perpendicular 0
+dot-negative -3
+angle-right 1.57080
+angle-opposite 3.14159
+angle-same 0.00000
+angle-axis-size 1.57080 1.57080
+angle-axis-flips-sign true
+floor -3 5 8
+ceil -2 6 9
+abs 2 4 6
+sign -1 1 0
+clamp 1 0 0.5
+clamp-equal-bounds 2 2 2
+clamp-max-below-min-raises true
+lerp-0 0 0 0
+lerp-half 5 10 15
+lerp-1 10 20 30
+lerp-2 20 40 60
+lerp-negative -10 -20 -30
+max 4 5 9
+min 0 0 -8
+max-one 1 2 3
+min-one 1 2 3
+max-nan-first nan 1 1
+max-nan-later 5 1 1
+min-nan-first nan 0 0
+min-nan-later 5 0 0

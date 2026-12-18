@@ -1,0 +1,81 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_lua_globals/20261218T061757Z-892d
+# captured: 2026-12-18
+G-type table
+VERSION-type string
+assert-returns 1 2 three
+assert-zero-passes 0 empty-string true
+assert-default-message true
+assert-message true
+assert-false-raises true
+error-level0 no position
+error-level0-function leveled
+error-level1-default @40: plain
+error-level1 @42: leveled
+error-level2 @45: leveled
+error-table-value true
+gcinfo number true
+getmetatable-none nil
+getmetatable-table true
+getmetatable-field hidden
+getmetatable-string The metatable is locked
+getmetatable-instance The metatable is locked
+ipairs-returns function true 0
+ipairs 1=10 2=20 3=30
+ipairs-step 1 10 / 3 30
+newproxy-type userdata userdata
+newproxy-no-metatable nil
+newproxy-metatable table empty true
+newproxy-__type userdata
+newproxy-false nil
+newproxy-unique false
+next-empty nil
+next-first only 1
+next-after-last nil
+next-array 1 a
+pairs-visits 3 6
+pcall-ok true 5 6
+pcall-error false failed
+pcall-no-results 1
+rawequal-eq-metamethod true false
+rawequal-same true
+rawequal-types false
+rawequal-nil true
+rawequal-number true
+rawequal-vector true
+rawequal-boolean false
+rawget-missing nil indexed from __index
+rawget-own o
+rawlen-table 3 operator 99
+rawlen-string 5
+rawlen-number-raises true
+rawset-returns-table true
+rawset-bypasses value newindex-calls 0
+require-missing-raises true
+select-count 3
+select-count-none 0
+select-index b c
+select-negative c
+select-negative-two b c
+setmetatable-returns true
+setmetatable-nil-removes nil
+setmetatable-locked-raises true
+tonumber 10 3.5 1000
+tonumber-number 42
+tonumber-hex-prefix 31 16
+tonumber-base 255 255 2 511
+tonumber-base36 35 35 1295 10
+tonumber-refuses nil nil nil nil nil
+tostring-metamethod custom text
+tostring-type string
+type nil number string boolean table vector function thread userdata buffer
+unpack a b c
+unpack-i b c
+unpack-range b c
+unpack-empty-range 0
+unpack-past-end b c nil nil count 4
+unpack-too-large-raises true
+xpcall-ok true 21 42
+xpcall-error false handled: boom
+xpcall-error-object true
+xpcall-handler-stack true

@@ -1,0 +1,23 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_humanoid_description_methods/20261218T061757Z-832d
+# captured: 2026-12-18
+add Salute=3360689775
+add-changed 1 Salute=3360689775
+add-same-name Salute=3360689775,4849487550
+add-same-name-changed 1 Salute=3360689775,4849487550
+add-repeat-changed 1
+emotes-type table
+set Agree=4849487550 Disagree=4849495710 Salute=3360689775
+set-changed 1 Agree=4849487550 Disagree=4849495710 Salute=3360689775
+remove Agree=4849487550 Salute=3360689775
+remove-changed 1 Agree=4849487550 Salute=3360689775
+remove-unknown ok
+remove-unknown-changed 0
+equipped 2 1:Salute 2:Agree
+equipped-changed 1 2 1:Salute 2:Agree
+equipped-tables 2 1:Agree 3:Salute
+equipped-tables-changed 1 2 1:Agree 3:Salute
+set-accessories-hat 4819740796
+get-accessories-rigid true true
+get-accessories-layered false true
+get-accessories-hat-type Hat

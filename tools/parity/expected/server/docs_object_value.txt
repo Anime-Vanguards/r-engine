@@ -1,0 +1,13 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_object_value/20261218T061756Z-892d
+# captured: 2026-12-18
+classname ObjectValue
+isa-valuebase true
+value-ref true
+value-nil nil
+value-self true
+changed-count 1
+changed-args 1
+changed-type Instance
+changed-value true Other
+changed-on-rename 0

@@ -1,0 +1,17 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_audio_fader/20261218T061800Z-63a8
+# captured: 2026-12-18
+classname AudioFader
+inputs [Input]
+outputs [Output]
+bypass-on true
+bypass-off false
+volume 2.5 2.50000
+volume 10 10.00000
+volume 0 0.00000
+connected-input 1 true
+connected-output 1 true
+wiring-events 2
+wiring-input true Input true true
+wiring-output true Output true true
+self-loop-connected false

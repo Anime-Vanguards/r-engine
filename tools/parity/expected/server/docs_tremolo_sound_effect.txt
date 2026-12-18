@@ -1,0 +1,10 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_tremolo_sound_effect/20261218T061754Z-3a20
+# captured: 2026-12-18
+isa-soundeffect true
+Depth-default 1.00000
+Duty-default 0.50000
+Frequency-default 5.00000
+Depth 0.25 0.25000
+Duty 0.25 0.25000
+Frequency 3 3.00000

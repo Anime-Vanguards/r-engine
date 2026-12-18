@@ -1,0 +1,14 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_axes/20261218T061800Z-4c24
+# captured: 2026-12-18
+none x=false y=false z=false top=false bottom=false left=false right=false back=false front=false
+axis-x-z x=true y=false z=true top=false bottom=false left=true right=true back=true front=true
+axis-y x=false y=true z=false top=true bottom=true left=false right=false back=false front=false
+axis-all x=true y=true z=true top=true bottom=true left=true right=true back=true front=true
+normal-top-right x=true y=true z=false top=true bottom=true left=true right=true back=false front=false
+normal-bottom x=false y=true z=false top=true bottom=true left=false right=false back=false front=false
+normal-left x=true y=false z=false top=false bottom=false left=true right=true back=false front=false
+normal-front x=false y=false z=true top=false bottom=false left=false right=false back=true front=true
+normal-back x=false y=false z=true top=false bottom=false left=false right=false back=true front=true
+mixed-six x=true y=true z=false top=true bottom=true left=true right=true back=false front=false
+typeof Axes

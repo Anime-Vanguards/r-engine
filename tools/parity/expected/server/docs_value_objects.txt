@@ -1,0 +1,6 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_value_objects/20261218T061754Z-0907
+# captured: 2026-12-18
+ObjectValue holds it true, Changed 1 time, with it true
+RayValue holds it true, Changed 1 time, with it true
+Vector3Value holds it true, Changed 1 time, with it true

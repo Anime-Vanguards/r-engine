@@ -1,0 +1,46 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_model_mesh_decal_edges/20261218T061752Z-63a8
+# captured: 2026-12-18
+lod-read error The current thread cannot read 'LevelOfDetail' (lacking capability PluginOrOpenCloud)
+lod-write error The current thread cannot write 'LevelOfDetail' (lacking capability PluginOrOpenCloud)
+extents-empty ok 0.00000 0.00000 0.00000
+bbox-empty ok 0.00000 0.00000 0.00000 / 0.00000 0.00000 0.00000
+world-pivot-fresh 10.00000 4.00000 0.00000
+scale-to-zero error Only positive non-zero scale values are allowed.
+scale-to-negative error Only positive non-zero scale values are allowed.
+scale-to-nan ok 1
+primary-outside-later Part
+primary-folder error Expected BasePart got Folder for Model.PrimaryPart.
+mesh-id-default ""
+mesh-content-default None nil
+mesh-texture-default "" None nil
+mesh-double-sided-default false
+mesh-id-write error The current thread cannot write 'MeshId' (lacking capability NotAccessible)
+mesh-content-write error The current thread cannot write 'MeshContent' (lacking capability NotAccessible)
+mesh-texture-id-empty None nil
+mesh-texture-content-none ""
+union-performance error The current thread cannot write 'RenderFidelity' (lacking capability PluginOrOpenCloud)
+union-triangle-count 0
+union-triangle-write error The current thread cannot write 'TriangleCount' (lacking capability RobloxEngine)
+union-smoothing-default 0
+union-use-part-color-default false
+substitute-part ok 
+substitute-empty-union ok 
+special-mesh-type-default Head
+special-defaults 0.00000 0.00000 0.00000 / 1.00000 1.00000 1.00000 / 1.00000 1.00000 1.00000
+file-mesh-id-empty None nil
+file-mesh-content-none ""
+file-texture-id-empty None nil
+decal-defaults Front 0 0 1 true
+decal-color-default 1 1 1
+decal-uv-default 0 0 1 1
+decal-emissive-negative ok 0
+decal-emissive-tint-out-of-range ok 1 0 0.5
+decal-transparency-out-of-range ok 1.5
+texture-defaults 0 0 2 2
+texture-studs-zero ok 2
+texture-studs-negative ok 2
+surface-defaults Overlay 1 1 1 1
+surface-emissive-tint-default 1 1 1
+surface-emissive-mask-default None nil
+surface-color-map-write error The current thread cannot write 'ColorMapContent' (lacking capability Plugin)

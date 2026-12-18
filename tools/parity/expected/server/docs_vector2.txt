@@ -1,0 +1,62 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_vector2/20261218T061753Z-892d
+# captured: 2026-12-18
+new-defaults 0 0
+new-one-arg 7 0
+new 1 2
+new-negative -3.5 -0.25
+zero 0 0 magnitude 0
+one 1 1
+x-axis 1 0
+y-axis 0 1
+x-read-only true 1 2
+magnitude 5
+magnitude-negative 13
+unit 0 1
+unit-negative -1 0
+unit-length 1.00000
+unit-zero nan nan
+abs 2 4
+ceil -2 6
+floor -3 5
+sign -1 1
+sign-zero 0 -1
+cross-xy 1
+cross-yx -1
+cross -2
+cross-parallel 0
+cross-type number
+angle-right 1.57080
+angle-clockwise-unsigned 1.57080
+angle-opposite 3.14159
+angle-same 0.00000
+angle-signed-ccw 1.57080
+angle-signed-cw -1.57080
+angle-signed-false 1.57080
+dot 11
+dot-perpendicular 0
+dot-opposite -6
+lerp-0 0 0
+lerp-half 5 10
+lerp-1 10 20
+lerp-2 20 40
+lerp-negative -10 -20
+lerp-offset 3 2
+max 4 9
+min 0 -9
+max-one 2 3
+min-one -1 -3
+fuzzy-equal true
+fuzzy-far false
+fuzzy-at-epsilon true
+fuzzy-past-epsilon true
+fuzzy-one-component true
+add 4 7
+sub -2 -3
+mul 8 -15
+div 4 1.5
+mul-number 3 -6
+div-number 0.5 1.25
+add-type Vector2
+new-from-vector2int16 true 0 0
+new-from-vector2int16-components 1 2

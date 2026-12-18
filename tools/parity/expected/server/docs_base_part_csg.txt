@@ -1,0 +1,31 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_base_part_csg/20261218T061800Z-63a8
+# captured: 2026-12-18
+union-ok true
+union-class UnionOperation true
+union-name Union
+union-parent nil
+union-color 1 0 0
+union-look 0.25 0.5 Mossy
+union-flags true false
+union-originals true true
+intersect-ok true
+intersect-class IntersectOperation true
+intersect-name Intersection
+intersect-parent nil
+intersect-color 1 0 0
+intersect-look 0.25 0.5 Mossy
+intersect-flags true false
+intersect-originals true true
+subtract-ok true
+subtract-class UnionOperation true
+subtract-name Union
+subtract-parent nil
+subtract-color 1 0 0
+subtract-look 0.25 0.5 Mossy
+subtract-flags true false
+subtract-originals true true
+subtract-empty-fails true
+subtract-hole false true true
+union-corner true true false
+intersect-turned true true false

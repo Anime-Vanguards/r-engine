@@ -1,0 +1,114 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_defaults_animation/20261218T061753Z-832d
+# captured: 2026-12-18
+Animation.AnimationContent Content None nil
+Animation.AnimationId ""
+AnimationNodeDefinition.NodeId ""
+AnimationNodeDefinition.NodeType EnumItem Enum.AnimationNodeType.InvalidNode
+AnimationPlayer.AnimationContent Content None nil
+AnimationPlayer.AutoPlay boolean true
+AnimationPlayer.Enabled boolean true
+AnimationPlayer.IsPlaying boolean false
+AnimationPlayer.Loop boolean true
+AnimationPlayer.Speed 1
+AnimationPlayer.TimePosition 0
+AnimationValueNodeDefinition.NodeId ""
+AnimationValueNodeDefinition.NodeType EnumItem Enum.AnimationValueNodeType.Invalid
+Animator.EvaluationThrottled boolean false
+Animator.PreferLodEnabled boolean true
+AvatarAnimationRules.AnimationPacksMode EnumItem Enum.AvatarSettingsAnimationPacksMode.PlayerChoice
+AvatarAnimationRules.ClimbAnimationOverride -1
+AvatarAnimationRules.FallAnimationOverride -1
+AvatarAnimationRules.IdleAltAnimationOverride -1
+AvatarAnimationRules.IdleAnimationOverride -1
+AvatarAnimationRules.JumpAnimationOverride -1
+AvatarAnimationRules.MoodAnimationOverride -1
+AvatarAnimationRules.RunAnimationOverride -1
+AvatarAnimationRules.SwimAnimationOverride -1
+AvatarAnimationRules.SwimIdleAnimationOverride -1
+AvatarAnimationRules.WalkAnimationOverride -1
+CompositeValueCurve.CurveType EnumItem Enum.CompositeValueCurveType.NumberRange
+CurveAnimation.Length 0
+CurveAnimation.Loop boolean true
+CurveAnimation.Priority EnumItem Enum.AnimationPriority.Action
+EulerRotationCurve.RotationOrder EnumItem Enum.RotationOrder.XYZ
+FaceControls.ChinRaiser 0
+FaceControls.ChinRaiserUpperLip 0
+FaceControls.Corrugator 0
+FaceControls.EyesLookDown 0
+FaceControls.EyesLookLeft 0
+FaceControls.EyesLookRight 0
+FaceControls.EyesLookUp 0
+FaceControls.FlatPucker 0
+FaceControls.Funneler 0
+FaceControls.JawDrop 0
+FaceControls.JawLeft 0
+FaceControls.JawRight 0
+FaceControls.LeftBrowLowerer 0
+FaceControls.LeftCheekPuff 0
+FaceControls.LeftCheekRaiser 0
+FaceControls.LeftDimpler 0
+FaceControls.LeftEyeClosed 0
+FaceControls.LeftEyeUpperLidRaiser 0
+FaceControls.LeftInnerBrowRaiser 0
+FaceControls.LeftLipCornerDown 0
+FaceControls.LeftLipCornerPuller 0
+FaceControls.LeftLipStretcher 0
+FaceControls.LeftLowerLipDepressor 0
+FaceControls.LeftNoseWrinkler 0
+FaceControls.LeftOuterBrowRaiser 0
+FaceControls.LeftUpperLipRaiser 0
+FaceControls.LipPresser 0
+FaceControls.LipsTogether 0
+FaceControls.LowerLipSuck 0
+FaceControls.MouthLeft 0
+FaceControls.MouthRight 0
+FaceControls.Pucker 0
+FaceControls.RightBrowLowerer 0
+FaceControls.RightCheekPuff 0
+FaceControls.RightCheekRaiser 0
+FaceControls.RightDimpler 0
+FaceControls.RightEyeClosed 0
+FaceControls.RightEyeUpperLidRaiser 0
+FaceControls.RightInnerBrowRaiser 0
+FaceControls.RightLipCornerDown 0
+FaceControls.RightLipCornerPuller 0
+FaceControls.RightLipStretcher 0
+FaceControls.RightLowerLipDepressor 0
+FaceControls.RightNoseWrinkler 0
+FaceControls.RightOuterBrowRaiser 0
+FaceControls.RightUpperLipRaiser 0
+FaceControls.TongueDown 0
+FaceControls.TongueOut 0
+FaceControls.TongueUp 0
+FaceControls.UpperLipSuck 0
+FloatCurve.Length 0
+IKControl.ChainRoot nil nil
+IKControl.Enabled boolean true
+IKControl.EndEffector nil nil
+IKControl.EndEffectorOffset CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+IKControl.Offset CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+IKControl.Pole nil nil
+IKControl.Priority 0
+IKControl.SmoothTime 0.05
+IKControl.Target nil nil
+IKControl.Type EnumItem Enum.IKControlType.Transform
+IKControl.Weight 1
+Keyframe.Time 0
+KeyframeMarker.Value ""
+KeyframeSequence.Length 0
+KeyframeSequence.Loop boolean true
+KeyframeSequence.Priority EnumItem Enum.AnimationPriority.Action
+MarkerCurve.Length 0
+NumberPose.Value 0
+NumberPose.EasingDirection EnumItem Enum.PoseEasingDirection.In
+NumberPose.EasingStyle EnumItem Enum.PoseEasingStyle.Linear
+NumberPose.Weight 1
+Pose.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+Pose.MaskWeight 0
+Pose.EasingDirection EnumItem Enum.PoseEasingDirection.In
+Pose.EasingStyle EnumItem Enum.PoseEasingStyle.Linear
+Pose.Weight 1
+RotationCurve.Length 0
+ValueCurve.Length 0
+ValueCurve.ValueType "nil"

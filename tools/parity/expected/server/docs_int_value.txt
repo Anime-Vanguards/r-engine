@@ -1,0 +1,24 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_int_value/20261218T061757Z-63a8
+# captured: 2026-12-18
+classname IntValue
+isa-valuebase true
+value 5 5
+value -12 -12
+value 0 0
+value 9007199254740992 9007199254740992
+value -9007199254740992 -9007199254740992
+round 2.5 3
+round -2.5 -3
+round 0.5 1
+round -0.5 -1
+round 2.3999999999999999 2
+round 2.6000000000000001 3
+round -2.3999999999999999 -2
+round -2.6000000000000001 -3
+round 7.5 8
+changed-count 1
+changed-args 1
+changed-type number
+changed-value 8
+changed-on-rename 0

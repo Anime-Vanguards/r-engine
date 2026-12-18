@@ -1,0 +1,9 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_run_service_context/20261218T061752Z-0907
+# captured: 2026-12-18
+is-edit error The current thread cannot call 'IsEdit' (lacking capability PluginOrOpenCloud)
+run-state error The current thread cannot read 'RunState' (lacking capability PluginOrOpenCloud)
+prediction-status ok Authoritative
+bind-to-simulation ok RBXScriptConnection
+render-step-enum error Unable to cast RenderPriority to int
+render-step-no-function error Argument 3 missing or nil

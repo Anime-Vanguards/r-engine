@@ -1,0 +1,13 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_ray_value/20261218T061755Z-63a8
+# captured: 2026-12-18
+classname RayValue
+isa-valuebase true
+value-type Ray
+value-origin 0 50 0
+value-direction 10 0 0
+changed-count 1
+changed-args 1
+changed-type Ray
+changed-value 1 2 3 0 -4 0
+changed-on-rename 0

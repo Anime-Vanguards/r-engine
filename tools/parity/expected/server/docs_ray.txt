@@ -1,0 +1,19 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_ray/20261218T061755Z-832d
+# captured: 2026-12-18
+new-defaults 0 0 0 0 0 0
+origin 1 2 3
+direction 0 0 5
+unit-origin 1 2 3
+unit-direction 0 0 1
+unit-type Ray
+unit-magnitude 1.00000
+closest 5 0 0
+closest-on-ray 2 0 0
+closest-behind 0 0 0
+closest-offset 1 6 1
+closest-offset-behind 1 1 1
+distance 3
+distance-on-ray 0
+distance-behind 5
+distance-offset 5

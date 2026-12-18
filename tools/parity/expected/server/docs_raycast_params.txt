@@ -1,0 +1,22 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_raycast_params/20261218T062005Z-36ab
+# captured: 2026-12-18
+new-type RaycastParams
+margin-default 0
+size-gradient-default 0
+margin-set 0.5
+size-gradient-set -0.5
+size-gradient-minus-one true -1
+ignore-water-set true
+respect-can-collide-set true
+brute-force-set true
+collision-group-set Default
+filter-type-set Include
+filter-set 1 true
+add-to-filter-instance 2
+add-to-filter-array 3 true
+include-nil miss
+include-empty miss
+include-folder hit
+exclude-folder miss
+include-and-exclude miss

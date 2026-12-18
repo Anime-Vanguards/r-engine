@@ -1,0 +1,14 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_part/20261218T061756Z-3a20
+# captured: 2026-12-18
+classname Part
+isa true true true
+shape-type EnumItem true
+shape Ball Ball 0
+shape Block Block 1
+shape Cylinder Cylinder 2
+shape Wedge Wedge 3
+shape CornerWedge CornerWedge 4
+wedge-isa true true
+cornerwedge-isa true
+new-formfactorpart error

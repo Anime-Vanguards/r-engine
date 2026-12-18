@@ -1,0 +1,12 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_echo_sound_effect/20261218T061758Z-f4ef
+# captured: 2026-12-18
+isa-soundeffect true
+Delay-default 1.00000
+DryLevel-default 0.00000
+Feedback-default 0.50000
+WetLevel-default 0.00000
+Delay 2 2.00000
+DryLevel -20 -20.00000
+Feedback 0.25 0.25000
+WetLevel -20 -20.00000

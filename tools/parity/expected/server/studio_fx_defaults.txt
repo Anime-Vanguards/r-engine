@@ -1,0 +1,147 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_fx_defaults/20261218T061752Z-832d
+# captured: 2026-12-18
+Atmosphere.Color 0.784300029 0.666700006 0.423500001
+Atmosphere.Decay 0.360799998 0.235300004 0.0549000017
+Atmosphere.Density 0.395000011
+Atmosphere.Glare 0
+Atmosphere.Haze 0
+Atmosphere.Offset 0
+Clouds.Color 1 1 1
+Clouds.Cover 0.5
+Clouds.Density 0.699999988
+Clouds.Enabled true
+Sky.MoonAngularSize 11
+Sky.StarCount 3000
+Sky.SkyboxOrientation 0 0 0
+BloomEffect.Enabled true
+BloomEffect.Intensity 0.400000006
+BloomEffect.Size 24
+BloomEffect.Threshold 0.949999988
+BlurEffect.Enabled true
+BlurEffect.Size 24
+ColorCorrectionEffect.Enabled true
+ColorCorrectionEffect.Brightness 0
+ColorCorrectionEffect.Contrast 0
+ColorCorrectionEffect.Saturation 0
+ColorCorrectionEffect.TintColor 1 1 1
+ColorGradingEffect.Enabled true
+ColorGradingEffect.TonemapperPreset Default
+SunRaysEffect.Enabled true
+SunRaysEffect.Intensity 0.25
+SunRaysEffect.Spread 1
+DepthOfFieldEffect.Enabled true
+DepthOfFieldEffect.FarIntensity 0.75
+DepthOfFieldEffect.FocusDistance 0.0500000007
+DepthOfFieldEffect.InFocusRadius 10
+DepthOfFieldEffect.NearIntensity 0.75
+PointLight.Color 1 1 1
+PointLight.Enabled true
+PointLight.Shadows false
+PointLight.Range 8
+SpotLight.Color 1 1 1
+SpotLight.Enabled true
+SpotLight.Shadows false
+SpotLight.Angle 90
+SpotLight.Face Front
+SpotLight.Range 16
+SurfaceLight.Color 1 1 1
+SurfaceLight.Enabled true
+SurfaceLight.Shadows false
+SurfaceLight.Angle 90
+SurfaceLight.Face Front
+SurfaceLight.Range 16
+ParticleEmitter.Acceleration 0 0 0
+ParticleEmitter.Brightness 1
+ParticleEmitter.Color 0:1 1 1 1:1 1 1
+ParticleEmitter.Drag 0
+ParticleEmitter.EmissionDirection Top
+ParticleEmitter.Enabled true
+ParticleEmitter.FlipbookBlendFrames true
+ParticleEmitter.FlipbookFramerate 1 1
+ParticleEmitter.FlipbookIncompatible "Particle texture must be 1024 by 1024 to use flipbooks."
+ParticleEmitter.FlipbookLayout None
+ParticleEmitter.FlipbookMode Loop
+ParticleEmitter.FlipbookSizeX 1
+ParticleEmitter.FlipbookSizeY 1
+ParticleEmitter.FlipbookStartRandom false
+ParticleEmitter.Lifetime 5 10
+ParticleEmitter.LightEmission 0
+ParticleEmitter.LockedToPart false
+ParticleEmitter.Rate 20
+ParticleEmitter.Rotation 0 0
+ParticleEmitter.RotSpeed 0 0
+ParticleEmitter.Shape Box
+ParticleEmitter.ShapeInOut Outward
+ParticleEmitter.ShapePartial 1
+ParticleEmitter.ShapeStyle Volume
+ParticleEmitter.Size 0:1:0 1:1:0
+ParticleEmitter.Speed 5 5
+ParticleEmitter.SpreadAngle 0 0
+ParticleEmitter.Squash 0:0:0 1:0:0
+ParticleEmitter.Texture "rbxasset://textures/particles/sparkles_main.dds"
+ParticleEmitter.TextureContent Uri rbxasset://textures/particles/sparkles_main.dds
+ParticleEmitter.TimeScale 1
+ParticleEmitter.Transparency 0:0:0 1:0:0
+ParticleEmitter.VelocityInheritance 0
+ParticleEmitter.WindAffectsDrag false
+ParticleEmitter.ZOffset 0
+Beam.Attachment0 nil
+Beam.Attachment1 nil
+Beam.Color 0:1 1 1 1:1 1 1
+Beam.CurveSize0 0
+Beam.CurveSize1 0
+Beam.Enabled true
+Beam.FaceCamera false
+Beam.LightEmission 0
+Beam.LightInfluence 0
+Beam.Texture ""
+Beam.TextureContent None nil
+Beam.TextureLength 1
+Beam.TextureMode Stretch
+Beam.Transparency 0:0.5:0 1:0.5:0
+Beam.Width0 1
+Beam.Width1 1
+Beam.ZOffset 0
+Trail.Attachment0 nil
+Trail.Attachment1 nil
+Trail.Color 0:1 1 1 1:1 1 1
+Trail.Enabled true
+Trail.FaceCamera false
+Trail.LightEmission 0
+Trail.LightInfluence 0
+Trail.MinLength 0.100000001
+Trail.Texture ""
+Trail.TextureContent None nil
+Trail.TextureLength 1
+Trail.TextureMode Stretch
+Trail.Transparency 0:0.5:0 1:0.5:0
+Trail.WidthScale 0:1:0 1:1:0
+Fire.Color 0.92549026 0.545098066 0.274509817
+Fire.Enabled true
+Fire.Heat 9
+Fire.SecondaryColor 0.545098066 0.313725501 0.215686291
+Fire.Size 5
+Fire.TimeScale 1
+Smoke.Color 1 1 1
+Smoke.Enabled true
+Smoke.Opacity 0.5
+Smoke.RiseVelocity 1
+Smoke.Size 1
+Smoke.TimeScale 1
+Sparkles.Enabled true
+Sparkles.SparkleColor 0.564705908 0.0980392247 1
+Sparkles.TimeScale 1
+Explosion.BlastPressure 500000
+Explosion.BlastRadius 4
+Explosion.DestroyJointRadiusPercent 1
+Explosion.ExplosionType Craters
+Explosion.Position 0 0 0
+Explosion.TimeScale 1
+Explosion.Visible true
+Highlight.Adornee nil
+Highlight.DepthMode AlwaysOnTop
+Highlight.Enabled true
+Highlight.FillColor 1 0 0
+Highlight.OutlineColor 1 1 1
+Highlight.OutlineTransparency 0

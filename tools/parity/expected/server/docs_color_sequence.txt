@@ -1,0 +1,18 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_color_sequence/20261218T061759Z-f4ef
+# captured: 2026-12-18
+keypoint 0.5 1.00000 0.50000 0.25000
+keypoint-start 0 0.00000 0.00000 1.00000
+keypoint-typeof ColorSequenceKeypoint
+keypoint-value-typeof Color3
+single 2 [0 1.00000 0.00000 0.00000] [1 1.00000 0.00000 0.00000]
+pair 2 [0 1.00000 0.00000 0.00000] [1 0.00000 0.00000 1.00000]
+list 3 [0 1.00000 0.00000 0.00000] [0.5 0.00000 1.00000 0.00000] [1 0.00000 0.00000 1.00000]
+typeof ColorSequence
+equal-single-list true
+equal-pair-list true
+equal-same-gradient false
+eval-0.75 0.372549, 0.372549, 0.892157
+eval-0.75-rounded 0.37255 0.37255 0.89216
+eval-0 1.00000 0.00000 0.00000
+eval-1 0.74510 0.00000 1.00000

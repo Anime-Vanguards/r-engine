@@ -1,0 +1,18 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_part_operation/20261218T061756Z-f4ef
+# captured: 2026-12-18
+union-classname UnionOperation
+union-isa true true true
+intersect-isa IntersectOperation true
+negate-isa NegateOperation true
+render-fidelity-default UnionOperation Automatic
+render-fidelity-default IntersectOperation Automatic
+render-fidelity-default NegateOperation Automatic
+render-fidelity-automatic Automatic
+smoothing-angle-type number
+triangle-count-type number
+triangle-count-integer true
+triangle-count-write-fails true
+use-part-color-type boolean
+use-part-color-set true
+use-part-color-reset false

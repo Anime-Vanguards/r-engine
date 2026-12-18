@@ -1,0 +1,38 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_pathfinding_routes/20261218T061756Z-0907
+# captured: 2026-12-18
+open Success
+open-ends true true
+point-coordinates true
+spacing-huge 2
+spacing-narrower-has-more true
+door Success
+door-used true
+door-too-narrow Success
+door-too-low NoPath
+door-closed NoPath
+door-region NoPath
+door-pass-through Success
+region-cost-1 Success
+region-cost-huge NoPath
+region-other-label Success
+material-cost-100 Success
+material-cost-huge Success
+region-cheap-crossed true
+region-dear-crossed false
+region-label true
+jump Success
+jump-waypoint true
+jump-not-allowed NoPath
+climb Success
+climb-waypoint true
+climb-default NoPath
+chasm NoPath
+link Success
+link-waypoint true
+link-back Success
+link-back-one-way NoPath
+link-forth-one-way Success
+link-turned-forth NoPath
+link-turned-back Success
+link-one-end NoPath

@@ -1,0 +1,13 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_instance_from_existing/20261218T061757Z-f4ef
+# captured: 2026-12-18
+archivable-returned true true
+archivable-class IntValue
+archivable-name Orig
+archivable-value 7
+archivable-children 0 1
+not-archivable-returned true true
+not-archivable-class IntValue
+not-archivable-name Orig
+not-archivable-value 7
+not-archivable-children 0 1

@@ -1,0 +1,13 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_humanoid_description_body/20261218T061758Z-4c24
+# captured: 2026-12-18
+HeadColor 255 0 0
+TorsoColor 0 255 0
+LeftArmColor 0 0 255
+RightArmColor 255 255 0
+LeftLegColor 0 255 255
+RightLegColor 255 0 255
+HeadScale NumberValue HeadScale 1.25
+HeightScale NumberValue BodyHeightScale 1.05
+WidthScale NumberValue BodyWidthScale 0.75
+DepthScale NumberValue BodyDepthScale 0.85

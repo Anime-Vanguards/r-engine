@@ -1,0 +1,123 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_defaults_gui_modifiers/20261218T061752Z-892d
+# captured: 2026-12-18
+UIAspectRatioConstraint.AspectRatio 1
+UIAspectRatioConstraint.AspectType EnumItem Enum.AspectType.FitWithinMaxSize
+UIAspectRatioConstraint.DominantAxis EnumItem Enum.DominantAxis.Width
+UIBlur.Color Color3 1, 1, 1
+UIBlur.Enabled boolean true
+UIBlur.Strength EnumItem Enum.UIBlurStrength.Heavy
+UIBlur.Transparency 0
+UICorner.BottomLeftRadius UDim 0, 8
+UICorner.BottomRightRadius UDim 0, 8
+UICorner.CornerRadius UDim 0, 8
+UICorner.TopLeftRadius UDim 0, 8
+UICorner.TopRightRadius UDim 0, 8
+UIDragDetector.ActivatedCursorIcon ""
+UIDragDetector.ActivatedCursorIconContent Content None nil
+UIDragDetector.BoundingBehavior EnumItem Enum.UIDragDetectorBoundingBehavior.Automatic
+UIDragDetector.BoundingUI nil nil
+UIDragDetector.CursorIcon ""
+UIDragDetector.CursorIconContent Content None nil
+UIDragDetector.DragAxis Vector2 1, 0
+UIDragDetector.DragRelativity EnumItem Enum.UIDragDetectorDragRelativity.Absolute
+UIDragDetector.DragRotation 0
+UIDragDetector.DragSpace EnumItem Enum.UIDragDetectorDragSpace.Parent
+UIDragDetector.DragStyle EnumItem Enum.UIDragDetectorDragStyle.TranslatePlane
+UIDragDetector.DragUDim2 UDim2 {0, 0}, {0, 0}
+UIDragDetector.Enabled boolean true
+UIDragDetector.MaxDragAngle 0
+UIDragDetector.MaxDragTranslation UDim2 {0, 0}, {0, 0}
+UIDragDetector.MinDragAngle 0
+UIDragDetector.MinDragTranslation UDim2 {0, 0}, {0, 0}
+UIDragDetector.ReferenceUIInstance nil nil
+UIDragDetector.ResponseStyle EnumItem Enum.UIDragDetectorResponseStyle.Offset
+UIDragDetector.SelectionModeDragSpeed UDim2 {0, 300}, {0, 300}
+UIDragDetector.SelectionModeRotateSpeed 90
+UIDragDetector.UIDragSpeedAxisMapping EnumItem Enum.UIDragSpeedAxisMapping.XY
+UIFlexItem.FlexMode EnumItem Enum.UIFlexMode.None
+UIFlexItem.GrowRatio 0
+UIFlexItem.ItemLineAlignment EnumItem Enum.ItemLineAlignment.Automatic
+UIFlexItem.ShrinkRatio 0
+UIGradient.Color ColorSequence 0 1 1 1 0 1 1 1 1 0 
+UIGradient.Enabled boolean true
+UIGradient.Offset Vector2 0, 0
+UIGradient.Rotation 0
+UIGradient.Scale 1
+UIGradient.TileMode EnumItem Enum.GradientTileMode.Clamp
+UIGradient.Transparency NumberSequence 0 0 0 1 0 0 
+UIGradient.Type EnumItem Enum.GradientType.Linear
+UIGridLayout.AbsoluteCellCount Vector2 0, 0
+UIGridLayout.AbsoluteCellSize Vector2 100, 100
+UIGridLayout.CellPadding UDim2 {0, 5}, {0, 5}
+UIGridLayout.CellSize UDim2 {0, 100}, {0, 100}
+UIGridLayout.FillDirectionMaxCells 0
+UIGridLayout.StartCorner EnumItem Enum.StartCorner.TopLeft
+UIGridLayout.AbsoluteContentSize Vector2 0, 0
+UIGridLayout.FillDirection EnumItem Enum.FillDirection.Horizontal
+UIGridLayout.HorizontalAlignment EnumItem Enum.HorizontalAlignment.Left
+UIGridLayout.SortOrder EnumItem Enum.SortOrder.Name
+UIGridLayout.VerticalAlignment EnumItem Enum.VerticalAlignment.Top
+UIListLayout.HorizontalFlex EnumItem Enum.UIFlexAlignment.None
+UIListLayout.ItemLineAlignment EnumItem Enum.ItemLineAlignment.Automatic
+UIListLayout.Padding UDim 0, 0
+UIListLayout.VerticalFlex EnumItem Enum.UIFlexAlignment.None
+UIListLayout.Wraps boolean false
+UIListLayout.AbsoluteContentSize Vector2 0, 0
+UIListLayout.FillDirection EnumItem Enum.FillDirection.Vertical
+UIListLayout.HorizontalAlignment EnumItem Enum.HorizontalAlignment.Left
+UIListLayout.SortOrder EnumItem Enum.SortOrder.Name
+UIListLayout.VerticalAlignment EnumItem Enum.VerticalAlignment.Top
+UIPadding.PaddingBottom UDim 0, 0
+UIPadding.PaddingLeft UDim 0, 0
+UIPadding.PaddingRight UDim 0, 0
+UIPadding.PaddingTop UDim 0, 0
+UIPageLayout.Animated boolean true
+UIPageLayout.Circular boolean false
+UIPageLayout.CurrentPage nil nil
+UIPageLayout.EasingDirection EnumItem Enum.EasingDirection.Out
+UIPageLayout.EasingStyle EnumItem Enum.EasingStyle.Back
+UIPageLayout.GamepadInputEnabled boolean true
+UIPageLayout.Padding UDim 0, 0
+UIPageLayout.ScrollWheelInputEnabled boolean true
+UIPageLayout.TouchInputEnabled boolean true
+UIPageLayout.TweenTime 1
+UIPageLayout.AbsoluteContentSize Vector2 0, 0
+UIPageLayout.FillDirection EnumItem Enum.FillDirection.Horizontal
+UIPageLayout.HorizontalAlignment EnumItem Enum.HorizontalAlignment.Left
+UIPageLayout.SortOrder EnumItem Enum.SortOrder.Name
+UIPageLayout.VerticalAlignment EnumItem Enum.VerticalAlignment.Top
+UIScale.Scale 1
+UIShadow.BlurRadius UDim 0, 0
+UIShadow.Color Color3 0, 0, 0
+UIShadow.Enabled boolean true
+UIShadow.Inset boolean false
+UIShadow.Mode EnumItem Enum.ApplyShadowMode.Shape
+UIShadow.Offset UDim2 {0, 0}, {0, 0}
+UIShadow.ShowBehindParent boolean true
+UIShadow.Spread UDim2 {0, 0}, {0, 0}
+UIShadow.Transparency 0
+UIShadow.ZIndex -1
+UISizeConstraint.MaxSize Vector2 INF, INF
+UISizeConstraint.MinSize Vector2 0, 0
+UIStroke.ApplyStrokeMode EnumItem Enum.ApplyStrokeMode.Contextual
+UIStroke.BorderOffset UDim 0, 0
+UIStroke.BorderStrokePosition EnumItem Enum.BorderStrokePosition.Outer
+UIStroke.Color Color3 0, 0, 0
+UIStroke.Enabled boolean true
+UIStroke.LineJoinMode EnumItem Enum.LineJoinMode.Round
+UIStroke.StrokeSizingMode EnumItem Enum.StrokeSizingMode.FixedSize
+UIStroke.Thickness 1
+UIStroke.Transparency 0
+UIStroke.ZIndex 1
+UITableLayout.FillEmptySpaceColumns boolean false
+UITableLayout.FillEmptySpaceRows boolean false
+UITableLayout.MajorAxis EnumItem Enum.TableMajorAxis.RowMajor
+UITableLayout.Padding UDim2 {0, 0}, {0, 0}
+UITableLayout.AbsoluteContentSize Vector2 0, 0
+UITableLayout.FillDirection EnumItem Enum.FillDirection.Vertical
+UITableLayout.HorizontalAlignment EnumItem Enum.HorizontalAlignment.Left
+UITableLayout.SortOrder EnumItem Enum.SortOrder.Name
+UITableLayout.VerticalAlignment EnumItem Enum.VerticalAlignment.Top
+UITextSizeConstraint.MaxTextSize 100
+UITextSizeConstraint.MinTextSize 1

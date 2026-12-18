@@ -1,0 +1,17 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_pose/20261218T061756Z-0907
+# captured: 2026-12-18
+cframe 1 2 3
+cframe-type CFrame
+subposes-new 0
+add-parent true true
+subposes-two 2
+remove-parent nil 1
+add-other ok true
+remove-other ok nil
+easing Cubic InOut
+easing-2 Constant Out
+easing-types true true
+number-pose 0.25
+number-pose-easing Bounce In
+number-pose-base true true

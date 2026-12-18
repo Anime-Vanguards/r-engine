@@ -1,0 +1,20 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_sound_service/20261218T061755Z-832d
+# captured: 2026-12-18
+classname SoundService
+new-ok false
+distancefactor-default 3.33000
+dopplerscale-default 1.00000
+listenertype-default Camera
+getlistener-default Camera nil
+getlistener-cframe CFrame true
+getlistener-objectposition ObjectPosition true
+getlistener-objectcframe ObjectCFrame true
+getlistener-camera Camera nil
+charsounds-enum true
+charsounds-write-refused true
+ambientreverb-enum true
+ambientreverb-set Hangar
+mixertime-type number
+mixertime-monotonic true
+probe-error SoundService:PlayLocalSound only works on a client.

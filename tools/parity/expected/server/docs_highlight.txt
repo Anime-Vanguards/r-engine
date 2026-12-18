@@ -1,0 +1,27 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_highlight/20261218T062008Z-36ab
+# captured: 2026-12-18
+type-DepthMode EnumItem
+type-Enabled boolean
+type-FillColor Color3
+type-FillTransparency number
+type-OutlineColor Color3
+type-OutlineTransparency number
+enum-DepthMode true
+set-Adornee true
+set-Adornee nil nil
+set-DepthMode Occluded Occluded
+set-DepthMode AlwaysOnTop AlwaysOnTop
+set-Enabled false false
+set-Enabled true true
+set-FillColor 255,100,50 255 100 50
+set-FillColor 0,255,125 0 255 125
+set-FillColor 75,150,255 75 150 255
+set-OutlineColor 255,100,50 255 100 50
+set-OutlineColor 0,255,125 0 255 125
+set-OutlineColor 75,150,255 75 150 255
+set-FillTransparency 0.5 0.50000
+set-FillTransparency 1 1.00000
+set-FillTransparency 0 0.00000
+set-OutlineTransparency 1 1.00000
+set-OutlineTransparency 0 0.00000

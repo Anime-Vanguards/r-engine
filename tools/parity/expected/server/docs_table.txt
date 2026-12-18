@@ -1,0 +1,49 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_table/20261218T061754Z-892d
+# captured: 2026-12-18
+clear 0 true true
+clear-reuse 1 again
+clone true 1 2 n true
+clone-independent 1
+clone-unfrozen false
+concat [abcd] [a, b, c, d]
+concat-range [b-c] [c-d] []
+concat-numbers [1+2+3] [x10y]
+concat-empty [] []
+create-filled 3 x x x
+create-empty true
+create-zero true
+find 2 1 4 2
+find-none nil nil nil
+freeze-returns true true
+freeze-write true true true
+freeze-insert true true true
+freeze-unchanged 1 2 2
+freeze-shallow changed false
+isfrozen false true
+insert-pos 1 x 2 3
+insert-first first 1 x 2 3
+insert-append first 1 x 2 3 last 6
+insert-empty a b
+maxn 3 10 0 0
+maxn-sparse 100 2.5
+move-same 2 3 4 4 5 true
+move-overlap-up 1 1 2 3 5
+move-other a 1 2 3 true
+move-part 30 40
+pack 3 1 nil 3
+pack-empty 0 1 3
+remove-last d a b c
+remove-first a b c
+remove-middle 2
+remove-out-of-bounds 0 1 2 3
+remove-empty 0
+sort 1 2 3 5 8 9
+sort-strings apple fig pear
+sort-comp 9 8 5 3 2 1
+sort-field 1 2 3
+sort-invalid-order true
+unpack 3 a b c
+unpack-i b c
+unpack-ij a b / b
+unpack-past-end 4 b c nil nil

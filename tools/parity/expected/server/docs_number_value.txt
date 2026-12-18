@@ -1,0 +1,17 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_number_value/20261218T061757Z-0907
+# captured: 2026-12-18
+classname NumberValue
+isa-valuebase true
+value 0.10000000000000001 true
+value -2.5 true
+value 3.1415926535897931 true
+value 1.7976931348623157e+308 true
+value -1.7976931348623157e+308 true
+value 9007199254740992 true
+value -9007199254740992 true
+changed-count 1
+changed-args 1
+changed-type number
+changed-value 0.10000000000000001
+changed-on-rename 0

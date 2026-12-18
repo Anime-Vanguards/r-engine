@@ -1,0 +1,20 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_audio_analyzer/20261218T061800Z-0907
+# captured: 2026-12-18
+classname AudioAnalyzer
+inputs [Input]
+outputs []
+write-peak-refused true
+write-rms-refused true
+peak-type number rms-type number
+spectrum-enabled false
+spectrum-disabled table 0
+spectrum-enabled-again true
+windowsize-enum true
+windowsize Small Small
+windowsize Medium Medium
+windowsize Large Large
+connected-input 1 true
+wiring-events 2
+wiring 1 true Input true true
+wiring 2 false Input true true

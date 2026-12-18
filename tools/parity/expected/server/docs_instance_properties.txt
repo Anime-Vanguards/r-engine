@@ -1,0 +1,16 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_instance_properties/20261218T061757Z-4c24
+# captured: 2026-12-18
+modified-new-backgroundcolor3 false
+modified-new-rotation false
+modified-new-name false
+modified-set true
+modified-other false
+modified-name true
+styled-modified 45
+styled-default 0
+reset-value 0
+reset-modified false
+reset-styled 0
+styled-signal-same true
+styled-signal-type RBXScriptSignal

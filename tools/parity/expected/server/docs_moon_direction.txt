@@ -1,0 +1,5 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_moon_direction/20261218T062007Z-36ab
+# captured: 2026-12-18
+at 0 a direction true, above the horizon true
+at 12 a direction true, above the horizon false

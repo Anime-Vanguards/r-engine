@@ -1,0 +1,26 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_datatype_errors/20261218T061753Z-0907
+# captured: 2026-12-18
+shuffle-hole error Attempted to shuffle table containing nil values. This is not allowed because the table length may change.
+tween-info-bezier error TweenInfo.new does not support Enum.EasingStyle.Spring or Enum.EasingStyle.Bezier
+tween-info-spring error TweenInfo.new does not support Enum.EasingStyle.Spring or Enum.EasingStyle.Bezier
+tween-info-write error Time member of TweenInfo is read-only and cannot be assigned to
+content-asset-id-huge error Invalid id. Expected a finite value.
+content-asset-id-nan error Invalid id. Expected a finite value.
+content-object-nil error Expected Object, got nil.
+handle-new-string error InstanceHandle.new expects an Instance argument
+handle-wait-zero error illegal argument #2 (timeOut must be greater than 0)
+handle-wait-negative error illegal argument #2 (timeOut must be greater than 0)
+handle-wait-string error @34: invalid argument #2 (number expected, got string)
+shared-frozen-write error SharedTable is frozen
+shared-frozen-increment error SharedTable is frozen
+shared-frozen-clear error SharedTable is frozen
+shared-bad-key error SharedTable keys can only be strings or numbers.
+shared-bad-value error Functions can not be stored in a SharedTable
+shared-increment-missing error Unable to increment the value for key "x" because it does not exist in the SharedTable.
+float-key-right-tangent-linear error Attempting to set a right tangent value on a curve key for which the interpolation mode is not Cubic
+overlap-tolerance-1 error Tolerance outside bounds: Expected 0 - 0.050000, got 1.000000
+raycast-margin-negative error Margin must be finite and greater than or equal to 0, got -1.000000
+raycast-size-gradient-below-minus-one error SizeGradient must be finite and greater than or equal to -1, got -2.000000
+catalog-bundle-types-insert error attempt to modify a readonly table
+catalog-limit-25 ok 25

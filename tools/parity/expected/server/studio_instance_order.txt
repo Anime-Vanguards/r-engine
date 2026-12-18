@@ -1,0 +1,29 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_instance_order/20261218T061752Z-f4ef
+# captured: 2026-12-18
+added-order DescendantAdded:A,DescendantAdded:B,ChildAdded:A
+changed-on-parent Parent
+removed-order DescendantRemoving:A,DescendantRemoving:B,ChildRemoved:A
+children-order C1,C2,C3
+clone-attribute 3 tag true
+from-existing-attribute 3 tag true parent false
+attribute-type-boolean ok boolean
+attribute-type-number ok number
+attribute-type-string ok string
+attribute-type-UDim ok UDim
+attribute-type-UDim2 ok UDim2
+attribute-type-BrickColor ok BrickColor
+attribute-type-Color3 ok Color3
+attribute-type-Vector2 ok Vector2
+attribute-type-Vector3 ok Vector3
+attribute-type-CFrame ok CFrame
+attribute-type-NumberSequence ok NumberSequence
+attribute-type-ColorSequence ok ColorSequence
+attribute-type-NumberRange ok NumberRange
+attribute-type-Rect ok Rect
+attribute-type-EnumItem ok EnumItem
+attribute-type-Font ok Font
+attribute-type-Instance ok InstanceHandle
+attribute-type-table error Array is not a supported attribute type
+attribute-type-function error Function is not a supported attribute type
+attribute-type-Vector3int16 error Vector3int16 is not a supported attribute type

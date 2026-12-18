@@ -1,0 +1,11 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_path/20261218T061756Z-832d
+# captured: 2026-12-18
+create-default Path
+create-parameters Path
+create-new-object true
+not-creatable false
+status-type EnumItem true
+status-read-only false
+inside-solid-status Success
+inside-solid-waypoints table 4

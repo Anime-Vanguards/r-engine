@@ -1,0 +1,11 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_animator/20261218T062010Z-36ab
+# captured: 2026-12-18
+animation-id rbxassetid://507766388
+prefer-lod-default true
+prefer-lod-write false
+throttled-type boolean
+throttled-write error
+playing-new table 0
+track-by-id-none nil
+probe-error Usage error: RegisterKeyframeSequence can only be called in Studio.

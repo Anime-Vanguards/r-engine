@@ -1,0 +1,11 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_lighting_conflict/20261218T061757Z-f4ef
+# captured: 2026-12-18
+default-Ambient 128 128 128
+default-OutdoorAmbient 128 128 128
+default-ShadowSoftness 0.50000
+default-GlobalShadows false
+set-LightingStyle Soft error The current thread cannot write 'LightingStyle' (lacking capability PluginOrOpenCloud)
+set-LightingStyle Realistic error The current thread cannot write 'LightingStyle' (lacking capability PluginOrOpenCloud)
+set-PrioritizeLightingQuality true error The current thread cannot write 'PrioritizeLightingQuality' (lacking capability PluginOrOpenCloud)
+set-PrioritizeLightingQuality false error The current thread cannot write 'PrioritizeLightingQuality' (lacking capability PluginOrOpenCloud)

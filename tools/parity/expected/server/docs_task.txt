@@ -1,0 +1,26 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_task/20261218T061754Z-832d
+# captured: 2026-12-18
+spawn-order before,spawned xy,after
+spawn-returns thread
+spawn-yield s1,caller,s2
+spawn-thread co 1,between,co-resumed 2 status dead
+defer-returns thread
+defer-order a,b,deferred v heartbeats 0,waited
+defer-thread now,defer-co z
+delay-returns thread
+delay-order spawned,caller,deferred,delayed pq
+delay-zero-chain-heartbeats 1
+delay-due-order early,late
+delay-thread delay-co w
+wait-default-heartbeats 1
+wait-returns number at-least-duration true
+wait-zero-returns number
+cancel-returns 0
+cancel-status dead
+cancel-delayed-ran false
+cancel-deferred-ran false
+cancel-waiting-resumed false status dead
+cancel-running false
+cancel-normal false
+desynchronize-outside-actor-raises true

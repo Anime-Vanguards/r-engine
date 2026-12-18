@@ -1,0 +1,31 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_curve_keys/20261218T061759Z-4c24
+# captured: 2026-12-18
+float-new 1.5 4 Cubic
+float-tangents-default nil nil
+float-type FloatCurveKey
+float-new-linear 2 -3 Linear
+float-right-on-cubic ok 0.5
+float-left-on-cubic ok -2
+float-right-on-linear error nil
+float-right-on-constant error nil
+float-left-on-linear ok 0.25
+float-left-on-constant ok 3
+float-interp-clears-right Linear 1 nil
+rotation-new 2 Cubic CFrame
+rotation-value true
+rotation-new-constant 0.5 Constant true
+rotation-type RotationCurveKey
+rotation-right-on-cubic ok 0.5
+rotation-right-on-constant error
+rotation-left-on-constant ok 0.75
+rotation-interp-clears-right Constant nil
+value-new 3 text Constant
+value-tangents-default nil nil
+value-type ValueCurveKey
+value-new-cubic 0.25 Vector2 1 2 Cubic
+value-new-number 42 true
+value-right-on-constant error nil
+value-left-on-constant ok 1
+value-right-on-cubic ok 0.5
+value-interp-clears-right Linear nil

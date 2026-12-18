@@ -1,0 +1,19 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_sound_effect/20261218T061755Z-892d
+# captured: 2026-12-18
+new-soundeffect-ok false
+ChorusSoundEffect isa true enabled true priority 0
+CompressorSoundEffect isa true enabled true priority 0
+DistortionSoundEffect isa true enabled true priority 0
+EchoSoundEffect isa true enabled true priority 0
+EqualizerSoundEffect isa true enabled true priority 0
+FlangeSoundEffect isa true enabled true priority 0
+PitchShiftSoundEffect isa true enabled true priority 0
+ReverbSoundEffect isa true enabled true priority 0
+TremoloSoundEffect isa true enabled true priority 0
+enabled-set false
+enabled-reset true
+priority 5 5
+priority -3 -3
+priority 100 100
+effects-on-sound 2

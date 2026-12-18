@@ -1,0 +1,67 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_sky/20261218T061755Z-3a20
+# captured: 2026-12-18
+default-CelestialBodiesShown true
+default-SunAngularSize 21.00000
+default-MoonTextureId rbxasset://sky/moon.jpg
+default-SunTextureId rbxasset://sky/sun.jpg
+default-SkyboxBk rbxasset://textures/sky/sky512_bk.tex
+default-SkyboxDn rbxasset://textures/sky/sky512_dn.tex
+default-SkyboxFt rbxasset://textures/sky/sky512_ft.tex
+default-SkyboxLf rbxasset://textures/sky/sky512_lf.tex
+default-SkyboxRt rbxasset://textures/sky/sky512_rt.tex
+default-SkyboxUp rbxasset://textures/sky/sky512_up.tex
+default-MoonTextureContent uri rbxasset://sky/moon.jpg
+default-SunTextureContent uri rbxasset://sky/sun.jpg
+default-SkyboxBackContent uri rbxasset://textures/sky/sky512_bk.tex
+default-SkyboxDownContent uri rbxasset://textures/sky/sky512_dn.tex
+default-SkyboxFrontContent uri rbxasset://textures/sky/sky512_ft.tex
+default-SkyboxLeftContent uri rbxasset://textures/sky/sky512_lf.tex
+default-SkyboxRightContent uri rbxasset://textures/sky/sky512_rt.tex
+default-SkyboxUpContent uri rbxasset://textures/sky/sky512_up.tex
+type-CelestialBodiesShown boolean
+type-MoonAngularSize number
+type-MoonTextureContent Content
+type-MoonTextureId string
+type-SkyboxBackContent Content
+type-SkyboxBk string
+type-SkyboxDn string
+type-SkyboxDownContent Content
+type-SkyboxFrontContent Content
+type-SkyboxFt string
+type-SkyboxLeftContent Content
+type-SkyboxLf string
+type-SkyboxOrientation Vector3
+type-SkyboxRightContent Content
+type-SkyboxRt string
+type-SkyboxUp string
+type-SkyboxUpContent Content
+type-StarCount number
+type-SunAngularSize number
+type-SunTextureContent Content
+type-SunTextureId string
+set-SunAngularSize 0 0.00000
+set-SunAngularSize 30 30.00000
+set-SunAngularSize 60 60.00000
+set-SunAngularSize 100 60.00000
+set-SunAngularSize -5 0.00000
+set-CelestialBodiesShown false false
+set-MoonAngularSize 11.00000
+set-StarCount 3000
+set-SkyboxOrientation 30.00000 90.00000 0.00000
+set-MoonTextureId rbxassetid://1818
+set-SunTextureId rbxassetid://1818
+set-SkyboxBk rbxassetid://1818
+set-SkyboxDn rbxassetid://1818
+set-SkyboxFt rbxassetid://1818
+set-SkyboxLf rbxassetid://1818
+set-SkyboxRt rbxassetid://1818
+set-SkyboxUp rbxassetid://1818
+set-MoonTextureContent uri rbxassetid://1919
+set-SunTextureContent uri rbxassetid://1919
+set-SkyboxBackContent uri rbxassetid://1919
+set-SkyboxDownContent uri rbxassetid://1919
+set-SkyboxFrontContent uri rbxassetid://1919
+set-SkyboxLeftContent uri rbxassetid://1919
+set-SkyboxRightContent uri rbxassetid://1919
+set-SkyboxUpContent uri rbxassetid://1919

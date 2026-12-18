@@ -1,0 +1,330 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_defaults_constraints/20261218T061753Z-3a20
+# captured: 2026-12-18
+AlignOrientation.AlignType EnumItem Enum.AlignType.AllAxes
+AlignOrientation.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+AlignOrientation.LookAtPosition Vector3 0, 0, 0
+AlignOrientation.MaxAngularVelocity inf
+AlignOrientation.MaxTorque 10000
+AlignOrientation.Mode EnumItem Enum.OrientationAlignmentMode.TwoAttachment
+AlignOrientation.PrimaryAxis Vector3 1, 0, 0
+AlignOrientation.PrimaryAxisOnly boolean false
+AlignOrientation.ReactionTorqueEnabled boolean false
+AlignOrientation.Responsiveness 10
+AlignOrientation.RigidityEnabled boolean false
+AlignOrientation.SecondaryAxis Vector3 0, 1, 0
+AlignOrientation.Active boolean false
+AlignOrientation.Attachment0 nil nil
+AlignOrientation.Attachment1 nil nil
+AlignOrientation.Color BrickColor Bright blue
+AlignOrientation.Enabled boolean true
+AlignOrientation.Visible boolean false
+AlignPosition.ApplyAtCenterOfMass boolean false
+AlignPosition.ForceLimitMode EnumItem Enum.ForceLimitMode.Magnitude
+AlignPosition.ForceRelativeTo EnumItem Enum.ActuatorRelativeTo.World
+AlignPosition.MaxAxesForce Vector3 10000, 10000, 10000
+AlignPosition.MaxForce 10000
+AlignPosition.MaxVelocity inf
+AlignPosition.Mode EnumItem Enum.PositionAlignmentMode.TwoAttachment
+AlignPosition.Position Vector3 0, 0, 0
+AlignPosition.ReactionForceEnabled boolean false
+AlignPosition.Responsiveness 10
+AlignPosition.RigidityEnabled boolean false
+AlignPosition.Active boolean false
+AlignPosition.Attachment0 nil nil
+AlignPosition.Attachment1 nil nil
+AlignPosition.Color BrickColor Medium stone grey
+AlignPosition.Enabled boolean true
+AlignPosition.Visible boolean false
+AngularVelocity.AngularVelocity Vector3 0, 0, 0
+AngularVelocity.MaxTorque 0
+AngularVelocity.ReactionTorqueEnabled boolean false
+AngularVelocity.RelativeTo EnumItem Enum.ActuatorRelativeTo.World
+AngularVelocity.Active boolean false
+AngularVelocity.Attachment0 nil nil
+AngularVelocity.Attachment1 nil nil
+AngularVelocity.Color BrickColor Bright blue
+AngularVelocity.Enabled boolean true
+AngularVelocity.Visible boolean false
+AnimationConstraint.AngularDamping 1
+AnimationConstraint.AngularStrength 1
+AnimationConstraint.IsKinematic boolean false
+AnimationConstraint.LinearDamping 1
+AnimationConstraint.LinearStrength 1
+AnimationConstraint.MaxForce 10000
+AnimationConstraint.MaxTorque 10000
+AnimationConstraint.Transform CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+AnimationConstraint.Active boolean false
+AnimationConstraint.Attachment0 nil nil
+AnimationConstraint.Attachment1 nil nil
+AnimationConstraint.Color BrickColor Bright blue
+AnimationConstraint.Enabled boolean true
+AnimationConstraint.Visible boolean false
+BallSocketConstraint.LimitsEnabled boolean false
+BallSocketConstraint.MaxFrictionTorque 0
+BallSocketConstraint.Radius 0.15
+BallSocketConstraint.Restitution 0
+BallSocketConstraint.TwistLimitsEnabled boolean false
+BallSocketConstraint.TwistLowerAngle -45
+BallSocketConstraint.TwistUpperAngle 45
+BallSocketConstraint.UpperAngle 45
+BallSocketConstraint.Active boolean false
+BallSocketConstraint.Attachment0 nil nil
+BallSocketConstraint.Attachment1 nil nil
+BallSocketConstraint.Color BrickColor New Yeller
+BallSocketConstraint.Enabled boolean true
+BallSocketConstraint.Visible boolean false
+BodyAngularVelocity.AngularVelocity Vector3 0, 2, 0
+BodyAngularVelocity.MaxTorque Vector3 4000, 4000, 4000
+BodyAngularVelocity.P 1250
+BodyAngularVelocity.angularvelocity Vector3 0, 2, 0
+BodyAngularVelocity.maxTorque Vector3 4000, 4000, 4000
+BodyForce.Force Vector3 0, 1, 0
+BodyForce.force Vector3 0, 1, 0
+BodyGyro.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+BodyGyro.D 500
+BodyGyro.MaxTorque Vector3 400000, 0, 400000
+BodyGyro.P 3000
+BodyGyro.cframe CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+BodyGyro.maxTorque Vector3 400000, 0, 400000
+BodyPosition.D 1250
+BodyPosition.MaxForce Vector3 4000, 4000, 4000
+BodyPosition.P 10000
+BodyPosition.Position Vector3 0, 50, 0
+BodyPosition.maxForce Vector3 4000, 4000, 4000
+BodyPosition.position Vector3 0, 50, 0
+BodyThrust.Force Vector3 0, 1, 0
+BodyThrust.Location Vector3 0, 0, 0
+BodyThrust.force Vector3 0, 1, 0
+BodyThrust.location Vector3 0, 0, 0
+BodyVelocity.MaxForce Vector3 4000, 4000, 4000
+BodyVelocity.P 1250
+BodyVelocity.Velocity Vector3 0, 2, 0
+BodyVelocity.maxForce Vector3 4000, 4000, 4000
+BodyVelocity.velocity Vector3 0, 2, 0
+CylindricalConstraint.AngularActuatorType EnumItem Enum.ActuatorType.None
+CylindricalConstraint.AngularLimitsEnabled boolean false
+CylindricalConstraint.AngularResponsiveness 45
+CylindricalConstraint.AngularRestitution 0
+CylindricalConstraint.AngularSpeed 0
+CylindricalConstraint.AngularVelocity 0
+CylindricalConstraint.CurrentAngle 0
+CylindricalConstraint.InclinationAngle 0
+CylindricalConstraint.LowerAngle -45
+CylindricalConstraint.MotorMaxAngularAcceleration 500000
+CylindricalConstraint.MotorMaxTorque 0
+CylindricalConstraint.RotationAxisVisible boolean false
+CylindricalConstraint.ServoMaxTorque 0
+CylindricalConstraint.SoftlockAngularServoUponReachingTarget boolean false
+CylindricalConstraint.TargetAngle 0
+CylindricalConstraint.UpperAngle 45
+CylindricalConstraint.WorldRotationAxis Vector3 1, 0, 0
+CylindricalConstraint.ActuatorType EnumItem Enum.ActuatorType.None
+CylindricalConstraint.CurrentPosition 0
+CylindricalConstraint.LimitsEnabled boolean false
+CylindricalConstraint.LinearResponsiveness 45
+CylindricalConstraint.LowerLimit 0
+CylindricalConstraint.MotorMaxAcceleration inf
+CylindricalConstraint.MotorMaxForce 0
+CylindricalConstraint.Restitution 0
+CylindricalConstraint.ServoMaxForce 0
+CylindricalConstraint.Size 0.15
+CylindricalConstraint.SoftlockServoUponReachingTarget boolean false
+CylindricalConstraint.Speed 0
+CylindricalConstraint.TargetPosition 0
+CylindricalConstraint.UpperLimit 5
+CylindricalConstraint.Velocity 0
+CylindricalConstraint.Active boolean false
+CylindricalConstraint.Attachment0 nil nil
+CylindricalConstraint.Attachment1 nil nil
+CylindricalConstraint.Color BrickColor New Yeller
+CylindricalConstraint.Enabled boolean true
+CylindricalConstraint.Visible boolean false
+HingeConstraint.ActuatorType EnumItem Enum.ActuatorType.None
+HingeConstraint.AngularResponsiveness 45
+HingeConstraint.AngularSpeed 0
+HingeConstraint.AngularVelocity 0
+HingeConstraint.CurrentAngle 0
+HingeConstraint.LimitsEnabled boolean false
+HingeConstraint.LowerAngle -45
+HingeConstraint.MotorMaxAcceleration 500000
+HingeConstraint.MotorMaxTorque 0
+HingeConstraint.Radius 0.15
+HingeConstraint.Restitution 0
+HingeConstraint.ServoMaxTorque 0
+HingeConstraint.SoftlockServoUponReachingTarget boolean false
+HingeConstraint.TargetAngle 0
+HingeConstraint.UpperAngle 45
+HingeConstraint.Active boolean false
+HingeConstraint.Attachment0 nil nil
+HingeConstraint.Attachment1 nil nil
+HingeConstraint.Color BrickColor New Yeller
+HingeConstraint.Enabled boolean true
+HingeConstraint.Visible boolean false
+LineForce.ApplyAtCenterOfMass boolean false
+LineForce.InverseSquareLaw boolean false
+LineForce.Magnitude 1000
+LineForce.MaxForce inf
+LineForce.ReactionForceEnabled boolean false
+LineForce.Active boolean false
+LineForce.Attachment0 nil nil
+LineForce.Attachment1 nil nil
+LineForce.Color BrickColor Bright blue
+LineForce.Enabled boolean true
+LineForce.Visible boolean false
+LinearVelocity.ForceLimitMode EnumItem Enum.ForceLimitMode.Magnitude
+LinearVelocity.ForceLimitsEnabled boolean true
+LinearVelocity.LineDirection Vector3 1, 0, 0
+LinearVelocity.LineVelocity -0
+LinearVelocity.MaxAxesForce Vector3 1000, 1000, 1000
+LinearVelocity.MaxForce 1000
+LinearVelocity.MaxPlanarAxesForce Vector2 1000, 1000
+LinearVelocity.PlaneVelocity Vector2 0, 0
+LinearVelocity.PrimaryTangentAxis Vector3 1, 0, 0
+LinearVelocity.ReactionForceEnabled boolean true
+LinearVelocity.RelativeTo EnumItem Enum.ActuatorRelativeTo.World
+LinearVelocity.SecondaryTangentAxis Vector3 0, 1, 0
+LinearVelocity.VectorVelocity Vector3 0, 0, 0
+LinearVelocity.VelocityConstraintMode EnumItem Enum.VelocityConstraintMode.Vector
+LinearVelocity.Active boolean false
+LinearVelocity.Attachment0 nil nil
+LinearVelocity.Attachment1 nil nil
+LinearVelocity.Color BrickColor Black
+LinearVelocity.Enabled boolean true
+LinearVelocity.Visible boolean false
+Plane.Active boolean false
+Plane.Attachment0 nil nil
+Plane.Attachment1 nil nil
+Plane.Color BrickColor Medium stone grey
+Plane.Enabled boolean true
+Plane.Visible boolean false
+PlaneConstraint.Active boolean false
+PlaneConstraint.Attachment0 nil nil
+PlaneConstraint.Attachment1 nil nil
+PlaneConstraint.Color BrickColor Medium stone grey
+PlaneConstraint.Enabled boolean true
+PlaneConstraint.Visible boolean false
+PrismaticConstraint.ActuatorType EnumItem Enum.ActuatorType.None
+PrismaticConstraint.CurrentPosition 0
+PrismaticConstraint.LimitsEnabled boolean false
+PrismaticConstraint.LinearResponsiveness 45
+PrismaticConstraint.LowerLimit 0
+PrismaticConstraint.MotorMaxAcceleration inf
+PrismaticConstraint.MotorMaxForce 0
+PrismaticConstraint.Restitution 0
+PrismaticConstraint.ServoMaxForce 0
+PrismaticConstraint.Size 0.15
+PrismaticConstraint.SoftlockServoUponReachingTarget boolean false
+PrismaticConstraint.Speed 0
+PrismaticConstraint.TargetPosition 0
+PrismaticConstraint.UpperLimit 5
+PrismaticConstraint.Velocity 0
+PrismaticConstraint.Active boolean false
+PrismaticConstraint.Attachment0 nil nil
+PrismaticConstraint.Attachment1 nil nil
+PrismaticConstraint.Color BrickColor New Yeller
+PrismaticConstraint.Enabled boolean true
+PrismaticConstraint.Visible boolean false
+RigidConstraint.Active boolean false
+RigidConstraint.Attachment0 nil nil
+RigidConstraint.Attachment1 nil nil
+RigidConstraint.Color BrickColor Medium stone grey
+RigidConstraint.Enabled boolean true
+RigidConstraint.Visible boolean false
+RocketPropulsion.CartoonFactor 0.7
+RocketPropulsion.MaxSpeed 30
+RocketPropulsion.MaxThrust 4000
+RocketPropulsion.MaxTorque Vector3 400000, 400000, 0
+RocketPropulsion.Target nil nil
+RocketPropulsion.TargetOffset Vector3 0, 0, 0
+RocketPropulsion.TargetRadius 4
+RocketPropulsion.ThrustD 0.001
+RocketPropulsion.ThrustP 5
+RocketPropulsion.TurnD 500
+RocketPropulsion.TurnP 3000
+RodConstraint.CurrentDistance 0
+RodConstraint.Length 5
+RodConstraint.LimitAngle0 90
+RodConstraint.LimitAngle1 90
+RodConstraint.LimitsEnabled boolean false
+RodConstraint.Thickness 0.1
+RodConstraint.Active boolean false
+RodConstraint.Attachment0 nil nil
+RodConstraint.Attachment1 nil nil
+RodConstraint.Color BrickColor Black
+RodConstraint.Enabled boolean true
+RodConstraint.Visible boolean false
+RopeConstraint.CurrentDistance 0
+RopeConstraint.Length 5
+RopeConstraint.Restitution 0
+RopeConstraint.Thickness 0.1
+RopeConstraint.WinchEnabled boolean false
+RopeConstraint.WinchForce 10000
+RopeConstraint.WinchResponsiveness 45
+RopeConstraint.WinchSpeed 2
+RopeConstraint.WinchTarget 5
+RopeConstraint.Active boolean false
+RopeConstraint.Attachment0 nil nil
+RopeConstraint.Attachment1 nil nil
+RopeConstraint.Color BrickColor Earth orange
+RopeConstraint.Enabled boolean true
+RopeConstraint.Visible boolean false
+SpringConstraint.Coils 3
+SpringConstraint.CurrentLength 0
+SpringConstraint.Damping 0
+SpringConstraint.FreeLength 1
+SpringConstraint.LimitsEnabled boolean false
+SpringConstraint.MaxForce inf
+SpringConstraint.MaxLength 5
+SpringConstraint.MinLength 0
+SpringConstraint.Radius 0.4
+SpringConstraint.Stiffness 0
+SpringConstraint.Thickness 0.1
+SpringConstraint.Active boolean false
+SpringConstraint.Attachment0 nil nil
+SpringConstraint.Attachment1 nil nil
+SpringConstraint.Color BrickColor Lemon metalic
+SpringConstraint.Enabled boolean true
+SpringConstraint.Visible boolean false
+Torque.RelativeTo EnumItem Enum.ActuatorRelativeTo.Attachment0
+Torque.Torque Vector3 0, 0, 0
+Torque.Active boolean false
+Torque.Attachment0 nil nil
+Torque.Attachment1 nil nil
+Torque.Color BrickColor Bright blue
+Torque.Enabled boolean true
+Torque.Visible boolean false
+TorsionSpringConstraint.Coils 8
+TorsionSpringConstraint.CurrentAngle 0
+TorsionSpringConstraint.Damping 0.01
+TorsionSpringConstraint.LimitsEnabled boolean false
+TorsionSpringConstraint.MaxAngle 45
+TorsionSpringConstraint.MaxTorque inf
+TorsionSpringConstraint.Radius 0.4
+TorsionSpringConstraint.Restitution 0
+TorsionSpringConstraint.Stiffness 100
+TorsionSpringConstraint.Active boolean false
+TorsionSpringConstraint.Attachment0 nil nil
+TorsionSpringConstraint.Attachment1 nil nil
+TorsionSpringConstraint.Color BrickColor Lemon metalic
+TorsionSpringConstraint.Enabled boolean true
+TorsionSpringConstraint.Visible boolean false
+UniversalConstraint.LimitsEnabled boolean false
+UniversalConstraint.MaxAngle 45
+UniversalConstraint.Radius 0.2
+UniversalConstraint.Restitution 0
+UniversalConstraint.Active boolean false
+UniversalConstraint.Attachment0 nil nil
+UniversalConstraint.Attachment1 nil nil
+UniversalConstraint.Color BrickColor New Yeller
+UniversalConstraint.Enabled boolean true
+UniversalConstraint.Visible boolean false
+VectorForce.ApplyAtCenterOfMass boolean false
+VectorForce.Force Vector3 1000, 0, 0
+VectorForce.RelativeTo EnumItem Enum.ActuatorRelativeTo.Attachment0
+VectorForce.Active boolean false
+VectorForce.Attachment0 nil nil
+VectorForce.Attachment1 nil nil
+VectorForce.Color BrickColor Bright blue
+VectorForce.Enabled boolean true
+VectorForce.Visible boolean false

@@ -1,0 +1,21 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_vector3int16/20261218T061753Z-0907
+# captured: 2026-12-18
+new-defaults 0 0 0
+new-one-arg 9 0 0
+new 1 2 3
+new-negative -300 -4 -1000
+new-round-down 2 3 9
+new-bounds -32768 32767 0
+new-overflow -32768 1 -32768
+add 31 -48 10
+sub -29 52 -4
+mul 15 -24 -14
+div 4 3 2
+mul-number 15 -20 0
+mul-number-commutes 15 -20 0
+div-number 4 -3 2
+div-number-toward-zero 3 -3 -4
+types Vector3int16 Vector3int16 Vector3int16
+to-vector3 1 2 3
+vector3-from-whole true 0 0 0

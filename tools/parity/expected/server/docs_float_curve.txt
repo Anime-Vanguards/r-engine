@@ -1,0 +1,24 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_float_curve/20261218T061758Z-4c24
+# captured: 2026-12-18
+length-new 0
+indices-empty 0 0
+keys-empty 0
+length-three 3
+keys-times 0 1 2
+key-at-2 1 6
+key-copy 10
+indices-between 2 3
+value-on-key 0
+value-linear 3
+value-linear-2 8
+value-constant 3
+value-constant-end 7
+length-write error 3
+setkeys-count 3
+setkeys-length 3
+setkeys-times -1 0.5 3
+setkeys-empty 0 0
+remove-default 1 1 2 3 4
+remove-two 2 1 4
+remove-past-end 2 0

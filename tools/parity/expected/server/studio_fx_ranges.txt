@@ -1,0 +1,62 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_fx_ranges/20261218T061752Z-36ab
+# captured: 2026-12-18
+Lighting.ExposureCompensation 10 ok -> 10
+Lighting.ExposureCompensation -10 ok -> -10
+Lighting.AmbientOcclusionIntensity 2 ok -> 1
+Lighting.AmbientOcclusionIntensity -1 ok -> 0
+Atmosphere.StartDistance 200000 ok -> 200000
+Clouds.Cover 2 ok -> 1
+Clouds.Cover -1 ok -> 0
+SunRaysEffect.Spread 2 ok -> 2
+SunRaysEffect.Intensity 2 ok -> 2
+BloomEffect.Threshold 2 ok -> 2
+ColorCorrectionEffect.Saturation -2 ok -> -2
+Sky.StarCount 100000 ok -> 5000
+Sky.StarCount -5 ok -> 0
+Sky.StarCount 2.7 ok -> 2
+Smoke.Opacity 2 ok -> 1
+Smoke.Opacity -1 ok -> 0
+Smoke.RiseVelocity 30 ok -> 25
+Smoke.RiseVelocity -30 ok -> -25
+Smoke.Size 0 ok -> 0.100000001
+Smoke.Size 200 ok -> 100
+Smoke.TimeScale 2 ok -> 2
+Smoke.TimeScale -1 ok -> -1
+Fire.Size 1 ok -> 2
+Fire.Size 50 ok -> 30
+Fire.TimeScale 2 ok -> 2
+Sparkles.TimeScale 2 ok -> 2
+Sparkles.TimeScale -1 ok -> -1
+Explosion.BlastRadius 200 ok -> 100
+Explosion.BlastRadius -1 ok -> 0
+Explosion.DestroyJointRadiusPercent 2 ok -> 1
+Explosion.DestroyJointRadiusPercent -1 ok -> 0
+Explosion.TimeScale 2 ok -> 2
+Trail.Lifetime 0 ok -> 0.00999999978
+Trail.Lifetime 30 ok -> 20
+Trail.Brightness 20000 ok -> 10000
+Trail.Brightness -1 ok -> 0
+Trail.LightEmission 2 ok -> 1
+Trail.WidthScale 2 ok -> 0:2 1:2
+Beam.Brightness 20000 ok -> 10000
+Beam.Brightness -1 ok -> 0
+Beam.Segments 0 ok -> 1
+Beam.Segments 1000 ok -> 1000
+Beam.Segments 2.5 ok -> 2
+Beam.LightEmission 2 ok -> 1
+Highlight.FillTransparency 2 ok -> 2
+Highlight.FillTransparency -1 ok -> -1
+Highlight.OutlineTransparency 2 ok -> 2
+ParticleEmitter.FlipbookFramerate 60 ok -> 60 60
+ParticleEmitter.LightInfluence 2 ok -> 2
+ParticleEmitter.LightEmission 2 ok -> 2
+ParticleEmitter.TimeScale 2 ok -> 1
+ParticleEmitter.TimeScale -1 ok -> 0
+ParticleEmitter.FlipbookSizeX 2.5 ok -> 2
+ParticleEmitter.FlipbookSizeX 0 ok -> 1
+PointLight.Brightness -1 ok -> 0
+PointLight.Brightness 1000 ok -> 1000
+SpotLight.Angle 270 ok -> 180
+SpotLight.Angle -10 ok -> 0
+SurfaceLight.Angle 270 ok -> 180

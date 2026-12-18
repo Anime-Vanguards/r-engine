@@ -1,0 +1,19 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_dialog/20261218T061758Z-832d
+# captured: 2026-12-18
+behavior-type SinglePlayer
+conversation-distance 25
+goodbye-dialog []
+initial-prompt []
+in-use false
+purpose Help
+tone Neutral
+trigger-distance 0
+trigger-distance-above 400
+trigger-distance-below 0
+trigger-distance-inside 400 30
+trigger-offset Vector3 0 0 0
+current-players table 0
+goodbye-choice-active-type boolean
+choice-types boolean string string string
+choice-text Hello / Hi there / Bye

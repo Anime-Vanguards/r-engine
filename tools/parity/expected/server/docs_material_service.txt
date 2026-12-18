@@ -1,0 +1,13 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_material_service/20261218T061757Z-3a20
+# captured: 2026-12-18
+override-type string
+override-set-get ProbeGrass
+override-other-material-unchanged true
+override-set-again ProbeGrass2
+variant-unparented nil
+variant-child variant
+variant-wrong-name nil
+variant-wrong-material nil
+variant-descendant variant
+variant-removed nil

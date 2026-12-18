@@ -1,0 +1,21 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_number_sequence/20261218T061757Z-f4ef
+# captured: 2026-12-18
+keypoint 0.5 2 0
+keypoint-negative-value 0.25 -3 0
+keypoint-envelope 0.25 -3 1.5
+keypoint-typeof NumberSequenceKeypoint
+single 2 [0 4 0] [1 4 0]
+pair 2 [0 2 0] [1 8 0]
+list 3 [0 0 0] [0.5 0.5 0.25] [1 1 0]
+list-two 2 [0 3 1] [1 6 2]
+typeof NumberSequence
+equal-single-list true
+equal-pair-list true
+equal-same-graph false
+equal-other-envelope false
+eval-0.65 0.70000
+eval-0 0
+eval-0.25 0.5
+eval-0.5 1
+eval-1 0

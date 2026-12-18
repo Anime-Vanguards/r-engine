@@ -1,0 +1,15 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_string_value/20261218T061754Z-36ab
+# captured: 2026-12-18
+classname StringValue
+isa-valuebase true
+value hello
+value-empty 0
+value-200000 false false
+value-200001-ok false
+value-200001-error false
+changed-count 1
+changed-args 1
+changed-type string
+changed-value after
+changed-on-rename 0

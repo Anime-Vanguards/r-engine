@@ -1,0 +1,26 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_starter_player/20261218T061755Z-0907
+# captured: 2026-12-18
+jump-height 7.20000
+jump-power 50
+max-slope-angle 89
+use-jump-power true
+walk-speed 16
+camera-mode Classic
+occlusion Zoom 0
+health-distance 100
+name-distance 100
+load-appearance true
+zoom-set 10 100
+zoom-max-below-min 10 10
+zoom-min-above-max 100 100
+computer-camera-enum true
+computer-movement-enum true
+touch-camera-enum true
+touch-movement-enum true
+character-controller-enum true
+auto-jump-type boolean
+break-joints-type boolean
+classic-death-type boolean
+mouse-lock-type boolean
+user-emotes-type boolean

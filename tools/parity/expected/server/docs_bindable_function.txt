@@ -1,0 +1,12 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_bindable_function/20261218T061800Z-892d
+# captured: 2026-12-18
+classname BindableFunction
+invoke-count 3
+invoke-values 7 12 done
+invoke-instance-arg true
+invoke-empty 0
+invoke-last-assigned last 0
+callback-direct-call-ok false
+invoke-unset suspended nil
+invoke-after-set dead 10

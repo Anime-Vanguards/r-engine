@@ -1,0 +1,24 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_pv_instance/20261218T061756Z-f4ef
+# captured: 2026-12-18
+new-fails true
+isa true true
+part-pivot 1.00000 2.00000 3.00000
+part-pivot-type CFrame
+part-pivot-to 10.00000 20.00000 30.00000
+part-pivot-after 10.00000 20.00000 30.00000
+part-pivot-to-rotated 0.00000 5.00000 0.00000 look -1.00000 0.00000 0.00000
+pivot-to-returns 0
+model-pivot 1.00000 1.00000 1.00000
+model-pivot-to 11.00000 21.00000 31.00000
+model-world-pivot 11.00000 21.00000 31.00000
+model-part-a 10.00000 20.00000 30.00000
+model-part-b 14.00000 20.00000 30.00000
+model-descendant-c 10.00000 26.00000 30.00000
+model-rotated-pivot 11.00000 21.00000 31.00000 look -1.00000 0.00000 0.00000
+model-rotated-a 10.00000 20.00000 32.00000
+model-rotated-b 10.00000 20.00000 28.00000
+primary-pivot 5.00000 0.00000 0.00000
+primary-pivot-to-root 0.00000 50.00000 0.00000
+primary-pivot-to-other 0.00000 53.00000 0.00000
+changed-cframe true

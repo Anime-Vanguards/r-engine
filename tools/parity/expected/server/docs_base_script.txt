@@ -1,0 +1,12 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_base_script/20261218T061800Z-3a20
+# captured: 2026-12-18
+enabled-false false disabled true
+disabled-false false enabled true
+disabled-true true enabled false
+enabled-true true disabled false
+source-read-ok false
+source-write-ok false
+local-source-read-ok false
+local-is-script true true
+containers true true true false

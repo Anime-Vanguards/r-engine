@@ -1,0 +1,22 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_sequence_errors/20261218T061752Z-892d
+# captured: 2026-12-18
+range-inverted error NumberRange: invalid range
+number-one-keypoint error NumberSequence: requires at least 2 keypoints
+number-first-not-0 error NumberSequence must start at time=0.0
+number-last-not-1 error NumberSequence must end at time=1.0
+number-descending error NumberSequence: all keypoints must be ordered by time
+number-equal-times ok 4
+number-20-keypoints ok 20
+number-21-keypoints error NumberSequence.new(): table is too long.
+number-empty error NumberSequence: requires at least 2 keypoints
+number-keypoint-time-high ok 1.5
+number-keypoint-negative-envelope ok -1
+color-one-keypoint error ColorSequence: requires at least 2 keypoints
+color-first-not-0 error ColorSequence must start at time=0.0
+color-last-not-1 error ColorSequence must end at time=1.0
+color-descending error ColorSequence: all keypoints must be ordered by time
+color-20-keypoints ok 20
+color-21-keypoints error ColorSequence.new(): table is too long.
+color-keypoint-time-high ok 1.5
+color-keypoint-bright ok 2 -1 0.5

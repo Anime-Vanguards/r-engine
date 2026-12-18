@@ -1,0 +1,35 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_debug/20261218T061758Z-f4ef
+# captured: 2026-12-18
+info-name Named
+info-name-level2 Outer
+info-name-function Arity1
+info-line 32
+info-line-function 10
+info-arity-variadic 2 true
+info-arity-fixed 1 false
+info-arity-none 0 false
+info-function true
+info-function-level1 true
+info-level0-is-info true
+info-source-type string
+info-source-same true
+info-order-la 13 2 true
+info-order-alf 2 true 13 true
+info-count 4
+traceback-type string
+traceback-first-line hello
+traceback-level-default-1 true level-0-1 true
+traceback-level2-shorter true
+traceback-thread-type string
+traceback-thread-first-line thread message
+traceback-thread-level-default-1 true level-0-1 true
+profilebegin-returns 0
+profileend-returns 0
+getmemorycategory-type string
+setmemorycategory-returns-previous true
+getmemorycategory-after-set DocsProbeCategory
+setmemorycategory-again DocsProbeCategory
+resetmemorycategory-returns 0
+resetmemorycategory-restores true
+dumpcodesize-raises true

@@ -1,0 +1,21 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_body_colors/20261218T061800Z-3a20
+# captured: 2026-12-18
+head-brick Really red true
+head-color3 Color3 0.90000 0.10000 0.10000
+head-closest true
+leftarm-brick Bright blue true
+leftarm-color3 Color3 0.10000 0.20000 0.80000
+leftarm-closest true
+leftleg-brick Lime green true
+leftleg-color3 Color3 0.20000 0.90000 0.10000
+leftleg-closest true
+rightarm-brick New Yeller true
+rightarm-color3 Color3 1.00000 1.00000 0.10000
+rightarm-closest true
+rightleg-brick Really black true
+rightleg-color3 Color3 0.05000 0.05000 0.05000
+rightleg-closest true
+torso-brick Institutional white true
+torso-color3 Color3 0.95000 0.95000 0.95000
+torso-closest true

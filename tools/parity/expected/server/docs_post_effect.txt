@@ -1,0 +1,27 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_post_effect/20261218T061756Z-832d
+# captured: 2026-12-18
+BloomEffect-isa-PostEffect true
+BloomEffect-type-Enabled boolean
+BloomEffect-set-Enabled false false
+BloomEffect-set-Enabled true true
+BlurEffect-isa-PostEffect true
+BlurEffect-type-Enabled boolean
+BlurEffect-set-Enabled false false
+BlurEffect-set-Enabled true true
+ColorCorrectionEffect-isa-PostEffect true
+ColorCorrectionEffect-type-Enabled boolean
+ColorCorrectionEffect-set-Enabled false false
+ColorCorrectionEffect-set-Enabled true true
+ColorGradingEffect-isa-PostEffect true
+ColorGradingEffect-type-Enabled boolean
+ColorGradingEffect-set-Enabled false false
+ColorGradingEffect-set-Enabled true true
+SunRaysEffect-isa-PostEffect true
+SunRaysEffect-type-Enabled boolean
+SunRaysEffect-set-Enabled false false
+SunRaysEffect-set-Enabled true true
+DepthOfFieldEffect-isa-PostEffect true
+DepthOfFieldEffect-type-Enabled boolean
+DepthOfFieldEffect-set-Enabled false false
+DepthOfFieldEffect-set-Enabled true true

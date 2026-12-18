@@ -1,0 +1,77 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_lighting/20261218T061757Z-3a20
+# captured: 2026-12-18
+default-AmbientOcclusionIntensity 1.00000
+default-EnvironmentDiffuseScale 0.00000
+default-EnvironmentSpecularScale 0.00000
+default-ExposureCompensation 0.00000
+type-Ambient Color3
+type-AmbientOcclusionIntensity number
+type-Brightness number
+type-ClockTime number
+type-ColorShift_Bottom Color3
+type-ColorShift_Top Color3
+type-EnvironmentDiffuseScale number
+type-EnvironmentSpecularScale number
+type-ExposureCompensation number
+type-FogColor Color3
+type-FogEnd number
+type-FogStart number
+type-GeographicLatitude number
+type-GlobalShadows boolean
+type-LightingStyle EnumItem
+type-OutdoorAmbient Color3
+type-PrioritizeLightingQuality boolean
+type-ShadowSoftness number
+type-TimeOfDay string
+enum-LightingStyle true
+set-Ambient 10 20 30
+set-OutdoorAmbient 255 255 255
+set-AmbientOcclusionIntensity 0 0.00000
+set-AmbientOcclusionIntensity 0.5 0.50000
+set-AmbientOcclusionIntensity 1 1.00000
+set-Brightness 2.00000
+set-ColorShift_Bottom 0 0 255
+set-ColorShift_Top 255 128 0
+set-EnvironmentDiffuseScale 0.50000
+set-EnvironmentSpecularScale 0.25000
+set-ExposureCompensation -5 -5.00000
+set-ExposureCompensation -1 -1.00000
+set-ExposureCompensation 1 1.00000
+set-ExposureCompensation 5 5.00000
+set-FogColor 200 100 50
+set-FogStart 10.00000
+set-FogEnd 500.00000
+set-GeographicLatitude 45.00000
+set-GlobalShadows false false
+set-GlobalShadows true true
+set-ShadowSoftness 0.50000
+timeofday-11:00 clocktime 11.00000
+timeofday-21:30 clocktime 21.50000
+clocktime-changes-timeofday true
+clocktime 14.50000
+get-minutes-type number
+get-minutes 14.5h 870.000
+set-minutes-results 0
+set-minutes 600 clocktime 10.00000
+set-minutes-changes-timeofday true
+get-minutes 700 700.000
+set-minutes 90 clocktime 1.50000
+set-minutes 1500 clocktime 1.00000
+get-minutes 1500 60.000
+sun-type Vector3
+moon-type Vector3
+sun-latitude-changes true
+sun-time-changes true
+changed-Brightness false
+changed-ClockTime false
+changed-Ambient false
+changed-GlobalShadows false
+changed-FogColor none
+changed-FogStart none
+changed-FogEnd none
+changed-Atmosphere.Density none
+changed-sky-added true
+changed-Sky.StarCount true
+changed-Sky.SkyboxOrientation false
+changed-sky-removed true

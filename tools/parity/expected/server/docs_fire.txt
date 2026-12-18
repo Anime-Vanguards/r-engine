@@ -1,0 +1,25 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_fire/20261218T061758Z-f4ef
+# captured: 2026-12-18
+type-Color Color3
+type-Enabled boolean
+type-Heat number
+type-SecondaryColor Color3
+type-Size number
+type-TimeScale number
+set-Color 255 85 0
+set-SecondaryColor 255 255 0
+set-Enabled false false
+set-Enabled true true
+set-Heat -25 -25.00000
+set-Heat 0 0.00000
+set-Heat 10 10.00000
+set-Heat 25 25.00000
+set-Heat 40 25.00000
+set-Heat -40 -25.00000
+set-Size 2 2.00000
+set-Size 5 5.00000
+set-Size 30 30.00000
+set-TimeScale 0 0.00000
+set-TimeScale 0.5 0.50000
+set-TimeScale 1 1.00000
