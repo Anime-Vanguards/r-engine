@@ -85,7 +85,8 @@ def build_face(path):
     chars = [c for c in COVERED if ord(c) in cmap]
     advance = {c: hmtx[cmap[ord(c)]][0] for c in chars}
     nominal = {gid: hmtx[name][0] for gid, name in enumerate(font.getGlyphOrder())}
-    # ligatures: pairs (then triples) HarfBuzz shapes as one glyph
+    # ligatures: pairs HarfBuzz shapes as one glyph, then triples that hold one of those pairs (Roboto's ffi and ffl, whose ff
+    # is two glyphs, extend fi and fl to the left)
     ligatures = {}
     for a in chars:
         for b in chars:
@@ -96,9 +97,12 @@ def build_face(path):
                 ligatures[a + b] = nominal[glyphs[0][1]]
     for pair in list(ligatures):
         for c in chars:
-            glyphs = shaper.shape(pair + c)
-            if len(glyphs) == 1:
-                ligatures[pair + c] = nominal[glyphs[0][1]]
+            if c == ' ':
+                continue
+            for triple in (pair + c, c + pair):
+                glyphs = shaper.shape(triple)
+                if len(glyphs) == 1:
+                    ligatures[triple] = nominal[glyphs[0][1]]
     units = list(chars) + sorted(ligatures, key=lambda text: (-len(text), text))
     width = {**advance, **ligatures}
     kerns = []

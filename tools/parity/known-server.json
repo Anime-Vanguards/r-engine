@@ -2293,14 +2293,6 @@
 		{
 			"line": "BuilderSans rule \"The quick brown fox jumps over the lazy dog and keeps running\" 14 12 ",
 			"why": "BuilderSans in a 12 px frame at size 14 breaks into one line more than Studio: the BuilderSans tables of data/builder-sans.json are solved from Studio recordings at size 100, where each recorded width only bounds a line to half a pixel; a pair that measures a pixel off moves a break; open as TEXT-METRICS-751 (Builder)"
-		},
-		{
-			"line": "Roboto rule \"affluent\" ",
-			"why": "Roboto \"affluent\" at size 20 measures 61 where Studio measures 60: r-engine reads the open Roboto file, whose ffl ligature or kerns measure a pixel wider than the face Studio 0.751 has; open as TEXT-METRICS-751 (font versions)"
-		},
-		{
-			"line": "Roboto rule \"Office\" ",
-			"why": "Roboto \"Office\" at size 48 measures 110 where Studio measures 108: r-engine reads the open Roboto file, whose ffi ligature or kerns measure 2 px wider than the face Studio 0.751 has; open as TEXT-METRICS-751 (font versions)"
 		}
 	],
 	"animation_writes": [
