@@ -1,0 +1,9 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/GeometryService
+# source: docs https://create.roblox.com/docs/parts/solid-modeling
+# written: 2026-12-18, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is a value the pages state exactly)
+split-default 2 parts, parented 0
+split-off 1 parts, parented 0
+one-body 1 parts, parented 0
+origin-1 true
+carried-1 1 0 0 0.5 false true
+split-origins true

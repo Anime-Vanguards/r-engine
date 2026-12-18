@@ -1675,7 +1675,7 @@ impl Unmodeled {
     }
 
     /// `entries` (name, value), in their order, as values an instance holds
-    fn of(entries: &[(String, Variant)]) -> Unmodeled {
+    pub(crate) fn of(entries: &[(String, Variant)]) -> Unmodeled {
         let mut text = Text::default();
         let mut floats: Vec<f32> = Vec::new();
         let mut values: Vec<FlatVariant> = Vec::new();

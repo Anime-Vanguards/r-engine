@@ -125,6 +125,9 @@ pub(crate) const CHECKED_EMULATED: &[(&str, &str)] = &[
     // (tools/parity/probes/argument_checks_members.luau)
     ("GamepadService", "EnableGamepadCursor"),
     ("GeneratedFolder", "SetPrimaryPart"),
+    ("GeometryService", "IntersectAsync"),
+    ("GeometryService", "SubtractAsync"),
+    ("GeometryService", "UnionAsync"),
     ("GuiService", "DismissNotification"),
     ("GuiService", "SendNotification"),
     ("GuiService", "SetGameplayPausedNotificationEnabled"),

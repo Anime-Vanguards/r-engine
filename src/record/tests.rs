@@ -6042,3 +6042,36 @@ fn a_played_values_hash_is_its_jsons() {
     check(&Value::Nil);
     assert!(kinds.len() >= 12 && compared > 2000, "{} kinds, {compared} values", kinds.len());
 }
+
+/// A solid-modelling result carries its mesh into scene.rbxm: `REngineMesh` (world/csg.rs mesh_bytes: each part's colour on its
+/// pieces) and the `InitialSize` it was made at, which no other property of a PartOperation holds
+#[test]
+fn a_solid_modelling_result_records_its_mesh() {
+    let (_, _, scene, _) = record(
+        r#"
+        local function Block(Position, Color)
+            local Part = Instance.new("Part")
+            Part.Anchored = true
+            Part.Size = Vector3.new(4, 4, 4)
+            Part.Position = Position
+            Part.Color = Color
+            Part.Parent = workspace
+            return Part
+        end
+        local Red, Blue = Block(Vector3.new(0, 10, 0), Color3.new(1, 0, 0)), Block(Vector3.new(2, 10, 0), Color3.new(0, 0, 1))
+        -- (GeometryService's: a client refuses BasePart:UnionAsync, and a recording's run is a client's)
+        local Union = game:GetService("GeometryService"):UnionAsync(Red, { Blue }, { SplitApart = false })[1]
+        Union.Name = "Solid"
+        Union.Parent = workspace
+        Red:Destroy()
+        Blue:Destroy()
+        "#,
+        3,
+    );
+    let solid = instance(&scene, &["Solid"]);
+    let Some(Variant::BinaryString(bytes)) = solid.properties.get(&"REngineMesh".into()) else { panic!("no REngineMesh: {:?}", solid.properties.keys()) };
+    let triangles = crate::world::csg::mesh_of(bytes.as_ref()).expect("a mesh");
+    let colours: std::collections::BTreeSet<[u8; 3]> = triangles.iter().map(|(_, tag)| tag.color).collect();
+    assert_eq!(colours.into_iter().collect::<Vec<_>>(), vec![[0, 0, 255], [255, 0, 0]]);
+    assert_eq!(solid.properties.get(&"InitialSize".into()), Some(&Variant::Vector3(rbx_dom_weak::types::Vector3::new(6.0, 4.0, 4.0))));
+}
