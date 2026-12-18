@@ -589,18 +589,39 @@ fn a_harness_patch_removes_and_empties_as_json_does() {
     );
 }
 
-/// The engine Luau's lines as warnings' traces name them stay where main has them (string casts through services.luau's
-/// StringParam, LogService's lines, the prelude's harness call): the profile's code adds no line above them
+/// The line of `source` (1-based) that holds `call`: the first at or after the line holding `anchor`, which each must name once, so a
+/// trace's expected lines follow the code wherever it moves in the file and a trace that names any other line still fails
+fn line_of(source: &str, anchor: &str, call: &str) -> usize {
+    let lines: Vec<&str> = source.lines().collect();
+    let anchors: Vec<usize> = lines.iter().enumerate().filter(|(_, line)| line.contains(anchor)).map(|(index, _)| index).collect();
+    assert_eq!(anchors.len(), 1, "`{anchor}` is not on exactly one line");
+    let at = lines.iter().enumerate().skip(anchors[0]).find(|(_, line)| line.contains(call)).map(|(index, _)| index + 1);
+    at.unwrap_or_else(|| panic!("no `{call}` after `{anchor}`"))
+}
+
+/// The engine Luau's lines as warnings' traces name them: a string cast through services.luau's StringParam, from SharedTableRegistry's
+/// methods and LogService's, under the prelude's harness call. Each expected line is found in the source by its function and its call
 #[test]
 fn engine_luau_trace_lines_stay_where_they_were() {
+    let services = include_str!("lua/services.luau");
+    let prelude = include_str!("lua/prelude.luau");
+    let read = line_of(services, "function StringParam.Read(", "return CastStringParam(Value, Argument)");
+    let name = line_of(services, "local function RegistryName(", "return StringParam.Read(Name, 1)");
+    let get = line_of(services, r#"Method("SharedTableRegistry", "GetSharedTable""#, "Name = RegistryName(Name)");
+    let set = line_of(services, r#"Method("SharedTableRegistry", "SetSharedTable""#, "SharedTables[RegistryName(Name)] = Value");
+    let message = line_of(services, "local function LogMessage(", "return StringParam.Read(Message, Argument)");
+    let info = line_of(services, r#"Method("LogService", Member, Priced("#, "LogLine(Kind, Message, Context, 2)");
+    let priced = line_of(services, "local function Priced(", "local Results = Pack(pcall(Body, ...))");
+    let body = line_of(prelude, "local function CallBody(", "local Packed = table.pack(xpcall(Callback");
     let summary = run_harness("Traces", include_str!("client_profile_tests/traces.luau"), &[]);
     let traces: Vec<&str> = summary["output"].as_array().unwrap().iter().filter_map(|line| line["trace"].as_str()).collect();
+    let tail = format!("r-interface.record:1\nr-interface.prelude:{body} function CallBody\n");
     assert_eq!(
         traces,
         [
-            "r-interface.services:32 function Read\nr-interface.services:1272 function RegistryName\nr-interface.services:1300\nReplicatedStorage.RInterfaceFixtures.Traces:3\nr-interface.record:1\nr-interface.prelude:680 function CallBody\n",
-            "r-interface.services:32 function Read\nr-interface.services:1272 function RegistryName\nr-interface.services:1317\nReplicatedStorage.RInterfaceFixtures.Traces:4\nr-interface.record:1\nr-interface.prelude:680 function CallBody\n",
-            "r-interface.services:32 function Read\nr-interface.services:1580 function LogLine\nr-interface.services:1634\nr-interface.services:45\nReplicatedStorage.RInterfaceFixtures.Traces:7\nReplicatedStorage.RInterfaceFixtures.Traces:6\nr-interface.record:1\nr-interface.prelude:680 function CallBody\n",
+            format!("r-interface.services:{read} function Read\nr-interface.services:{name} function RegistryName\nr-interface.services:{get}\nReplicatedStorage.RInterfaceFixtures.Traces:3\n{tail}"),
+            format!("r-interface.services:{read} function Read\nr-interface.services:{name} function RegistryName\nr-interface.services:{set}\nReplicatedStorage.RInterfaceFixtures.Traces:4\n{tail}"),
+            format!("r-interface.services:{read} function Read\nr-interface.services:{message} function LogLine\nr-interface.services:{info}\nr-interface.services:{priced}\nReplicatedStorage.RInterfaceFixtures.Traces:7\nReplicatedStorage.RInterfaceFixtures.Traces:6\n{tail}"),
         ]
     );
 }

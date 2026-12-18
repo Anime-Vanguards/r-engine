@@ -46,7 +46,13 @@ const expectedDir = (set) => set === 'client' ? `${PARITY}/expected` : `${PARITY
 // sources rules of 2026-12-15 no longer accept those as a source of what Roblox does, so they cannot make a case match.
 export function recording(rel) {
 	if (!existsSync(join(ROOT, rel))) return null;
-	const header = text(rel).split(/\r?\n/).filter((line) => line.startsWith('# '));
+	return headerSource(text(rel).split(/\r?\n/));
+}
+
+// What an expected file's lines say its expected lines came from, as recording() reads them: its header lines, those that start
+// with `# `, decide
+export function headerSource(lines) {
+	const header = lines.filter((line) => line.startsWith('# '));
 	// (a file with the tool's marker is never an unmodified Studio's, whatever else it says)
 	if (header.some((line) => /^# recorded-with:/.test(line))) {
 		const marked = header.some((line) => /^# recorded-with: studio-automation\s*$/.test(line));

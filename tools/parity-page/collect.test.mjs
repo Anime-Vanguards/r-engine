@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { caseSources, coverageGroups, declaredMembers, documentedGaps, NETWORKING, networkingCategory, PHYSICS_PROBES, physicsBoard, physicsCategory, physicsRecorded, physicsScenarios, probeGroup, readDocumented, recording, scriptsCategory, UNMEASURED, unrecordedProbes } from './collect.mjs';
+import { caseSources, coverageGroups, declaredMembers, documentedGaps, NETWORKING, networkingCategory, PHYSICS_PROBES, physicsBoard, physicsCategory, physicsRecorded, physicsScenarios, probeGroup, readDocumented, recording, headerSource, scriptsCategory, UNMEASURED, unrecordedProbes } from './collect.mjs';
 import { readReference, scriptable } from './members.mjs';
 import { renderSite, validate, validateResults } from './render.mjs';
 
@@ -352,9 +352,11 @@ test('a Networking probe whose expected lines have no allowed source on a side i
 	const data = { schema: 1, engine: 'r-engine', repo: 'owner/r-engine', commit: '0'.repeat(40), version: null, measured: '2026-12-16T00:00:00Z', categories: [made.category] };
 	assert.deepEqual(validate(data), []);
 	assert.equal(networkingCategory(rows, { ...probesOnly, recordingOf: () => null }).category.roblox, 'nothing recorded yet');
-	// (the repository's own: a headless session's capture is no allowed source; any paired file that still holds one)
-	const headless = readdirSync(join(PARITY, 'expected', 'loopback')).find((file) => readFileSync(join(PARITY, 'expected', 'loopback', file), 'utf8').includes('a headless play session'));
-	if (headless) assert.equal(recording(`tools/parity/expected/loopback/${headless}`), null);
+	// (a headless session's capture is no allowed source, whatever the repository still holds: its header as such files had it, and
+	// the same session named as a Studio play test's is one)
+	const headless = '# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and one client in processes of their own (the server\'s half a server Script from the server\'s start, the client\'s half a job in the client; script identity 2; Workspace.SignalBehavior Deferred)';
+	assert.equal(headerSource([headless, '# captured: 2026-11-19', 'server: a line']), null);
+	assert.equal(headerSource(["# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server and client; recording parity-loopback/p/2026-12-18-000000-000000", 'server: a line']), 'studio');
 });
 
 test('a physics scenario matches only against takes in the repository that name an allowed recording', () => {
