@@ -6333,7 +6333,7 @@ pub fn make_joints(engine: &Engine, part: InstanceId) -> Result<(), crate::lua::
 }
 
 /// Model:MakeJoints (the Workspace's too): [`make_joints`] for each BasePart below the model, in the tree's order, so two of its
-/// parts join each other (Studio 0.747 and 0.749, legacy-joints/make-joints-surfaces' hinge-model).
+/// parts join each other (Studio 0.747, legacy-joints/make-joints-surfaces' hinge-model).
 pub fn make_model_joints(engine: &Engine, model: InstanceId) -> Result<(), crate::lua::Flow> {
     // (the Workspace's own MakeJoints takes a part list, a plugin's: not measured, it joins nothing as before)
     if !make_joints_on() || model == engine.world().workspace {
@@ -6355,7 +6355,7 @@ fn make_joints_on() -> bool {
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_MAKE_JOINTS, &ON, |value| value != Some("0"))
 }
 
-/// What MakeJoints reads of two touching faces, and the joint they make. Measured on Studio 0.747 and 0.749, a playing server, alike (tools/physics/scenarios/legacy-joints/make-joints-surfaces.luau):
+/// What MakeJoints reads of two touching faces, and the joint they make. Measured on Studio 0.747, a playing server (tools/physics/scenarios/legacy-joints/make-joints-surfaces.luau):
 /// - A Hinge face makes a Rotate, a Motor face a RotateV and a SteppingMotor face a RotateP, whatever the other face is, its
 ///   part the Part0 (the calling part's face first). C1 is [`super::faces::turning_c1`].
 /// - Else a Weld face on either part makes a Weld, a Glue face a Glue, and Studs against Inlet a Snap, the calling part the

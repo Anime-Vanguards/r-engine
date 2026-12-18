@@ -2468,8 +2468,8 @@ fn join_to_outsiders_welds_listed_parts_to_the_faces_they_touch() {
     );
 }
 
-/// r-engine public issue 101: BasePart:MakeJoints and Model:MakeJoints join touching faces by their surfaces, as Studio 0.747 and 0.749
-/// do alike (tools/physics/scenarios/legacy-joints/make-joints-surfaces.luau, whose notes these lines are; a Glue's C1 differs
+/// r-engine public issue 101: BasePart:MakeJoints and Model:MakeJoints join touching faces by their surfaces, as Studio 0.747 does
+/// (tools/physics/scenarios/legacy-joints/make-joints-surfaces.luau, whose notes these lines are; a Glue's C1 differs
 /// there in the signs of its zeros)
 #[test]
 fn make_joints_joins_touching_faces_by_their_surfaces() {

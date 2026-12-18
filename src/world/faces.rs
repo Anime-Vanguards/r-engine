@@ -299,7 +299,7 @@ pub fn weld_c1(listed: &Body, other: &Body, c0: ([f32; 3], f32m::Rot)) -> ([f32;
 
 /// The C1 of a turning joint MakeJoints makes (a Rotate, RotateV or RotateP; `listed` its Part0): the point C0 is at in
 /// `other`'s frame, as [`weld_c1`] gives it, turned as `other`'s face `theirs` would be if it faced the other way, so that
-/// its Z axis is C0's (rows as a client gives them, negative zeros included: Studio 0.747 and 0.749,
+/// its Z axis is C0's (rows as a client gives them, negative zeros included: Studio 0.747,
 /// tools/physics/scenarios/legacy-joints/make-joints-surfaces.luau).
 pub fn turning_c1(listed: &Body, other: &Body, c0: ([f32; 3], f32m::Rot), theirs: Face) -> ([f32; 3], f32m::Rot) {
     (weld_c1(listed, other, c0).0, weld_c0(other, Face { axis: theirs.axis, side: -theirs.side }).1)

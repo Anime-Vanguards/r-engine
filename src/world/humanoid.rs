@@ -311,7 +311,7 @@ fn part_named(state: &State, reflection: &Reflection, names: &Names, holder: Ins
 }
 
 /// The part a Humanoid takes for its limb `name` in the model `holder`: the one that came into the model last, until a part takes the
-/// name by a rename, which makes it the first child of that name again (Studio 0.747 and 0.749, a server and a client:
+/// name by a rename, which makes it the first child of that name again (Studio 0.747, a server and a client:
 /// measure-humanoid/limb-choice, and dead-head-conditions two-heads).
 fn limb(state: &State, reflection: &Reflection, names: &Names, holder: InstanceId, name: &[u8]) -> Option<InstanceId> {
     let newest = state.humanoids.newest.iter().find(|&&(of, part)| {
@@ -385,7 +385,7 @@ fn is_r15(state: &State, names: &Names, id: InstanceId) -> bool {
 
 /// The Humanoids that came into the Workspace give their limbs the flags of their state, evaluated or not, unsignalled and inside the
 /// write that brought them. One that came with its model takes every part of a limb's name in turn, so the last is the limb; one that
-/// came into a model there takes the first (Studio 0.747 and 0.749: measure-humanoid/limb-entry, limb-choice limb-outside-world).
+/// came into a model there takes the first (Studio 0.747: measure-humanoid/limb-entry, limb-choice limb-outside-world).
 pub(super) fn take_limbs(engine: &Engine, state: &mut State) {
     if state.humanoids.arrived.is_empty() {
         return;
@@ -702,7 +702,7 @@ pub(crate) fn step(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> 
 /// Each step, a Humanoid that died in the Workspace breaks its model's joints again, those made since, and gives its head CanCollide
 /// back, with its Changed, while BreakJointsOnDeath, RequiresNeck and EvaluateStateMachine are on: the head joined or not, written or
 /// not, and from the step it dies in. One that came into the Workspace dead does neither, nor one that had no neck to lose when it
-/// died (Studio 0.747 and 0.749: measure-humanoid/dead-head-collision, -triggers, -conditions and -edges, limb-entry neck-*).
+/// died (Studio 0.747: measure-humanoid/dead-head-collision, -triggers, -conditions and -edges, limb-entry neck-*).
 fn corpses(engine: &Rc<Engine>, names: &Names) {
     if engine.state.borrow().humanoids.corpses.is_empty() {
         return;
