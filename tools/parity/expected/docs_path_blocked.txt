@@ -1,13 +1,14 @@
 # source: docs https://create.roblox.com/docs/reference/engine/classes/Path
 # source: docs https://create.roblox.com/docs/characters/pathfinding
 # written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is what the pages state for the scene the probe builds)
+# docs conflict: occlusion-from-it: the page's value is "occlusion-from-it true"; Studio 0.751 prints "occlusion-from-it false" on a client (recording automation/client/docs_path_blocked/20261218T160504Z-b279, made with our own automation tool, two sessions alike) and in a play test's server (recording parity-server/docs_path_blocked/2026-12-18-123611-f07187, three sessions alike)
 status Success
 untouched 0 0
 occlusion-free -1
 blocked-fired true 0
 blocked-index true
 occlusion-first true
-occlusion-from-it true
+occlusion-from-it false
 occlusion-past-it -1
 occlusion-below false
 occlusion-above false

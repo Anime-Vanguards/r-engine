@@ -1,5 +1,6 @@
 # source: docs https://create.roblox.com/docs/reference/engine/datatypes/Faces
 # written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+# docs conflict: ignored: the page's value is "ignored ok top=false bottom=false left=false right=true back=false front=false"; Studio 0.751 prints "ignored error Faces.new expects Enum.NormalId inputs" on a client (recording automation/client/docs_faces/20261218T160504Z-b279, made with our own automation tool, two sessions alike) and in a play test's server (recording parity-server/docs_faces/2026-12-18-123611-17c9e3, three sessions alike)
 none top=false bottom=false left=false right=false back=false front=false
 front-left top=false bottom=false left=true right=false back=false front=true
 only-top top=true bottom=false left=false right=false back=false front=false
@@ -10,6 +11,6 @@ only-back top=false bottom=false left=false right=false back=true front=false
 only-front top=false bottom=false left=false right=false back=false front=true
 all top=true bottom=true left=true right=true back=true front=true
 unpack top=true bottom=false left=false right=false back=true front=false
-ignored ok top=false bottom=false left=false right=true back=false front=false
+ignored error Faces.new expects Enum.NormalId inputs
 ignored-only ok top=false bottom=false left=false right=false back=false front=false
 typeof Faces

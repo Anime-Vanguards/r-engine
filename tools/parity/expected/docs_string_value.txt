@@ -2,13 +2,15 @@
 # source: docs https://create.roblox.com/docs/reference/engine/classes/ValueBase
 # source: docs https://create.roblox.com/docs/reference/engine/classes/Object
 # written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+# docs conflict: value-200000: the page's value is "value-200000 true true"; Studio 0.751 prints "value-200000 false false" on a client (recording automation/client/docs_string_value/20261218T160511Z-4459, made with our own automation tool, two sessions alike) and on the server our own automation tool ran (recording automation/server/docs_string_value/20261218T061754Z-36ab); a Studio play test's client refuses a StringValue of 200,001 characters with "greater than or equal to max length (200000)" (recording parity/studio_instance_errors/2026-12-18-041927-7bc59e)
+# docs conflict: value-200001-error: the page's value is "value-200001-error true"; Studio 0.751 prints "value-200001-error false" on a client (recording automation/client/docs_string_value/20261218T160511Z-4459, made with our own automation tool, two sessions alike) and on the server our own automation tool ran (recording automation/server/docs_string_value/20261218T061754Z-36ab); a Studio play test's client refuses a StringValue of 200,001 characters with "greater than or equal to max length (200000)" (recording parity/studio_instance_errors/2026-12-18-041927-7bc59e)
 classname StringValue
 isa-valuebase true
 value hello
 value-empty 0
-value-200000 true true
+value-200000 false false
 value-200001-ok false
-value-200001-error true
+value-200001-error false
 changed-count 1
 changed-args 1
 changed-type string

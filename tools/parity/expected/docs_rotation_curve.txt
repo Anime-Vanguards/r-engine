@@ -1,18 +1,19 @@
 # source: docs https://create.roblox.com/docs/reference/engine/classes/RotationCurve
 # source: docs https://create.roblox.com/docs/reference/engine/enums/KeyInterpolationMode
 # written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+# docs conflict: key-at-1: the page's value is "key-at-1 0 true"; Studio 0.751 prints no such line (its run stops at: "probe-error RotationCurve index is out of range") on a client (recording automation/client/docs_rotation_curve/20261218T160504Z-b279, made with our own automation tool, two sessions alike) and in a play test's server (recording parity-server/docs_rotation_curve/2026-12-18-123611-f3a5fb, three sessions alike)
+# docs conflict: key-replaced: the page's value is "key-replaced true"; Studio 0.751 prints no such line (its run stops at: "probe-error RotationCurve index is out of range") on a client (recording automation/client/docs_rotation_curve/20261218T160504Z-b279, made with our own automation tool, two sessions alike) and in a play test's server (recording parity-server/docs_rotation_curve/2026-12-18-123611-f3a5fb, three sessions alike)
+# docs conflict: key-copy: the page's value is "key-copy 0"; Studio 0.751 prints no such line (its run stops at: "probe-error RotationCurve index is out of range") on a client (recording automation/client/docs_rotation_curve/20261218T160504Z-b279, made with our own automation tool, two sessions alike) and in a play test's server (recording parity-server/docs_rotation_curve/2026-12-18-123611-f3a5fb, three sessions alike)
+# docs conflict: indices-between: the page's value is "indices-between 1 2"; Studio 0.751 prints no such line (its run stops at: "probe-error RotationCurve index is out of range") on a client (recording automation/client/docs_rotation_curve/20261218T160504Z-b279, made with our own automation tool, two sessions alike) and in a play test's server (recording parity-server/docs_rotation_curve/2026-12-18-123611-f3a5fb, three sessions alike)
+# docs conflict: value-on-key: the page's value is "value-on-key true"; Studio 0.751 prints no such line (its run stops at: "probe-error RotationCurve index is out of range") on a client (recording automation/client/docs_rotation_curve/20261218T160504Z-b279, made with our own automation tool, two sessions alike) and in a play test's server (recording parity-server/docs_rotation_curve/2026-12-18-123611-f3a5fb, three sessions alike)
+# docs conflict: value-constant: the page's value is "value-constant true"; Studio 0.751 prints no such line (its run stops at: "probe-error RotationCurve index is out of range") on a client (recording automation/client/docs_rotation_curve/20261218T160504Z-b279, made with our own automation tool, two sessions alike) and in a play test's server (recording parity-server/docs_rotation_curve/2026-12-18-123611-f3a5fb, three sessions alike)
+# docs conflict: value-constant-2: the page's value is "value-constant-2 true"; Studio 0.751 prints no such line (its run stops at: "probe-error RotationCurve index is out of range") on a client (recording automation/client/docs_rotation_curve/20261218T160504Z-b279, made with our own automation tool, two sessions alike) and in a play test's server (recording parity-server/docs_rotation_curve/2026-12-18-123611-f3a5fb, three sessions alike)
+# docs conflict: value-type: the page's value is "value-type CFrame"; Studio 0.751 prints no such line (its run stops at: "probe-error RotationCurve index is out of range") on a client (recording automation/client/docs_rotation_curve/20261218T160504Z-b279, made with our own automation tool, two sessions alike) and in a play test's server (recording parity-server/docs_rotation_curve/2026-12-18-123611-f3a5fb, three sessions alike)
+# docs conflict: length-write: the page's value is "length-write error 3"; Studio 0.751 prints no such line (its run stops at: "probe-error RotationCurve index is out of range") on a client (recording automation/client/docs_rotation_curve/20261218T160504Z-b279, made with our own automation tool, two sessions alike) and in a play test's server (recording parity-server/docs_rotation_curve/2026-12-18-123611-f3a5fb, three sessions alike)
+# docs conflict: remove-first: the page's value is "remove-first 1 1 2"; Studio 0.751 prints no such line (its run stops at: "probe-error RotationCurve index is out of range") on a client (recording automation/client/docs_rotation_curve/20261218T160504Z-b279, made with our own automation tool, two sessions alike) and in a play test's server (recording parity-server/docs_rotation_curve/2026-12-18-123611-f3a5fb, three sessions alike)
+# docs conflict: remove-more-than-left: the page's value is "remove-more-than-left 2 0"; Studio 0.751 prints no such line (its run stops at: "probe-error RotationCurve index is out of range") on a client (recording automation/client/docs_rotation_curve/20261218T160504Z-b279, made with our own automation tool, two sessions alike) and in a play test's server (recording parity-server/docs_rotation_curve/2026-12-18-123611-f3a5fb, three sessions alike)
 length-new 0
 indices-empty 0 0
 length-three 3
 keys-times 0 1 2
-key-at-1 0 true
-key-replaced true
-key-copy 0
-indices-between 1 2
-value-on-key true
-value-constant true
-value-constant-2 true
-value-type CFrame
-length-write error 3
-remove-first 1 1 2
-remove-more-than-left 2 0
+probe-error RotationCurve index is out of range

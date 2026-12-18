@@ -1,5 +1,7 @@
 # source: docs https://create.roblox.com/docs/reference/engine/classes/Lighting
 # written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (defaults the properties state, each property's documented type, values inside the stated ranges read back, the time members' stated relations, and LightingChanged's stated cases)
+# docs conflict: changed-GlobalShadows: the page's value is "changed-GlobalShadows none"; Studio 0.751 prints "changed-GlobalShadows false" on a client (recording automation/client/docs_lighting/20261218T160512Z-4459, made with our own automation tool, two sessions alike) and in a play test's server (recording parity-server/docs_lighting/2026-12-18-123611-d4f301, three sessions alike)
+# docs conflict: changed-Atmosphere.Density: the page's value is "changed-Atmosphere.Density false"; Studio 0.751 prints "changed-Atmosphere.Density none" on a client (recording automation/client/docs_lighting/20261218T160512Z-4459, made with our own automation tool, two sessions alike) and in a play test's server (recording parity-server/docs_lighting/2026-12-18-123611-d4f301, three sessions alike)
 default-AmbientOcclusionIntensity 1.00000
 default-EnvironmentDiffuseScale 0.00000
 default-EnvironmentSpecularScale 0.00000
@@ -65,11 +67,11 @@ sun-time-changes true
 changed-Brightness false
 changed-ClockTime false
 changed-Ambient false
-changed-GlobalShadows none
+changed-GlobalShadows false
 changed-FogColor none
 changed-FogStart none
 changed-FogEnd none
-changed-Atmosphere.Density false
+changed-Atmosphere.Density none
 changed-sky-added true
 changed-Sky.StarCount true
 changed-Sky.SkyboxOrientation false
