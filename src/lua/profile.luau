@@ -67,6 +67,15 @@ local function Friend(UserId, Profile)
 	return nil
 end
 
+-- An account of the profile's `web.users` by its user id; with a list of them every other id has no account (the Accounts flag)
+local function Account(UserId)
+	local Users = R.Profile and R.Profile.web and R.Profile.web.users
+	if Users then
+		return Users[string.format("%.0f", (R.UserArgument(UserId, 1)))], true
+	end
+	return nil, false
+end
+
 -- `Class`.`Name` answered by Answer(Stub, ...), Stub being the member it replaces
 local function Wrap(Class, Name, Answer)
 	local Stub = Original(Class, Name)
@@ -107,9 +116,16 @@ Wrap("Players", "GetNameFromUserIdAsync", function(Stub, Self, UserId, ...)
 	if Profile and Profile.Name then
 		return Profile.Name
 	end
-	local Found = Friend(UserId)
+	local Found, Accounts = Friend(UserId), false
+	if not Found then
+		Found, Accounts = Account(UserId)
+	end
 	if Found then
 		return Found.name
+	end
+	-- ("This method errors if no account exists with the given UserId")
+	if Accounts then
+		error("Players:GetUserIdFromNameAsync() failed: Unknown user", 0)
 	end
 	return Stub(Self, UserId, ...)
 end)
@@ -117,12 +133,15 @@ Wrap("UserService", "GetUserInfosByUserIdsAsync", function(Stub, Self, UserIds, 
 	local Result = {}
 	for _, UserId in UserIds or {} do
 		local Profile = ProfileOfUser(UserId)
-		local Found = Friend(UserId)
+		local Found, Accounts = Friend(UserId), false
+		if not Found then
+			Found, Accounts = Account(UserId)
+		end
 		if Profile and Profile.Name then
 			table.insert(Result, { Id = UserId, Username = Profile.Name, DisplayName = Profile.DisplayName, HasVerifiedBadge = Profile.HasVerifiedBadge })
 		elseif Found then
 			table.insert(Result, { Id = UserId, Username = Found.name, DisplayName = Found.displayName or Found.name, HasVerifiedBadge = false })
-		else
+		elseif not Accounts then
 			for _, Info in Stub(Self, { UserId }, ...) do
 				table.insert(Result, Info)
 			end
@@ -510,12 +529,45 @@ local function Copied(Value)
 	end
 	return Copy
 end
--- A HumanoidDescription of an avatar's values: each property by its name (a colour as { r, g, b } from 0 to 1, a number, text),
--- then Accessories as SetAccessories takes them (an AccessoryType by its name too)
+-- What an avatar wears, by its asset's AssetType: the HumanoidDescription property that holds its id, or the list of ids
+-- ("comma-separated", HumanoidDescription's page) an accessory's goes into
+local WORN = {
+	Head = "Head", Face = "Face", Torso = "Torso", LeftArm = "LeftArm", RightArm = "RightArm", LeftLeg = "LeftLeg", RightLeg = "RightLeg",
+	Shirt = "Shirt", Pants = "Pants", TShirt = "GraphicTShirt",
+	ClimbAnimation = "ClimbAnimation", FallAnimation = "FallAnimation", IdleAnimation = "IdleAnimation", JumpAnimation = "JumpAnimation",
+	MoodAnimation = "MoodAnimation", RunAnimation = "RunAnimation", SwimAnimation = "SwimAnimation", WalkAnimation = "WalkAnimation",
+}
+local WORN_LISTS = {
+	Hat = "HatAccessory", HairAccessory = "HairAccessory", FaceAccessory = "FaceAccessory", NeckAccessory = "NeckAccessory",
+	ShoulderAccessory = "ShouldersAccessory", FrontAccessory = "FrontAccessory", BackAccessory = "BackAccessory", WaistAccessory = "WaistAccessory",
+}
+local function Wear(Description, Assets)
+	local Lists, Emotes = {}, {}
+	for _, Asset in Assets do
+		local List = WORN_LISTS[Asset.type]
+		if WORN[Asset.type] then
+			Description[WORN[Asset.type]] = Asset.id
+		elseif List then
+			Lists[List] = if Lists[List] then `{Lists[List]},{string.format("%.0f", Asset.id)}` else string.format("%.0f", Asset.id)
+		elseif Asset.type == "EmoteAnimation" then
+			Emotes[Asset.name or tostring(Asset.id)] = { Asset.id }
+		end
+	end
+	for Name, Ids in Lists do
+		Description[Name] = Ids
+	end
+	if next(Emotes) then
+		Description:SetEmotes(Emotes)
+	end
+end
+-- A HumanoidDescription of an avatar's values: what it wears (`assets`, each an id and its AssetType's name), then each property by
+-- its name (a colour as { r, g, b } from 0 to 1, a number, text) and Accessories as SetAccessories takes them (an AccessoryType by
+-- its name too). Its `rigType` is no description's value: the rig's own (CreateHumanoidModelFromUserIdAsync)
 R.DescriptionOf = function(Values)
 	local Description = R.Create("HumanoidDescription")
+	Wear(Description, Values.assets or {})
 	for Name, Value in Values do
-		if Name ~= "Accessories" then
+		if Name ~= "Accessories" and Name ~= "assets" and Name ~= "rigType" then
 			if type(Value) == "table" and typeof(Description[Name]) == "Color3" then
 				Value = Color3.new(Value[1], Value[2], Value[3])
 			end
@@ -549,6 +601,29 @@ for _, Name in { "GetHumanoidDescriptionFromUserId", "GetHumanoidDescriptionFrom
 		end
 		task.wait(WEB_SECONDS)
 		return R.DescriptionOf(Values)
+	end)
+end
+for _, Name in { "GetHumanoidDescriptionFromOutfitId", "GetHumanoidDescriptionFromOutfitIdAsync" } do
+	Wrap("Players", Name, function(Stub, Self, OutfitId, ...)
+		local Outfits = Web("outfits")
+		local Values = Outfits and Outfits[string.format("%.0f", (R.Int64Argument(OutfitId, 1)))]
+		if Values == nil then
+			return Stub(Self, OutfitId, ...)
+		end
+		task.wait(WEB_SECONDS)
+		return R.DescriptionOf(Values)
+	end)
+end
+-- ("a character Model set-up with everything equipped to match the avatar of the user [...] whether that character is currently R6 or R15")
+for _, Name in { "CreateHumanoidModelFromUserId", "CreateHumanoidModelFromUserIdAsync" } do
+	Wrap("Players", Name, function(Stub, Self, UserId, ...)
+		local Avatars = Web("avatars")
+		local Values = Avatars and Avatars[string.format("%.0f", (R.UserArgument(UserId, 1)))]
+		if Values == nil then
+			return Stub(Self, UserId, ...)
+		end
+		task.wait(WEB_SECONDS)
+		return R.Rigs().FromDescription(R.DescriptionOf(Values), Values.rigType == "R6")
 	end)
 end
 -- (a group's info as the web answers it: the profile's table, a new copy each call, its Id the key's)
@@ -672,6 +747,55 @@ R.WebMethods = function(Added)
 			return Function(...)
 		end)
 	end
+	-- (a user's avatar as Players:GetCharacterAppearanceInfoAsync's page lays it out, made from the same values as its
+	-- HumanoidDescription: each asset with its AssetType's number and its name in words ("Face Accessory"), the limbs' BrickColor
+	-- numbers, their colours and the six scales. A user the profile gives no avatar raises an error, whose words are ours)
+	Answer("Players", "GetCharacterAppearanceInfoAsync", "avatars", function(_, UserId)
+		local Values = Web("avatars")[string.format("%.0f", (R.UserArgument(UserId, 1)))]
+		if Values == nil then
+			error(`Players:GetCharacterAppearanceInfoAsync() failed: no avatar of user {UserId}`, 0)
+		end
+		local Description = R.DescriptionOf(Values)
+		local Assets, Emotes, Numbers, Colors = {}, {}, {}, {}
+		for _, Asset in Values.assets or {} do
+			if Asset.type == "EmoteAnimation" then
+				table.insert(Emotes, { assetId = Asset.id, assetName = Asset.name or "" })
+			else
+				local Words = string.gsub(Asset.type, "(%l)(%u)", "%1 %2")
+				table.insert(Assets, { id = Asset.id, assetType = { name = Words, id = Enum.AssetType[Asset.type].Value }, name = Asset.name or "" })
+			end
+		end
+		for Key, Limb in { head = "Head", torso = "Torso", leftArm = "LeftArm", rightArm = "RightArm", leftLeg = "LeftLeg", rightLeg = "RightLeg" } do
+			local Color = Description[Limb .. "Color"]
+			Numbers[Key .. "ColorId"] = BrickColor.new(Color).Number
+			Colors[Key .. "Color3"] = Color
+		end
+		return {
+			playerAvatarType = Values.rigType or "R15",
+			defaultPantsApplied = false,
+			defaultShirtApplied = false,
+			scales = {
+				bodyType = Description.BodyTypeScale,
+				head = Description.HeadScale,
+				height = Description.HeightScale,
+				proportion = Description.ProportionScale,
+				depth = Description.DepthScale,
+				width = Description.WidthScale,
+			},
+			bodyColors = Numbers,
+			bodyColor3s = Colors,
+			assets = Assets,
+			emotes = Emotes,
+		}
+	end)
+	-- ("Can only be called from the server", "The dictionary can include a `BackgroundAssetId` field [...] and a `FrameAssetId` field";
+	-- the errors' words are ours)
+	Answer("Players", "GetProfileConfigurationFromUserIdAsync", "profileConfigurations", function(_, UserId)
+		if R.Side ~= "server" then
+			error("Players:GetProfileConfigurationFromUserIdAsync() can only be called from the server", 0)
+		end
+		return Copied(Web("profileConfigurations")[string.format("%.0f", (R.UserArgument(UserId, 1)))] or {})
+	end)
 	-- (pages of group infos "mirroring the format of those returned by GroupService:GetGroupInfoAsync()": `web.allies` and
 	-- `web.enemies` list ids of `web.groups`)
 	for Member, Name in { GetAlliesAsync = "allies", GetEnemiesAsync = "enemies" } do

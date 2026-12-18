@@ -2513,7 +2513,7 @@ fn month_length(year: i32, month: i32) -> i32 {
 ///   offset past +14:00 or -12:00 is nil; after an offset only white space may follow;
 /// - hours, minutes and seconds past their range roll over; a date that does not exist, a year before 1400 and an
 ///   instant outside 1400-01-01 to 9999-12-31T23:59:59.999Z after the offset are nil.
-fn parse_iso_date(text: &str) -> Option<f64> {
+pub(crate) fn parse_iso_date(text: &str) -> Option<f64> {
     let bytes = text.as_bytes();
     let space = |byte: u8| matches!(byte, b' ' | b'\t' | b'\n' | 0x0B | 0x0C | b'\r');
     let alpha = |at: usize| bytes.get(at).is_some_and(u8::is_ascii_alphabetic);

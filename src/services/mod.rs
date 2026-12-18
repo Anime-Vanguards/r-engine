@@ -1408,6 +1408,18 @@ fn install_players(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflection: &
                     let friends = profile.social.as_ref()?.get("friends")?.as_array()?;
                     friends.iter().find(|friend| friend["name"].as_str() == Some(wanted.as_str()))?["userId"].as_f64()
                 });
+                // (with a list of the web's accounts, "This method errors if no account exists with the given username")
+                let users = profile.web.as_ref().and_then(|web| web.get("users")).and_then(|users| users.as_object());
+                let id = match (id, users) {
+                    (None, Some(users)) => {
+                        let found = users.iter().find(|(_, user)| user["name"].as_str().is_some_and(|name| Some(name) == args.string(1).map(|name| name.to_string_lossy()).as_deref()));
+                        match found.and_then(|(id, _)| id.parse::<f64>().ok()) {
+                            Some(id) => Some(id),
+                            None => return crate::lua::raise("Players:GetUserIdFromNameAsync() failed: Unknown user"),
+                        }
+                    }
+                    (id, _) => id,
+                };
                 if id.is_none() {
                     engine.missing(lua, "Players", "GetUserIdFromNameAsync")?;
                 }

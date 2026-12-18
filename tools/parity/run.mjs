@@ -149,6 +149,13 @@ export function loopbackStreaming(name) {
 	return probe.match(/--\s*parity:[^\r\n]*\bstreaming=([a-z-]+)/)?.[1] ?? null;
 }
 
+// The place of its own a paired probe runs in, or null: "-- parity: loopback project=<name>" (the project
+// places/<name>.project.json)
+export function loopbackProject(name) {
+	const probe = fs.readFileSync(path.join(PROBES_LOOPBACK, `${name}.luau`), "utf8");
+	return probe.match(/--\s*parity:[^\r\n]*\bproject=([a-z-]+)/)?.[1] ?? null;
+}
+
 // How many seconds of game time a paired probe may take: 120, or its parity line's "seconds=<n>"
 export function loopbackSeconds(name) {
 	const probe = fs.readFileSync(path.join(PROBES_LOOPBACK, `${name}.luau`), "utf8");
@@ -311,6 +318,7 @@ export function rEngineRunLoopback(name, scratch) {
 	else if (loopbackTerrainColors(name)) place = ["--rojo", TERRAIN_COLORS];
 	else if (loopbackSignals(name)) place = ["--rojo", path.join(HERE, "places", `signals-${loopbackSignals(name)}.project.json`)];
 	else if (loopbackStreaming(name)) place = ["--rojo", path.join(HERE, "places", `streaming-${loopbackStreaming(name)}.project.json`)];
+	else if (loopbackProject(name)) place = ["--rojo", path.join(HERE, "places", `${loopbackProject(name)}.project.json`)];
 	else if (name === "character_tools" || name === "character_spawn") place = ["--rojo", BASEPLATE];
 	else place = ["--roots", emptyRoot(scratch)];
 	return { harness, text, seconds: loopbackSeconds(name), args: [...place, "--seconds", String(loopbackSeconds(name)), "--run-context", "loopback", ...roster, ...physics, "--animations", `${ANIMATIONS};${CLIPS}`] };

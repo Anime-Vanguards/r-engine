@@ -388,6 +388,12 @@ fn loopback_signals(probe: &str) -> Option<&str> {
         .find_map(|word| word.strip_prefix("signals="))
 }
 
+/// The place of its own a paired probe runs in (tools/parity/run.mjs `loopbackProject`): its parity line's `project=<name>` (the
+/// project places/<name>.project.json)
+fn loopback_project(probe: &str) -> Option<&str> {
+    probe.lines().find_map(|line| line.trim().strip_prefix("-- parity:"))?.split_whitespace().find_map(|word| word.strip_prefix("project="))
+}
+
 /// The streaming place a paired probe runs in (tools/parity/run.mjs `loopbackStreaming`): its parity line's `streaming=<name>` (the
 /// place places/streaming-<name>.project.json makes)
 fn loopback_streaming(probe: &str) -> Option<&str> {
@@ -483,6 +489,8 @@ fn loopback_probe_job(scratch: &Path, empty: &Path, name: &str, probe: &str, ser
         args.extend(["--rojo".to_string(), parity_dir().join("places").join(format!("signals-{signals}.project.json")).to_string_lossy().into_owned()]);
     } else if let Some(streaming) = loopback_streaming(probe) {
         args.extend(["--rojo".to_string(), parity_dir().join("places").join(format!("streaming-{streaming}.project.json")).to_string_lossy().into_owned()]);
+    } else if let Some(project) = loopback_project(probe) {
+        args.extend(["--rojo".to_string(), parity_dir().join("places").join(format!("{project}.project.json")).to_string_lossy().into_owned()]);
     } else if matches!(name, "character_tools" | "character_spawn") {
         args.extend(["--rojo".to_string(), parity_dir().join("places").join("baseplate.project.json").to_string_lossy().into_owned()]);
     } else {

@@ -1,0 +1,12 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Player
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Players
+# source: docs https://create.roblox.com/docs/reference/engine/classes/FriendPages
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Pages
+# written: 2026-12-17, from creator-docs 84ac14c1fd079053abef91d87f83041c509e2bfa
+server: name of 900000009: FakeOwner, of 900000077: error
+server: id of FakeOwner: 900000009, of NobodyIsCalledThis: error
+server: AccountAge is the whole days since the account was registered: true
+client: name of 900000009: FakeOwner, of 900000077: error
+client: id of FakeOwner: 900000009, of NobodyIsCalledThis: error
+client: friends on all pages: 60, more than one page: true, IsFinished on the last page alone: true
+client: 900000002: FakeFriendHere Here, 900000156: FakeFriend56 FakeFriend56

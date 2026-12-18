@@ -1,0 +1,5 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Players
+# written: 2026-12-17, from creator-docs 84ac14c1fd079053abef91d87f83041c509e2bfa
+client: the character is R15
+client: to its side: walked that way true, faces as before false, faces where it walked true
+client: backwards: walked that way true, faces as before false, faces where it walked true

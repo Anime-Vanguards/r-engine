@@ -84,8 +84,10 @@ pub struct Identity {
     pub display_name: Option<String>,
     /// Player.UserId. Unset: 1
     pub user_id: Option<f64>,
-    /// Player.AccountAge, in days. Unset: 0
+    /// Player.AccountAge, in days. Unset: the days since `account_created`, else 0
     pub account_age: Option<f64>,
+    /// When the player's account was registered, an ISO date (`2021-02-03T04:05:06Z`)
+    pub account_created: Option<String>,
     /// Player.MembershipType, an Enum.MembershipType item's name. Unset: None
     pub membership_type: Option<String>,
     /// Player.HasVerifiedBadge (and UserService's HasVerifiedBadge for the player). Unset: false
@@ -548,7 +550,7 @@ fn stored(value: &Json, name: &str, most: usize) -> Result<(), String> {
 pub const SECTIONS: [&str; 13] = [
     "identity", "device", "settings", "localization", "policy", "ownership", "social", "prompts", "game", "data", "web", "joinData", "playerScripts",
 ];
-const IDENTITY: [&str; 8] = ["name", "displayName", "userId", "accountAge", "membershipType", "hasVerifiedBadge", "verified", "followUserId"];
+const IDENTITY: [&str; 9] = ["name", "displayName", "userId", "accountAge", "accountCreated", "membershipType", "hasVerifiedBadge", "verified", "followUserId"];
 const DEVICE: [&str; 10] = ["kind", "inputs", "preferredInput", "lastInputType", "tenFootInterface", "viewport", "camera", "topbarInset", "safeInsets", "networkPing"];
 const INPUTS: [&str; 7] = ["keyboard", "mouse", "touch", "gamepad", "accelerometer", "gyroscope", "vr"];
 const SETTINGS: [&str; 5] = ["preferredTextSize", "preferredTransparency", "reducedMotion", "savedQualityLevel", "cameraYInverted"];
@@ -562,7 +564,9 @@ const GAME: [&str; 9] = ["placeId", "gameId", "creatorId", "creatorType", "jobId
 const DATA: [&str; 4] = ["dataStores", "orderedDataStores", "globalDataStore", "memoryStores"];
 const MEMORY: [&str; 3] = ["hashMaps", "sortedMaps", "queues"];
 const PROMPTS: [&str; 3] = ["accepts", "invites", "outfitName"];
-const WEB: [&str; 10] = ["groups", "avatars", "config", "allies", "enemies", "products", "badges", "events", "audio", "avatarEditor"];
+const WEB: [&str; 13] = [
+    "groups", "avatars", "outfits", "users", "profileConfigurations", "config", "allies", "enemies", "products", "badges", "events", "audio", "avatarEditor",
+];
 const AVATAR_EDITOR: [&str; 6] = ["rules", "inventory", "outfits", "favorites", "headShapes", "items"];
 const EVENT: [&str; 12] = [
     "Id", "Title", "Subtitle", "Description", "DisplayTitle", "DisplaySubtitle", "DisplayDescription", "ThumbnailIds", "StartTime", "EndTime", "Status", "UserRsvpStatus",
@@ -613,11 +617,16 @@ impl ClientProfile {
             if name.as_ref().is_some_and(|name| name.is_empty()) {
                 return Err("identity.name: a player's name is not empty".into());
             }
+            let account_created = string(map, path, "accountCreated")?;
+            if account_created.as_ref().is_some_and(|date| !is_iso_date(date)) {
+                return Err("identity.accountCreated: expected an ISO date like \"2021-02-03T04:05:06Z\"".into());
+            }
             profile.identity = Identity {
                 name,
                 display_name: string(map, path, "displayName")?,
                 user_id: integer(map, path, "userId")?,
                 account_age: non_negative(map, path, "accountAge", true)?,
+                account_created,
                 membership_type: enum_item(map, path, "membershipType", "MembershipType")?,
                 has_verified_badge: boolean(map, path, "hasVerifiedBadge")?,
                 verified: boolean(map, path, "verified")?,
@@ -900,7 +909,7 @@ impl ClientProfile {
             let map = object(value, "web")?;
             known(map, "web", &WEB)?;
             // (group infos and avatars by their whole-number ids, each an object of the values the web answers)
-            for section in ["groups", "avatars", "badges", "audio"] {
+            for section in ["groups", "avatars", "outfits", "users", "profileConfigurations", "badges", "audio"] {
                 if let Some(entries) = map.get(section) {
                     let path = format!("web.{section}");
                     for (key, entry) in object(entries, &path)? {
@@ -1025,6 +1034,7 @@ impl ClientProfile {
         put(&mut map, "displayName", &i.display_name);
         whole(&mut map, "userId", i.user_id);
         whole(&mut map, "accountAge", i.account_age);
+        put(&mut map, "accountCreated", &i.account_created);
         put(&mut map, "membershipType", &i.membership_type);
         put(&mut map, "hasVerifiedBadge", &i.has_verified_badge);
         put(&mut map, "verified", &i.verified);

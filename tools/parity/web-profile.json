@@ -1,5 +1,5 @@
 {
-	"identity": { "name": "MadeUpPlayer", "displayName": "Made Up", "userId": 900000001 },
+	"identity": { "name": "MadeUpPlayer", "displayName": "Made Up", "userId": 900000001, "accountCreated": "2021-02-03T04:05:06Z" },
 	"game": { "placeId": 910000001, "gameId": 920000001 },
 	"ownership": {
 		"gamePasses": [930000001],
@@ -29,7 +29,63 @@
 			{ "userId": 900000002, "name": "FakeFriendHere", "displayName": "Here", "online": true, "universeId": 920000001, "played": true, "presence": { "PlaceId": 910000002, "GameId": "made-up-job", "LocationType": 4 } },
 			{ "userId": 900000003, "name": "FakeFriendWeb", "online": true, "presence": { "LocationType": 0, "PlaceId": 910000003 } },
 			{ "userId": 900000004, "name": "FakeFriendAway", "displayName": "Away", "online": true, "universeId": 920000009, "presence": { "PlaceId": 910000009, "GameId": "another-job", "LocationType": 4 } },
-			{ "userId": 900000005, "name": "FakeFriendOffline", "online": false, "played": true }
+			{ "userId": 900000005, "name": "FakeFriendOffline", "online": false, "played": true },
+			{ "userId": 900000101, "name": "FakeFriend01" },
+			{ "userId": 900000102, "name": "FakeFriend02" },
+			{ "userId": 900000103, "name": "FakeFriend03" },
+			{ "userId": 900000104, "name": "FakeFriend04" },
+			{ "userId": 900000105, "name": "FakeFriend05" },
+			{ "userId": 900000106, "name": "FakeFriend06" },
+			{ "userId": 900000107, "name": "FakeFriend07" },
+			{ "userId": 900000108, "name": "FakeFriend08" },
+			{ "userId": 900000109, "name": "FakeFriend09" },
+			{ "userId": 900000110, "name": "FakeFriend10" },
+			{ "userId": 900000111, "name": "FakeFriend11" },
+			{ "userId": 900000112, "name": "FakeFriend12" },
+			{ "userId": 900000113, "name": "FakeFriend13" },
+			{ "userId": 900000114, "name": "FakeFriend14" },
+			{ "userId": 900000115, "name": "FakeFriend15" },
+			{ "userId": 900000116, "name": "FakeFriend16" },
+			{ "userId": 900000117, "name": "FakeFriend17" },
+			{ "userId": 900000118, "name": "FakeFriend18" },
+			{ "userId": 900000119, "name": "FakeFriend19" },
+			{ "userId": 900000120, "name": "FakeFriend20" },
+			{ "userId": 900000121, "name": "FakeFriend21" },
+			{ "userId": 900000122, "name": "FakeFriend22" },
+			{ "userId": 900000123, "name": "FakeFriend23" },
+			{ "userId": 900000124, "name": "FakeFriend24" },
+			{ "userId": 900000125, "name": "FakeFriend25" },
+			{ "userId": 900000126, "name": "FakeFriend26" },
+			{ "userId": 900000127, "name": "FakeFriend27" },
+			{ "userId": 900000128, "name": "FakeFriend28" },
+			{ "userId": 900000129, "name": "FakeFriend29" },
+			{ "userId": 900000130, "name": "FakeFriend30" },
+			{ "userId": 900000131, "name": "FakeFriend31" },
+			{ "userId": 900000132, "name": "FakeFriend32" },
+			{ "userId": 900000133, "name": "FakeFriend33" },
+			{ "userId": 900000134, "name": "FakeFriend34" },
+			{ "userId": 900000135, "name": "FakeFriend35" },
+			{ "userId": 900000136, "name": "FakeFriend36" },
+			{ "userId": 900000137, "name": "FakeFriend37" },
+			{ "userId": 900000138, "name": "FakeFriend38" },
+			{ "userId": 900000139, "name": "FakeFriend39" },
+			{ "userId": 900000140, "name": "FakeFriend40" },
+			{ "userId": 900000141, "name": "FakeFriend41" },
+			{ "userId": 900000142, "name": "FakeFriend42" },
+			{ "userId": 900000143, "name": "FakeFriend43" },
+			{ "userId": 900000144, "name": "FakeFriend44" },
+			{ "userId": 900000145, "name": "FakeFriend45" },
+			{ "userId": 900000146, "name": "FakeFriend46" },
+			{ "userId": 900000147, "name": "FakeFriend47" },
+			{ "userId": 900000148, "name": "FakeFriend48" },
+			{ "userId": 900000149, "name": "FakeFriend49" },
+			{ "userId": 900000150, "name": "FakeFriend50" },
+			{ "userId": 900000151, "name": "FakeFriend51" },
+			{ "userId": 900000152, "name": "FakeFriend52" },
+			{ "userId": 900000153, "name": "FakeFriend53" },
+			{ "userId": 900000154, "name": "FakeFriend54" },
+			{ "userId": 900000155, "name": "FakeFriend55" },
+			{ "userId": 900000156, "name": "FakeFriend56" }
 		]
 	},
 	"prompts": {
@@ -44,6 +100,7 @@
 			"PromptCancelSubscription:EXP-900000001",
 			"PromptRobloxSubscriptionPurchase",
 			"PromptBulkPurchase",
+			"PromptPremiumPurchase",
 			"PromptJoinAsync:970000003",
 			"PromptJoinAsync:970000099",
 			"PromptOptIn",
@@ -62,6 +119,56 @@
 		"outfitName": "Typed name"
 	},
 	"web": {
+		"users": {
+			"900000008": { "name": "FakeAlly" },
+			"900000009": { "name": "FakeOwner", "displayName": "Owner" }
+		},
+		"avatars": {
+			"900000002": {
+				"rigType": "R15",
+				"BodyTypeScale": 0.3, "HeadScale": 1, "HeightScale": 1.05, "ProportionScale": 0, "DepthScale": 0.92, "WidthScale": 0.85,
+				"HeadColor": [0.9607843137, 0.8039215686, 0.1882352941], "TorsoColor": [0.0509803922, 0.4117647059, 0.6745098039],
+				"LeftArmColor": [0.9607843137, 0.8039215686, 0.1882352941], "RightArmColor": [0.9607843137, 0.8039215686, 0.1882352941],
+				"LeftLegColor": [0.768627451, 0.1568627451, 0.1098039216], "RightLegColor": [0.768627451, 0.1568627451, 0.1098039216],
+				"assets": [
+					{ "id": 997000011, "type": "Hat", "name": "Made Up Crown" },
+					{ "id": 997000012, "type": "Hat", "name": "Made Up Cap" },
+					{ "id": 997000013, "type": "FaceAccessory", "name": "Made Up Glasses" },
+					{ "id": 997000014, "type": "Shirt", "name": "Plain Shirt" },
+					{ "id": 997000015, "type": "Pants", "name": "Plain Pants" },
+					{ "id": 997000016, "type": "Torso", "name": "Square Torso" },
+					{ "id": 997000017, "type": "LeftArm", "name": "Square Left Arm" },
+					{ "id": 997000018, "type": "RunAnimation", "name": "Made Up Run" }
+				]
+			},
+			"900000003": {
+				"rigType": "R6",
+				"HeadColor": [0.9607843137, 0.8039215686, 0.1882352941], "TorsoColor": [0.0509803922, 0.4117647059, 0.6745098039],
+				"LeftArmColor": [0.9607843137, 0.8039215686, 0.1882352941], "RightArmColor": [0.9607843137, 0.8039215686, 0.1882352941],
+				"LeftLegColor": [0.768627451, 0.1568627451, 0.1098039216], "RightLegColor": [0.768627451, 0.1568627451, 0.1098039216]
+			},
+			"900000004": {
+				"rigType": "R15",
+				"BodyTypeScale": 0, "HeadScale": 0.95, "HeightScale": 0.9, "ProportionScale": 0, "DepthScale": 0.8, "WidthScale": 0.75,
+				"HeadColor": [0.768627451, 0.1568627451, 0.1098039216], "TorsoColor": [0.9607843137, 0.8039215686, 0.1882352941],
+				"LeftArmColor": [0.768627451, 0.1568627451, 0.1098039216], "RightArmColor": [0.768627451, 0.1568627451, 0.1098039216],
+				"LeftLegColor": [0.0509803922, 0.4117647059, 0.6745098039], "RightLegColor": [0.0509803922, 0.4117647059, 0.6745098039]
+			}
+		},
+		"outfits": {
+			"995000011": {
+				"HeadColor": [0.0509803922, 0.4117647059, 0.6745098039], "HeightScale": 1.02,
+				"assets": [
+					{ "id": 997000021, "type": "Pants", "name": "Outfit Pants" },
+					{ "id": 997000022, "type": "RightLeg", "name": "Outfit Right Leg" },
+					{ "id": 997000023, "type": "BackAccessory", "name": "Outfit Cape" },
+					{ "id": 997000024, "type": "SwimAnimation", "name": "Outfit Swim" }
+				]
+			}
+		},
+		"profileConfigurations": {
+			"900000002": { "BackgroundAssetId": 997000031, "FrameAssetId": 997000032 }
+		},
 		"groups": {
 			"970000001": { "Name": "Made Up Builders", "Owner": { "Name": "FakeOwner", "Id": 900000009 }, "Description": "Not a real group", "Roles": [{ "Name": "Tester", "Rank": 100 }, { "Name": "Builder", "Rank": 200 }] },
 			"970000003": { "Name": "Made Up Allies", "Owner": { "Name": "FakeAlly", "Id": 900000008 }, "Description": "Not a real group", "Roles": [{ "Name": "Member", "Rank": 1 }] },

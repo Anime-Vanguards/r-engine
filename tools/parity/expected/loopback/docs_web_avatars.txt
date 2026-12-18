@@ -1,0 +1,13 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Players
+# source: docs https://create.roblox.com/docs/reference/engine/classes/HumanoidDescription
+# written: 2026-12-17, from creator-docs 84ac14c1fd079053abef91d87f83041c509e2bfa
+server: HumanoidDescription: hats 997000011,997000012, face 997000013, shirt 997000014, pants 997000015
+server: body parts: torso 997000016, left arm 997000017, right arm 0; animations: run 997000018, walk 0
+server: scales: height 1.05, width 0.85, depth 0.92, head 1.00, body type 0.30
+server: colors: head f5cd30, torso 0d69ac, left leg c4281c
+server: outfit: pants 997000021, right leg 997000022, back 997000023, swim 997000024, head 0d69ac, shirt 0
+server: info: R15 8 assets: 997000011 Hat 8 Made Up Crown; 997000013 Face Accessory 42 Made Up Glasses; 997000014 Shirt 11 Plain Shirt; 997000017 Left Arm 29 Square Left Arm
+server: its scales: bodyType 0.30, head 1.00, height 1.05, proportion 0.00, depth 0.92, width 0.85
+server: its body colors: Bright yellow, Bright blue, Bright yellow, Bright yellow, Bright red, Bright red
+server: model of 900000003: Model R6, head f5cd30, torso 0d69ac
+server: model of 900000004: Model R15, head c4281c, torso f5cd30, height 0.90

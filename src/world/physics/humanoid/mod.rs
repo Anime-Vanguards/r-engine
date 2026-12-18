@@ -26,6 +26,7 @@ pub(in crate::world) type Handle = Rc<RefCell<Controllers>>;
 
 struct Names {
     size: NameId, hip: NameId, walk_speed: NameId, auto_rotate: NameId, slope: NameId,
+    strafing: NameId,
     material: NameId, floor: NameId, air: EnumItemId, gravity: NameId, group: NameId,
     seat: crate::ClassId, vehicle_seat: crate::ClassId, truss: crate::ClassId,
     velocity: NameId, angular_velocity: NameId, running: NameId, climbing: NameId,
@@ -33,7 +34,7 @@ struct Names {
 
 impl Names {
     fn new(r: &Reflection) -> Option<Self> {
-        Some(Self { size: r.name_id("Size")?, hip: r.name_id("HipHeight")?, walk_speed: r.name_id("WalkSpeed")?,
+        Some(Self { strafing: r.name_id("UseStrafingAnimations")?, size: r.name_id("Size")?, hip: r.name_id("HipHeight")?, walk_speed: r.name_id("WalkSpeed")?,
             auto_rotate: r.name_id("AutoRotate")?, slope: r.name_id("MaxSlopeAngle")?, material: r.name_id("Material")?,
             floor: r.name_id("FloorMaterial")?, air: r.enum_item("Material", "Air")?, gravity: r.name_id("Gravity")?, group: r.name_id("CollisionGroupId")?,
             seat: r.class_id("Seat")?, vehicle_seat: r.class_id("VehicleSeat")?, truss: r.class_id("TrussPart")?,
@@ -305,9 +306,12 @@ impl Controllers {
         let legs = input.legs.map(|leg| leg.map_or(0.0, |id| size(id).y));
         let number = |name, default| state.dom.number(input.id, name).unwrap_or(default) as f32;
         let gravity = state.dom.number(engine.world().workspace, n.gravity).unwrap_or(196.2) as f32;
+        // (Players.UseStrafingAnimations: an R15 character keeps "their current facing direction instead of rotating to face whichever
+        // direction they move")
+        let strafes = input.is_r15 && crate::services::service_in(engine, state, "Players").and_then(|players| state.dom.boolean(players, n.strafing)) == Some(true);
         let drive = Drive { root: input.root, state: input.state, can_support: input.can_support, walk: input.walk, speed: number(n.walk_speed, 16.0),
             size: root_size, clearance: motion::clearance(root_size.y, number(n.hip, 0.0), legs),
-            rotates: state.dom.boolean(input.id, n.auto_rotate) != Some(false), slope_cos: number(n.slope, 89.0).clamp(0.0, 89.0).to_radians().cos(),
+            rotates: state.dom.boolean(input.id, n.auto_rotate) != Some(false) && !strafes, slope_cos: number(n.slope, 89.0).clamp(0.0, 89.0).to_radians().cos(),
             launch: motion::launch_speed(input.power_mode, input.jump, gravity), is_r15: input.is_r15, gravity };
         let idx = self.index(input.id);
         let group = super::group_index(state, input.root, n.group).map_or(0, |g| 1 << g);

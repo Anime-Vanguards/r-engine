@@ -1,0 +1,9 @@
+{
+	"name": "strafing",
+	"tree": {
+		"$className": "DataModel",
+		"Players": {
+			"$properties": { "UseStrafingAnimations": true }
+		}
+	}
+}

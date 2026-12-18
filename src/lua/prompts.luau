@@ -185,6 +185,10 @@ local function Closed(Name, Player, Done, Id)
 	if Done and R.Side == "server" then
 		if Purchase.Status then
 			R.FireEvent(Players, "UserSubscriptionStatusChanged", Player, Id)
+		elseif Name == "PromptPremiumPurchase" then
+			-- ("once they close the modal, the server will update their membership and trigger this event")
+			R.RawSet(Player, "MembershipType", Enum.MembershipType.Premium)
+			R.FireEvent(Players, "PlayerMembershipChanged", Player)
 		elseif Name == "PromptProductPurchase" then
 			Receive(Player, Id)
 		end

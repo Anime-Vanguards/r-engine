@@ -308,7 +308,8 @@ export const NETWORKING = [
 		'loopback/docs_net_bans', 'loopback/docs_net_humanoid_model', 'loopback/docs_net_replicator',
 		'loopback/docs_net_game_time', 'loopback/docs_net_idled', 'loopback/docs_net_signals_default',
 		'loopback/docs_net_signals_immediate', 'loopback/docs_net_signals_deferred', 'loopback/docs_net_signals_ancestry',
-		'loopback/docs_net_respawn',
+		'loopback/docs_net_respawn', 'loopback/docs_net_strafing_on', 'loopback/docs_net_strafing_off',
+		'loopback/docs_web_accounts', 'loopback/docs_web_avatars', 'loopback/docs_web_profile_configuration', 'loopback/docs_web_memberships',
 	] },
 	{ name: 'Documented: stores and messaging', probes: [
 		'loopback/docs_store_values', 'loopback/docs_store_metadata', 'loopback/docs_store_versions',

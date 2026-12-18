@@ -1227,6 +1227,7 @@ pub fn randomseed(engine: &Engine) -> LuaResult<()> {
 /// the server's Player for it.
 pub fn set_identity(state: &mut crate::State, reflection: &crate::Reflection, player: InstanceId, profile: &crate::client_profile::ClientProfile) {
     let identity = &profile.identity;
+    let now = state.sched.unix_time();
     core::raw_set_silent(state, reflection, player, K::DisplayName as NameId, Value::String(Str::from(identity.display_name())));
     core::raw_set_silent(state, reflection, player, K::UserId as NameId, Value::Number(identity.user_id()));
     // (Player.CharacterAppearanceId: "By default, this property is the UserId")
@@ -1238,7 +1239,9 @@ pub fn set_identity(state: &mut crate::State, reflection: &crate::Reflection, pl
             core::raw_set_silent(state, reflection, player, name, value);
         }
     };
-    if let Some(days) = identity.account_age {
+    // (AccountAge: "how long ago a player's account was registered in days", whole ones, by the run's clock)
+    let age = identity.account_age.or_else(|| Some(((now - super::types::parse_iso_date(identity.account_created.as_deref()?)? / 1000.0) / 86400.0).floor().max(0.0)));
+    if let Some(days) = age {
         set("AccountAge", Value::Number(days));
     }
     if let Some(item) = identity.membership_type.as_deref().and_then(|item| reflection.enum_item("MembershipType", item)) {

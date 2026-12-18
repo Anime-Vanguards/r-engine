@@ -1,0 +1,10 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/Players
+# source: docs https://create.roblox.com/docs/reference/engine/enums/MembershipType
+# written: 2026-12-17, from creator-docs 84ac14c1fd079053abef91d87f83041c509e2bfa
+server: before: true
+server: with the prompt open: None, events 0
+server: after: true, prompt closed, membership changed MadeUpPlayer Premium
+server: subscription, with its prompt open: 0
+server: after: MadeUpPlayer EXP-900000002
+server: after a prompt the player said no to: 1
+client: heard by the client: 0
