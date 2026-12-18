@@ -1,0 +1,31 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_anim_defaults/2026-12-18-041111-e36ac7
+# captured: 2026-12-18
+hd-bodytypescale 0.30000
+hd-proportionscale 1.00000
+hd-depthscale 1.00000
+hd-headscale 1.00000
+hd-heightscale 1.00000
+hd-widthscale 1.00000
+hd-head 0
+hd-face 0
+hd-idleanimation 0
+hd-hataccessory []
+hd-headcolor 0.00000 0.00000 0.00000
+hd-torsocolor 0.00000 0.00000 0.00000
+bc-head Cool yellow 0.99216 0.91765 0.55294
+bc-torso Dark green
+bc-leftarm Cool yellow
+keyframe-time 0
+marker-value []
+pose-cframe 0.00000 0.00000 0.00000 true
+pose-easing Linear In
+number-pose 0 Linear In
+sequence true Action
+curve-animation true Action
+bone-transform true
+attachment-point 0.00000 0.00000 0.00000
+shirt-template []
+pants-template []
+graphic [] 1.00000 1.00000 1.00000
+character-mesh Head 0 0 0
+animation-id []

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/query_canquery/2026-12-18-041109-736ae2
+# captured: 2026-12-18
 on-on reads true/true/true | ray on-on | rayRespect on-on | block on-on | sphere on-on | shape on-on | box found | boxRespect found | radius found | inpart found | fpor on-on | region found
 Qoff reads false/true/true | ray Qoff | rayRespect Qoff | block Qoff | sphere Qoff | shape Qoff | box found | boxRespect found | radius found | inpart found | fpor Qoff | region found
 Coff,Qoff reads false/false/true | ray nil | rayRespect nil | block nil | sphere nil | shape nil | box none | boxRespect none | radius none | inpart none | fpor nil | region none

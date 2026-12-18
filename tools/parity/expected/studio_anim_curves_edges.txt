@@ -1,0 +1,19 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_anim_curves_edges/2026-12-18-041111-e11aee
+# captured: 2026-12-18
+float-empty nil
+float-setkeys-kept 2
+float-before 2
+float-after 6
+float-key-0 error FloatCurve index is out of range
+float-key-9 error FloatCurve index is out of range
+float-length-write error Unable to assign property Length. Property is read only
+float-remove-0 error Invalid argument provided: startingIndex.
+rotation-linear-mid -0.7071 -0.7071
+rotation-after -1.0000
+marker-fields Time=1.5 Value=Land
+markers-first 2
+marker-index-9 error MarkerCurve index is out of range
+marker-too-long error Invalid marker passed to InsertMarkerAtTime, max string size is 64
+marker-control ok table: ADDR
+marker-length-write error Unable to assign property Length. Property is read only
+marker-remove-0 error Invalid argument provided: startingIndex.

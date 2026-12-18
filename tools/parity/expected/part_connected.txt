@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/part_connected/2026-12-18-041109-fef1b3
+# captured: 2026-12-18
 lone A root A arp A cp {A} cpf {A} cpt {A} joints {}
 lone B root B arp B cp {B} cpf {B} cpt {B} joints {}
 lone C root nil arp nil cp {C} cpf {C} cpt {} joints {}

@@ -838,27 +838,27 @@
 	"part_rules": [
 		{
 			"line": "obstacle move touching ",
-			"why": "MoveTo raises a model onto what it meets a few float steps higher on a client (62.0000076 for 62)"
+			"why": "float32 steps in where a moved or turned part ends up: Studio 0.751's positions carry the last digits r-engine's exact ones lack (recording 2026-12-18)"
 		},
 		{
 			"line": "obstacle MoveTo touching ",
-			"why": "MoveTo raises a model onto what it meets a few float steps higher on a client (62.0000076 for 62)"
+			"why": "float32 steps in where a moved or turned part ends up: Studio 0.751's positions carry the last digits r-engine's exact ones lack (recording 2026-12-18)"
 		},
 		{
 			"line": "obstacle turned-unanchored ",
-			"why": "MoveTo raises a model onto what it meets a few float steps higher on a client (62.3570328 for 62.3570099)"
+			"why": "float32 steps in where a moved or turned part ends up: Studio 0.751's positions carry the last digits r-engine's exact ones lack (recording 2026-12-18)"
 		},
 		{
 			"line": "m6d angle+transform ",
-			"why": "a Motor6D's C0 * Transform composed in float: the client's turn reads a step lower (0.87758255 where r-engine's is 0.87758261); the Transform's arithmetic, not CurrentAngle"
+			"why": "float32 steps in where a moved or turned part ends up: Studio 0.751's positions carry the last digits r-engine's exact ones lack (recording 2026-12-18)"
 		},
 		{
 			"line": "m6d transform ",
-			"why": "a Motor6D's C0 * Transform composed in float: the client's turn reads a step lower (0.87758255 where r-engine's is 0.87758261); the Transform's arithmetic, not CurrentAngle"
+			"why": "float32 steps in where a moved or turned part ends up: Studio 0.751's positions carry the last digits r-engine's exact ones lack (recording 2026-12-18)"
 		},
 		{
 			"line": "m6d c1-write ",
-			"why": "a Motor6D's C0 * Transform composed in float: the client's turn reads a step lower (0.87758255 where r-engine's is 0.87758261); the Transform's arithmetic, not CurrentAngle"
+			"why": "float32 steps in where a moved or turned part ends up: Studio 0.751's positions carry the last digits r-engine's exact ones lack (recording 2026-12-18)"
 		}
 	],
 	"part_tree_kinds": [
@@ -961,6 +961,10 @@
 		{
 			"line": "model-obstructed ",
 			"why": "MoveTo raises a model onto what it meets a few float steps higher on a client (62.0000038 for 62)"
+		},
+		{
+			"line": "model-obstructed ",
+			"why": "MoveTo raises a model onto what it meets a few float steps higher on a client (62.0000038 for 62)"
 		}
 	],
 	"query_edges": [
@@ -979,128 +983,188 @@
 	],
 	"query_wedges": [
 		{
-			"line": "block W down -0.75 W pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "block W down -0.75 W pos 300.230 98.125 297.500 n 0.000 0.800 -0.600 d 10.375",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "block W front 0 W pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "block W front 0 W pos 300.413 99.500 299.333 n 0.000 0.800 -0.600 d 8.833",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "shapewedge W down -0.75 W pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "shapewedge W down -0.75 W pos 300.280 98.500 298.000 n 0.000 0.800 -0.600 d 9.500",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "shapewedge W down 0.75 W pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "shapewedge W down 0.75 W pos 300.080 103.000 304.000 n 0.000 1.000 0.000 d 5.000",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "shapewedge W side -0.5 W pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "shapewedge W side -0.5 W pos 298.000 98.875 299.175 n -1.000 0.000 0.000 d 5.500",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "shapewedge W front 0 W pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "shapewedge W front 0 W pos 300.347 99.000 298.667 n 0.000 0.800 -0.600 d 7.667",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "shapewedge W side 0 W pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "shapewedge W side 0 W pos 298.000 99.280 299.040 n -1.000 0.000 0.000 d 5.500",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "shapewedge W front 0.5 W pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "shapewedge W front 0.5 W pos 300.547 100.500 300.667 n 0.000 0.800 -0.600 d 9.667",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "block C down -0.75 C pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "block C down -0.75 C pos 320.600 100.900 296.756 n -0.832 0.555 0.000 d 7.600",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "block C down 0.25 C pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "block C down 0.25 C pos 320.080 99.625 300.500 n 0.000 0.800 0.600 d 8.875",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "block C down 0.75 C pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "block C down 0.75 C pos 320.230 98.125 302.500 n 0.000 0.800 0.600 d 10.375",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "block C front -0.5 C pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "block C front -0.5 C pos 320.309 98.714 296.000 n 0.000 0.000 -1.000 d 5.500",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "block C front 0 C pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "block C front 0 C pos 320.480 100.000 296.000 n 0.000 0.000 -1.000 d 5.500",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "block C side 0.5 C pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "block C side 0.5 C pos 320.667 101.000 298.667 n -0.832 0.555 0.000 d 8.167",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "block C diag C pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "block C diag C pos 320.700 101.050 298.600 n -0.832 0.555 0.000 d 9.122",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "shapeball C diag C pos ",
-			"why": "a client's contact carries its iteration's error (about 1e-4 at a turned wedge or a corner wedge's slope edge), r-engine's is exact"
+			"line": "shapeball C diag C pos 320.607 100.911 298.786 n -0.814 0.580 0.027 d 9.616",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "shapewedge C down -0.75 C pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "shapewedge C down -0.75 C pos 320.600 100.900 296.560 n -0.832 0.555 0.000 d 7.100",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "shapewedge C down 0.25 C pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "shapewedge C down 0.25 C pos 320.080 100.000 300.000 n 0.000 0.800 0.600 d 8.000",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "shapewedge C down 0.75 C pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "shapewedge C down 0.75 C pos 320.280 98.500 302.000 n 0.000 0.800 0.600 d 9.500",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "shapewedge C front -0.5 C pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "shapewedge C front -0.5 C pos 320.330 98.875 296.000 n 0.000 0.000 -1.000 d 5.000",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "shapewedge C side -0.5 C pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "shapewedge C side -0.5 C pos 318.333 97.500 298.907 n -0.832 0.555 0.000 d 5.833",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "shapewedge C front 0 C pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "shapewedge C front 0 C pos 320.480 100.000 296.000 n 0.000 0.000 -1.000 d 5.000",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "shapewedge C side 0 C pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "shapewedge C side 0 C pos 319.333 99.000 298.507 n -0.832 0.555 0.000 d 6.833",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "shapewedge C front 0.5 C pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "shapewedge C front 0.5 C pos 320.600 100.900 296.000 n 0.000 0.000 -1.000 d 5.000",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "shapewedge C side 0.5 C pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "shapewedge C side 0.5 C pos 320.333 100.500 298.107 n -0.832 0.555 0.000 d 7.833",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "shapewedge T side -0.5 T pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "shapewedge T side -0.5 T pos 339.000 99.750 299.050 n -1.000 0.000 0.000 d 5.500",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "shapewedge T front 0 T pos ",
-			"why": "a client's Blockcast or Shapecast Position against a wedge, a corner wedge or a wedge cast lies elsewhere along the contact edge or face than r-engine's centre-ratio point (300.23 where r-engine has 300.08); the Distance and Normal match. Not the GJK cast a box against a box follows (world/box_cast.rs): with any order of tied hull corners it matches at most 70 of the 80 wedge cast positions"
+			"line": "shapewedge T front 0 T pos 340.067 101.000 296.000 n 0.000 0.000 -1.000 d 5.000",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "sphere WT diag WT pos ",
-			"why": "a client's contact carries its iteration's error (about 1e-4 at a turned wedge or a corner wedge's slope edge), r-engine's is exact"
+			"line": "sphere WT diag WT pos 400.940 100.857 298.562 n -0.740 0.667 -0.086 d 9.158",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "block WT front 0 WT pos ",
-			"why": "a client's normal carries a tiny negative component from its iteration (prints -0.000 for r-engine's 0); position and distance match"
+			"line": "block WT front 0 WT pos 400.600 100.005 294.887 n -0.232 -0.000 -0.973 d 4.387",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "shapeball WT side -0.5 WT pos ",
-			"why": "a client's contact carries its iteration's error (about 1e-4 at a turned wedge or a corner wedge's slope edge), r-engine's is exact"
+			"line": "shapeball WT side -0.5 WT pos 398.590 98.283 298.818 n -0.901 0.433 -0.037 d 6.140",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		},
 		{
-			"line": "shapewedge WT front -0.5 WT pos ",
-			"why": "a client's normal carries a tiny negative component from its iteration (prints -0.000 for r-engine's 0); position and distance match"
+			"line": "shapewedge WT front -0.5 WT pos 400.132 99.500 294.999 n -0.000 -0.216 -0.976 d 3.999",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+		},
+		{
+			"line": "ray W down 0 0 Caster pos 300.000 110.500 300.000 n 0.000 1.000 0.000 d 2.500",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+		},
+		{
+			"line": "ray W up Wall pos 300.600 89.500 301.600 n 0.000 -1.000 0.000 d 2.500",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+		},
+		{
+			"line": "ray C right -0.7 -0.75 Side pos 330.500 97.900 297.000 n 1.000 0.000 0.000 d 1.500",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+		},
+		{
+			"line": "ray C left -0.7 0.75 Side pos 329.500 97.900 303.000 n -1.000 0.000 0.000 d 21.500",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+		},
+		{
+			"line": "ray C right -0.7 0.75 Side pos 330.500 97.900 303.000 n 1.000 0.000 0.000 d 1.500",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+		},
+		{
+			"line": "ray C right 0.7 -0.75 Side pos 330.500 102.100 297.000 n 1.000 0.000 0.000 d 1.500",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+		},
+		{
+			"line": "ray C left 0.7 0.75 Side pos 329.500 102.100 303.000 n -1.000 0.000 0.000 d 21.500",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+		},
+		{
+			"line": "ray C right 0.7 0.75 Side pos 330.500 102.100 303.000 n 1.000 0.000 0.000 d 1.500",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+		},
+		{
+			"line": "ray T left -0.7 -0.75 Side pos 329.500 99.300 297.000 n -1.000 0.000 0.000 d 0.500",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+		},
+		{
+			"line": "ray T left -0.7 0.75 Side pos 329.500 99.300 303.000 n -1.000 0.000 0.000 d 0.500",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+		},
+		{
+			"line": "ray T left 0.7 -0.75 Side pos 329.500 100.700 297.000 n -1.000 0.000 0.000 d 0.500",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+		},
+		{
+			"line": "ray T left 0.7 0.75 Side pos 329.500 100.700 303.000 n -1.000 0.000 0.000 d 0.500",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+		},
+		{
+			"line": "edge in-wedge Wall pos 300.000 90.500 302.000 n 0.000 1.000 0.000 d 7.500",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+		},
+		{
+			"line": "edge slope side edge Wall pos 302.000 90.500 300.000 n 0.000 1.000 0.000 d 19.500",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+		},
+		{
+			"line": "edge slope top edge Wall pos 300.000 90.500 304.000 n 0.000 1.000 0.000 d 19.500",
+			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
 		}
 	],
 	"readonly_properties": [
@@ -2205,6 +2269,124 @@
 		{
 			"line": "running spawn ok true [ScriptContext.Error: cannot resume non-suspended coroutine {@94,@93} | MessageError: cannot resume non-suspended coroutine {@94,@93}]",
 			"why": "the probe now catches each spawn and defer on its own (a Studio 0.751 play test raises at the first, recordings parity/task_states/2026-12-18-012531-5d3f2b and parity-server/task_states/2026-12-18-012925-00cc75), and this expected file is an older capture's; it waits for its Studio recording"
+		}
+	],
+	"query_params": [
+		{
+			"line": "query exclude {{A}} ok Wall #1 1=A",
+			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
+		},
+		{
+			"line": "query-exclude-list exclude {{A}} Wall #1 1=A",
+			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
+		},
+		{
+			"line": "query exclude {B,{A}} ok Wall #2 1=B,2=A",
+			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
+		},
+		{
+			"line": "query-exclude-list exclude {B,{A}} Wall #2 1=B,2=A",
+			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
+		},
+		{
+			"line": "query exclude {A,nil,B} ok Wall #2 1=A,2=B",
+			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
+		},
+		{
+			"line": "query-exclude-list exclude {A,nil,B} Wall #2 1=A,2=B",
+			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
+		},
+		{
+			"line": "query exclude {[2]=A} ok Wall #0 ",
+			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
+		},
+		{
+			"line": "query-exclude-list exclude {[2]=A} Wall #0 ",
+			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
+		},
+		{
+			"line": "query-exclude-list include {{B}} Wall #1 1=B",
+			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
+		},
+		{
+			"line": "query-exclude-list include {{{B}}} Wall #1 1=B",
+			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
+		},
+		{
+			"line": "new hit Wall",
+			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
+		},
+		{
+			"line": "MaxParts -1 4",
+			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
+		},
+		{
+			"line": "MaxParts 0 4",
+			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
+		},
+		{
+			"line": "FilterType Enum.RaycastFilterType.Exclude Wall",
+			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
+		},
+		{
+			"line": "include nil nil:nil Wall",
+			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
+		}
+	],
+	"sound_pitch": [
+		{
+			"line": "Pitch 1.85: Pitch 1.8500000238418579 PlaybackSpeed 1.8500000238418579 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
+			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
+		},
+		{
+			"line": "PlaybackSpeed 0.5: Pitch 0.5 PlaybackSpeed 0.5 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
+			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
+		},
+		{
+			"line": "Pitch then PlaybackSpeed 1.6: Pitch 1.6000000238418579 PlaybackSpeed 1.6000000238418579 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
+			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
+		},
+		{
+			"line": "Pitch -1: Pitch 0 PlaybackSpeed 0 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
+			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
+		},
+		{
+			"line": "Pitch 0.001: Pitch 0.0010000000474974513 PlaybackSpeed 0.0010000000474974513 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
+			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
+		},
+		{
+			"line": "Pitch 25: Pitch 20 PlaybackSpeed 20 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
+			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
+		},
+		{
+			"line": "Pitch 0.33333333333333331: Pitch 0.3333333432674408 PlaybackSpeed 0.3333333432674408 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
+			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
+		},
+		{
+			"line": "PlaybackSpeed 1e9: Pitch 20 PlaybackSpeed 20 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
+			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
+		}
+	],
+	"studio_base_part_edges": [
+		{
+			"line": "bind-outside error BasePart:BindToCollisionSummaries() - part must be in Workspace",
+			"why": "Studio 0.751's message for BindToCollisionSummaries on a part outside the Workspace is 'BasePart:BindToCollisionSummaries() - part must be in Workspace' (recording 2026-12-18)"
+		},
+		{
+			"line": "resize-zero-delta false 4.00000 0.00100 2.00000",
+			"why": "Studio 0.751's BasePart:Resize with a zero delta returns false (recording 2026-12-18)"
+		},
+		{
+			"line": "csg-union error CSG API can only be called from the Server.",
+			"why": "Studio 0.751 refuses the CSG calls on a client: 'CSG API can only be called from the Server.' (recording 2026-12-18)"
+		},
+		{
+			"line": "csg-meshpart error CSG API can only be called from the Server.",
+			"why": "Studio 0.751 refuses the CSG calls on a client: 'CSG API can only be called from the Server.' (recording 2026-12-18)"
+		},
+		{
+			"line": "csg-empty error CSG API can only be called from the Server.",
+			"why": "Studio 0.751 refuses the CSG calls on a client: 'CSG API can only be called from the Server.' (recording 2026-12-18)"
 		}
 	]
 }

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-23
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/query_finite/2026-12-18-041110-5d3f5d
+# captured: 2026-12-18
 ray ok Wall 300.00 90.50 300.00 9.50
 Raycast origin.x nan ok nil
 Raycast origin.y nan ok nil

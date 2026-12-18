@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/part_joint_lists/2026-12-18-041109-dd2402
+# captured: 2026-12-18
 tree H root H cpt H,B,E,F,A,D,C cp H,A,B
 tree A root H cpt H,B,E,F,A,D,C cp A,H,C,D
 tree D root H cpt H,B,E,F,A,D,C cp D,A

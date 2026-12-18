@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/part_joint_lists/2026-12-18-041458-0423ec
+# captured: 2026-12-18
 tree H root H cpt H,B,E,F,A,D,C cp H,A,B
 tree A root H cpt H,B,E,F,A,D,C cp A,H,C,D
 tree D root H cpt H,B,E,F,A,D,C cp D,A

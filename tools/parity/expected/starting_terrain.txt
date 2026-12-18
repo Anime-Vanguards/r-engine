@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/starting_terrain/2026-12-18-041111-73a910
+# captured: 2026-12-18
 Name = Other true Terrain 0.639216, 0.635294, 0.647059 {}
 Archivable = false true true 0.639216, 0.635294, 0.647059 {}
 Anchored = false true true 0.639216, 0.635294, 0.647059 {}

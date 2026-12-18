@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-05
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/query_edges/2026-12-18-041110-395408
+# captured: 2026-12-18
 block size 1, 1, 1 Wall pos 300.0000 90.5000 300.0000 n 0.0000 1.0000 0.0000 d 9.0000
 block size 1, 1, 1 turned Wall pos 300.0000 90.5000 300.0000 n 0.0000 1.0000 0.0000 d 9.0000
 block size 1, 1, 1 offcentre Wall pos 304.3636 90.5000 300.0000 n 0.0000 1.0000 0.0000 d 9.0000

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-21
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/proxy_values/2026-12-18-041109-2dca31
+# captured: 2026-12-18
 result-tostring RaycastResult{Probe Box @ 0.333333343, 900.5, -2.25; normal = 0, 1, 0; material = Plastic} | RaycastResult{Part @ 50, 900.577332, 0; normal = -0.5, 0.866025388, 0; material = Neon} | RaycastResult{Part @ 0, 900.5, 100; normal = 0, 1, 0; material = Plastic} | RaycastResult{Part @ 0.100000001, 900.5, 100.699997; normal = 0, 1, 0; material = Plastic} | RaycastResult{Part @ 1.00000001e-07, 900.5, 100; normal = 0, 1, 0; material = Plastic} | RaycastResult{Part @ -2, 900.25, 100; normal = -1, 0, 0; material = Plastic} | RaycastResult{Part @ 0.25, 899.5, 99.5; normal = 0, -1, 0; material = Plastic}
 result-name ok RaycastResult{Renamed @ 0.333333343, 900.5, -2.25; normal = 0, 1, 0; material = Plastic} RaycastResult{ @ 0.333333343, 900.5, -2.25; normal = 0, 1, 0; material = Plastic}
 result-members ok Probe Box 0.333333343 900.5 -2.25 0 1 0 49.5 Enum.Material.Plastic

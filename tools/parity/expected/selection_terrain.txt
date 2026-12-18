@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-25
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/selection_terrain/2026-12-18-041110-8211ba
+# captured: 2026-12-18
 sel Get function [C]|-1|Get|0|true same=true | call error The current thread cannot call 'Get' (lacking capability Plugin) | arg error The current thread cannot call 'Get' (lacking capability Plugin) | other error The current thread cannot call 'Get' (lacking capability Plugin) | none error The current thread cannot call 'Get' (lacking capability Plugin)
 sel Set function [C]|-1|Set|0|true same=true | call error The current thread cannot call 'Set' (lacking capability Plugin) | arg error The current thread cannot call 'Set' (lacking capability Plugin) | other error The current thread cannot call 'Set' (lacking capability Plugin) | none error The current thread cannot call 'Set' (lacking capability Plugin)
 sel Add function [C]|-1|Add|0|true same=true | call error The current thread cannot call 'Add' (lacking capability Plugin) | arg error The current thread cannot call 'Add' (lacking capability Plugin) | other error The current thread cannot call 'Add' (lacking capability Plugin) | none error The current thread cannot call 'Add' (lacking capability Plugin)

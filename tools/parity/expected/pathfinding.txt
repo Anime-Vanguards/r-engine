@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/pathfinding/2026-12-18-041109-2a17c4
+# captured: 2026-12-18
 path | ok Path Instance nil true Enum.PathStatus.NoPath Instance Instance Instance true
 each its own | ok false true
 new | error Unable to create an Instance of type "Path"

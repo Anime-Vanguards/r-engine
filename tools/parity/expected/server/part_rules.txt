@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/part_rules/2026-12-18-041458-7e2dc8
+# captured: 2026-12-18
 active ring HA=true AB=false BC=true CH=true
 active ring-cut HA=false AB=true BC=true CH=true
 active ring-back HA=true AB=false BC=true CH=true
@@ -49,7 +49,7 @@ m6d angle+transform 0.400000006 1100 59.2808609 42.8163757 1 0 0 0 0.87758255 -0
 m6d transform 1100 59.2808609 42.8163757 1 0 0 0 0.87758255 -0.47942555 0 0.47942555 0.87758255
 m6d c1-write 1100 59.2808609 42.8163757 1 0 0 0 0.87758255 -0.47942555 0 0.47942555 0.87758255
 motor reverse 1110 60 40 0.764842212 -0.64421767 0 0.64421767 0.764842212 0 0 0 1 1110 60 43 1 0 0 0 1 0 0 0 1
-motor reached 0.800000012 1110 60 40 0.696706712 -0.717356086 0 0.717356086 0.696706712 0 0 0 1
+motor reached 0.799999893 1110 60 40 0.696706772 -0.717356026 0 0.717356026 0.696706772 0 0 0 1
 motor small step 0.800000012
 shared 1 H1 H1
 shared 2 H1,R2 H1,R2

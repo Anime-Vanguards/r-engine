@@ -1,0 +1,30 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_base_part_edges/2026-12-18-041111-9b3333
+# captured: 2026-12-18
+default-size 4.00000 1.20000 2.00000
+default-color Medium stone grey 0.63922 0.63529 0.64706
+default-surfaces Studs Inlet Smooth Smooth Smooth Smooth
+default-flags true true false
+default-look 0.00000 0.00000 []
+default-shape Block
+default-pivotoffset true
+default-truss AlternatingSupports 2.00000 2.00000 2.00000
+default-spawn false true true Medium stone grey
+range -1 -1.00000 -1.00000
+range 2 2.00000 2.00000
+range 0.29999999999999999 0.30000 0.30000
+size-extreme 0.00100 0.00100 2048.00000
+size-nan 0.00100 0.00100 2048.00000
+write-resizeincrement error Unable to assign property ResizeIncrement. Property is read only
+write-resizeablefaces error Unable to assign property ResizeableFaces. Property is read only
+bind-outside error BasePart:BindToCollisionSummaries() - part must be in Workspace
+bind-nil error Argument 1 missing or nil
+resize-grow true 4.00000 2.00000 2.00000
+resize-to-zero true 4.00000 0.00100 2.00000
+resize-zero-delta false 4.00000 0.00100 2.00000
+truss-coerced 2.00000 2.00000 7.00000
+truss-long 2.00000 2.00000 512.00000
+duration-fraction 2
+duration-negative -3
+csg-union error CSG API can only be called from the Server.
+csg-meshpart error CSG API can only be called from the Server.
+csg-empty error CSG API can only be called from the Server.

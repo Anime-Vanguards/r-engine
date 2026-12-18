@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/part_walks/2026-12-18-041109-5996ce
+# captured: 2026-12-18
 tri1 placed H H,B,A H HA,HB
 tri2 placed H H,B,A H HA,HB
 tri3 placed H H,B,A H HA,HB
