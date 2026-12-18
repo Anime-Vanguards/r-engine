@@ -13326,7 +13326,9 @@ fn a_playing_clients_message_out_arrives_at_its_next_steps_start() {
         crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     }
     let output = run(&lua, &engine, r#"print(table.concat(_G.Log, ","))"#);
-    let want = "print: after-call,deferred,|hb,|bind,MessageWarning[outer],MessageError[spawned/    Stack Begin/    Stack End],|rs,MessageOutput[from-rs],|hb,|bind,|rs";
+    // (an error alone, then its stack as MessageInfo lines, as a Studio 0.751 play test logs it: recordings
+    // parity-loopback/remote_callback_errors and parity/logservice_methods)
+    let want = "print: after-call,deferred,|hb,|bind,MessageWarning[outer],MessageError[spawned],MessageInfo[Stack Begin],MessageInfo[Stack End],|rs,MessageOutput[from-rs],|hb,|bind,|rs";
     assert!(output.contains(&want.to_string()), "{output:?}");
 }
 
@@ -13560,20 +13562,21 @@ fn log_history_is_ordered_bounded_and_returns_independent_tables() {
             pcall(Log.Error, Log, "fourth")
             task.spawn(error, "fifth")
             local History = Log:GetLogHistory()
-            assert(#History == 5)
-            local Kinds = { "MessageOutput", "MessageWarning", "MessageInfo", "MessageError", "MessageError" }
+            -- (the uncaught error's stack follows it as MessageInfo lines, as a Studio 0.751 play test logs it)
+            assert(#History == 7, #History)
+            local Kinds = { "MessageOutput", "MessageWarning", "MessageInfo", "MessageError", "MessageError", "MessageInfo", "MessageInfo" }
             for Index, Entry in History do
                 assert(Entry.messageType == Enum.MessageType[Kinds[Index]])
                 assert(type(Entry.timestamp) == "number" and Entry.timestamp > 1700000000)
             end
             assert(History[1].message == "first 2" and History[2].message == "second")
             assert(History[3].message == "third" and History[4].message == "fourth")
-            assert(string.find(History[5].message, "fifth", 1, true))
+            assert(History[5].message == "fifth" and History[6].message == "Stack Begin" and History[7].message == "Stack End")
             History[1].message = "changed"
             History[2] = nil
             local Again = Log:GetLogHistory()
             assert(Again ~= History and Again[1] ~= History[1])
-            assert(#Again == 5 and Again[1].message == "first 2")
+            assert(#Again == 7 and Again[1].message == "first 2")
             _G.LogListener = Log.MessageOut:Connect(function(Message)
                 if Message == "outer" then warn("inner") end
             end)
@@ -13662,7 +13665,8 @@ fn log_service_methods_log_with_their_context_and_error_throws_a_table() {
         "MessageOutput[p]3{}",
         "MessageError[e 3]3{a=3}",
         "MessageError[u]3{},MessageInfo[Stack Begin]3{},MessageInfo[Script 'Test', Line 26]3{},MessageInfo[Stack End]3{}",
-        "MessageWarning[argument #1 expects a string, but boolean was passed/    Stack Begin/    Script 'Test', Line 29/    Stack End]3{},MessageInfo[true]3{}",
+        // (the warning alone, then its stack as MessageInfo lines: Studio 0.751, recording parity/logservice_methods)
+        "MessageWarning[argument #1 expects a string, but boolean was passed]3{},MessageInfo[Stack Begin]3{},MessageInfo[Script 'Test', Line 29]3{},MessageInfo[Stack End]3{},MessageInfo[true]3{}",
     ];
     for part in want {
         assert!(heard.contains(part), "{part} in {heard}");

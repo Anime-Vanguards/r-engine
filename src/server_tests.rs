@@ -788,7 +788,9 @@ fn a_server_hears_its_output_through_log_service_and_script_context() {
         scheduler::run_until(&lua, &engine, now + 0.2).unwrap();
         call.finish(&lua, &engine).expect("the script runs to its end");
         let lines: Vec<String> = engine.state.borrow().output.entries.iter().map(|e| format!("{}: {}", e.kind, e.message)).collect();
-        let heard = "print: heard MessageOutput=one 2;MessageWarning=careful;MessageError=boom\n    Stack Begin\n    Script 'Test', Line 11\n    Stack End";
+        // (a run in Studio logs the error alone, then its stack as MessageInfo lines, as a Studio 0.751 play test does: recordings
+        // parity-loopback/remote_callback_errors and remote_keys)
+        let heard = "print: heard MessageOutput=one 2;MessageWarning=careful;MessageError=boom;MessageInfo=Stack Begin;MessageInfo=Script 'Test', Line 11;MessageInfo=Stack End";
         assert!(has(&lines, heard), "{run_context:?}: {lines:?}");
         assert!(has(&lines, "print: errors boom|true|Test"), "{run_context:?}: {lines:?}");
     }

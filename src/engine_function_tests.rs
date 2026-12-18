@@ -58,8 +58,9 @@ fn errors(lines: &[String]) -> Vec<&String> {
 }
 
 /// The legacy spawn and delay take any value; when it is due a table with __call is called with itself and the two numbers, and
-/// any other value logs `attempt to call a <type> value` with no stack (MessageOut's text the message, a line break and four
-/// spaces; ScriptContext.Error the message, an empty trace and the calling script). spawn() and delay with fewer than two values
+/// any other value logs `attempt to call a <type> value` with no stack (MessageOut's text the message alone in a run in Studio, as
+/// a Studio 0.751 play test logs it, recording parity/legacy_spawn_args; ScriptContext.Error the message, an empty trace and the
+/// calling script). spawn() and delay with fewer than two values
 /// raise.
 #[test]
 fn legacy_spawn_and_delay_call_any_value_when_it_is_due() {
@@ -87,8 +88,8 @@ fn legacy_spawn_and_delay_call_any_value_when_it_is_due() {
             task.wait(0.3)
             assert(Got[1] == true and Got[2] == 2 and Got[3] == "number", "the callable gets itself and two numbers")
             local Text = table.concat(Out, ";")
-            assert(string.find(Text, "attempt to call a number value\n    ", 1, true) and not string.find(Text, "Stack Begin", 1, true), Text)
-            assert(string.find(Text, "attempt to call a thread value\n    ", 1, true), Text)
+            assert(table.find(Out, "attempt to call a number value"), Text)
+            assert(table.find(Out, "attempt to call a thread value"), Text)
             assert(string.find(table.concat(Errors, ";"), "attempt to call a number value||Test", 1, true), table.concat(Errors, ";"))
             print("done")
             "##,
