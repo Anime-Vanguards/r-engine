@@ -128,9 +128,13 @@ impl LuaUserData for Vector2 {
             if epsilon.abs() > 0.1 {
                 return Err(script_error("The eps value provided to FuzzyEq should be a small positive value <= 0.1", false));
             }
-            let eq_x = (rhs.0.x - this.0.x).abs() <= epsilon;
-            let eq_y = (rhs.0.y - this.0.y).abs() <= epsilon;
-            Ok(eq_x && eq_y)
+            // (each component within eps times one more than the size of self's, as CFrame:FuzzyEq's position is: Studio 0.751,
+            // r-engine's docs_vector2 probe `fuzzy-past-epsilon` and `fuzzy-one-component`; eps alone once that is infinite)
+            let near = |a: f32, b: f32| {
+                let scale = a.abs() + 1.0;
+                (b - a).abs() <= if scale.is_infinite() { epsilon } else { epsilon * scale }
+            };
+            Ok(near(this.0.x, rhs.0.x) && near(this.0.y, rhs.0.y))
         });
         // (and Roblox's deprecated lowercase name, measured in a client: r-engine's tools/parity/probes/camelcase.luau)
         // a + (b - a) * t in floats (Studio 0.744, tools/parity/probes/cframe_order.luau); the reflection checks self, then

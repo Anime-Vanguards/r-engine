@@ -2833,16 +2833,6 @@
 			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"docs_vector2": [
-		{
-			"line": "fuzzy-past-epsilon true",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"fuzzy-past-epsilon false\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "fuzzy-one-component true",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"fuzzy-one-component false\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"studio_anim_errors": [
 		{
 			"line": "get-animations-negative error AnimationClipProvider:GetAnimations userId is not a positive number!",
