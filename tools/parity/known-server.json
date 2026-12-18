@@ -3055,116 +3055,6 @@
 			"why": "Studio 0.751 prints what the docs state on a client (recording 2026-12-17) and a server (recording 2026-12-18); r-engine prints false and is not fixed yet"
 		}
 	],
-	"docs_base_part_csg": [
-		{
-			"line": "union-ok true",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"union-ok false\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "union-class UnionOperation true",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"intersect-ok false\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "union-name Union",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"subtract-ok false\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "union-parent nil",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"subtract-hole none\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "union-color 1 0 0",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"union-corner none\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "union-look 0.25 0.5 Mossy",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"intersect-turned none\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "union-flags true false",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "union-originals true true",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "intersect-ok true",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "intersect-class IntersectOperation true",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "intersect-name Intersection",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "intersect-parent nil",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "intersect-color 1 0 0",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "intersect-look 0.25 0.5 Mossy",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "intersect-flags true false",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "intersect-originals true true",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "subtract-ok true",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "subtract-class UnionOperation true",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "subtract-name Union",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "subtract-parent nil",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "subtract-color 1 0 0",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "subtract-look 0.25 0.5 Mossy",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "subtract-flags true false",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "subtract-originals true true",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "subtract-hole false true true",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "union-corner true true false",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "intersect-turned true true false",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"docs_camera_diagonal_fov_conflict": [
 		{
 			"line": "from-vertical 70 error @23: attempt to index nil with 'FieldOfView'",
@@ -3351,14 +3241,6 @@
 		{
 			"line": "resize-zero-delta false 4.00000 0.00100 2.00000",
 			"why": "Studio 0.751's BasePart:Resize with a zero delta returns false (recording 2026-12-18) [this side recorded with our own automation tool]"
-		},
-		{
-			"line": "csg-union ok UnionOperation",
-			"why": "Studio 0.751 refuses the CSG calls on a client: 'CSG API can only be called from the Server.' (recording 2026-12-18) [this side recorded with our own automation tool]"
-		},
-		{
-			"line": "csg-meshpart ok MeshPart",
-			"why": "Studio 0.751 refuses the CSG calls on a client: 'CSG API can only be called from the Server.' (recording 2026-12-18) [this side recorded with our own automation tool]"
 		}
 	],
 	"studio_datatype_errors": [

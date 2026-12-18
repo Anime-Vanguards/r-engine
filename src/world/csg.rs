@@ -498,6 +498,11 @@ fn err(message: impl Into<String>) -> Flow {
 const CARRIED: &[&str] = &["Color", "Material", "MaterialVariant", "Reflectance", "Transparency", "CanCollide", "Anchored", "CustomPhysicalProperties"];
 
 fn run(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, operation: Operation) -> Ret {
+    // (a Studio 0.751 play test's client refuses all three with these words; its server runs them: recordings of
+    // studio_base_part_edges, 2026-12-18)
+    if engine.options.run_context == crate::RunContext::Client {
+        return Err(err("CSG API can only be called from the Server."));
+    }
     let reflection = &engine.reflection;
     let name = |text: &str| reflection.name_id(text);
     let (Some(cframe), Some(size), Some(shape_name), Some(collision), Some(render), Some(triangle_count)) =
@@ -505,15 +510,20 @@ fn run(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, operation: O
         return Err(err("solid modelling is not available"));
     };
     let class_of = |state: &crate::State, part: InstanceId| reflection.class(state.dom.at(part).class).name.to_string();
+    let mesh_id = name("MeshId");
     let solid_of = |state: &crate::State, part: InstanceId| -> Result<Solid, Flow> {
         let class = class_of(state, part);
         let placed = frame::affine_of(state.dom.raw_get(part, cframe));
         let size = state.dom.raw_get(part, size).and_then(frame::vector_of).unwrap_or(Vec3::ONE);
-        let shape = if reflection.is_a(state.dom.at(part).class, "MeshPart") || class == "Terrain" || !reflection.is_a(state.dom.at(part).class, "BasePart") {
-            return Err(err(format!("{class} is not supported: only Parts can be in a solid modelling operation")));
+        let shape = if class == "Terrain" || !reflection.is_a(state.dom.at(part).class, "BasePart") {
+            return Err(err(format!("{class} is not supported: only parts can be in a solid modelling operation")));
         } else if let Some((triangles, made)) = crate::meshes_collision::created_shape(state, part) {
             Solidity::Triangles { triangles, made }
         } else {
+            // (a MeshPart whose mesh the engine holds no triangles of is its box, and says so; one with no mesh is its box)
+            if reflection.is_a(state.dom.at(part).class, "MeshPart") && matches!(mesh_id.and_then(|n| state.dom.raw_get(part, n)), Some(Value::String(uri)) if !uri.is_empty()) {
+                engine.missing(lua, "MeshPart", "a mesh's geometry in solid modelling").map_err(Flow::Error)?;
+            }
             Solidity::Shape(match class.as_str() {
                 "WedgePart" => Shape::Wedge,
                 "CornerWedgePart" => Shape::CornerWedge,
@@ -544,11 +554,24 @@ fn run(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, operation: O
         let rest = others.iter().filter(|&&other| other != id).map(|&other| solid_of(&state, other)).collect::<Result<Vec<_>, _>>()?;
         (main, rest)
     };
+    // (a MeshPart among the parts makes the result a MeshPart: a Studio 0.751 server's UnionAsync of a Part and a new MeshPart
+    // answers one, studio_base_part_edges; GeometryService's page: "If the input contained any MeshParts, then the results will
+    // always be MeshParts")
+    let meshed = {
+        let state = engine.state.borrow();
+        std::iter::once(id).chain(others.iter().copied()).any(|part| reflection.is_a(state.dom.at(part).class, "MeshPart"))
+    };
     let Some((frame_of, size_of, triangles)) = operate(operation, &main, &rest) else {
-        return Err(err("The solid modelling operation made empty geometry"));
+        // (a subtraction that leaves nothing answers nil, no error: a Studio 0.751 server, studio_base_part_edges; the page's
+        // "it will fail")
+        engine.state.borrow_mut().sched.schedule_task(crate::scheduler::TimerKind::Delay, 0.0, lua.current_thread(), vec![Value::Nil]);
+        return Err(Flow::Yield);
     };
     let (class, label) = match operation {
-        Operation::Intersect => ("IntersectOperation", "Intersect"),
+        _ if meshed => ("MeshPart", "MeshPart"),
+        // (an intersection keeps its class's name, Intersection, as a Studio 0.751 server's does: docs_base_part_csg's recording; the
+        // page says Intersect)
+        Operation::Intersect => ("IntersectOperation", "Intersection"),
         _ => ("UnionOperation", "Union"),
     };
     let class = engine.class_id(class).ok_or_else(|| err("solid modelling is not available"))?;
@@ -573,7 +596,12 @@ fn run(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, operation: O
         for (property, item) in [(collision, collision_item), (render, render_item)] {
             if let Some(item) = item { core::raw_set(&mut state, reflection, &hooks, result, property, Value::EnumItem(item)); }
         }
-        core::raw_set(&mut state, reflection, &hooks, result, triangle_count, Value::Number(triangles.len() as f64));
+        if meshed {
+            // (a MeshPart's geometry scales from its InitialSize, the size it was made at)
+            if let Some(initial) = name("InitialSize") { core::raw_set(&mut state, reflection, &hooks, result, initial, frame::vector_value(size_of)); }
+        } else {
+            core::raw_set(&mut state, reflection, &hooks, result, triangle_count, Value::Number(triangles.len() as f64));
+        }
         // (each result's own key: a clone shares its geometry, another result never does)
         let key = format!("solid {}", MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
         crate::meshes_collision::created_triangles(engine, &state, result, &key, &triangles, collision);

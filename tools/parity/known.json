@@ -2049,18 +2049,6 @@
 		{
 			"line": "resize-zero-delta false 4.00000 0.00100 2.00000",
 			"why": "Studio 0.751's BasePart:Resize with a zero delta returns false (recording 2026-12-18)"
-		},
-		{
-			"line": "csg-union error CSG API can only be called from the Server.",
-			"why": "Studio 0.751 refuses the CSG calls on a client: 'CSG API can only be called from the Server.' (recording 2026-12-18)"
-		},
-		{
-			"line": "csg-meshpart error CSG API can only be called from the Server.",
-			"why": "Studio 0.751 refuses the CSG calls on a client: 'CSG API can only be called from the Server.' (recording 2026-12-18)"
-		},
-		{
-			"line": "csg-empty error CSG API can only be called from the Server.",
-			"why": "Studio 0.751 refuses the CSG calls on a client: 'CSG API can only be called from the Server.' (recording 2026-12-18)"
 		}
 	],
 	"studio_cframe_color_edges": [
@@ -4123,6 +4111,116 @@
 		{
 			"line": "back-duplicate [4819740796,4819740797]",
 			"why": "Studio 0.751 reads a HumanoidDescription accessory list back without its repeated id and without the space after a comma; r-engine keeps the text as written and prints \"back-duplicate [ 4819740797,4819740796,4819740796]\" (recording 2026-12-18)"
+		}
+	],
+	"docs_base_part_csg": [
+		{
+			"line": "union-ok true",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "union-class UnionOperation true",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "union-name Union",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "union-parent nil",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "union-color 1 0 0",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "union-look 0.25 0.5 Mossy",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "union-flags true false",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "union-originals true true",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "intersect-ok true",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "intersect-class IntersectOperation true",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "intersect-name Intersect",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "intersect-parent nil",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "intersect-color 1 0 0",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "intersect-look 0.25 0.5 Mossy",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "intersect-flags true false",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "intersect-originals true true",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "subtract-ok true",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "subtract-class UnionOperation true",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "subtract-name Union",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "subtract-parent nil",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "subtract-color 1 0 0",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "subtract-look 0.25 0.5 Mossy",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "subtract-flags true false",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "subtract-originals true true",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "subtract-hole false true true",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "union-corner true true false",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
+		},
+		{
+			"line": "intersect-turned true true false",
+			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
 		}
 	]
 }
