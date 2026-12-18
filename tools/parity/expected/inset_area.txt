@@ -1,15 +1,15 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-28
-TopbarInset 0, 0, 0, 0 GetGuiInset 0, 0 0, 0
-whole 0 0 true true
-GetInsetArea None 0 0 true
-GetInsetArea DeviceSafeInsets 0 0 true
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/inset_area/2026-12-18-043845-cbb962
+# captured: 2026-12-18
+TopbarInset 164, 0, 1920, 58 GetGuiInset 0, 58 0, 0
+whole 0 -58 true true
+GetInsetArea None 0 -58 true
+GetInsetArea DeviceSafeInsets 0 -58 true
 GetInsetArea CoreUISafeInsets 0 0 true
-GetInsetArea TopbarSafeInsets 0 0 true
-GetInsetArea of string None ok 0 0 true
-GetInsetArea of string TopbarSafeInsets ok 0 0 true
-GetInsetArea of number 0 ok 0 0 true
-GetInsetArea of number 3 ok 0 0 true
+GetInsetArea TopbarSafeInsets 164 -58 false
+GetInsetArea of string None ok 0 -58 true
+GetInsetArea of string TopbarSafeInsets ok 164 -58 false
+GetInsetArea of number 0 ok 0 -58 true
+GetInsetArea of number 3 ok 164 -58 false
 GetInsetArea of number 9 error Unable to cast double to ScreenInsets
 GetInsetArea of string x error Unable to cast string to ScreenInsets
 GetInsetArea of boolean true error Unable to cast bool to ScreenInsets

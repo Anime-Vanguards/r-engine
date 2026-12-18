@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and one client in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 1920x1080 at device scale 1.5); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, only the 6 of 6 lines all 3 sessions print alike; recording parity-loopback/query_collision_groups/2026-12-18-052149-35b1ca
+# captured: 2026-12-18
 client: Default Default=hit/1 QL_A=hit/1 QL_B=hit/1 QL_C=miss/0
 client: QL_A Default=hit/1 QL_A=hit/1 QL_B=miss/0 QL_C=hit/1
 client: QL_B Default=hit/1 QL_A=miss/0 QL_B=hit/1 QL_C=hit/1

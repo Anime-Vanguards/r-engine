@@ -181,16 +181,6 @@
 			"why": "the docs state this value (expected file names the page); r-engine never calls a BindToCollisionSummaries callback"
 		}
 	],
-	"docs_character_death_conflict": [
-		{
-			"line": "server: break-joints-on classic-off false",
-			"why": "the docs state this value (expected file names the page); a Studio server recorded through documented APIs spawned its characters with CharacterBreakJointsOnDeath's value whether ClassicDeath was on or off (lua/server.luau names the recording), and r-engine follows the recording"
-		},
-		{
-			"line": "server: starting-value-only false",
-			"why": "the docs state this value (expected file names the page); a Studio server recorded through documented APIs spawned its characters with CharacterBreakJointsOnDeath's value whether ClassicDeath was on or off (lua/server.luau names the recording), and r-engine follows the recording"
-		}
-	],
 	"remote_unreliable": [
 		{
 			"line": "client: made in the frame got made",

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and one client in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-27
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 1920x1080 at device scale 1.5); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, only the 34 of 34 lines all 3 sessions print alike; recording parity-loopback/player_friends_refused/2026-12-18-051756-2d869d
+# captured: 2026-12-18
 server: refused IsFriendsWithAsync -1 passes
 server: refused IsFriendsWithAsync 'abc' error Unable to cast string to User
 server: refused GetFriendsOnlineAsync -1 error GetFriendsOnline must be invoked on the Local Player

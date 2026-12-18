@@ -1,0 +1,8 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_run_service_context/2026-12-18-043846-fee607
+# captured: 2026-12-18
+is-edit error The current thread cannot call 'IsEdit' (lacking capability PluginOrOpenCloud)
+run-state error The current thread cannot read 'RunState' (lacking capability PluginOrOpenCloud)
+prediction-status ok None
+bind-to-simulation ok RBXScriptConnection
+render-step-enum error Unable to cast RenderPriority to int
+render-step-no-function error Argument 3 missing or nil

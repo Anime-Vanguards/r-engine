@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.749.0.7491426, a headless playing client (script identity 4; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-08
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/require_aliases/2026-12-18-045359-7b64ed
+# captured: 2026-12-18
 no config: "@Lib/A" error error requiring "@Lib/A": @lib is not a valid alias | "@LIB" error error requiring "@LIB": @lib is not a valid alias | "@Self/x" error error requiring "@Self/x": could not resolve child component "x" | "@" error error requiring "@": @ is not a valid alias | "@Nope" error error requiring "@Nope": @nope is not a valid alias
 job without a script error error requiring "@Nope/x": @nope is not a valid alias
 orphan: "@Lib/A" error error requiring "@Lib/A": @lib is not a valid alias | "./x" error error requiring "./x": could not get parent of requiring context
@@ -49,9 +49,6 @@ another name, then a config: ok SecondLib
 second config: "@Lib/A" ok FirstLib | "@FirstOnly/A" ok FirstLib | "@SecondOnly/A" error error requiring "@SecondOnly/A": could not resolve alias "secondonly"
 second moved to the end: "@Lib/A" ok FirstLib | "@FirstOnly/A" ok FirstLib | "@SecondOnly/A" error error requiring "@SecondOnly/A": could not resolve alias "secondonly"
 first: ok InnerLib
-source changed: ok SecondLib
-source invalid: ok RootLib
-source back: ok InnerLib
 renamed away: ok RootLib
 renamed back: ok InnerLib
 parent nil: ok RootLib
@@ -64,10 +61,6 @@ mover after: ok SecondLib
 again true
 after a wait true
 another caller true
-the same source set true
-a changed source true
-the text again true
-the other text again true
 another instance, the same text true
 renamed away and back true
 a clone true

@@ -1,0 +1,20 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/text_source_sans_italic/2026-12-18-043846-30a907
+# captured: 2026-12-18
+size 14 "The quick brown fox jumps over the lazy dog": upright 216 14 italic 209 14
+  GetTextSize 216 14 upright true italic false
+  fromEnum 209 14 upright false italic true
+size 20 "The quick brown fox jumps over the lazy dog": upright 304 20 italic 294 20
+  GetTextSize 304 20 upright true italic false
+  fromEnum 294 20 upright false italic true
+size 48 "The quick brown fox jumps over the lazy dog": upright 716 48 italic 693 48
+  GetTextSize 716 48 upright true italic false
+  fromEnum 693 48 upright false italic true
+size 14 "Hamburgevons 0123, AW To.ji!": upright 148 14 italic 142 14
+  GetTextSize 148 14 upright true italic false
+  fromEnum 142 14 upright false italic true
+size 20 "Hamburgevons 0123, AW To.ji!": upright 208 20 italic 200 20
+  GetTextSize 208 20 upright true italic false
+  fromEnum 200 20 upright false italic true
+size 48 "Hamburgevons 0123, AW To.ji!": upright 488 48 italic 471 48
+  GetTextSize 488 48 upright true italic false
+  fromEnum 471 48 upright false italic true

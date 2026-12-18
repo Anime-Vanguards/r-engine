@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 4; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-27
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/actor_message_args/2026-12-18-045359-da13ba
+# captured: 2026-12-18
 A1 bind nil topic: false Argument 1 missing or nil
 A1 bind number topic: true Connection
 A1 bind nil callback: false Argument 2 missing or nil

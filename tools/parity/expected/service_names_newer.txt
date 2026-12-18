@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-11
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/service_names_newer/2026-12-18-043846-1075d2
+# captured: 2026-12-18
 'Animation Skeleton Scale' find nil get nil
 'Animation Skeleton Transparency' find nil get nil
 'AnimationId0' find nil get nil

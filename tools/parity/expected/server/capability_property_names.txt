@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-28
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/capability_property_names/2026-12-18-044423-e3151a
+# captured: 2026-12-18
 Folder.DataCost modified error Invalid argument to IsPropertyModified(): Folder.DataCost is read-only
 Folder.DataCost reset error The current thread cannot call ResetPropertyToDefault() on Folder.DataCost (lacking capability LocalUser)
 Folder.DataCost styled error The current thread cannot call GetStyled() on 'DataCost' (lacking capability LocalUser)
@@ -60,7 +60,7 @@ HttpService.HttpEnabled modified ok false
 HttpService.HttpEnabled reset error The current thread cannot call ResetPropertyToDefault() on HttpService.HttpEnabled (lacking capability LocalUser)
 HttpService.HttpEnabled styled ok boolean
 HttpService.HttpEnabled signal ok RBXScriptSignal
-Lighting.LightingStyle modified ok false
+Lighting.LightingStyle modified ok true
 Lighting.LightingStyle reset error The current thread cannot call ResetPropertyToDefault() on Lighting.LightingStyle (lacking capability PluginOrOpenCloud)
 Lighting.LightingStyle styled ok EnumItem
 Lighting.LightingStyle signal ok RBXScriptSignal

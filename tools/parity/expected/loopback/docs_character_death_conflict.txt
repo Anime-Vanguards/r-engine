@@ -1,5 +1,4 @@
-# source: docs https://create.roblox.com/docs/reference/engine/classes/StarterPlayer
-# source: docs https://create.roblox.com/docs/reference/engine/classes/Humanoid
-# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is what the page states for the scene the probe builds)
-server: break-joints-on classic-off false
-server: starting-value-only false
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 1920x1080 at device scale 1.5); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, only the 2 of 2 lines all 3 sessions print alike; recording parity-loopback/docs_character_death_conflict/2026-12-18-045937-a337b5
+# captured: 2026-12-18
+server: break-joints-on classic-off true
+server: starting-value-only true

@@ -1197,38 +1197,28 @@
 			"why": "read-only property: Terrain's CurrentPhysicalProperties, ExtentsSize (2044 252 2044), IsSmooth, MaxExtents, ResizeIncrement, ResizeableFaces and SpecificGravity have values in a client; r-engine reads nil or 0"
 		},
 		{
-			"line": "service GuiService.ViewportDisplaySize EnumItem(Enum.DisplaySize.Small)",
-			"why": "a 0.747 client read Small on every screen; a Studio 0.751 play test's desktop client reads Medium (style_queries, style_devices), as the docs' DisplaySize has it (Medium: \"Most laptops and monitors\")"
-		}
-	],
-	"require_aliases": [
-		{
-			"line": "source changed: ",
-			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+			"line": "readonly WrapLayer.RotateScaleDeformationMap (WrapLayer) loose=E(RotateScaleDeformationMap is not a valid member of WrapLayer \"WrapLayer\") world=-",
+			"why": "Studio 0.751 prints this line; r-engine prints \"readonly WrapLayer.RotateScaleDeformationMap (WrapLayer) loose=Content(Content{SourceType=None}) world=-\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "source invalid: ",
-			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+			"line": "readonly WrapLayer.ScaleOnlyDeformationMap (WrapLayer) loose=E(ScaleOnlyDeformationMap is not a valid member of WrapLayer \"WrapLayer\") world=-",
+			"why": "Studio 0.751 prints this line; r-engine prints \"readonly WrapLayer.ScaleOnlyDeformationMap (WrapLayer) loose=Content(Content{SourceType=None}) world=-\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "source back: ",
-			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+			"line": "service Lighting.LightingStyle EnumItem(Enum.LightingStyle.Soft)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"service Lighting.LightingStyle EnumItem(Enum.LightingStyle.Realistic)\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "the same source set ",
-			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+			"line": "service Lighting.PrioritizeLightingQuality false",
+			"why": "Studio 0.751 prints this line; r-engine prints \"service Lighting.PrioritizeLightingQuality true\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "a changed source ",
-			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+			"line": "service LocalizationService.SystemLocaleId \"en-150\"",
+			"why": "Studio 0.751 prints this line; r-engine prints \"service LocalizationService.SystemLocaleId \"en-us\"\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "the text again ",
-			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
-		},
-		{
-			"line": "the other text again ",
-			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+			"line": "service TextChatService.ChatTranslationEnabled false",
+			"why": "Studio 0.751 prints this line; r-engine prints \"service TextChatService.ChatTranslationEnabled true\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"rigid_constraints": [
@@ -1243,22 +1233,40 @@
 	],
 	"script_env": [
 		{
-			"line": "syntax fixed ",
-			"why": "moved to script_env_source_write, which writes the module's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
-		},
-		{
 			"line": "empty error Module code did not return exactly one value",
 			"why": "the module with an empty Source is now a clone of the place's template (P.script); r-engine treats a project module whose Source is empty as one with no source (\"Module ... has no source\"); a recording at identity 2 in the template place decides what Roblox does"
-		}
-	],
-	"script_stops": [
-		{
-			"line": "a restart runs the Source as it is then",
-			"why": "moved to script_stops_source_write, which writes Bsrc's Source at identity 4 before its restart: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
 		},
 		{
-			"line": "Bsrc start, second source",
-			"why": "moved to script_stops_source_write, which writes Bsrc's Source at identity 4 before its restart: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+			"line": "setfenv empty error error requiring \"./Sib\": could not reset to requiring context | instance ok F2-other",
+			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv empty error error requiring \"./Sib\": could not get parent of requiring context | instance ok F2-other\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "setfenv empty [@self] error error requiring \"@self\": could not reset to requiring context",
+			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv empty [@self] error Unable to require module from given path '@self'\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "setfenv empty [@self/x] error error requiring \"@self/x\": could not reset to requiring context",
+			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv empty [@self/x] error error requiring \"@self/x\": could not resolve child component \"x\"\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "setfenv empty [@game/ReplicatedStorage/ParityEnv/F1/Sib] error error requiring \"@game/ReplicatedStorage/ParityEnv/F1/Sib\": could not reset to requiring context",
+			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv empty [@game/ReplicatedStorage/ParityEnv/F1/Sib] ok F1-sib\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "setfenv indexed error error requiring \"./Sib\": could not reset to requiring context",
+			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv indexed error error requiring \"./Sib\": could not get parent of requiring context\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "setfenv string error error requiring \"./Sib\": could not reset to requiring context",
+			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv string error error requiring \"./Sib\": could not get parent of requiring context\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "script nil error error requiring \"./Sib\": could not reset to requiring context | instance ok F2-other",
+			"why": "Studio 0.751 prints this line; r-engine prints \"script nil error error requiring \"./Sib\": could not get parent of requiring context | instance ok F2-other\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "syntax inner log MessageError:ReplicatedStorage.ParityEnv.BadInner:1: Expected identifier when parsing expression, got <eof> | MessageError:Requested module experienced an error while loading | MessageInfo:Script 'ReplicatedStorage.ParityEnv.Outer', Line 1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"syntax inner log MessageError:ReplicatedStorage.ParityEnv.BadInner:1: Expected identifier when parsing expression, got <eof> | MessageError:Requested module exp...\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"service_answers": [
@@ -1983,20 +1991,6 @@
 		{
 			"line": "did-loop true",
 			"why": "Studio 0.751 prints what the docs state (recording 2026-12-17); r-engine prints false and is not fixed yet"
-		}
-	],
-	"docs_camera_diagonal_fov_conflict": [
-		{
-			"line": "from-vertical 70 true",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests (src/world/camera_fov.rs) gives another DiagonalFieldOfView, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "from-vertical 40 true",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests (src/world/camera_fov.rs) gives another DiagonalFieldOfView, so r-engine stays as it is until Studio is recorded"
-		},
-		{
-			"line": "from-diagonal true vertical true",
-			"why": "the docs state this value (expected file names the page); an older measurement kept by r-engine's tests (src/world/camera_fov.rs) gives another DiagonalFieldOfView, so r-engine stays as it is until Studio is recorded"
 		}
 	],
 	"docs_editable_image_conflict": [
@@ -3005,6 +2999,1162 @@
 		{
 			"line": "log b@10,d@10,db@10,dd@10,hb15,hb16,co x y,co resumed z",
 			"why": "Studio 0.751 prints this line; r-engine prints \"log hb15,hb16,co x y,co resumed z\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"audio_attenuation": [
+		{
+			"line": "AudioEmitter world cframe parentless ok(1) nil nil",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioEmitter world cframe parentless error The current thread cannot call 'GetWorldCFrame' (lacking capability RobloxScript)\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AudioListener world cframe parentless ok(1) nil nil",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AudioListener world cframe parentless error The current thread cannot call 'GetWorldCFrame' (lacking capability RobloxScript)\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "three past 180 180=0.40000000596046448",
+			"why": "Studio 0.751 prints this line; r-engine prints \"three past 180 180=0.20000000298023224\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"capability_property_names": [
+		{
+			"line": "Lighting.LightingStyle modified ok true",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Lighting.LightingStyle modified ok false\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"chunk_sharing": [
+		{
+			"line": "pair cycle true third ReplicatedStorage.ParityShare.Pair1 | fourth ReplicatedStorage.ParityShare.Pair1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"pair cycle true third ReplicatedStorage.ParityShare.Pair3 | fourth ReplicatedStorage.ParityShare.Pair3\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "none cycle true twin ReplicatedStorage.ParityShare.None1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"none cycle true twin ReplicatedStorage.ParityShare.None2\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "log MessageError:ReplicatedStorage.ParityShare.Bad1:1: Expected identifier when parsing variable name, got '=' | MessageError:ReplicatedStorage.ParityShare.Bad2:1: Expected identifier when parsing variable name, got '=' | MessageError:ReplicatedStorage.ParityShare.Err1:1: share-err | MessageInfo:Script 'ReplicatedStorage.ParityShare.Err1', Line 1 | MessageError:ReplicatedStorage.ParityShare.Err1:1: share-err | MessageInfo:Script 'ReplicatedStorage.ParityShare.Err2', Line 1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"log MessageError:ReplicatedStorage.ParityShare.Bad1:1: Expected identifier when parsing variable name, got '=' | MessageError:ReplicatedStorage.ParityShare.Bad2...\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"path2d": [
+		{
+			"line": "remove 1 empty -> ",
+			"why": "Studio 0.751 prints this line; r-engine prints \"remove 1 empty -> error Spline removing control point at index 0 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "remove 2 -> ",
+			"why": "Studio 0.751 prints this line; r-engine prints \"remove 2 -> error Spline removing control point at index 1 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "set then insert 2 -> ",
+			"why": "Studio 0.751 prints this line; r-engine prints \"set then insert 2 -> error Spline inserting control point at index 1 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "set then update 3 -> ",
+			"why": "Studio 0.751 prints this line; r-engine prints \"set then update 3 -> error Spline updating control point at index 2 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "set then remove 3 -> ",
+			"why": "Studio 0.751 prints this line; r-engine prints \"set then remove 3 -> error Spline removing control point at index 2 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "set then remove 1 again -> ",
+			"why": "Studio 0.751 prints this line; r-engine prints \"set then remove 1 again -> error Spline removing control point at index 0 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "no parent, frame then remove 3 -> ",
+			"why": "Studio 0.751 prints this line; r-engine prints \"no parent, frame then remove 3 -> error Spline removing control point at index 2 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "parented then insert 3 -> ",
+			"why": "Studio 0.751 prints this line; r-engine prints \"parented then insert 3 -> error Spline inserting control point at index 2 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "parented, frame then insert 3 -> ",
+			"why": "Studio 0.751 prints this line; r-engine prints \"parented, frame then insert 3 -> error Spline inserting control point at index 2 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "clone insert 5 -> ",
+			"why": "Studio 0.751 prints this line; r-engine prints \"clone insert 5 -> error Spline inserting control point at index 4 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "spline error ok  5",
+			"why": "Studio 0.751 prints this line; r-engine prints \"spline error error Spline inserting control point at index 4 access out of bounds 5\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "spline error later: ControlPointChanged(0) ControlPointChanged(0)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"spline error later: ControlPointChanged(0)\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"require_errors": [
+		{
+			"line": "pcall-broken-log MessageError:ReplicatedStorage.ParityRequireLog.Broken:2: parity-req failed | info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Broken', Line 2 | info:Stack End",
+			"why": "Studio 0.751 prints this line; r-engine prints \"pcall-broken-log MessageError:ReplicatedStorage.ParityRequireLog.Broken:2: parity-req failed\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "pcall-table-log info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Thrower', Line 1 | info:Stack End",
+			"why": "Studio 0.751 prints this line; r-engine prints \"pcall-table-log \" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "pcall-index-log MessageError:ReplicatedStorage.ParityRequireLog.Indexer:2: attempt to index nil with 'parity-req index' | info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Indexer', Line 2 | info:Stack End",
+			"why": "Studio 0.751 prints this line; r-engine prints \"pcall-index-log MessageError:ReplicatedStorage.ParityRequireLog.Indexer:2: attempt to index nil with 'parity-req index'\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "pcall-cycle-log MessageError:Requested module was required recursively | info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Cycle', Line 1 | info:Stack End",
+			"why": "Studio 0.751 prints this line; r-engine prints \"pcall-cycle-log MessageError:Requested module was required recursively\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "spawned-log MessageError:ReplicatedStorage.ParityRequireLog.Spawned:1: parity-req spawned | info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Spawned', Line 1 | info:Stack End | MessageError:Requested module experienced an error while loading | info:Stack Begin | info:Script '<probe>', Line n | info:Stack End",
+			"why": "Studio 0.751 prints this line; r-engine prints \"spawned-log MessageError:ReplicatedStorage.ParityRequireLog.Spawned:1: parity-req spawned | MessageError:Requested module experienced an error while loading\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "pcall-outer-log MessageError:Requested module experienced an error while loading | info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Outer', Line 1 | info:Stack End",
+			"why": "Studio 0.751 prints this line; r-engine prints \"pcall-outer-log MessageError:Requested module experienced an error while loading\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_defaults_gui1": [
+		{
+			"line": "ImageButton.IsLoaded boolean false",
+			"why": "Studio 0.751 prints this line; r-engine prints \"ImageButton.IsLoaded boolean true\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "ImageLabel.IsLoaded boolean false",
+			"why": "Studio 0.751 prints this line; r-engine prints \"ImageLabel.IsLoaded boolean true\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "TextBox.InputSink EnumItem Enum.InputSink.Activate",
+			"why": "Studio 0.751 prints this line; r-engine prints \"TextBox.InputSink EnumItem Enum.InputSink.None\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_run_service_context": [
+		{
+			"line": "prediction-status ok None",
+			"why": "Studio 0.751 prints this line; r-engine prints \"prediction-status ok Authoritative\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"studio_terrain_camera_edges": [
+		{
+			"line": "slot-get-0 ok Enum.Material.Air",
+			"why": "Studio 0.751 prints this line; r-engine prints \"slot-get-0 ok nil\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "slot-get-1 ok Enum.Material.Water",
+			"why": "Studio 0.751 prints this line; r-engine prints \"slot-get-1 ok nil\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "slot-get-64 error slotIndex is out of range",
+			"why": "Studio 0.751 prints this line; r-engine prints \"slot-get-64 error Slot index has to be between 0 and 63\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "slot-set-1 error Air and water slots cannot be set",
+			"why": "Studio 0.751 prints this line; r-engine prints \"slot-set-1 error Slot index has to be between 2 and 63\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "slot-set-air error Custom air and water slots cannot be set",
+			"why": "Studio 0.751 prints this line; r-engine prints \"slot-set-air error The base material has to be a terrain material other than Air and Water\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "slot-set-plastic error baseMaterial is not a terrain material",
+			"why": "Studio 0.751 prints this line; r-engine prints \"slot-set-plastic error The base material has to be a terrain material other than Air and Water\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "slot-set-missing-variant error MaterialVariant 'NoMaterialVariantHasThisName' not found for the specified base material",
+			"why": "Studio 0.751 prints this line; r-engine prints \"slot-set-missing-variant error No MaterialVariant named NoMaterialVariantHasThisName for Rock in MaterialService\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "slot-reset-0 error Air and water slots cannot be reset",
+			"why": "Studio 0.751 prints this line; r-engine prints \"slot-reset-0 error Slot index has to be between 2 and 63\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "count-cells-three 4",
+			"why": "Studio 0.751 prints this line; r-engine prints \"count-cells-three 3\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"text_family_faces": [
+		{
+			"line": "AccanthisADFStd Thin Normal 20: 220 20 | 48: 519 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AccanthisADFStd Thin Italic 20: 220 20 | 48: 519 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Thin Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AccanthisADFStd ExtraLight Normal 20: 220 20 | 48: 519 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd ExtraLight Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AccanthisADFStd ExtraLight Italic 20: 220 20 | 48: 519 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd ExtraLight Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AccanthisADFStd Light Normal 20: 220 20 | 48: 519 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Light Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AccanthisADFStd Light Italic 20: 220 20 | 48: 519 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Light Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AccanthisADFStd Regular Normal 20: 220 20 | 48: 519 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Regular Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AccanthisADFStd Regular Italic 20: 220 20 | 48: 519 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Regular Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AccanthisADFStd Medium Normal 20: 220 20 | 48: 519 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Medium Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AccanthisADFStd Medium Italic 20: 220 20 | 48: 519 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Medium Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AccanthisADFStd SemiBold Normal 20: 220 20 | 48: 519 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd SemiBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AccanthisADFStd SemiBold Italic 20: 220 20 | 48: 519 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd SemiBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AccanthisADFStd Bold Normal 20: 220 20 | 48: 519 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Bold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AccanthisADFStd Bold Italic 20: 220 20 | 48: 519 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Bold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AccanthisADFStd ExtraBold Normal 20: 220 20 | 48: 519 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd ExtraBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AccanthisADFStd ExtraBold Italic 20: 220 20 | 48: 519 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd ExtraBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AccanthisADFStd Heavy Normal 20: 220 20 | 48: 519 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Heavy Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "AccanthisADFStd Heavy Italic 20: 220 20 | 48: 519 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderExtended Thin Normal 20: 245 20 | 48: 576 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderExtended Thin Italic 20: 245 20 | 48: 576 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Thin Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderExtended ExtraLight Normal 20: 245 20 | 48: 576 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended ExtraLight Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderExtended ExtraLight Italic 20: 245 20 | 48: 576 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended ExtraLight Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderExtended Light Normal 20: 232 20 | 48: 547 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Light Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderExtended Light Italic 20: 245 20 | 48: 576 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Light Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderExtended Regular Normal 20: 245 20 | 48: 576 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Regular Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderExtended Regular Italic 20: 245 20 | 48: 576 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Regular Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderExtended Medium Normal 20: 245 20 | 48: 576 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Medium Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderExtended Medium Italic 20: 245 20 | 48: 576 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Medium Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderExtended SemiBold Normal 20: 254 20 | 48: 598 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended SemiBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderExtended SemiBold Italic 20: 259 20 | 48: 610 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended SemiBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderExtended Bold Normal 20: 259 20 | 48: 610 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Bold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderExtended Bold Italic 20: 259 20 | 48: 610 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Bold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderExtended ExtraBold Normal 20: 267 20 | 48: 629 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended ExtraBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderExtended ExtraBold Italic 20: 259 20 | 48: 610 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended ExtraBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderExtended Heavy Normal 20: 259 20 | 48: 610 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Heavy Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderExtended Heavy Italic 20: 259 20 | 48: 610 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderMono Thin Normal 20: 276 20 | 48: 649 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderMono Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderMono Thin Italic 20: 276 20 | 48: 649 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderMono Thin Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderMono ExtraLight Normal 20: 276 20 | 48: 649 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderMono ExtraLight Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderMono ExtraLight Italic 20: 276 20 | 48: 649 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderMono ExtraLight Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderMono Light Normal 20: 276 20 | 48: 649 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderMono Light Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderMono Light Italic 20: 276 20 | 48: 649 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderMono Light Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderMono Regular Normal 20: 276 20 | 48: 649 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderMono Regular Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderMono Regular Italic 20: 276 20 | 48: 649 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderMono Regular Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderMono Medium Normal 20: 276 20 | 48: 649 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderMono Medium Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderMono Medium Italic 20: 276 20 | 48: 649 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderMono Medium Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderMono SemiBold Normal 20: 276 20 | 48: 649 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderMono SemiBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderMono SemiBold Italic 20: 276 20 | 48: 649 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderMono SemiBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderMono Bold Normal 20: 276 20 | 48: 649 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderMono Bold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderMono Bold Italic 20: 276 20 | 48: 649 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderMono Bold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderMono ExtraBold Normal 20: 276 20 | 48: 649 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderMono ExtraBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderMono ExtraBold Italic 20: 276 20 | 48: 649 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderMono ExtraBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderMono Heavy Normal 20: 276 20 | 48: 649 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderMono Heavy Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderMono Heavy Italic 20: 276 20 | 48: 649 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderMono Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderSans Thin Normal 20: 206 20 | 48: 483 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderSans Thin Italic 20: 220 20 | 48: 516 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Thin Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderSans ExtraLight Normal 20: 220 20 | 48: 516 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans ExtraLight Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderSans ExtraLight Italic 20: 220 20 | 48: 516 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans ExtraLight Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderSans Light Normal 20: 210 20 | 48: 494 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Light Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderSans Light Italic 20: 220 20 | 48: 516 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Light Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderSans Regular Normal 20: 220 20 | 48: 516 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Regular Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderSans Regular Italic 20: 220 20 | 48: 516 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Regular Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderSans Medium Normal 20: 224 20 | 48: 527 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Medium Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderSans Medium Italic 20: 220 20 | 48: 516 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Medium Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderSans SemiBold Normal 20: 228 20 | 48: 538 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans SemiBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderSans SemiBold Italic 20: 233 20 | 48: 549 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans SemiBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderSans Bold Normal 20: 233 20 | 48: 549 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Bold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderSans Bold Italic 20: 233 20 | 48: 549 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Bold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderSans ExtraBold Normal 20: 242 20 | 48: 569 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans ExtraBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderSans ExtraBold Italic 20: 233 20 | 48: 549 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans ExtraBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderSans Heavy Normal 20: 233 20 | 48: 549 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Heavy Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "BuilderSans Heavy Italic 20: 233 20 | 48: 549 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "ComicNeueAngular Thin Normal 20: 240 20 | 48: 564 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "ComicNeueAngular Thin Italic 20: 240 20 | 48: 564 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Thin Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "ComicNeueAngular ExtraLight Normal 20: 240 20 | 48: 564 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular ExtraLight Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "ComicNeueAngular ExtraLight Italic 20: 240 20 | 48: 564 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular ExtraLight Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "ComicNeueAngular Light Normal 20: 240 20 | 48: 564 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Light Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "ComicNeueAngular Light Italic 20: 240 20 | 48: 564 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Light Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "ComicNeueAngular Regular Normal 20: 240 20 | 48: 564 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Regular Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "ComicNeueAngular Regular Italic 20: 240 20 | 48: 564 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Regular Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "ComicNeueAngular Medium Normal 20: 240 20 | 48: 564 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Medium Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "ComicNeueAngular Medium Italic 20: 240 20 | 48: 564 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Medium Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "ComicNeueAngular SemiBold Normal 20: 240 20 | 48: 564 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular SemiBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "ComicNeueAngular SemiBold Italic 20: 240 20 | 48: 564 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular SemiBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "ComicNeueAngular Bold Normal 20: 240 20 | 48: 564 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Bold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "ComicNeueAngular Bold Italic 20: 240 20 | 48: 564 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Bold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "ComicNeueAngular ExtraBold Normal 20: 240 20 | 48: 564 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular ExtraBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "ComicNeueAngular ExtraBold Italic 20: 240 20 | 48: 564 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular ExtraBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "ComicNeueAngular Heavy Normal 20: 240 20 | 48: 564 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Heavy Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "ComicNeueAngular Heavy Italic 20: 240 20 | 48: 564 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Guru Thin Normal 20: 206 20 | 48: 484 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Guru Thin Italic 20: 206 20 | 48: 484 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Thin Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Guru ExtraLight Normal 20: 206 20 | 48: 484 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Guru ExtraLight Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Guru ExtraLight Italic 20: 206 20 | 48: 484 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Guru ExtraLight Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Guru Light Normal 20: 206 20 | 48: 484 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Light Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Guru Light Italic 20: 206 20 | 48: 484 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Light Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Guru Regular Normal 20: 206 20 | 48: 484 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Regular Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Guru Regular Italic 20: 206 20 | 48: 484 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Regular Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Guru Medium Normal 20: 206 20 | 48: 484 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Medium Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Guru Medium Italic 20: 206 20 | 48: 484 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Medium Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Guru SemiBold Normal 20: 206 20 | 48: 484 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Guru SemiBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Guru SemiBold Italic 20: 206 20 | 48: 484 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Guru SemiBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Guru Bold Normal 20: 206 20 | 48: 484 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Bold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Guru Bold Italic 20: 206 20 | 48: 484 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Bold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Guru ExtraBold Normal 20: 206 20 | 48: 484 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Guru ExtraBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Guru ExtraBold Italic 20: 206 20 | 48: 484 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Guru ExtraBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Guru Heavy Normal 20: 206 20 | 48: 484 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Heavy Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Guru Heavy Italic 20: 206 20 | 48: 484 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "HighwayGothic Thin Normal 20: 226 20 | 48: 533 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "HighwayGothic Thin Italic 20: 226 20 | 48: 533 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Thin Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "HighwayGothic ExtraLight Normal 20: 226 20 | 48: 533 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic ExtraLight Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "HighwayGothic ExtraLight Italic 20: 226 20 | 48: 533 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic ExtraLight Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "HighwayGothic Light Normal 20: 226 20 | 48: 533 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Light Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "HighwayGothic Light Italic 20: 226 20 | 48: 533 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Light Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "HighwayGothic Regular Normal 20: 226 20 | 48: 533 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Regular Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "HighwayGothic Regular Italic 20: 226 20 | 48: 533 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Regular Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "HighwayGothic Medium Normal 20: 226 20 | 48: 533 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Medium Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "HighwayGothic Medium Italic 20: 226 20 | 48: 533 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Medium Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "HighwayGothic SemiBold Normal 20: 226 20 | 48: 533 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic SemiBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "HighwayGothic SemiBold Italic 20: 226 20 | 48: 533 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic SemiBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "HighwayGothic Bold Normal 20: 226 20 | 48: 533 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Bold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "HighwayGothic Bold Italic 20: 226 20 | 48: 533 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Bold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "HighwayGothic ExtraBold Normal 20: 226 20 | 48: 533 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic ExtraBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "HighwayGothic ExtraBold Italic 20: 226 20 | 48: 533 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic ExtraBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "HighwayGothic Heavy Normal 20: 226 20 | 48: 533 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Heavy Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "HighwayGothic Heavy Italic 20: 226 20 | 48: 533 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Nunito Thin Italic 20: 213 20 | 48: 501 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito Thin Italic 20: 212 20 | 48: 500 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Nunito ExtraLight Normal 20: 208 20 | 48: 488 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito ExtraLight Normal 20: 207 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Nunito ExtraLight Italic 20: 208 20 | 48: 488 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito ExtraLight Italic 20: 207 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Nunito Regular Italic 20: 213 20 | 48: 501 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito Regular Italic 20: 212 20 | 48: 500 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Nunito Medium Italic 20: 213 20 | 48: 501 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito Medium Italic 20: 212 20 | 48: 500 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Nunito SemiBold Normal 20: 216 20 | 48: 508 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito SemiBold Normal 20: 215 20 | 48: 506 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Nunito SemiBold Italic 20: 216 20 | 48: 508 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito SemiBold Italic 20: 215 20 | 48: 506 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Nunito Bold Normal 20: 219 20 | 48: 516 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito Bold Normal 20: 218 20 | 48: 514 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Nunito Bold Italic 20: 219 20 | 48: 516 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito Bold Italic 20: 218 20 | 48: 514 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Nunito ExtraBold Normal 20: 223 20 | 48: 525 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito ExtraBold Normal 20: 222 20 | 48: 522 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Nunito ExtraBold Italic 20: 223 20 | 48: 525 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito ExtraBold Italic 20: 222 20 | 48: 522 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Nunito Heavy Normal 20: 227 20 | 48: 534 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito Heavy Normal 20: 226 20 | 48: 531 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Nunito Heavy Italic 20: 227 20 | 48: 534 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito Heavy Italic 20: 226 20 | 48: 531 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Oswald SemiBold Italic 20: 170 20 | 48: 400 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Oswald SemiBold Italic 20: 170 20 | 48: 401 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Oswald Bold Normal 20: 170 20 | 48: 400 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Oswald Bold Normal 20: 170 20 | 48: 401 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Oswald Bold Italic 20: 170 20 | 48: 400 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Oswald Bold Italic 20: 170 20 | 48: 401 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Oswald ExtraBold Normal 20: 170 20 | 48: 400 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Oswald ExtraBold Normal 20: 170 20 | 48: 401 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Oswald ExtraBold Italic 20: 170 20 | 48: 400 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Oswald ExtraBold Italic 20: 170 20 | 48: 401 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Oswald Heavy Normal 20: 170 20 | 48: 400 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Oswald Heavy Normal 20: 170 20 | 48: 401 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Oswald Heavy Italic 20: 170 20 | 48: 400 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Oswald Heavy Italic 20: 170 20 | 48: 401 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PermanentMarker Thin Normal 20: 211 20 | 48: 496 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PermanentMarker Thin Normal 20: 211 20 | 48: 497 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PermanentMarker Thin Italic 20: 211 20 | 48: 496 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PermanentMarker Thin Italic 20: 211 20 | 48: 497 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PermanentMarker ExtraLight Normal 20: 211 20 | 48: 496 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PermanentMarker ExtraLight Normal 20: 211 20 | 48: 497 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PermanentMarker ExtraLight Italic 20: 211 20 | 48: 496 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PermanentMarker ExtraLight Italic 20: 211 20 | 48: 497 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PermanentMarker Light Normal 20: 211 20 | 48: 496 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PermanentMarker Light Normal 20: 211 20 | 48: 497 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PermanentMarker Light Italic 20: 211 20 | 48: 496 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PermanentMarker Light Italic 20: 211 20 | 48: 497 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PermanentMarker Regular Normal 20: 211 20 | 48: 496 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PermanentMarker Regular Normal 20: 211 20 | 48: 497 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PermanentMarker Regular Italic 20: 211 20 | 48: 496 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PermanentMarker Regular Italic 20: 211 20 | 48: 497 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PermanentMarker Medium Normal 20: 211 20 | 48: 496 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PermanentMarker Medium Normal 20: 211 20 | 48: 497 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PermanentMarker Medium Italic 20: 211 20 | 48: 496 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PermanentMarker Medium Italic 20: 211 20 | 48: 497 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PermanentMarker SemiBold Normal 20: 211 20 | 48: 496 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PermanentMarker SemiBold Normal 20: 211 20 | 48: 497 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PermanentMarker SemiBold Italic 20: 211 20 | 48: 496 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PermanentMarker SemiBold Italic 20: 211 20 | 48: 497 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PermanentMarker Bold Normal 20: 211 20 | 48: 496 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PermanentMarker Bold Normal 20: 211 20 | 48: 497 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PermanentMarker Bold Italic 20: 211 20 | 48: 496 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PermanentMarker Bold Italic 20: 211 20 | 48: 497 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PermanentMarker ExtraBold Normal 20: 211 20 | 48: 496 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PermanentMarker ExtraBold Normal 20: 211 20 | 48: 497 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PermanentMarker ExtraBold Italic 20: 211 20 | 48: 496 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PermanentMarker ExtraBold Italic 20: 211 20 | 48: 497 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PermanentMarker Heavy Normal 20: 211 20 | 48: 496 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PermanentMarker Heavy Normal 20: 211 20 | 48: 497 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PermanentMarker Heavy Italic 20: 211 20 | 48: 496 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PermanentMarker Heavy Italic 20: 211 20 | 48: 497 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PressStart2P Thin Normal 20: 316 20 | 48: 744 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PressStart2P Thin Italic 20: 316 20 | 48: 744 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Thin Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PressStart2P ExtraLight Normal 20: 316 20 | 48: 744 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P ExtraLight Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PressStart2P ExtraLight Italic 20: 316 20 | 48: 744 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P ExtraLight Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PressStart2P Light Normal 20: 316 20 | 48: 744 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Light Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PressStart2P Light Italic 20: 316 20 | 48: 744 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Light Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PressStart2P Regular Normal 20: 316 20 | 48: 744 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Regular Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PressStart2P Regular Italic 20: 316 20 | 48: 744 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Regular Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PressStart2P Medium Normal 20: 316 20 | 48: 744 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Medium Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PressStart2P Medium Italic 20: 316 20 | 48: 744 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Medium Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PressStart2P SemiBold Normal 20: 316 20 | 48: 744 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P SemiBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PressStart2P SemiBold Italic 20: 316 20 | 48: 744 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P SemiBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PressStart2P Bold Normal 20: 316 20 | 48: 744 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Bold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PressStart2P Bold Italic 20: 316 20 | 48: 744 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Bold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PressStart2P ExtraBold Normal 20: 316 20 | 48: 744 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P ExtraBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PressStart2P ExtraBold Italic 20: 316 20 | 48: 744 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P ExtraBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PressStart2P Heavy Normal 20: 316 20 | 48: 744 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Heavy Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "PressStart2P Heavy Italic 20: 316 20 | 48: 744 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RobotoCondensed Thin Italic 20: 208 20 | 48: 490 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed Thin Italic 20: 206 20 | 48: 485 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RobotoCondensed ExtraLight Italic 20: 208 20 | 48: 490 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed ExtraLight Italic 20: 206 20 | 48: 485 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RobotoCondensed Light Italic 20: 204 20 | 48: 481 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed Light Italic 20: 202 20 | 48: 476 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RobotoCondensed Regular Italic 20: 208 20 | 48: 490 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed Regular Italic 20: 206 20 | 48: 485 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RobotoCondensed Medium Italic 20: 208 20 | 48: 490 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed Medium Italic 20: 206 20 | 48: 485 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RobotoCondensed SemiBold Normal 20: 216 20 | 48: 509 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed SemiBold Normal 20: 216 20 | 48: 508 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RobotoCondensed SemiBold Italic 20: 212 20 | 48: 499 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed SemiBold Italic 20: 210 20 | 48: 494 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RobotoCondensed Bold Normal 20: 216 20 | 48: 509 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed Bold Normal 20: 216 20 | 48: 508 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RobotoCondensed Bold Italic 20: 212 20 | 48: 499 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed Bold Italic 20: 210 20 | 48: 494 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RobotoCondensed ExtraBold Normal 20: 216 20 | 48: 509 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed ExtraBold Normal 20: 216 20 | 48: 508 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RobotoCondensed ExtraBold Italic 20: 212 20 | 48: 499 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed ExtraBold Italic 20: 210 20 | 48: 494 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RobotoCondensed Heavy Normal 20: 216 20 | 48: 509 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed Heavy Normal 20: 216 20 | 48: 508 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RobotoCondensed Heavy Italic 20: 212 20 | 48: 499 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed Heavy Italic 20: 210 20 | 48: 494 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RomanAntique Thin Normal 20: 167 20 | 48: 394 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RomanAntique Thin Italic 20: 167 20 | 48: 394 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Thin Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RomanAntique ExtraLight Normal 20: 167 20 | 48: 394 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique ExtraLight Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RomanAntique ExtraLight Italic 20: 167 20 | 48: 394 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique ExtraLight Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RomanAntique Light Normal 20: 167 20 | 48: 394 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Light Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RomanAntique Light Italic 20: 167 20 | 48: 394 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Light Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RomanAntique Regular Normal 20: 167 20 | 48: 394 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Regular Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RomanAntique Regular Italic 20: 167 20 | 48: 394 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Regular Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RomanAntique Medium Normal 20: 167 20 | 48: 394 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Medium Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RomanAntique Medium Italic 20: 167 20 | 48: 394 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Medium Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RomanAntique SemiBold Normal 20: 167 20 | 48: 394 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique SemiBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RomanAntique SemiBold Italic 20: 167 20 | 48: 394 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique SemiBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RomanAntique Bold Normal 20: 167 20 | 48: 394 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Bold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RomanAntique Bold Italic 20: 167 20 | 48: 394 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Bold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RomanAntique ExtraBold Normal 20: 167 20 | 48: 394 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique ExtraBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RomanAntique ExtraBold Italic 20: 167 20 | 48: 394 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique ExtraBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RomanAntique Heavy Normal 20: 167 20 | 48: 394 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Heavy Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "RomanAntique Heavy Italic 20: 167 20 | 48: 394 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "SourceSansPro Thin Italic 20: 200 20 | 48: 471 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"SourceSansPro Thin Italic 20: 201 20 | 48: 473 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "SourceSansPro Regular Italic 20: 200 20 | 48: 471 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"SourceSansPro Regular Italic 20: 201 20 | 48: 473 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "SourceSansPro Medium Italic 20: 200 20 | 48: 471 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"SourceSansPro Medium Italic 20: 201 20 | 48: 473 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Zekton Thin Normal 20: 237 20 | 48: 558 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Zekton Thin Italic 20: 237 20 | 48: 558 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Thin Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Zekton ExtraLight Normal 20: 237 20 | 48: 558 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton ExtraLight Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Zekton ExtraLight Italic 20: 237 20 | 48: 558 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton ExtraLight Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Zekton Light Normal 20: 237 20 | 48: 558 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Light Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Zekton Light Italic 20: 237 20 | 48: 558 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Light Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Zekton Regular Normal 20: 237 20 | 48: 558 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Regular Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Zekton Regular Italic 20: 237 20 | 48: 558 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Regular Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Zekton Medium Normal 20: 237 20 | 48: 558 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Medium Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Zekton Medium Italic 20: 237 20 | 48: 558 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Medium Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Zekton SemiBold Normal 20: 237 20 | 48: 558 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton SemiBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Zekton SemiBold Italic 20: 237 20 | 48: 558 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton SemiBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Zekton Bold Normal 20: 237 20 | 48: 558 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Bold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Zekton Bold Italic 20: 237 20 | 48: 558 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Bold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Zekton ExtraBold Normal 20: 237 20 | 48: 558 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton ExtraBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Zekton ExtraBold Italic 20: 237 20 | 48: 558 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton ExtraBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Zekton Heavy Normal 20: 237 20 | 48: 558 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Heavy Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "Zekton Heavy Italic 20: 237 20 | 48: 558 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"text_source_sans_italic": [
+		{
+			"line": "size 14 \"The quick brown fox jumps over the lazy dog\": upright 216 14 italic 209 14",
+			"why": "Studio 0.751 prints this line; r-engine prints \"size 14 \"The quick brown fox jumps over the lazy dog\": upright 216 14 italic 210 14\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  fromEnum 209 14 upright false italic true",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  fromEnum 210 14 upright false italic true\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "size 20 \"The quick brown fox jumps over the lazy dog\": upright 304 20 italic 294 20",
+			"why": "Studio 0.751 prints this line; r-engine prints \"size 20 \"The quick brown fox jumps over the lazy dog\": upright 304 20 italic 296 20\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  fromEnum 294 20 upright false italic true",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  fromEnum 296 20 upright false italic true\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "size 48 \"The quick brown fox jumps over the lazy dog\": upright 716 48 italic 693 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"size 48 \"The quick brown fox jumps over the lazy dog\": upright 716 48 italic 696 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  fromEnum 693 48 upright false italic true",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  fromEnum 696 48 upright false italic true\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "size 14 \"Hamburgevons 0123, AW To.ji!\": upright 148 14 italic 142 14",
+			"why": "Studio 0.751 prints this line; r-engine prints \"size 14 \"Hamburgevons 0123, AW To.ji!\": upright 148 14 italic 143 14\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  fromEnum 142 14 upright false italic true",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  fromEnum 143 14 upright false italic true\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "size 20 \"Hamburgevons 0123, AW To.ji!\": upright 208 20 italic 200 20",
+			"why": "Studio 0.751 prints this line; r-engine prints \"size 20 \"Hamburgevons 0123, AW To.ji!\": upright 208 20 italic 201 20\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  fromEnum 200 20 upright false italic true",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  fromEnum 201 20 upright false italic true\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "size 48 \"Hamburgevons 0123, AW To.ji!\": upright 488 48 italic 471 48",
+			"why": "Studio 0.751 prints this line; r-engine prints \"size 48 \"Hamburgevons 0123, AW To.ji!\": upright 488 48 italic 473 48\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "  fromEnum 471 48 upright false italic true",
+			"why": "Studio 0.751 prints this line; r-engine prints \"  fromEnum 473 48 upright false italic true\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	]
 }

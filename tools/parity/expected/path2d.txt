@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-14
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/path2d/2026-12-18-043845-9d9731
+# captured: 2026-12-18
 read Closed -> boolean false
 read Color3 -> Color3 0, 0, 0
 read Thickness -> 1
@@ -52,7 +52,7 @@ get 0 empty -> error Path2D:GetControlPoint() at index 0 access out of bounds
 remove 0 empty -> error Path2D:RemoveControlPoint() at index 0 access out of bounds
 update 0 empty -> error Path2D:UpdateControlPoint() at index 0 access out of bounds
 get 1 empty -> Point(UDim2(0 1 0 1) UDim2(0 0 0 0) UDim2(0 0 0 0))
-remove 1 empty -> error Spline removing control point at index 0 access out of bounds
+remove 1 empty -> 
 update 1 empty -> error Path2D:UpdateControlPoint() at index 1 access out of bounds
 insert 2 empty -> error Path2D:InsertControlPoint() at index 2 access out of bounds
 insert 1 empty -> error Attempting to use Path2D with invalid parent
@@ -92,7 +92,7 @@ update 2 -> error Attempting to use Path2D with invalid parent
 remove none -> error Argument 1 missing or nil
 remove 0 -> error Path2D:RemoveControlPoint() at index 0 access out of bounds
 remove 4 -> error Path2D:RemoveControlPoint() at index 4 access out of bounds
-remove 2 -> error Spline removing control point at index 1 access out of bounds
+remove 2 -> 
 no parent list 10,0;30,0
 returned is a copy 2
 set 101 -> error Path2D:SetControlPoints() only supports 100 control points.
@@ -183,13 +183,13 @@ fresh insert 2 ->
 fresh update 1 -> 
 fresh remove 2 -> 
 fresh list 5,5
-set then insert 2 -> error Spline inserting control point at index 1 access out of bounds
+set then insert 2 -> 
 set then insert 1 -> 
 set then update 1 -> 
-set then update 3 -> error Spline updating control point at index 2 access out of bounds
-set then remove 3 -> error Spline removing control point at index 2 access out of bounds
+set then update 3 -> 
+set then remove 3 -> 
 set then remove 1 -> 
-set then remove 1 again -> error Spline removing control point at index 0 access out of bounds
+set then remove 1 again -> 
 edited list 10,0;10,10
 query length -> 20
 query then insert 4 -> 
@@ -202,12 +202,12 @@ stale insert 2 ->
 stale insert 3 -> 
 stale list 0,0;8,8;9,9;10,0;10,10
 frame then insert 4 -> 
-no parent, frame then remove 3 -> error Spline removing control point at index 2 access out of bounds
+no parent, frame then remove 3 -> 
 parented then insert 1 -> 
-parented then insert 3 -> error Spline inserting control point at index 2 access out of bounds
-parented, frame then insert 3 -> error Spline inserting control point at index 2 access out of bounds
+parented then insert 3 -> 
+parented, frame then insert 3 -> 
 clone 0,0;10,0;10,10;4,4 nil
-clone insert 5 -> error Spline inserting control point at index 4 access out of bounds
+clone insert 5 -> 
 clone insert 1 -> 
 set now: 
 set later: ControlPointChanged(0)
@@ -217,9 +217,9 @@ edits now:
 edits later: ControlPointChanged(0) ControlPointChanged(0) ControlPointChanged(0) ControlPointChanged(0)
 failed now: 
 failed later: 
-spline error error Spline inserting control point at index 4 access out of bounds 5
+spline error ok  5
 spline error now: 
-spline error later: ControlPointChanged(0)
+spline error later: ControlPointChanged(0) ControlPointChanged(0)
 set empty twice now: 
 set empty twice later: ControlPointChanged(0) ControlPointChanged(0)
 properties now: 

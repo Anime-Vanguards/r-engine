@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 4; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-09
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/instance_name_length/2026-12-18-045359-e19a69
+# captured: 2026-12-18
 ascii-99 | bytes=99 chars=99 tail=61616161
 ascii-100 | bytes=100 chars=100 tail=61616161
 ascii-101 | bytes=100 chars=100 tail=61616161

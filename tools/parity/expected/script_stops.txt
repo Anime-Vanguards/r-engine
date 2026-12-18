@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 4; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-27
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/script_stops/2026-12-18-045400-b4ce82
+# captured: 2026-12-18
 == enabled
 En#1 start
 HB
@@ -133,8 +133,6 @@ HB
 Bsrc start, first source
 Btwice start
 HB
-a restart runs the Source as it is then
-Bsrc start, second source
 HB
 == what a stop takes
 S start, a fresh environment false, a global the last run set nil

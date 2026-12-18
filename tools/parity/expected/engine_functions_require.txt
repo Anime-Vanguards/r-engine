@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 4; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-23
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/engine_functions_require/2026-12-18-045359-2c495c
+# captured: 2026-12-18
 module-level2 nil nil nil
 module-trace ReplicatedStorage.ParityRequire.Trace:1
 module-error false Requested module experienced an error while loading | @43 / @37 function Req

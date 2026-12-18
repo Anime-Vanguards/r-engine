@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-10
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/readonly_properties/2026-12-18-043845-754f71
+# captured: 2026-12-18
 readonly AdGui.Status (AdGui) loose=EnumItem(Enum.AdUnitStatus.Inactive) world=EnumItem(Enum.AdUnitStatus.Inactive)
 readonly AdPlacement.RewardId (AdPlacement) loose="" world=""
 readonly AdPlacement.RewardImageContent (AdPlacement) loose=Content(Content{SourceType=None}) world=Content(Content{SourceType=None})
@@ -174,8 +174,8 @@ readonly WrapLayer.ReferenceMeshContent (WrapLayer) loose=Content(Content{Source
 readonly WrapLayer.ReferenceMeshId (WrapLayer) loose="" world=-
 readonly WrapLayer.ReferenceOrigin (WrapLayer) loose=CF(0 0 0 1 0 0 0 1 0 0 0 1) world=-
 readonly WrapLayer.ReferenceOriginWorld (WrapLayer) loose=CF(0 0 0 1 0 0 0 1 0 0 0 1) world=-
-readonly WrapLayer.RotateScaleDeformationMap (WrapLayer) loose=Content(Content{SourceType=None}) world=-
-readonly WrapLayer.ScaleOnlyDeformationMap (WrapLayer) loose=Content(Content{SourceType=None}) world=-
+readonly WrapLayer.RotateScaleDeformationMap (WrapLayer) loose=E(RotateScaleDeformationMap is not a valid member of WrapLayer "WrapLayer") world=-
+readonly WrapLayer.ScaleOnlyDeformationMap (WrapLayer) loose=E(ScaleOnlyDeformationMap is not a valid member of WrapLayer "WrapLayer") world=-
 readonly WrapLayer.ShrinkFactor (WrapLayer) loose=0 world=-
 readonly WrapLayer.TargetShaping (WrapLayer) loose=0 world=-
 readonly WrapTarget.Stiffness (WrapTarget) loose=0 world=-
@@ -194,8 +194,8 @@ service Players.NumPlayers 1
 service Players.PreferredPlayers 1
 service Players.localPlayer Instance(Player)
 service Players.numPlayers 1
-service Lighting.LightingStyle EnumItem(Enum.LightingStyle.Realistic)
-service Lighting.PrioritizeLightingQuality true
+service Lighting.LightingStyle EnumItem(Enum.LightingStyle.Soft)
+service Lighting.PrioritizeLightingQuality false
 service UserInputService.AccelerometerEnabled false
 service UserInputService.GamepadEnabled false
 service UserInputService.GyroscopeEnabled false
@@ -217,12 +217,12 @@ service GuiService.MenuIsOpen false
 service GuiService.PreferredTextSize EnumItem(Enum.PreferredTextSize.Medium)
 service GuiService.PreferredTransparency 1
 service GuiService.ReducedMotionEnabled false
-service GuiService.TopbarInset Rect(0, 0, 0, 0)
-service GuiService.ViewportDisplaySize EnumItem(Enum.DisplaySize.Small)
+service GuiService.TopbarInset Rect(164, 0, 1920, 58)
+service GuiService.ViewportDisplaySize EnumItem(Enum.DisplaySize.Medium)
 service ContentProvider.BaseUrl "https://www.roblox.com/"
 service LocalizationService.RobloxLocaleId "en-us"
-service LocalizationService.SystemLocaleId "en-us"
-service TextChatService.ChatTranslationEnabled true
+service LocalizationService.SystemLocaleId "en-150"
+service TextChatService.ChatTranslationEnabled false
 service TextChatService.ChatVersion EnumItem(Enum.ChatVersion.LegacyChatService)
 service TextChatService.CreateDefaultCommands true
 service TextChatService.CreateDefaultTextChannels true

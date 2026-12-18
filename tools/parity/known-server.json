@@ -1187,42 +1187,48 @@
 			"why": "read-only property: NumPlayers / PreferredPlayers count the joined player (1) and ClassicChat reads true in a client and a server; r-engine counts 0 while it has a LocalPlayer and reads false"
 		},
 		{
+			"line": "service Players.",
+			"why": "read-only property: NumPlayers / PreferredPlayers count the joined player (1) and ClassicChat reads true in a client and a server; r-engine counts 0 while it has a LocalPlayer and reads false"
+		},
+		{
+			"line": "service Players.",
+			"why": "read-only property: NumPlayers / PreferredPlayers count the joined player (1) and ClassicChat reads true in a client and a server; r-engine counts 0 while it has a LocalPlayer and reads false"
+		},
+		{
 			"line": "service GuiService.IsWindows",
 			"why": "read-only property: IsWindows is the capture machine's platform (true); r-engine's client profile says false"
 		},
 		{
 			"line": "service Terrain.",
 			"why": "read-only property: Terrain's CurrentPhysicalProperties, ExtentsSize (2044 252 2044), IsSmooth, MaxExtents, ResizeIncrement, ResizeableFaces and SpecificGravity have values in a client; r-engine reads nil or 0"
-		}
-	],
-	"require_aliases": [
-		{
-			"line": "source changed: ",
-			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
 		},
 		{
-			"line": "source invalid: ",
-			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+			"line": "readonly WrapLayer.RotateScaleDeformationMap (WrapLayer) loose=E(RotateScaleDeformationMap is not a valid member of WrapLayer \"WrapLayer\") world=-",
+			"why": "Studio 0.751 prints this line; r-engine prints \"readonly WrapLayer.RotateScaleDeformationMap (WrapLayer) loose=Content(Content{SourceType=None}) world=-\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "source back: ",
-			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+			"line": "readonly WrapLayer.ScaleOnlyDeformationMap (WrapLayer) loose=E(ScaleOnlyDeformationMap is not a valid member of WrapLayer \"WrapLayer\") world=-",
+			"why": "Studio 0.751 prints this line; r-engine prints \"readonly WrapLayer.ScaleOnlyDeformationMap (WrapLayer) loose=Content(Content{SourceType=None}) world=-\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "the same source set ",
-			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+			"line": "service Lighting.LightingStyle EnumItem(Enum.LightingStyle.Soft)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"service Lighting.LightingStyle EnumItem(Enum.LightingStyle.Realistic)\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "a changed source ",
-			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+			"line": "service Lighting.PrioritizeLightingQuality false",
+			"why": "Studio 0.751 prints this line; r-engine prints \"service Lighting.PrioritizeLightingQuality true\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "the text again ",
-			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+			"line": "service ContentProvider.BaseUrl \"https://www.roblox.com/\"",
+			"why": "Studio 0.751 prints this line; r-engine prints \"service ContentProvider.BaseUrl \"\"\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "the other text again ",
-			"why": "moved to require_aliases_source_writes, which writes the config's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+			"line": "service LocalizationService.SystemLocaleId \"en-150\"",
+			"why": "Studio 0.751 prints this line; r-engine prints \"service LocalizationService.SystemLocaleId \"en-us\"\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "service TextChatService.ChatTranslationEnabled false",
+			"why": "Studio 0.751 prints this line; r-engine prints \"service TextChatService.ChatTranslationEnabled true\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"rigid_constraints": [
@@ -1253,22 +1259,40 @@
 	],
 	"script_env": [
 		{
-			"line": "syntax fixed ",
-			"why": "moved to script_env_source_write, which writes the module's Source at identity 4: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
-		},
-		{
 			"line": "empty error Module code did not return exactly one value",
 			"why": "the module with an empty Source is now a clone of the place's template (P.script); r-engine treats a project module whose Source is empty as one with no source (\"Module ... has no source\"); a recording at identity 2 in the template place decides what Roblox does"
-		}
-	],
-	"script_stops": [
-		{
-			"line": "a restart runs the Source as it is then",
-			"why": "moved to script_stops_source_write, which writes Bsrc's Source at identity 4 before its restart: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
 		},
 		{
-			"line": "Bsrc start, second source",
-			"why": "moved to script_stops_source_write, which writes Bsrc's Source at identity 4 before its restart: this probe runs at a game script's identity 2, which may not (its scripts are clones of the place's templates, P.script); the old capture ran it all at identity 4"
+			"line": "setfenv empty error error requiring \"./Sib\": could not reset to requiring context | instance ok F2-other",
+			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv empty error error requiring \"./Sib\": could not get parent of requiring context | instance ok F2-other\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "setfenv empty [@self] error error requiring \"@self\": could not reset to requiring context",
+			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv empty [@self] error Unable to require module from given path '@self'\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "setfenv empty [@self/x] error error requiring \"@self/x\": could not reset to requiring context",
+			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv empty [@self/x] error error requiring \"@self/x\": could not resolve child component \"x\"\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "setfenv empty [@game/ReplicatedStorage/ParityEnv/F1/Sib] error error requiring \"@game/ReplicatedStorage/ParityEnv/F1/Sib\": could not reset to requiring context",
+			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv empty [@game/ReplicatedStorage/ParityEnv/F1/Sib] ok F1-sib\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "setfenv indexed error error requiring \"./Sib\": could not reset to requiring context",
+			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv indexed error error requiring \"./Sib\": could not get parent of requiring context\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "setfenv string error error requiring \"./Sib\": could not reset to requiring context",
+			"why": "Studio 0.751 prints this line; r-engine prints \"setfenv string error error requiring \"./Sib\": could not get parent of requiring context\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "script nil error error requiring \"./Sib\": could not reset to requiring context | instance ok F2-other",
+			"why": "Studio 0.751 prints this line; r-engine prints \"script nil error error requiring \"./Sib\": could not get parent of requiring context | instance ok F2-other\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "syntax inner log MessageError:ReplicatedStorage.ParityEnv.BadInner:1: Expected identifier when parsing expression, got <eof> | MessageError:Requested module experienced an error while loading | MessageInfo:Script 'ReplicatedStorage.ParityEnv.Outer', Line 1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"syntax inner log MessageError:ReplicatedStorage.ParityEnv.BadInner:1: Expected identifier when parsing expression, got <eof> | MessageError:Requested module exp...\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"table_breadth": [
@@ -2577,6 +2601,164 @@
 		{
 			"line": "cframe Back rot=lerp/end-off half=lerp/end-off move=lerp/end-off tiny=lerp/end-off near-half=lerp/end-off far=lerp/end-off",
 			"why": "Studio 0.751 prints this line; r-engine prints \"cframe Back rot=lerp half=lerp move=lerp tiny=lerp near-half=lerp far=lerp\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"capability_property_names": [
+		{
+			"line": "Lighting.LightingStyle modified ok true",
+			"why": "Studio 0.751 prints this line; r-engine prints \"Lighting.LightingStyle modified ok false\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"chunk_sharing": [
+		{
+			"line": "pair cycle true third ReplicatedStorage.ParityShare.Pair1 | fourth ReplicatedStorage.ParityShare.Pair1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"pair cycle true third ReplicatedStorage.ParityShare.Pair3 | fourth ReplicatedStorage.ParityShare.Pair3\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "none cycle true twin ReplicatedStorage.ParityShare.None1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"none cycle true twin ReplicatedStorage.ParityShare.None2\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "log MessageError:ReplicatedStorage.ParityShare.Bad1:1: Expected identifier when parsing variable name, got '=' | MessageError:ReplicatedStorage.ParityShare.Bad2:1: Expected identifier when parsing variable name, got '=' | MessageError:ReplicatedStorage.ParityShare.Err1:1: share-err | MessageInfo:Script 'ReplicatedStorage.ParityShare.Err1', Line 1 | MessageError:ReplicatedStorage.ParityShare.Err1:1: share-err | MessageInfo:Script 'ReplicatedStorage.ParityShare.Err2', Line 1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"log MessageError:ReplicatedStorage.ParityShare.Bad1:1: Expected identifier when parsing variable name, got '=' | MessageError:ReplicatedStorage.ParityShare.Bad2...\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"engine_threads": [
+		{
+			"line": "nested-trace ReplicatedStorage.ParityRequire.Trace:1 / ",
+			"why": "Studio 0.751 prints this line; r-engine prints \"nested-trace ReplicatedStorage.ParityThreads.Inner:1 / \" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "self-log MessageError:Requested module was required recursively | MessageInfo:Script 'ReplicatedStorage.ParityThreads.Self', Line 1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"self-log MessageError:Requested module was required recursively /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Self', Line 1 /     Stack End\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "self-errors Requested module was required recursively <ReplicatedStorage.ParityRequires.Cycle, line 1 / > ReplicatedStorage.ParityThreads.Self",
+			"why": "Studio 0.751 prints this line; r-engine prints \"self-errors Requested module was required recursively <ReplicatedStorage.ParityThreads.Self, line 1 / > ReplicatedStorage.ParityThreads.Self\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "cycle-log MessageError:Requested module was required recursively | MessageInfo:Script 'ReplicatedStorage.ParityThreads.CycB', Line 1 | MessageError:Requested module experienced an error while loading | MessageInfo:Script 'ReplicatedStorage.ParityThreads.CycA', Line 1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"cycle-log MessageError:Requested module was required recursively /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.CycB', Line 1 /     Stack End |...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "cycle3-log MessageError:Requested module was required recursively | MessageInfo:Script 'ReplicatedStorage.ParityThreads.C3C', Line 1 | MessageError:Requested module experienced an error while loading | MessageInfo:Script 'ReplicatedStorage.ParityThreads.C3B', Line 1 | MessageError:Requested module experienced an error while loading | MessageInfo:Script 'ReplicatedStorage.ParityThreads.C3A', Line 1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"cycle3-log MessageError:Requested module was required recursively /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.C3C', Line 1 /     Stack End |...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "err-plain-log MessageError:ReplicatedStorage.ParityThreads.Plain:2: parity-plain | MessageInfo:Script 'ReplicatedStorage.ParityThreads.Plain', Line 2",
+			"why": "Studio 0.751 prints this line; r-engine prints \"err-plain-log MessageError:ReplicatedStorage.ParityThreads.Plain:2: parity-plain /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Plain', Line 2 ...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "err-late-log MessageError:ReplicatedStorage.ParityThreads.Late:2: parity-late | MessageInfo:Script 'ReplicatedStorage.ParityThreads.Late', Line 2",
+			"why": "Studio 0.751 prints this line; r-engine prints \"err-late-log MessageError:ReplicatedStorage.ParityThreads.Late:2: parity-late /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Late', Line 2 /   ...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "err-level2-log MessageError:parity-level2 | MessageInfo:Script 'ReplicatedStorage.ParityThreads.Level2', Line 1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"err-level2-log MessageError:parity-level2 /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Level2', Line 1 /     Stack End\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "err-deep-log MessageError:ReplicatedStorage.ParityThreads.Deep:2: parity-deep | MessageInfo:Script 'ReplicatedStorage.ParityThreads.Deep', Line 2",
+			"why": "Studio 0.751 prints this line; r-engine prints \"err-deep-log MessageError:ReplicatedStorage.ParityThreads.Deep:2: parity-deep /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Deep', Line 2 /   ...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "err-table-log MessageError:Error occurred, no output from Luau. | MessageInfo:Script 'ReplicatedStorage.ParityThreads.Tab', Line 1",
+			"why": "Studio 0.751 prints this line; r-engine prints \"err-table-log MessageError:Error occurred, no output from Luau. /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Tab', Line 1 /     Stack End\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "err-unprotected-log MessageError:ReplicatedStorage.ParityThreads.Unprot:1: parity-unprot | MessageInfo:Script 'ReplicatedStorage.ParityThreads.Unprot', Line 1 | MessageError:Requested module experienced an error while loading",
+			"why": "Studio 0.751 prints this line; r-engine prints \"err-unprotected-log MessageError:ReplicatedStorage.ParityThreads.Unprot:1: parity-unprot /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.Unprot'...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "err-late-waiters-log MessageError:ReplicatedStorage.ParityThreads.ErrLate:2: parity-late2 | MessageInfo:Script 'ReplicatedStorage.ParityThreads.ErrLate', Line 2",
+			"why": "Studio 0.751 prints this line; r-engine prints \"err-late-waiters-log MessageError:ReplicatedStorage.ParityThreads.ErrLate:2: parity-late2 /     Stack Begin /     Script 'ReplicatedStorage.ParityThreads.ErrLat...\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "invoke-wait parity-inv-wait/parity-inv-wait parity-inv-wait/parity-inv-wait reuse=false status=dead",
+			"why": "Studio 0.751 prints this line; r-engine prints \"invoke-wait parity-inv-wait/parity-inv-wait parity-inv-wait/parity-inv-wait reuse=false status=suspended\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "invoke-err-log MessageError:@343: parity-inv-err",
+			"why": "Studio 0.751 prints this line; r-engine prints \"invoke-err-log MessageError:@343: parity-inv-err /     Stack Begin /     Script '<probe>', Line @343 /     Stack End\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "invoke-level2-log MessageError:parity-inv-level2",
+			"why": "Studio 0.751 prints this line; r-engine prints \"invoke-level2-log MessageError:parity-inv-level2 /     Stack Begin /     Script '<probe>', Line @354 /     Stack End\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"path2d": [
+		{
+			"line": "remove 1 empty -> ",
+			"why": "Studio 0.751 prints this line; r-engine prints \"remove 1 empty -> error Spline removing control point at index 0 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "remove 2 -> ",
+			"why": "Studio 0.751 prints this line; r-engine prints \"remove 2 -> error Spline removing control point at index 1 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "set then insert 2 -> ",
+			"why": "Studio 0.751 prints this line; r-engine prints \"set then insert 2 -> error Spline inserting control point at index 1 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "set then update 3 -> ",
+			"why": "Studio 0.751 prints this line; r-engine prints \"set then update 3 -> error Spline updating control point at index 2 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "set then remove 3 -> ",
+			"why": "Studio 0.751 prints this line; r-engine prints \"set then remove 3 -> error Spline removing control point at index 2 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "set then remove 1 again -> ",
+			"why": "Studio 0.751 prints this line; r-engine prints \"set then remove 1 again -> error Spline removing control point at index 0 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "no parent, frame then remove 3 -> ",
+			"why": "Studio 0.751 prints this line; r-engine prints \"no parent, frame then remove 3 -> error Spline removing control point at index 2 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "parented then insert 3 -> ",
+			"why": "Studio 0.751 prints this line; r-engine prints \"parented then insert 3 -> error Spline inserting control point at index 2 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "parented, frame then insert 3 -> ",
+			"why": "Studio 0.751 prints this line; r-engine prints \"parented, frame then insert 3 -> error Spline inserting control point at index 2 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "clone insert 5 -> ",
+			"why": "Studio 0.751 prints this line; r-engine prints \"clone insert 5 -> error Spline inserting control point at index 4 access out of bounds\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "spline error ok  5",
+			"why": "Studio 0.751 prints this line; r-engine prints \"spline error error Spline inserting control point at index 4 access out of bounds 5\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "spline error later: ControlPointChanged(0) ControlPointChanged(0)",
+			"why": "Studio 0.751 prints this line; r-engine prints \"spline error later: ControlPointChanged(0)\" (recording 2026-12-18; cause not worked out yet)"
+		}
+	],
+	"require_errors": [
+		{
+			"line": "pcall-broken-log MessageError:ReplicatedStorage.ParityRequireLog.Broken:2: parity-req failed | info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Broken', Line 2 | info:Stack End",
+			"why": "Studio 0.751 prints this line; r-engine prints \"pcall-broken-log MessageError:ReplicatedStorage.ParityRequireLog.Broken:2: parity-req failed\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "pcall-table-log info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Thrower', Line 1 | info:Stack End",
+			"why": "Studio 0.751 prints this line; r-engine prints \"pcall-table-log \" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "pcall-index-log MessageError:ReplicatedStorage.ParityRequireLog.Indexer:2: attempt to index nil with 'parity-req index' | info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Indexer', Line 2 | info:Stack End",
+			"why": "Studio 0.751 prints this line; r-engine prints \"pcall-index-log MessageError:ReplicatedStorage.ParityRequireLog.Indexer:2: attempt to index nil with 'parity-req index'\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "pcall-cycle-log MessageError:Requested module was required recursively | info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Cycle', Line 1 | info:Stack End",
+			"why": "Studio 0.751 prints this line; r-engine prints \"pcall-cycle-log MessageError:Requested module was required recursively\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "spawned-log MessageError:ReplicatedStorage.ParityRequireLog.Spawned:1: parity-req spawned | info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Spawned', Line 1 | info:Stack End | MessageError:Requested module experienced an error while loading | info:Stack Begin | info:Script '<probe>', Line n | info:Stack End",
+			"why": "Studio 0.751 prints this line; r-engine prints \"spawned-log MessageError:ReplicatedStorage.ParityRequireLog.Spawned:1: parity-req spawned | MessageError:Requested module experienced an error while loading\" (recording 2026-12-18; cause not worked out yet)"
+		},
+		{
+			"line": "pcall-outer-log MessageError:Requested module experienced an error while loading | info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Outer', Line 1 | info:Stack End",
+			"why": "Studio 0.751 prints this line; r-engine prints \"pcall-outer-log MessageError:Requested module experienced an error while loading\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	]
 }

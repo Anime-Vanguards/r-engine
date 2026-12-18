@@ -1,0 +1,94 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_defaults_gui2/2026-12-18-043846-d1109a
+# captured: 2026-12-18
+VideoFrame.IsLoaded boolean false
+VideoFrame.Looped boolean false
+VideoFrame.Playing boolean false
+VideoFrame.Resolution Vector2 0, 0
+VideoFrame.RollOffMaxDistance 10000
+VideoFrame.RollOffMinDistance 1
+VideoFrame.RollOffMode EnumItem Enum.RollOffMode.Inverse
+VideoFrame.TimeLength 0
+VideoFrame.TimePosition 0
+VideoFrame.Video ""
+VideoFrame.VideoContent Content None nil
+VideoFrame.Volume 1
+VideoFrame.Active boolean false
+VideoFrame.AnchorPoint Vector2 0, 0
+VideoFrame.AutomaticSize EnumItem Enum.AutomaticSize.None
+VideoFrame.BackgroundColor3 Color3 0.639216, 0.635294, 0.647059
+VideoFrame.BackgroundTransparency 0
+VideoFrame.BorderColor3 Color3 0.105882, 0.164706, 0.207843
+VideoFrame.BorderMode EnumItem Enum.BorderMode.Outline
+VideoFrame.BorderSizePixel 1
+VideoFrame.ClipsDescendants boolean false
+VideoFrame.Draggable boolean false
+VideoFrame.GuiState EnumItem Enum.GuiState.Idle
+VideoFrame.InputSink EnumItem Enum.InputSink.None
+VideoFrame.Interactable boolean true
+VideoFrame.LayoutOrder 0
+VideoFrame.NextSelectionDown nil nil
+VideoFrame.NextSelectionLeft nil nil
+VideoFrame.NextSelectionRight nil nil
+VideoFrame.NextSelectionUp nil nil
+VideoFrame.Position UDim2 {0, 0}, {0, 0}
+VideoFrame.Rotation 0
+VideoFrame.Selectable boolean false
+VideoFrame.SelectionImageObject nil nil
+VideoFrame.SelectionOrder 0
+VideoFrame.Size UDim2 {0, 0}, {0, 0}
+VideoFrame.SizeConstraint EnumItem Enum.SizeConstraint.RelativeXY
+VideoFrame.Visible boolean true
+VideoFrame.ZIndex 1
+VideoFrame.AbsolutePosition Vector2 0, 0
+VideoFrame.AbsoluteRotation 0
+VideoFrame.AbsoluteSize Vector2 0, 0
+VideoFrame.AutoLocalize boolean true
+VideoFrame.RootLocalizationTable nil nil
+VideoFrame.SelectionBehaviorDown EnumItem Enum.SelectionBehavior.Escape
+VideoFrame.SelectionBehaviorLeft EnumItem Enum.SelectionBehavior.Escape
+VideoFrame.SelectionBehaviorRight EnumItem Enum.SelectionBehavior.Escape
+VideoFrame.SelectionBehaviorUp EnumItem Enum.SelectionBehavior.Escape
+VideoFrame.SelectionGroup boolean false
+ViewportFrame.Ambient Color3 0.784314, 0.784314, 0.784314
+ViewportFrame.CurrentCamera nil nil
+ViewportFrame.ImageColor3 Color3 1, 1, 1
+ViewportFrame.ImageTransparency 0
+ViewportFrame.LightColor Color3 0.54902, 0.54902, 0.54902
+ViewportFrame.LightDirection Vector3 -1, -1, -1
+ViewportFrame.Active boolean false
+ViewportFrame.AnchorPoint Vector2 0, 0
+ViewportFrame.AutomaticSize EnumItem Enum.AutomaticSize.None
+ViewportFrame.BackgroundColor3 Color3 0.639216, 0.635294, 0.647059
+ViewportFrame.BackgroundTransparency 0
+ViewportFrame.BorderColor3 Color3 0.105882, 0.164706, 0.207843
+ViewportFrame.BorderMode EnumItem Enum.BorderMode.Outline
+ViewportFrame.BorderSizePixel 1
+ViewportFrame.ClipsDescendants boolean false
+ViewportFrame.Draggable boolean false
+ViewportFrame.GuiState EnumItem Enum.GuiState.Idle
+ViewportFrame.InputSink EnumItem Enum.InputSink.None
+ViewportFrame.Interactable boolean true
+ViewportFrame.LayoutOrder 0
+ViewportFrame.NextSelectionDown nil nil
+ViewportFrame.NextSelectionLeft nil nil
+ViewportFrame.NextSelectionRight nil nil
+ViewportFrame.NextSelectionUp nil nil
+ViewportFrame.Position UDim2 {0, 0}, {0, 0}
+ViewportFrame.Rotation 0
+ViewportFrame.Selectable boolean false
+ViewportFrame.SelectionImageObject nil nil
+ViewportFrame.SelectionOrder 0
+ViewportFrame.Size UDim2 {0, 0}, {0, 0}
+ViewportFrame.SizeConstraint EnumItem Enum.SizeConstraint.RelativeXY
+ViewportFrame.Visible boolean true
+ViewportFrame.ZIndex 1
+ViewportFrame.AbsolutePosition Vector2 0, 0
+ViewportFrame.AbsoluteRotation 0
+ViewportFrame.AbsoluteSize Vector2 0, 0
+ViewportFrame.AutoLocalize boolean true
+ViewportFrame.RootLocalizationTable nil nil
+ViewportFrame.SelectionBehaviorDown EnumItem Enum.SelectionBehavior.Escape
+ViewportFrame.SelectionBehaviorLeft EnumItem Enum.SelectionBehavior.Escape
+ViewportFrame.SelectionBehaviorRight EnumItem Enum.SelectionBehavior.Escape
+ViewportFrame.SelectionBehaviorUp EnumItem Enum.SelectionBehavior.Escape
+ViewportFrame.SelectionGroup boolean false

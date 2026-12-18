@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (loadstring in the server's bridge, script identity 4; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-27
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/script_env/2026-12-18-045615-ca4b31
+# captured: 2026-12-18
 keys _G,script,shared | _G,script,shared
 metatable string The metatable is locked
 setmetatable error cannot change a protected metatable | nil error cannot change a protected metatable
@@ -14,16 +14,16 @@ caller wrapped error ReplicatedStorage.ParityEnv.F1.Caller:9: require must be ca
 caller bare-thread ok require must be called by a Luau function in this context (e.g. function() require(...) end) | instance ok F2-other | nothing ok Attempted to call require with invalid argument(s).
 caller spawned F1-sib
 setfenv script ok F2-sib
-setfenv empty error error requiring "./Sib": could not get parent of requiring context | instance ok F2-other
-setfenv empty [@self] error Unable to require module from given path '@self'
-setfenv empty [@self/x] error error requiring "@self/x": could not resolve child component "x"
-setfenv empty [@game/ReplicatedStorage/ParityEnv/F1/Sib] ok F1-sib
-setfenv indexed error error requiring "./Sib": could not get parent of requiring context
-setfenv string error error requiring "./Sib": could not get parent of requiring context
+setfenv empty error error requiring "./Sib": could not reset to requiring context | instance ok F2-other
+setfenv empty [@self] error error requiring "@self": could not reset to requiring context
+setfenv empty [@self/x] error error requiring "@self/x": could not reset to requiring context
+setfenv empty [@game/ReplicatedStorage/ParityEnv/F1/Sib] error error requiring "@game/ReplicatedStorage/ParityEnv/F1/Sib": could not reset to requiring context
+setfenv indexed error error requiring "./Sib": could not reset to requiring context
+setfenv string error error requiring "./Sib": could not reset to requiring context
 setfenv folder error error requiring "./Sib": could not resolve child component "Sib"
 script written ok F2-sib | upvalue ok F2-sib
 script rawset ok F1-sib
-script nil error error requiring "./Sib": could not get parent of requiring context | instance ok F2-other
+script nil error error requiring "./Sib": could not reset to requiring context | instance ok F2-other
 parentless [./Sib] error error requiring "./Sib": could not get parent of requiring context
 parentless [../Sib] error error requiring "../Sib": could not get parent of requiring context
 parentless [@self] ok table: ADDR
@@ -84,7 +84,6 @@ syntax error Requested module experienced an error while loading
 syntax log MessageError:ReplicatedStorage.ParityEnv.BadSyntax:2: Expected identifier when parsing variable name, got '='
 syntax errors 
 syntax again error Requested module experienced an error while loading
-syntax fixed error Requested module experienced an error while loading
 syntax again log 
 syntax again errors 
 syntax twin error Requested module experienced an error while loading
@@ -92,5 +91,5 @@ syntax twin log MessageError:ReplicatedStorage.ParityEnv.BadTwin:2: Expected ide
 syntax twin errors 
 empty error Module code did not return exactly one value
 syntax inner error Requested module experienced an error while loading
-syntax inner log MessageError:ReplicatedStorage.ParityEnv.BadInner:1: Expected identifier when parsing expression, got <eof> | MessageError:Requested module experienced an error while loading /     Stack Begin /     Script 'ReplicatedStorage.ParityEnv.Outer', Line 1 /     Stack End
+syntax inner log MessageError:ReplicatedStorage.ParityEnv.BadInner:1: Expected identifier when parsing expression, got <eof> | MessageError:Requested module experienced an error while loading | MessageInfo:Script 'ReplicatedStorage.ParityEnv.Outer', Line 1
 syntax inner errors Requested module experienced an error while loading [ReplicatedStorage.ParityEnv.Outer, line 1 / ] ReplicatedStorage.ParityEnv.Outer

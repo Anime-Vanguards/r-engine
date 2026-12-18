@@ -1,0 +1,46 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_terrain_camera_edges/2026-12-18-043846-d57efe
+# captured: 2026-12-18
+luau-type-check-mode error The current thread cannot read 'LuauTypeCheckMode' (lacking capability PluginOrOpenCloud)
+predictive-streaming-mode error The current thread cannot read 'PredictiveStreamingMode' (lacking capability PluginOrOpenCloud)
+fall-height-enabled-write error The current thread cannot write 'FallHeightEnabled' (lacking capability PluginOrOpenCloud)
+terrain-write error Unable to assign property Terrain. Property is read only
+authority-mode Automatic
+client-animator-throttling Default
+retargeting Default
+allow-third-party-sales false
+decoration false
+grass-length-0 error The current thread cannot write 'GrassLength' (lacking capability PluginOrOpenCloud)
+grass-length-2 error The current thread cannot write 'GrassLength' (lacking capability PluginOrOpenCloud)
+grass-length-0.05 error The current thread cannot write 'GrassLength' (lacking capability PluginOrOpenCloud)
+max-extents-write error Unable to set property MaxExtents, type Region3int16
+fill-region-resolution-2 error Resolution has to be 4
+read-voxels-resolution-8 error Resolution has to be 4
+read-voxels-unaligned ok nil
+read-voxels-too-large error Region is too large
+write-voxels-mismatch error Bad argument materials to 'WriteVoxels' (1x1x1 array expected)
+material-color-air error Unsupported terrain material
+material-color-plastic error Invalid terrain material
+slot-get-0 ok Enum.Material.Air
+slot-get-1 ok Enum.Material.Water
+slot-get-64 error slotIndex is out of range
+slot-set-1 error Air and water slots cannot be set
+slot-set-air error Custom air and water slots cannot be set
+slot-set-plastic error baseMaterial is not a terrain material
+slot-set-missing-variant error MaterialVariant 'NoMaterialVariantHasThisName' not found for the specified base material
+slot-reset-0 error Air and water slots cannot be reset
+slot-reset-unset ok nil
+count-cells-empty 0
+count-cells-three 4
+camera-type-default Fixed
+field-of-view-mode-default Vertical
+orthographic-mode-default Vertical
+orthographic-size-default 35.00000
+head-scale-default 1.00000
+view-stretch-default 1.00000
+vr-tilt-and-roll-default false
+view-stretch-3 ok 1.00000
+view-stretch-0.25 ok 1.00000
+view-stretch--1 ok 1.00000
+camera-subject-nil ok nil
+viewport-point-depth 10.00000
+viewport-point-behind-depth -10.00000

@@ -1,20 +1,20 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 4; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-14
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/require_errors/2026-12-18-045359-dd40e8
+# captured: 2026-12-18
 pcall-broken error Requested module experienced an error while loading
-pcall-broken-log MessageError:ReplicatedStorage.ParityRequireLog.Broken:2: parity-req failed
+pcall-broken-log MessageError:ReplicatedStorage.ParityRequireLog.Broken:2: parity-req failed | info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Broken', Line 2 | info:Stack End
 pcall-broken-again error Requested module experienced an error while loading
 pcall-broken-again-log 
 pcall-table error Requested module experienced an error while loading
-pcall-table-log 
+pcall-table-log info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Thrower', Line 1 | info:Stack End
 pcall-index error Requested module experienced an error while loading
-pcall-index-log MessageError:ReplicatedStorage.ParityRequireLog.Indexer:2: attempt to index nil with 'parity-req index'
+pcall-index-log MessageError:ReplicatedStorage.ParityRequireLog.Indexer:2: attempt to index nil with 'parity-req index' | info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Indexer', Line 2 | info:Stack End
 pcall-nothing error Module code did not return exactly one value
 pcall-nothing-log 
 pcall-cycle error Requested module experienced an error while loading
-pcall-cycle-log MessageError:Requested module was required recursively
-spawned-log MessageError:ReplicatedStorage.ParityRequireLog.Spawned:1: parity-req spawned | MessageError:Requested module experienced an error while loading
+pcall-cycle-log MessageError:Requested module was required recursively | info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Cycle', Line 1 | info:Stack End
+spawned-log MessageError:ReplicatedStorage.ParityRequireLog.Spawned:1: parity-req spawned | info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Spawned', Line 1 | info:Stack End | MessageError:Requested module experienced an error while loading | info:Stack Begin | info:Script '<probe>', Line n | info:Stack End
 pcall-outer error Requested module experienced an error while loading
-pcall-outer-log MessageError:Requested module experienced an error while loading
+pcall-outer-log MessageError:Requested module experienced an error while loading | info:Stack Begin | MessageInfo:Script 'ReplicatedStorage.ParityRequireLog.Outer', Line 1 | info:Stack End
 shared-before ReplicatedStorage.ParityRequireLog.Second | error ReplicatedStorage.ParityRequireLog.Second:1: parity-req shared
 shared-after ReplicatedStorage.ParityRequireLog.Second | ReplicatedStorage.ParityRequireLog.Second
 shared-renamed ReplicatedStorage.ParityRequireLog.Second

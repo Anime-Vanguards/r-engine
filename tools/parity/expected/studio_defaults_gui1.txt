@@ -1,0 +1,685 @@
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_defaults_gui1/2026-12-18-043846-9802e9
+# captured: 2026-12-18
+AdGui.AdShape EnumItem Enum.AdShape.HorizontalRectangle
+AdGui.EnableVideoAds boolean true
+AdGui.FallbackImage ""
+AdGui.FallbackImageContent Content None nil
+AdGui.Status EnumItem Enum.AdUnitStatus.Inactive
+AdGui.Active boolean true
+AdGui.Adornee nil nil
+AdGui.Face EnumItem Enum.NormalId.Front
+AdGui.Enabled boolean true
+AdGui.ResetOnSpawn boolean true
+AdGui.ZIndexBehavior EnumItem Enum.ZIndexBehavior.Global
+AdGui.AbsolutePosition Vector2 0, 0
+AdGui.AbsoluteRotation 0
+AdGui.AbsoluteSize Vector2 800, 600
+AdGui.AutoLocalize boolean true
+AdGui.RootLocalizationTable nil nil
+AdGui.SelectionBehaviorDown EnumItem Enum.SelectionBehavior.Escape
+AdGui.SelectionBehaviorLeft EnumItem Enum.SelectionBehavior.Escape
+AdGui.SelectionBehaviorRight EnumItem Enum.SelectionBehavior.Escape
+AdGui.SelectionBehaviorUp EnumItem Enum.SelectionBehavior.Escape
+AdGui.SelectionGroup boolean false
+BillboardGui.Active boolean false
+BillboardGui.Adornee nil nil
+BillboardGui.AlwaysOnTop boolean false
+BillboardGui.Brightness 1
+BillboardGui.ClipsDescendants boolean false
+BillboardGui.CurrentDistance 0
+BillboardGui.DistanceLowerLimit 0
+BillboardGui.DistanceStep 0
+BillboardGui.DistanceUpperLimit -1
+BillboardGui.ExtentsOffset Vector3 0, 0, 0
+BillboardGui.ExtentsOffsetWorldSpace Vector3 0, 0, 0
+BillboardGui.LightInfluence 0
+BillboardGui.MaxDistance inf
+BillboardGui.PlayerToHideFrom nil nil
+BillboardGui.Size UDim2 {0, 0}, {0, 0}
+BillboardGui.SizeOffset Vector2 0, 0
+BillboardGui.StudsOffset Vector3 0, 0, 0
+BillboardGui.StudsOffsetWorldSpace Vector3 0, 0, 0
+BillboardGui.Enabled boolean true
+BillboardGui.ResetOnSpawn boolean true
+BillboardGui.ZIndexBehavior EnumItem Enum.ZIndexBehavior.Global
+BillboardGui.AbsolutePosition Vector2 0, 0
+BillboardGui.AbsoluteRotation 0
+BillboardGui.AbsoluteSize Vector2 0, 0
+BillboardGui.AutoLocalize boolean true
+BillboardGui.RootLocalizationTable nil nil
+BillboardGui.SelectionBehaviorDown EnumItem Enum.SelectionBehavior.Escape
+BillboardGui.SelectionBehaviorLeft EnumItem Enum.SelectionBehavior.Escape
+BillboardGui.SelectionBehaviorRight EnumItem Enum.SelectionBehavior.Escape
+BillboardGui.SelectionBehaviorUp EnumItem Enum.SelectionBehavior.Escape
+BillboardGui.SelectionGroup boolean false
+CanvasGroup.GroupColor3 Color3 1, 1, 1
+CanvasGroup.GroupTransparency 0
+CanvasGroup.Active boolean false
+CanvasGroup.AnchorPoint Vector2 0, 0
+CanvasGroup.AutomaticSize EnumItem Enum.AutomaticSize.None
+CanvasGroup.BackgroundColor3 Color3 0.639216, 0.635294, 0.647059
+CanvasGroup.BackgroundTransparency 0
+CanvasGroup.BorderColor3 Color3 0.105882, 0.164706, 0.207843
+CanvasGroup.BorderMode EnumItem Enum.BorderMode.Outline
+CanvasGroup.BorderSizePixel 1
+CanvasGroup.ClipsDescendants boolean true
+CanvasGroup.Draggable boolean false
+CanvasGroup.GuiState EnumItem Enum.GuiState.Idle
+CanvasGroup.InputSink EnumItem Enum.InputSink.None
+CanvasGroup.Interactable boolean true
+CanvasGroup.LayoutOrder 0
+CanvasGroup.NextSelectionDown nil nil
+CanvasGroup.NextSelectionLeft nil nil
+CanvasGroup.NextSelectionRight nil nil
+CanvasGroup.NextSelectionUp nil nil
+CanvasGroup.Position UDim2 {0, 0}, {0, 0}
+CanvasGroup.Rotation 0
+CanvasGroup.Selectable boolean false
+CanvasGroup.SelectionImageObject nil nil
+CanvasGroup.SelectionOrder 0
+CanvasGroup.Size UDim2 {0, 0}, {0, 0}
+CanvasGroup.SizeConstraint EnumItem Enum.SizeConstraint.RelativeXY
+CanvasGroup.Visible boolean true
+CanvasGroup.ZIndex 1
+CanvasGroup.AbsolutePosition Vector2 0, 0
+CanvasGroup.AbsoluteRotation 0
+CanvasGroup.AbsoluteSize Vector2 0, 0
+CanvasGroup.AutoLocalize boolean true
+CanvasGroup.RootLocalizationTable nil nil
+CanvasGroup.SelectionBehaviorDown EnumItem Enum.SelectionBehavior.Escape
+CanvasGroup.SelectionBehaviorLeft EnumItem Enum.SelectionBehavior.Escape
+CanvasGroup.SelectionBehaviorRight EnumItem Enum.SelectionBehavior.Escape
+CanvasGroup.SelectionBehaviorUp EnumItem Enum.SelectionBehavior.Escape
+CanvasGroup.SelectionGroup boolean false
+Frame.Style EnumItem Enum.FrameStyle.Custom
+Frame.Active boolean false
+Frame.AnchorPoint Vector2 0, 0
+Frame.AutomaticSize EnumItem Enum.AutomaticSize.None
+Frame.BackgroundColor3 Color3 0.639216, 0.635294, 0.647059
+Frame.BackgroundTransparency 0
+Frame.BorderColor3 Color3 0.105882, 0.164706, 0.207843
+Frame.BorderMode EnumItem Enum.BorderMode.Outline
+Frame.BorderSizePixel 1
+Frame.ClipsDescendants boolean false
+Frame.Draggable boolean false
+Frame.GuiState EnumItem Enum.GuiState.Idle
+Frame.InputSink EnumItem Enum.InputSink.None
+Frame.Interactable boolean true
+Frame.LayoutOrder 0
+Frame.NextSelectionDown nil nil
+Frame.NextSelectionLeft nil nil
+Frame.NextSelectionRight nil nil
+Frame.NextSelectionUp nil nil
+Frame.Position UDim2 {0, 0}, {0, 0}
+Frame.Rotation 0
+Frame.Selectable boolean false
+Frame.SelectionImageObject nil nil
+Frame.SelectionOrder 0
+Frame.Size UDim2 {0, 0}, {0, 0}
+Frame.SizeConstraint EnumItem Enum.SizeConstraint.RelativeXY
+Frame.Visible boolean true
+Frame.ZIndex 1
+Frame.AbsolutePosition Vector2 0, 0
+Frame.AbsoluteRotation 0
+Frame.AbsoluteSize Vector2 0, 0
+Frame.AutoLocalize boolean true
+Frame.RootLocalizationTable nil nil
+Frame.SelectionBehaviorDown EnumItem Enum.SelectionBehavior.Escape
+Frame.SelectionBehaviorLeft EnumItem Enum.SelectionBehavior.Escape
+Frame.SelectionBehaviorRight EnumItem Enum.SelectionBehavior.Escape
+Frame.SelectionBehaviorUp EnumItem Enum.SelectionBehavior.Escape
+Frame.SelectionGroup boolean false
+GuiMain.ClipToDeviceSafeArea boolean true
+GuiMain.DisplayOrder 0
+GuiMain.IgnoreGuiInset boolean false
+GuiMain.SafeAreaCompatibility EnumItem Enum.SafeAreaCompatibility.FullscreenExtension
+GuiMain.ScreenInsets EnumItem Enum.ScreenInsets.CoreUISafeInsets
+GuiMain.Enabled boolean true
+GuiMain.ResetOnSpawn boolean true
+GuiMain.ZIndexBehavior EnumItem Enum.ZIndexBehavior.Global
+GuiMain.AbsolutePosition Vector2 0, 0
+GuiMain.AbsoluteRotation 0
+GuiMain.AbsoluteSize Vector2 800, 600
+GuiMain.AutoLocalize boolean true
+GuiMain.RootLocalizationTable nil nil
+GuiMain.SelectionBehaviorDown EnumItem Enum.SelectionBehavior.Escape
+GuiMain.SelectionBehaviorLeft EnumItem Enum.SelectionBehavior.Escape
+GuiMain.SelectionBehaviorRight EnumItem Enum.SelectionBehavior.Escape
+GuiMain.SelectionBehaviorUp EnumItem Enum.SelectionBehavior.Escape
+GuiMain.SelectionGroup boolean false
+ImageButton.HoverImage ""
+ImageButton.HoverImageContent Content None nil
+ImageButton.Image ""
+ImageButton.ImageColor3 Color3 1, 1, 1
+ImageButton.ImageContent Content None nil
+ImageButton.ImageRectOffset Vector2 0, 0
+ImageButton.ImageRectSize Vector2 0, 0
+ImageButton.ImageTransparency 0
+ImageButton.IsLoaded boolean false
+ImageButton.PressedImage ""
+ImageButton.PressedImageContent Content None nil
+ImageButton.ResampleMode EnumItem Enum.ResamplerMode.Default
+ImageButton.ScaleType EnumItem Enum.ScaleType.Stretch
+ImageButton.SliceCenter Rect 0, 0, 0, 0
+ImageButton.SliceScale 1
+ImageButton.TileSize UDim2 {1, 0}, {1, 0}
+ImageButton.AutoButtonColor boolean true
+ImageButton.HoverHapticEffect nil nil
+ImageButton.Modal boolean false
+ImageButton.PressHapticEffect nil nil
+ImageButton.Selected boolean false
+ImageButton.Style EnumItem Enum.ButtonStyle.Custom
+ImageButton.Active boolean true
+ImageButton.AnchorPoint Vector2 0, 0
+ImageButton.AutomaticSize EnumItem Enum.AutomaticSize.None
+ImageButton.BackgroundColor3 Color3 0.639216, 0.635294, 0.647059
+ImageButton.BackgroundTransparency 0
+ImageButton.BorderColor3 Color3 0.105882, 0.164706, 0.207843
+ImageButton.BorderMode EnumItem Enum.BorderMode.Outline
+ImageButton.BorderSizePixel 1
+ImageButton.ClipsDescendants boolean false
+ImageButton.Draggable boolean false
+ImageButton.GuiState EnumItem Enum.GuiState.Idle
+ImageButton.InputSink EnumItem Enum.InputSink.Activate
+ImageButton.Interactable boolean true
+ImageButton.LayoutOrder 0
+ImageButton.NextSelectionDown nil nil
+ImageButton.NextSelectionLeft nil nil
+ImageButton.NextSelectionRight nil nil
+ImageButton.NextSelectionUp nil nil
+ImageButton.Position UDim2 {0, 0}, {0, 0}
+ImageButton.Rotation 0
+ImageButton.Selectable boolean true
+ImageButton.SelectionImageObject nil nil
+ImageButton.SelectionOrder 0
+ImageButton.Size UDim2 {0, 0}, {0, 0}
+ImageButton.SizeConstraint EnumItem Enum.SizeConstraint.RelativeXY
+ImageButton.Visible boolean true
+ImageButton.ZIndex 1
+ImageButton.AbsolutePosition Vector2 0, 0
+ImageButton.AbsoluteRotation 0
+ImageButton.AbsoluteSize Vector2 0, 0
+ImageButton.AutoLocalize boolean true
+ImageButton.RootLocalizationTable nil nil
+ImageButton.SelectionBehaviorDown EnumItem Enum.SelectionBehavior.Escape
+ImageButton.SelectionBehaviorLeft EnumItem Enum.SelectionBehavior.Escape
+ImageButton.SelectionBehaviorRight EnumItem Enum.SelectionBehavior.Escape
+ImageButton.SelectionBehaviorUp EnumItem Enum.SelectionBehavior.Escape
+ImageButton.SelectionGroup boolean false
+ImageLabel.Image ""
+ImageLabel.ImageColor3 Color3 1, 1, 1
+ImageLabel.ImageContent Content None nil
+ImageLabel.ImageRectOffset Vector2 0, 0
+ImageLabel.ImageRectSize Vector2 0, 0
+ImageLabel.ImageTransparency 0
+ImageLabel.IsLoaded boolean false
+ImageLabel.ResampleMode EnumItem Enum.ResamplerMode.Default
+ImageLabel.ScaleType EnumItem Enum.ScaleType.Stretch
+ImageLabel.SliceCenter Rect 0, 0, 0, 0
+ImageLabel.SliceScale 1
+ImageLabel.TileSize UDim2 {1, 0}, {1, 0}
+ImageLabel.Active boolean false
+ImageLabel.AnchorPoint Vector2 0, 0
+ImageLabel.AutomaticSize EnumItem Enum.AutomaticSize.None
+ImageLabel.BackgroundColor3 Color3 0.639216, 0.635294, 0.647059
+ImageLabel.BackgroundTransparency 0
+ImageLabel.BorderColor3 Color3 0.105882, 0.164706, 0.207843
+ImageLabel.BorderMode EnumItem Enum.BorderMode.Outline
+ImageLabel.BorderSizePixel 1
+ImageLabel.ClipsDescendants boolean false
+ImageLabel.Draggable boolean false
+ImageLabel.GuiState EnumItem Enum.GuiState.Idle
+ImageLabel.InputSink EnumItem Enum.InputSink.None
+ImageLabel.Interactable boolean true
+ImageLabel.LayoutOrder 0
+ImageLabel.NextSelectionDown nil nil
+ImageLabel.NextSelectionLeft nil nil
+ImageLabel.NextSelectionRight nil nil
+ImageLabel.NextSelectionUp nil nil
+ImageLabel.Position UDim2 {0, 0}, {0, 0}
+ImageLabel.Rotation 0
+ImageLabel.Selectable boolean false
+ImageLabel.SelectionImageObject nil nil
+ImageLabel.SelectionOrder 0
+ImageLabel.Size UDim2 {0, 0}, {0, 0}
+ImageLabel.SizeConstraint EnumItem Enum.SizeConstraint.RelativeXY
+ImageLabel.Visible boolean true
+ImageLabel.ZIndex 1
+ImageLabel.AbsolutePosition Vector2 0, 0
+ImageLabel.AbsoluteRotation 0
+ImageLabel.AbsoluteSize Vector2 0, 0
+ImageLabel.AutoLocalize boolean true
+ImageLabel.RootLocalizationTable nil nil
+ImageLabel.SelectionBehaviorDown EnumItem Enum.SelectionBehavior.Escape
+ImageLabel.SelectionBehaviorLeft EnumItem Enum.SelectionBehavior.Escape
+ImageLabel.SelectionBehaviorRight EnumItem Enum.SelectionBehavior.Escape
+ImageLabel.SelectionBehaviorUp EnumItem Enum.SelectionBehavior.Escape
+ImageLabel.SelectionGroup boolean false
+InputActionLabel.FontFace Font Font { Family = rbxasset://fonts/families/LegacyArial.json, Weight = Regular, Style = Normal }
+InputActionLabel.ImageColor3 Color3 1, 1, 1
+InputActionLabel.ImageTransparency 0
+InputActionLabel.InputAction nil nil
+InputActionLabel.ResolvedImageContent Content None nil
+InputActionLabel.ResolvedText ""
+InputActionLabel.TextColor3 Color3 0.105882, 0.164706, 0.207843
+InputActionLabel.TextSize 8
+InputActionLabel.TextTransparency 0
+InputActionLabel.TextWrapped boolean false
+InputActionLabel.TextXAlignment EnumItem Enum.TextXAlignment.Center
+InputActionLabel.TextYAlignment EnumItem Enum.TextYAlignment.Center
+InputActionLabel.Active boolean false
+InputActionLabel.AnchorPoint Vector2 0, 0
+InputActionLabel.AutomaticSize EnumItem Enum.AutomaticSize.None
+InputActionLabel.BackgroundColor3 Color3 0.639216, 0.635294, 0.647059
+InputActionLabel.BackgroundTransparency 0
+InputActionLabel.BorderColor3 Color3 0.105882, 0.164706, 0.207843
+InputActionLabel.BorderMode EnumItem Enum.BorderMode.Outline
+InputActionLabel.BorderSizePixel 1
+InputActionLabel.ClipsDescendants boolean false
+InputActionLabel.Draggable boolean false
+InputActionLabel.GuiState EnumItem Enum.GuiState.Idle
+InputActionLabel.InputSink EnumItem Enum.InputSink.None
+InputActionLabel.Interactable boolean true
+InputActionLabel.LayoutOrder 0
+InputActionLabel.NextSelectionDown nil nil
+InputActionLabel.NextSelectionLeft nil nil
+InputActionLabel.NextSelectionRight nil nil
+InputActionLabel.NextSelectionUp nil nil
+InputActionLabel.Position UDim2 {0, 0}, {0, 0}
+InputActionLabel.Rotation 0
+InputActionLabel.Selectable boolean false
+InputActionLabel.SelectionImageObject nil nil
+InputActionLabel.SelectionOrder 0
+InputActionLabel.Size UDim2 {0, 0}, {0, 0}
+InputActionLabel.SizeConstraint EnumItem Enum.SizeConstraint.RelativeXY
+InputActionLabel.Visible boolean true
+InputActionLabel.ZIndex 1
+InputActionLabel.AbsolutePosition Vector2 0, 0
+InputActionLabel.AbsoluteRotation 0
+InputActionLabel.AbsoluteSize Vector2 0, 0
+InputActionLabel.AutoLocalize boolean true
+InputActionLabel.RootLocalizationTable nil nil
+InputActionLabel.SelectionBehaviorDown EnumItem Enum.SelectionBehavior.Escape
+InputActionLabel.SelectionBehaviorLeft EnumItem Enum.SelectionBehavior.Escape
+InputActionLabel.SelectionBehaviorRight EnumItem Enum.SelectionBehavior.Escape
+InputActionLabel.SelectionBehaviorUp EnumItem Enum.SelectionBehavior.Escape
+InputActionLabel.SelectionGroup boolean false
+ScreenGui.ClipToDeviceSafeArea boolean true
+ScreenGui.DisplayOrder 0
+ScreenGui.IgnoreGuiInset boolean false
+ScreenGui.SafeAreaCompatibility EnumItem Enum.SafeAreaCompatibility.FullscreenExtension
+ScreenGui.ScreenInsets EnumItem Enum.ScreenInsets.CoreUISafeInsets
+ScreenGui.Enabled boolean true
+ScreenGui.ResetOnSpawn boolean true
+ScreenGui.ZIndexBehavior EnumItem Enum.ZIndexBehavior.Global
+ScreenGui.AbsolutePosition Vector2 0, 0
+ScreenGui.AbsoluteRotation 0
+ScreenGui.AbsoluteSize Vector2 800, 600
+ScreenGui.AutoLocalize boolean true
+ScreenGui.RootLocalizationTable nil nil
+ScreenGui.SelectionBehaviorDown EnumItem Enum.SelectionBehavior.Escape
+ScreenGui.SelectionBehaviorLeft EnumItem Enum.SelectionBehavior.Escape
+ScreenGui.SelectionBehaviorRight EnumItem Enum.SelectionBehavior.Escape
+ScreenGui.SelectionBehaviorUp EnumItem Enum.SelectionBehavior.Escape
+ScreenGui.SelectionGroup boolean false
+ScrollingFrame.AbsoluteCanvasSize Vector2 0, 0
+ScrollingFrame.AbsoluteWindowSize Vector2 0, 0
+ScrollingFrame.AutomaticCanvasSize EnumItem Enum.AutomaticSize.None
+ScrollingFrame.BottomImage "rbxasset://textures/ui/Scroll/scroll-bottom.png"
+ScrollingFrame.BottomImageContent Content Uri rbxasset://textures/ui/Scroll/scroll-bottom.png
+ScrollingFrame.CanvasPosition Vector2 0, 0
+ScrollingFrame.CanvasSize UDim2 {0, 0}, {2, 0}
+ScrollingFrame.ElasticBehavior EnumItem Enum.ElasticBehavior.WhenScrollable
+ScrollingFrame.HorizontalScrollBarInset EnumItem Enum.ScrollBarInset.None
+ScrollingFrame.MidImage "rbxasset://textures/ui/Scroll/scroll-middle.png"
+ScrollingFrame.MidImageContent Content Uri rbxasset://textures/ui/Scroll/scroll-middle.png
+ScrollingFrame.ScrollBarImageColor3 Color3 1, 1, 1
+ScrollingFrame.ScrollBarImageTransparency 0
+ScrollingFrame.ScrollBarThickness 12
+ScrollingFrame.ScrollingDirection EnumItem Enum.ScrollingDirection.XY
+ScrollingFrame.ScrollingEnabled boolean true
+ScrollingFrame.TopImage "rbxasset://textures/ui/Scroll/scroll-top.png"
+ScrollingFrame.TopImageContent Content Uri rbxasset://textures/ui/Scroll/scroll-top.png
+ScrollingFrame.VerticalScrollBarInset EnumItem Enum.ScrollBarInset.None
+ScrollingFrame.VerticalScrollBarPosition EnumItem Enum.VerticalScrollBarPosition.Right
+ScrollingFrame.Active boolean false
+ScrollingFrame.AnchorPoint Vector2 0, 0
+ScrollingFrame.AutomaticSize EnumItem Enum.AutomaticSize.None
+ScrollingFrame.BackgroundColor3 Color3 0.639216, 0.635294, 0.647059
+ScrollingFrame.BackgroundTransparency 0
+ScrollingFrame.BorderColor3 Color3 0.105882, 0.164706, 0.207843
+ScrollingFrame.BorderMode EnumItem Enum.BorderMode.Outline
+ScrollingFrame.BorderSizePixel 1
+ScrollingFrame.ClipsDescendants boolean true
+ScrollingFrame.Draggable boolean false
+ScrollingFrame.GuiState EnumItem Enum.GuiState.Idle
+ScrollingFrame.InputSink EnumItem Enum.InputSink.None
+ScrollingFrame.Interactable boolean true
+ScrollingFrame.LayoutOrder 0
+ScrollingFrame.NextSelectionDown nil nil
+ScrollingFrame.NextSelectionLeft nil nil
+ScrollingFrame.NextSelectionRight nil nil
+ScrollingFrame.NextSelectionUp nil nil
+ScrollingFrame.Position UDim2 {0, 0}, {0, 0}
+ScrollingFrame.Rotation 0
+ScrollingFrame.Selectable boolean true
+ScrollingFrame.SelectionImageObject nil nil
+ScrollingFrame.SelectionOrder 0
+ScrollingFrame.Size UDim2 {0, 0}, {0, 0}
+ScrollingFrame.SizeConstraint EnumItem Enum.SizeConstraint.RelativeXY
+ScrollingFrame.Visible boolean true
+ScrollingFrame.ZIndex 1
+ScrollingFrame.AbsolutePosition Vector2 0, 0
+ScrollingFrame.AbsoluteRotation 0
+ScrollingFrame.AbsoluteSize Vector2 0, 0
+ScrollingFrame.AutoLocalize boolean true
+ScrollingFrame.RootLocalizationTable nil nil
+ScrollingFrame.SelectionBehaviorDown EnumItem Enum.SelectionBehavior.Escape
+ScrollingFrame.SelectionBehaviorLeft EnumItem Enum.SelectionBehavior.Escape
+ScrollingFrame.SelectionBehaviorRight EnumItem Enum.SelectionBehavior.Escape
+ScrollingFrame.SelectionBehaviorUp EnumItem Enum.SelectionBehavior.Escape
+ScrollingFrame.SelectionGroup boolean true
+SurfaceGui.AlwaysOnTop boolean false
+SurfaceGui.Brightness 1
+SurfaceGui.CanvasSize Vector2 800, 600
+SurfaceGui.ClipsDescendants boolean false
+SurfaceGui.LightInfluence 0
+SurfaceGui.MaxDistance 0
+SurfaceGui.PixelsPerStud 50
+SurfaceGui.SizingMode EnumItem Enum.SurfaceGuiSizingMode.FixedSize
+SurfaceGui.ToolPunchThroughDistance 0
+SurfaceGui.ZOffset 0
+SurfaceGui.Active boolean true
+SurfaceGui.Adornee nil nil
+SurfaceGui.Face EnumItem Enum.NormalId.Front
+SurfaceGui.Enabled boolean true
+SurfaceGui.ResetOnSpawn boolean true
+SurfaceGui.ZIndexBehavior EnumItem Enum.ZIndexBehavior.Global
+SurfaceGui.AbsolutePosition Vector2 0, 0
+SurfaceGui.AbsoluteRotation 0
+SurfaceGui.AbsoluteSize Vector2 800, 600
+SurfaceGui.AutoLocalize boolean true
+SurfaceGui.RootLocalizationTable nil nil
+SurfaceGui.SelectionBehaviorDown EnumItem Enum.SelectionBehavior.Escape
+SurfaceGui.SelectionBehaviorLeft EnumItem Enum.SelectionBehavior.Escape
+SurfaceGui.SelectionBehaviorRight EnumItem Enum.SelectionBehavior.Escape
+SurfaceGui.SelectionBehaviorUp EnumItem Enum.SelectionBehavior.Escape
+SurfaceGui.SelectionGroup boolean false
+TextBox.ClearTextOnFocus boolean true
+TextBox.ContentText "TextBox"
+TextBox.CursorPosition 1
+TextBox.FontFace Font Font { Family = rbxasset://fonts/families/LegacyArial.json, Weight = Regular, Style = Normal }
+TextBox.FontSize EnumItem Enum.FontSize.Size8
+TextBox.LineHeight 1
+TextBox.MaxVisibleGraphemes -1
+TextBox.MultiLine boolean false
+TextBox.OpenTypeFeatures ""
+TextBox.OpenTypeFeaturesError ""
+TextBox.PlaceholderColor3 Color3 0.5, 0.5, 0.5
+TextBox.PlaceholderText ""
+TextBox.RichText boolean false
+TextBox.SelectionStart -1
+TextBox.ShowNativeInput boolean true
+TextBox.Text "TextBox"
+TextBox.TextBounds Vector2 0, 0
+TextBox.TextColor3 Color3 0.105882, 0.164706, 0.207843
+TextBox.TextDirection EnumItem Enum.TextDirection.Auto
+TextBox.TextEditable boolean true
+TextBox.TextFits boolean false
+TextBox.TextScaled boolean false
+TextBox.TextSize 8
+TextBox.TextStrokeColor3 Color3 0, 0, 0
+TextBox.TextStrokeTransparency 1
+TextBox.TextTransparency 0
+TextBox.TextTruncate EnumItem Enum.TextTruncate.None
+TextBox.TextWrap boolean false
+TextBox.TextWrapped boolean false
+TextBox.TextXAlignment EnumItem Enum.TextXAlignment.Center
+TextBox.TextYAlignment EnumItem Enum.TextYAlignment.Center
+TextBox.Active boolean true
+TextBox.AnchorPoint Vector2 0, 0
+TextBox.AutomaticSize EnumItem Enum.AutomaticSize.None
+TextBox.BackgroundColor3 Color3 0.639216, 0.635294, 0.647059
+TextBox.BackgroundTransparency 0
+TextBox.BorderColor3 Color3 0.105882, 0.164706, 0.207843
+TextBox.BorderMode EnumItem Enum.BorderMode.Outline
+TextBox.BorderSizePixel 1
+TextBox.ClipsDescendants boolean false
+TextBox.Draggable boolean false
+TextBox.GuiState EnumItem Enum.GuiState.Idle
+TextBox.InputSink EnumItem Enum.InputSink.Activate
+TextBox.Interactable boolean true
+TextBox.LayoutOrder 0
+TextBox.NextSelectionDown nil nil
+TextBox.NextSelectionLeft nil nil
+TextBox.NextSelectionRight nil nil
+TextBox.NextSelectionUp nil nil
+TextBox.Position UDim2 {0, 0}, {0, 0}
+TextBox.Rotation 0
+TextBox.Selectable boolean true
+TextBox.SelectionImageObject nil nil
+TextBox.SelectionOrder 0
+TextBox.Size UDim2 {0, 0}, {0, 0}
+TextBox.SizeConstraint EnumItem Enum.SizeConstraint.RelativeXY
+TextBox.Visible boolean true
+TextBox.ZIndex 1
+TextBox.AbsolutePosition Vector2 0, 0
+TextBox.AbsoluteRotation 0
+TextBox.AbsoluteSize Vector2 0, 0
+TextBox.AutoLocalize boolean true
+TextBox.RootLocalizationTable nil nil
+TextBox.SelectionBehaviorDown EnumItem Enum.SelectionBehavior.Escape
+TextBox.SelectionBehaviorLeft EnumItem Enum.SelectionBehavior.Escape
+TextBox.SelectionBehaviorRight EnumItem Enum.SelectionBehavior.Escape
+TextBox.SelectionBehaviorUp EnumItem Enum.SelectionBehavior.Escape
+TextBox.SelectionGroup boolean false
+TextButton.ContentText "Button"
+TextButton.FontFace Font Font { Family = rbxasset://fonts/families/LegacyArial.json, Weight = Regular, Style = Normal }
+TextButton.FontSize EnumItem Enum.FontSize.Size8
+TextButton.LineHeight 1
+TextButton.MaxVisibleGraphemes -1
+TextButton.OpenTypeFeatures ""
+TextButton.OpenTypeFeaturesError ""
+TextButton.RichText boolean false
+TextButton.Text "Button"
+TextButton.TextBounds Vector2 0, 0
+TextButton.TextColor3 Color3 0.105882, 0.164706, 0.207843
+TextButton.TextDirection EnumItem Enum.TextDirection.Auto
+TextButton.TextFits boolean false
+TextButton.TextScaled boolean false
+TextButton.TextSize 8
+TextButton.TextStrokeColor3 Color3 0, 0, 0
+TextButton.TextStrokeTransparency 1
+TextButton.TextTransparency 0
+TextButton.TextTruncate EnumItem Enum.TextTruncate.None
+TextButton.TextWrap boolean false
+TextButton.TextWrapped boolean false
+TextButton.TextXAlignment EnumItem Enum.TextXAlignment.Center
+TextButton.TextYAlignment EnumItem Enum.TextYAlignment.Center
+TextButton.AutoButtonColor boolean true
+TextButton.HoverHapticEffect nil nil
+TextButton.Modal boolean false
+TextButton.PressHapticEffect nil nil
+TextButton.Selected boolean false
+TextButton.Style EnumItem Enum.ButtonStyle.Custom
+TextButton.Active boolean true
+TextButton.AnchorPoint Vector2 0, 0
+TextButton.AutomaticSize EnumItem Enum.AutomaticSize.None
+TextButton.BackgroundColor3 Color3 0.639216, 0.635294, 0.647059
+TextButton.BackgroundTransparency 0
+TextButton.BorderColor3 Color3 0.105882, 0.164706, 0.207843
+TextButton.BorderMode EnumItem Enum.BorderMode.Outline
+TextButton.BorderSizePixel 1
+TextButton.ClipsDescendants boolean false
+TextButton.Draggable boolean false
+TextButton.GuiState EnumItem Enum.GuiState.Idle
+TextButton.InputSink EnumItem Enum.InputSink.Activate
+TextButton.Interactable boolean true
+TextButton.LayoutOrder 0
+TextButton.NextSelectionDown nil nil
+TextButton.NextSelectionLeft nil nil
+TextButton.NextSelectionRight nil nil
+TextButton.NextSelectionUp nil nil
+TextButton.Position UDim2 {0, 0}, {0, 0}
+TextButton.Rotation 0
+TextButton.Selectable boolean true
+TextButton.SelectionImageObject nil nil
+TextButton.SelectionOrder 0
+TextButton.Size UDim2 {0, 0}, {0, 0}
+TextButton.SizeConstraint EnumItem Enum.SizeConstraint.RelativeXY
+TextButton.Visible boolean true
+TextButton.ZIndex 1
+TextButton.AbsolutePosition Vector2 0, 0
+TextButton.AbsoluteRotation 0
+TextButton.AbsoluteSize Vector2 0, 0
+TextButton.AutoLocalize boolean true
+TextButton.RootLocalizationTable nil nil
+TextButton.SelectionBehaviorDown EnumItem Enum.SelectionBehavior.Escape
+TextButton.SelectionBehaviorLeft EnumItem Enum.SelectionBehavior.Escape
+TextButton.SelectionBehaviorRight EnumItem Enum.SelectionBehavior.Escape
+TextButton.SelectionBehaviorUp EnumItem Enum.SelectionBehavior.Escape
+TextButton.SelectionGroup boolean false
+TextChannelWindow.FontFace Font Font { Family = rbxasset://fonts/families/BuilderSans.json, Weight = Medium, Style = Normal }
+TextChannelWindow.Target nil nil
+TextChannelWindow.UseDefaultFont boolean true
+TextChannelWindow.Active boolean false
+TextChannelWindow.AnchorPoint Vector2 0, 0
+TextChannelWindow.AutomaticSize EnumItem Enum.AutomaticSize.None
+TextChannelWindow.BackgroundColor3 Color3 0.639216, 0.635294, 0.647059
+TextChannelWindow.BackgroundTransparency 0
+TextChannelWindow.BorderColor3 Color3 0.105882, 0.164706, 0.207843
+TextChannelWindow.BorderMode EnumItem Enum.BorderMode.Outline
+TextChannelWindow.BorderSizePixel 1
+TextChannelWindow.ClipsDescendants boolean false
+TextChannelWindow.Draggable boolean false
+TextChannelWindow.GuiState EnumItem Enum.GuiState.Idle
+TextChannelWindow.InputSink EnumItem Enum.InputSink.None
+TextChannelWindow.Interactable boolean true
+TextChannelWindow.LayoutOrder 0
+TextChannelWindow.NextSelectionDown nil nil
+TextChannelWindow.NextSelectionLeft nil nil
+TextChannelWindow.NextSelectionRight nil nil
+TextChannelWindow.NextSelectionUp nil nil
+TextChannelWindow.Position UDim2 {0, 0}, {0, 0}
+TextChannelWindow.Rotation 0
+TextChannelWindow.Selectable boolean false
+TextChannelWindow.SelectionImageObject nil nil
+TextChannelWindow.SelectionOrder 0
+TextChannelWindow.Size UDim2 {0, 0}, {0, 0}
+TextChannelWindow.SizeConstraint EnumItem Enum.SizeConstraint.RelativeXY
+TextChannelWindow.Visible boolean true
+TextChannelWindow.ZIndex 1
+TextChannelWindow.AbsolutePosition Vector2 0, 0
+TextChannelWindow.AbsoluteRotation 0
+TextChannelWindow.AbsoluteSize Vector2 0, 0
+TextChannelWindow.AutoLocalize boolean true
+TextChannelWindow.RootLocalizationTable nil nil
+TextChannelWindow.SelectionBehaviorDown EnumItem Enum.SelectionBehavior.Escape
+TextChannelWindow.SelectionBehaviorLeft EnumItem Enum.SelectionBehavior.Escape
+TextChannelWindow.SelectionBehaviorRight EnumItem Enum.SelectionBehavior.Escape
+TextChannelWindow.SelectionBehaviorUp EnumItem Enum.SelectionBehavior.Escape
+TextChannelWindow.SelectionGroup boolean false
+TextLabel.ContentText "Label"
+TextLabel.FontFace Font Font { Family = rbxasset://fonts/families/LegacyArial.json, Weight = Regular, Style = Normal }
+TextLabel.FontSize EnumItem Enum.FontSize.Size8
+TextLabel.LineHeight 1
+TextLabel.MaxVisibleGraphemes -1
+TextLabel.OpenTypeFeatures ""
+TextLabel.OpenTypeFeaturesError ""
+TextLabel.RichText boolean false
+TextLabel.Text "Label"
+TextLabel.TextBounds Vector2 0, 0
+TextLabel.TextColor3 Color3 0.105882, 0.164706, 0.207843
+TextLabel.TextDirection EnumItem Enum.TextDirection.Auto
+TextLabel.TextFits boolean false
+TextLabel.TextScaled boolean false
+TextLabel.TextSize 8
+TextLabel.TextStrokeColor3 Color3 0, 0, 0
+TextLabel.TextStrokeTransparency 1
+TextLabel.TextTransparency 0
+TextLabel.TextTruncate EnumItem Enum.TextTruncate.None
+TextLabel.TextWrap boolean false
+TextLabel.TextWrapped boolean false
+TextLabel.TextXAlignment EnumItem Enum.TextXAlignment.Center
+TextLabel.TextYAlignment EnumItem Enum.TextYAlignment.Center
+TextLabel.Active boolean false
+TextLabel.AnchorPoint Vector2 0, 0
+TextLabel.AutomaticSize EnumItem Enum.AutomaticSize.None
+TextLabel.BackgroundColor3 Color3 0.639216, 0.635294, 0.647059
+TextLabel.BackgroundTransparency 0
+TextLabel.BorderColor3 Color3 0.105882, 0.164706, 0.207843
+TextLabel.BorderMode EnumItem Enum.BorderMode.Outline
+TextLabel.BorderSizePixel 1
+TextLabel.ClipsDescendants boolean false
+TextLabel.Draggable boolean false
+TextLabel.GuiState EnumItem Enum.GuiState.Idle
+TextLabel.InputSink EnumItem Enum.InputSink.None
+TextLabel.Interactable boolean true
+TextLabel.LayoutOrder 0
+TextLabel.NextSelectionDown nil nil
+TextLabel.NextSelectionLeft nil nil
+TextLabel.NextSelectionRight nil nil
+TextLabel.NextSelectionUp nil nil
+TextLabel.Position UDim2 {0, 0}, {0, 0}
+TextLabel.Rotation 0
+TextLabel.Selectable boolean false
+TextLabel.SelectionImageObject nil nil
+TextLabel.SelectionOrder 0
+TextLabel.Size UDim2 {0, 0}, {0, 0}
+TextLabel.SizeConstraint EnumItem Enum.SizeConstraint.RelativeXY
+TextLabel.Visible boolean true
+TextLabel.ZIndex 1
+TextLabel.AbsolutePosition Vector2 0, 0
+TextLabel.AbsoluteRotation 0
+TextLabel.AbsoluteSize Vector2 0, 0
+TextLabel.AutoLocalize boolean true
+TextLabel.RootLocalizationTable nil nil
+TextLabel.SelectionBehaviorDown EnumItem Enum.SelectionBehavior.Escape
+TextLabel.SelectionBehaviorLeft EnumItem Enum.SelectionBehavior.Escape
+TextLabel.SelectionBehaviorRight EnumItem Enum.SelectionBehavior.Escape
+TextLabel.SelectionBehaviorUp EnumItem Enum.SelectionBehavior.Escape
+TextLabel.SelectionGroup boolean false
+VideoDisplay.ResampleMode EnumItem Enum.ResamplerMode.Default
+VideoDisplay.ScaleType EnumItem Enum.ScaleType.Stretch
+VideoDisplay.TileSize UDim2 {1, 0}, {1, 0}
+VideoDisplay.VideoColor3 Color3 1, 1, 1
+VideoDisplay.VideoRectOffset Vector2 0, 0
+VideoDisplay.VideoRectSize Vector2 0, 0
+VideoDisplay.VideoTransparency 0
+VideoDisplay.Active boolean false
+VideoDisplay.AnchorPoint Vector2 0, 0
+VideoDisplay.AutomaticSize EnumItem Enum.AutomaticSize.None
+VideoDisplay.BackgroundColor3 Color3 0.639216, 0.635294, 0.647059
+VideoDisplay.BackgroundTransparency 0
+VideoDisplay.BorderColor3 Color3 0.105882, 0.164706, 0.207843
+VideoDisplay.BorderMode EnumItem Enum.BorderMode.Outline
+VideoDisplay.BorderSizePixel 1
+VideoDisplay.ClipsDescendants boolean false
+VideoDisplay.Draggable boolean false
+VideoDisplay.GuiState EnumItem Enum.GuiState.Idle
+VideoDisplay.InputSink EnumItem Enum.InputSink.None
+VideoDisplay.Interactable boolean true
+VideoDisplay.LayoutOrder 0
+VideoDisplay.NextSelectionDown nil nil
+VideoDisplay.NextSelectionLeft nil nil
+VideoDisplay.NextSelectionRight nil nil
+VideoDisplay.NextSelectionUp nil nil
+VideoDisplay.Position UDim2 {0, 0}, {0, 0}
+VideoDisplay.Rotation 0
+VideoDisplay.Selectable boolean false
+VideoDisplay.SelectionImageObject nil nil
+VideoDisplay.SelectionOrder 0
+VideoDisplay.Size UDim2 {0, 0}, {0, 0}
+VideoDisplay.SizeConstraint EnumItem Enum.SizeConstraint.RelativeXY
+VideoDisplay.Visible boolean true
+VideoDisplay.ZIndex 1
+VideoDisplay.AbsolutePosition Vector2 0, 0
+VideoDisplay.AbsoluteRotation 0
+VideoDisplay.AbsoluteSize Vector2 0, 0
+VideoDisplay.AutoLocalize boolean true
+VideoDisplay.RootLocalizationTable nil nil
+VideoDisplay.SelectionBehaviorDown EnumItem Enum.SelectionBehavior.Escape
+VideoDisplay.SelectionBehaviorLeft EnumItem Enum.SelectionBehavior.Escape
+VideoDisplay.SelectionBehaviorRight EnumItem Enum.SelectionBehavior.Escape
+VideoDisplay.SelectionBehaviorUp EnumItem Enum.SelectionBehavior.Escape
+VideoDisplay.SelectionGroup boolean false
