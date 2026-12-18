@@ -1,5 +1,7 @@
 -- The task library given a thread another of its calls holds (deferred, delayed, waiting in task.wait) or one it cannot resume:
 -- what each call answers, and the whole error a client logs for a thread it cannot resume (its kind, its stack, ScriptContext.Error).
+-- Each call that may raise is in a P.try of its own, so an error is that case's line and the cases after it still run (a Studio
+-- 0.751 play test raises at the first spawn below, where an older client resumed the thread and logged its error).
 local LogService = game:GetService("LogService")
 local ScriptContext = game:GetService("ScriptContext")
 P.sync()
@@ -75,16 +77,18 @@ end
 local Marks = {}
 local T = Errored()
 table.insert(Marks, "before")
-task.spawn(T)
+local Spawned = P.try(task.spawn, T)
 table.insert(Marks, "after")
-print("errored spawn " .. table.concat(Marks, ",") .. " " .. Logged())
+print("errored spawn " .. table.concat(Marks, ",") .. " " .. Spawned .. " " .. Logged())
 print("errored three deep spawn " .. Logged() .. P.try(function()
 	return typeof(task.spawn(Deep()))
 end) .. " " .. Logged())
 T = Errored()
 table.clear(Marks)
-task.defer(T)
-table.insert(Marks, "after defer")
+local Deferred = P.try(function()
+	return typeof(task.defer(T))
+end)
+table.insert(Marks, "after defer " .. Deferred)
 task.defer(table.insert, Marks, "deferred mark")
 print("errored defer " .. Logged() .. " " .. table.concat(Marks, ","))
 print("errored delay " .. P.try(function()
