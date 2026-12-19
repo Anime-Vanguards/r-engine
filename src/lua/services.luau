@@ -4892,6 +4892,15 @@ if R.Side == "client" then
 	end)
 end
 
+-- HttpService:GetSecret on a client: the secrets store is "only available to live servers", and "You receive an identical error if you
+-- try to access secrets from a client script" (create.roblox.com/docs/cloud-services/secrets: `Can't find secret with given key`;
+-- a server's: lua/server.luau). Its argument is checked first, as on a server (lua/arguments.rs).
+if R.Side == "client" then
+	Method("HttpService", "GetSecret", function()
+		error("Can't find secret with given key", 0)
+	end)
+end
+
 -- VRService, on a client ("This method will only work when used in a LocalScript"): SetTouchpadMode "sets the mode of the specified
 -- VRTouchpad to the specified VRTouchpadMode", GetTouchpadMode answers it (the default, Touch, is the enum's first item: the reference
 -- names none), TouchpadModeChanged "Fires if the VRTouchpadMode of a VRTouchpad is changed" with both; RequestNavigation "requests
