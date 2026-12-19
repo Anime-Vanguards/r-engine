@@ -1,4 +1,4 @@
-# recorded-with: studio-automation
+# recorded-with: studio-automation, withdrawn 2026-12-19: recorded in a place where every probe started at once, so this probe ran beside the others; not scored until it is recorded again
 # engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_memory_count/20261218T061757Z-4c24
 # captured: 2026-12-18
 grows 4,096 KB of strings true 64
