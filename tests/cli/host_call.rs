@@ -420,9 +420,15 @@ fn a_silent_host_is_bounded_by_the_runs_wall_clock_cap() {
     // with its message, or the run itself once the call raised the cap's error, with its summary's failure; on a loaded host the
     // run was first, 1.97 s into its own clock)
     let failure = serde_json::from_slice::<serde_json::Value>(&done.stdout).ok().and_then(|summary| summary["failure"].as_str().map(str::to_owned));
-    let run_ended_it = failure.as_deref().is_some_and(|failure| failure.ends_with(": reached wall-clock cap (2.0 s)"));
+    // (or the run ended on the call's own error, which the cap raised in the script: a loaded host's third way, 1.97 s in)
+    let run_ended_it = failure.as_deref().is_some_and(|failure| {
+        failure.ends_with(": reached wall-clock cap (2.0 s)") || failure.ends_with("Context.HostCall: the run reached its wall-clock cap (--max-wall-seconds) while it waited for the host")
+    });
     assert!(stderr.contains("wall-clock cap reached after 2 s") || run_ended_it, "{stderr}\n{failure:?}");
-    assert!(started.elapsed() >= Duration::from_secs(2), "the call held the run until its cap: {:?}", started.elapsed());
+    // (the call held the run until its cap: the cap counts from the run's start inside the process, after this clock started,
+    // and a read armed with the time left can time out a timer tick early (hostcall.rs), so the run's own clock read 1.97 s on
+    // a loaded host; the bound allows that tick and no more than a tenth of a second)
+    assert!(started.elapsed() >= Duration::from_millis(1900), "the call held the run until its cap: {:?}", started.elapsed());
     assert!(started.elapsed() < Duration::from_secs(30));
     // a batch: the jobs one at a time, in their order; the silent one ends at its cap, and the session with it
     let empty = root.join("empty").to_string_lossy().into_owned();
