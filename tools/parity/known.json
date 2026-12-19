@@ -3652,5 +3652,87 @@
 			"line": "value-200001-error false",
 			"why": "Studio 0.751 prints this line on a client (recording automation/client/docs_string_value/20261218T160511Z-4459, made with our own automation tool); r-engine prints \"value-200001-error true\", the page's \"String too long\" (left to the change that sets this rule with the studio_* probes that record it too; recording 2026-12-18)"
 		}
+	],
+	"studio_point_velocity": [
+		{
+			"line": "Tip1-position 1.99999988 1 5.96046448e-08",
+			"why": "positions and GetVelocityAtPosition on a turned assembly: r-engine's differ from Studio 0.751's in the last float digits (a position 2 against 1.99999988)"
+		},
+		{
+			"line": "Tip1-legacy 0.412244916 3.17551017 2.41224504",
+			"why": "positions and GetVelocityAtPosition on a turned assembly: r-engine's differ from Studio 0.751's in the last float digits (a position 2 against 1.99999988)"
+		},
+		{
+			"line": "Tip11-part 0.312244862 2.17551017 3.31224489",
+			"why": "positions and GetVelocityAtPosition on a turned assembly: r-engine's differ from Studio 0.751's in the last float digits (a position 2 against 1.99999988)"
+		},
+		{
+			"line": "Tip12-actual 0.412244916 3.17550993 2.41224527",
+			"why": "positions and GetVelocityAtPosition on a turned assembly: r-engine's differ from Studio 0.751's in the last float digits (a position 2 against 1.99999988)"
+		},
+		{
+			"line": "Tip12-root 0.412244916 3.17551017 2.41224504",
+			"why": "positions and GetVelocityAtPosition on a turned assembly: r-engine's differ from Studio 0.751's in the last float digits (a position 2 against 1.99999988)"
+		},
+		{
+			"line": "Tip12-part 0.412244916 3.17551017 2.41224504",
+			"why": "positions and GetVelocityAtPosition on a turned assembly: r-engine's differ from Studio 0.751's in the last float digits (a position 2 against 1.99999988)"
+		},
+		{
+			"line": "Tip12-centre 0.412244856 3.17551017 2.4122448",
+			"why": "positions and GetVelocityAtPosition on a turned assembly: r-engine's differ from Studio 0.751's in the last float digits (a position 2 against 1.99999988)"
+		},
+		{
+			"line": "Tip2-position 312 61.0000114 40.0000076",
+			"why": "positions and GetVelocityAtPosition on a turned assembly: r-engine's differ from Studio 0.751's in the last float digits (a position 2 against 1.99999988)"
+		},
+		{
+			"line": "Tip2-legacy 0.412241876 3.17550707 2.41224933",
+			"why": "positions and GetVelocityAtPosition on a turned assembly: r-engine's differ from Studio 0.751's in the last float digits (a position 2 against 1.99999988)"
+		},
+		{
+			"line": "Tip21-part 0.312244892 2.17550993 3.31224489",
+			"why": "positions and GetVelocityAtPosition on a turned assembly: r-engine's differ from Studio 0.751's in the last float digits (a position 2 against 1.99999988)"
+		},
+		{
+			"line": "Tip22-actual 0.412241817 3.17550707 2.41224933",
+			"why": "positions and GetVelocityAtPosition on a turned assembly: r-engine's differ from Studio 0.751's in the last float digits (a position 2 against 1.99999988)"
+		},
+		{
+			"line": "Tip22-root 0.412241876 3.17550707 2.41224933",
+			"why": "positions and GetVelocityAtPosition on a turned assembly: r-engine's differ from Studio 0.751's in the last float digits (a position 2 against 1.99999988)"
+		},
+		{
+			"line": "Tip22-part 0.412241876 3.17550707 2.41224933",
+			"why": "positions and GetVelocityAtPosition on a turned assembly: r-engine's differ from Studio 0.751's in the last float digits (a position 2 against 1.99999988)"
+		},
+		{
+			"line": "Tip22-centre 0.412242055 3.17551565 2.41224217",
+			"why": "positions and GetVelocityAtPosition on a turned assembly: r-engine's differ from Studio 0.751's in the last float digits (a position 2 against 1.99999988)"
+		},
+		{
+			"line": "Tip3-position 4012 621.000183 1600",
+			"why": "positions and GetVelocityAtPosition on a turned assembly: r-engine's differ from Studio 0.751's in the last float digits (a position 2 against 1.99999988)"
+		},
+		{
+			"line": "Tip3-legacy 0.412137568 3.17550945 2.41231704",
+			"why": "positions and GetVelocityAtPosition on a turned assembly: r-engine's differ from Studio 0.751's in the last float digits (a position 2 against 1.99999988)"
+		},
+		{
+			"line": "Tip32-actual 0.412137568 3.17550945 2.41231704",
+			"why": "positions and GetVelocityAtPosition on a turned assembly: r-engine's differ from Studio 0.751's in the last float digits (a position 2 against 1.99999988)"
+		},
+		{
+			"line": "Tip32-root 0.412137568 3.17550945 2.41231704",
+			"why": "positions and GetVelocityAtPosition on a turned assembly: r-engine's differ from Studio 0.751's in the last float digits (a position 2 against 1.99999988)"
+		},
+		{
+			"line": "Tip32-part 0.412137568 3.17550945 2.41231704",
+			"why": "positions and GetVelocityAtPosition on a turned assembly: r-engine's differ from Studio 0.751's in the last float digits (a position 2 against 1.99999988)"
+		},
+		{
+			"line": "Tip32-centre 0.412121475 3.17553711 2.41230464",
+			"why": "positions and GetVelocityAtPosition on a turned assembly: r-engine's differ from Studio 0.751's in the last float digits (a position 2 against 1.99999988)"
+		}
 	]
 }

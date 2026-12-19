@@ -3216,5 +3216,259 @@
 			"line": "upside-down-sum 10.0273438 16 8 8 8 752 112 -16",
 			"why": "the same two cells: r-engine's sum reads 10.0351562 (recording eng-api-2/terrain-probes/server/parity-server/studio_terrain_voxels_fillwedge/2026-12-18-164247-11486b)"
 		}
+	],
+	"studio_invalid_writes": [
+		{
+			"line": "Repaired-write Workspace 108 128 12 0.860089362 -0.174348727 -0.47942555 0.0509402752 0.964440823 -0.259343386 0.507593751 0.198636413 0.838386655 0 0 0 0 0 0",
+			"why": "a finite CFrame made from angles: r-engine's rotation differs from Studio 0.751's in the last float digit of two entries; the non-finite writes the probe is about match"
+		},
+		{
+			"line": "Linear-write Workspace 120 128 12 0.860089362 -0.174348727 -0.47942555 0.0509402752 0.964440823 -0.259343386 0.507593751 0.198636413 0.838386655 1 2 3 0 0 0",
+			"why": "a finite CFrame made from angles: r-engine's rotation differs from Studio 0.751's in the last float digit of two entries; the non-finite writes the probe is about match"
+		},
+		{
+			"line": "Angular-write Workspace 132 128 12 0.860089362 -0.174348727 -0.47942555 0.0509402752 0.964440823 -0.259343386 0.507593751 0.198636413 0.838386655 0 0 0 1 2 3",
+			"why": "a finite CFrame made from angles: r-engine's rotation differs from Studio 0.751's in the last float digit of two entries; the non-finite writes the probe is about match"
+		},
+		{
+			"line": "InfiniteLinear-write Workspace 144 128 12 0.860089362 -0.174348727 -0.47942555 0.0509402752 0.964440823 -0.259343386 0.507593751 0.198636413 0.838386655 1 2 3 0 0 0",
+			"why": "a finite CFrame made from angles: r-engine's rotation differs from Studio 0.751's in the last float digit of two entries; the non-finite writes the probe is about match"
+		}
+	],
+	"studio_attachment_reads": [
+		{
+			"line": "legacy-write true",
+			"why": "a TorsionSpringConstraint's legacy LimitsEnabled write: Studio 0.751 reads LimitsEnabled true and LimitEnabled false after it, r-engine the other way round (not modelled yet)"
+		},
+		{
+			"line": "modern-write false",
+			"why": "a TorsionSpringConstraint's legacy LimitsEnabled write: Studio 0.751 reads LimitsEnabled true and LimitEnabled false after it, r-engine the other way round (not modelled yet)"
+		}
+	],
+	"studio_joint_membership": [
+		{
+			"line": "hub.recursive hub,spoke3",
+			"why": "GetConnectedParts(true) from the hub: Studio 0.751 lists the hub before spoke3, r-engine spoke3 first"
+		},
+		{
+			"line": "hub.recursive hub,spoke3",
+			"why": "GetConnectedParts(true) from the hub: Studio 0.751 lists the hub before spoke3, r-engine spoke3 first"
+		},
+		{
+			"line": "hub.recursive hub,spoke3",
+			"why": "GetConnectedParts(true) from the hub: Studio 0.751 lists the hub before spoke3, r-engine spoke3 first"
+		},
+		{
+			"line": "hub.recursive hub,spoke3",
+			"why": "GetConnectedParts(true) from the hub: Studio 0.751 lists the hub before spoke3, r-engine spoke3 first"
+		},
+		{
+			"line": "hub.recursive hub,spoke3",
+			"why": "GetConnectedParts(true) from the hub: Studio 0.751 lists the hub before spoke3, r-engine spoke3 first"
+		}
+	],
+	"studio_animation_joint": [
+		{
+			"line": "animation.soft.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		},
+		{
+			"line": "animation.double.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		},
+		{
+			"line": "animation.elastic.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		},
+		{
+			"line": "animation.weak.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		},
+		{
+			"line": "animation.heavy.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		},
+		{
+			"line": "animation.free.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		},
+		{
+			"line": "animation.soft.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		},
+		{
+			"line": "animation.double.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		},
+		{
+			"line": "animation.elastic.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		},
+		{
+			"line": "animation.weak.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		},
+		{
+			"line": "animation.heavy.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		},
+		{
+			"line": "animation.free.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		},
+		{
+			"line": "animation.soft.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		},
+		{
+			"line": "animation.double.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		},
+		{
+			"line": "animation.elastic.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		},
+		{
+			"line": "animation.weak.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		},
+		{
+			"line": "animation.heavy.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		},
+		{
+			"line": "animation.free.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		},
+		{
+			"line": "animation.soft.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		},
+		{
+			"line": "animation.double.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		},
+		{
+			"line": "animation.elastic.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		},
+		{
+			"line": "animation.weak.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		},
+		{
+			"line": "animation.heavy.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		},
+		{
+			"line": "animation.free.state true false",
+			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
+		}
+	],
+	"studio_scaling_joint_owner": [
+		{
+			"line": "motor-all-attached-BodyHeightScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "motor-all-attached-BodyWidthScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "motor-all-attached-BodyDepthScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "motor-all-attached-HeadScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "constraint-all-attached-BodyHeightScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "constraint-all-attached-BodyWidthScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "constraint-all-attached-BodyDepthScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "constraint-all-attached-HeadScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "motor-all-before 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "motor-all-inline 0.75 1.80000091 1.5 -0.525000572 -0.700000763 2 2.55000091 2.55000097 2.55000089 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "constraint-all-before 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "constraint-all-inline 0.75 1.80000091 1.5 -0.525000572 -0.700000763 2 2.55000091 2.55000097 2.55000089 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "motor-all-next 0.75 1.80000091 1.5 -0.525000572 -0.700000763 2 2.55000091 2.55000097 2.55000089 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "constraint-all-next 0.75 1.80000091 1.5 -0.525000572 -0.700000763 2 2.55000091 2.55000097 2.55000089 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "motor-all-before 0.75 1.80000091 1.5 -0.525000572 -0.700000763 2 2.55000091 2.55000097 2.55000089 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "motor-all-inline 1.5 3.60000181 3 -1.05000114 -0.700000763 2 5.10000181 5.10000193 5.10000178 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "constraint-all-before 0.75 1.80000091 1.5 -0.525000572 -0.700000763 2 2.55000091 2.55000097 2.55000089 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "constraint-all-inline 1.5 3.60000181 3 -1.05000114 -0.700000763 2 5.10000181 5.10000193 5.10000178 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "motor-all-next 1.5 3.60000181 3 -1.05000114 -0.700000763 2 5.10000181 5.10000193 5.10000178 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "constraint-all-next 1.5 3.60000181 3 -1.05000114 -0.700000763 2 5.10000181 5.10000193 5.10000178 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "motor-all-before 1.5 3.60000181 3 -1.05000114 -0.700000763 2 5.10000181 5.10000193 5.10000178 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "motor-all-inline 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "constraint-all-before 1.5 3.60000181 3 -1.05000114 -0.700000763 2 5.10000181 5.10000193 5.10000178 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "constraint-all-inline 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "motor-all-next 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		},
+		{
+			"line": "constraint-all-next 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
+			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+		}
 	]
 }

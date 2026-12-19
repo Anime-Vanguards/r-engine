@@ -785,8 +785,9 @@ pub fn install(engine: &Rc<Engine>) {
             behaviors.add_getter(owner, active_name, getter(move |_, engine, id| {
                 let mut state = engine.state.borrow_mut();
                 if state.physics.is_some() && Some(owner) == animation && kinematic.is_some_and(|k| state.dom.boolean(id, k) == Some(false)) {
-                    // animation_constraints reads false immediately after attachment. animation-joint
-                    // reads true at frame 2, once the dynamic drive has entered the simulation.
+                    // animation_constraints reads false immediately after attachment. Studio 0.751's studio_animation_joint
+                    // reads true at frame 2, once the dynamic drive has entered the simulation (a parity run of r-engine
+                    // still reads false there: known-server.json).
                     return Ok(LuaValue::Boolean(state.dom.boolean(id, active_name) == Some(true)
                         && joints::solver_pair_active(&mut state, &engine.reflection, id)));
                 }
@@ -794,8 +795,8 @@ pub fn install(engine: &Rc<Engine>) {
             }));
         }
     }
-    // AnimationConstraint.Part0 / Part1 / C0 / C1, kinematic or not (Studio 0.747, measure-constraints/attachment-reads, four
-    // takes): each end's part is the BasePart its attachment hangs in, through any Bones between them, and its C the attachment's
+    // AnimationConstraint.Part0 / Part1 / C0 / C1, kinematic or not (Studio 0.751, two sessions of our own automation tool:
+    // tools/parity/probes/studio_attachment_reads.luau): each end's part is the BasePart its attachment hangs in, through any Bones between them, and its C the attachment's
     // frame in that part's space (an attachment at -1 in a Bone at 4 reads C1.X 3); with no attachment there, nil and the
     // identity ([`attachment_end`]).
     if let (Some(animation), Some(cframe), true) = (class("AnimationConstraint"), name("CFrame"), animation_reads()) {

@@ -53,7 +53,7 @@ fn check_play(source: &str) {
 }
 
 /// An AnimationConstraint reads each end's part and frame from its attachment, through a Bone, kinematic or not; nil and the
-/// identity with no attachment (Studio 0.747, measure-constraints/attachment-reads: "A B 2 -1", "A B 3 -1", "A nil 3 0",
+/// identity with no attachment (Studio 0.751, tools/parity/probes/studio_attachment_reads.luau: "A B 2 -1", "A B 3 -1", "A nil 3 0",
 /// "A B 3 3").
 #[test]
 fn an_animation_constraint_reads_its_ends_from_its_attachments() {

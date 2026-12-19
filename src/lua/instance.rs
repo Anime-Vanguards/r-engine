@@ -947,8 +947,9 @@ fn cframe_as_stored(engine: &Engine, id: InstanceId, name: NameId, value: Value,
     let Variant::CFrame(cframe) = &**variant else { return value };
     let is_cframe = name == crate::world::cframe_name(engine);
     // A part's CFrame with an entry that is not a number or not finite (position or rotation) stores this identity pose at once, a
-    // part in the Workspace or not, with physics or not (Studio 0.747, a playing client and a server: events/invalid-writes, and
-    // tools/parity/probes/cframe_stores.luau, every one of the 12 entries NaN, inf and -inf); the fallen-part check runs at the step.
+    // part in the Workspace or not, anchored or not, with physics or not (Studio 0.751 on a server, two sessions of our own
+    // automation tool: tools/parity/probes/studio_invalid_writes.luau; and tools/parity/probes/cframe_stores.luau, every one of the
+    // 12 entries NaN, inf and -inf); the fallen-part check runs at the step.
     // (a part's CFrame goes straight to its rule: no class lookups on the hot path)
     if part && is_cframe {
         if !finite(cframe) {
@@ -1268,7 +1269,8 @@ fn script_set_property_pre_store(engine: &Engine, id: InstanceId, name: NameId, 
     if flags & wf::CFRAME != 0 {
         value = cframe_as_stored(engine, id, name, value, flags & wf::IS_PART != 0);
     }
-    // Both events/invalid-writes takes kept all three components of the previous velocity.
+    // A non-finite velocity write keeps all three components of the previous one (Studio 0.751:
+    // tools/parity/probes/studio_invalid_writes.luau).
     if flags & wf::ASSEMBLY_VELOCITY != 0 && crate::world::frame::vector_of(&value).is_some_and(|v| !v.is_finite()) {
         return false;
     }

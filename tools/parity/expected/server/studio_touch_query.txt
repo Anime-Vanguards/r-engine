@@ -1,0 +1,43 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_touch_query/20261219T030912Z-a05b
+# captured: 2026-12-19
+Solid-created 1/1
+Mute-created 1/1
+Passive-created 0/0
+One-created 1/1
+Reverse-created 1/1
+BothOff-created 1/1
+BothWatched-created 1/1
+OtherMute-created 0/0
+Solid-initial 1/1
+Mute-initial 1/1
+Passive-initial 0/0
+One-initial 1/1
+Reverse-initial 1/1
+BothOff-initial 1/1
+BothWatched-initial 1/1
+OtherMute-initial 0/0
+Solid-tangent 0/0
+Mute-tangent 0/0
+Passive-tangent 0/0
+One-tangent 0/0
+Reverse-tangent 0/0
+BothOff-tangent 0/0
+BothWatched-tangent 0/0
+OtherMute-tangent 0/0
+Solid-gap 0/0
+Mute-gap 0/0
+Passive-gap 0/0
+One-gap 0/0
+Reverse-gap 0/0
+BothOff-gap 0/0
+BothWatched-gap 0/0
+OtherMute-gap 0/0
+Solid-shallow 1/1
+Mute-shallow 1/1
+Passive-shallow 0/0
+One-shallow 1/1
+Reverse-shallow 1/1
+BothOff-shallow 1/1
+BothWatched-shallow 1/1
+OtherMute-shallow 0/0

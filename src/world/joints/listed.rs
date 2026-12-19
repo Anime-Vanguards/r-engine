@@ -1,5 +1,5 @@
 //! Parts keep one ordered list of rigid joints, solver constraints and Rotate joints.
-//! Studio 0.747 part_tree_kinds, part_joint_lists and joint-membership measured the swaps.
+//! Studio 0.747 part_tree_kinds and part_joint_lists, and Studio 0.751 studio_joint_membership, measured the swaps.
 use rustc_hash::FxHashMap;
 use super::{InstanceId, Joints, Kind, NameId, Reflection, Setup, State, Value, attachments, reference};
 use crate::reflection::{ClassId, EnumItemId};
@@ -33,7 +33,7 @@ impl Modes {
 
     pub fn single(&self, state: &State, joint: InstanceId, setup: &Setup, ends: Ends) -> bool {
         let item = |name: Option<NameId>| name.and_then(|key| state.dom.raw_get(joint, key)).and_then(Value::as_enum);
-        // Studio 0.747 joint-membership: a world-relative velocity names only A0,
+        // Studio 0.751 studio_joint_membership: a world-relative velocity names only A0,
         // whereas force and torque with both attachments occur at both parts.
         match ends {
             Ends::Pair => false,
@@ -80,7 +80,7 @@ type Places = [(InstanceId, u32); 2];
 /// C, which owns no Rotate, preserves the external Weld, Hinge, Motor6D order.
 pub(super) fn return_order(state: &State, setup: &Setup, part: InstanceId, joints: &mut [InstanceId], from_nil: bool) {
     if from_nil {
-        // Studio 0.747 attachment-reads: the already-parented Rope, Weld and nested
+        // Studio 0.751 studio_attachment_reads: the already-parented Rope, Weld and nested
         // socket returned in endpoint naming order. A Rotate under the part followed
         // its sibling Hinge; moving it outside put it between the weld and socket.
         if joints.iter().any(|&id| matches!(setup.kind(state.dom.at(id).class), Kind::Solver(_) | Kind::Rotate)) {

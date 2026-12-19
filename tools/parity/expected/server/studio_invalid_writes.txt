@@ -1,0 +1,49 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 46 of 60 lines all three sessions print alike; recording automation/server/studio_invalid_writes/20261219T031310Z-e6c2
+# captured: 2026-12-19
+X-input -nan(ind) 128 12 1 0 0 0 1 0 0 0 1
+X-write Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+Y-input 24 -nan(ind) 12 1 0 0 0 1 0 0 0 1
+Y-write Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+Z-input 36 128 -nan(ind) 1 0 0 0 1 0 0 0 1
+Z-write Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+InfiniteX-input inf 128 12 1 0 0 0 1 0 0 0 1
+InfiniteX-write Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+Rotation-input 60 128 12 -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind)
+Rotation-write Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+MatrixEntry-input 72 128 12 1 -nan(ind) 0 0 1 0 0 0 1
+MatrixEntry-write Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+AnchoredX-input -nan(ind) 128 12 1 0 0 0 1 0 0 0 1
+AnchoredX-write Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+AnchoredRotation-input 96 128 12 -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind)
+AnchoredRotation-write Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+Repaired-input 108 128 12 -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind)
+Repaired-write Workspace 108 128 12 0.860089362 -0.174348727 -0.47942555 0.0509402752 0.964440823 -0.259343386 0.507593751 0.198636413 0.838386655 0 0 0 0 0 0
+Linear-input 9 -nan(ind) 6
+Linear-write Workspace 120 128 12 0.860089362 -0.174348727 -0.47942555 0.0509402752 0.964440823 -0.259343386 0.507593751 0.198636413 0.838386655 1 2 3 0 0 0
+Angular-input 9 -nan(ind) 6
+Angular-write Workspace 132 128 12 0.860089362 -0.174348727 -0.47942555 0.0509402752 0.964440823 -0.259343386 0.507593751 0.198636413 0.838386655 0 0 0 1 2 3
+InfiniteLinear-input 9 inf 6
+InfiniteLinear-write Workspace 144 128 12 0.860089362 -0.174348727 -0.47942555 0.0509402752 0.964440823 -0.259343386 0.507593751 0.198636413 0.838386655 1 2 3 0 0 0
+event f2 X-parent -
+event f2 Y-parent -
+event f2 Z-parent -
+event f2 InfiniteX-parent -
+event f2 Rotation-parent -
+event f2 MatrixEntry-parent -
+X-next - 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+Y-next - 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+Z-next - 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+InfiniteX-next - 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+Rotation-next - 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+MatrixEntry-next - 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+AnchoredX-next Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+AnchoredRotation-next Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+X-retained ReplicatedStorage 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+Y-retained ReplicatedStorage 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+Z-retained ReplicatedStorage 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+InfiniteX-retained ReplicatedStorage 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+Rotation-retained ReplicatedStorage 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+MatrixEntry-retained ReplicatedStorage 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+AnchoredX-retained Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+AnchoredRotation-retained Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0

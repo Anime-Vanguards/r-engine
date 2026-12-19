@@ -3101,7 +3101,8 @@ pub(super) fn listings(state: &mut State, reflection: &Reflection) -> u64 {
     state.joints.listings
 }
 
-/// Attachment:GetConstraints keeps disabled constraints and appends a reattached one (Studio 0.747 joint-membership).
+/// Attachment:GetConstraints keeps disabled constraints and appends a reattached one (Studio 0.751:
+/// tools/parity/probes/studio_joint_membership.luau).
 pub(super) fn naming_attachment(state: &mut State, reflection: &Reflection, attachment: InstanceId, game: InstanceId) -> Vec<InstanceId> {
     let Some(setup) = setup_of(state) else { return Vec::new() };
     ensure_scanned(state, reflection, &setup);
@@ -3116,7 +3117,8 @@ pub(super) fn listed_pair(state: &mut State, reflection: &Reflection, joint: Ins
     state.joints.listed_parts.get(&joint).map(|places| places.map(|(part, _)| part))
 }
 
-/// Studio 0.747 joint-membership: a two-body solver joint is active between distinct assemblies with at least one free end.
+/// Studio 0.751 (tools/parity/probes/studio_joint_membership.luau): a two-body solver joint is active between distinct
+/// assemblies with at least one free end.
 pub(super) fn solver_pair_active(state: &mut State, reflection: &Reflection, joint: InstanceId) -> bool {
     let Some([a, b]) = listed_pair(state, reflection, joint) else { return false };
     match (root_part(state, reflection, a), root_part(state, reflection, b)) {
