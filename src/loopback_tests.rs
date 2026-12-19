@@ -2535,7 +2535,7 @@ return {
         }
         assert_eq!(scene.descendants().filter(|instance| instance.class == "Sky").count(), 1, "{out}: the place's sky is in the scene once");
         assert_eq!(last(&playback, "GlobalShadows"), serde_json::json!(true), "{out}: the place's shadows come back");
-        assert_eq!(last(&playback, "Brightness"), serde_json::json!(f64::from(lit_brightness)), "{out}");
+        assert_eq!(last(&playback, "Brightness"), serde_json::json!(crate::record::encode::round(f64::from(lit_brightness))), "{out}");
     }
     // (a recorder installed once the client has joined, as r-interface's play does, holds the place's sky too)
     let words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--snapshot", &lit.to_string_lossy(), "--seconds", "0.5", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
