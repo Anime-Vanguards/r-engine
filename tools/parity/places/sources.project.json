@@ -103,6 +103,13 @@
 						"Disabled": true
 					}
 				},
+				"LocalScript-9178c62c-2099": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local Shared = game:GetService(\"SharedTableRegistry\"):GetSharedTable(\"ParityParallelUnsafe\")\nlocal function Add(Text)\n\tlocal Index = SharedTable.increment(Shared, \"N\", 1) + 1\n\tShared[\"L\" .. Index] = Text\nend\n-- (an error's text without its position)\nlocal function Plain(Message)\n\treturn (string.gsub(tostring(Message), \"^[^\\n]-:%d+: \", \"\"))\nend\nlocal Assets = game:GetService(\"AssetService\")\nlocal function Fresh()\n\tlocal Made = Instance.new(\"Part\")\n\tMade.Name = \"Fresh\"\n\treturn Made\nend\nlocal Calls = {\n\t{ \"Part:Destroy\", function(P) P:Destroy() end },\n\t{ \"Part.Destroy-value\", function(P) local F = P.Destroy F(P) end },\n\t{ \"Part:Clone\", function(P) return P:Clone() end },\n\t{ \"Part:SetAttribute\", function(P) P:SetAttribute(\"A\", 1) end },\n\t{ \"Part:GetAttributeChangedSignal\", function(P) return P:GetAttributeChangedSignal(\"A\") end },\n\t{ \"Part:FindFirstChild\", function(P) return P:FindFirstChild(\"x\") end },\n\t{ \"Part:GetMass\", function(P) return P:GetMass() end },\n\t{ \"game:GetService\", function() return game:GetService(\"Lighting\") end },\n\t{ \"game:FindService\", function() return game:FindService(\"Lighting\") end },\n\t{ \"workspace:Raycast\", function() return workspace:Raycast(Vector3.new(0, 1000, 0), Vector3.new(0, -1, 0)) end },\n\t{ \"CreateEditableMeshAsync-self-nil\", function() return Assets.CreateEditableMeshAsync(nil) end },\n\t{ \"Part.Name-read\", function(P) return P.Name end },\n\t{ \"Part.Name-write\", function(P) P.Name = \"Written\" end },\n\t{ \"Part.Transparency-write\", function(P) P.Transparency = 0.5 end },\n\t{ \"Part.Changed-connect\", function(P) P.Changed:Connect(function() end) end },\n\t{ \"Instance.new\", function() return Instance.new(\"Folder\") end },\n}\nfor _, Phase in { \"serial\", \"parallel\" } do\n\tlocal Parts = {}\n\tfor Index = 1, #Calls do\n\t\tParts[Index] = Fresh()\n\tend\n\tif Phase == \"parallel\" then\n\t\ttask.desynchronize()\n\tend\n\tfor Index, Call in Calls do\n\t\tlocal Ok, Message = pcall(Call[2], Parts[Index])\n\t\tAdd(`{Phase} {Call[1]} {if Ok then \"ran\" else \"error \" .. Plain(Message)}`)\n\tend\n\tif Phase == \"parallel\" then\n\t\ttask.synchronize()\n\tend\nend\nShared.Done = true\n",
+						"Disabled": true
+					}
+				},
 				"LocalScript-9533f08f-435": {
 					"$className": "LocalScript",
 					"$properties": {

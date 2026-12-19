@@ -1,5 +1,4 @@
-# recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_team/20261218T061754Z-63a8
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 7 of 7 lines all 2 sessions print alike; frame time 241.2 fps (mean 4.15 ms, sd 1.11 ms, 1.98-6.45 ms over 60 Heartbeats) / 239.8 fps (mean 4.17 ms, sd 0.78 ms, 2.01-6.03 ms over 60 Heartbeats); recording parity-server/docs_team/2026-12-18-224701-51d393
 # captured: 2026-12-18
 get-teams-direct true true
 get-teams-nested false

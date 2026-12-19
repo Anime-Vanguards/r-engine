@@ -1,5 +1,4 @@
-# recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_starter_player/20261218T061755Z-0907
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 23 of 23 lines all 2 sessions print alike; frame time 241.5 fps (mean 4.14 ms, sd 0.97 ms, 1.98-6.95 ms over 60 Heartbeats) / 242.7 fps (mean 4.12 ms, sd 0.86 ms, 1.97-6.07 ms over 60 Heartbeats); recording parity-server/docs_starter_player/2026-12-18-224700-1318db
 # captured: 2026-12-18
 jump-height 7.20000
 jump-power 50

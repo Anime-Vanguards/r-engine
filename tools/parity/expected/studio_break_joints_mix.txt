@@ -1,0 +1,12 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 10 of 10 lines all 2 sessions print alike; frame time 235.1 fps (mean 4.25 ms, sd 0.99 ms, 2.00-8.02 ms over 60 Heartbeats) / 221.2 fps (mean 4.52 ms, sd 1.69 ms, 1.99-15.07 ms over 60 Heartbeats); recording parity/studio_break_joints_mix/2026-12-18-233316-e560b5
+# captured: 2026-12-18
+alone before {WC} wc kept false enabled true others  after {}
+watched before {WC} wc kept false enabled true others  after {}
+weld before {WC,Weld1} wc kept false enabled true others Weld1=false after {}
+motor6d before {Motor6D1,WC} wc kept false enabled true others Motor6D1=false after {}
+hinge before {HingeConstraint1,WC} wc kept false enabled true others HingeConstraint1=true after {HingeConstraint1}
+anim-kinematic before {AnimationConstraint1,WC} wc kept false enabled true others AnimationConstraint1=false after {}
+anim-dynamic before {WC,dynamic1} wc kept false enabled true others dynamic1=false after {}
+rigid before {RigidConstraint1,WC} wc kept false enabled true others RigidConstraint1=true after {RigidConstraint1}
+anim-and-rigid before {AnimationConstraint1,RigidConstraint2,WC} wc kept false enabled true others AnimationConstraint1=false RigidConstraint2=true after {RigidConstraint2}
+all before {AnimationConstraint2,Motor6D5,RigidConstraint3,WC,Weld1,dynamic4} wc kept false enabled true others Weld1=false AnimationConstraint2=false RigidConstraint3=true dynamic4=false Motor6D5=false after {RigidConstraint3}

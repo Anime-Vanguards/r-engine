@@ -1,0 +1,34 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 32 of 32 lines all 2 sessions print alike; frame time 184.1 fps (mean 5.43 ms, sd 1.97 ms, 1.99-12.97 ms over 60 Heartbeats) / 161.1 fps (mean 6.21 ms, sd 2.38 ms, 1.98-12.11 ms over 60 Heartbeats); recording parity/studio_parallel_unsafe/2026-12-19-020603-b6478b
+# captured: 2026-12-19
+serial Part:Destroy ran
+serial Part.Destroy-value ran
+serial Part:Clone ran
+serial Part:SetAttribute ran
+serial Part:GetAttributeChangedSignal ran
+serial Part:FindFirstChild ran
+serial Part:GetMass ran
+serial game:GetService ran
+serial game:FindService ran
+serial workspace:Raycast ran
+serial CreateEditableMeshAsync-self-nil error Expected ':' not '.' calling member function CreateEditableMeshAsync
+serial Part.Name-read ran
+serial Part.Name-write ran
+serial Part.Transparency-write ran
+serial Part.Changed-connect ran
+serial Instance.new ran
+parallel Part:Destroy error Function Instance.Destroy is not safe to call in parallel
+parallel Part.Destroy-value error Function Instance.Destroy is not safe to call in parallel
+parallel Part:Clone error Function Instance.Clone is not safe to call in parallel
+parallel Part:SetAttribute error Function Instance.SetAttribute is not safe to call in parallel
+parallel Part:GetAttributeChangedSignal error Function Instance.GetAttributeChangedSignal is not safe to call in parallel
+parallel Part:FindFirstChild ran
+parallel Part:GetMass ran
+parallel game:GetService error Function ServiceProvider.GetService is not safe to call in parallel
+parallel game:FindService ran
+parallel workspace:Raycast ran
+parallel CreateEditableMeshAsync-self-nil error Function AssetService.CreateEditableMeshAsync is not safe to call in parallel
+parallel Part.Name-read ran
+parallel Part.Name-write error Property Instance.Name is not safe to write in parallel
+parallel Part.Transparency-write error Property BasePart.Transparency is not safe to write in parallel
+parallel Part.Changed-connect error Event Object.Changed is not safe to access in parallel
+parallel Instance.new ran

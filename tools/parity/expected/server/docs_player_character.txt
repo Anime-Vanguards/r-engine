@@ -1,5 +1,4 @@
-# recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_player_character/20261218T061756Z-63a8
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 2 of 2 lines all 2 sessions print alike; frame time 225.8 fps (mean 4.43 ms, sd 2.63 ms, 1.00-23.02 ms over 60 Heartbeats) / 239.9 fps (mean 4.17 ms, sd 0.98 ms, 1.98-6.00 ms over 60 Heartbeats); recording parity-server/docs_player_character/2026-12-18-224700-f9b834
 # captured: 2026-12-18
 distance-no-character error @38: attempt to index nil with 'Character'
 probe-error @42: attempt to index nil with 'Character'

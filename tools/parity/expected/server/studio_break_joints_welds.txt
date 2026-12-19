@@ -1,0 +1,24 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 22 of 22 lines all 2 sessions print alike; frame time 206.9 fps (mean 4.83 ms, sd 1.56 ms, 2.98-10.05 ms over 60 Heartbeats) / 240.3 fps (mean 4.16 ms, sd 0.91 ms, 1.00-6.02 ms over 60 Heartbeats); recording parity-server/studio_break_joints_welds/2026-12-18-231816-849d41
+# captured: 2026-12-18
+under-part before {WC} active true kept true active-after false enabled false after {} parts P Q
+under-part a step later kept true active false after {}
+under-other before {WC} active true kept true active-after false enabled false after {} parts P Q
+under-other a step later kept true active false after {}
+under-other-swapped before {WC} active true kept true active-after false enabled false after {} parts Q P
+under-other-swapped a step later kept true active false after {}
+under-part-swapped before {WC} active true kept true active-after false enabled false after {} parts Q P
+under-part-swapped a step later kept true active false after {}
+in-folder before {WC} active true kept true active-after false enabled false after {} parts P Q
+in-folder a step later kept true active false after {}
+under-part-with-weld before {W,WC} active true kept true active-after false enabled false after {} parts P Q
+under-part-with-weld a step later kept true active false after {}
+under-other-with-weld before {W,WC} active true kept true active-after false enabled false after {} parts P Q
+under-other-with-weld a step later kept true active false after {}
+under-part-later before {WC} active true kept true active-after false enabled false after {} parts P Q
+under-part-later a step later kept true active false after {}
+under-other-later before {WC} active true kept true active-after false enabled false after {} parts P Q
+under-other-later a step later kept true active false after {}
+model-under-part before {WC} active true kept true active-after false enabled false after {} parts P Q
+model-under-part a step later kept true active false after {}
+model-under-other before {WC} active true kept true active-after false enabled false after {} parts P Q
+model-under-other a step later kept true active false after {}
