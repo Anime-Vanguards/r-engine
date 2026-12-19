@@ -731,28 +731,6 @@
 		{
 			"line": "obstacle turned-unanchored 900 62.3570328 40 0.87758255 -0.47942555 0 0.47942555 0.87758255 0 0 0 1",
 			"why": "float32 steps in where a moved or turned part ends up: Studio 0.751's positions carry the last digits r-engine's exact ones lack (recording 2026-12-18)"
-		},
-		{
-			"line": "m6d angle+transform 0.400000006 1100 59.2808609 42.8163757 1 0 0 0 0.87758255 -0.47942555 0 0.47942555 0.87758255",
-			"why": "float32 steps in where a moved or turned part ends up: Studio 0.751's positions carry the last digits r-engine's exact ones lack (recording 2026-12-18)"
-		},
-		{
-			"line": "m6d transform 1100 59.2808609 42.8163757 1 0 0 0 0.87758255 -0.47942555 0 0.47942555 0.87758255",
-			"why": "float32 steps in where a moved or turned part ends up: Studio 0.751's positions carry the last digits r-engine's exact ones lack (recording 2026-12-18)"
-		},
-		{
-			"line": "m6d c1-write 1100 59.2808609 42.8163757 1 0 0 0 0.87758255 -0.47942555 0 0.47942555 0.87758255",
-			"why": "float32 steps in where a moved or turned part ends up: Studio 0.751's positions carry the last digits r-engine's exact ones lack (recording 2026-12-18)"
-		}
-	],
-	"part_tree_kinds": [
-		{
-			"line": "m6d transform ",
-			"why": "a Motor6D's C0 * Transform composed in float: the client's turn reads a step lower (0.87758255 where r-engine's is 0.87758261); the Transform's arithmetic, not CurrentAngle"
-		},
-		{
-			"line": "m6d transform-with-desired ",
-			"why": "a Motor6D's C0 * Transform composed in float: the client's turn reads a step lower (0.87758255 where r-engine's is 0.87758261); the Transform's arithmetic, not CurrentAngle"
 		}
 	],
 	"part_walks": [
