@@ -1,0 +1,63 @@
+# engine: Roblox Studio 0.751.0.7511598, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 4611x1621 at device scale 0.62), only the 61 of 61 lines all 3 sessions print alike; recording parity/studio_web_answers/2026-12-19-052232-a717a2
+# captured: 2026-12-19
+client teleport-events-before: 0
+client setteleportgui-screengui: ok 
+client setteleportgui-part: ok 
+client setteleportgui-nil: ok 
+client arriving-gui: ok nil
+client teleport: ok  [MessageError: raiseTeleportInitFailedEvent: Teleport failed because Only teleports sent by the server are supported during play testing (Failure) / MessageError: Only teleports sent by the server are supported during play testing]
+client teleport-events-after: onteleport Enum.TeleportState.Failed 123 ; initfailed player Enum.TeleportResult.Failure string 123 Instance
+client economy: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client economy-negative: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client economy-empty-currency: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client economy-nil-player: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client economy-6-currencies: ok string [MessageError: AnalyticsService can only be executed on the game server. / MessageError: AnalyticsService can only be executed on the game server. / MessageError: AnalyticsService can only be executed on the game server. / MessageError: AnalyticsService can only be executed on the game server. / MessageError: AnalyticsService can only be executed on the game server. / MessageError: AnalyticsService can only be executed on the game server.]
+client funnel: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client funnel-step0: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client funnel-step101: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client funnel-11: ok string [MessageError: AnalyticsService can only be executed on the game server. / MessageError: AnalyticsService can only be executed on the game server. / MessageError: AnalyticsService can only be executed on the game server. / MessageError: AnalyticsService can only be executed on the game server. / MessageError: AnalyticsService can only be executed on the game server. / MessageError: AnalyticsService can only be executed on the game server. / MessageError: AnalyticsService can only be executed on the game server. / MessageError: AnalyticsService can only be executed on the game server. / MessageError: AnalyticsService can only be executed on the game server. / MessageError: AnalyticsService can only be executed on the game server. / MessageError: AnalyticsService can only be executed on the game server.]
+client journey: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client journey-empty: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client journey-comma: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client journey-reserved: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client onboarding: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client onboarding-0: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client onboarding-101: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client progression: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client progression-empty: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client progression-start: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client progression-start-empty: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client progression-start-quote: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client progression-complete: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client progression-complete-comma: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client progression-fail: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client progression-fail-newline: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client progression-fail-nil: ok  [MessageError: AnalyticsService can only be executed on the game server.]
+client roblox-sub-details: err Can only call GetRobloxSubscriptionDetailsAsync from Script with RunContext = Server
+client sub-product-info-empty: err Missing SubscriptionId
+client price-levels-empty: err MarketplaceService:GetUsersPriceLevelsAsync() must have at least one user ID
+client price-levels-string: err MarketplaceService:GetUsersPriceLevelsAsync() can only be called on the server
+client user-sub-details: err Can only call GetUserSubscriptionDetailsAsync from Script with RunContext = Server
+client user-sub-details-empty: err Missing SubscriptionId
+client user-sub-history: err Can only call GetUserSubscriptionPaymentHistoryAsync from Script with RunContext = Server
+client user-sub-history-empty: err Missing SubscriptionId
+client open-shop-nil: ok  [MessageWarning: MarketplaceService:OpenShop: player is null.]
+client open-shop-part: ok  [MessageWarning: MarketplaceService:OpenShop: player is null.]
+client vip-nil: err MarketplaceService:PromptVIPServerPurchase(): player should be of type Player.
+client vip-part: err MarketplaceService:PromptVIPServerPurchase(): player should be of type Player.
+client rank-empty: err MarketplaceService:RankProductsAsync() must have at least one ProductIdentifier.
+client rank-asset: err MarketplaceService:RankProductsAsync(): Found Unsupported InfoType at index 1. Only GamePass and Product are currently supported.
+client rank-bad: err MarketplaceService:RankProductsAsync(): Invalid ProductIdentifier at index 1
+client rank-51: err MarketplaceService:RankProductsAsync() must have fewer than 50 ProductIdentifiers in the input.
+client recommend-empty: err MarketplaceService:RecommendTopProductsAsync() must specify at least InfoType
+client recommend-asset: err MarketplaceService:RecommendTopProductsAsync(): Found Unsupported InfoType at index 0. Only GamePass and Product are currently supported.
+client recommend-bad: err MarketplaceService:RecommendTopProductsAsync(): Invalid InfoType at index 0
+client badge-info-zero: err Invalid badgeId
+client badge-info-neg: err Invalid badgeId
+client corescript-loc: ok number:0 ; number:0
+client country-region-nil: err Argument 1 missing or nil
+client country-region-part: err Instance was not a player
+client game-places: (yielded) ok boolean:true ; number:0
+client search-audio-nil: err Argument 1 missing or nil
+client kfsp-animations-zero: err KeyframeSequenceProvider:GetAnimations userId is not a positive number!
+client kfsp-animations-neg: err KeyframeSequenceProvider:GetAnimations userId is not a positive number!

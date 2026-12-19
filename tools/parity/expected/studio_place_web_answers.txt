@@ -1,0 +1,9 @@
+# engine: Roblox Studio 0.751.0.7511598, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 4611x1621 at device scale 0.62), only the 7 of 7 lines all 3 sessions print alike; recording parity/studio_place_web_answers/2026-12-19-025739-82e4cd
+# captured: 2026-12-19
+unpublished: place 0 experience 0
+developer-products: (yielded) error HTTP 404 (Not Found)
+developer-products-argument: (yielded) error HTTP 404 (Not Found)
+package-ids-zero: (yielded) error HTTP 404
+package-ids-negative: (yielded) error HTTP 404
+package-ids-text: error Unable to cast string to int64
+package-ids-none: error Argument 1 missing or nil

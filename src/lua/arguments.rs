@@ -48,6 +48,7 @@ pub(crate) const METHOD_ARGUMENTS: &[(&str, &str, &str, &str)] = include!("metho
 /// does: their calls are checked as an unemulated method's are. A host's layer that replaces one takes its calls as they come
 /// (services::Behaviors). The emulated methods are [`CHECKED_EMULATED`].
 pub(crate) const CHECKED_STAND_INS: &[(&str, &str)] = &[
+    ("AssetService", "GetAssetIdsForPackageAsync"),
     ("AssetService", "LoadAssetAsync"),
     ("BadgeService", "GetBadgeInfoAsync"), ("BadgeService", "UserHasBadgeAsync"),
     ("Chat", "FilterStringAsync"), ("Chat", "FilterStringForBroadcast"), ("Chat", "FilterStringForPlayerAsync"),
@@ -59,6 +60,12 @@ pub(crate) const CHECKED_STAND_INS: &[(&str, &str)] = &[
     ("MarketplaceService", "PlayerOwnsBundle"), ("MarketplaceService", "PromptBundlePurchase"), ("MarketplaceService", "PromptGamePassPurchase"),
     ("MarketplaceService", "PromptPremiumPurchase"), ("MarketplaceService", "PromptProductPurchase"), ("MarketplaceService", "PromptPurchase"),
     ("MarketplaceService", "UserOwnsGamePassAsync"),
+    ("MarketplaceService", "GetSubscriptionProductInfoAsync"),
+    ("MarketplaceService", "GetUserSubscriptionDetailsAsync"),
+    ("MarketplaceService", "GetUserSubscriptionPaymentHistoryAsync"),
+    ("MarketplaceService", "GetUsersPriceLevelsAsync"),
+    ("MarketplaceService", "RankProductsAsync"),
+    ("MarketplaceService", "RecommendTopProductsAsync"),
     ("Players", "BanAsync"), ("Players", "GetBanHistoryAsync"), ("Players", "UnbanAsync"),
     ("Players", "CreateHumanoidModelFromDescription"), ("Players", "CreateHumanoidModelFromDescriptionAsync"),
     ("Players", "CreateHumanoidModelFromUserId"), ("Players", "CreateHumanoidModelFromUserIdAsync"), ("Players", "GetFriendsAsync"),
@@ -67,6 +74,7 @@ pub(crate) const CHECKED_STAND_INS: &[(&str, &str)] = &[
     ("Players", "GetUserThumbnailAsync"),
     ("PolicyService", "GetPolicyInfoForPlayerAsync"),
     ("SocialService", "CanSendCallInviteAsync"), ("SocialService", "CanSendGameInviteAsync"), ("SocialService", "GetPartyAsync"),
+    ("TeleportService", "Teleport"),
     ("TextBox", "ReleaseFocus"),
     ("TextChatService", "CanUserChatAsync"), ("TextChatService", "CanUsersChatAsync"), ("TextChatService", "CanUsersDirectChatAsync"),
     ("TextFilterResult", "GetChatForUserAsync"), ("TextFilterResult", "GetNonChatStringForUserAsync"),

@@ -1405,9 +1405,32 @@ for _, Name in { "UserOwnsGamePassAsync", "PlayerOwnsAsset", "PlayerOwnsBundle" 
 		return false
 	end)
 end
+-- (in a place of no experience, GameId 0, the web answers "HTTP 404 (Not Found)" after its wait: a Studio play test's client, 0.751,
+-- tools/parity/probes/studio_place_web_answers.luau)
 Method("MarketplaceService", "GetDeveloperProductsAsync", function()
+	if game.GameId == 0 then
+		if not coroutine.isyieldable() then
+			error("thread is not yieldable", 0)
+		end
+		task.wait(0.2)
+		error("HTTP 404 (Not Found)", 0)
+	end
 	Missing("MarketplaceService", "GetDeveloperProductsAsync") return EmptyPages()
 end)
+-- (a package id no asset has, 0 or less: "HTTP 404" after the web's wait, measured likewise)
+do
+	local Stand = R.Unemulated("AssetService", "GetAssetIdsForPackageAsync")
+	Method("AssetService", "GetAssetIdsForPackageAsync", function(Self, PackageId, ...)
+		if PackageId <= 0 then
+			if not coroutine.isyieldable() then
+				error("thread is not yieldable", 0)
+			end
+			task.wait(0.2)
+			error("HTTP 404", 0)
+		end
+		return Stand(Self, PackageId, ...)
+	end)
+end
 for _, Name in { "PromptPurchase", "PromptProductPurchase", "PromptGamePassPurchase", "PromptPremiumPurchase", "PromptBundlePurchase" } do -- (PromptSubscriptionPurchase: at the end)
 	Method("MarketplaceService", Name, function() Missing("MarketplaceService", Name) end)
 end
@@ -1426,7 +1449,11 @@ end)
 Method("BadgeService", "UserHasBadgeAsync", function()
 	return false
 end)
-Method("BadgeService", "GetBadgeInfoAsync", function()
+-- (a badge id that is not positive: "Invalid badgeId" at once, a Studio play test's sides alike, 0.751: studio_web_answers)
+Method("BadgeService", "GetBadgeInfoAsync", function(_, BadgeId)
+	if type(BadgeId) == "number" and BadgeId <= 0 then
+		error("Invalid badgeId", 0)
+	end
 	Missing("BadgeService", "GetBadgeInfoAsync") return { Name = "Badge", Description = "", IconImageId = 0, IsEnabled = true }
 end)
 Method("GroupService", "GetGroupInfoAsync", function()
@@ -2238,10 +2265,12 @@ Method("RemoteFunction", "InvokeClient", function(Self, Player, ...)
 	if not coroutine.isyieldable() then error("thread is not yieldable", 0) end return coroutine.yield()
 end)
 
--- AnalyticsService's Log methods (measured in a 0.747 playing client and a server: tools/parity/probes/arg_checks.luau): their
--- arguments cast by their API types from the last to the first, then the warning "AnalyticsService can only be executed on the
--- game server." on a client and "AnalyticsService: Invalid status." on a server that is no published game's. (LogJourneyEvent and
--- the three LogProgression*Event ones were not called there: they take the same casts by their types.)
+-- AnalyticsService's Log methods: their arguments cast by their API types from the last to the first (measured in a 0.747
+-- playing client and a server: tools/parity/probes/arg_checks.luau), then, as a Studio play test's sides answer (0.751:
+-- tools/parity/probes/studio_web_answers.luau, loopback/studio_web_answers_server.luau), an error line and no error: on a client
+-- "AnalyticsService can only be executed on the game server."; on a server the first field that breaks a rule ("AnalyticsService:
+-- instance must be a Player object." for no Player, then the method's own fields), else the info line "AnalyticsService: <method>
+-- event fired.". The limits on how many currencies or funnels an experience has are not checked there (6 and 11 all fired).
 local AnalyticsTypes = {
 	LogCustomEvent = { { "Object" }, { "string" }, { "double", 1 }, { "Dictionary", {} } },
 	LogEconomyEvent = { { "Object" }, { "AnalyticsEconomyFlowType" }, { "string" }, { "float" }, { "float" }, { "string" }, { "string", "" }, { "Dictionary", {} } },
@@ -2253,10 +2282,84 @@ local AnalyticsTypes = {
 	LogProgressionFailEvent = { { "Object" }, { "string" }, { "int" }, { "string", "" }, { "Dictionary", {} } },
 	LogProgressionStartEvent = { { "Object" }, { "string" }, { "int" }, { "string", "" }, { "Dictionary", {} } },
 }
+local function AnalyticsField(Field, Why)
+	return `AnalyticsService: Event field {Field} is invalid. {Why}`
+end
+local AnalyticsEmpty = "Because the field is empty."
+-- (the characters as the line lists them; a newline ends its first line)
+local AnalyticsCharacters = "Because the field contains one of these characters: , \" ' \r \n"
+local function AnalyticsName(Field, Value)
+	if Value == "" then
+		return AnalyticsField(Field, AnalyticsEmpty)
+	elseif string.find(Value, "[,\"'\r\n]") then
+		return AnalyticsField(Field, AnalyticsCharacters)
+	end
+	return nil
+end
+local function AnalyticsStep(Step)
+	if Step < 1 or Step > 100 then
+		return AnalyticsField("step", "Step must be between 1 and 100.")
+	end
+	return nil
+end
+-- each method's own fields, by its arguments after the player: the first problem's line, or nil
+local AnalyticsRules = {
+	LogEconomyEvent = function(_, Currency, Amount)
+		if Currency == "" then
+			return AnalyticsField("currencyType", AnalyticsEmpty)
+		elseif Amount < 0 then
+			return AnalyticsField("amount < 0", "")
+		end
+		return nil
+	end,
+	LogFunnelStepEvent = function(_, _, Step)
+		return AnalyticsStep(Step)
+	end,
+	LogOnboardingFunnelStepEvent = function(Step)
+		return AnalyticsStep(Step)
+	end,
+	LogJourneyEvent = function(Journey, Node)
+		local Problem = AnalyticsName("journeyName", Journey) or AnalyticsName("nodeName", Node)
+		if not Problem and string.sub(Node, 1, 2) == "__" then
+			Problem = AnalyticsField("nodeName", "Because the field starts with '__', which is reserved.")
+		end
+		return Problem
+	end,
+}
+-- the progression methods: a level name before the path's
+local function ProgressionRule(Path, LevelName)
+	if LevelName == "" then
+		return AnalyticsField("levelName", AnalyticsEmpty)
+	end
+	return AnalyticsName("progressionPathName", Path)
+end
+AnalyticsRules.LogProgressionStartEvent = function(Path, _, LevelName)
+	return ProgressionRule(Path, LevelName)
+end
+AnalyticsRules.LogProgressionCompleteEvent = AnalyticsRules.LogProgressionStartEvent
+AnalyticsRules.LogProgressionFailEvent = AnalyticsRules.LogProgressionStartEvent
+AnalyticsRules.LogProgressionEvent = function(Path, _, _, LevelName)
+	return ProgressionRule(Path, LevelName)
+end
 for Name, Types in AnalyticsTypes do
 	Method("AnalyticsService", Name, function(_, ...)
-		CastAll(Types, ...)
-		warn(if game:GetService("RunService"):IsServer() then "AnalyticsService: Invalid status." else "AnalyticsService can only be executed on the game server.")
+		local Arguments = table.pack(CastAll(Types, ...))
+		if not game:GetService("RunService"):IsServer() then
+			R.LogLine("error", "AnalyticsService can only be executed on the game server.", nil)
+			return
+		end
+		local Player = Arguments[1]
+		local Problem
+		if typeof(Player) ~= "Instance" or not Player:IsA("Player") then
+			Problem = "AnalyticsService: instance must be a Player object."
+		elseif AnalyticsRules[Name] then
+			Problem = AnalyticsRules[Name](table.unpack(Arguments, 2, Arguments.n))
+		end
+		if Problem then
+			R.LogLine("error", Problem, nil)
+		else
+			R.LogLine("info", `AnalyticsService: {Name} event fired.`, nil)
+		end
 	end)
 end
 
@@ -2309,6 +2412,10 @@ for _, Provider in { "KeyframeSequenceProvider", "AnimationClipProvider" } do
 	for _, Name in { "GetAnimationsAsync", "GetAnimations" } do
 		Method(Provider, Name, function(_, UserId)
 			local Id = UserArg(UserId)
+			-- (KeyframeSequenceProvider's, a Studio play test's sides alike at once, 0.751: studio_web_answers)
+			if Provider == "KeyframeSequenceProvider" and Id <= 0 then
+				error("KeyframeSequenceProvider:GetAnimations userId is not a positive number!", 0)
+			end
 			if not coroutine.isyieldable() then
 				error("thread is not yieldable", 0)
 			end
@@ -5211,6 +5318,174 @@ do
 			error("TextChatService:GetChatGroupsAsync is disabled.", 0)
 		end
 		return GroupsBefore(Self, ...)
+	end)
+end
+
+
+-- MarketplaceService's web methods: the checks a Studio play test's sides make before they ask the web, and which side refuses which
+-- call (0.751: tools/parity/probes/studio_web_answers.luau on a client, loopback/studio_web_answers_server.luau on a server). What the
+-- web would answer stays the stand-in's (R.Unemulated). Sides' refusals that come before any check are lua/sides.rs's.
+do
+	local Marketplace = "MarketplaceService"
+	local function Before(Name)
+		return R.Unemulated(Marketplace, Name)
+	end
+	local function IsServer()
+		return game:GetService("RunService"):IsServer()
+	end
+	-- the subscription methods: an empty id first, then the side ("Can only call <name> from Script with RunContext = Server")
+	for _, Name in { "GetUserSubscriptionDetailsAsync", "GetUserSubscriptionPaymentHistoryAsync" } do
+		local Stand = Before(Name)
+		Method(Marketplace, Name, function(Self, Player, Id, ...)
+			if Id == "" then
+				error("Missing SubscriptionId", 0)
+			elseif not IsServer() then
+				error(`Can only call {Name} from Script with RunContext = Server`, 0)
+			end
+			return Stand(Self, Player, Id, ...)
+		end)
+	end
+	do
+		local Stand = Before("GetSubscriptionProductInfoAsync")
+		Method(Marketplace, "GetSubscriptionProductInfoAsync", function(Self, Id, ...)
+			if Id == "" then
+				error("Missing SubscriptionId", 0)
+			end
+			return Stand(Self, Id, ...)
+		end)
+	end
+	do
+		local Stand = Before("GetUsersPriceLevelsAsync")
+		local Prefix = "MarketplaceService:GetUsersPriceLevelsAsync()"
+		Method(Marketplace, "GetUsersPriceLevelsAsync", function(Self, UserIds, ...)
+			if #UserIds == 0 then
+				error(`{Prefix} must have at least one user ID`, 0)
+			elseif not IsServer() then
+				error(`{Prefix} can only be called on the server`, 0)
+			end
+			for Index, Id in UserIds do
+				if type(Id) ~= "number" then
+					-- (the index counts from 0)
+					error(`{Prefix}: Expected numeric UserID at index {Index - 1}, received {type(Id)} '{tostring(Id)}'`, 0)
+				end
+			end
+			return Stand(Self, UserIds, ...)
+		end)
+	end
+	-- OpenShop and PromptVIPServerPurchase cast their player as an Object first (none: "Argument 1 missing or nil", a value no
+	-- Instance: "Unable to cast value to Object"; nil passes: a 0.747 playing client, tools/parity/probes/argument_checks.luau);
+	-- then anything that is no Player makes OpenShop log a warning and open nothing, and PromptVIPServerPurchase raise
+	local function PlayerObject(...)
+		if select("#", ...) == 0 then
+			error("Argument 1 missing or nil", 0)
+		end
+		local Player = ...
+		if Player ~= nil and typeof(Player) ~= "Instance" then
+			error("Unable to cast value to Object", 0)
+		end
+	end
+	do
+		local Stand = Before("OpenShop")
+		Method(Marketplace, "OpenShop", function(Self, ...)
+			PlayerObject(...)
+			local Player = ...
+			if typeof(Player) ~= "Instance" or not Player:IsA("Player") then
+				R.LogLine("warn", "MarketplaceService:OpenShop: player is null.", nil)
+				return
+			end
+			return Stand(Self, ...)
+		end)
+	end
+	do
+		local Stand = Before("PromptVIPServerPurchase")
+		Method(Marketplace, "PromptVIPServerPurchase", function(Self, ...)
+			PlayerObject(...)
+			local Player = ...
+			if typeof(Player) ~= "Instance" or not Player:IsA("Player") then
+				error("MarketplaceService:PromptVIPServerPurchase(): player should be of type Player.", 0)
+			end
+			return Stand(Self, ...)
+		end)
+	end
+	local function Supported(Type)
+		return Type == Enum.InfoType.GamePass or Type == Enum.InfoType.Product
+	end
+	local Unsupported = "Only GamePass and Product are currently supported."
+	-- RankProductsAsync: none, then more than 50, then a server's refusal, then each identifier (counted from 1)
+	do
+		local Stand = Before("RankProductsAsync")
+		local Name = "MarketplaceService:RankProductsAsync()"
+		Method(Marketplace, "RankProductsAsync", function(Self, List, ...)
+			if #List == 0 then
+				error(`{Name} must have at least one ProductIdentifier.`, 0)
+			elseif #List > 50 then
+				error(`{Name} must have fewer than 50 ProductIdentifiers in the input.`, 0)
+			elseif IsServer() then
+				error(`{Name} Cannot be called from the Server.`, 0)
+			end
+			for Index, Item in List do
+				local Type = if type(Item) == "table" then Item.InfoType else nil
+				if typeof(Type) ~= "EnumItem" or Type.EnumType ~= Enum.InfoType or type(Item.Id) ~= "number" then
+					error(`{Name}: Invalid ProductIdentifier at index {Index}`, 0)
+				elseif not Supported(Type) then
+					error(`{Name}: Found Unsupported InfoType at index {Index}. {Unsupported}`, 0)
+				end
+			end
+			return Stand(Self, List, ...)
+		end)
+	end
+	-- RecommendTopProductsAsync (a server refuses it first: lua/sides.rs): none, then each type (counted from 0)
+	do
+		local Stand = Before("RecommendTopProductsAsync")
+		local Name = "MarketplaceService:RecommendTopProductsAsync()"
+		Method(Marketplace, "RecommendTopProductsAsync", function(Self, Types, ...)
+			if #Types == 0 then
+				error(`{Name} must specify at least InfoType`, 0)
+			end
+			for Index, Type in Types do
+				if typeof(Type) ~= "EnumItem" or Type.EnumType ~= Enum.InfoType then
+					error(`{Name}: Invalid InfoType at index {Index - 1}`, 0)
+				elseif not Supported(Type) then
+					error(`{Name}: Found Unsupported InfoType at index {Index - 1}. {Unsupported}`, 0)
+				end
+			end
+			return Stand(Self, Types, ...)
+		end)
+	end
+end
+
+-- AssetService:GetGamePlacesAsync in an unpublished place, as a Studio play test's sides answer it (0.751: studio_web_answers):
+-- after the web's wait, pages with no places, finished
+Method("AssetService", "GetGamePlacesAsync", function()
+	if not coroutine.isyieldable() then
+		error("thread is not yieldable", 0)
+	end
+	task.wait(WebAnswerWait)
+	return {
+		IsFinished = true,
+		GetCurrentPage = function()
+			return {}
+		end,
+		AdvanceToNextPageAsync = function() end,
+	}
+end)
+
+-- TeleportService:Teleport from a Studio play test's client: refused there, as an error line and no error, with the events of a
+-- failed teleport: OnTeleport (Failed, the place, "") and TeleportInitFailed (the player, Failure, the reason, the place, new
+-- options) (0.751: studio_web_answers). A running game's client is not measured: the stand-in's.
+do
+	local Stand = R.Unemulated("TeleportService", "Teleport")
+	local Reason = "Only teleports sent by the server are supported during play testing"
+	Method("TeleportService", "Teleport", function(Self, PlaceId, ...)
+		local RunService = game:GetService("RunService")
+		local Player = game:GetService("Players").LocalPlayer
+		if RunService:IsServer() or not RunService:IsStudio() or not Player then
+			return Stand(Self, PlaceId, ...)
+		end
+		R.LogLine("error", `raiseTeleportInitFailedEvent: Teleport failed because {Reason} (Failure)`, nil)
+		R.LogLine("error", Reason, nil)
+		R.FireEvent(Player, "OnTeleport", Enum.TeleportState.Failed, PlaceId, "")
+		R.FireEvent(Self, "TeleportInitFailed", Player, Enum.TeleportResult.Failure, Reason, PlaceId, Instance.new("TeleportOptions"))
 	end)
 end
 

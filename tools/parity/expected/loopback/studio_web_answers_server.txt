@@ -1,0 +1,59 @@
+# engine: Roblox Studio 0.751.0.7511598, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 4611x1621 at device scale 0.62); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, only the 57 of 57 lines all 3 sessions print alike; recording parity-loopback/studio_web_answers_server/2026-12-19-052436-1a129a
+# captured: 2026-12-19
+server: server teleport-events-before: 0
+server: server setteleportgui-screengui: ok 
+server: server setteleportgui-part: ok 
+server: server setteleportgui-nil: ok 
+server: server arriving-gui: ok nil
+server: server teleport-events-after: 
+server: server economy: ok  [MessageInfo: AnalyticsService: LogEconomyEvent event fired.]
+server: server economy-negative: ok  [MessageError: AnalyticsService: Event field amount < 0 is invalid. ]
+server: server economy-empty-currency: ok  [MessageError: AnalyticsService: Event field currencyType is invalid. Because the field is empty.]
+server: server economy-nil-player: ok  [MessageError: AnalyticsService: instance must be a Player object.]
+server: server economy-6-currencies: ok string [MessageInfo: AnalyticsService: LogEconomyEvent event fired. / MessageInfo: AnalyticsService: LogEconomyEvent event fired. / MessageInfo: AnalyticsService: LogEconomyEvent event fired. / MessageInfo: AnalyticsService: LogEconomyEvent event fired. / MessageInfo: AnalyticsService: LogEconomyEvent event fired. / MessageInfo: AnalyticsService: LogEconomyEvent event fired.]
+server: server funnel: ok  [MessageInfo: AnalyticsService: LogFunnelStepEvent event fired.]
+server: server funnel-step0: ok  [MessageError: AnalyticsService: Event field step is invalid. Step must be between 1 and 100.]
+server: server funnel-step101: ok  [MessageError: AnalyticsService: Event field step is invalid. Step must be between 1 and 100.]
+server: server funnel-11: ok string [MessageInfo: AnalyticsService: LogFunnelStepEvent event fired. / MessageInfo: AnalyticsService: LogFunnelStepEvent event fired. / MessageInfo: AnalyticsService: LogFunnelStepEvent event fired. / MessageInfo: AnalyticsService: LogFunnelStepEvent event fired. / MessageInfo: AnalyticsService: LogFunnelStepEvent event fired. / MessageInfo: AnalyticsService: LogFunnelStepEvent event fired. / MessageInfo: AnalyticsService: LogFunnelStepEvent event fired. / MessageInfo: AnalyticsService: LogFunnelStepEvent event fired. / MessageInfo: AnalyticsService: LogFunnelStepEvent event fired. / MessageInfo: AnalyticsService: LogFunnelStepEvent event fired. / MessageInfo: AnalyticsService: LogFunnelStepEvent event fired.]
+server: server journey: ok  [MessageInfo: AnalyticsService: LogJourneyEvent event fired.]
+server: server journey-empty: ok  [MessageError: AnalyticsService: Event field journeyName is invalid. Because the field is empty.]
+server: server journey-comma: ok  [MessageError: AnalyticsService: Event field nodeName is invalid. Because the field contains one of these characters: , " ' \x0D ]
+server: server journey-reserved: ok  [MessageError: AnalyticsService: Event field nodeName is invalid. Because the field starts with '__', which is reserved.]
+server: server onboarding: ok  [MessageInfo: AnalyticsService: LogOnboardingFunnelStepEvent event fired.]
+server: server onboarding-0: ok  [MessageError: AnalyticsService: Event field step is invalid. Step must be between 1 and 100.]
+server: server onboarding-101: ok  [MessageError: AnalyticsService: Event field step is invalid. Step must be between 1 and 100.]
+server: server progression: ok  [MessageInfo: AnalyticsService: LogProgressionEvent event fired.]
+server: server progression-empty: ok  [MessageError: AnalyticsService: Event field levelName is invalid. Because the field is empty.]
+server: server progression-start: ok  [MessageInfo: AnalyticsService: LogProgressionStartEvent event fired.]
+server: server progression-start-empty: ok  [MessageError: AnalyticsService: Event field levelName is invalid. Because the field is empty.]
+server: server progression-start-quote: ok  [MessageError: AnalyticsService: Event field levelName is invalid. Because the field is empty.]
+server: server progression-complete: ok  [MessageInfo: AnalyticsService: LogProgressionCompleteEvent event fired.]
+server: server progression-complete-comma: ok  [MessageError: AnalyticsService: Event field levelName is invalid. Because the field is empty.]
+server: server progression-fail: ok  [MessageInfo: AnalyticsService: LogProgressionFailEvent event fired.]
+server: server progression-fail-newline: ok  [MessageError: AnalyticsService: Event field levelName is invalid. Because the field is empty.]
+server: server progression-fail-nil: ok  [MessageError: AnalyticsService: instance must be a Player object.]
+server: server sub-product-info-empty: err Can only call GetSubscriptionProductInfoAsync from Script with RunContext = Client
+server: server price-levels-empty: err MarketplaceService:GetUsersPriceLevelsAsync() must have at least one user ID
+server: server price-levels-string: err MarketplaceService:GetUsersPriceLevelsAsync(): Expected numeric UserID at index 0, received string 'x'
+server: server user-sub-details-empty: err Missing SubscriptionId
+server: server user-sub-history-empty: err Missing SubscriptionId
+server: server open-shop-nil: ok  [MessageWarning: MarketplaceService:OpenShop: player is null.]
+server: server open-shop-part: ok  [MessageWarning: MarketplaceService:OpenShop: player is null.]
+server: server vip-nil: err MarketplaceService:PromptVIPServerPurchase(): player should be of type Player.
+server: server vip-part: err MarketplaceService:PromptVIPServerPurchase(): player should be of type Player.
+server: server rank-empty: err MarketplaceService:RankProductsAsync() must have at least one ProductIdentifier.
+server: server rank-asset: err MarketplaceService:RankProductsAsync() Cannot be called from the Server.
+server: server rank-bad: err MarketplaceService:RankProductsAsync() Cannot be called from the Server.
+server: server rank-51: err MarketplaceService:RankProductsAsync() must have fewer than 50 ProductIdentifiers in the input.
+server: server recommend-empty: err MarketplaceService:RecommendTopProductsAsync() Cannot be called from the Server.
+server: server recommend-asset: err MarketplaceService:RecommendTopProductsAsync() Cannot be called from the Server.
+server: server recommend-bad: err MarketplaceService:RecommendTopProductsAsync() Cannot be called from the Server.
+server: server badge-info-zero: err Invalid badgeId
+server: server badge-info-neg: err Invalid badgeId
+server: server corescript-loc: ok number:0 ; number:0
+server: server country-region-nil: err Argument 1 missing or nil
+server: server country-region-part: err Instance was not a player
+server: server game-places: (yielded) ok boolean:true ; number:0
+server: server search-audio-nil: err Argument 1 missing or nil
+server: server kfsp-animations-zero: err KeyframeSequenceProvider:GetAnimations userId is not a positive number!
+server: server kfsp-animations-neg: err KeyframeSequenceProvider:GetAnimations userId is not a positive number!

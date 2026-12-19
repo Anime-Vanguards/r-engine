@@ -377,11 +377,15 @@ fn humanoid_description_emotes() {
     assert!(lines.iter().any(|line| line == "print: done") && errors(&lines).is_empty(), "{lines:?}");
 }
 
-/// AnalyticsService's Log methods, Chat:Chat and PromptSubscriptionPurchase cast their arguments from the last; the Log methods
-/// then warn as a client and a server do.
+/// AnalyticsService's Log methods, Chat:Chat and PromptSubscriptionPurchase cast their arguments from the last; a Log method then
+/// logs an error line and raises nothing, as a Studio 0.751 play test's sides do (tools/parity/probes/studio_web_answers.luau,
+/// loopback/studio_web_answers_server.luau): a client's refusal, a server's for no Player.
 #[test]
 fn stubs_cast_their_arguments_from_the_last() {
-    for (context, warning) in [(RunContext::Client, "warn: AnalyticsService can only be executed on the game server."), (RunContext::Server, "warn: AnalyticsService: Invalid status.")] {
+    for (context, logged) in [
+        (RunContext::Client, "error: AnalyticsService can only be executed on the game server."),
+        (RunContext::Server, "error: AnalyticsService: instance must be a Player object."),
+    ] {
         let lines = run(
             context,
             r##"
@@ -409,8 +413,8 @@ fn stubs_cast_their_arguments_from_the_last() {
             "##,
             0.1,
         );
-        assert!(lines.iter().any(|line| line == "print: done") && errors(&lines).is_empty(), "{context:?}: {lines:?}");
-        assert!(lines.iter().any(|line| line == warning), "{context:?}: {lines:?}");
+        assert!(lines.iter().any(|line| line == "print: done"), "{context:?}: {lines:?}");
+        assert_eq!(errors(&lines), [logged], "{context:?}: {lines:?}");
     }
 }
 
