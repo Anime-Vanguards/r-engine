@@ -1145,3 +1145,32 @@ return {
 "#);
     assert_in_order(&lines, &["client: arrived true true", "client: plays true true"]);
 }
+
+/// The sound Studio's Sound examples play, `rbxasset://sounds/electronicpingshort.wav`, loads with the length a Studio 0.751 client
+/// reads (0.71999999999999997: recording automation/client/play_probe_105/20261219T104701Z), plays to its end and fires Ended, and
+/// looped goes round and fires DidLoop with its SoundId (play_probe_061 "ended true, length 0.72", play_probe_062 "loops
+/// rbxasset://sounds/electronicpingshort.wav")
+#[test]
+fn studios_ping_sound_loads_ends_and_loops() {
+    let lines = lines_of("ping", "client", r#"
+local PING = "rbxasset://sounds/electronicpingshort.wav"
+local S = New(PING, "s")
+Frames(1)
+Say("length", S.TimeLength, S.IsLoaded)
+S:Play()
+local Ended = S.Ended:Wait()
+Say("ended", Ended)
+local L = New(PING, "l")
+L.Looped = true
+L:Play()
+local Id, Count = L.DidLoop:Wait()
+L:Stop()
+Say("looped", Id, Count)
+"#);
+    assert_in_order(&lines, &[
+        "length 0.71999999999999997 true",
+        "ended rbxasset://sounds/electronicpingshort.wav",
+        "looped rbxasset://sounds/electronicpingshort.wav 1",
+    ]);
+    assert!(!lines.iter().any(|line| line.starts_with("Failed to load sound")), "{lines:#?}");
+}

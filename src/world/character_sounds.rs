@@ -91,8 +91,9 @@ const FRAME_RULED: u16 = (1 << RUNNING_SOUND) | (1 << FREE_FALLING);
 /// The order a client destroys them in (measured, every take alike)
 const DESTROY_ORDER: [usize; 9] = [0, 1, 2, 8, 6, 5, 3, 7, 4];
 
-/// The lengths a client reads (TimeLength) of its content ids these Sounds play, which r-engine holds no file of (world/sound.rs)
-const LENGTHS: [(&str, f64); 8] = [
+/// The lengths a client reads (TimeLength) of its content ids these Sounds play, which r-engine holds no file of (world/sound.rs), and
+/// of one more that scripts play: Studio's `sounds/electronicpingshort.wav`, which no install's content folder holds
+const LENGTHS: [(&str, f64); 9] = [
     ("rbxasset://sounds/action_footsteps_plastic.mp3", 2.4816326530612245),
     ("rbxasset://sounds/uuhhh.mp3", 0.3322902494331066),
     ("rbxasset://sounds/action_get_up.mp3", 0.5746938775510204),
@@ -101,6 +102,9 @@ const LENGTHS: [(&str, f64); 8] = [
     ("rbxasset://sounds/action_jump_land.mp3", 0.2612244897959184),
     ("rbxasset://sounds/impact_water.mp3", 2.3771428571428572),
     ("rbxasset://sounds/action_falling.ogg", 10.0),
+    // (a Studio 0.751 client's TimeLength once loaded, 0.71999999999999997 as `%.17g` prints it: recording
+    // automation/client/play_probe_105/20261219T104701Z; its play tests' Sound probes read 0.72 too: play_probe_061, 063 and 088)
+    ("rbxasset://sounds/electronicpingshort.wav", 0.72),
 ];
 
 /// The length a client reads of content id `uri` when it is one of these Sounds' (world/sound.rs length_of)
