@@ -1,0 +1,9 @@
+{
+	"name": "text-chat",
+	"tree": {
+		"$className": "DataModel",
+		"TextChatService": {
+			"$properties": { "ChatVersion": "TextChatService" }
+		}
+	}
+}

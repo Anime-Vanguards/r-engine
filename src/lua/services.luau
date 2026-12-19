@@ -4179,6 +4179,10 @@ do
 	local function Receive(Channel, Id, Status, Text, Metadata, UserId, Sent)
 		local TextChatService = game:GetService("TextChatService")
 		local Message = UserMessage(Channel, Id, Status, Text, Metadata, UserId, Sent)
+		local LocalPlayer = game:GetService("Players").LocalPlayer
+		if Status == Enum.TextChatMessageStatus.Success and LocalPlayer and UserId == LocalPlayer.UserId and Waiting[Id] then
+			R.FireEvent(LocalPlayer, "Chatted", Text)
+		end
 		if Status == Enum.TextChatMessageStatus.Success then
 			Decorate(TextChatService, Message)
 			Decorate(Channel, Message)
@@ -4227,6 +4231,11 @@ do
 		end
 		local Player, Id, Text, Metadata, Sent = ...
 		local Status, Receivers = Judge(Channel, Player, Id, Text, Metadata, Sent)
+		-- (Player.Chatted: the sender's, with the text and no recipient, on the server and on the sender's client once its message is
+		-- back; an unmodified Studio play test, recording parity-loopback/player_chatted/2026-12-19-104933-b7788c)
+		if Status == Enum.TextChatMessageStatus.Success then
+			R.FireEvent(Player, "Chatted", Text)
+		end
 		for _, Receiver in Receivers do
 			R.SendChat(Channel, Receiver, Id, Status, Text, Metadata, Player.UserId, Sent)
 		end

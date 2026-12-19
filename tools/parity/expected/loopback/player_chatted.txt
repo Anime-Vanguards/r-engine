@@ -1,0 +1,7 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts); script identity 2; Workspace.SignalBehavior Deferred; place TextChatService.ChatVersion TextChatService; one probe per play session, 3 sessions agree; recording parity-loopback/player_chatted/2026-12-19-104933-b7788c
+# captured: 2026-12-19
+server: chat version Enum.ChatVersion.TextChatService
+server: add user ok Instance
+server: chatted 1 hello there nil
+client: send ok Instance hello there
+client: chatted 1 hello there nil
