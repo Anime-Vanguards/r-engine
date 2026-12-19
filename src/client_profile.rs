@@ -568,7 +568,7 @@ const PROMPTS: [&str; 3] = ["accepts", "invites", "outfitName"];
 const WEB: [&str; 13] = [
     "groups", "avatars", "outfits", "users", "profileConfigurations", "config", "allies", "enemies", "products", "badges", "events", "audio", "avatarEditor",
 ];
-const AVATAR_EDITOR: [&str; 6] = ["rules", "inventory", "outfits", "favorites", "headShapes", "items"];
+const AVATAR_EDITOR: [&str; 7] = ["rules", "inventory", "outfits", "favorites", "headShapes", "items", "recommendations"];
 const EVENT: [&str; 12] = [
     "Id", "Title", "Subtitle", "Description", "DisplayTitle", "DisplaySubtitle", "DisplayDescription", "ThumbnailIds", "StartTime", "EndTime", "Status", "UserRsvpStatus",
 ];
@@ -931,6 +931,18 @@ impl ClientProfile {
                 for (key, value) in editor {
                     if matches!(key.as_str(), "rules" | "favorites") {
                         object(value, &format!("{path}.{key}"))?;
+                    } else if key == "recommendations" {
+                        // (by the context asset's id, by an AvatarAssetType's name, by bundle id: each a list of entries)
+                        let path = format!("{path}.recommendations");
+                        let by = object(value, &path)?;
+                        known(by, &path, &["assets", "assetTypes", "bundles"])?;
+                        for (kind, entries) in by {
+                            for (key, list) in object(entries, &format!("{path}.{kind}"))? {
+                                if !list.as_array().is_some_and(|items| items.iter().all(|item| item.is_object())) {
+                                    return Err(format!("{path}.{kind}.{key}: expected a list of entries, got {}", kind_of(list)));
+                                }
+                            }
+                        }
                     } else if !value.is_array() {
                         return Err(format!("{path}.{key}: expected a list, got {}", kind_of(value)));
                     }

@@ -310,7 +310,7 @@
 					"properties": {
 						"rules": { "description": "GetAvatarRulesAsync's table, which CheckApplyDefaultClothingAsync and ConformToAvatarRulesAsync follow (Scales, WearableAssetTypes, MinimumDeltaEBodyColorDifference, DefaultClothingAssetLists, ...)", "type": "object" },
 						"inventory": { "description": "GetInventoryAsync: the player's assets (AssetId, AssetType by its AvatarAssetType's name, Name, Created)", "type": "array", "items": { "type": "object" } },
-						"outfits": { "description": "GetOutfitsAsync: the player's outfits (Id, Name, IsEditable, OutfitType by its name); a Details table is what GetOutfitDetailsAsync answers", "type": "array", "items": { "type": "object" } },
+						"outfits": { "description": "GetOutfitsAsync: the player's outfits (Id, Name, IsEditable, OutfitType by its name); GetOutfitDetailsAsync answers the whole entry (Assets, BodyColors as [r, g, b] from 0 to 255, which it answers as Color3s, PlayerAvatarType, Scale)", "type": "array", "items": { "type": "object" } },
 						"favorites": {
 							"description": "GetFavoriteAsync: the assets and bundles the player has favorited",
 							"type": "object",
@@ -318,6 +318,16 @@
 							"properties": { "Asset": { "$ref": "#/$defs/ids" }, "Bundle": { "$ref": "#/$defs/ids" } }
 						},
 						"headShapes": { "description": "GetHeadShapesAsync", "type": "array" },
+						"recommendations": {
+							"description": "GetRecommendedAssetsAsync and GetRecommendedBundlesAsync: entries as Roblox's reference shows them (Item, Creator, Product; a bundle's Id, Name, Description, BundleType, Items, Creator, Product), by the context asset's id, by AvatarAssetType name for a context asset that has none, and by bundle id",
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"assets": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "object" } } },
+								"assetTypes": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "object" } } },
+								"bundles": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "object" } } }
+							}
+						},
 						"items": { "description": "The catalog: SearchCatalogAsync, GetItemDetailsAsync, GetBatchItemDetailsAsync and GetBundlesByAssetIdAsync (Id, ItemType Asset or Bundle, AssetType or BundleType, Name, Description, Price (unset: off sale), CreatorType, CreatorTargetId, CreatorName, Created, BundledItems, ...)", "type": "array", "items": { "type": "object" } }
 					}
 				}

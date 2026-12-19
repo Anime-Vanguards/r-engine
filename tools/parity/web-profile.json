@@ -210,7 +210,12 @@
 				"Scales": { "Height": { "Min": 0.9, "Max": 1.05 }, "Head": { "Min": 0.95, "Max": 1 } },
 				"WearableAssetTypes": [{ "MaxNumber": 2, "Id": 8, "Name": "Hat" }],
 				"MinimumDeltaEBodyColorDifference": 11.4,
-				"DefaultClothingAssetLists": { "DefaultShirtAssetIds": [996000001], "DefaultPantAssetIds": [996000002] }
+				"DefaultClothingAssetLists": { "DefaultShirtAssetIds": [996000001], "DefaultPantAssetIds": [996000002] },
+				"BodyColorsPalette": [{ "BrickColorId": 1, "HexColor": "#F2F3F3", "Name": "White" }],
+				"BasicBodyColorsPalette": [{ "BrickColorId": 1, "HexColor": "#F2F3F3", "Name": "White" }],
+				"ProportionsAndBodyTypeEnabledForUser": true,
+				"BundlesEnabledForUser": true,
+				"EmotesEnabledForUser": false
 			},
 			"inventory": [
 				{ "AssetId": 997000001, "AssetType": "Hat", "Name": "Made Up Crown", "Created": "2021-02-03T04:05:06Z" },
@@ -219,12 +224,76 @@
 				{ "AssetId": 997000005, "AssetType": "Pants", "Name": "Plain Pants", "Created": "2021-02-06T04:05:06Z" }
 			],
 			"outfits": [
-				{ "Id": 995000001, "Name": "Own look", "IsEditable": true, "OutfitType": "Avatar" },
+				{
+					"Id": 995000001,
+					"Name": "Own look",
+					"IsEditable": true,
+					"OutfitType": "Avatar",
+					"PlayerAvatarType": "R15",
+					"Assets": [{ "AssetType": { "Id": 31, "Name": "RightLeg" }, "CurrentVersionId": 998000001, "Id": 997000009, "Name": "Made Up Right Leg", "SupportsHeadShapes": false }],
+					"BodyColors": {
+						"HeadColor": [204, 142, 105],
+						"LeftArmColor": [204, 142, 105],
+						"LeftLegColor": [204, 142, 105],
+						"RightArmColor": [204, 142, 105],
+						"RightLegColor": [204, 142, 105],
+						"TorsoColor": [13, 105, 172]
+					},
+					"Scale": { "BodyType": 0, "Depth": 1, "Head": 1, "Height": 1, "Proportion": 0, "Width": 1 }
+				},
 				{ "Id": 995000002, "Name": "Own shoes", "IsEditable": true, "OutfitType": "Shoes" },
 				{ "Id": 995000003, "Name": "Bought look", "IsEditable": false, "OutfitType": "Avatar" }
 			],
 			"favorites": { "Asset": [997000001], "Bundle": [950000001] },
 			"headShapes": ["Cheeks", "Default"],
+			"recommendations": {
+				"assets": {
+					"997000001": [
+						{
+							"Item": { "AssetId": 997000002, "Name": "Made Up Cap", "Price": 20, "PremiumPrice": 18 },
+							"Creator": { "CreatorId": 970000001, "CreatorType": "Group", "Name": "Made Up Builders" },
+							"Product": { "Id": 999000002, "PriceInRobux": 20, "IsForSale": true, "IsResellable": false, "IsLimited": false, "IsLimitedUnique": false, "TotalPrivateSales": 0, "OffsaleDeadline": "", "IsFree": false }
+						},
+						{
+							"Item": { "AssetId": 997000004, "Name": "Old Crown", "Price": 0, "PremiumPrice": 0 },
+							"Creator": { "CreatorId": 900000009, "CreatorType": "User", "Name": "FakeMaker" },
+							"Product": { "Id": 999000004, "PriceInRobux": 0, "IsForSale": false, "IsResellable": false, "IsLimited": false, "IsLimitedUnique": false, "TotalPrivateSales": 0, "OffsaleDeadline": "", "IsFree": false }
+						}
+					]
+				},
+				"assetTypes": {
+					"Hat": [
+						{
+							"Item": { "AssetId": 997000001, "Name": "Made Up Crown", "Price": 50, "PremiumPrice": 45 },
+							"Creator": { "CreatorId": 900000009, "CreatorType": "User", "Name": "FakeMaker" },
+							"Product": { "Id": 999000001, "PriceInRobux": 50, "IsForSale": true, "IsResellable": false, "IsLimited": false, "IsLimitedUnique": false, "TotalPrivateSales": 0, "OffsaleDeadline": "", "IsFree": false }
+						}
+					],
+					"Shirt": [
+						{
+							"Item": { "AssetId": 997000003, "Name": "Plain Shirt", "Price": 5, "PremiumPrice": 5 },
+							"Creator": { "CreatorId": 900000009, "CreatorType": "User", "Name": "FakeMaker" },
+							"Product": { "Id": 999000003, "PriceInRobux": 5, "IsForSale": true, "IsResellable": false, "IsLimited": false, "IsLimitedUnique": false, "TotalPrivateSales": 0, "OffsaleDeadline": "", "IsFree": false }
+						}
+					]
+				},
+				"bundles": {
+					"950000002": [
+						{
+							"Id": 950000001,
+							"Name": "Second body",
+							"Description": "A made-up body",
+							"BundleType": "BodyParts",
+							"Items": [
+								{ "Id": 997000009, "Name": "Made Up Right Leg", "Type": "Asset", "AssetType": "RightLeg", "SupportsHeadShapes": false },
+								{ "Id": 940000001, "Name": "Made Up Head", "Type": "Asset", "AssetType": "DynamicHead", "SupportsHeadShapes": true }
+							],
+							"Creator": { "Id": 970000003, "Name": "Made Up Allies", "Type": "Group" },
+							"Product": { "Id": 999000011, "Type": "Bundle", "IsPublicDomain": false, "IsForSale": true, "PriceInRobux": 80, "PremiumPricing": { "PremiumDiscountPercentage": 10, "PremiumPriceInRobux": 72 } }
+						}
+					]
+				}
+			},
 			"items": [
 				{ "Id": 997000001, "ItemType": "Asset", "AssetType": "Hat", "Name": "Made Up Crown", "Price": 50, "CreatorType": "User", "CreatorTargetId": 900000009, "CreatorName": "FakeMaker" },
 				{ "Id": 997000002, "ItemType": "Asset", "AssetType": "Hat", "Name": "Made Up Cap", "Price": 20, "CreatorType": "Group", "CreatorTargetId": 970000001, "CreatorName": "Made Up Builders" },

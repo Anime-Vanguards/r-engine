@@ -642,7 +642,16 @@ R.PromptMethods = function()
 		if Outfit == nil then
 			error(`AvatarEditorService:GetOutfitDetailsAsync() failed: no outfit has the id {Id}`, 0)
 		end
-		return Copied(Outfit)
+		-- (the reference's example answers BodyColors as Color3s: "HeadColor": Color3(204, 142, 105); the profile keeps [r, g, b])
+		local Details = Copied(Outfit)
+		if type(Details.BodyColors) == "table" then
+			for Name, Color in Details.BodyColors do
+				if type(Color) == "table" then
+					Details.BodyColors[Name] = Color3.fromRGB(Color[1], Color[2], Color[3])
+				end
+			end
+		end
+		return Details
 	end)
 	Answer("AvatarEditorService", "GetFavoriteAsync", FromWeb("favorites"), function(_, Id, ItemType)
 		Readable("GetFavoriteAsync")
@@ -707,6 +716,28 @@ R.PromptMethods = function()
 			List[Index] = Copied(Item)
 		end
 		return ListPages(List, Size)
+	end)
+	-- (recommendations: GetRecommendedAssetsAsync's assetType "Only affects the response when item based recommendations don't exist
+	-- for the given contextAssetId"; contextAssetId "default: 0". A bundle's Items say whether the player owns each, as
+	-- GetItemDetailsAsync's Owned does. An id with none answers an empty list: ours)
+	Answer("AvatarEditorService", "GetRecommendedAssetsAsync", FromWeb("recommendations"), function(_, AssetType, ContextId)
+		task.wait(WEB_SECONDS)
+		local By = Editor("recommendations")
+		local List = (By.assets or {})[IdText(ContextId or 0)]
+		if List == nil or #List == 0 then
+			List = (By.assetTypes or {})[ItemName("AvatarAssetType", AssetType, "")] or {}
+		end
+		return Copied(List)
+	end)
+	Answer("AvatarEditorService", "GetRecommendedBundlesAsync", FromWeb("recommendations"), function(_, BundleId)
+		task.wait(WEB_SECONDS)
+		local List = Copied((Editor("recommendations").bundles or {})[IdText(BundleId)] or {})
+		for _, Bundle in List do
+			for _, Item in Bundle.Items or {} do
+				Item.Owned = OwnsItem(if Item.Type == "Bundle" then "Bundle" else "Asset", Item.Id)
+			end
+		end
+		return List
 	end)
 	-- (the platform's avatar rules)
 	Answer("AvatarEditorService", "GetAvatarRulesAsync", FromWeb("rules"), function()

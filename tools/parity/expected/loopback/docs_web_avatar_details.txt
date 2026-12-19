@@ -1,0 +1,19 @@
+# source: docs https://create.roblox.com/docs/reference/engine/classes/AvatarEditorService
+# written: 2026-12-19, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (the fields each answer has are the page's; the ids and names are web-profile.json's)
+client: rules BasicBodyColorsPalette BodyColorsPalette BundlesEnabledForUser DefaultClothingAssetLists EmotesEnabledForUser MinimumDeltaEBodyColorDifference PlayerAvatarTypes ProportionsAndBodyTypeEnabledForUser Scales WearableAssetTypes
+client: rules wearable Id MaxNumber Name
+client: rules clothing DefaultPantAssetIds DefaultShirtAssetIds
+client: rules flags boolean boolean boolean
+client: outfit Assets BodyColors Id IsEditable Name OutfitType PlayerAvatarType Scale
+client: outfit id true
+client: outfit asset AssetType CurrentVersionId Id Name SupportsHeadShapes / Id Name
+client: outfit colors HeadColor LeftArmColor LeftLegColor RightArmColor RightLegColor TorsoColor Color3 Color3
+client: outfit scale BodyType Depth Head Height Proportion Width
+client: assets by asset 2: 997000002 997000004
+client: assets entry Creator Item Product / AssetId Name PremiumPrice Price / CreatorId CreatorType Name / Id IsForSale IsFree IsLimited IsLimitedUnique IsResellable OffsaleDeadline PriceInRobux TotalPrivateSales
+client: assets other type same asset 2: 997000002 997000004
+client: assets by type 1: 997000003
+client: assets no context 1: 997000001
+client: bundles 1 BundleType Creator Description Id Items Name Product
+client: bundles item AssetType Id Name Owned SupportsHeadShapes Type / Id Name Type / Id IsForSale IsPublicDomain PremiumPricing PriceInRobux Type / PremiumDiscountPercentage PremiumPriceInRobux
+client: bundles owned 997000009 false, 940000001 true
