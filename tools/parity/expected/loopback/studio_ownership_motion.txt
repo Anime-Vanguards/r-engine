@@ -1,0 +1,6 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/studio_ownership_motion/20261219T104247Z-1cd7
+# captured: 2026-12-19
+server: server saw the client's body move within a quarter of a second: true
+server: the client's body is still the player's: true
+client: client saw the server's body move within a quarter of a second: true

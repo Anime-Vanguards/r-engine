@@ -1,0 +1,19 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 16 of 20 lines all three sessions print alike; recording automation/loopback/studio_ownership_auto/20261219T104414Z-1a19
+# captured: 2026-12-19
+server: root when LoadCharacter returns: owner server, auto true
+server: root is the player's within half a second: true
+server: part 10 studs away: the player's within half a second true, within ten seconds true
+server: part 15 studs away: the player's within half a second true, within ten seconds true
+server: part 20 studs away: the player's within half a second true, within ten seconds true
+server: part 25 studs away: the player's within half a second true, within ten seconds true
+server: server velocity write: owner in the write's frame server, the player's again after about 3 s
+server: server CFrame write: owner in the write's frame server, the player's again after about 3 s
+server: server Color write: owner in the write's frame player1, the player's again after about 0 s
+server: server-owned character after the client's Move: moved along +X false, speed about WalkSpeed false
+server: server-owned character after the client's velocity write: above Y=8 on the server false
+server: after SetNetworkOwnershipAuto the root is the player's: true
+server: automatic character after the client's velocity write: above Y=8 on the server true
+client: client velocity write on a server-owned root reads back in its frame: true, a Heartbeat later: true
+client: server-owned character after its velocity write: above Y=8 on the client false
+client: automatic character after its velocity write: above Y=8 on the client true
