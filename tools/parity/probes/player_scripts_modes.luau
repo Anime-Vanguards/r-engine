@@ -1,8 +1,6 @@
 -- The movement modes a client's PlayerScripts registers (Roblox's PlayerModule registers the ones its settings menu offers):
 -- a game script may clear and register them, and what a call refuses; reading the lists and connecting the Registered events
 -- are Roblox's own code's (RobloxScript).
--- members: PlayerScripts:RegisterComputerCameraMovementMode, PlayerScripts:RegisterComputerMovementMode
--- members: PlayerScripts:RegisterTouchCameraMovementMode, PlayerScripts:RegisterTouchMovementMode
 P.sync()
 local PlayerScripts = game:GetService("Players").LocalPlayer:WaitForChild("PlayerScripts")
 local KINDS = {
@@ -37,3 +35,6 @@ print("made one " .. P.try(function()
 	Made:ClearTouchMovementModes()
 	return Made.Name
 end))
+-- (at the end, so the recorded lines' positions stay as recorded)
+-- members: PlayerScripts:RegisterComputerCameraMovementMode, PlayerScripts:RegisterComputerMovementMode
+-- members: PlayerScripts:RegisterTouchCameraMovementMode, PlayerScripts:RegisterTouchMovementMode
