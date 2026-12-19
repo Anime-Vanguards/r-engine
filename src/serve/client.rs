@@ -43,7 +43,14 @@ pub fn cli(argv: &[String], record: bool) -> i32 {
     let replied = match recorded {
         Ok(reply) => Ok(reply),
         Err(_) if burst => ensure(&state_dir).and_then(|info| post(&state_dir, &info, body.as_bytes())),
-        Err(_) => return run_here(&args, record),
+        Err(_) => {
+            let code = run_here(&args, record);
+            // (a job that ran in its client was this build and environment's last until it ended: the next one within
+            // [`BURST`] of its end is a burst, however long it ran. Counted from its start, a lone job that ran longer than
+            // BURST, as one does on a loaded host, left every next job lone too, and no service ever started for them.)
+            jobs_came(&state_dir, &build, &env);
+            return code;
+        }
     };
     match replied {
         Ok(reply) => {
@@ -86,12 +93,17 @@ const BURST: Duration = Duration::from_secs(10);
 
 fn burst(state_dir: &Path, build: &str, env: &str) -> bool {
     let last = services_dir(state_dir).join(format!("{build}-{env}.last"));
-    let now = SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis();
     let previous = std::fs::read_to_string(&last).ok().and_then(|text| text.trim().parse::<u128>().ok());
-    if std::fs::create_dir_all(services_dir(state_dir)).and_then(|()| std::fs::write(&last, now.to_string())).is_err() {
-        return true;
-    }
+    let Some(now) = jobs_came(state_dir, build, env) else { return true };
     previous.is_some_and(|previous| now.saturating_sub(previous) <= BURST.as_millis())
+}
+
+/// A job of this build and environment came now (it starts, or one that ran in its client ended): the services folder's
+/// `<build>-<env>.last` says so to the next ([`burst`]). The time written, or none when it could not be written.
+fn jobs_came(state_dir: &Path, build: &str, env: &str) -> Option<u128> {
+    let last = services_dir(state_dir).join(format!("{build}-{env}.last"));
+    let now = SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis();
+    std::fs::create_dir_all(services_dir(state_dir)).and_then(|()| std::fs::write(&last, now.to_string())).ok().map(|()| now)
 }
 
 /// `r-engine serve --warm [engine options]`: this build's service for this environment (started when
@@ -835,6 +847,10 @@ mod tests {
         let old = SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() - BURST.as_millis() - 1000;
         std::fs::write(services_dir(&state).join("b-e.last"), old.to_string()).unwrap();
         assert!(!burst(&state, "b", "e"), "a job long after the last");
+        // a job that ran in its client longer than BURST, its start long ago: the next one right after its end is a burst
+        std::fs::write(services_dir(&state).join("b-e.last"), old.to_string()).unwrap();
+        assert!(jobs_came(&state, "b", "e").is_some());
+        assert!(burst(&state, "b", "e"), "the next one right after a long job ended");
         let _ = std::fs::remove_dir_all(&state);
     }
 

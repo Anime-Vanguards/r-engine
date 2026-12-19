@@ -212,12 +212,15 @@ export async function servedRun(rEngine, argv, expectedPid, { newService = false
 	const running = await runningServices(rEngine);
 	const ignoredPids = newService ? new Set(running.map((service) => service.pid)) : new Set();
 	const expectedOf = (services) => services.filter((service) => (expectedPid === undefined || service.pid === expectedPid) && !ignoredPids.has(service.pid));
-	// (`services`: a status already read, asked again only while the expected service is missing from it and its process runs)
-	const expectedServices = async (services = null) => {
+	// (`services`: a status already read, asked again only while the expected service is missing from it and its process runs;
+	// `served`: after the job, when no service was named, asked again while none is listed, since the job's own service, the
+	// one it started included, can miss a status's health request just as a named one can)
+	const expectedServices = async (services = null, served = false) => {
 		const deadline = Date.now() + SERVICE_WAIT_MS;
 		for (;;) {
 			const expected = expectedOf(services ?? (await runningServices(rEngine, expectedPid)));
-			if (expected.length || expectedPid === undefined || !isRunning(expectedPid) || Date.now() >= deadline) return expected;
+			const unnamed = expectedPid === undefined && !served;
+			if (expected.length || unnamed || (expectedPid !== undefined && !isRunning(expectedPid)) || Date.now() >= deadline) return expected;
 			services = null;
 			await sleep(10);
 		}
@@ -243,7 +246,7 @@ export async function servedRun(rEngine, argv, expectedPid, { newService = false
 	const deadline = Date.now() + SERVICE_WAIT_MS;
 	let idlePolls = 0;
 	for (;;) {
-		const after = await expectedServices();
+		const after = await expectedServices(null, true);
 		assert.equal(after.length, 1, "the expected service must stay running after the job");
 		expectedPid ??= after[0].pid;
 		assert.equal(after[0].pid, expectedPid, "the expected service must answer the job");

@@ -1930,7 +1930,13 @@ pub(crate) fn finish_run(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, reco
     if !ahead {
         if let CallOutcome::Failed(message, trace) = harness_call.outcome().map_err(lua_error)? {
             engine.output("error", message.clone(), trace);
-            steps.fail(message);
+            // (an error the harness raised once the run's wall-clock cap had come, a capped Context.HostCall's or a VM's the cap
+            // stopped, is the cap ending the run: its failure is the cap's, recorded where the frames look at the cap, not the error
+            // it raised in the script. Taken as the failure, the run's summary named the call's error while the process's cap
+            // thread, at the same deadline, names the cap: which of the two came first was the scheduler's choice.)
+            if wall_cap_exceeded(engine, args, steps.started).is_none() {
+                steps.fail(message);
+            }
         }
         scheduler::flush_deferred(lua, engine).map_err(lua_error)?;
         if let Some(recorder) = recorder {

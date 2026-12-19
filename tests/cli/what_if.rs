@@ -160,7 +160,12 @@ fn a_comparison_writes_profiles_and_an_index_of_what_they_show() {
         assert_eq!(run["check"]["ok"], true, "{run}");
         assert!(run["digest"].as_str().is_some_and(|digest| digest.len() == 8), "{run}");
         assert!(run["run"]["work_ms"].as_f64().unwrap() > 0.0 && run["run"]["insns"].as_f64().unwrap() > 0.0, "{run}");
-        assert_eq!(run["host"]["ms"].as_array().unwrap().len(), 2, "a figure a round: {run}");
+        // (a figure for each round the comparison ran: its 2, and the rounds it adds while a pair is undecided, up to 3 times as
+        // many, which a loaded host's noisy rounds call for: a run's figures were 6, 20261217-031705)
+        let ran = compare["host"]["ran"].as_u64().unwrap();
+        assert!(ran >= 2, "the 2 rounds asked for ran: {}", compare["host"]);
+        assert!(ran <= 6, "at most 3 times the 2 rounds asked for: {}", compare["host"]);
+        assert_eq!(run["host"]["ms"].as_array().unwrap().len() as u64, ran, "a figure a round: {run}");
         assert!(run["run"]["host_ms"].as_f64().unwrap() > 0.0, "{run}");
         let heap = &run["heap"];
         assert!(heap["after_run"].as_f64().unwrap() > heap["after_setup"].as_f64().unwrap(), "the result is held: {heap}");

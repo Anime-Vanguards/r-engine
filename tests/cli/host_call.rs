@@ -416,19 +416,17 @@ fn a_silent_host_is_bounded_by_the_runs_wall_clock_cap() {
     let done = output_within(&mut command, LIMIT);
     let stderr = String::from_utf8_lossy(&done.stderr);
     assert_eq!(done.status.code(), Some(124), "{stderr}");
-    // (the call ends at the deadline the cap's thread ends the process at, and whichever is first ends the run there: the thread
-    // with its message, or the run itself once the call raised the cap's error, with its summary's failure; on a loaded host the
-    // run was first, 1.97 s into its own clock)
+    // (the call ends at the deadline the cap's thread ends the process at: both count from the command's start. Whichever is first
+    // ends the run there, the thread with its message, or the run itself once the call raised the cap's error, with the cap as its
+    // summary's failure, never the call's error: a run its harness failed at the cap ends as the cap (record/run.rs). Before that,
+    // the run that came first named the call's error, 1.97 s into its own clock, which starts after the command's.)
     let failure = serde_json::from_slice::<serde_json::Value>(&done.stdout).ok().and_then(|summary| summary["failure"].as_str().map(str::to_owned));
-    // (or the run ended on the call's own error, which the cap raised in the script: a loaded host's third way, 1.97 s in)
-    let run_ended_it = failure.as_deref().is_some_and(|failure| {
-        failure.ends_with(": reached wall-clock cap (2.0 s)") || failure.ends_with("Context.HostCall: the run reached its wall-clock cap (--max-wall-seconds) while it waited for the host")
-    });
+    let run_ended_it = failure.as_deref().is_some_and(|failure| failure.ends_with(": reached wall-clock cap (2.0 s)"));
     assert!(stderr.contains("wall-clock cap reached after 2 s") || run_ended_it, "{stderr}\n{failure:?}");
-    // (the call held the run until its cap: the cap counts from the run's start inside the process, after this clock started,
-    // and a read armed with the time left can time out a timer tick early (hostcall.rs), so the run's own clock read 1.97 s on
-    // a loaded host; the bound allows that tick and no more than a tenth of a second)
-    assert!(started.elapsed() >= Duration::from_millis(1900), "the call held the run until its cap: {:?}", started.elapsed());
+    // (the call held the run until its cap: the cap counts from the command's start inside the process, after this clock started,
+    // and neither ending comes before the deadline: the cap's thread sleeps to it, and a host call's wait that timed out short of it
+    // sleeps out the rest (hostcall.rs at_the_cap))
+    assert!(started.elapsed() >= Duration::from_secs(2), "the call held the run until its cap: {:?}", started.elapsed());
     assert!(started.elapsed() < Duration::from_secs(30));
     // a batch: the jobs one at a time, in their order; the silent one ends at its cap, and the session with it
     let empty = root.join("empty").to_string_lossy().into_owned();
@@ -463,6 +461,9 @@ fn a_silent_host_is_bounded_by_the_runs_wall_clock_cap() {
     let capped = result(&results, "silent");
     assert_eq!(capped["code"], 124, "{capped}");
     assert!(capped["summary"].to_string().contains("Context.HostCall: the run reached its wall-clock cap (--max-wall-seconds) while it waited for the host"), "{capped}");
+    // (a batch job has no cap thread: the run alone ends it, every time, so its failure is the cap's and the call's error is an
+    // error line of its output)
+    assert!(capped["summary"]["failure"].as_str().is_some_and(|failure| failure.ends_with(": reached wall-clock cap (1.0 s)")), "{capped}");
     let after = result(&results, "b");
     assert_eq!(after["code"], 1, "{after}");
     assert!(after["summary"]["failure"].as_str().unwrap().contains("Context.HostCall: the connection to the host is gone (the run reached its wall-clock cap"), "{after}");

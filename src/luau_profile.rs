@@ -297,12 +297,14 @@ pub(crate) fn start_suite_ticker() -> u64 {
             let stop = Arc::new(AtomicBool::new(false));
             let ticker_stop = stop.clone();
             let (start_ticks, started) = (TICKS.load(Ordering::Relaxed), Instant::now());
+            let (running, runs) = std::sync::mpsc::channel::<()>();
             let spawned = thread::Builder::new().name("r-engine-profile-ticker".into()).spawn(move || {
                 // a tick that comes late leaves the booking points it should have woken asleep, and the first one after it books all
                 // the time since the last booking to itself: with every CPU busy (8 recordings at once on 4 CPUs) a ticker at the
                 // normal priority slept through the first frame's 3-5 ms of engine work, and a Heartbeat handler's loop line took
                 // 4-6 ms in most runs where its own time is ~0.05 ms; at the time-critical priority its ticks come on time
                 crate::profiler::cpu::time_critical();
+                let _ = running.send(());
                 while !ticker_stop.load(Ordering::Relaxed) {
                     thread::sleep(Duration::from_millis(1));
                     TICKS.fetch_max(start_ticks + started.elapsed().as_millis() as u64, Ordering::Relaxed);
@@ -311,6 +313,11 @@ pub(crate) fn start_suite_ticker() -> u64 {
             if spawned.is_err() {
                 return base;
             }
+            // (the suite starts once the ticker runs at its own priority: a new thread waits for its first turn at the normal
+            // priority, and with every CPU busy that wait outlasted a short run, whose samples then all read the tick it started at
+            // (a 3-frame profile's 75 ms of sleeping steps booked 0 ms of wall time, profiler_vm_tests, 6 land runs in a week). A
+            // ticker that ended before it ran drops its sender: the suite starts as before.)
+            let _ = runs.recv();
             shared.1 = Some(stop);
         }
         shared.0 += 1;
