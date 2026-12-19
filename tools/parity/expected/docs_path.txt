@@ -1,8 +1,9 @@
 # source: docs https://create.roblox.com/docs/reference/engine/classes/PathfindingService
 # source: docs https://create.roblox.com/docs/reference/engine/classes/Path
 # written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739 (each line is a value the pages state exactly)
-# docs conflict: inside-solid-status: the page's value is "inside-solid-status NoPath"; Studio 0.751 prints "inside-solid-status Success" on a client (recording automation/client/docs_path/20261218T160504Z-b279, made with our own automation tool, two sessions alike) and in a play test's server (recording parity-server/docs_path/2026-12-18-123611-adec30, three sessions alike)
-# docs conflict: inside-solid-waypoints: the page's value is "inside-solid-waypoints table 0"; Studio 0.751 prints "inside-solid-waypoints table 4" on a client (recording automation/client/docs_path/20261218T160504Z-b279, made with our own automation tool, two sessions alike) and in a play test's server (recording parity-server/docs_path/2026-12-18-123611-adec30, three sessions alike)
+# docs conflict: inside-solid-status: the page's value is "inside-solid-status NoPath"; Studio 0.751 prints "inside-solid-status Success" on a client (recording automation/client/docs_path/20261219T131804Z-da84, made with our own automation tool, two sessions alike) and in a play test's server (recording parity-server/docs_path/2026-12-18-123611-adec30, three sessions alike)
+# docs conflict: inside-solid-waypoints: the page's value is "inside-solid-waypoints table 0"; Studio 0.751 prints "inside-solid-waypoints table 4" on a client (recording automation/client/docs_path/20261219T131804Z-da84, made with our own automation tool, two sessions alike) and in a play test's server (recording parity-server/docs_path/2026-12-18-123611-adec30, three sessions alike)
+# re-recorded 2026-12-19: the takes this file first cited came from a place where every probe started when the session joined, and were withdrawn; the takes cited now are the same probes recorded again, each started on its own, and print the same lines
 create-default Path
 create-parameters Path
 create-new-object true

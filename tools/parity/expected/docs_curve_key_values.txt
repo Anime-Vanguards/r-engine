@@ -3,6 +3,7 @@
 # source: docs https://create.roblox.com/docs/reference/engine/classes/FloatCurve
 # source: docs https://create.roblox.com/docs/reference/engine/classes/RotationCurve
 # written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
-# docs conflict: rotation: the page's value is "rotation first 0.5 true, at 0.5 true, at 2 true"; Studio 0.751 prints "rotation error RotationCurve index is out of range" on a client (recording automation/client/docs_curve_key_values/20261218T160504Z-7ab1, made with our own automation tool, two sessions alike) and in a play test's server (recording parity-server/docs_curve_key_values/2026-12-18-123611-af32e0, three sessions alike)
+# docs conflict: rotation: the page's value is "rotation first 0.5 true, at 0.5 true, at 2 true"; Studio 0.751 prints "rotation error RotationCurve index is out of range" on a client (recording automation/client/docs_curve_key_values/20261219T131805Z-da84, made with our own automation tool, two sessions alike) and in a play test's server (recording parity-server/docs_curve_key_values/2026-12-18-123611-af32e0, three sessions alike)
+# re-recorded 2026-12-19: the takes this file first cited came from a place where every probe started when the session joined, and were withdrawn; the takes cited now are the same probes recorded again, each started on its own, and print the same lines
 float first 0.5 4, at 0.5 4, at 2 -3
 rotation error RotationCurve index is out of range
