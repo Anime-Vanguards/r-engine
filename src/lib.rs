@@ -59,6 +59,7 @@ pub mod serve;
 pub mod services;
 pub mod signal;
 pub mod sound_length;
+pub mod sound_wave;
 pub mod video_info;
 pub mod styles;
 pub(crate) mod sort;

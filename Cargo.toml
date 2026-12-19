@@ -93,7 +93,7 @@ toml = "0.5.11"
 yaml-rust2 = "0.10.3"
 # A Sound's TimeLength (src/sound_length.rs): the Ogg reader alone, which walks a stream's pages and packets without decoding
 # them; Roblox delivers sounds as Ogg Vorbis (docs/engine.md "Sounds")
-symphonia = { version = "0.6.1", default-features = false, features = ["ogg"] }
+symphonia = { version = "0.6.1", default-features = false, features = ["ogg", "vorbis", "mp3"] }
 # EncodingService (src/services/encoding.rs): the versions rbx_binary and its dependencies build already
 zstd = "0.13.3"
 base64 = "0.13.1"

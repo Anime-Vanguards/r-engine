@@ -91,7 +91,7 @@ pub(crate) const CHECKED_EMULATED: &[(&str, &str)] = &[
     ("AssetService", "CreateDecalAsync"),
     ("AssetService", "CreateEditableImage"), ("AssetService", "CreateEditableImageAsync"),
     ("AssetService", "CreateEditableMesh"), ("AssetService", "CreateMeshPartAsync"), ("AssetService", "CreateSurfaceAppearanceAsync"),
-    ("AudioPlayer", "Cancel"), ("AudioPlayer", "Play"), ("AudioPlayer", "Stop"),
+    ("AudioPlayer", "Cancel"), ("AudioPlayer", "GetWaveformAsync"), ("AudioPlayer", "Play"), ("AudioPlayer", "Stop"),
     ("AvatarEditorService", "GetBatchItemDetails"),
     ("AvatarEditorService", "GetBatchItemDetailsAsync"),
     ("BasePart", "ApplyAngularImpulse"), ("BasePart", "ApplyImpulse"), ("BasePart", "ApplyImpulseAtPosition"),

@@ -425,6 +425,22 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     let Some(n) = names(engine) else { return };
     let reflection = engine.reflection.clone();
     let name = |member: &str| reflection.name_id(member);
+    // InputBinding.PointerIndex keeps a whole number from 0 to 10 (measured in a Studio 0.751 play test's client, two takes alike:
+    // -1 reads 0, 1.5 reads 1 and 100 reads 10; r-interface's recording parity/play_probe_111 of 2026-12-19)
+    if let Some(pointer_index) = name("PointerIndex") {
+        behaviors.add_setter(n.binding, pointer_index, Rc::new(move |lua, engine, id, value| {
+            let class = engine.state.borrow().dom.at(id).class;
+            let Some(info) = engine.reflection.class_property(class, pointer_index).cloned() else { return Ok(()) };
+            let Value::Number(number) = convert::coerce(lua, engine, &info, &value)? else { return Ok(()) };
+            if number.is_nan() {
+                return Ok(());
+            }
+            let hooks = engine.hooks.borrow();
+            let mut state = engine.state.borrow_mut();
+            core::raw_set(&mut state, &engine.reflection, &hooks, id, pointer_index, Value::Number(number.trunc().clamp(0.0, 10.0)));
+            Ok(())
+        }));
+    }
     if let Some(fire_name) = name("Fire") {
         behaviors.add_method(n.action, fire_name, method(|_, engine, id, args| {
             let names = names(engine).expect("installed");

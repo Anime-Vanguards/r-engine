@@ -317,6 +317,14 @@ fn audio_mut(state: &mut State) -> Option<&mut Audio> {
     state.sounds.audio.as_deref_mut()
 }
 
+/// The most values AudioPlayer:GetWaveformAsync gives (measured: 100,000 asked for gives 8,192)
+const WAVEFORM_MOST: usize = 8192;
+
+/// A method's one table result
+fn values_of(table: LuaTable) -> LuaMultiValue {
+    values([LuaValue::Table(table)])
+}
+
 fn in_data_model(state: &State, id: InstanceId) -> bool {
     state.collection.game.is_some_and(|game| id == game || state.dom.is_descendant_of(id, game))
 }
@@ -1696,6 +1704,46 @@ pub(crate) fn install(engine: &Rc<Engine>) {
         if let Some(member) = name(member) {
             behaviors.add_method(player_class, member, method(move |_, engine, id, args| schedule(engine, id, args, stop)));
         }
+    }
+    // AudioPlayer:GetWaveformAsync(timeRange, samples): its loaded asset's samples on one channel over timeRange (sound_wave.rs).
+    // Measured in a Studio 0.751 play test's client (r-interface's recording parity/play_probe_116 of 2026-12-19, two takes alike, two
+    // published sounds): ceil(samples) values (1.5 gives 2), at most 8192, signed and within -1 and 1; none for a count under 1 or a
+    // range that starts past the asset's end; an AudioPlayer out of a DataModel raises. Which sample each value is Roblox does not say,
+    // and the recording doesn't pin it: here the one at the start of each of the equal parts. One not loaded yet gives none.
+    if let Some(member) = name("GetWaveformAsync") {
+        let n = names.clone();
+        behaviors.add_method(player_class, member, method(move |lua, engine, id, args| {
+            let (asset, length) = {
+                let state = engine.state.borrow();
+                if !in_data_model(&state, id) {
+                    return raise("GetWaveformAsync cannot be called on AudioPlayers that are not in a DataModel");
+                }
+                let length = match player(&state, id).load {
+                    Load::Ready(length) => Some(length),
+                    _ => None,
+                };
+                (asset_of(&state, &n, id), length)
+            };
+            let Value::NumberRange(range) = convert::from_lua(args.get(1)) else { return raise("Argument 1 missing or nil") };
+            let wanted = args.number(2).unwrap_or(0.0);
+            let count = if wanted.is_finite() && wanted >= 1.0 { (wanted.ceil() as usize).min(WAVEFORM_MOST) } else { 0 };
+            let (start, end) = (f64::from(range.min).max(0.0), f64::from(range.max));
+            let values = match length {
+                Some(length) if count > 0 && start < length => {
+                    let end = end.min(length).max(start);
+                    let wave = crate::world::sound::asset_file(engine, &asset)
+                        .and_then(|file| std::fs::read(file).ok())
+                        .and_then(|bytes| crate::sound_wave::mono(bytes).ok());
+                    match wave {
+                        Some((wave, rate)) => crate::sound_wave::sampled(&wave, rate, start, end, count),
+                        None => Vec::new(),
+                    }
+                }
+                _ => Vec::new(),
+            };
+            let table = lua.create_sequence_from(values)?;
+            Ok(values_of(table))
+        }));
     }
     if let Some(member) = name("Cancel") {
         behaviors.add_method(player_class, member, method(|_, engine, _, args| {

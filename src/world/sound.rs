@@ -1388,6 +1388,19 @@ pub(crate) fn length_of(engine: &Engine, uri: &Str) -> Option<Result<f64, String
     Some(found)
 }
 
+/// The file of SoundId `uri` [`length_of`] reads, when it is on this machine: an `--animations` folder's `<id>.ogg` or `<id>.mp3`, else
+/// the download cache's `<state dir>/sounds/<id>` (fetched by [`length_of`] as the sound loaded); None for Studio's own content
+pub(crate) fn asset_file(engine: &Engine, uri: &Str) -> Option<std::path::PathBuf> {
+    let text = String::from_utf8_lossy(uri.as_bytes());
+    let asset = crate::content_id::asset(&text)?;
+    if let Some(given) = crate::animation::given_file(engine, &asset.file_stem(), &["ogg", "mp3"]) {
+        return Some(given);
+    }
+    let cache = engine.state.borrow_mut().sounds.sounds_dir.get_or_insert_with(|| crate::state_dir(&engine.options.repo).join("sounds")).clone();
+    let cached = cache.join(asset.file_stem());
+    cached.is_file().then_some(cached)
+}
+
 /// Whether a Sound in the DataModel holds `uri` loaded now ([`Sounds::held`]): an AudioPlayer of it loads at once (services/audio.rs)
 pub(crate) fn held_loaded(state: &State, uri: &Str) -> bool {
     state.sounds.held.contains_key(uri)
