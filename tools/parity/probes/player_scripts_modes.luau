@@ -38,3 +38,7 @@ end))
 -- (at the end, so the recorded lines' positions stay as recorded)
 -- members: PlayerScripts:RegisterComputerCameraMovementMode, PlayerScripts:RegisterComputerMovementMode
 -- members: PlayerScripts:RegisterTouchCameraMovementMode, PlayerScripts:RegisterTouchMovementMode
+-- (each Clear returns nothing, before the Registers and after them, and takes an argument it ignores; a server's player has no
+-- PlayerScripts and none can be made, so a client's is the only one: coordinator's ruling 2026-12-19, a matching return counts)
+-- members: PlayerScripts:ClearComputerCameraMovementModes, PlayerScripts:ClearComputerMovementModes
+-- members: PlayerScripts:ClearTouchCameraMovementModes, PlayerScripts:ClearTouchMovementModes
