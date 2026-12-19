@@ -513,7 +513,7 @@ fn part_methods_answer_as_a_client_does() {
         Lid.CFrame, Lid.CanCollide, Grown.CanCollide = CFrame.new(600, 63.5, 40), true, true
         Is(Grown:Resize(Enum.NormalId.Top, 3), false, "blocked")
         Is(Grown.Size, Vector3.new(4, 3, 4), "unchanged")
-        -- Studio 0.751 (tools/parity/probes/studio_resize_overlap.luau): up to 0.01 stud into a part that can collide is allowed, the whole box counts
+        -- r-engine's rule, pending a new Studio recording (world/parts.rs RESIZE_OVERLAP): up to 0.01 stud into a part that can collide is allowed, the whole box counts
         Lid.CFrame = CFrame.new(600, 63.995, 40)
         Is(Grown:Resize(Enum.NormalId.Top, 1), true, "0.005 into the lid")
         Is(Grown:Resize(Enum.NormalId.Right, 1), true, "sideways, still 0.005 into the lid")
