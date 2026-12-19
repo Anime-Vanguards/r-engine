@@ -428,6 +428,87 @@ fn a_bone_is_posed_only_under_its_parent_poses_name() {
     );
 }
 
+/// An Animator posing a skinned body's Bones carries the parts held on them by RigidConstraints (an outfit's pieces), each where
+/// its Bone's animation puts it (joints.rs attached_parts): the pieces move as the clip plays, and stay at rest with no clip.
+#[test]
+fn an_animator_carries_parts_held_on_its_bones() {
+    check(
+        r#"
+        local Model = Instance.new("Model")
+        local Root = Instance.new("Part")
+        Root.Name = "Root"
+        Root.Anchored = true
+        Root.CFrame = CFrame.new(0, 3, 0)
+        Root.Parent = Model
+        local Body = Instance.new("MeshPart")
+        Body.Name = "Body"
+        Body.CFrame = Root.CFrame * CFrame.new(0, -1, 0)
+        Body.Parent = Model
+        local Weld = Instance.new("WeldConstraint")
+        Weld.Part0, Weld.Part1 = Root, Body
+        Weld.Parent = Body
+        local Hip = Instance.new("Bone")
+        Hip.Name = "Hip"
+        Hip.CFrame = CFrame.new(0, 1, 0)
+        Hip.Parent = Body
+        local Arm = Instance.new("Bone")
+        Arm.Name = "Arm"
+        Arm.CFrame = CFrame.new(1.5, 0.5, 0)
+        Arm.Parent = Hip
+        local Anchor = Instance.new("Attachment")
+        Anchor.CFrame = CFrame.new(0, -1, 0)
+        Anchor.Parent = Arm
+        local Sleeve = Instance.new("Part")
+        Sleeve.Name = "Sleeve"
+        Sleeve.Parent = Model
+        local Bind = Instance.new("Attachment")
+        Bind.Parent = Sleeve
+        local Hold = Instance.new("RigidConstraint")
+        Hold.Attachment0, Hold.Attachment1 = Anchor, Bind
+        Hold.Parent = Bind
+        local Controller = Instance.new("AnimationController")
+        Controller.Parent = Model
+        local Animator = Instance.new("Animator")
+        Animator.Parent = Controller
+        Model.Parent = workspace
+        local Rest = Sleeve.CFrame
+        task.wait(0.1)
+        assert((Sleeve.Position - Rest.Position).Magnitude < 1e-3, "the sleeve moved with no clip")
+        local Sequence = Instance.new("KeyframeSequence")
+        Sequence.Loop = true
+        for _, Time in { 0, 1 } do
+            local Keyframe = Instance.new("Keyframe")
+            Keyframe.Time = Time
+            local Part = Instance.new("Pose")
+            Part.Name = "Body"
+            Part.Weight = 0
+            Part.Parent = Keyframe
+            local HipPose = Instance.new("Pose")
+            HipPose.Name = "Hip"
+            HipPose.Weight = 0
+            HipPose.Parent = Part
+            local ArmPose = Instance.new("Pose")
+            ArmPose.Name = "Arm"
+            ArmPose.CFrame = CFrame.Angles(math.rad(-80), 0, 0)
+            ArmPose.Parent = HipPose
+            Keyframe.Parent = Sequence
+        end
+        local Animation = Instance.new("Animation")
+        Animation.AnimationId = Provider:RegisterKeyframeSequence(Sequence)
+        Animator:LoadAnimation(Animation):Play(0)
+        task.wait(0.2)
+        assert(near(angle(Arm.Transform), math.rad(-80)), "the clip did not pose the Bone: " .. angle(Arm.Transform))
+        local function close(a, b)
+            return (a.Position - b.Position).Magnitude < 1e-3 and (a.LookVector - b.LookVector).Magnitude < 1e-3 and (a.UpVector - b.UpVector).Magnitude < 1e-3
+        end
+        local Held = Arm.TransformedWorldCFrame * Anchor.CFrame * Bind.CFrame:Inverse()
+        assert(close(Sleeve.CFrame, Held), "the sleeve did not follow its Bone")
+        assert((Sleeve.Position - Rest.Position).Magnitude > 1, "the sleeve stayed at rest")
+        "#,
+        1.0,
+    );
+}
+
 /// Two Animators on one model pose its joints, and the one stepped later leaves its pose (a character's cape bones had
 /// two). The order is the Animators' creation, not their slots: a slot is reused when the collector frees an instance, which differs
 /// between two runs of one scene, and the map of posed Animators visited them by slot hash. Both engines make 300 instances before the

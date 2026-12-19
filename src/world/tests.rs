@@ -1833,6 +1833,96 @@ fn an_animation_constraint_joins_its_attachments_parts() {
     );
 }
 
+/// A RigidConstraint on a Bone, or on an Attachment under a Bone, joins the part the Bones hang from and holds its other part where
+/// the Bone's animation puts it (Roblox's "Changes to Bones and Constraints", 2021-11-04: "Constraints attached to Bones will use the
+/// animated position of those Bones"; joints.rs attached_parts): a skinned body's outfit pieces held on its Bones. A Transform write
+/// places the piece with the simulation step, as a CFrame write to a Bone of the chain does; moving a Bone of the chain under another
+/// part re-points the joint at once.
+#[test]
+fn a_rigid_constraint_on_a_bone_holds_its_part_where_the_animation_puts_the_bone() {
+    check_running(
+        "play",
+        r#"
+        local RunService = game:GetService("RunService")
+        local Body = Instance.new("Part")
+        Body.Anchored = true
+        Body.CFrame = CFrame.new(4, 3, -2) * CFrame.Angles(0, 0.4, 0)
+        Body.Parent = workspace
+        local Root = Instance.new("Bone")
+        Root.Name = "Root"
+        Root.CFrame = CFrame.new(0, 0.5, 0)
+        Root.Parent = Body
+        local Arm = Instance.new("Bone")
+        Arm.Name = "Arm"
+        Arm.CFrame = CFrame.new(1.5, 0.5, 0)
+        Arm.Parent = Root
+        local Anchor = Instance.new("Attachment")
+        Anchor.CFrame = CFrame.new(0, -1, 0)
+        Anchor.Parent = Arm
+        local Sleeve = Instance.new("Part")
+        Sleeve.Size = Vector3.new(1, 2, 1)
+        Sleeve.Parent = workspace
+        local Bind = Instance.new("Attachment")
+        Bind.CFrame = CFrame.new(0, 0.25, 0)
+        Bind.Parent = Sleeve
+        local Hold = Instance.new("RigidConstraint")
+        Hold.Attachment0, Hold.Attachment1 = Anchor, Bind
+        Hold.Parent = Sleeve
+        local function Held()
+            return Arm.TransformedWorldCFrame * Anchor.CFrame * Bind.CFrame:Inverse()
+        end
+        assert(Hold.Active and Sleeve.AssemblyRootPart == Body, "an attachment under a Bone joined nothing")
+        assert(near(Sleeve.CFrame, Held()), "not placed on the Bone at once")
+        task.wait()
+        -- a Bone's Transform (an Animator's pose) places the sleeve with the step, the parent Bone's as well as its own
+        Root.Transform = CFrame.Angles(0, 0, math.rad(20))
+        Arm.Transform = CFrame.new(0, 0.1, 0) * CFrame.Angles(math.rad(-70), 0, 0)
+        local Rest = Sleeve.CFrame
+        assert(not near(Held(), Rest), "the pose did not move the Bone")
+        local AtPre, AtPost
+        local Pre, Post
+        Pre = RunService.PreSimulation:Connect(function() AtPre = Sleeve.CFrame Pre:Disconnect() end)
+        Post = RunService.PostSimulation:Connect(function() AtPost = Sleeve.CFrame Post:Disconnect() end)
+        task.wait()
+        assert(AtPre and near(AtPre, Rest) and AtPost and near(AtPost, Held()), "the pose did not apply after PreSimulation")
+        -- a CFrame write to a Bone of the chain waits for the step too
+        Root.CFrame = Root.CFrame * CFrame.new(0, 0.5, 0)
+        assert(not near(Sleeve.CFrame, Held()), "a Bone's CFrame placed at once")
+        task.wait()
+        assert(near(Sleeve.CFrame, Held()), "a Bone's CFrame did not place with the step")
+        -- the body carries the sleeve
+        Body.CFrame = Body.CFrame * CFrame.new(0, 2, 0)
+        assert(near(Sleeve.CFrame, Held()), "the sleeve did not follow the body")
+        -- a Bone used as the attachment itself, posed by its own Transform
+        local Hand = Instance.new("Bone")
+        Hand.Name = "Hand"
+        Hand.CFrame = CFrame.new(0, -2, 0)
+        Hand.Parent = Arm
+        local Glove = Instance.new("Part")
+        Glove.Parent = workspace
+        local Grip = Instance.new("Attachment")
+        Grip.Parent = Glove
+        local Held2 = Instance.new("RigidConstraint")
+        Held2.Attachment0, Held2.Attachment1 = Hand, Grip
+        Held2.Parent = Glove
+        assert(Held2.Active and Glove.AssemblyRootPart == Body and near(Glove.CFrame, Hand.TransformedWorldCFrame), "a Bone as Attachment0 joined nothing")
+        Hand.Transform = CFrame.Angles(0, math.rad(45), 0)
+        task.wait()
+        assert(near(Glove.CFrame, Hand.TransformedWorldCFrame), "a Bone's own Transform did not place its part")
+        -- the chain moved under another part re-points the joints at once; out of the world, they link nothing
+        local Other = Instance.new("Part")
+        Other.Anchored = true
+        Other.CFrame = CFrame.new(-6, 1, 0)
+        Other.Parent = workspace
+        Root.Parent = Other
+        assert(Sleeve.AssemblyRootPart == Other and Glove.AssemblyRootPart == Other and near(Sleeve.CFrame, Held()), "not re-pointed with the chain")
+        Root.Parent = nil
+        assert(not Hold.Active and Sleeve.AssemblyRootPart == Sleeve and Glove.AssemblyRootPart == Glove, "a chain out of the world still joined")
+        "#,
+        0.3,
+    );
+}
+
 #[test]
 fn a_motor6d_transform_applies_in_edit_mode_too() {
     check_running(

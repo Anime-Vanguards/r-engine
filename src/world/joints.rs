@@ -97,7 +97,8 @@
 //! A legacy Motor turns by its CurrentAngle toward its DesiredAngle ([`legacy_angle`], [`step_motors`]). Each part's list of all its
 //! active joints ([`Joints::listed`]) answers world/parts.rs (GetJoints, GetConnectedParts, JointInstance.Active, BreakJoints).
 //! An AnimationConstraint with IsKinematic on is a rigid joint of its own kind between its attachments' parts, posed by its
-//! Transform as a Motor6D, and a RigidConstraint one whose Transform is the identity ([`attached_parts`]: what places them when;
+//! Transform as a Motor6D, and a RigidConstraint one whose Transform is the identity, an attachment on an animated Bone (or under
+//! one) where the animation puts it ([`attached_parts`]: what places them when;
 //! both in each part's list of all its joints, an AnimationConstraint that is not kinematic too, linking nothing). Not modelled:
 //! the other constraints (solver-driven, nothing is simulated).
 
@@ -124,8 +125,9 @@ enum Kind {
     /// A rigid JointInstance: C0, C1 (and a Motor6D's Transform)
     Joint,
     WeldConstraint,
-    /// A kinematic AnimationConstraint or a RigidConstraint: its parts are its attachments' parents, its C0 and C1 their CFrames,
-    /// and an AnimationConstraint's Transform poses it as a Motor6D's does ([`attached_parts`])
+    /// A kinematic AnimationConstraint or a RigidConstraint: its parts are the parts its attachments hang from (their parents, or
+    /// through Bones), its C0 and C1 their frames there, and an AnimationConstraint's Transform poses it as a Motor6D's does
+    /// ([`attached_parts`])
     Attached,
 }
 
@@ -178,10 +180,23 @@ struct Setup {
     list_modes: Option<listed::Modes>,
     /// Whether each class is a BasePart, by class id (an attachment's parent is an attached joint's part: [`attached_parts`])
     parts: Vec<bool>,
+    /// What each class is to an attached joint's attachment hanging from its part ([`hung`]), by class id: an Attachment, and a Bone
+    hangs: Vec<Hang>,
     /// Kind by class id
     kinds: Vec<Kind>,
     /// The order a client takes each class's links in when it joins parts to anchored ones, by class id ([`claims`])
     ranks: Vec<u8>,
+}
+
+/// What a class is to an attached joint's attachment hanging from its part ([`hung`]).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Hang {
+    /// Not an attachment: a chain of them stops here
+    None,
+    /// An Attachment: its CFrame
+    Attachment,
+    /// A Bone: its CFrame times its Transform, where its animation puts it
+    Bone,
 }
 
 impl Setup {
@@ -191,6 +206,10 @@ impl Setup {
 
     fn is_part_class(&self, class: ClassId) -> bool {
         self.parts.get(class as usize).copied().unwrap_or(false)
+    }
+
+    fn hang(&self, class: ClassId) -> Hang {
+        self.hangs.get(class as usize).copied().unwrap_or(Hang::None)
     }
 
     /// Where a joint of `class` comes in [`claims`]' order: a Weld, ManualWeld, Snap, Glue or ManualGlue 0, a RigidConstraint 1, a
@@ -299,6 +318,11 @@ pub struct Joints {
     /// attachment's move to another part re-points them, its CFrame write places them with the simulation step ([`attachment_changed`])
     by_attachment: FxHashMap<InstanceId, Vec<InstanceId>>,
     attachments_of: FxHashMap<InstanceId, [Option<InstanceId>; 2]>,
+    /// The Bones and Attachments that each attached joint's attachments hang from below their parts ([`hung`]), and the joints each
+    /// carries so: a Bone's Transform write, or a CFrame write to one of them, places those joints' parts with the simulation step,
+    /// and moving one re-points them ([`carrier_changed`], [`track_carriers`])
+    by_carrier: FxHashMap<InstanceId, Vec<InstanceId>>,
+    carriers_of: FxHashMap<InstanceId, Vec<InstanceId>>,
     /// Motor6Ds and attached joints whose Transform (or attachments' CFrame, or IsKinematic) changed since the last simulation step
     pending: Vec<InstanceId>,
     /// Per-slot epoch stamp deduplicating [`Joints::pending`] in O(1) instead of `pending.contains`
@@ -1234,6 +1258,18 @@ pub fn install(engine: &Rc<Engine>) {
         rigid_constraint,
         list_modes: solver_lists.then(|| listed::Modes::new(reflection)),
         parts: reflection.classes.iter().map(|info| info.is_a(base_part)).collect(),
+        hangs: {
+            let (attachment, bone) = (class("Attachment"), class("Bone"));
+            reflection
+                .classes
+                .iter()
+                .map(|info| match (is(info, bone), is(info, attachment)) {
+                    (true, _) => Hang::Bone,
+                    (false, true) => Hang::Attachment,
+                    _ => Hang::None,
+                })
+                .collect()
+        },
         kinds,
         ranks,
     };
@@ -1951,6 +1987,12 @@ fn forget(state: &mut State, id: InstanceId) {
         // (a freed attachment's joints name nothing there now: reference filters it out)
         joints.by_attachment.remove(&id);
     }
+    if !joints.carriers_of.is_empty() {
+        if let Some(was) = joints.carriers_of.remove(&id) {
+            untrack_carriers(joints, id, &was);
+        }
+        joints.by_carrier.remove(&id);
+    }
 }
 
 fn setup_of(state: &State) -> Option<Rc<Setup>> {
@@ -2014,11 +2056,83 @@ fn attachments(state: &State, setup: &Setup, joint: InstanceId) -> [Option<Insta
 /// A RigidConstraint is such a joint whose Transform is the identity, always kinematic, by the same rules (Studio 0.747, a playing
 /// client and its server, two sessions each: placed to 1e-6, the root, Active, each change's placing at once or after
 /// PreSimulation, Position / Orientation writes, homes: tools/parity/probes/rigid_constraints.luau). An Animator does not pose it.
+///
+/// An attachment may be a Bone, or hang from its part through Bones and Attachments (an Attachment under a Bone): its part is the
+/// part the chain hangs from, and its C0 or C1 its frame relative to that part, each Bone in the chain where its animation puts it
+/// (CFrame * Transform, its own too) ([`hung`]). Roblox's announcement "Changes to Bones and Constraints" (2021-11-04,
+/// https://devforum.roblox.com/t/changes-to-bones-and-constraints/1535644): "Constraints attached to Bones will use the animated
+/// position of those Bones", the Bones taken "just like they were Attachments"; an Attachment under a Bone goes with the Bone's
+/// animated frame as [`super::hung_from`] measured it in Studio. A Bone's Transform write, or a CFrame write to a Bone or an
+/// Attachment of the chain, places the parts with the simulation step as the joint's own Transform does; moving one of them
+/// re-points the joint at once ([`carrier_changed`]). Not measured: when a client places the parts after an Animator poses the
+/// Bones (taken as a Motor6D's: after PreSimulation).
 fn attached_parts(state: &State, setup: &Setup, joint: InstanceId) -> [Option<InstanceId>; 2] {
-    attachments(state, setup, joint).map(|attachment| {
-        let parent = state.dom.parent_of(attachment?)?;
-        setup.is_part_class(state.dom.at(parent).class).then_some(parent)
-    })
+    attachments(state, setup, joint).map(|attachment| hung_part(state, setup, attachment?))
+}
+
+/// The part an attached joint's attachment hangs from ([`attached_parts`]): its parent, or the parent of the chain of Bones and
+/// Attachments above it; `None` when the chain ends anywhere else (an attachment in a Folder links nothing, as before).
+fn hung_part(state: &State, setup: &Setup, attachment: InstanceId) -> Option<InstanceId> {
+    let mut at = attachment;
+    loop {
+        let parent = state.dom.parent_of(at)?;
+        let class = state.dom.at(parent).class;
+        if setup.is_part_class(class) {
+            return Some(parent);
+        }
+        if setup.hang(class) == Hang::None {
+            return None;
+        }
+        at = parent;
+    }
+}
+
+/// An attachment's own frame below what it hangs from ([`hung`]): a Bone's CFrame * Transform, any other's CFrame.
+fn hung_local(state: &State, setup: &Setup, id: InstanceId) -> Affine3A {
+    let own = cframe_of(state, setup, id);
+    if setup.hang(state.dom.at(id).class) == Hang::Bone {
+        own * frame::affine_of(state.dom.raw_get(id, setup.transform))
+    } else {
+        own
+    }
+}
+
+/// Whether an attachment hangs straight from a part, its frame its CFrame (no Bone or Attachment between: [`hung`]).
+fn hangs_straight(state: &State, setup: &Setup, attachment: InstanceId) -> bool {
+    state.dom.parent_of(attachment).is_some_and(|parent| setup.is_part_class(state.dom.at(parent).class)) && setup.hang(state.dom.at(attachment).class) != Hang::Bone
+}
+
+/// An attached joint's attachment's frame relative to the part it hangs from ([`attached_parts`]): its own ([`hung_local`]) under
+/// those of the Bones and Attachments above it, multiplied from the part down. The chain is walked up with the frames kept, the
+/// first few in place, not recursed through (a script can nest attachments deeper than a stack holds frames for, as
+/// [`super::hung_from`] keeps them). The identity where it hangs from no part.
+fn hung(state: &State, setup: &Setup, attachment: InstanceId) -> Affine3A {
+    const INLINE: usize = 8;
+    let mut inline = [Affine3A::IDENTITY; INLINE];
+    let mut spill: Vec<Affine3A> = Vec::new();
+    let mut count = 0;
+    let mut at = attachment;
+    loop {
+        let own = hung_local(state, setup, at);
+        if count < INLINE {
+            inline[count] = own;
+        } else {
+            spill.push(own);
+        }
+        count += 1;
+        let Some(parent) = state.dom.parent_of(at) else { return Affine3A::IDENTITY };
+        let class = state.dom.at(parent).class;
+        if setup.is_part_class(class) {
+            break;
+        }
+        if setup.hang(class) == Hang::None {
+            return Affine3A::IDENTITY;
+        }
+        at = parent;
+    }
+    let get = |index: usize| if index < INLINE { inline[index] } else { spill[index - INLINE] };
+    // (from the top down, starting at the top's own frame: a lone attachment's frame is its CFrame to the bit)
+    (0..count - 1).rev().fold(get(count - 1), |frame, index| frame * get(index))
 }
 
 /// Whether an attached joint is kinematic: an AnimationConstraint with IsKinematic on, a RigidConstraint always; one that is not
@@ -2030,7 +2144,7 @@ fn kinematic(state: &State, setup: &Setup, joint: InstanceId) -> bool {
 /// [`across`] for an attached joint: its attachments' CFrames its C0 and C1, its Transform (the identity while it places its parts
 /// at rest: [`kinematic_changed`]), Attachment0's part its Part0.
 fn attached_across(state: &State, setup: &Setup, joint: InstanceId, from: InstanceId) -> Affine3A {
-    let [c0, c1] = attachments(state, setup, joint).map(|attachment| attachment.map_or(Affine3A::IDENTITY, |attachment| cframe_of(state, setup, attachment)));
+    let [c0, c1] = attachments(state, setup, joint).map(|attachment| attachment.map_or(Affine3A::IDENTITY, |attachment| hung(state, setup, attachment)));
     let transform = if state.joints.resting == Some(joint) { Affine3A::IDENTITY } else { frame::affine_of(state.dom.raw_get(joint, setup.transform)) };
     let forward = c0 * transform * inverse(&c1);
     if attached_parts(state, setup, joint)[0] == Some(from) { forward } else { inverse(&forward) }
@@ -2063,6 +2177,7 @@ fn index_joint(state: &mut State, reflection: &Reflection, setup: &Setup, joint:
 fn reindex(state: &mut State, reflection: &Reflection, setup: &Setup, joint: InstanceId, keep_up: bool) -> [Flip; 2] {
     if state.joints.attached_made != 0 && setup.kind(state.dom.at(joint).class).attachments() {
         track_attachments(state, setup, joint);
+        track_carriers(state, setup, joint);
     }
     let parts = parts_of(state, setup, joint);
     let homed = joint_home(state, joint).is_some();
@@ -2125,6 +2240,68 @@ fn untrack_attachments(joints: &mut Joints, joint: InstanceId, was: [Option<Inst
             if list.is_empty() {
                 joints.by_attachment.remove(&attachment);
             }
+        }
+    }
+}
+
+/// Keeps [`Joints::by_carrier`] as an attached joint's attachments hang from their parts now: the Bones and Attachments above each,
+/// below its part ([`hung`]). Other constraints have none.
+fn track_carriers(state: &mut State, setup: &Setup, joint: InstanceId) {
+    let mut now: Vec<InstanceId> = Vec::new();
+    if setup.kind(state.dom.at(joint).class) == Kind::Attached {
+        for attachment in attachments(state, setup, joint).into_iter().flatten() {
+            let mut at = attachment;
+            while let Some(parent) = state.dom.parent_of(at) {
+                if setup.hang(state.dom.at(parent).class) == Hang::None {
+                    break;
+                }
+                now.push(parent);
+                at = parent;
+            }
+        }
+    }
+    let joints = &mut state.joints;
+    if joints.carriers_of.get(&joint).map_or(now.is_empty(), |was| *was == now) {
+        return;
+    }
+    if let Some(was) = joints.carriers_of.remove(&joint) {
+        untrack_carriers(joints, joint, &was);
+    }
+    for &carrier in &now {
+        let list = joints.by_carrier.entry(carrier).or_default();
+        if !list.contains(&joint) {
+            list.push(joint);
+        }
+    }
+    if !now.is_empty() {
+        joints.carriers_of.insert(joint, now);
+    }
+}
+
+fn untrack_carriers(joints: &mut Joints, joint: InstanceId, was: &[InstanceId]) {
+    for carrier in was {
+        if let Some(list) = joints.by_carrier.get_mut(carrier) {
+            list.retain(|&kept| kept != joint);
+            if list.is_empty() {
+                joints.by_carrier.remove(carrier);
+            }
+        }
+    }
+}
+
+/// A Bone or an Attachment that attached joints' attachments hang from changed ([`track_carriers`]): a Bone's Transform or its or an
+/// Attachment's CFrame (`placed`: the joints place their parts with the simulation step), or its parent (the joints are re-pointed to
+/// the part the chain hangs from now, placing at once), as a change to the attachments themselves does ([`attachment_changed`]).
+fn carrier_changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, carrier: InstanceId, placed: bool) {
+    let Some(joints) = state.joints.by_carrier.get(&carrier).cloned() else { return };
+    for joint in joints {
+        if !alive(state, joint) || setup.kind(state.dom.at(joint).class) != Kind::Attached {
+            continue;
+        }
+        if placed {
+            transform_written(state, setup, joint);
+        } else if let Some(name) = setup.attachment0 {
+            changed(state, reflection, hooks, joint, name, None);
         }
     }
 }
@@ -4064,28 +4241,32 @@ fn across_edge(state: &State, setup: &Setup, edge: &Edge) -> Affine3A {
             let c01_ver = state.joints.c01_version;
             let direct_ver = state.dom.direct_version;
             let (c0, inv_c1) = match edge.cache.get() {
+                // (kept only while each attachment hangs straight from its part: a Bone's frame, or one under a Bone, moves with
+                // writes to the chain above it, which no version here sees)
                 EdgeCache::Attached { att0, att1, c01_ver: cv, direct_ver: dv, c0, inv_c1 }
                     if cv == c01_ver
                         && dv == direct_ver
-                        && att0.is_none_or(|(id, ver)| state.dom.get(id).is_some_and(|i| i.version == ver))
-                        && att1.is_none_or(|(id, ver)| state.dom.get(id).is_some_and(|i| i.version == ver)) =>
+                        && att0.is_none_or(|(id, ver)| state.dom.get(id).is_some_and(|i| i.version == ver) && hangs_straight(state, setup, id))
+                        && att1.is_none_or(|(id, ver)| state.dom.get(id).is_some_and(|i| i.version == ver) && hangs_straight(state, setup, id)) =>
                 {
                     (c0, inv_c1)
                 }
                 _ => {
                     let atts = attachments(state, setup, edge.joint);
-                    let c0 = atts[0].map_or(Affine3A::IDENTITY, |a| cframe_of(state, setup, a));
-                    let c1 = atts[1].map_or(Affine3A::IDENTITY, |a| cframe_of(state, setup, a));
+                    let c0 = atts[0].map_or(Affine3A::IDENTITY, |a| hung(state, setup, a));
+                    let c1 = atts[1].map_or(Affine3A::IDENTITY, |a| hung(state, setup, a));
                     let inv_c1 = inverse(&c1);
                     let stamp = |a: Option<InstanceId>| a.map(|id| (id, state.dom.at(id).version));
-                    edge.cache.set(EdgeCache::Attached {
-                        att0: stamp(atts[0]),
-                        att1: stamp(atts[1]),
-                        c01_ver,
-                        direct_ver,
-                        c0,
-                        inv_c1,
-                    });
+                    if atts.iter().flatten().all(|&a| hangs_straight(state, setup, a)) {
+                        edge.cache.set(EdgeCache::Attached {
+                            att0: stamp(atts[0]),
+                            att1: stamp(atts[1]),
+                            c01_ver,
+                            direct_ver,
+                            c0,
+                            inv_c1,
+                        });
+                    }
                     (c0, inv_c1)
                 }
             };
@@ -4407,9 +4588,13 @@ fn changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: Instan
             return;
         }
         if !reflection.class(state.dom.at(id).class).is_a(setup.base_part) {
-            // (an attachment an attached joint names: its parts are placed with the simulation step)
+            // (an attachment an attached joint names, or a Bone or Attachment one hangs from: its parts are placed with the
+            // simulation step)
             if !state.joints.by_attachment.is_empty() && state.joints.by_attachment.contains_key(&id) {
                 attachment_changed(state, reflection, hooks, &setup, id, true);
+            }
+            if !state.joints.by_carrier.is_empty() && state.joints.by_carrier.contains_key(&id) {
+                carrier_changed(state, reflection, hooks, &setup, id, true);
             }
             return;
         }
@@ -4534,6 +4719,19 @@ fn changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: Instan
                 state.joints.mark_transformed(id);
             }
             transform_written(state, &setup, id);
+        } else if setup.hang(class) == Hang::Bone {
+            // (a Bone an attached joint names, or one its attachments hang from: the joint places its parts where the animation puts
+            // the Bone, with the simulation step)
+            if !state.joints.by_attachment.is_empty() && let Some(joints) = state.joints.by_attachment.get(&id).cloned() {
+                for joint in joints {
+                    if alive(state, joint) && setup.kind(state.dom.at(joint).class) == Kind::Attached {
+                        transform_written(state, &setup, joint);
+                    }
+                }
+            }
+            if !state.joints.by_carrier.is_empty() && state.joints.by_carrier.contains_key(&id) {
+                carrier_changed(state, reflection, hooks, &setup, id, true);
+            }
         }
     }
 }
@@ -5564,6 +5762,13 @@ pub fn reparented(state: &mut State, reflection: &Reflection, hooks: &Hooks, id:
         && let Some(setup) = setup_of(state)
     {
         attachment_changed(state, reflection, hooks, &setup, id, false);
+    }
+    // (a Bone or an Attachment an attached joint's attachment hangs from: the joint is re-pointed to where the chain hangs now)
+    if !state.joints.by_carrier.is_empty()
+        && state.joints.by_carrier.contains_key(&id)
+        && let Some(setup) = setup_of(state)
+    {
+        carrier_changed(state, reflection, hooks, &setup, id, false);
     }
     if !state.joints.by_attachment.is_empty() && let Some(setup) = setup_of(state) && setup.list_modes.is_some() {
         listed::moved_descendants(state, reflection, &setup, id, old_parent, new_parent);
