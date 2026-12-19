@@ -152,6 +152,13 @@ fn in_parallel_part(lua: &Lua, engine: &Engine) -> bool {
     engine.modules.borrow().parallel.modes.get(&key(&lua.current_thread())).copied().unwrap_or(false)
 }
 
+/// Whether the thread whose state is `thread` (a C function's own `lua_State`: a thread's pointer, as [`key`] takes it) runs in the
+/// parallel part of a running parallel phase: nothing is looked up while no phase runs (lua/thread_safety.rs)
+pub(crate) fn in_parallel(engine: &Engine, thread: usize) -> bool {
+    engine.parallel_phases.get() > 0
+        && engine.modules.try_borrow().is_ok_and(|modules| modules.parallel.modes.get(&thread).copied().unwrap_or(false))
+}
+
 /// A ConnectParallel handler of a fire: it runs at the next parallel point (instance.rs fire_immediate, scheduler.rs run_job).
 pub fn defer_parallel(engine: &Engine, thread: LuaThread, values: LuaMultiValue) {
     engine.modules.borrow_mut().parallel.pending.push(Work::Handler(thread, values));
@@ -231,6 +238,7 @@ fn parallel_phase(lua: &Lua, engine: &Rc<Engine>, threads: Vec<(LuaThread, LuaMu
             modules.parallel.modes.insert(key(thread), true);
         }
     }
+    engine.parallel_phases.set(engine.parallel_phases.get() + 1);
     for (thread, values) in &threads {
         crate::scheduler::resume(lua, engine, thread, values.clone());
     }
@@ -247,6 +255,7 @@ fn parallel_phase(lua: &Lua, engine: &Rc<Engine>, threads: Vec<(LuaThread, LuaMu
             crate::scheduler::resume(lua, engine, &thread, LuaMultiValue::new());
         }
     }
+    engine.parallel_phases.set(engine.parallel_phases.get().saturating_sub(1));
     let mut modules = engine.modules.borrow_mut();
     modules.parallel.phases.pop();
     for (thread, _) in &threads {

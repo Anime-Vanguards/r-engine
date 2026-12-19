@@ -181,6 +181,12 @@ struct Member {
     placed: bool,
     /// Precomputed write flags and prices for `Write::Plain` and `Write::Name`
     write_plan: linstance::WritePlan,
+    /// A `Call::Base` method the reference does not mark Safe: a parallel part's call is refused (lua/thread_safety.rs)
+    parallel_refused: bool,
+    /// A property the reference does not mark Safe: a parallel part's write is refused (lua/thread_safety.rs)
+    parallel_write: bool,
+    /// An event the reference does not mark Safe: a parallel part's read is refused (lua/thread_safety.rs)
+    parallel_read: bool,
 }
 
 fn base_method(name: NameId) -> Option<Base> {
@@ -216,10 +222,11 @@ fn compute_member(engine: &Engine, class: ClassId, key: NameId) -> Member {
     let base_class = reflection.class_id("Instance").expect("Instance class");
     // (a deprecated lower-case property is the property it stands for: its value, setter and Changed)
     let name = engine.member_name(class, key);
-    let mut member = Member { read: Read::Slow, write: Write::Slow, call: Call::NotMethod, index_fn: 0, call_fn: 0, cost: crate::cost::method(reflection.name(name)) as f32, name, placed: false, write_plan: linstance::EMPTY_WRITE_PLAN };
+    let mut member = Member { read: Read::Slow, write: Write::Slow, call: Call::NotMethod, index_fn: 0, call_fn: 0, cost: crate::cost::method(reflection.name(name)) as f32, name, placed: false, write_plan: linstance::EMPTY_WRITE_PLAN, parallel_refused: false, parallel_write: false, parallel_read: false };
     match engine.resolve_member(class, name) {
         Resolved::Property { property, getter, setter, write } => {
             member.placed = crate::world::gravity::placed_member(engine, class, name);
+            member.parallel_write = !super::thread_safety::is_safe(engine, class, name);
             let behaviors = engine.behaviors.borrow();
             let base_getter = |n: K| {
                 name == n as NameId
@@ -295,9 +302,13 @@ fn compute_member(engine: &Engine, class: ClassId, key: NameId) -> Member {
                 } else if owner.is_some() && owner == reflection.class_id("BindableEvent") && name == K::Fire as NameId {
                     member.call = Call::Base(Base::FireBindable);
                 }
+                member.parallel_refused = matches!(member.call, Call::Base(_)) && super::thread_safety::refusal(engine, class, name).is_some();
             }
         }
-        Resolved::Event => member.read = Read::Event,
+        Resolved::Event => {
+            member.read = Read::Event;
+            member.parallel_read = !super::thread_safety::is_safe(engine, class, name);
+        }
         Resolved::Callback => {}
         // (a property the code lacks the capability for: its read and write raise, before any child of its name is looked for)
         Resolved::Refused { .. } => {}
@@ -394,6 +405,9 @@ const EMPTY_MEMBER: Member = Member {
     name: 0,
     placed: false,
     write_plan: linstance::EMPTY_WRITE_PLAN,
+    parallel_refused: false,
+    parallel_write: false,
+    parallel_read: false,
 };
 
 #[inline]
@@ -1842,6 +1856,10 @@ unsafe fn index_fast(state: *mut ffi::lua_State) -> Out {
                 Out::Ret(1)
             }
             Read::Event => {
+                // (an event a parallel part may not read: lua/thread_safety.rs)
+                if read.parallel_read && super::actors::in_parallel(engine, state as usize) && !super::thread_safety::engine_frame(state) {
+                    return Out::Raise(super::thread_safety::message(engine, super::thread_safety::Use::Access, class, read.name), 0);
+                }
                 let signal = core::event_signal(&mut engine.state.borrow_mut(), &engine.reflection, id, name.unwrap_or_default());
                 ffi::lua_rawgeti_(state, REGISTRY, api.refs.signals);
                 if ffi::lua_rawgeti_(state, -1, signal as c_int + 1) == ffi::LUA_TNIL {
@@ -1928,6 +1946,10 @@ unsafe fn newindex_fast(state: *mut ffi::lua_State) -> Out {
             class = engine.state.borrow().dom.at(id).class;
         }
         let member = api.member(class, name);
+        // (a property a parallel part may not write, before its value is looked at: lua/thread_safety.rs)
+        if member.parallel_write && super::actors::in_parallel(engine, state as usize) && !super::thread_safety::engine_frame(state) {
+            return Out::Raise(super::thread_safety::message(engine, super::thread_safety::Use::Write, class, member.name), 0);
+        }
         let kind = ffi::lua_type(state, 3);
         match member.write {
             Write::Plain(property) => {
@@ -2319,6 +2341,11 @@ unsafe fn namecall_fast(state: *mut ffi::lua_State, replaced: bool) -> Out {
         }
         charge_method(api, engine, id, class, name, &member, lower_first, true);
         match member.call {
+            // (a method a parallel part may not call, before its self and arguments: lua/thread_safety.rs; the C function's state
+            // is the running thread's)
+            Call::Base(_) if member.parallel_refused && super::actors::in_parallel(engine, state as usize) && !super::thread_safety::engine_frame(state) => {
+                Out::Raise(super::thread_safety::refusal(engine, class, name).map(|text| text.to_string()).unwrap_or_default(), 0)
+            }
             Call::Base(base) => base_call(state, api, engine, id, class, base),
             Call::Function => Out::General,
             Call::NotMethod => Out::NotMethod,

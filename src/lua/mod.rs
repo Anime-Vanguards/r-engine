@@ -32,6 +32,7 @@ pub mod secret;
 pub(crate) mod sides;
 pub(crate) mod stand_ins;
 pub mod stubs;
+pub(crate) mod thread_safety;
 pub mod types;
 pub mod users;
 pub mod vector_methods;

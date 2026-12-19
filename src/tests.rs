@@ -9249,6 +9249,100 @@ fn actors_run_their_scripts_in_a_vm_of_their_own_in_studios_order() {
     assert_eq!(log, expected);
 }
 
+/// A parallel part's call of a method the API reference does not mark Safe raises "Function <class>.<method> is not safe to call
+/// in parallel" before its self and arguments, for an Instance method run inline (raw.rs), an engine behaviour in Rust and in Luau
+/// and a call through the method's value; a property write and an event read are refused too; the Safe ones and a Read Parallel
+/// property's read run, and every one runs in serial (lua/thread_safety.rs; Studio 0.751's client:
+/// tools/parity/probes/studio_parallel_unsafe.luau, parallel_yield_refused.luau).
+#[test]
+fn a_parallel_part_refuses_the_methods_the_reference_does_not_mark_safe() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    let call = start_script(
+        &lua,
+        &engine,
+        r##"
+        local Shared = SharedTable.new({ N = 0 })
+        game:GetService("SharedTableRegistry"):SetSharedTable("SafetyTest", Shared)
+        local Folder = Instance.new("Folder")
+        Folder.Parent = game:GetService("Players").LocalPlayer:FindFirstChildOfClass("PlayerScripts")
+        local Worker = Instance.new("LocalScript")
+        __setSource(Worker, [==[
+            local Shared = game:GetService("SharedTableRegistry"):GetSharedTable("SafetyTest")
+            local Assets = game:GetService("AssetService")
+            local function Add(Text)
+                local Index = SharedTable.increment(Shared, "N", 1) + 1
+                Shared["L" .. Index] = Text
+            end
+            local Calls = {
+                { "SetAttribute", function(P) P:SetAttribute("A", 1) end },
+                { "Destroy", function(P) P:Destroy() end },
+                { "Destroy-value", function(P) local F = P.Destroy F(P) end },
+                { "CreateEditableMeshAsync", function() Assets:CreateEditableMeshAsync() end },
+                { "FindFirstChild", function(P) P:FindFirstChild("x") end },
+                { "IsA", function(P) assert(P:IsA("Part")) end },
+                { "GetMass", function(P) P:GetMass() end },
+                { "Name-read", function(P) local _ = P.Name end },
+                { "Transparency-write", function(P) P.Transparency = 0.5 end },
+                { "Changed", function(P) P.Changed:Connect(function() end) end },
+            }
+            for _, Phase in { "serial", "parallel" } do
+                local Parts = {}
+                for Index = 1, #Calls do
+                    Parts[Index] = Instance.new("Part")
+                end
+                if Phase == "parallel" then
+                    task.desynchronize()
+                end
+                for Index, Call in Calls do
+                    local Ok, Message = pcall(Call[2], Parts[Index])
+                    Add(Phase .. " " .. Call[1] .. " " .. (if Ok then "ran" else (string.gsub(tostring(Message), "^.-:%d+: ", ""))))
+                end
+                if Phase == "parallel" then
+                    task.synchronize()
+                end
+            end
+            Shared.Done = true
+        ]==])
+        local Actor = Instance.new("Actor")
+        Worker.Parent = Actor
+        Actor.Parent = Folder
+        "##,
+    );
+    for _ in 0..4 {
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    }
+    if let Err(message) = call.finish(&lua, &engine) {
+        panic!("test script failed: {message}");
+    }
+    let output = run(
+        &lua,
+        &engine,
+        r#"
+        local Shared = game:GetService("SharedTableRegistry"):GetSharedTable("SafetyTest")
+        assert(Shared.Done, "the worker finished")
+        local Lines = {}
+        for Index = 1, Shared.N do
+            table.insert(Lines, Shared["L" .. Index])
+        end
+        print(table.concat(Lines, "|"))
+        "#,
+    );
+    let log = output.iter().rev().find_map(|line| line.strip_prefix("print: ")).expect("a log").to_string();
+    let refused = |method: &str| format!("parallel {} Function {method} is not safe to call in parallel", method.rsplit('.').next().unwrap());
+    let mut expected: Vec<String> = ["SetAttribute ran", "Destroy ran", "Destroy-value ran", "CreateEditableMeshAsync Argument 1 missing or nil", "FindFirstChild ran", "IsA ran", "GetMass ran", "Name-read ran", "Transparency-write ran", "Changed ran"]
+        .iter()
+        .map(|line| format!("serial {line}"))
+        .collect();
+    expected.extend([refused("Instance.SetAttribute"), refused("Instance.Destroy")]);
+    expected.push("parallel Destroy-value Function Instance.Destroy is not safe to call in parallel".into());
+    expected.push(refused("AssetService.CreateEditableMeshAsync"));
+    expected.extend(["parallel FindFirstChild ran".into(), "parallel IsA ran".into(), "parallel GetMass ran".into(), "parallel Name-read ran".to_string()]);
+    expected.push("parallel Transparency-write Property BasePart.Transparency is not safe to write in parallel".into());
+    expected.push("parallel Changed Event Object.Changed is not safe to access in parallel".into());
+    assert_eq!(log.split('|').collect::<Vec<_>>(), expected);
+}
+
 /// Actor messages as a 0.747 playing client delivers them (lua/actors.rs; tools/parity/probes/actor_messages.luau): a serial
 /// binding's handler one deferred step after the send (sent at a resumption point, after the Heartbeat handlers, ahead of what
 /// that point's pass left queued), a parallel binding's and a ConnectParallel handler's at the event's parallel point after its

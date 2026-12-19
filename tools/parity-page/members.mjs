@@ -92,6 +92,7 @@ export function readReference(text, file) {
 			else if (field === 'operation') item.operation = unquote(value);
 			else if (field === 'type_a') item.a = unquote(value);
 			else if (field === 'type_b') item.b = unquote(value);
+			else if (field === 'thread_safety') item.threadSafety = value;
 			continue;
 		}
 		const sub = /^ {6}(?:- (.+)|([a-z]+): (.+))$/.exec(line);

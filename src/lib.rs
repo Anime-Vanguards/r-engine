@@ -1441,6 +1441,9 @@ pub struct Engine {
     pub(crate) has_actor_vm: Cell<bool>,
     /// Whether any parallel work waits in `modules.parallel.pending` (lua/actors.rs)
     pub(crate) has_parallel_pending: Cell<bool>,
+    /// How many parallel phases are running (lua/actors.rs parallel_phase): none, and no call is refused for its thread safety
+    /// (lua/thread_safety.rs)
+    pub(crate) parallel_phases: Cell<u32>,
     /// Roblox's default player scripts this run's server put in (player_scripts.rs): the default Animate's code comes from them
     pub(crate) player_animate: RefCell<Option<Arc<player_scripts::Defaults>>>,
     /// This run's server put Roblox's default RbxCharacterSounds in (player_scripts.rs): its clients' character sounds are r-engine's
@@ -1537,6 +1540,7 @@ impl Engine {
             has_studio_vm: Cell::new(false),
             has_actor_vm: Cell::new(false),
             has_parallel_pending: Cell::new(false),
+            parallel_phases: Cell::new(0),
             player_animate: RefCell::new(None),
             default_sounds: Cell::new(false),
             gamepad_brand: Cell::new(None),

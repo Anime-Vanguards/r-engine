@@ -8,7 +8,7 @@ use mlua::prelude::*;
 
 use super::{
     Args, Flow, Ret, arguments, capabilities::{self, Permit}, convert, encode, instance_id, instance_value, none, raise,
-    raise_at_caller, raw, signal_value, typeof_value, values, wrapped,
+    raise_at_caller, raw, signal_value, thread_safety, typeof_value, values, wrapped,
 };
 use crate::{
     ClassId, Engine, InstanceId, K, NameId, State,
@@ -120,8 +120,9 @@ pub fn call_function(lua: &Lua, engine: &Rc<Engine>, class: ClassId, name: NameI
     let e = engine.clone();
     let method_name = engine.reflection.name(name).to_string();
     let signature = stand_in_signature(engine, owner, name);
+    let parallel = thread_safety::refusal(engine, owner, name);
     let function = super::create_boxed_fn(lua, Box::new(move |lua, args: LuaMultiValue| {
-        if let Err(flow) = permitted(&permit, lua, &e) {
+        if let Err(flow) = thread_safety::check(lua, &e, &parallel).and_then(|_| permitted(&permit, lua, &e)) {
             return encode(lua, Err(flow));
         }
         let args = Args::new(args);
@@ -182,7 +183,9 @@ fn method_function_uncached(lua: &Lua, engine: &Rc<Engine>, class: ClassId, name
     let declaring = engine.reflection.declaring_class(owner, name);
     let label = method_name.clone();
     let signature = stand_in_signature(engine, owner, name);
+    let parallel = thread_safety::refusal(engine, owner, name);
     let function = wrapped(lua, engine, &label, move |lua, args| {
+        thread_safety::check(lua, &e, &parallel)?;
         permitted(&permit, lua, &e)?;
         let args = Args::new(args);
         let Some(id) = args.instance(0) else {
@@ -226,8 +229,10 @@ fn lua_method(lua: &Lua, engine: &Rc<Engine>, owner: ClassId, name: NameId, func
         })?
     };
     // (an engine's Luau behaviour of a method a game script may not call refuses such code as a Rust behaviour does, before its
-    // body runs: lua/capabilities.rs EMULATED, Player:LoadCharacterBlocking's)
-    let wrapped = if is_engine && permit.is_none() {
+    // body runs: lua/capabilities.rs EMULATED, Player:LoadCharacterBlocking's; and one a parallel part may not call, its thread
+    // safety: lua/thread_safety.rs)
+    let parallel = thread_safety::refusal(engine, owner, name);
+    let wrapped = if is_engine && permit.is_none() && parallel.is_none() {
         function
     } else {
         // (the refusal and then its self first, as the Rust methods do: cfunction::over_luau_method)
@@ -240,12 +245,14 @@ fn lua_method(lua: &Lua, engine: &Rc<Engine>, owner: ClassId, name: NameId, func
                 }))?)
             }
         };
-        let refuse = match permit {
-            None => None,
-            Some(permit) => {
-                let e = engine.clone();
-                Some(super::create_boxed_fn(lua, Box::new(move |lua, _| super::encode(lua, permit.check(lua, &e).map(|_| super::none()))))?)
-            }
+        let refuse = if permit.is_none() && parallel.is_none() {
+            None
+        } else {
+            let e = engine.clone();
+            Some(super::create_boxed_fn(lua, Box::new(move |lua, _| {
+                let refused = thread_safety::check(lua, &e, &parallel).and_then(|_| permitted(&permit, lua, &e));
+                super::encode(lua, refused.map(|_| super::none()))
+            }))?)
         };
         super::cfunction::over_luau_method(lua, engine.reflection.name(name), name, engine.reflection.declaring_class(owner, name), function, check, refuse)?
     };
@@ -281,7 +288,9 @@ pub(crate) fn unimplemented_function(lua: &Lua, engine: &Rc<Engine>, class: Clas
     let signature = arguments::signature(engine, class, name);
     let declaring = engine.reflection.declaring_class(class, name);
     let stand_in = super::stand_ins::StandIn::new(engine, class, name, signature.as_deref());
+    let parallel = thread_safety::refusal(engine, class, name);
     let function = super::library_function(lua, &label, move |lua, args| {
+        thread_safety::check(lua, &e, &parallel)?;
         permitted(&permit, lua, &e)?;
         // (a method no table lists: its calls are not looked at)
         if signature.is_none() && permit.is_none() {
