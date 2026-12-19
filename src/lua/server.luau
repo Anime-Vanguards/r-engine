@@ -2574,9 +2574,9 @@ do
 		else
 			Invalid(typeof(Rules))
 		end
-		if next(Found) == nil then
-			Invalid("no category object")
-		end
+		-- (a table naming no category: a Studio 0.751 server's own text, recording automation/server/api_calls_server/20261219T074015)
+		if next(Found) == nil and type(Rules) == "table" then error("Player::LoadCharacterWithAvatarRulesAsync(): avatarRules table expected a table with an 'AvatarRules' key naming at least one rules category", 0) end
+		if next(Found) == nil then Invalid("no category object") end
 		return Found
 	end
 	Method("Player", "LoadCharacterWithAvatarRulesAsync", function(Self, Rules)
