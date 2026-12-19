@@ -495,7 +495,8 @@ pub fn install(engine: &Rc<Engine>) {
 
     // A Sound's Pitch is its PlaybackSpeed's deprecated name, which Roblox's RbxCharacterSounds writes (measured, a 0.747 client:
     // tools/parity/probes/sound_pitch.luau): it reads PlaybackSpeed; a write of either name stores PlaybackSpeed, held to 0..20 as a
-    // float32 (a number's text counts, other text and nil change nothing), and fires Pitch's events, then PlaybackSpeed's.
+    // float32 (a number's text counts, other text and nil change nothing), and fires PlaybackSpeed's events, then Pitch's (a Studio
+    // 0.751 play test's client and server, where 0.747's client fired Pitch's first).
     let identity: ReadFn = Rc::new(|value| value.cloned().unwrap_or(Value::Nil));
     let speed = name_of("PlaybackSpeed");
     let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
@@ -511,7 +512,7 @@ pub fn install(engine: &Rc<Engine>) {
             raw_set(state, reflection, hooks, id, speed, Value::Number(f64::from(number.clamp(0.0, 20.0) as f32)));
         }
     });
-    derive(&mut views, "Sound", "Pitch", "PlaybackSpeed", ViewEvents::Before, identity, write);
+    derive(&mut views, "Sound", "Pitch", "PlaybackSpeed", ViewEvents::After, identity, write);
 
     // Measured: Transparency reads BackgroundTransparency; on text objects writing it also sets
     // TextTransparency (events: TextTransparency, BackgroundTransparency; none for Transparency).

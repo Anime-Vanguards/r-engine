@@ -1786,7 +1786,10 @@ pub fn call_then(lua: &Lua, engine: &Rc<Engine>, function: LuaFunction, args: Lu
     crate::scripts::open(&mut engine.state.borrow_mut());
     let mut arguments = LuaMultiValue::from_iter([LuaValue::Table(outcome.clone()), LuaValue::Function(function)]);
     arguments.extend(args);
+    // (its first run, as a client's script's, keeps subnormals on a client: lua/float_mode.rs first_run)
+    let keep = super::float_mode::first_run(lua, engine);
     scheduler::resume(lua, engine, &thread, arguments);
+    drop(keep);
     if flush() {
         scheduler::flush_deferred(lua, engine)?;
     }

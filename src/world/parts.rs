@@ -20,7 +20,9 @@
 //!   cycle's, a parallel joint's) is not.
 //! - BreakJoints takes a part's joints in its list (the JointInstances and AnimationConstraints, then the WeldConstraints; not a
 //!   RigidConstraint) out of the tree, parts and
-//!   children kept and not destroyed (a joint put back joins again), Model:BreakJoints each descendant part's; MakeJoints makes none (surfaces no longer join parts).
+//!   children kept and not destroyed (a joint put back joins again), where a script's call on a server switches a WeldConstraint
+//!   off instead;
+//!   Model:BreakJoints each descendant part's; MakeJoints makes none (surfaces no longer join parts).
 //!
 //! The work clock charges what a client spends on each call (cost.rs method, CONNECTED_PART, JOINT_LISTED).
 
@@ -632,11 +634,11 @@ pub fn install(engine: &Rc<Engine>) {
     }
     for text in ["BreakJoints", "breakJoints"] {
         add(base_part, text, method(|_, engine, id, _| {
-            break_joints(engine, &[id]);
+            take_joints(engine, &[id], true);
             Ok(none())
         }));
         add(model, text, method(|_, engine, id, _| {
-            break_model_joints(engine, id);
+            take_joints(engine, &model_parts(engine, id), true);
             Ok(none())
         }));
     }
@@ -847,27 +849,44 @@ fn attachment_end(state: &State, reflection: &Reflection, cframe: NameId, joint:
     }
 }
 
-/// Model:BreakJoints: [`break_joints`] of each part under it (a Humanoid's death breaks its model's: humanoid.rs).
+/// The parts under `model` (Model:BreakJoints breaks each one's joints)
+fn model_parts(engine: &Engine, model: InstanceId) -> Vec<InstanceId> {
+    let Some(base_part) = engine.reflection.class_id("BasePart") else { return Vec::new() };
+    let state = engine.state.borrow();
+    state.dom.descendants(model).into_iter().filter(|&each| engine.reflection.class(state.dom.at(each).class).is_a(base_part)).collect()
+}
+
+/// A Humanoid's death's [`break_joints`] of each part under `model` (humanoid.rs).
 pub(super) fn break_model_joints(engine: &Rc<Engine>, model: InstanceId) {
-    let Some(base_part) = engine.reflection.class_id("BasePart") else { return };
-    let parts: Vec<InstanceId> = {
-        let state = engine.state.borrow();
-        state.dom.descendants(model).into_iter().filter(|&each| engine.reflection.class(state.dom.at(each).class).is_a(base_part)).collect()
-    };
-    break_joints(engine, &parts);
+    break_joints(engine, &model_parts(engine, model));
+}
+
+/// The joints a death (humanoid.rs) or an explosion (physics/events.rs) breaks, each of `parts`' as a client's BasePart:BreakJoints
+/// takes them, on a server too ([`take_joints`]; a server's death, Studio 0.747 and 0.749: physics/humanoid/tests.rs).
+pub(super) fn break_joints(engine: &Engine, parts: &[InstanceId]) {
+    take_joints(engine, parts, false);
 }
 
 /// BasePart:BreakJoints of each of `parts`: its rigid joints in its list, the JointInstances and AnimationConstraints (kinematic or
 /// not) first, then the WeldConstraints (the order their AncestryChanged fire in), each out of the tree as a script's Parent = nil
 /// takes it (no Destroying; it may come back); a RigidConstraint stays (Studio 0.747, a playing client and its server:
-/// rigid_constraints.luau).
-pub(super) fn break_joints(engine: &Engine, parts: &[InstanceId]) {
+/// rigid_constraints.luau). A script's call on a server (`by_script`) keeps a WeldConstraint where it is and switches it off,
+/// Enabled false (a Studio 0.751 play test's server, wherever the constraint sits and whichever of its parts breaks, alone or beside
+/// any other joint, from a part or a Model: studio_break_joints_welds.luau, studio_break_joints_mix.luau and part_methods.luau, 32
+/// cases; its client takes it out. rigid_constraints.luau's server recording alone took one out).
+fn take_joints(engine: &Engine, parts: &[InstanceId], by_script: bool) {
+    let switch_off = engine.reflection.name_id("Enabled").filter(|_| by_script && engine.options.server());
     for &part in parts {
         let mut entries = joints::part_joints(&mut engine.state.borrow_mut(), &engine.reflection, part);
         entries.retain(|entry| !entry.rigid_constraint && !entry.solver_or_rotate);
-        let order: Vec<InstanceId> = entries.iter().filter(|entry| !entry.weld_constraint).chain(entries.iter().filter(|entry| entry.weld_constraint)).map(|entry| entry.joint).collect();
-        for joint in order {
-            if engine.state.borrow().dom.get(joint).is_some() {
+        let order: Vec<(InstanceId, bool)> = entries.iter().filter(|entry| !entry.weld_constraint).chain(entries.iter().filter(|entry| entry.weld_constraint)).map(|entry| (entry.joint, entry.weld_constraint)).collect();
+        for (joint, weld_constraint) in order {
+            if engine.state.borrow().dom.get(joint).is_none() {
+                continue;
+            }
+            if weld_constraint && let Some(enabled) = switch_off {
+                crate::lua::instance::set_property(engine, joint, enabled, Value::Bool(false));
+            } else {
                 let _ = crate::lua::instance::set_parent(engine, joint, None);
             }
         }

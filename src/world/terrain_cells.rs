@@ -4,11 +4,11 @@
 //! - "Each terrain cell is 4×4×4 studs, so the corner position is `(x * 4, y * 4, z * 4)`", and the centre is "the lower-left-forward
 //!   corner of the cell plus an offset of `(2, 2, 2)` studs".
 //! - WorldToCell "Returns the grid cell location that contains the point `position`": the cell whose corner is at or below it.
-//! - The Prefer ones do the same, "preferring empty grid cells when position is on a grid edge", or non-empty ones. A point on an
-//!   edge touches up to eight cells: WorldToCell's own when it is of the preferred kind or no other is, else the one other that is.
+//! - The Prefer ones do the same, "preferring empty grid cells when position is on a grid edge", or non-empty ones. A Studio 0.751
+//!   play test's client and server prefer them inside a cell too, the same way on both sides ([`preferred`]; the 104 answers of
+//!   tools/parity/probes/studio_terrain_prefer.luau, recordings parity/studio_terrain_prefer and parity-server/studio_terrain_prefer
+//!   of 2026-12-18, and docs_terrain.luau's "inside" line).
 //! - MaxExtents "spans from `(-32000, -32000, -32000)` to `(32000, 32000, 32000)` in cell coordinates".
-//!
-//! The reference leaves open which of several preferred neighbours is returned: that call reports itself and answers as WorldToCell.
 use std::rc::Rc;
 
 use glam::{IVec3, Vec3};
@@ -29,33 +29,41 @@ fn cell_of(point: Vec3) -> Vec3 {
     (point / CELL).floor()
 }
 
-/// What a point is answered
-#[derive(Debug, PartialEq)]
-enum Found {
-    Cell(Vec3),
-    /// Several cells of the preferred kind touch the point, and the cell that contains it is of the other
-    Several,
-}
-
-/// The cell at `point`, one whose emptiness is `empty` before the others that touch the point
-fn preferred(point: Vec3, empty: bool, is_empty: impl Fn(IVec3) -> bool) -> Found {
-    let own = cell_of(point);
-    let edges = (own * CELL).cmpeq(point);
+/// The cell WorldToCellPreferEmpty (`empty`) or WorldToCellPreferSolid answers for `point`, as a Studio 0.751 play test's client
+/// and server do (module notes): WorldToCell's cell when it is of the preferred kind; else the cell below it on any face the point
+/// lies on (the one with the point on its upper faces) when that one is; else, of that cell's three neighbours across the faces the
+/// point is nearer on each axis (the lower one at exactly half), the preferred one whose face is nearest, a tie going to X before Y
+/// before Z on the lower side and to Z before Y before X on the upper; else WorldToCell's cell.
+fn preferred(point: Vec3, empty: bool, is_empty: impl Fn(IVec3) -> bool) -> Vec3 {
     let wanted = |cell: Vec3| is_empty(cell.as_ivec3()) == empty;
-    if !edges.any() || wanted(own) {
-        return Found::Cell(own);
+    let own = cell_of(point);
+    if wanted(own) {
+        return own;
     }
-    let mut found = None;
-    for (x, y, z) in (1..8).map(|at| (at & 1 == 1, at & 2 == 2, at & 4 == 4)) {
-        if (x && !edges.x) || (y && !edges.y) || (z && !edges.z) {
-            continue;
-        }
-        let cell = own - Vec3::new(f32::from(x), f32::from(y), f32::from(z));
-        if wanted(cell) && found.replace(cell).is_some() {
-            return Found::Several;
+    let base = (point / CELL).ceil() - Vec3::ONE;
+    if wanted(base) {
+        return base;
+    }
+    let along = point / CELL - base;
+    let (mut lower, mut upper) = (Vec::with_capacity(3), Vec::with_capacity(3));
+    for axis in 0..3 {
+        let mut step = Vec3::ZERO;
+        if along[axis] <= 0.5 {
+            step[axis] = -1.0;
+            lower.push((along[axis], base + step));
+        } else {
+            step[axis] = 1.0;
+            upper.push((1.0 - along[axis], base + step));
         }
     }
-    Found::Cell(found.unwrap_or(own))
+    // (the last of the nearest in this order: the lower side's Z, Y, X, then the upper side's X, Y, Z)
+    let mut best: Option<(f32, Vec3)> = None;
+    for (distance, cell) in lower.into_iter().rev().chain(upper) {
+        if wanted(cell) && best.is_none_or(|(least, _)| distance <= least) {
+            best = Some((distance, cell));
+        }
+    }
+    best.map_or(own, |(_, cell)| cell)
 }
 
 fn vector(value: Vec3) -> LuaValue {
@@ -84,20 +92,14 @@ pub fn install(engine: &Rc<Engine>) {
     let prefer = |member: &'static str, empty: bool| -> MethodFn {
         method(move |lua, engine, _, args| {
             let point = position(engine, args.get(1))?;
-            // (without voxels, R_ENGINE_TERRAIN_VOXELS=0, no cell is known to be empty)
-            let found = if terrain::voxels_on() {
-                preferred(point, empty, |cell| engine.state.borrow().terrain.get(cell) == terrain::Cell::default())
-            } else {
-                Found::Several
-            };
-            let cell = match found {
-                Found::Cell(cell) => cell,
-                Found::Several => {
-                    engine.missing(lua, "Terrain", &format!("{member} (a point several such cells touch)"))?;
-                    cell_of(point)
-                }
-            };
-            Ok(values([vector(cell)]))
+            // (without voxels, R_ENGINE_TERRAIN_VOXELS=0, no cell is known to be empty: the call reports itself and answers as
+            // WorldToCell)
+            if !terrain::voxels_on() {
+                engine.missing(lua, "Terrain", &format!("{member} (without voxels)"))?;
+                return Ok(values([vector(cell_of(point))]));
+            }
+            let is_empty = |cell: IVec3| engine.state.borrow().terrain.get(cell) == terrain::Cell::default();
+            Ok(values([vector(preferred(point, empty, is_empty))]))
         })
     };
     let members: [(&str, MethodFn); 5] = [
@@ -155,19 +157,35 @@ mod tests {
             local Near, Far = V(0, 2, 2), V(4, 2, 2)
             assert(T:WorldToCellPreferSolid(Near) == V(0, 0, 0) and T:WorldToCellPreferEmpty(Near) == V(-1, 0, 0))
             assert(T:WorldToCellPreferSolid(Far) == V(0, 0, 0) and T:WorldToCellPreferEmpty(Far) == V(1, 0, 0))
-            -- (on no edge: the cell that contains the point, whatever it holds)
-            assert(T:WorldToCellPreferEmpty(V(1, 2, 2)) == V(0, 0, 0) and T:WorldToCellPreferSolid(V(-1, 2, 2)) == V(-1, 0, 0))
+            -- (inside a cell too, the neighbour across the nearer face, as Studio 0.751 answers: module notes)
+            assert(T:WorldToCellPreferEmpty(V(1, 2, 2)) == V(-1, 0, 0) and T:WorldToCellPreferSolid(V(-1, 2, 2)) == V(0, 0, 0))
             "##,
         );
         assert!(engine.state.borrow().output.entries.iter().all(|entry| entry.kind != "missing"));
     }
 
-    /// Where several neighbours are of the preferred kind, none is picked.
+    /// Points across one cell as a Studio 0.751 play test answers them (tools/parity/probes/studio_terrain_prefer.luau): the cell
+    /// (60, 100, 0) solid alone, then with its neighbours on X, then an empty cell with its neighbours on X and Y solid.
     #[test]
-    fn several_preferred_neighbours_are_left_open() {
-        let only_origin_empty = |cell: IVec3| cell == IVec3::ZERO;
-        assert_eq!(preferred(Vec3::new(0.0, 0.0, 1.0), true, only_origin_empty), Found::Cell(Vec3::ZERO));
-        assert_eq!(preferred(Vec3::new(0.0, 2.0, 2.0), false, only_origin_empty), Found::Cell(Vec3::new(-1.0, 0.0, 0.0)));
-        assert_eq!(preferred(Vec3::new(0.0, 0.0, 1.0), false, only_origin_empty), Found::Several);
+    fn a_preferred_cell_is_the_neighbour_across_the_nearer_face() {
+        let at = Vec3::new;
+        let alone = |cell: IVec3| cell != IVec3::new(60, 100, 0);
+        assert_eq!(preferred(at(242.0, 402.0, 2.0), true, alone), at(59.0, 100.0, 0.0));
+        assert_eq!(preferred(at(242.1, 402.0, 2.0), true, alone), at(61.0, 100.0, 0.0));
+        assert_eq!(preferred(at(242.0, 401.0, 2.0), true, alone), at(60.0, 99.0, 0.0));
+        assert_eq!(preferred(at(243.5, 403.5, 3.5), true, alone), at(60.0, 100.0, 1.0));
+        assert_eq!(preferred(at(240.0, 402.0, 2.0), true, alone), at(59.0, 100.0, 0.0));
+        assert_eq!(preferred(at(244.0, 402.0, 2.0), false, alone), at(60.0, 100.0, 0.0));
+        let row = |cell: IVec3| !(cell.y == 100 && cell.z == 0 && (59..=61).contains(&cell.x));
+        assert_eq!(preferred(at(242.0, 402.0, 2.0), true, row), at(60.0, 99.0, 0.0));
+        assert_eq!(preferred(at(240.0, 402.0, 2.0), true, row), at(59.0, 99.0, 0.0));
+        assert_eq!(preferred(at(244.0, 402.0, 2.0), true, row), at(60.0, 99.0, 0.0));
+        assert_eq!(preferred(at(244.0, 402.0, 2.0), false, row), at(61.0, 100.0, 0.0));
+        let cross = |cell: IVec3| cell.z == 0 && ((cell.y == 100 && (59..=61).contains(&cell.x)) || (cell.x == 60 && (99..=101).contains(&cell.y)));
+        let hole = |cell: IVec3| cell == IVec3::new(60, 100, 0) || !cross(cell);
+        assert_eq!(preferred(at(243.5, 403.5, 3.5), false, hole), at(60.0, 101.0, 0.0));
+        assert_eq!(preferred(at(242.0, 402.0, 1.0), false, hole), at(59.0, 100.0, 0.0));
+        assert_eq!(preferred(at(240.5, 400.5, 0.5), false, hole), at(59.0, 100.0, 0.0));
+        assert_eq!(preferred(at(240.0, 402.0, 2.0), true, hole), at(60.0, 100.0, 0.0));
     }
 }

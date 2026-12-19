@@ -984,7 +984,10 @@ impl ModelPlan {
             }
             tags.truncate(kept);
             let code = match source.properties.get(&source_key) {
-                Some(Variant::String(code)) if !code.is_empty() && memo.script(reflection, class) => Some(text.add(code.as_bytes())),
+                // (an empty Source is a script's source too: a ModuleScript of none runs and returns nothing, which require raises as
+                // "Module code did not return exactly one value", as a Studio 0.751 play test's client and server do for a template
+                // with an empty Source: tools/parity/probes/script_env.luau `empty`)
+                Some(Variant::String(code)) if memo.script(reflection, class) => Some(text.add(code.as_bytes())),
                 _ => None,
             };
             let node = &mut nodes[index];

@@ -6,7 +6,10 @@
 //!
 //! Measured (Studio 0.747; tools/parity/probes/float_flush.luau, client and server; and the render step's handlers, binds, waits,
 //! deferred work and tween events on a client, with Heartbeat, Stepped, Pre/PostSimulation, PreAnimation and resumptions beside
-//! them): a server flushes everywhere; a playing client flushes everywhere but its render step; a plugin in Studio's edit DataModel
+//! them): a server flushes everywhere; a playing client flushes everywhere but its render step and, since Studio 0.751, a script's
+//! first run (a play test's client keeps subnormals in a LocalScript's body up to its first yield, and in the coroutines, pcalls
+//! and spawned threads it runs there; what a resumption or the deferred queue runs flushes: studio_float_flush.luau, client and
+//! server; [`Keep`] around scripts.rs run_start and lua/globals.rs call_then); a plugin in Studio's edit DataModel
 //! (Studio's own main loop) flushes in its resumptions, deferred threads and Heartbeat handlers and keeps subnormals in its
 //! RenderStepped and PreRender handlers; constants fold to zero (`2 ^ -1074`, `5e-324 * 1`) in all three.
 //!
@@ -32,8 +35,24 @@ unsafe extern "C-unwind" {
     fn lua_setfloatmode(state: *mut mlua::ffi::lua_State, mode: c_int) -> c_int;
 }
 
+const THREAD: c_int = 0;
 const FLUSH: c_int = 1;
 const KEEP: c_int = 2;
+
+/// How many [`Keep`] scopes are open on a VM, and whether Engine.Start gave it the flushing mode
+#[derive(Default)]
+struct Keeping {
+    open: std::cell::Cell<u32>,
+    started: std::cell::Cell<bool>,
+}
+
+fn with_keeping<R>(lua: &Lua, f: impl FnOnce(&Keeping) -> R) -> R {
+    if lua.app_data_ref::<Keeping>().is_none() {
+        lua.set_app_data(Keeping::default());
+    }
+    let keeping = lua.app_data_ref::<Keeping>().expect("the keeping count, set above");
+    f(&keeping)
+}
 
 /// The compiler's mutable global that asks luau_compile to fold constants in the flushing mode (luacode.h
 /// LUAU_COMPILE_FLOATMODE_FLUSH; no source can name it, so it makes no global mutable)
@@ -46,6 +65,7 @@ fn set(lua: &Lua, mode: c_int) -> bool {
 /// Engine.Start: the VM's scripts flush subnormal results from now on.
 pub fn start(lua: &Lua) {
     set(lua, FLUSH);
+    with_keeping(lua, |keeping| keeping.started.set(true));
 }
 
 /// Whether this build can flush subnormal results without reading subnormal operands as zero (x86-64).
@@ -98,21 +118,41 @@ fn in_mode<R>(bits: u32, f: impl FnOnce() -> R) -> R {
     f()
 }
 
-/// A client's or edit mode's render step, while it lives: its scripts keep subnormals (scheduler.rs render); the flushing mode again
-/// when it ends, also when the step fails.
-pub struct RenderStep<'a> {
+/// While it lives, the VM's scripts keep subnormals: a client's or edit mode's render step (scheduler.rs render), a client script's
+/// first run (module notes). Scopes nest (a script that starts in the render step): the last one to end gives the VM its mode
+/// again, the flushing one once Engine.Start ran, also when what ran in it failed.
+pub struct Keep<'a> {
     lua: &'a Lua,
 }
 
-impl<'a> RenderStep<'a> {
-    pub fn enter(lua: &'a Lua) -> RenderStep<'a> {
-        set(lua, KEEP);
-        RenderStep { lua }
+impl<'a> Keep<'a> {
+    pub fn enter(lua: &'a Lua) -> Keep<'a> {
+        let first = with_keeping(lua, |keeping| {
+            let open = keeping.open.get();
+            keeping.open.set(open + 1);
+            open == 0
+        });
+        if first {
+            set(lua, KEEP);
+        }
+        Keep { lua }
     }
 }
 
-impl Drop for RenderStep<'_> {
+impl Drop for Keep<'_> {
     fn drop(&mut self) {
-        set(self.lua, FLUSH);
+        let (last, started) = with_keeping(self.lua, |keeping| {
+            let open = keeping.open.get().saturating_sub(1);
+            keeping.open.set(open);
+            (open == 0, keeping.started.get())
+        });
+        if last {
+            set(self.lua, if started { FLUSH } else { THREAD });
+        }
     }
+}
+
+/// A script's first run on a playing client keeps subnormals (module notes): the scope, or None where it flushes (a server, edit mode)
+pub fn first_run<'a>(lua: &'a Lua, engine: &crate::Engine) -> Option<Keep<'a>> {
+    (engine.options.run_context == crate::RunContext::Client).then(|| Keep::enter(lua))
 }

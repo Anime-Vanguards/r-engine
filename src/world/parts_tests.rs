@@ -583,3 +583,32 @@ fn a_server_keeps_network_owners() {
         ),
     );
 }
+
+/// A server's BreakJoints keeps a WeldConstraint where it sits, switched off, and takes the part's other joints out as a client
+/// does (Studio 0.751: tools/parity/probes/studio_break_joints_welds.luau); Model:BreakJoints alike.
+#[test]
+fn a_server_switches_a_broken_weld_constraint_off() {
+    let (lua, engine) = start_server();
+    run(
+        &lua,
+        &engine,
+        &format!(
+            "{HELPERS}\n{}",
+            r#"
+            local H, L1, L2 = Part("H"), Part("L1"), Part("L2")
+            local W1 = Join("Weld", H, L1)
+            local WC = Join("WeldConstraint", H, L2)
+            WC.Parent = L2
+            H:BreakJoints()
+            Is(`{W1.Parent} {WC.Parent} {WC.Enabled} {WC.Active} {#H:GetJoints()} {WC.Part0} {WC.Part1}`, "nil L2 false false 0 H L2", "a part's")
+            local M = Instance.new("Model")
+            M.Parent = workspace
+            local A, B = Part("A"), Part("B")
+            A.Parent, B.Parent = M, M
+            local Other = Join("WeldConstraint", B, A)
+            M:BreakJoints()
+            Is(`{Other.Parent} {Other.Enabled} {#A:GetJoints()}`, "B false 0", "a Model's")
+            "#
+        ),
+    );
+}

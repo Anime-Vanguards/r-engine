@@ -74,10 +74,11 @@ fn assert_script(source: &str) {
     assert!(errors.is_empty(), "{errors:?}");
 }
 
-/// Scripts compute in Roblox's float mode (lua/float_mode.rs; measured in Studio 0.747: tools/parity/probes/float_flush.luau): a
-/// subnormal result is zero while a subnormal operand still reads as itself, on a server everywhere and on a client and in edit
-/// mode everywhere but the render step (RenderStepped, PreRender, a binding, what they defer, a tween's Changed handlers on a
-/// client), which keeps subnormals; constants fold to zero in every context. The host's own arithmetic keeps them throughout.
+/// Scripts compute in Roblox's float mode (lua/float_mode.rs; measured in Studio 0.747: tools/parity/probes/float_flush.luau, and
+/// a Studio 0.751 play test: studio_float_flush.luau): a subnormal result is zero while a subnormal operand still reads as itself,
+/// on a server everywhere and on a client and in edit mode everywhere but the render step (RenderStepped, PreRender, a binding,
+/// what they defer, a tween's Changed handlers on a client) and, on a client, a script's first run, which keep subnormals;
+/// constants fold to zero in every context. The host's own arithmetic keeps them throughout.
 #[test]
 fn scripts_flush_subnormal_results_where_roblox_does_and_keep_them_in_a_clients_render_step() {
     use super::RunContext;
@@ -110,14 +111,14 @@ fn scripts_flush_subnormal_results_where_roblox_does_and_keep_them_in_a_clients_
         task.delay(0.05, function() Note("delay") end)
         "##;
     let flushes = super::lua::float_mode::supported();
-    for (mode, run_context, render, tween) in [("play", RunContext::Client, true, "keep"), ("play", RunContext::Server, false, "flush"), ("edit", RunContext::Edit, true, "keep")] {
+    for (mode, run_context, render, tween, start) in [("play", RunContext::Client, true, "keep", "keep"), ("play", RunContext::Server, false, "flush", "flush"), ("edit", RunContext::Edit, true, "keep", "flush")] {
         let (lua, engine) = start_with(Options { mode: mode.into(), run_context, ..Options::default() });
         run(&lua, &engine, script);
         scheduler::run_until(&lua, &engine, 0.3).unwrap();
         let output = run(&lua, &engine, "local Lines = {} for Name, Mode in _G.Seen do table.insert(Lines, Name .. '=' .. Mode) end table.sort(Lines) print(table.concat(Lines, ','))");
         let got: Vec<String> = output.last().unwrap().trim_start_matches("print: ").split(',').map(String::from).collect();
         let (flush, keep) = if flushes { ("flush", "keep") } else { ("keep", "keep") };
-        let mut want: Vec<String> = vec![format!("delay={flush}"), format!("folded={flush}"), format!("heartbeat={flush}"), format!("start={flush}"), format!("tween={}", if flushes { tween } else { keep })];
+        let mut want: Vec<String> = vec![format!("delay={flush}"), format!("folded={flush}"), format!("heartbeat={flush}"), format!("start={}", if flushes { start } else { keep }), format!("tween={}", if flushes { tween } else { keep })];
         if render {
             want.extend([format!("binding={keep}"), format!("renderDeferred={keep}"), format!("renderStepped={keep}")]);
         }
@@ -17374,6 +17375,35 @@ fn collision_group_writes_leave_the_spatial_index_log_alone() {
     assert_eq!(logged(&engine), Some(0), "a script's writes of both");
     run(&lua, &engine, "workspace.Grouped:GetChildren()[1].Transparency = 0.5");
     assert_eq!(logged(&engine), Some(1), "another property's write");
+}
+
+/// A group the Workspace registers or unregisters reaches the parts of a WorldModel in the DataModel that uses the Workspace's groups,
+/// each firing Changed (Studio 0.751, a play test's server: tools/parity/probes/world_model_group_places.luau)
+#[test]
+fn workspace_groups_reach_a_worldmodel_that_uses_them() {
+    use super::RunContext;
+    let (lua, engine) = start_with(Options { run_context: RunContext::Server, ..Options::default() });
+    run(
+        &lua,
+        &engine,
+        r#"
+        local World = Instance.new("WorldModel")
+        World.UseWorkspaceCollisionGroups = true
+        local Part = Instance.new("Part")
+        Part.Anchored = true
+        Part.CollisionGroup = "Pw"
+        Part.Parent = World
+        World.Parent = workspace
+        local Fired = 0
+        Part:GetPropertyChangedSignal("CollisionGroupId"):Connect(function() Fired += 1 end)
+        workspace:RegisterCollisionGroup("Pw")
+        assert(Part.CollisionGroupId == 1, Part.CollisionGroupId)
+        workspace:UnregisterCollisionGroup("Pw")
+        assert(Part.CollisionGroupId == -1, Part.CollisionGroupId)
+        task.wait()
+        assert(Fired == 2, Fired)
+        "#,
+    );
 }
 
 /// A WorldModel's change log leaves out its parts' collision-group writes as the Workspace's does, before the Workspace's index

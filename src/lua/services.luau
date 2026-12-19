@@ -1131,12 +1131,12 @@ for ClassName, Properties in IMAGE_CONTENT do
 	end
 end
 
--- Lighting: the sun and moon by ClockTime (a view of TimeOfDay's second, services/clock.rs) and GeographicLatitude (r-object's fit to
--- Studio's GetSunDirection, within 1e-4: the sun circles the Z axis on a circle tilted latitude - 23.5
--- degrees; the moon mirrors it in X and Y)
+-- Lighting: the sun and moon by ClockTime (a view of TimeOfDay's second, services/clock.rs) and GeographicLatitude: the sun circles the Z
+-- axis on a circle tilted latitude less its declination, 23.5 degrees turned by the clock's share of a 365.25-day year (a Studio 0.751 play
+-- test's client and server, 12 pairs to 5 decimals: studio_lighting_time.luau; 365 or 365.2422 days fit alike); the moon mirrors it in X, Y
 local function SunDirection(Self)
-	local HourAngle = (Self.ClockTime - 12) / 24 * math.pi * 2
-	local Tilt = math.rad((RawGet(Self, "GeographicLatitude") or 0) - 23.5)
+	local Clock = Self.ClockTime
+	local HourAngle, Tilt = (Clock - 12) / 24 * math.pi * 2, math.rad((RawGet(Self, "GeographicLatitude") or 0) - 23.5 * math.cos(Clock / 24 / 365.25 * math.pi * 2))
 	return Vector3.new(-math.sin(HourAngle) * math.cos(Tilt), math.cos(HourAngle) * math.cos(Tilt), math.sin(Tilt))
 end
 Method("Lighting", "GetSunDirection", SunDirection)

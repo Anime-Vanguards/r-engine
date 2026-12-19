@@ -904,7 +904,10 @@ pub fn run_start(lua: &Lua, engine: &Rc<Engine>, key: u32) -> LuaResult<()> {
             let thread = lua.create_thread(chunk)?;
             set_thread(lua, &thread, globals.as_ref(), owner);
             crate::lua::globals::memory_category_from(lua, &thread, None);
+            // (its first run, up to its first yield, keeps subnormals on a client: lua/float_mode.rs first_run)
+            let keep = crate::lua::float_mode::first_run(lua, engine);
             crate::scheduler::resume(lua, engine, &thread, LuaMultiValue::new());
+            drop(keep);
         }
         Err(error) => engine.output_error_with_script(crate::scheduler::error_message(&error), None, None, false),
     }

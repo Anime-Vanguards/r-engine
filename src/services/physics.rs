@@ -99,8 +99,9 @@
 //! - A part's CollisionGroupId follows the world it is in: its nearest WorldModel, else the Workspace, as long as that
 //!   world is in the DataModel. A WorldModel's world uses its own groups, or the Workspace's while UseWorkspaceCollisionGroups
 //!   is true. A part takes its id when it comes into a world (its WorldModel entering the DataModel too) and when its name
-//!   changes there; a world's parts take theirs again when its own registry changes (the Workspace's reaches no WorldModel's
-//!   part, one with UseWorkspaceCollisionGroups true included), each firing Changed as a write does. A change of
+//!   changes there; a world's parts take theirs again when the registry it uses changes (the Workspace's reaches the parts of
+//!   each WorldModel in the DataModel with UseWorkspaceCollisionGroups true: a Studio 0.751 play test's server,
+//!   world_model_group_places.luau `parts-use-true-workspace-unregister` and `-register`), each firing Changed as a write does. A change of
 //!   UseWorkspaceCollisionGroups works the WorldModel's parts out again with no Changed, over an id a script wrote. A part
 //!   moved within its world keeps its id.
 
@@ -555,9 +556,37 @@ impl Groups {
     /// DataModel and uses its own groups ([`Groups::resolve_model`]).
     fn resolve_world(&self, engine: &Engine, world: Owner) -> Resolved {
         match world {
-            Owner::Shared => self.resolve_placed(engine),
+            Owner::Shared => {
+                let placed = self.resolve_placed(engine);
+                let borrowing = self.resolve_borrowing(engine);
+                Resolved { parts: placed.parts + borrowing.parts, changed: placed.changed + borrowing.changed, ordered: placed.ordered, walked: placed.walked + borrowing.walked }
+            }
             Owner::Model(model) => self.resolve_model(engine, model),
         }
+    }
+
+    /// The parts of each WorldModel in the DataModel that uses the Workspace's groups (UseWorkspaceCollisionGroups true) take the
+    /// DataModel's ids again, firing Changed where one changes: those the walk of its descendants finds ([`Groups::parts_of`]).
+    fn resolve_borrowing(&self, engine: &Engine) -> Resolved {
+        let Some(data_model) = engine.world.get() else { return Resolved::default() };
+        let reflection = &engine.reflection;
+        let hooks = engine.hooks.borrow();
+        let mut state = engine.state.borrow_mut();
+        let models = state.dom.instances_of_class(self.world_model);
+        let mut resolved = Resolved::default();
+        for model in models {
+            if !self.uses_workspace(&state, model) || !self.model_inside(&state, data_model, model) {
+                continue;
+            }
+            let (parts, walked) = self.parts_of(&state, reflection, model);
+            looked_at(parts.len() + walked);
+            resolved.parts += parts.len();
+            resolved.walked += walked;
+            for part in parts {
+                resolved.changed += usize::from(self.resolve(&mut state, reflection, &hooks, Owner::Shared, part, false));
+            }
+        }
+        resolved
     }
 
     /// The Workspace's own parts take the DataModel's ids again. The parts are those the spatial queries' broadphase holds
