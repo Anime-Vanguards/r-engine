@@ -507,11 +507,13 @@ fn features_error(features: NameId) -> GetterFn {
     Rc::new(move |lua, engine, id| {
         let state = engine.state.borrow();
         let seen = engine.layout().borrow().as_ref().is_some_and(|layout| layout.styled.get());
-        let error = match crate::gui::styled::seen_get(&state, seen, id.into(), features) {
-            Some(Value::String(text)) => crate::gui::features::parse(&String::from_utf8_lossy(text.as_bytes())).err(),
-            _ => None,
-        };
-        Ok(LuaValue::String(lua.create_string(error.map(|error| error.message()).unwrap_or_default())?))
+        // (a script's change reads its error from the frame after it: gui::features::Changes; a styled or untouched value at once)
+        let changed = engine.extension::<crate::gui::features::Changes>().and_then(|changes| changes.read(id, state.sched.frame));
+        let error = changed.unwrap_or_else(|| match crate::gui::styled::seen_get(&state, seen, id.into(), features) {
+            Some(Value::String(text)) => crate::gui::features::error_of(&String::from_utf8_lossy(text.as_bytes())),
+            _ => String::new(),
+        });
+        Ok(LuaValue::String(lua.create_string(error)?))
     })
 }
 
@@ -643,6 +645,16 @@ fn install_members(engine: &Rc<Engine>) {
         }
         if let (Some(features), Some(error)) = (n("OpenTypeFeatures"), n("OpenTypeFeaturesError")) {
             behaviors.add_getter(text_class, error, features_error(features));
+            // (each change of OpenTypeFeatures, with the frame it was made on: gui::features::Changes)
+            let weak = Rc::downgrade(engine);
+            let names: &'static [NameId] = Box::leak(vec![features].into_boxed_slice());
+            engine.hooks.borrow_mut().watch(crate::Watch::names(names).without_part_motion(), Box::new(move |state, id, _| {
+                let Some(engine) = weak.upgrade() else { return };
+                if let Some(Value::String(text)) = state.dom.raw_get(id, features) {
+                    let text = String::from_utf8_lossy(text.as_bytes()).into_owned();
+                    engine.extension_or_insert_with(crate::gui::features::Changes::default).changed(id, state.sched.frame, &text);
+                }
+            }));
         }
     }
     if let Some(grid_style) = class("UIGridStyleLayout") {
