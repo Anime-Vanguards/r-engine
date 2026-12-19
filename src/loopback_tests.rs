@@ -2578,7 +2578,7 @@ fn a_compatibility_place_gives_studios_color_grading_and_bloom() {
     use rbx_dom_weak::types::{Attributes, Enum, Variant};
     use rbx_dom_weak::{InstanceBuilder, WeakDom};
     let dir = scratch("compatibility-effects");
-    let save = |name: &str, technology: Option<u32>, marker: bool, saved: &[InstanceBuilder]| -> String {
+    let save = |name: &str, technology: Option<u32>, marker: bool, saved: Vec<InstanceBuilder>| -> String {
         let mut lighting = InstanceBuilder::new("Lighting").with_property("LightingStyle", Variant::Enum(Enum::from_u32(0))).with_property("PrioritizeLightingQuality", true);
         if let Some(technology) = technology {
             lighting = lighting.with_property("Technology", Variant::Enum(Enum::from_u32(technology)));
@@ -2587,7 +2587,7 @@ fn a_compatibility_place_gives_studios_color_grading_and_bloom() {
             lighting = lighting.with_property("Attributes", Attributes::new().with("RBX_LightingTechnologyUnifiedMigration", true));
         }
         for child in saved {
-            lighting = lighting.with_child(child.clone());
+            lighting = lighting.with_child(child);
         }
         let dom = WeakDom::new(InstanceBuilder::new("DataModel").with_child(InstanceBuilder::new("ReplicatedStorage")).with_child(lighting));
         let path = dir.join(name);
@@ -2610,6 +2610,11 @@ local function Read(Side)
 	table.sort(Names)
 	print(Side .. " [" .. table.concat(Names, " ") .. "]")
 	print(string.format("%s brightness %g exposure %g", Side, Lighting.Brightness, Lighting.ExposureCompensation))
+	local Attributes = {}
+	for _, Name in { "RBX_LightingTechnologyUnifiedMigration", "RBX_OriginalTechnologyOnFileLoad", "RBX_LightingCompatibilityMigrated", "RBX_BackupBrightness", "RBX_BackupExposureCompensation" } do
+		table.insert(Attributes, tostring(Lighting:GetAttribute(Name)))
+	end
+	print(Side .. " attributes " .. table.concat(Attributes, " "))
 end
 "##;
     let both = dir.join("Both.luau");
@@ -2630,28 +2635,54 @@ end
         }
     };
     let added = "BloomEffect:Bloom:true:0:24:0.95 ColorGradingEffect:ColorGrading:true:Retro";
-    check("Compatibility", &run_place(&save("compatibility.rbxl", Some(2), false, &[])), added, Some("1.98125"));
-    check("no Technology saved", &run_place(&save("none.rbxl", None, false, &[])), added, Some("1.98125"));
-    let disabled = InstanceBuilder::new("BloomEffect").with_name("SavedBloom").with_property("Enabled", false).with_property("Intensity", 0.4f32);
+    check("Compatibility", &run_place(&save("compatibility.rbxl", Some(2), false, Vec::new())), added, Some("1.98125"));
+    check("no Technology saved", &run_place(&save("none.rbxl", None, false, Vec::new())), added, Some("1.98125"));
+    let disabled = || InstanceBuilder::new("BloomEffect").with_name("SavedBloom").with_property("Enabled", false).with_property("Intensity", 0.4f32);
     check(
         "Compatibility with a saved disabled Bloom",
-        &run_place(&save("disabled.rbxl", Some(2), false, std::slice::from_ref(&disabled))),
+        &run_place(&save("disabled.rbxl", Some(2), false, vec![disabled()])),
         "BloomEffect:Bloom:true:0:24:0.95 BloomEffect:SavedBloom:false:0.4:24:0.95 ColorGradingEffect:ColorGrading:true:Retro",
         None,
     );
-    let both_saved = [
-        InstanceBuilder::new("BloomEffect").with_name("SavedBloom").with_property("Intensity", 0.25f32).with_property("Size", 12.0f32).with_property("Threshold", 1.5f32),
-        InstanceBuilder::new("ColorGradingEffect").with_name("SavedGrading").with_property("TonemapperPreset", Enum::from_u32(0)),
-    ];
+    let enabled_bloom = || InstanceBuilder::new("BloomEffect").with_name("SavedBloom").with_property("Intensity", 0.25f32).with_property("Size", 12.0f32).with_property("Threshold", 1.5f32);
+    let both_saved = || vec![enabled_bloom(), InstanceBuilder::new("ColorGradingEffect").with_name("SavedGrading").with_property("TonemapperPreset", Enum::from_u32(0))];
     check(
         "Compatibility with a saved enabled Bloom and ColorGrading",
-        &run_place(&save("saved.rbxl", Some(2), false, &both_saved)),
+        &run_place(&save("saved.rbxl", Some(2), false, both_saved())),
         "BloomEffect:SavedBloom:true:0.25:12:1.5 ColorGradingEffect:SavedGrading:true:Retro",
         Some("1.98125"),
     );
-    check("Compatibility with the marker", &run_place(&save("marked.rbxl", Some(2), true, &[])), "", None);
+    // (each of Studio's single-effect places)
+    let grading = |enabled: bool| InstanceBuilder::new("ColorGradingEffect").with_name("SavedGrading").with_property("Enabled", enabled).with_property("TonemapperPreset", Enum::from_u32(0));
+    for (label, saved, children) in [
+        ("an enabled ColorGrading", vec![grading(true)], "BloomEffect:Bloom:true:0:24:0.95 ColorGradingEffect:SavedGrading:true:Retro"),
+        ("a disabled ColorGrading", vec![grading(false)], "BloomEffect:Bloom:true:0:24:0.95 ColorGradingEffect:SavedGrading:true:Retro"),
+        ("an enabled Bloom", vec![enabled_bloom()], "BloomEffect:SavedBloom:true:0.25:12:1.5 ColorGradingEffect:ColorGrading:true:Retro"),
+    ] {
+        check(&format!("Compatibility with {label}"), &run_place(&save("single.rbxl", Some(2), false, saved)), children, None);
+    }
+    let correction = || InstanceBuilder::new("ColorCorrectionEffect").with_name("SavedCorrection").with_property("Enabled", true);
+    let read = run_place(&save("correction.rbxl", Some(2), false, vec![correction()]));
+    for side in ["server", "client"] {
+        let line = read.iter().find(|line| line.starts_with(&format!("{side} print: {side} ["))).expect("Lighting's children");
+        assert!(line.contains("ColorGradingEffect:ColorGrading:true:Retro") && line.contains("BloomEffect:Bloom:true:0:24:0.95"), "a ColorCorrection counts for neither: {line}");
+    }
+    check("Compatibility with the marker", &run_place(&save("marked.rbxl", Some(2), true, Vec::new())), "", None);
+    // (the attributes Studio leaves: the marker and the file's Technology everywhere, Legacy as 1 and none as 2; Compatibility's
+    // backups of what it had)
+    let attributes = |label: &str, read: &[String], wanted: &str| {
+        for side in ["server", "client"] {
+            assert!(has(read, &format!("{side} print: {side} attributes {wanted}")), "{label}: the {side}'s attributes {wanted}: {read:?}");
+        }
+    };
+    attributes("Compatibility", &run_place(&save("compatibility.rbxl", Some(2), false, Vec::new())), "true 2 true 1 0");
+    attributes("no Technology saved", &run_place(&save("none.rbxl", None, false, Vec::new())), "true 2 true 1 0");
+    attributes("Legacy", &run_place(&save("legacy.rbxl", Some(0), false, Vec::new())), "true 1 nil nil nil");
+    attributes("Voxel", &run_place(&save("voxel.rbxl", Some(1), false, Vec::new())), "true 1 nil nil nil");
+    attributes("Future", &run_place(&save("future.rbxl", Some(4), false, Vec::new())), "true 4 nil nil nil");
+    attributes("the marker", &run_place(&save("marked.rbxl", Some(2), true, Vec::new())), "true nil nil nil nil");
     for technology in [0, 1, 3, 4, 5] {
-        check(&format!("Technology {technology}"), &run_place(&save(&format!("technology-{technology}.rbxl"), Some(technology), false, &[])), "", None);
+        check(&format!("Technology {technology}"), &run_place(&save(&format!("technology-{technology}.rbxl"), Some(technology), false, Vec::new())), "", None);
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
