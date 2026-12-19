@@ -1,0 +1,8 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1x1 at device scale null), two sessions agree; frame time 238.4 fps (mean 4.20 ms, sd 0.88 ms, 1.86-6.45 ms over 60 Heartbeats) / 238.1 fps (mean 4.20 ms, sd 0.74 ms, 3.00-5.03 ms over 60 Heartbeats); recording parity/studio_http_client_requests/2026-12-19-130234-0ec2f9
+# captured: 2026-12-19
+get-async at once
+get-async error Http requests can only be executed by game server
+post-async at once
+post-async error API Disabled in RCC Channel
+request-async at once
+request-async error Http requests can only be executed by game server

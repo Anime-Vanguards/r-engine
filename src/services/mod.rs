@@ -2767,16 +2767,16 @@ fn install_remotes_and_http(behaviors: &mut Behaviors, reflection: &Reflection) 
         // GetAsync, PostAsync and RequestAsync raise "HttpError: DnsResolve" for an unresolvable host, "HttpError: ConnectFail"
         // for a closed local port (after about 2 s), "HttpService is not allowed to access that Roblox resource" for a Roblox
         // domain; the last two are not emulated (every host is an unreachable one here, and the request does not yield).
-        // A client's are refused before anything else, whatever HttpEnabled says: HttpService "allows HTTP requests to be sent from
-        // experience servers" (create.roblox.com/docs/reference/engine/classes/HttpService), so a client never gets as far as a host.
-        // Roblox's words for it are not in the docs; these are r-engine's own (tools/parity/probes/docs_http_requests_refused.luau
-        // checks only that each errors).
+        // A client's are refused at once, before anything else and whatever HttpEnabled says, as a Studio play test's client refused
+        // them (0.751.0.7511587, tools/parity/probes/studio_http_client_requests.luau, recording
+        // parity/studio_http_client_requests/2026-12-19-130234-0ec2f9): GetAsync and RequestAsync with "Http requests can only be
+        // executed by game server", PostAsync with "API Disabled in RCC Channel". No request is attempted.
         let enabled = name(reflection, "HttpEnabled");
         for member in ["GetAsync", "PostAsync", "RequestAsync"] {
             if let Some(n) = name(reflection, member) {
                 behaviors.add_method(http, n, method(move |_, engine, id, _| {
                     if crate::lua::sides::side(engine) == Some(crate::lua::sides::Side::Client) {
-                        return raise(CLIENT_HTTP_REFUSAL);
+                        return raise(client_http_refusal(member));
                     }
                     let on = enabled.is_some_and(|enabled| engine.state.borrow().dom.boolean(id, enabled) == Some(true));
                     raise(if on { "HttpError: DnsResolve" } else { "Http requests are not enabled. Enable via game settings" })
@@ -2802,8 +2802,10 @@ fn install_remotes_and_http(behaviors: &mut Behaviors, reflection: &Reflection) 
     }
 }
 
-/// What a client's HttpService:GetAsync, PostAsync and RequestAsync raise (r-engine's words: Roblox's are not documented)
-pub(crate) const CLIENT_HTTP_REFUSAL: &str = "HttpService requests can only be sent from experience servers";
+/// What a client's HttpService:GetAsync, PostAsync or RequestAsync raises (a Studio play test's client, recorded: see their behaviour)
+pub(crate) fn client_http_refusal(member: &str) -> &'static str {
+    if member == "PostAsync" { "API Disabled in RCC Channel" } else { "Http requests can only be executed by game server" }
+}
 
 /// Tables JSONEncode nests at most. Each level is native stack in the encoder (this copy, mlua's serde, serde_json): a
 /// 1 MiB stack, a library host's main thread, held about 700 before it overflowed and ended the process. Roblox's limit is

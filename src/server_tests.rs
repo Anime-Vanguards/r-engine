@@ -2033,8 +2033,9 @@ fn a_harness_answers_http_requests() {
 }
 
 /// A client's GetAsync, PostAsync and RequestAsync attempt no request: HttpService "allows HTTP requests to be sent from experience
-/// servers" (its reference page). A client run has no request path a handler could hear (Context.OnRequest is a server's), and each
-/// call raises at once, without yielding, even with HttpEnabled on.
+/// servers" (its reference page), and a Studio play test's client refused each at once (studio_http_client_requests). A client run
+/// has no request path a handler could hear (Context.OnRequest is a server's), and each call raises at once with the client's words,
+/// without yielding, even with HttpEnabled on.
 #[test]
 fn client_http_requests_attempt_nothing() {
     let (lua, engine) = start(RunContext::Client);
@@ -2060,9 +2061,9 @@ fn client_http_requests_attempt_nothing() {
         0.1,
         &[],
     );
-    let refused = format!("print: call true false {}", super::services::CLIENT_HTTP_REFUSAL);
-    assert_eq!(lines.iter().filter(|line| **line == refused).count(), 3, "{lines:?}");
-}");
+    let calls: Vec<&String> = lines.iter().filter(|line| line.starts_with("print: call")).collect();
+    let wanted = ["GetAsync", "PostAsync", "RequestAsync"].map(|member| format!("print: call true false {}", super::services::client_http_refusal(member)));
+    assert_eq!(calls, wanted.iter().collect::<Vec<_>>(), "{lines:?}");
 }
 
 /// A server run with HttpEnabled on and a harness's Context.Secret and Context.RevealSecret as the globals Secret and RevealSecret
