@@ -1,6 +1,5 @@
-# recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_rotation_curve_conflict/20261218T061755Z-63a8
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 13 of 13 lines all 3 sessions print alike; frame time 164.2 fps (mean 6.09 ms, sd 4.16 ms, 1.00-27.03 ms over 60 Heartbeats) / 43.2 fps (mean 23.15 ms, sd 24.20 ms, 5.03-142.13 ms over 60 Heartbeats) / 49.3 fps (mean 20.28 ms, sd 16.98 ms, 2.98-113.43 ms over 60 Heartbeats); recording parity-server/docs_rotation_curve_conflict/2026-12-19-223414-114191
+# captured: 2026-12-19
 value-empty false
 value-empty-later false
 insert-first true 0
@@ -10,4 +9,7 @@ insert-replace false 1
 indices-on-key 2 3
 indices-before 1 2
 indices-after 2 3
-probe-error Variant cast failed
+setkeys-count error Variant cast failed
+setkeys-times 0 1 2
+remove-default 1 1 2
+remove-past-end 2 0

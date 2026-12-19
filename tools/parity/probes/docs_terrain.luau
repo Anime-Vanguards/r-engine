@@ -187,7 +187,9 @@ print("slot-index-and-material-fails " .. Fails(function()
 end))
 -- ResetMaterialSlot: GetMaterialSlot returns nil afterwards; 0, 1 and anything outside 2 to 63 throw
 Terrain:ResetMaterialSlot(5)
-print("slot-reset " .. tostring(Terrain:GetMaterialSlot(5)))
+-- (Studio gives no value at all here, which tostring alone would raise on: how many values come back, then the first)
+print("slot-reset-values " .. select("#", Terrain:GetMaterialSlot(5)))
+print("slot-reset " .. tostring((Terrain:GetMaterialSlot(5))))
 for _, Index in { 0, 1, 64 } do
 	print("slot-reset-" .. Index .. "-fails " .. Fails(function()
 		Terrain:ResetMaterialSlot(Index)

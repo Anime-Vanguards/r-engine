@@ -27,35 +27,75 @@ local function Same(A, B)
 		and A.Position.Magnitude < 1e-4
 end
 
+-- one line a step: what it gives, or the error it raises (a refused step ends its own line, not the probe)
+local function Show(Label, Function)
+	local Ok, Value = pcall(Function)
+	print(Label .. " " .. (if Ok then Value else "error " .. P.err(Value)))
+end
+
 local Curve = Instance.new("RotationCurve")
-print("length-new " .. P.num(Curve.Length))
-print("indices-empty " .. Pair(Curve:GetKeyIndicesAtTime(0)))
+Show("length-new", function()
+	return P.num(Curve.Length)
+end)
+Show("indices-empty", function()
+	return Pair(Curve:GetKeyIndicesAtTime(0))
+end)
 
 Curve:InsertKey(RotationCurveKey.new(2, Tilt, Constant))
 Curve:InsertKey(RotationCurveKey.new(0, Turn, Constant))
 Curve:InsertKey(RotationCurveKey.new(1, CFrame.identity, Constant))
 Curve:InsertKey(RotationCurveKey.new(1, Tilt, Constant))
-print("length-three " .. P.num(Curve.Length))
-print("keys-times " .. Times(Curve:GetKeys()))
-print("key-at-1 " .. P.num(Curve:GetKeyAtIndex(1).Time) .. " " .. tostring(Same(Curve:GetKeyAtIndex(1).Value, Turn)))
+Show("length-three", function()
+	return P.num(Curve.Length)
+end)
+Show("keys-times", function()
+	return Times(Curve:GetKeys())
+end)
+Show("key-at-1", function()
+	return P.num(Curve:GetKeyAtIndex(1).Time) .. " " .. tostring(Same(Curve:GetKeyAtIndex(1).Value, Turn))
+end)
 -- the replaced key holds the new rotation
-print("key-replaced " .. tostring(Same(Curve:GetKeyAtIndex(2).Value, Tilt)))
-local Copy = Curve:GetKeyAtIndex(1)
-Copy.Time = 9
-print("key-copy " .. P.num(Curve:GetKeyAtIndex(1).Time))
+Show("key-replaced", function()
+	return tostring(Same(Curve:GetKeyAtIndex(2).Value, Tilt))
+end)
+Show("key-copy", function()
+	local Copy = Curve:GetKeyAtIndex(1)
+	Copy.Time = 9
+	return P.num(Curve:GetKeyAtIndex(1).Time)
+end)
+-- which key each index names, past both ends
+for Index = 0, 5 do
+	Show("key-time-at-" .. Index, function()
+		return P.num(Curve:GetKeyAtIndex(Index).Time)
+	end)
+end
 
-print("indices-between " .. Pair(Curve:GetKeyIndicesAtTime(0.5)))
+Show("indices-between", function()
+	return Pair(Curve:GetKeyIndicesAtTime(0.5))
+end)
 
 -- a Constant segment evaluates to the rotation at its key
-print("value-on-key " .. tostring(Same(Curve:GetValueAtTime(0), Turn)))
-print("value-constant " .. tostring(Same(Curve:GetValueAtTime(0.5), Turn)))
-print("value-constant-2 " .. tostring(Same(Curve:GetValueAtTime(1.5), Tilt)))
-print("value-type " .. typeof(Curve:GetValueAtTime(0.5)))
+Show("value-on-key", function()
+	return tostring(Same(Curve:GetValueAtTime(0), Turn))
+end)
+Show("value-constant", function()
+	return tostring(Same(Curve:GetValueAtTime(0.5), Turn))
+end)
+Show("value-constant-2", function()
+	return tostring(Same(Curve:GetValueAtTime(1.5), Tilt))
+end)
+Show("value-type", function()
+	return typeof(Curve:GetValueAtTime(0.5))
+end)
 
 print("length-write " .. (if pcall(function()
 	(Curve :: any).Length = 7
 end) then "ok" else "error") .. " " .. P.num(Curve.Length))
 
 -- RemoveKeyAtIndex removes count keys (1 by default) from startingIndex and returns how many it removed
-print("remove-first " .. P.num(Curve:RemoveKeyAtIndex(1)) .. " " .. Times(Curve:GetKeys()))
-print("remove-more-than-left " .. P.num(Curve:RemoveKeyAtIndex(1, 5)) .. " " .. P.num(Curve.Length))
+Show("remove-first", function()
+	return P.num(Curve:RemoveKeyAtIndex(1)) .. " " .. Times(Curve:GetKeys())
+end)
+Show("remove-more-than-left", function()
+	return P.num(Curve:RemoveKeyAtIndex(1, 5)) .. " " .. P.num(Curve.Length)
+end)

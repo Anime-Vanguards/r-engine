@@ -1,8 +1,23 @@
-# recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_rotation_curve/20261218T061755Z-832d
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 21 of 21 lines all 3 sessions print alike; frame time 40 fps (mean 24.97 ms, sd 19.38 ms, 4.01-96.05 ms over 60 Heartbeats) / 46.4 fps (mean 21.56 ms, sd 14.44 ms, 1.01-77.06 ms over 60 Heartbeats) / 62.5 fps (mean 16.01 ms, sd 11.42 ms, 3.97-57.90 ms over 60 Heartbeats); recording parity-server/docs_rotation_curve/2026-12-19-223413-54c443
+# captured: 2026-12-19
 length-new 0
 indices-empty 0 0
 length-three 3
 keys-times 0 1 2
-probe-error RotationCurve index is out of range
+key-at-1 error RotationCurve index is out of range
+key-replaced false
+key-copy error RotationCurve index is out of range
+key-time-at-0 error RotationCurve index is out of range
+key-time-at-1 error RotationCurve index is out of range
+key-time-at-2 0
+key-time-at-3 1
+key-time-at-4 2
+key-time-at-5 error RotationCurve index is out of range
+indices-between 1 2
+value-on-key true
+value-constant true
+value-constant-2 true
+value-type CFrame
+length-write error 3
+remove-first 1 1 2
+remove-more-than-left 2 0

@@ -1,6 +1,5 @@
-# recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_terrain/20261218T061754Z-36ab
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 67 of 67 lines all 3 sessions print alike; frame time 153 fps (mean 6.54 ms, sd 3.75 ms, 2.98-25.15 ms over 60 Heartbeats) / 142.6 fps (mean 7.01 ms, sd 4.59 ms, 2.98-22.56 ms over 60 Heartbeats) / 154.4 fps (mean 6.48 ms, sd 3.14 ms, 1.98-25.15 ms over 60 Heartbeats); recording parity-server/docs_terrain/2026-12-19-224721-c64108
+# captured: 2026-12-19
 classname Terrain
 isa-basepart true
 max-extents-type Region3int16
@@ -62,4 +61,9 @@ slot-index-written 5 1
 slot-index-unset-fails true
 slot-index-64-fails true
 slot-index-and-material-fails true
-probe-error @190: missing argument #1
+slot-reset-values 0
+slot-reset nil
+slot-reset-0-fails true
+slot-reset-1-fails true
+slot-reset-64-fails true
+cleared-solid-cells 0

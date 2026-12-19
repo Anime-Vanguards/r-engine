@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/docs_rotation_curve_conflict/2026-12-17-212435-35bf9e
-# captured: 2026-12-17
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 13 of 13 lines all 3 sessions print alike; frame time 78 fps (mean 12.83 ms, sd 11.48 ms, 2.01-51.33 ms over 60 Heartbeats) / 61.4 fps (mean 16.30 ms, sd 15.33 ms, 2.99-66.76 ms over 60 Heartbeats) / 58.8 fps (mean 17.00 ms, sd 13.86 ms, 1.00-64.38 ms over 60 Heartbeats); recording parity/docs_rotation_curve_conflict/2026-12-19-222736-e479a8
+# captured: 2026-12-19
 value-empty false
 value-empty-later false
 insert-first true 0
@@ -9,4 +9,7 @@ insert-replace false 1
 indices-on-key 2 3
 indices-before 1 2
 indices-after 2 3
-probe-error Variant cast failed
+setkeys-count error Variant cast failed
+setkeys-times 0 1 2
+remove-default 1 1 2
+remove-past-end 2 0
