@@ -1,0 +1,8 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; frame time 235.8 fps (mean 4.24 ms, sd 1.01 ms, 2.99-9.97 ms over 60 Heartbeats) / 239.3 fps (mean 4.18 ms, sd 0.92 ms, 2.00-6.01 ms over 60 Heartbeats); recording parity/studio_http_service_client/2026-12-19-041843-2c787e
+# captured: 2026-12-19
+http-enabled ok false
+http-enabled-write error The current thread cannot write 'HttpEnabled' (lacking capability LocalUser)
+http-enabled-after ok false
+encode-number ok 5
+encode-string ok "hi"
+encode-array ok [1,2,3]
