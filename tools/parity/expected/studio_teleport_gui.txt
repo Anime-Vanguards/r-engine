@@ -1,0 +1,11 @@
+# engine: Roblox Studio 0.751.0.7511598, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1x1 at device scale null), only the 9 of 9 lines all 3 sessions print alike; recording parity/studio_teleport_gui/2026-12-19-172223-191135
+# captured: 2026-12-19
+screen-gui: ok 
+folder: ok 
+nil: ok 
+none: error Argument 1 missing or nil
+number: error Unable to cast value to Object
+text: error Unable to cast value to Object
+table: error Unable to cast value to Object
+self-part: error Expected ':' not '.' calling member function SetTeleportGui
+arriving-after: ok nil
