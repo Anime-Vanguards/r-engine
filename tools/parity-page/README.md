@@ -73,9 +73,11 @@ and `total` instead of a `note`: how many of its results (or frames: `unit`) mat
 draws it as a small bar with its share. `path` and `line` link a case's results page to its source at `commit`.
 A group may also list `notRun`: cases the run behind the page could not check, each `{ "name": "...", "reason": "..." }`
 with what it lacked ("not run here"), and `unscored`: cases it does not score, in the same form (a scene whose Roblox
-frames cannot decide it, say). Neither is in a bar nor in `total`: each row gives its matches, misses and cases not run
-here apart, and the group's page lists them below the scored cases with their reasons. A group that scores nothing has
-`total` 0 and reads "N not run here" or "N not scored" in place of a bar. A case with `"installed": { "studio": "...",
+frames cannot decide it, say). Neither is in `total`, but a
+share counts the cases not run here as not matching (`match` of `total` plus their number), so they never raise it; only
+unscored cases stay out of it: each row gives its matches, misses and cases not run
+here apart, and the group's page lists them below the scored cases with their reasons. A group that scores nothing has `total` 0: with cases not run here it is a 0% bar, with only
+unscored ones it reads "N not scored" in place of a bar. A case with `"installed": { "studio": "...",
 "date": "...", "commit": "..." }`, matching or not, was checked in a maintainers' run (r-interface and r-object have
 one; the page code is the same file in the three repositories).
 `build.mjs` refuses data that does not validate (`validate()` in `render.mjs`).
