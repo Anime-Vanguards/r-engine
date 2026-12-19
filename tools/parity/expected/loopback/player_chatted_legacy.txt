@@ -1,0 +1,5 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts); script identity 2; Workspace.SignalBehavior Deferred; place TextChatService.ChatVersion LegacyChatService; one probe per play session, 3 sessions agree; recording parity-loopback/player_chatted_legacy/2026-12-19-104731-4e214a
+# captured: 2026-12-19
+server: chatted 0 
+client: send ok sent
+client: chatted 0 

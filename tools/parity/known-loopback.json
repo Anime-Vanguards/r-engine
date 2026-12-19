@@ -132,5 +132,11 @@
 			"line": "client: a dropped tool picked up: unequip: ",
 			"why": "the server's change made as it takes the client's tool move or EquipTool (the drop's grip removal, the pick-up's move and grip) reaches a real client 2 or more frames after its call (two sim sessions, 0.747, alike), r-engine's the next frame as a remote event's echo (backlog CLIENT-TOOL-REPLY-FRAME)"
 		}
+	],
+	"player_chatted_legacy": [
+		{
+			"line": "client: send ok sent",
+			"why": "Roblox's legacy chat scripts make ReplicatedStorage.DefaultChatSystemChatEvents on a Studio play test's server; r-engine runs no legacy chat scripts, so its client finds no SayMessageRequest to send through"
+		}
 	]
 }
