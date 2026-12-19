@@ -242,7 +242,7 @@ index 6024f78..b33d798 100644
  ** all allocated bytes are attributed to the memory category of the running thread (0..LUA_MEMORY_CATEGORIES-1)
  */
 diff --git a/luau/VM/src/ldo.cpp b/luau/VM/src/ldo.cpp
-index 310e097..a1f48e4 100644
+index 21bd51d..63573ed 100644
 --- a/luau/VM/src/ldo.cpp
 +++ b/luau/VM/src/ldo.cpp
 @@ -8,6 +8,7 @@
@@ -374,7 +374,7 @@ index e941b21..5f511cf 100644
  
  #define maskmarks cast_byte(~(bitmask(BLACKBIT) | WHITEBITS))
 diff --git a/luau/VM/src/lmem.cpp b/luau/VM/src/lmem.cpp
-index bf69fa1..c03ea8a 100644
+index d070aa7..93265af 100644
 --- a/luau/VM/src/lmem.cpp
 +++ b/luau/VM/src/lmem.cpp
 @@ -5,6 +5,7 @@
@@ -385,7 +385,7 @@ index bf69fa1..c03ea8a 100644
  #include "lgc.h"
  
  #include <string.h>
-@@ -636,7 +637,12 @@ static LUAU_FORCEINLINE void freegcoblock(lua_State* L, int sizeClass, void* blo
+@@ -640,7 +641,12 @@ static LUAU_FORCEINLINE void freegcoblock(lua_State* L, int sizeClass, void* blo
  static void countallocated(lua_State* L, size_t nsize)
  {
      if (!luaE_scriptinsn(L))
@@ -398,7 +398,7 @@ index bf69fa1..c03ea8a 100644
      L->global->work.allocated += nsize;
      L->global->work.objects++;
  }
-@@ -657,6 +663,7 @@ void* luaM_new_(lua_State* L, size_t nsize, uint8_t memcat)
+@@ -661,6 +667,7 @@ void* luaM_new_(lua_State* L, size_t nsize, uint8_t memcat)
      if (LUAU_UNLIKELY(!!g->cb.onallocate))
      {
          g->cb.onallocate(L, block, 0, nsize, memcat, LUA_T_ALL, 0);
@@ -406,7 +406,7 @@ index bf69fa1..c03ea8a 100644
      }
  
      return block;
-@@ -679,6 +686,7 @@ void* luaM_trynew_(lua_State* L, size_t nsize, uint8_t memcat)
+@@ -683,6 +690,7 @@ void* luaM_trynew_(lua_State* L, size_t nsize, uint8_t memcat)
      if (LUAU_UNLIKELY(!!g->cb.onallocate))
      {
          g->cb.onallocate(L, block, 0, nsize, memcat, LUA_T_ALL, 0);
@@ -414,7 +414,7 @@ index bf69fa1..c03ea8a 100644
      }
  
      return block;
-@@ -719,7 +727,11 @@ GCObject* luaM_newgco_(lua_State* L, size_t nsize, uint8_t memcat, int tt, int t
+@@ -723,7 +731,11 @@ GCObject* luaM_newgco_(lua_State* L, size_t nsize, uint8_t memcat, int tt, int t
  
      if (LUAU_UNLIKELY(!!g->cb.onallocate))
      {
@@ -426,7 +426,7 @@ index bf69fa1..c03ea8a 100644
      }
  
      return (GCObject*)block;
-@@ -764,7 +776,11 @@ GCObject* luaM_newgcocaged_(lua_State* L, size_t nsize, uint8_t memcat, int tt,
+@@ -768,7 +780,11 @@ GCObject* luaM_newgcocaged_(lua_State* L, size_t nsize, uint8_t memcat, int tt,
  
      if (LUAU_UNLIKELY(!!g->cb.onallocate))
      {
@@ -438,7 +438,7 @@ index bf69fa1..c03ea8a 100644
      }
  
      return (GCObject*)block;
-@@ -809,7 +825,11 @@ GCObject* luaM_newgcotagged_(lua_State* L, size_t nsize, uint8_t memcat)
+@@ -813,7 +829,11 @@ GCObject* luaM_newgcotagged_(lua_State* L, size_t nsize, uint8_t memcat)
  
      if (LUAU_UNLIKELY(!!g->cb.onallocate))
      {
@@ -450,7 +450,7 @@ index bf69fa1..c03ea8a 100644
      }
  
      return (GCObject*)block;
-@@ -1027,9 +1047,11 @@ void* luaM_realloc_(lua_State* L, void* block, size_t osize, size_t nsize, uint8
+@@ -1031,9 +1051,11 @@ void* luaM_realloc_(lua_State* L, void* block, size_t osize, size_t nsize, uint8
      g->totalbytes = (g->totalbytes - osize) + nsize;
      g->memcatbytes[memcat] += nsize - osize;
  
@@ -3487,7 +3487,7 @@ index 0012c63..2a07368 100644
      stringtable* tb = &g->strt;
      uint8_t hashshift = uint8_t(32 - luaO_log2(unsigned(newsize)));
 diff --git a/luau/VM/src/ltable.cpp b/luau/VM/src/ltable.cpp
-index 98ba582..dbcb8e4 100644
+index a9f3abd..1c4adc1 100644
 --- a/luau/VM/src/ltable.cpp
 +++ b/luau/VM/src/ltable.cpp
 @@ -34,6 +34,7 @@
@@ -3498,7 +3498,7 @@ index 98ba582..dbcb8e4 100644
  
  #include <string.h>
  
-@@ -624,6 +625,8 @@ static void countstored(lua_State* L, size_t bytes)
+@@ -647,6 +648,8 @@ static void countstored(lua_State* L, size_t bytes)
  {
      if (luaE_scriptinsn(L))
          L->global->work.stored += bytes;
@@ -3507,7 +3507,7 @@ index 98ba582..dbcb8e4 100644
  }
  
  static void setarrayvector(lua_State* L, LuaTable* t, int size)
-@@ -632,6 +635,7 @@ static void setarrayvector(lua_State* L, LuaTable* t, int size)
+@@ -655,6 +658,7 @@ static void setarrayvector(lua_State* L, LuaTable* t, int size)
          luaG_runerror(L, "table overflow");
      if (size > t->sizearray)
          countstored(L, size * sizeof(TValue));
@@ -3515,7 +3515,7 @@ index 98ba582..dbcb8e4 100644
      luaM_reallocarray(L, t->array, t->sizearray, size, TValue, t->memcat);
      TValue* array = t->array;
      for (int i = t->sizearray; i < size; i++)
-@@ -655,6 +659,7 @@ static void setnodevector(lua_State* L, LuaTable* t, int size)
+@@ -678,6 +682,7 @@ static void setnodevector(lua_State* L, LuaTable* t, int size)
              luaG_runerror(L, "table overflow");
          size = twoto(lsize);
          countstored(L, size * sizeof(LuaNode));
@@ -3523,7 +3523,7 @@ index 98ba582..dbcb8e4 100644
          t->node = luaM_newarray(L, size, LuaNode, t->memcat);
          for (i = 0; i < size; i++)
          {
-@@ -700,6 +705,7 @@ static void resize(lua_State* L, LuaTable* t, int nasize, int nhsize)
+@@ -723,6 +728,7 @@ static void resize(lua_State* L, LuaTable* t, int nasize, int nhsize)
  
      if (nasize != oldsizearray)
      {
@@ -3531,7 +3531,7 @@ index 98ba582..dbcb8e4 100644
          newarray = luaM_newarray(L, nasize, TValue, t->memcat);
  
          if (nasize < oldsizearray)
-@@ -727,6 +733,7 @@ static void resize(lua_State* L, LuaTable* t, int nasize, int nhsize)
+@@ -750,6 +756,7 @@ static void resize(lua_State* L, LuaTable* t, int nasize, int nhsize)
          // if we allocated a new array part, we have to be careful to with hash part allocation failure
          if (oldarray != newarray)
          {
@@ -3539,7 +3539,7 @@ index 98ba582..dbcb8e4 100644
              newnode = luaM_trynewarray(L, nhsize, LuaNode, t->memcat);
  
              if (newnode == nullptr)
-@@ -737,6 +744,7 @@ static void resize(lua_State* L, LuaTable* t, int nasize, int nhsize)
+@@ -760,6 +767,7 @@ static void resize(lua_State* L, LuaTable* t, int nasize, int nhsize)
          }
          else
          {
@@ -3547,7 +3547,7 @@ index 98ba582..dbcb8e4 100644
              newnode = luaM_newarray(L, nhsize, LuaNode, t->memcat);
          }
  
-@@ -837,7 +845,13 @@ static void rehash(lua_State* L, LuaTable* t, int newintkey)
+@@ -860,7 +868,13 @@ static void rehash(lua_State* L, LuaTable* t, int newintkey)
          // (the keys this rehash moves: the hash part's and the new one; the array part stays)
          if (luaE_scriptinsn(L))
              L->global->work.rehashed += nh;
@@ -3561,7 +3561,7 @@ index 98ba582..dbcb8e4 100644
          return;
      }
  
-@@ -892,9 +906,18 @@ static void rehash(lua_State* L, LuaTable* t, int newintkey)
+@@ -915,9 +929,18 @@ static void rehash(lua_State* L, LuaTable* t, int newintkey)
  
      if (luaE_scriptinsn(L))
          L->global->work.rehashed += totaluse;
@@ -3580,7 +3580,7 @@ index 98ba582..dbcb8e4 100644
  }
  
  /*
-@@ -1334,6 +1357,7 @@ LuaTable* luaH_clone(lua_State* L, LuaTable* tt)
+@@ -1357,6 +1380,7 @@ LuaTable* luaH_clone(lua_State* L, LuaTable* tt)
      if (tt->sizearray)
      {
          countstored(L, tt->sizearray * sizeof(TValue));
@@ -3588,7 +3588,7 @@ index 98ba582..dbcb8e4 100644
          t->array = luaM_newarray(L, tt->sizearray, TValue, t->memcat);
          maybesetaboundary(t, getaboundary(tt));
          t->sizearray = tt->sizearray;
-@@ -1345,6 +1369,7 @@ LuaTable* luaH_clone(lua_State* L, LuaTable* tt)
+@@ -1368,6 +1392,7 @@ LuaTable* luaH_clone(lua_State* L, LuaTable* tt)
      {
          int size = 1 << tt->lsizenode;
          countstored(L, size * sizeof(LuaNode));

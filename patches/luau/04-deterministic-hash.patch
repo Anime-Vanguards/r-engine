@@ -43,7 +43,7 @@ index fc8966b..e941b21 100644
  
  #define maskmarks cast_byte(~(bitmask(BLACKBIT) | WHITEBITS))
 diff --git a/luau/VM/src/ltable.cpp b/luau/VM/src/ltable.cpp
-index 2ad7474..98ba582 100644
+index f3dc8a2..a9f3abd 100644
 --- a/luau/VM/src/ltable.cpp
 +++ b/luau/VM/src/ltable.cpp
 @@ -25,7 +25,10 @@
@@ -57,7 +57,7 @@ index 2ad7474..98ba582 100644
  #include "ldebug.h"
  #include "lgc.h"
  #include "lmem.h"
-@@ -81,6 +84,72 @@ static LuaNode* hashpointer(const LuaTable* t, const void* p)
+@@ -87,6 +90,72 @@ static LuaNode* hashpointer(const LuaTable* t, const void* p)
      return hashpow2(t, h);
  }
  
@@ -130,7 +130,7 @@ index 2ad7474..98ba582 100644
  static LuaNode* hashnum(const LuaTable* t, double n)
  {
      static_assert(sizeof(double) == sizeof(unsigned int) * 2, "expected a 8-byte double");
-@@ -188,8 +257,10 @@ static LuaNode* mainposition(const LuaTable* t, const TValue* key)
+@@ -194,8 +263,10 @@ static LuaNode* mainposition(const LuaTable* t, const TValue* key)
          return hashboolean(t, bvalue(key));
      case LUA_TLIGHTUSERDATA:
          return hashpointer(t, pvalue(key));
@@ -142,7 +142,7 @@ index 2ad7474..98ba582 100644
      }
  }
  
-@@ -232,7 +303,8 @@ LUAU_FORCEINLINE LuaNode* mainpositiontagged<LUA_TSTRING>(const LuaTable* t, TSt
+@@ -238,7 +309,8 @@ LUAU_FORCEINLINE LuaNode* mainpositiontagged<LUA_TSTRING>(const LuaTable* t, TSt
  template<>
  LUAU_FORCEINLINE LuaNode* mainpositiontagged<LUA_TGCO>(const LuaTable* t, GCObject* key)
  {

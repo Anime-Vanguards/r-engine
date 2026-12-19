@@ -177,10 +177,10 @@ index 6b50bde..0c7e1fd 100644
              LUAU_ASSERT(LUAU_INSN_OP(p->code[i]) == op);
  
 diff --git a/luau/VM/src/ldo.cpp b/luau/VM/src/ldo.cpp
-index a1f48e4..a13390c 100644
+index 63573ed..7f34311 100644
 --- a/luau/VM/src/ldo.cpp
 +++ b/luau/VM/src/ldo.cpp
-@@ -711,6 +711,8 @@ static void resume_handle(lua_State* L, void* ud)
+@@ -716,6 +716,8 @@ static void resume_handle(lua_State* L, void* ud)
      // restore nCcalls to base for the continuation
      L->nCcalls = L->baseCcalls;
  
@@ -189,7 +189,7 @@ index a1f48e4..a13390c 100644
      // restore the stack frame to the frame with continuation
      L->ci = ci;
  
-@@ -804,6 +806,8 @@ static int resume_finish(lua_State* L, int status, int oldnCcalls)
+@@ -831,6 +833,8 @@ static int resume_finish(lua_State* L, int status, int oldnCcalls)
  
      if (status != LUA_OK)
      {
@@ -198,7 +198,7 @@ index a1f48e4..a13390c 100644
          L->status = cast_byte(status);
          luaD_seterrorobj(L, status, L->top);
          L->ci->top = L->top;
-@@ -826,6 +830,12 @@ int lua_resume(lua_State* L, lua_State* from, int nargs)
+@@ -853,6 +857,12 @@ int lua_resume(lua_State* L, lua_State* from, int nargs)
      if (int starterror = resume_start(L, from, nargs))
          return starterror;
  
@@ -211,7 +211,7 @@ index a1f48e4..a13390c 100644
      if (LUAU_UNLIKELY(!!L->global->cb.preresume))
          L->global->cb.preresume(L);
  
-@@ -846,6 +856,12 @@ int lua_resumeerror(lua_State* L, lua_State* from)
+@@ -873,6 +883,12 @@ int lua_resumeerror(lua_State* L, lua_State* from)
      if (int starterror = resume_start(L, from, 1))
          return starterror;
  
@@ -224,7 +224,7 @@ index a1f48e4..a13390c 100644
      if (LUAU_UNLIKELY(!!L->global->cb.preresume))
          L->global->cb.preresume(L);
  
-@@ -950,6 +966,8 @@ int luaD_pcall(lua_State* L, Pfunc func, void* u, ptrdiff_t old_top, ptrdiff_t e
+@@ -995,6 +1011,8 @@ int luaD_pcall(lua_State* L, Pfunc func, void* u, ptrdiff_t old_top, ptrdiff_t e
          StkId oldtop = restorestack(L, old_top);
          luaF_close(L, oldtop); // close eventual pending closures
          luaD_seterrorobj(L, errstatus, oldtop);
@@ -1510,10 +1510,10 @@ index 1b7a142..f46678a 100644
  // luau_execute holds one while it runs under a profile (an error that unwinds it may skip its destructor: the catch tells the
  // profile, luaP_unwound)
 diff --git a/luau/VM/src/ltable.cpp b/luau/VM/src/ltable.cpp
-index fcb7931..44eb255 100644
+index c3514ae..049e2ce 100644
 --- a/luau/VM/src/ltable.cpp
 +++ b/luau/VM/src/ltable.cpp
-@@ -940,6 +940,8 @@ LuaTable* luaH_new(lua_State* L, int narray, int nhash)
+@@ -963,6 +963,8 @@ LuaTable* luaH_new(lua_State* L, int narray, int nhash)
      LuaTable* t = luaM_newgco(L, LuaTable, sizeof(LuaTable), L->activememcat, LUA_TTABLE);
      luaC_init(L, t, LUA_TTABLE);
      luaC_coldmade(L, obj2gco(t));
@@ -1522,7 +1522,7 @@ index fcb7931..44eb255 100644
      t->metatable = NULL;
      t->tmcache = cast_byte(~0);
      t->array = NULL;
-@@ -1356,6 +1358,8 @@ LuaTable* luaH_clone(lua_State* L, LuaTable* tt)
+@@ -1379,6 +1381,8 @@ LuaTable* luaH_clone(lua_State* L, LuaTable* tt)
      LuaTable* t = luaM_newgco(L, LuaTable, sizeof(LuaTable), L->activememcat, LUA_TTABLE);
      luaC_init(L, t, LUA_TTABLE);
      luaC_coldmade(L, obj2gco(t));

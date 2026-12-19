@@ -161,7 +161,7 @@ index 1d932ae..4bd9d3a 100644
  
      // null-terminated array of userdata types that will be included in the type information
 diff --git a/luau/Compiler/src/lcode.cpp b/luau/Compiler/src/lcode.cpp
-index ad5a92e..ebd7694 100644
+index 017b75d..d04dbb1 100644
 --- a/luau/Compiler/src/lcode.cpp
 +++ b/luau/Compiler/src/lcode.cpp
 @@ -3,10 +3,21 @@
@@ -246,7 +246,7 @@ index 3398f47..f572e50 100644
  {
      const TValue* names = index2addr(L, idx);
 diff --git a/luau/VM/src/ldo.cpp b/luau/VM/src/ldo.cpp
-index 2f7a50e..1b7dffa 100644
+index 28da392..1773038 100644
 --- a/luau/VM/src/ldo.cpp
 +++ b/luau/VM/src/ldo.cpp
 @@ -10,6 +10,23 @@
@@ -321,7 +321,7 @@ index 2f7a50e..1b7dffa 100644
  
              luau_execute(L);
  
-@@ -842,6 +872,7 @@ int lua_resume(lua_State* L, lua_State* from, int nargs)
+@@ -869,6 +899,7 @@ int lua_resume(lua_State* L, lua_State* from, int nargs)
          L->global->cb.preresume(L);
  
      int oldnCcalls = L->nCcalls;
@@ -329,7 +329,7 @@ index 2f7a50e..1b7dffa 100644
  
      int status = luaD_rawrunprotected(L, resume, L->top - nargs);
  
-@@ -872,6 +903,7 @@ int lua_resumeerror(lua_State* L, lua_State* from)
+@@ -899,6 +930,7 @@ int lua_resumeerror(lua_State* L, lua_State* from)
          L->global->cb.preresume(L);
  
      int oldnCcalls = L->nCcalls;
@@ -380,7 +380,7 @@ index eedd416..6e8b8ac 100644
  // if possible, stack size growth factor is 2x
  #define getgrownstacksize(L, n) ((n) <= L->stacksize ? 2 * L->stacksize : L->stacksize + (n))
 diff --git a/luau/VM/src/lstate.cpp b/luau/VM/src/lstate.cpp
-index 68c7753..b0389b2 100644
+index d7ef8f1..d7a4d33 100644
 --- a/luau/VM/src/lstate.cpp
 +++ b/luau/VM/src/lstate.cpp
 @@ -246,6 +246,10 @@ lua_State* lua_newstate(lua_Alloc allocator, void* ud)

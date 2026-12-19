@@ -45,10 +45,10 @@ index bf4204e..0fd83eb 100644
  #define LUA_ALLOC_OTHER 0
  #define LUA_ALLOC_OBJECT 1 // a collectable object: lua_allocblock returns its block
 diff --git a/luau/VM/src/ldo.cpp b/luau/VM/src/ldo.cpp
-index a13390c..2f7a50e 100644
+index 7f34311..28da392 100644
 --- a/luau/VM/src/ldo.cpp
 +++ b/luau/VM/src/ldo.cpp
-@@ -711,7 +711,9 @@ static void resume_handle(lua_State* L, void* ud)
+@@ -716,7 +716,9 @@ static void resume_handle(lua_State* L, void* ud)
      // restore nCcalls to base for the continuation
      L->nCcalls = L->baseCcalls;
  
@@ -59,7 +59,7 @@ index a13390c..2f7a50e 100644
  
      // restore the stack frame to the frame with continuation
      L->ci = ci;
-@@ -845,6 +847,10 @@ int lua_resume(lua_State* L, lua_State* from, int nargs)
+@@ -872,6 +874,10 @@ int lua_resume(lua_State* L, lua_State* from, int nargs)
  
      int result = resume_finish(L, status, oldnCcalls);
  
@@ -70,7 +70,7 @@ index a13390c..2f7a50e 100644
      if (LUAU_UNLIKELY(!!L->global->cb.postresume))
          L->global->cb.postresume(L);
  
-@@ -877,6 +883,10 @@ int lua_resumeerror(lua_State* L, lua_State* from)
+@@ -904,6 +910,10 @@ int lua_resumeerror(lua_State* L, lua_State* from)
  
      int result = resume_finish(L, status, oldnCcalls);
  
@@ -81,7 +81,7 @@ index a13390c..2f7a50e 100644
      if (LUAU_UNLIKELY(!!L->global->cb.postresume))
          L->global->cb.postresume(L);
  
-@@ -966,8 +976,9 @@ int luaD_pcall(lua_State* L, Pfunc func, void* u, ptrdiff_t old_top, ptrdiff_t e
+@@ -1011,8 +1021,9 @@ int luaD_pcall(lua_State* L, Pfunc func, void* u, ptrdiff_t old_top, ptrdiff_t e
          StkId oldtop = restorestack(L, old_top);
          luaF_close(L, oldtop); // close eventual pending closures
          luaD_seterrorobj(L, errstatus, oldtop);
@@ -309,7 +309,7 @@ index f46678a..e3fb236 100644
  // profile, luaP_unwound)
  struct luaP_Execute
 diff --git a/luau/VM/src/lstate.cpp b/luau/VM/src/lstate.cpp
-index a4206ba..68c7753 100644
+index 5f17787..d7ef8f1 100644
 --- a/luau/VM/src/lstate.cpp
 +++ b/luau/VM/src/lstate.cpp
 @@ -157,6 +157,9 @@ void lua_resetthread(lua_State* L)

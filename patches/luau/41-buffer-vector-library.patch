@@ -8,19 +8,18 @@
 # Why upstream lacks it: upstream's own programs leave the functions out until it releases them.
 
 diff --git a/luau/VM/src/lbuflib.cpp b/luau/VM/src/lbuflib.cpp
-index 34098ec58..173847df9 100644
+index b9e8eda..b429269 100644
 --- a/luau/VM/src/lbuflib.cpp
 +++ b/luau/VM/src/lbuflib.cpp
-@@ -9,8 +9,6 @@
+@@ -9,7 +9,6 @@
  #include <endian.h>
  #endif
  
 -LUAU_FASTFLAGVARIABLE(LuauBufferVectorLibrary)
--
- #include <string.h>
+ LUAU_FASTFLAG(LuauNoOverflows)
  
- // while C API returns 'size_t' for binary compatibility in case of future extensions,
-@@ -447,8 +445,7 @@ int luaopen_buffer(lua_State* L)
+ #include <string.h>
+@@ -451,8 +450,7 @@ int luaopen_buffer(lua_State* L)
      luaL_register(L, LUA_BUFFERLIBNAME, bufferlib);
  
      // register into the buffer table left on the stack by the call above

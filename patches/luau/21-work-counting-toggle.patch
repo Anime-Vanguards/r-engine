@@ -37,7 +37,7 @@ index 55839a3..47e1383 100644
  {
      L->global->gcclock = clock;
 diff --git a/luau/VM/src/lstate.cpp b/luau/VM/src/lstate.cpp
-index b0389b2..1afc264 100644
+index d7a4d33..a0aa847 100644
 --- a/luau/VM/src/lstate.cpp
 +++ b/luau/VM/src/lstate.cpp
 @@ -252,6 +252,7 @@ lua_State* lua_newstate(lua_Alloc allocator, void* ud)
@@ -79,10 +79,10 @@ index 4a4baa5..69dffc3 100644
  // the same, for an interpreted function only: a vector's members and methods are instructions of their own in native code (nativeops)
  #define luaE_interpretedinsn(L) (luaE_scriptinsn(L) && !(ci_func((L)->ci)->l.p->flags & LUAU_PROTO_WORK_NATIVE))
 diff --git a/luau/VM/src/ltablib.cpp b/luau/VM/src/ltablib.cpp
-index 4de0736..aca10c3 100644
+index 4654402..d01591c 100644
 --- a/luau/VM/src/ltablib.cpp
 +++ b/luau/VM/src/ltablib.cpp
-@@ -410,7 +410,8 @@ static int sort_func(lua_State* L, const TValue* l, const TValue* r)
+@@ -412,7 +412,8 @@ static int sort_func(lua_State* L, const TValue* l, const TValue* r)
      setobj2s(L, L->top + 1, l);
      setobj2s(L, L->top + 2, r);
      L->top += 3; // safe because of LUA_MINSTACK guarantee
@@ -92,7 +92,7 @@ index 4de0736..aca10c3 100644
      luaD_call(L, L->top - 3, 1);
      L->top -= 1; // maintain stack depth
  
-@@ -436,7 +437,8 @@ inline int sort_less(lua_State* L, LuaTable* t, int i, int j, SortPredicate pred
+@@ -438,7 +439,8 @@ inline int sort_less(lua_State* L, LuaTable* t, int i, int j, SortPredicate pred
      int n = t->sizearray;
      LUAU_ASSERT(unsigned(i) < unsigned(n) && unsigned(j) < unsigned(n)); // contract maintained in sort_less after predicate call
  
@@ -102,7 +102,7 @@ index 4de0736..aca10c3 100644
      int res = pred(L, &arr[i], &arr[j]);
  
      // predicate call may resize the table, which is invalid
-@@ -575,14 +577,21 @@ static int tsort(lua_State* L)
+@@ -577,14 +579,21 @@ static int tsort(lua_State* L)
  
      if (n > 0)
      {

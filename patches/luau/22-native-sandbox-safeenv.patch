@@ -187,7 +187,7 @@ index b73088f..2d9b9f8 100644
  // clang-format off
  typedef struct Proto
 diff --git a/luau/VM/src/lstate.cpp b/luau/VM/src/lstate.cpp
-index 1afc264..77eed9b 100644
+index a0aa847..baa22ba 100644
 --- a/luau/VM/src/lstate.cpp
 +++ b/luau/VM/src/lstate.cpp
 @@ -246,6 +246,7 @@ lua_State* lua_newstate(lua_Alloc allocator, void* ud)
@@ -211,10 +211,10 @@ index 69dffc3..5764ef1 100644
      uint8_t floatmode; // the float mode the interpreter runs in and native code compiles in (lua_setfloatmode)
      bool floatchanged; // the outermost interpreter entry changed the thread's mode bits, which floatsaved holds
 diff --git a/luau/VM/src/ltable.cpp b/luau/VM/src/ltable.cpp
-index 44eb255..e911eea 100644
+index 049e2ce..822417f 100644
 --- a/luau/VM/src/ltable.cpp
 +++ b/luau/VM/src/ltable.cpp
-@@ -1208,6 +1208,8 @@ TValue* luaH_set(lua_State* L, LuaTable* t, const TValue* key)
+@@ -1231,6 +1231,8 @@ TValue* luaH_set(lua_State* L, LuaTable* t, const TValue* key)
  
  TValue* luaH_newkey(lua_State* L, LuaTable* t, const TValue* key)
  {
@@ -223,7 +223,7 @@ index 44eb255..e911eea 100644
      switch (ttype(key))
      {
      case LUA_TNIL:
-@@ -1270,6 +1272,8 @@ TValue* luaH_setstr(lua_State* L, LuaTable* t, TString* key)
+@@ -1293,6 +1295,8 @@ TValue* luaH_setstr(lua_State* L, LuaTable* t, TString* key)
          return cast_to(TValue*, p);
      else
      {

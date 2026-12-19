@@ -106,7 +106,7 @@ index 3d5a3d5..7ce0ec9 100644
 +    Luau::CodeGen::setTieredLoad(L, enabled != 0);
 +}
 diff --git a/luau/VM/src/lstate.cpp b/luau/VM/src/lstate.cpp
-index 77eed9b..8f15d74 100644
+index baa22ba..f56bb0f 100644
 --- a/luau/VM/src/lstate.cpp
 +++ b/luau/VM/src/lstate.cpp
 @@ -255,6 +255,9 @@ lua_State* lua_newstate(lua_Alloc allocator, void* ud)

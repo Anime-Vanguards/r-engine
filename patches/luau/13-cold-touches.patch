@@ -351,10 +351,10 @@ index 5f511cf..e693c7b 100644
 +LUAI_FUNC void luaC_coldfree(lua_State* L);
 +#define luaC_touch(L, o) (LUAU_LIKELY(testbit(obj2gco(o)->gch.marked, COLDBIT)) ? (void)0 : luaC_coldtouch(L, obj2gco(o)))
 diff --git a/luau/VM/src/lmem.cpp b/luau/VM/src/lmem.cpp
-index c03ea8a..a38b9c4 100644
+index 93265af..7a2a262 100644
 --- a/luau/VM/src/lmem.cpp
 +++ b/luau/VM/src/lmem.cpp
-@@ -408,6 +408,10 @@ static void freepage(lua_State* L, lua_Page** pageset, lua_Page* page)
+@@ -412,6 +412,10 @@ static void freepage(lua_State* L, lua_Page** pageset, lua_Page* page)
              *pageset = page->listnext;
      }
  
@@ -365,7 +365,7 @@ index c03ea8a..a38b9c4 100644
      if (path == AllocationPath::CagedRealloc)
      {
          int blockCount = (page->pageSize - offsetof(lua_Page, data)) / page->blockSize;
-@@ -427,6 +431,13 @@ static void freepage(lua_State* L, lua_Page** pageset, lua_Page* page)
+@@ -431,6 +435,13 @@ static void freepage(lua_State* L, lua_Page** pageset, lua_Page* page)
      }
  }
  
@@ -423,10 +423,10 @@ index 47a8125..cbaaf5e 100644
      struct lua_Page* freepages[LUA_SIZECLASSES]; // free page linked list for each size class for non-collectable objects
      struct lua_Page* freegcopages[LUA_SIZECLASSES]; // free page linked list for each size class for collectable objects
 diff --git a/luau/VM/src/ltable.cpp b/luau/VM/src/ltable.cpp
-index dbcb8e4..ff068a8 100644
+index 1c4adc1..b3b9ee4 100644
 --- a/luau/VM/src/ltable.cpp
 +++ b/luau/VM/src/ltable.cpp
-@@ -928,6 +928,7 @@ LuaTable* luaH_new(lua_State* L, int narray, int nhash)
+@@ -951,6 +951,7 @@ LuaTable* luaH_new(lua_State* L, int narray, int nhash)
  {
      LuaTable* t = luaM_newgco(L, LuaTable, sizeof(LuaTable), L->activememcat, LUA_TTABLE);
      luaC_init(L, t, LUA_TTABLE);
@@ -434,7 +434,7 @@ index dbcb8e4..ff068a8 100644
      t->metatable = NULL;
      t->tmcache = cast_byte(~0);
      t->array = NULL;
-@@ -1343,6 +1344,7 @@ LuaTable* luaH_clone(lua_State* L, LuaTable* tt)
+@@ -1366,6 +1367,7 @@ LuaTable* luaH_clone(lua_State* L, LuaTable* tt)
  {
      LuaTable* t = luaM_newgco(L, LuaTable, sizeof(LuaTable), L->activememcat, LUA_TTABLE);
      luaC_init(L, t, LUA_TTABLE);

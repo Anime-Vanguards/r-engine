@@ -139,7 +139,7 @@ index 199932f..a5fa9c3 100644
  #define isLfunction(o) (ttype(o) == LUA_TFUNCTION && !clvalue(o)->isC)
  
 diff --git a/luau/VM/src/lstrlib.cpp b/luau/VM/src/lstrlib.cpp
-index 2d33b9d..7dc6d32 100644
+index fc51bc0..6db087d 100644
 --- a/luau/VM/src/lstrlib.cpp
 +++ b/luau/VM/src/lstrlib.cpp
 @@ -1,6 +1,8 @@
@@ -151,7 +151,7 @@ index 2d33b9d..7dc6d32 100644
  
  #include "lstring.h"
  
-@@ -1864,6 +1866,11 @@ static void createmetatable(lua_State* L)
+@@ -1815,6 +1817,11 @@ static void createmetatable(lua_State* L)
  int luaopen_string(lua_State* L)
  {
      luaL_register(L, LUA_STRLIBNAME, strlib);
@@ -164,7 +164,7 @@ index 2d33b9d..7dc6d32 100644
  
      return 1;
 diff --git a/luau/VM/src/ltablib.cpp b/luau/VM/src/ltablib.cpp
-index 6cd70c9..ec499df 100644
+index 2527f29..5488b45 100644
 --- a/luau/VM/src/ltablib.cpp
 +++ b/luau/VM/src/ltablib.cpp
 @@ -1,6 +1,7 @@
@@ -175,7 +175,7 @@ index 6cd70c9..ec499df 100644
  
  #include "lapi.h"
  #include "lnumutils.h"
-@@ -736,6 +737,11 @@ int luaopen_table(lua_State* L)
+@@ -759,6 +760,11 @@ int luaopen_table(lua_State* L)
  {
      luaL_register(L, LUA_TABLIBNAME, tab_funcs);
  

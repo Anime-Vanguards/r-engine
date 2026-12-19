@@ -9,7 +9,7 @@
 
 diff --git a/luau/Common/include/Luau/LuauFlags.h b/luau/Common/include/Luau/LuauFlags.h
 new file mode 100644
-index 0000000..8e50bf4
+index 0000000..23a2bda
 --- /dev/null
 +++ b/luau/Common/include/Luau/LuauFlags.h
 @@ -0,0 +1,113 @@
@@ -127,7 +127,7 @@ index 0000000..8e50bf4
 +
 +} // namespace Luau
 diff --git a/luau/Compiler/src/lcode.cpp b/luau/Compiler/src/lcode.cpp
-index ab5bc1c..ad5a92e 100644
+index ab5bc1c..017b75d 100644
 --- a/luau/Compiler/src/lcode.cpp
 +++ b/luau/Compiler/src/lcode.cpp
 @@ -2,6 +2,7 @@
@@ -149,7 +149,7 @@ index ab5bc1c..ad5a92e 100644
  
      if (options)
 diff --git a/luau/VM/src/lstate.cpp b/luau/VM/src/lstate.cpp
-index 6cb4917..a4206ba 100644
+index 6cb4917..5f17787 100644
 --- a/luau/VM/src/lstate.cpp
 +++ b/luau/VM/src/lstate.cpp
 @@ -11,6 +11,7 @@

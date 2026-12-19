@@ -101,7 +101,7 @@ index 9156ffa..9c91386 100644
      if (L->global->work.muted == 0 && luaE_workframe(L, L->ci) != 0)
          L->global->work.hostnanos += nanos;
 diff --git a/luau/VM/src/ldo.cpp b/luau/VM/src/ldo.cpp
-index 1b7dffa..a277815 100644
+index 1773038..710f18e 100644
 --- a/luau/VM/src/ldo.cpp
 +++ b/luau/VM/src/ldo.cpp
 @@ -27,8 +27,8 @@ static void luaD_floatunwound(lua_State* L, int depth)
@@ -114,7 +114,7 @@ index 1b7dffa..a277815 100644
  #include <stdlib.h>
  #else
  #include <stdexcept>
-@@ -47,7 +47,6 @@ LUAU_FASTFLAGVARIABLE(LuauIsYieldableSimplify)
+@@ -47,7 +47,6 @@ LUAU_FASTFLAGVARIABLE(LuauProtectedErrorBeforeHandler)
  ** =======================================================
  */
  

@@ -46,10 +46,10 @@ index 2eb8b74..b79b881 100644
  {
      int res = 0;
 diff --git a/luau/VM/src/lbuiltins.cpp b/luau/VM/src/lbuiltins.cpp
-index 4e6885d..5c0eca5 100644
+index 4564d51..b063f8d 100644
 --- a/luau/VM/src/lbuiltins.cpp
 +++ b/luau/VM/src/lbuiltins.cpp
-@@ -888,6 +888,23 @@ static int luauF_typeof(lua_State* L, StkId res, TValue* arg0, int nresults, Stk
+@@ -912,6 +912,23 @@ static int luauF_typeof(lua_State* L, StkId res, TValue* arg0, int nresults, Stk
  {
      if (nparams >= 1 && nresults <= 1)
      {

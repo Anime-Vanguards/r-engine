@@ -10,7 +10,7 @@
 # Why upstream lacks it: upstream hashes by address, and a game never depends on the collector's pace being the same in two builds.
 
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 2a4eb3ea3..b6047cec1 100644
+index 2a4eb3e..b6047ce 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
 @@ -787,6 +787,13 @@ LUA_API int lua_gcstate(lua_State* L);
@@ -28,10 +28,10 @@ index 2a4eb3ea3..b6047cec1 100644
  
  // measure the allocation rate in bytes/sec
 diff --git a/luau/VM/src/ltable.cpp b/luau/VM/src/ltable.cpp
-index 1778420bb..ed05d74aa 100644
+index 7942c23..82ccef4 100644
 --- a/luau/VM/src/ltable.cpp
 +++ b/luau/VM/src/ltable.cpp
-@@ -287,6 +287,8 @@ struct LightudHash
+@@ -293,6 +293,8 @@ struct LightudHash
      uintptr_t size;
      unsigned int seed;
      bool byaddress;
@@ -40,7 +40,7 @@ index 1778420bb..ed05d74aa 100644
  };
  
  #if defined(_WIN32)
-@@ -352,6 +354,7 @@ static LUAU_NOINLINE const LightudHash& lightudinit()
+@@ -358,6 +360,7 @@ static LUAU_NOINLINE const LightudHash& lightudinit()
      std::call_once(once, []
      {
          lightud.byaddress = getenv("R_ENGINE_HASH_ADDRESS") != nullptr;
@@ -48,7 +48,7 @@ index 1778420bb..ed05d74aa 100644
          lightud.seed = getenv("R_ENGINE_HASH_SEED") ? unsigned(atoi(getenv("R_ENGINE_HASH_SEED"))) * 0x2545f491u : 0u;
          if (!lightud.byaddress)
              findmodule(lightud);
-@@ -380,12 +383,108 @@ static LUAU_NOINLINE LuaNode* hashlightudoutside(const LuaTable* t, const void*
+@@ -386,12 +389,108 @@ static LUAU_NOINLINE LuaNode* hashlightudoutside(const LuaTable* t, const void*
      return hashpow2(t, mixid((id ^ 0x5bd1e995u) * 0x9e3779b1u));
  }
  

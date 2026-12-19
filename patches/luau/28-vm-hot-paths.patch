@@ -326,10 +326,10 @@ index 75424da..ee7a59f 100644
      }
  }
 diff --git a/luau/VM/src/lmem.cpp b/luau/VM/src/lmem.cpp
-index 157b82c..7e1b584 100644
+index 9a3b623..8052dcd 100644
 --- a/luau/VM/src/lmem.cpp
 +++ b/luau/VM/src/lmem.cpp
-@@ -647,6 +647,8 @@ static LUAU_FORCEINLINE void freegcoblock(lua_State* L, int sizeClass, void* blo
+@@ -651,6 +651,8 @@ static LUAU_FORCEINLINE void freegcoblock(lua_State* L, int sizeClass, void* blo
  // count with its call
  static void countallocated(lua_State* L, size_t nsize, int tt)
  {
@@ -338,7 +338,7 @@ index 157b82c..7e1b584 100644
      uint64_t dirty = luaE_workhostopbit(LUA_WORK_ALLOCBYTES) | luaE_workhostopbit(LUA_WORK_GCOBJECTS);
      if (luaE_scriptinsn(L))
      {
-@@ -655,7 +657,7 @@ static void countallocated(lua_State* L, size_t nsize, int tt)
+@@ -659,7 +661,7 @@ static void countallocated(lua_State* L, size_t nsize, int tt)
          dirty |= luaE_workbit(LUA_WBIT_ALLOCATED) | luaE_workbit(LUA_WBIT_OBJECTS);
      }
      // (a library or engine call made it for a script; a userdata is a host's datatype value, which the host prices with its operation)
@@ -501,7 +501,7 @@ index d8c88ee..241c835 100644
  
  LUAI_FUNC lua_State* luaE_newthread(lua_State* L);
 diff --git a/luau/VM/src/ltable.cpp b/luau/VM/src/ltable.cpp
-index 1534ee8..08579d1 100644
+index 104defa..55cb4f1 100644
 --- a/luau/VM/src/ltable.cpp
 +++ b/luau/VM/src/ltable.cpp
 @@ -25,7 +25,6 @@
@@ -512,7 +512,7 @@ index 1534ee8..08579d1 100644
  #include <stdlib.h>
  #include "lobject.h"
  #include "lstate.h"
-@@ -104,15 +103,130 @@ static unsigned int mixid(unsigned int h)
+@@ -110,15 +109,130 @@ static unsigned int mixid(unsigned int h)
  
  struct HashIds
  {
@@ -645,7 +645,7 @@ index 1534ee8..08579d1 100644
  }
  
  static LuaNode* hashgcobject(const LuaTable* t, GCObject* o)
-@@ -121,21 +235,10 @@ static LuaNode* hashgcobject(const LuaTable* t, GCObject* o)
+@@ -127,21 +241,10 @@ static LuaNode* hashgcobject(const LuaTable* t, GCObject* o)
      if (byaddress)
          return hashpointer(t, o);
  
@@ -670,7 +670,7 @@ index 1534ee8..08579d1 100644
      return hashpow2(t, mixid(id * 0x9e3779b1u));
  }
  
-@@ -623,16 +726,24 @@ static int hashslotsused(const LuaTable* t)
+@@ -646,16 +749,24 @@ static int hashslotsused(const LuaTable* t)
  // counts the table storage a script's own instruction allocates (lua_WorkCounters)
  static void countstored(lua_State* L, size_t bytes)
  {

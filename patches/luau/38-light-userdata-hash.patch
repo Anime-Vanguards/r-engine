@@ -13,7 +13,7 @@
 # reproducible.
 
 diff --git a/luau/VM/src/ltable.cpp b/luau/VM/src/ltable.cpp
-index 08579d1..1778420 100644
+index 55cb4f1..7942c23 100644
 --- a/luau/VM/src/ltable.cpp
 +++ b/luau/VM/src/ltable.cpp
 @@ -37,6 +37,9 @@
@@ -23,10 +23,10 @@ index 08579d1..1778420 100644
 +#include <atomic>
 +#include <mutex>
 +
+ LUAU_FASTFLAG(LuauNoOverflows)
+ 
  // Set this to 1 to change the hash function to something different (and possibly trivial). Useful
- // for checking if a Lua program's behavior depends on the hash function.
- #define ALT_HASH_FUNCTION (0)
-@@ -150,6 +153,24 @@ struct HashIds
+@@ -156,6 +159,24 @@ struct HashIds
          capacity = newcap;
      }
  
@@ -51,7 +51,7 @@ index 08579d1..1778420 100644
      unsigned int find_or_insert(const void* o, bool& inserted)
      {
          if (capacity)
-@@ -254,6 +275,120 @@ static LuaNode* hashuserdata(const LuaTable* t, Udata* u)
+@@ -260,6 +281,120 @@ static LuaNode* hashuserdata(const LuaTable* t, Udata* u)
      return hashpow2(t, mixid(ids[2] * 0x9e3779b1u));
  }
  
@@ -172,7 +172,7 @@ index 08579d1..1778420 100644
  static LuaNode* hashnum(const LuaTable* t, double n)
  {
      static_assert(sizeof(double) == sizeof(unsigned int) * 2, "expected a 8-byte double");
-@@ -360,7 +495,7 @@ static LuaNode* mainposition(const LuaTable* t, const TValue* key)
+@@ -366,7 +501,7 @@ static LuaNode* mainposition(const LuaTable* t, const TValue* key)
      case LUA_TBOOLEAN:
          return hashboolean(t, bvalue(key));
      case LUA_TLIGHTUSERDATA:
@@ -181,7 +181,7 @@ index 08579d1..1778420 100644
      case LUA_TUSERDATA:
          return hashuserdata(t, uvalue(key));
      default:
-@@ -383,7 +518,7 @@ LUAU_FORCEINLINE LuaNode* mainpositiontagged<LUA_TBOOLEAN>(const LuaTable* t, in
+@@ -389,7 +524,7 @@ LUAU_FORCEINLINE LuaNode* mainpositiontagged<LUA_TBOOLEAN>(const LuaTable* t, in
  template<>
  LUAU_FORCEINLINE LuaNode* mainpositiontagged<LUA_TLIGHTUSERDATA>(const LuaTable* t, void* key)
  {
@@ -190,7 +190,7 @@ index 08579d1..1778420 100644
  }
  
  template<>
-@@ -1274,7 +1409,7 @@ const TValue* luaH_getstr(LuaTable* t, TString* key)
+@@ -1297,7 +1432,7 @@ const TValue* luaH_getstr(LuaTable* t, TString* key)
  */
  const TValue* luaH_getp(LuaTable* t, void* key, int tag)
  {

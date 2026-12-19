@@ -56,10 +56,10 @@ index 6f94998..0937cec 100644
      struct ConstantKey
      {
 diff --git a/luau/CodeGen/include/Luau/IrData.h b/luau/CodeGen/include/Luau/IrData.h
-index bed23ff..7d3e7b1 100644
+index 9ba234e..3201682 100644
 --- a/luau/CodeGen/include/Luau/IrData.h
 +++ b/luau/CodeGen/include/Luau/IrData.h
-@@ -774,6 +774,14 @@ enum class IrCmd : uint8_t
+@@ -781,6 +781,14 @@ enum class IrCmd : uint8_t
      // A: unsigned int (counter set index)
      UPDATE_COUNTERS,
  
@@ -74,7 +74,7 @@ index bed23ff..7d3e7b1 100644
      // Handle GC write barrier (forward)
      // A: pointer (GCObject)
      // B: Rn (TValue that was written to the object)
-@@ -1649,6 +1657,20 @@ struct VmEnvironmentInfo
+@@ -1656,6 +1664,20 @@ struct VmEnvironmentInfo
      bool hasXpcall = false;
  };
  
@@ -95,7 +95,7 @@ index bed23ff..7d3e7b1 100644
  struct IrFunction
  {
      std::vector<IrBlock> blocks;
-@@ -1665,6 +1687,12 @@ struct IrFunction
+@@ -1672,6 +1694,12 @@ struct IrFunction
  
      std::vector<uint32_t> extraNativeData;
  
@@ -1627,10 +1627,10 @@ index 164dd0d..5bdf158 100644
  
              beginBlock(fallback);
 diff --git a/luau/CodeGen/src/IrDump.cpp b/luau/CodeGen/src/IrDump.cpp
-index 8cd0972..3f3efc7 100644
+index ad827c3..6cff936 100644
 --- a/luau/CodeGen/src/IrDump.cpp
 +++ b/luau/CodeGen/src/IrDump.cpp
-@@ -406,6 +406,10 @@ const char* getCmdName(IrCmd cmd)
+@@ -408,6 +408,10 @@ const char* getCmdName(IrCmd cmd)
          return "CHECK_GC";
      case IrCmd::UPDATE_COUNTERS:
          return "UPDATE_COUNTERS";
@@ -1642,10 +1642,10 @@ index 8cd0972..3f3efc7 100644
          return "BARRIER_OBJ";
      case IrCmd::BARRIER_TABLE_BACK:
 diff --git a/luau/CodeGen/src/IrLoweringA64.cpp b/luau/CodeGen/src/IrLoweringA64.cpp
-index ecb7436..120c8ca 100644
+index 8d096e3..f45aae7 100644
 --- a/luau/CodeGen/src/IrLoweringA64.cpp
 +++ b/luau/CodeGen/src/IrLoweringA64.cpp
-@@ -2893,6 +2893,10 @@ void IrLoweringA64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
+@@ -2945,6 +2945,10 @@ void IrLoweringA64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
          build.setLabel(skip);
          break;
      }
@@ -1657,10 +1657,10 @@ index ecb7436..120c8ca 100644
      {
          const IrCounterSet& counterSet = function.counterSets[uintOp(OP_A(inst))];
 diff --git a/luau/CodeGen/src/IrLoweringX64.cpp b/luau/CodeGen/src/IrLoweringX64.cpp
-index c4c1765..f4e633d 100644
+index 11ae26a..3360f33 100644
 --- a/luau/CodeGen/src/IrLoweringX64.cpp
 +++ b/luau/CodeGen/src/IrLoweringX64.cpp
-@@ -2622,6 +2622,81 @@ void IrLoweringX64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
+@@ -2674,6 +2674,81 @@ void IrLoweringX64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
      case IrCmd::CHECK_GC:
          callStepGc(regs, build);
          break;
@@ -1743,10 +1743,10 @@ index c4c1765..f4e633d 100644
      {
          const IrCounterSet& counterSet = function.counterSets[uintOp(OP_A(inst))];
 diff --git a/luau/CodeGen/src/IrTranslateBuiltins.cpp b/luau/CodeGen/src/IrTranslateBuiltins.cpp
-index 118dbb2..5d1f48b 100644
+index 6a917a1..9359d09 100644
 --- a/luau/CodeGen/src/IrTranslateBuiltins.cpp
 +++ b/luau/CodeGen/src/IrTranslateBuiltins.cpp
-@@ -1103,7 +1103,7 @@ static BuiltinImplResult translateBuiltinVectorMagnitude(
+@@ -1132,7 +1132,7 @@ static BuiltinImplResult translateBuiltinVectorMagnitude(
          IrOp xx = build.inst(IrCmd::MUL_NUM, ax, ax);
          IrOp yy = build.inst(IrCmd::MUL_NUM, ay, ay);
          IrOp zz = build.inst(IrCmd::MUL_NUM, az, az);
@@ -1755,7 +1755,7 @@ index 118dbb2..5d1f48b 100644
  
          IrOp mag = build.inst(IrCmd::SQRT_NUM, sum);
  
-@@ -1154,7 +1154,7 @@ static BuiltinImplResult translateBuiltinVectorNormalize(
+@@ -1183,7 +1183,7 @@ static BuiltinImplResult translateBuiltinVectorNormalize(
          IrOp xx = build.inst(IrCmd::MUL_NUM, ax, ax);
          IrOp yy = build.inst(IrCmd::MUL_NUM, ay, ay);
          IrOp zz = build.inst(IrCmd::MUL_NUM, az, az);
@@ -1764,7 +1764,7 @@ index 118dbb2..5d1f48b 100644
  
          IrOp mag = build.inst(IrCmd::SQRT_NUM, sum);
          IrOp inv = build.inst(IrCmd::DIV_NUM, build.constDouble(1.0), mag);
-@@ -1280,7 +1280,7 @@ static BuiltinImplResult translateBuiltinVectorDot(IrBuilder& build, int nparams
+@@ -1309,7 +1309,7 @@ static BuiltinImplResult translateBuiltinVectorDot(IrBuilder& build, int nparams
          IrOp yy = build.inst(IrCmd::MUL_NUM, ay, by);
          IrOp zz = build.inst(IrCmd::MUL_NUM, az, bz);
  
@@ -1774,10 +1774,10 @@ index 118dbb2..5d1f48b 100644
          build.inst(IrCmd::STORE_DOUBLE, build.vmReg(ra), sum);
          build.inst(IrCmd::STORE_TAG, build.vmReg(ra), build.constTag(LUA_TNUMBER));
 diff --git a/luau/CodeGen/src/IrTranslation.cpp b/luau/CodeGen/src/IrTranslation.cpp
-index 0bc6a1e..41280e9 100644
+index 08d0aee..1d8c621 100644
 --- a/luau/CodeGen/src/IrTranslation.cpp
 +++ b/luau/CodeGen/src/IrTranslation.cpp
-@@ -125,7 +125,7 @@ static void checkArithOperandTag(IrBuilder& build, IrOp& fallback, int reg, uint
+@@ -127,7 +127,7 @@ static void checkArithOperandTag(IrBuilder& build, IrOp& fallback, int reg, uint
  
      IrOp tagOp = build.inst(IrCmd::LOAD_TAG, build.vmReg(reg));
  
@@ -1786,7 +1786,7 @@ index 0bc6a1e..41280e9 100644
      {
          build.inst(IrCmd::CHECK_TAG, tagOp, build.constTag(tag), build.vmExit(pcpos));
      }
-@@ -311,7 +311,7 @@ void translateInstJumpIfEqShortcut(IrBuilder& build, const Instruction* pc, int
+@@ -313,7 +313,7 @@ void translateInstJumpIfEqShortcut(IrBuilder& build, const Instruction* pc, int
              IrCmd::CHECK_TAG,
              ta,
              build.constTag(LUA_TNUMBER),
@@ -1795,7 +1795,7 @@ index 0bc6a1e..41280e9 100644
          );
  
          IrOp tb = build.inst(IrCmd::LOAD_TAG, build.vmReg(rb));
-@@ -319,7 +319,7 @@ void translateInstJumpIfEqShortcut(IrBuilder& build, const Instruction* pc, int
+@@ -321,7 +321,7 @@ void translateInstJumpIfEqShortcut(IrBuilder& build, const Instruction* pc, int
              IrCmd::CHECK_TAG,
              tb,
              build.constTag(LUA_TNUMBER),
@@ -1804,7 +1804,7 @@ index 0bc6a1e..41280e9 100644
          );
  
          IrOp va = build.inst(IrCmd::LOAD_DOUBLE, build.vmReg(ra));
-@@ -1269,10 +1269,12 @@ void translateInstLength(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -1271,10 +1271,12 @@ void translateInstLength(IrBuilder& build, const Instruction* pc, int pcpos)
      IrOp fallback = build.fallbackBlock(pcpos);
  
      IrOp tb = build.inst(IrCmd::LOAD_TAG, build.vmReg(rb));
@@ -1818,7 +1818,7 @@ index 0bc6a1e..41280e9 100644
      build.inst(IrCmd::CHECK_NO_METATABLE, vb, fallback);
  
      IrOp va = build.inst(IrCmd::TABLE_LEN, vb);
-@@ -1455,7 +1457,10 @@ std::optional<IrOp> translateFastPcall(IrBuilder& build, const Instruction* pc,
+@@ -1469,7 +1471,10 @@ std::optional<IrOp> translateFastPcall(IrBuilder& build, const Instruction* pc,
      build.inst(IrCmd::INTERRUPT, build.constUint(pcpos));
  
      // In unsafe environment, instead of retrying fastcall at 'pcpos' we side-exit directly to fallback sequence
@@ -1830,7 +1830,7 @@ index 0bc6a1e..41280e9 100644
  
      build.inst(IrCmd::CHECK_YIELDABLE, fallback);
  
-@@ -1546,12 +1551,18 @@ void translateInstForNPrep(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -1560,12 +1565,18 @@ void translateInstForNPrep(IrBuilder& build, const Instruction* pc, int pcpos)
          IrOp tagStep = build.inst(IrCmd::LOAD_TAG, build.vmReg(ra + 1));
          build.inst(IrCmd::CHECK_TAG, tagStep, build.constTag(LUA_TNUMBER), build.vmExit(pcpos));
  
@@ -1849,7 +1849,7 @@ index 0bc6a1e..41280e9 100644
          double stepN = build.function.doubleOp(stepK);
  
          // Condition to start the loop: step > 0 ? idx <= limit : limit <= idx
-@@ -1569,7 +1580,8 @@ void translateInstForNPrep(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -1583,7 +1594,8 @@ void translateInstForNPrep(IrBuilder& build, const Instruction* pc, int pcpos)
      // VM places interrupt in FORNLOOP, but that creates a likely spill point for short loops that use loop index as INTERRUPT always spills
      // We place the interrupt at the beginning of the loop body instead; VM uses FORNLOOP because it doesn't want to waste an extra instruction.
      // Because loop block may not have been started yet (as it's started when lowering the first instruction!), we need to defer INTERRUPT placement.
@@ -1859,7 +1859,7 @@ index 0bc6a1e..41280e9 100644
  }
  
  void translateInstForNLoop(IrBuilder& build, const Instruction* pc, int pcpos)
-@@ -1586,7 +1598,7 @@ void translateInstForNLoop(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -1600,7 +1612,7 @@ void translateInstForNLoop(IrBuilder& build, const Instruction* pc, int pcpos)
      // normally, the interrupt is placed at the beginning of the loop body by FORNPREP translation
      // however, there are rare cases where FORNLOOP might not jump directly to the first loop instruction
      // we detect this by checking the starting instruction of the loop body from loop information stack
@@ -1868,7 +1868,7 @@ index 0bc6a1e..41280e9 100644
          build.inst(IrCmd::INTERRUPT, build.constUint(pcpos));
  
      build.inst(IrCmd::CHECK_GC);
-@@ -1704,6 +1716,8 @@ void translateInstForGLoopIpairs(IrBuilder& build, const Instruction* pc, int pc
+@@ -1724,6 +1736,8 @@ void translateInstForGLoopIpairs(IrBuilder& build, const Instruction* pc, int pc
      build.inst(IrCmd::CHECK_TAG, tagA, build.constTag(LUA_TNIL), fallback);
  
      IrOp table = build.inst(IrCmd::LOAD_POINTER, build.vmReg(ra + 1));
@@ -1877,7 +1877,7 @@ index 0bc6a1e..41280e9 100644
      IrOp index = build.inst(IrCmd::LOAD_INT, build.vmReg(ra + 2));
  
      IrOp elemPtr = build.inst(IrCmd::GET_ARR_ADDR, table, index);
-@@ -1760,9 +1774,11 @@ void translateInstGetTableN(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -1780,9 +1794,11 @@ void translateInstGetTableN(IrBuilder& build, const Instruction* pc, int pcpos)
      IrOp fallback = build.fallbackBlock(pcpos);
  
      IrOp tb = build.inst(IrCmd::LOAD_TAG, build.vmReg(rb));
@@ -1890,7 +1890,7 @@ index 0bc6a1e..41280e9 100644
  
      build.inst(IrCmd::CHECK_ARRAY_SIZE, vb, build.constInt(c), fallback);
      build.inst(IrCmd::CHECK_NO_METATABLE, vb, fallback);
-@@ -1798,9 +1814,11 @@ void translateInstSetTableN(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -1818,9 +1834,11 @@ void translateInstSetTableN(IrBuilder& build, const Instruction* pc, int pcpos)
      IrOp fallback = build.fallbackBlock(pcpos);
  
      IrOp tb = build.inst(IrCmd::LOAD_TAG, build.vmReg(rb));
@@ -1903,7 +1903,7 @@ index 0bc6a1e..41280e9 100644
  
      build.inst(IrCmd::CHECK_ARRAY_SIZE, vb, build.constInt(c), fallback);
      build.inst(IrCmd::CHECK_NO_METATABLE, vb, fallback);
-@@ -1839,12 +1857,14 @@ void translateInstGetTable(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -1859,12 +1877,14 @@ void translateInstGetTable(IrBuilder& build, const Instruction* pc, int pcpos)
      IrOp fallback = build.fallbackBlock(pcpos);
  
      IrOp tb = build.inst(IrCmd::LOAD_TAG, build.vmReg(rb));
@@ -1920,7 +1920,7 @@ index 0bc6a1e..41280e9 100644
      IrOp vc = build.inst(IrCmd::LOAD_DOUBLE, build.vmReg(rc));
  
      IrOp index = build.inst(IrCmd::TRY_NUM_TO_INDEX, vc, fallback);
-@@ -1885,12 +1905,14 @@ void translateInstSetTable(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -1905,12 +1925,14 @@ void translateInstSetTable(IrBuilder& build, const Instruction* pc, int pcpos)
      IrOp fallback = build.fallbackBlock(pcpos);
  
      IrOp tb = build.inst(IrCmd::LOAD_TAG, build.vmReg(rb));
@@ -1937,7 +1937,7 @@ index 0bc6a1e..41280e9 100644
      IrOp vc = build.inst(IrCmd::LOAD_DOUBLE, build.vmReg(rc));
  
      IrOp index = build.inst(IrCmd::TRY_NUM_TO_INDEX, vc, fallback);
-@@ -1927,7 +1949,11 @@ void translateInstGetImport(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -1947,7 +1969,11 @@ void translateInstGetImport(IrBuilder& build, const Instruction* pc, int pcpos)
      // GET_CACHED_IMPORT, as the interpreter does, safe or not: native code no longer has to leave
      CODEGEN_ASSERT(build.function.proto);
      if (!ttisnil(&build.function.proto->k[k]))
@@ -1949,7 +1949,7 @@ index 0bc6a1e..41280e9 100644
  
      build.inst(IrCmd::GET_CACHED_IMPORT, build.vmReg(ra), build.vmConst(k), build.constImport(aux), build.constUint(pcpos + 1));
  }
-@@ -1943,7 +1969,15 @@ void translateInstGetTableKS(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -1963,7 +1989,15 @@ void translateInstGetTableKS(IrBuilder& build, const Instruction* pc, int pcpos)
      int rb = LUAU_INSN_B(*pc);
  
      // TODO: we keep the table access lowering for speculative userdata access instructions until a later date
@@ -1966,7 +1966,7 @@ index 0bc6a1e..41280e9 100644
  
      BytecodeTypes bcTypes = build.function.getBytecodeTypesAt(pcpos);
      LuauBytecodeType recordedType = FFlag::LuauCodegenRuntimeFeedback ? getRecordedVmRegType(build, bcTypes.a, pcpos, rb) : LBC_TYPE_ANY;
-@@ -1984,15 +2018,25 @@ void translateInstGetTableKS(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -2004,15 +2038,25 @@ void translateInstGetTableKS(IrBuilder& build, const Instruction* pc, int pcpos)
          return;
      }
  
@@ -1994,7 +1994,7 @@ index 0bc6a1e..41280e9 100644
              {
                  build.inst(IrCmd::CHECK_TAG, tb, build.constTag(LUA_TVECTOR), build.vmExit(pcpos));
              }
-@@ -2004,6 +2048,11 @@ void translateInstGetTableKS(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -2024,6 +2068,11 @@ void translateInstGetTableKS(IrBuilder& build, const Instruction* pc, int pcpos)
                  recordFallbackTagMismatch(build, fallback, build.vmReg(rb), pcpos, LUA_TVECTOR);
              }
          }
@@ -2006,7 +2006,7 @@ index 0bc6a1e..41280e9 100644
          else
          {
              build.inst(IrCmd::CHECK_TAG, tb, build.constTag(LUA_TVECTOR), build.vmExit(pcpos));
-@@ -2080,7 +2129,7 @@ void translateInstGetTableKS(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -2100,7 +2149,7 @@ void translateInstGetTableKS(IrBuilder& build, const Instruction* pc, int pcpos)
              }
          }
  
@@ -2015,7 +2015,7 @@ index 0bc6a1e..41280e9 100644
          {
              IrOp next = build.blockAtInst(pcpos + 2);
              FallbackStreamScope scope(build, fallback, next);
-@@ -2111,12 +2160,14 @@ void translateInstGetTableKS(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -2131,12 +2180,14 @@ void translateInstGetTableKS(IrBuilder& build, const Instruction* pc, int pcpos)
  
      IrOp fallback = build.fallbackBlock(pcpos);
  
@@ -2031,7 +2031,7 @@ index 0bc6a1e..41280e9 100644
  
      IrOp addrSlotEl = build.inst(IrCmd::GET_SLOT_NODE_ADDR, vb, build.constUint(pcpos), build.vmConst(aux));
  
-@@ -2138,7 +2189,14 @@ void translateInstSetTableKS(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -2158,7 +2209,14 @@ void translateInstSetTableKS(IrBuilder& build, const Instruction* pc, int pcpos)
      int rb = LUAU_INSN_B(*pc);
  
      // TODO: we keep the table access lowering for speculative userdata access instructions until a later date
@@ -2047,7 +2047,7 @@ index 0bc6a1e..41280e9 100644
  
      BytecodeTypes bcTypes = build.function.getBytecodeTypesAt(pcpos);
      LuauBytecodeType recordedType = FFlag::LuauCodegenRuntimeFeedback ? getRecordedVmRegType(build, bcTypes.a, pcpos, rb) : LBC_TYPE_ANY;
-@@ -2150,6 +2208,13 @@ void translateInstSetTableKS(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -2170,6 +2228,13 @@ void translateInstSetTableKS(IrBuilder& build, const Instruction* pc, int pcpos)
          return;
      }
  
@@ -2061,7 +2061,7 @@ index 0bc6a1e..41280e9 100644
      IrOp tb = build.inst(IrCmd::LOAD_TAG, build.vmReg(rb));
  
      if (isUserdataBytecodeType(bcTypes.a))
-@@ -2162,12 +2227,14 @@ void translateInstSetTableKS(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -2182,12 +2247,14 @@ void translateInstSetTableKS(IrBuilder& build, const Instruction* pc, int pcpos)
  
      IrOp fallback = build.fallbackBlock(pcpos);
  
@@ -2077,7 +2077,7 @@ index 0bc6a1e..41280e9 100644
  
      IrOp addrSlotEl = build.inst(IrCmd::GET_SLOT_NODE_ADDR, vb, build.constUint(pcpos), build.vmConst(aux));
  
-@@ -2344,6 +2411,12 @@ bool translateInstNamecall(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -2364,6 +2431,12 @@ bool translateInstNamecall(IrBuilder& build, const Instruction* pc, int pcpos)
      bool isUdata = LUAU_INSN_OP(*pc) == LOP_NAMECALLUDATA;
      uint32_t aux = isUdata ? LUAU_INSN_AUX_KV16(pc[1]) : pc[1];
  
@@ -2090,7 +2090,7 @@ index 0bc6a1e..41280e9 100644
      Instruction call = pc[2];
      CODEGEN_ASSERT(LUAU_INSN_OP(call) == LOP_CALLFB || LUAU_INSN_OP(call) == LOP_CALL);
  
-@@ -2395,11 +2468,11 @@ bool translateInstNamecall(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -2415,11 +2488,11 @@ bool translateInstNamecall(IrBuilder& build, const Instruction* pc, int pcpos)
      {
          IrOp fallback;
  
@@ -2104,7 +2104,7 @@ index 0bc6a1e..41280e9 100644
          {
              fallback = build.fallbackBlock(pcpos);
  
-@@ -2430,7 +2503,7 @@ bool translateInstNamecall(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -2450,7 +2523,7 @@ bool translateInstNamecall(IrBuilder& build, const Instruction* pc, int pcpos)
  
          bool full = emitNamecallSequence(build, isUdata, pcpos, ra, rb, aux, nparams, nresults);
  
@@ -2113,7 +2113,7 @@ index 0bc6a1e..41280e9 100644
              emitNamecallFallback(build, isUdata, callpc, nextpc, pcpos, ra, rb, aux, nparams, nresults, fallback);
  
          return full;
-@@ -2438,7 +2511,8 @@ bool translateInstNamecall(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -2458,7 +2531,8 @@ bool translateInstNamecall(IrBuilder& build, const Instruction* pc, int pcpos)
  
      if (isUserdataBytecodeType(bcTypes.a))
      {
@@ -2123,7 +2123,7 @@ index 0bc6a1e..41280e9 100644
  
          if (build.hostHooks.userdataNamecall)
          {
-@@ -2465,7 +2539,7 @@ bool translateInstNamecall(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -2485,7 +2559,7 @@ bool translateInstNamecall(IrBuilder& build, const Instruction* pc, int pcpos)
      IrOp firstFastPathSuccess = build.block(IrBlockKind::Internal);
      IrOp secondFastPath = build.block(IrBlockKind::Internal);
  
@@ -2132,7 +2132,7 @@ index 0bc6a1e..41280e9 100644
      {
          build.loadAndCheckTag(build.vmReg(rb), LUA_TTABLE, build.vmExit(pcpos));
      }
-@@ -2482,6 +2556,8 @@ bool translateInstNamecall(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -2502,6 +2576,8 @@ bool translateInstNamecall(IrBuilder& build, const Instruction* pc, int pcpos)
      }
  
      IrOp table = build.inst(IrCmd::LOAD_POINTER, build.vmReg(rb));
@@ -2141,7 +2141,7 @@ index 0bc6a1e..41280e9 100644
  
      CODEGEN_ASSERT(build.function.proto);
      IrOp addrNodeEl = build.inst(IrCmd::GET_HASH_NODE_ADDR, table, build.constUint(tsvalue(&build.function.proto->k[aux])->hash));
-@@ -2527,6 +2603,9 @@ bool translateInstNamecall(IrBuilder& build, const Instruction* pc, int pcpos)
+@@ -2547,6 +2623,9 @@ bool translateInstNamecall(IrBuilder& build, const Instruction* pc, int pcpos)
  
      build.beginBlock(next);
  
@@ -2152,10 +2152,10 @@ index 0bc6a1e..41280e9 100644
      build.inst(IrCmd::SET_SAVEDPC, build.constUint(nextpc));
      build.inst(IrCmd::CALL, build.vmReg(callra), build.constInt(nparams), build.constInt(nresults));
 diff --git a/luau/CodeGen/src/IrUtils.cpp b/luau/CodeGen/src/IrUtils.cpp
-index 77dea6a..249f754 100644
+index ef7f77e..6a9bfc8 100644
 --- a/luau/CodeGen/src/IrUtils.cpp
 +++ b/luau/CodeGen/src/IrUtils.cpp
-@@ -360,6 +360,8 @@ IrValueKind getCmdValueKind(IrCmd cmd)
+@@ -362,6 +362,8 @@ IrValueKind getCmdValueKind(IrCmd cmd)
      case IrCmd::INTERRUPT:
      case IrCmd::CHECK_GC:
      case IrCmd::UPDATE_COUNTERS:
@@ -2247,10 +2247,10 @@ index 750d4ac..aba24a9 100644
      void (*luaF_close)(lua_State* L, StkId level) = nullptr;
      UpVal* (*luaF_findupval)(lua_State* L, StkId level) = nullptr;
 diff --git a/luau/CodeGen/src/OptimizeConstProp.cpp b/luau/CodeGen/src/OptimizeConstProp.cpp
-index 9d8726c..220b7c6 100644
+index c74ef9e..2065cfc 100644
 --- a/luau/CodeGen/src/OptimizeConstProp.cpp
 +++ b/luau/CodeGen/src/OptimizeConstProp.cpp
-@@ -108,7 +108,7 @@ static uint8_t tryGetTagForTypename(std::string_view name, bool forTypeof)
+@@ -112,7 +112,7 @@ static uint8_t tryGetTagForTypename(std::string_view name, bool forTypeof)
      if (name == "string")
          return LUA_TSTRING;
  
@@ -2259,7 +2259,7 @@ index 9d8726c..220b7c6 100644
          return LUA_TTABLE;
  
      if (name == "function")
-@@ -2511,8 +2511,8 @@ static void constPropInInst(ConstPropState& state, IrBuilder& build, IrFunction&
+@@ -2622,8 +2622,8 @@ static void constPropInInst(ConstPropState& state, IrBuilder& build, IrFunction&
          state.forwardBufferStoreToLoad(inst, IrCmd::BUFFER_READF32X4, 16);
          break;
      case IrCmd::CHECK_GC:
@@ -2270,7 +2270,7 @@ index 9d8726c..220b7c6 100644
          {
              kill(function, inst);
          }
-@@ -2646,48 +2646,57 @@ static void constPropInInst(ConstPropState& state, IrBuilder& build, IrFunction&
+@@ -2758,48 +2758,57 @@ static void constPropInInst(ConstPropState& state, IrBuilder& build, IrFunction&
          break;
      case IrCmd::ADD_NUM:
      case IrCmd::SUB_NUM:
@@ -2355,7 +2355,7 @@ index 9d8726c..220b7c6 100644
          }
  
          state.substituteOrRecord(inst, index);
-@@ -2714,48 +2723,57 @@ static void constPropInInst(ConstPropState& state, IrBuilder& build, IrFunction&
+@@ -2826,48 +2835,57 @@ static void constPropInInst(ConstPropState& state, IrBuilder& build, IrFunction&
          break;
      case IrCmd::ADD_FLOAT:
      case IrCmd::SUB_FLOAT:
@@ -2440,7 +2440,7 @@ index 9d8726c..220b7c6 100644
          }
  
          state.substituteOrRecord(inst, index);
-@@ -3067,7 +3085,9 @@ static void constPropInInst(ConstPropState& state, IrBuilder& build, IrFunction&
+@@ -3195,7 +3213,9 @@ static void constPropInInst(ConstPropState& state, IrBuilder& build, IrFunction&
      case IrCmd::NUM_TO_FLOAT:
          if (IrInst* src = function.asInstOp(OP_A(inst)))
          {
@@ -2451,7 +2451,7 @@ index 9d8726c..220b7c6 100644
              {
                  substitute(function, inst, OP_A(src)); // Skip float->double->float conversion: NUM_TO_FLOAT(FLOAT_TO_NUM(value)) => value
                  break;
-@@ -3340,6 +3360,8 @@ static void constPropInInst(ConstPropState& state, IrBuilder& build, IrFunction&
+@@ -3475,6 +3495,8 @@ static void constPropInInst(ConstPropState& state, IrBuilder& build, IrFunction&
          // While interrupt can observe state and yield/error, interrupt handlers must never change state
          break;
      case IrCmd::UPDATE_COUNTERS:
@@ -2844,7 +2844,7 @@ index 2d9b9f8..18cb7c2 100644
  
  /*
 diff --git a/luau/VM/src/lstate.cpp b/luau/VM/src/lstate.cpp
-index bce3b18..a718979 100644
+index 7a1339b..e459b6f 100644
 --- a/luau/VM/src/lstate.cpp
 +++ b/luau/VM/src/lstate.cpp
 @@ -260,6 +260,7 @@ lua_State* lua_newstate(lua_Alloc allocator, void* ud)

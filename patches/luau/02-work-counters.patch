@@ -123,10 +123,10 @@ index 910a10e..007a19c 100644
  {
      int res = 0;
 diff --git a/luau/VM/src/lbuiltins.cpp b/luau/VM/src/lbuiltins.cpp
-index 656b7dd..4e6885d 100644
+index 951e37d..4564d51 100644
 --- a/luau/VM/src/lbuiltins.cpp
 +++ b/luau/VM/src/lbuiltins.cpp
-@@ -1314,6 +1314,8 @@ static int luauF_tostring(lua_State* L, StkId res, TValue* arg0, int nresults, S
+@@ -1338,6 +1338,8 @@ static int luauF_tostring(lua_State* L, StkId res, TValue* arg0, int nresults, S
              char s[LUAI_MAXNUM2STR];
              char* e = luai_num2str(s, nvalue(arg0));
              setsvalue(L, res, luaS_newlstr(L, s, e - s));
@@ -135,7 +135,7 @@ index 656b7dd..4e6885d 100644
              return 1;
          }
          case LUA_TSTRING:
-@@ -1918,6 +1920,12 @@ static int luauF_tablecreate(lua_State* L, StkId res, TValue* arg0, int nresults
+@@ -1942,6 +1944,12 @@ static int luauF_tablecreate(lua_State* L, StkId res, TValue* arg0, int nresults
              return -1;
  
          LuaTable* t = luaH_new(L, size, 0);
@@ -149,10 +149,10 @@ index 656b7dd..4e6885d 100644
          if (nparams >= 2)
          {
 diff --git a/luau/VM/src/lmem.cpp b/luau/VM/src/lmem.cpp
-index 2e9b151..bf69fa1 100644
+index 34c28fa..d070aa7 100644
 --- a/luau/VM/src/lmem.cpp
 +++ b/luau/VM/src/lmem.cpp
-@@ -631,6 +631,16 @@ static LUAU_FORCEINLINE void freegcoblock(lua_State* L, int sizeClass, void* blo
+@@ -635,6 +635,16 @@ static LUAU_FORCEINLINE void freegcoblock(lua_State* L, int sizeClass, void* blo
          freeclasspage<path, type>(L, freepages, allpages, page, sizeClass);
  }
  
@@ -169,7 +169,7 @@ index 2e9b151..bf69fa1 100644
  void* luaM_new_(lua_State* L, size_t nsize, uint8_t memcat)
  {
      global_State* g = L->global;
-@@ -705,6 +715,7 @@ GCObject* luaM_newgco_(lua_State* L, size_t nsize, uint8_t memcat, int tt, int t
+@@ -709,6 +719,7 @@ GCObject* luaM_newgco_(lua_State* L, size_t nsize, uint8_t memcat, int tt, int t
  
      g->totalbytes += nsize;
      g->memcatbytes[memcat] += nsize;
@@ -177,7 +177,7 @@ index 2e9b151..bf69fa1 100644
  
      if (LUAU_UNLIKELY(!!g->cb.onallocate))
      {
-@@ -749,6 +760,7 @@ GCObject* luaM_newgcocaged_(lua_State* L, size_t nsize, uint8_t memcat, int tt,
+@@ -753,6 +764,7 @@ GCObject* luaM_newgcocaged_(lua_State* L, size_t nsize, uint8_t memcat, int tt,
  
      g->totalbytes += nsize;
      g->memcatbytes[memcat] += nsize;
@@ -185,7 +185,7 @@ index 2e9b151..bf69fa1 100644
  
      if (LUAU_UNLIKELY(!!g->cb.onallocate))
      {
-@@ -793,6 +805,7 @@ GCObject* luaM_newgcotagged_(lua_State* L, size_t nsize, uint8_t memcat)
+@@ -797,6 +809,7 @@ GCObject* luaM_newgcotagged_(lua_State* L, size_t nsize, uint8_t memcat)
  
      g->totalbytes += nsize;
      g->memcatbytes[memcat] += nsize;
@@ -305,10 +305,10 @@ index 7bb349e..0012c63 100644
      }
  }
 diff --git a/luau/VM/src/lstrlib.cpp b/luau/VM/src/lstrlib.cpp
-index 0fe9695..2d33b9d 100644
+index 8c02475..fc51bc0 100644
 --- a/luau/VM/src/lstrlib.cpp
 +++ b/luau/VM/src/lstrlib.cpp
-@@ -1165,6 +1165,11 @@ static int str_format(lua_State* L)
+@@ -1164,6 +1164,11 @@ static int str_format(lua_State* L)
              luaL_addlstring(&b, buff, strlen(buff));
          }
      }
@@ -320,40 +320,29 @@ index 0fe9695..2d33b9d 100644
      luaL_pushresult(&b);
      return 1;
  }
-@@ -1197,6 +1202,8 @@ static int str_split(lua_State* L)
-                 lua_rawseti(L, -2, ++numMatches);
-             }
- 
-+            if (luaE_scriptwork(L))
-+                L->global->work.splitparts += numMatches;
-             return 1;
+@@ -1193,6 +1198,8 @@ static int str_split(lua_State* L)
+             lua_rawseti(L, -2, ++numMatches);
          }
-         else if (needleLen == 1)
-@@ -1249,6 +1256,9 @@ static int str_split(lua_State* L)
  
-         lua_pushlstring(L, spanStart, end - spanStart);
-         lua_rawseti(L, -2, ++numMatches);
-+
 +        if (luaE_scriptwork(L))
 +            L->global->work.splitparts += numMatches;
+         return 1;
      }
-     else
-     {
-@@ -1289,6 +1299,9 @@ static int str_split(lua_State* L)
-             lua_pushlstring(L, spanStart, end - spanStart);
-             lua_settable(L, -3);
-         }
-+
-+        if (luaE_scriptwork(L))
-+            L->global->work.splitparts += numMatches;
-     }
+     else if (needleLen == 1)
+@@ -1246,6 +1253,8 @@ static int str_split(lua_State* L)
+     lua_pushlstring(L, spanStart, end - spanStart);
+     lua_rawseti(L, -2, ++numMatches);
  
++    if (luaE_scriptwork(L))
++        L->global->work.splitparts += numMatches;
      return 1;
+ }
+ 
 diff --git a/luau/VM/src/ltable.cpp b/luau/VM/src/ltable.cpp
-index 10d8430..2ad7474 100644
+index 7e6062d..f3dc8a2 100644
 --- a/luau/VM/src/ltable.cpp
 +++ b/luau/VM/src/ltable.cpp
-@@ -547,10 +547,19 @@ static int hashslotsused(const LuaTable* t)
+@@ -570,10 +570,19 @@ static int hashslotsused(const LuaTable* t)
      return totaluse;
  }
  
@@ -373,7 +362,7 @@ index 10d8430..2ad7474 100644
      luaM_reallocarray(L, t->array, t->sizearray, size, TValue, t->memcat);
      TValue* array = t->array;
      for (int i = t->sizearray; i < size; i++)
-@@ -573,6 +582,7 @@ static void setnodevector(lua_State* L, LuaTable* t, int size)
+@@ -596,6 +605,7 @@ static void setnodevector(lua_State* L, LuaTable* t, int size)
          if (lsize > MAXBITS)
              luaG_runerror(L, "table overflow");
          size = twoto(lsize);
@@ -381,7 +370,7 @@ index 10d8430..2ad7474 100644
          t->node = luaM_newarray(L, size, LuaNode, t->memcat);
          for (i = 0; i < size; i++)
          {
-@@ -667,6 +677,12 @@ static void resize(lua_State* L, LuaTable* t, int nasize, int nhsize)
+@@ -690,6 +700,12 @@ static void resize(lua_State* L, LuaTable* t, int nasize, int nhsize)
          }
      }
  
@@ -394,7 +383,7 @@ index 10d8430..2ad7474 100644
      // update table structure now that both allocations succeeded
      t->array = newarray;
      t->sizearray = nasize;
-@@ -746,6 +762,9 @@ static void rehash(lua_State* L, LuaTable* t, int newintkey)
+@@ -769,6 +785,9 @@ static void rehash(lua_State* L, LuaTable* t, int newintkey)
      if (!IsIntKey)
      {
          int nh = hashslotsused(t) + 1;
@@ -404,7 +393,7 @@ index 10d8430..2ad7474 100644
          resize(L, t, t->sizearray, nh);
          return;
      }
-@@ -799,6 +818,9 @@ static void rehash(lua_State* L, LuaTable* t, int newintkey)
+@@ -822,6 +841,9 @@ static void rehash(lua_State* L, LuaTable* t, int newintkey)
          nasize = adjustasize(t, nasize, newintkey);
      }
  
@@ -414,7 +403,7 @@ index 10d8430..2ad7474 100644
      // resize the table to new computed sizes
      resize(L, t, nasize, nh);
  }
-@@ -1239,6 +1261,7 @@ LuaTable* luaH_clone(lua_State* L, LuaTable* tt)
+@@ -1262,6 +1284,7 @@ LuaTable* luaH_clone(lua_State* L, LuaTable* tt)
  
      if (tt->sizearray)
      {
@@ -422,7 +411,7 @@ index 10d8430..2ad7474 100644
          t->array = luaM_newarray(L, tt->sizearray, TValue, t->memcat);
          maybesetaboundary(t, getaboundary(tt));
          t->sizearray = tt->sizearray;
-@@ -1249,6 +1272,7 @@ LuaTable* luaH_clone(lua_State* L, LuaTable* tt)
+@@ -1272,6 +1295,7 @@ LuaTable* luaH_clone(lua_State* L, LuaTable* tt)
      if (tt->node != dummynode)
      {
          int size = 1 << tt->lsizenode;
@@ -431,10 +420,10 @@ index 10d8430..2ad7474 100644
          t->lsizenode = tt->lsizenode;
          t->nodemask8 = tt->nodemask8;
 diff --git a/luau/VM/src/ltablib.cpp b/luau/VM/src/ltablib.cpp
-index 6d51442..6cd70c9 100644
+index 44684c4..2527f29 100644
 --- a/luau/VM/src/ltablib.cpp
 +++ b/luau/VM/src/ltablib.cpp
-@@ -325,6 +325,8 @@ static int tconcat(lua_State* L)
+@@ -327,6 +327,8 @@ static int tconcat(lua_State* L)
      int last = luaL_opt(L, luaL_checkinteger, 4, lua_objlen(L, 1));
  
      LuaTable* t = hvalue(L->base);
@@ -443,7 +432,7 @@ index 6d51442..6cd70c9 100644
  
      luaL_Strbuf b;
      luaL_buffinit(L, &b);
-@@ -400,6 +402,7 @@ static int sort_func(lua_State* L, const TValue* l, const TValue* r)
+@@ -402,6 +404,7 @@ static int sort_func(lua_State* L, const TValue* l, const TValue* r)
      setobj2s(L, L->top + 1, l);
      setobj2s(L, L->top + 2, r);
      L->top += 3; // safe because of LUA_MINSTACK guarantee
@@ -451,7 +440,7 @@ index 6d51442..6cd70c9 100644
      luaD_call(L, L->top - 3, 1);
      L->top -= 1; // maintain stack depth
  
-@@ -425,6 +428,7 @@ inline int sort_less(lua_State* L, LuaTable* t, int i, int j, SortPredicate pred
+@@ -427,6 +430,7 @@ inline int sort_less(lua_State* L, LuaTable* t, int i, int j, SortPredicate pred
      int n = t->sizearray;
      LUAU_ASSERT(unsigned(i) < unsigned(n) && unsigned(j) < unsigned(n)); // contract maintained in sort_less after predicate call
  
@@ -459,7 +448,7 @@ index 6d51442..6cd70c9 100644
      int res = pred(L, &arr[i], &arr[j]);
  
      // predicate call may resize the table, which is invalid
-@@ -562,7 +566,17 @@ static int tsort(lua_State* L)
+@@ -564,7 +568,17 @@ static int tsort(lua_State* L)
      lua_settop(L, 2); // make sure there are two arguments
  
      if (n > 0)
@@ -477,7 +466,7 @@ index 6d51442..6cd70c9 100644
      return 0;
  }
  
-@@ -571,6 +585,8 @@ static int tcreate(lua_State* L)
+@@ -573,6 +587,8 @@ static int tcreate(lua_State* L)
      int size = luaL_checkinteger(L, 1);
      if (size < 0)
          luaL_argerror(L, 1, "size out of range");
@@ -486,7 +475,7 @@ index 6d51442..6cd70c9 100644
  
      if (!lua_isnoneornil(L, 2))
      {
-@@ -683,7 +699,10 @@ static int tclone(lua_State* L)
+@@ -706,7 +722,10 @@ static int tclone(lua_State* L)
      luaL_checktype(L, 1, LUA_TTABLE);
      luaL_argcheck(L, !luaL_getmetafield(L, 1, "__metatable"), 1, "table has a protected metatable");
  

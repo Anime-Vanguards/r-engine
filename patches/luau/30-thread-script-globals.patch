@@ -132,7 +132,7 @@ index ee7a59f..2e5cdf0 100644
      if (l->namecall)
          stringmark(l->namecall);
 diff --git a/luau/VM/src/lstate.cpp b/luau/VM/src/lstate.cpp
-index c84a7b2..bce3b18 100644
+index fc083a0..7a1339b 100644
 --- a/luau/VM/src/lstate.cpp
 +++ b/luau/VM/src/lstate.cpp
 @@ -135,6 +135,8 @@ lua_State* luaE_newthread(lua_State* L)

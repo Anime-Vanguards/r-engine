@@ -55,10 +55,10 @@ index 9c91386..4ec18dd 100644
  
  void lua_setworkcounting(lua_State* L, int on)
 diff --git a/luau/VM/src/lbuiltins.cpp b/luau/VM/src/lbuiltins.cpp
-index af047db..173e21c 100644
+index f9ea8f2..4b3bfb2 100644
 --- a/luau/VM/src/lbuiltins.cpp
 +++ b/luau/VM/src/lbuiltins.cpp
-@@ -1335,7 +1335,10 @@ static int luauF_tostring(lua_State* L, StkId res, TValue* arg0, int nresults, S
+@@ -1359,7 +1359,10 @@ static int luauF_tostring(lua_State* L, StkId res, TValue* arg0, int nresults, S
              char* e = luai_num2str(s, nvalue(arg0));
              setsvalue(L, res, luaS_newlstr(L, s, e - s));
              if (luaE_scriptwork(L))
@@ -69,7 +69,7 @@ index af047db..173e21c 100644
              return 1;
          }
          case LUA_TSTRING:
-@@ -1945,7 +1948,10 @@ static int luauF_tablecreate(lua_State* L, StkId res, TValue* arg0, int nresults
+@@ -1969,7 +1972,10 @@ static int luauF_tablecreate(lua_State* L, StkId res, TValue* arg0, int nresults
          if (luaE_scriptinsn(L))
              L->global->work.stored -= uint64_t(size) * sizeof(TValue);
          if (luaE_scriptwork(L))
@@ -132,10 +132,10 @@ index 1ebb3b9..75424da 100644
          luaP_cold(L, obj2gco(cl), host ? LUA_COLD_HOSTFUNCTION : LUA_COLD_CFUNCTION, int(offsetof(lua_WorkCounters, hostops) / sizeof(uint64_t)) + slot);
  }
 diff --git a/luau/VM/src/lmem.cpp b/luau/VM/src/lmem.cpp
-index 54f2d1e..157b82c 100644
+index 28cc63d..9a3b623 100644
 --- a/luau/VM/src/lmem.cpp
 +++ b/luau/VM/src/lmem.cpp
-@@ -647,14 +647,19 @@ static LUAU_FORCEINLINE void freegcoblock(lua_State* L, int sizeClass, void* blo
+@@ -651,14 +651,19 @@ static LUAU_FORCEINLINE void freegcoblock(lua_State* L, int sizeClass, void* blo
  // count with its call
  static void countallocated(lua_State* L, size_t nsize, int tt)
  {
@@ -155,7 +155,7 @@ index 54f2d1e..157b82c 100644
      else
          return;
      // (every object's bytes, whoever of the script's work made it, and the object again for the collector, which sweeps each)
-@@ -662,7 +667,11 @@ static void countallocated(lua_State* L, size_t nsize, int tt)
+@@ -666,7 +671,11 @@ static void countallocated(lua_State* L, size_t nsize, int tt)
      L->global->work.hostops[LUA_WORK_GCOBJECTS]++;
      // (and an object no size class holds: a page of its own from the host's allocator)
      if (nsize > kMaxSmallSizeUsed)
@@ -749,7 +749,7 @@ index 5cf704e..1a7f09b 100644
      s->nodes.push_back(root);
      luaP_allockind = 0;
 diff --git a/luau/VM/src/lstate.cpp b/luau/VM/src/lstate.cpp
-index 8f15d74..c84a7b2 100644
+index f56bb0f..fc083a0 100644
 --- a/luau/VM/src/lstate.cpp
 +++ b/luau/VM/src/lstate.cpp
 @@ -242,6 +242,7 @@ lua_State* lua_newstate(lua_Alloc allocator, void* ud)
@@ -905,10 +905,10 @@ index 0cbdf98..7316cf9 100644
      }
  }
 diff --git a/luau/VM/src/lstrlib.cpp b/luau/VM/src/lstrlib.cpp
-index 2fe4da7..4f6ef53 100644
+index c882be3..2fee006 100644
 --- a/luau/VM/src/lstrlib.cpp
 +++ b/luau/VM/src/lstrlib.cpp
-@@ -1198,6 +1198,7 @@ static int str_format(lua_State* L)
+@@ -1197,6 +1197,7 @@ static int str_format(lua_State* L)
      {
          L->global->work.formats++;
          L->global->work.formatspecs += arg - 1;
@@ -916,29 +916,7 @@ index 2fe4da7..4f6ef53 100644
      }
      luaL_pushresult(&b);
      return 1;
-@@ -1232,7 +1233,10 @@ static int str_split(lua_State* L)
-             }
- 
-             if (luaE_scriptwork(L))
-+            {
-                 L->global->work.splitparts += numMatches;
-+                luaE_workmarkbit(L->global, LUA_WBIT_SPLITPARTS);
-+            }
-             return 1;
-         }
-         else if (needleLen == 1)
-@@ -1287,7 +1291,10 @@ static int str_split(lua_State* L)
-         lua_rawseti(L, -2, ++numMatches);
- 
-         if (luaE_scriptwork(L))
-+        {
-             L->global->work.splitparts += numMatches;
-+            luaE_workmarkbit(L->global, LUA_WBIT_SPLITPARTS);
-+        }
-     }
-     else
-     {
-@@ -1330,7 +1337,10 @@ static int str_split(lua_State* L)
+@@ -1228,7 +1229,10 @@ static int str_split(lua_State* L)
          }
  
          if (luaE_scriptwork(L))
@@ -946,14 +924,25 @@ index 2fe4da7..4f6ef53 100644
              L->global->work.splitparts += numMatches;
 +            luaE_workmarkbit(L->global, LUA_WBIT_SPLITPARTS);
 +        }
+         return 1;
      }
+     else if (needleLen == 1)
+@@ -1283,7 +1287,10 @@ static int str_split(lua_State* L)
+     lua_rawseti(L, -2, ++numMatches);
  
+     if (luaE_scriptwork(L))
++    {
+         L->global->work.splitparts += numMatches;
++        luaE_workmarkbit(L->global, LUA_WBIT_SPLITPARTS);
++    }
      return 1;
+ }
+ 
 diff --git a/luau/VM/src/ltable.cpp b/luau/VM/src/ltable.cpp
-index e911eea..1534ee8 100644
+index 822417f..104defa 100644
 --- a/luau/VM/src/ltable.cpp
 +++ b/luau/VM/src/ltable.cpp
-@@ -623,18 +623,28 @@ static int hashslotsused(const LuaTable* t)
+@@ -646,18 +646,28 @@ static int hashslotsused(const LuaTable* t)
  // counts the table storage a script's own instruction allocates (lua_WorkCounters)
  static void countstored(lua_State* L, size_t bytes)
  {
@@ -982,7 +971,7 @@ index e911eea..1534ee8 100644
  }
  
  static void setarrayvector(lua_State* L, LuaTable* t, int size)
-@@ -855,6 +865,7 @@ static void rehash(lua_State* L, LuaTable* t, int newintkey)
+@@ -878,6 +888,7 @@ static void rehash(lua_State* L, LuaTable* t, int newintkey)
          {
              L->global->work.rehashed += nh;
              L->global->work.hostops[LUA_WORK_HASHREHASHED] += nh;
@@ -990,7 +979,7 @@ index e911eea..1534ee8 100644
          }
          // (the hash part's size before, for a profile's rehash hook)
          int oldnodes = t->node == dummynode ? 0 : sizenode(t);
-@@ -918,6 +929,7 @@ static void rehash(lua_State* L, LuaTable* t, int newintkey)
+@@ -941,6 +952,7 @@ static void rehash(lua_State* L, LuaTable* t, int newintkey)
          L->global->work.rehashed += totaluse;
          // (the keys that do not go to the array part are reinserted into the hash part)
          L->global->work.hostops[LUA_WORK_HASHREHASHED] += unsigned(nh);
@@ -999,10 +988,10 @@ index e911eea..1534ee8 100644
  
      // (the sizes before, for a profile's rehash hook)
 diff --git a/luau/VM/src/ltablib.cpp b/luau/VM/src/ltablib.cpp
-index aca10c3..f57fbcd 100644
+index d01591c..de5598b 100644
 --- a/luau/VM/src/ltablib.cpp
 +++ b/luau/VM/src/ltablib.cpp
-@@ -332,7 +332,10 @@ static int tconcat(lua_State* L)
+@@ -334,7 +334,10 @@ static int tconcat(lua_State* L)
  
      LuaTable* t = hvalue(L->base);
      if (last >= i && luaE_scriptwork(L))
@@ -1013,7 +1002,7 @@ index aca10c3..f57fbcd 100644
  
      luaL_Strbuf b;
      luaL_buffinit(L, &b);
-@@ -411,7 +414,10 @@ static int sort_func(lua_State* L, const TValue* l, const TValue* r)
+@@ -413,7 +416,10 @@ static int sort_func(lua_State* L, const TValue* l, const TValue* r)
      setobj2s(L, L->top + 2, r);
      L->top += 3; // safe because of LUA_MINSTACK guarantee
      if (!L->global->workoff)
@@ -1024,7 +1013,7 @@ index aca10c3..f57fbcd 100644
      luaD_call(L, L->top - 3, 1);
      L->top -= 1; // maintain stack depth
  
-@@ -438,7 +444,10 @@ inline int sort_less(lua_State* L, LuaTable* t, int i, int j, SortPredicate pred
+@@ -440,7 +446,10 @@ inline int sort_less(lua_State* L, LuaTable* t, int i, int j, SortPredicate pred
      LUAU_ASSERT(unsigned(i) < unsigned(n) && unsigned(j) < unsigned(n)); // contract maintained in sort_less after predicate call
  
      if (!L->global->workoff)
@@ -1035,7 +1024,7 @@ index aca10c3..f57fbcd 100644
      int res = pred(L, &arr[i], &arr[j]);
  
      // predicate call may resize the table, which is invalid
-@@ -591,6 +600,7 @@ static int tsort(lua_State* L)
+@@ -593,6 +602,7 @@ static int tsort(lua_State* L)
              {
                  L->global->work.sortcompares = compares;
                  L->global->work.sortcalls = calls;
@@ -1043,7 +1032,7 @@ index aca10c3..f57fbcd 100644
              }
          }
      }
-@@ -603,7 +613,10 @@ static int tcreate(lua_State* L)
+@@ -605,7 +615,10 @@ static int tcreate(lua_State* L)
      if (size < 0)
          luaL_argerror(L, 1, "size out of range");
      if (luaE_scriptwork(L))
@@ -1054,7 +1043,7 @@ index aca10c3..f57fbcd 100644
  
      if (!lua_isnoneornil(L, 2))
      {
-@@ -731,7 +744,10 @@ static int tclone(lua_State* L)
+@@ -758,7 +771,10 @@ static int tclone(lua_State* L)
  
      LuaTable* source = hvalue(L->base);
      if (luaE_scriptwork(L))

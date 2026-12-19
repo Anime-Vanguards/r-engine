@@ -9,7 +9,7 @@
 # Why upstream lacks it: upstream hashes by address, and runs no two VMs of one session.
 
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index b6047cec1..5167ea9fc 100644
+index b6047ce..5167ea9 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
 @@ -794,6 +794,8 @@ LUA_API void lua_closelightudkeys(void);
@@ -22,7 +22,7 @@ index b6047cec1..5167ea9fc 100644
  
  // measure the allocation rate in bytes/sec
 diff --git a/luau/VM/src/lstate.cpp b/luau/VM/src/lstate.cpp
-index a718979fd..621579dd0 100644
+index e459b6f..c617d3f 100644
 --- a/luau/VM/src/lstate.cpp
 +++ b/luau/VM/src/lstate.cpp
 @@ -92,6 +92,7 @@ static void f_luaopen(lua_State* L, void* ud)
@@ -34,7 +34,7 @@ index a718979fd..621579dd0 100644
      luaC_coldfree(L);        // pages are freed at once from here on
      luaC_freeall(L);         // collect all objects
 diff --git a/luau/VM/src/ltable.cpp b/luau/VM/src/ltable.cpp
-index ed05d74aa..2a3e7b965 100644
+index 82ccef4..15fed38 100644
 --- a/luau/VM/src/ltable.cpp
 +++ b/luau/VM/src/ltable.cpp
 @@ -26,6 +26,7 @@
@@ -45,7 +45,7 @@ index ed05d74aa..2a3e7b965 100644
  #include "lobject.h"
  #include "lstate.h"
  #include "ldebug.h"
-@@ -210,6 +211,22 @@ struct HashIds
+@@ -216,6 +217,22 @@ struct HashIds
          return id;
      }
  
@@ -68,7 +68,7 @@ index ed05d74aa..2a3e7b965 100644
      void erase(const void* o)
      {
          if (!capacity)
-@@ -250,12 +267,68 @@ void luaH_forgetid(const void* object)
+@@ -256,12 +273,68 @@ void luaH_forgetid(const void* object)
      hashids.erase(object);
  }
  
@@ -137,7 +137,7 @@ index ed05d74aa..2a3e7b965 100644
      bool inserted = false;
      unsigned int id = hashids.find_or_insert(o, inserted);
      if (inserted)
-@@ -371,6 +444,9 @@ static LUAU_NOINLINE LuaNode* hashlightudoutside(const LuaTable* t, const void*
+@@ -377,6 +450,9 @@ static LUAU_NOINLINE LuaNode* hashlightudoutside(const LuaTable* t, const void*
      if (h.byaddress)
          return hashpointer(t, p);
      unsigned int id = lightudids.find(p);
@@ -147,7 +147,7 @@ index ed05d74aa..2a3e7b965 100644
      if (id == 0)
      {
          if (lightudids.count >= LIGHTUD_IDS)
-@@ -488,6 +564,16 @@ static LuaNode* hashlightud(const LuaTable* t, const void* p)
+@@ -494,6 +570,16 @@ static LuaNode* hashlightud(const LuaTable* t, const void* p)
      return hashlightudoutside(t, p, h);
  }
  
@@ -164,7 +164,7 @@ index ed05d74aa..2a3e7b965 100644
  static LuaNode* hashnum(const LuaTable* t, double n)
  {
      static_assert(sizeof(double) == sizeof(unsigned int) * 2, "expected a 8-byte double");
-@@ -1575,6 +1661,8 @@ TValue* luaH_newkey(lua_State* L, LuaTable* t, const TValue* key)
+@@ -1598,6 +1684,8 @@ TValue* luaH_newkey(lua_State* L, LuaTable* t, const TValue* key)
      case LUA_TBOOLEAN:
          return newkeytagged<LUA_TBOOLEAN, false>(L, t, key, bvalue(key), -1);
      case LUA_TLIGHTUSERDATA:
@@ -173,7 +173,7 @@ index ed05d74aa..2a3e7b965 100644
          return newkeytagged<LUA_TLIGHTUSERDATA, false>(L, t, key, pvalue(key), -1);
      case LUA_TNUMBER:
      {
-@@ -1598,6 +1686,8 @@ TValue* luaH_newkey(lua_State* L, LuaTable* t, const TValue* key)
+@@ -1621,6 +1709,8 @@ TValue* luaH_newkey(lua_State* L, LuaTable* t, const TValue* key)
      case LUA_TSTRING:
          return newkeytagged<LUA_TSTRING, false>(L, t, key, tsvalue(key), -1);
      default:
@@ -182,7 +182,7 @@ index ed05d74aa..2a3e7b965 100644
          return newkeytagged<LUA_TGCO, false>(L, t, key, gcvalue(key), -1);
      }
  }
-@@ -1646,6 +1736,8 @@ TValue* luaH_setp(lua_State* L, LuaTable* t, void* key, int tag)
+@@ -1669,6 +1759,8 @@ TValue* luaH_setp(lua_State* L, LuaTable* t, void* key, int tag)
      {
          TValue k;
          setpvalue(&k, key, tag);
@@ -192,7 +192,7 @@ index ed05d74aa..2a3e7b965 100644
      }
  }
 diff --git a/luau/VM/src/ltable.h b/luau/VM/src/ltable.h
-index c2e149778..533617784 100644
+index c2e1497..5336177 100644
 --- a/luau/VM/src/ltable.h
 +++ b/luau/VM/src/ltable.h
 @@ -35,6 +35,7 @@ LUAI_FUNC void luaH_clear(LuaTable* tt);

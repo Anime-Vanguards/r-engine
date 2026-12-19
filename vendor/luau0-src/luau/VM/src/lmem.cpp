@@ -11,6 +11,7 @@
 #include <string.h>
 
 LUAU_FASTFLAG(LuauBufferCage)
+LUAU_FASTFLAGVARIABLE(LuauToobigErrorDetails)
 
 /*
  * Luau heap uses a size-segregated page structure, with individual pages and large allocations
