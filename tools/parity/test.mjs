@@ -109,12 +109,14 @@ test("a top-bar probe recorded in a Studio play test's client runs under that cl
 	assert.equal(profile(rEngineRun("topbar_gamepad", os.tmpdir()).args), TOPBAR_GAMEPAD_PROFILE, "no Studio play client is gamepad-only");
 });
 
-test("a probe recorded in a Studio play test's client steps that client's 240 frames a second; a server and other clients keep r-engine's step", () => {
+test("a probe recorded in a Studio play test's client or server steps 240 frames a second; other sides keep r-engine's step", () => {
 	const fps = args => { const at = args.indexOf("--fps"); return at < 0 ? null : Number(args[at + 1]); };
-	// (recording parity/deferred_points: legacy wait and the frame phases read what steps of 1/240 s give)
+	// (recording parity/deferred_points: legacy wait and the frame phases read what steps of 1/240 s give; its server file is a
+	// Studio play test's server too)
 	assert.equal(fps(rEngineRun("deferred_points", os.tmpdir()).args), STUDIO_PLAY_FPS);
 	assert.equal(STUDIO_PLAY_FPS, 240);
-	assert.equal(fps(rEngineRun("deferred_points", os.tmpdir(), true).args), null, "a server keeps r-engine's step");
+	assert.equal(fps(rEngineRun("deferred_points", os.tmpdir(), true).args), STUDIO_PLAY_FPS, "a Studio play test's server steps 240 too");
+	assert.equal(fps(rEngineRun("docs_moon_direction", os.tmpdir(), true).args), null, "a server our own automation tool ran keeps r-engine's step");
 	assert.equal(fps(rEngineRun("docs_text_channel", os.tmpdir()).args), null, "a client probe written from the docs keeps r-engine's step");
 });
 

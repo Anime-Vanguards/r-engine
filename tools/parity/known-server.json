@@ -1287,6 +1287,10 @@
 		{
 			"line": "lists dynamic kinematic joints {W1,W4,AC2,RC3,ACd5} cp {P,Q1,Q4,Q2,Q3,Q5} cpt {Q5,P,Q4,Q3,Q2,Q1} root Q5 W1=true AC2=true RC3=true W4=true ACd5=true",
 			"why": "GetConnectedParts(true)'s tree walk after joints left and came back and the root changed: a client orders a part's children its own way (backlog ASM-TREE-CHILD-ORDER); r-engine takes the newest listed joint's child first"
+		},
+		{
+			"line": "idle moved true true true",
+			"why": "the probe waits 60 frames, a quarter of a second at the 240 frames a second a Studio play test's server steps (and r-engine steps it at): Studio's server has started each idle track by then, r-engine starts a loaded track's clip later"
 		}
 	],
 	"script_env": [
