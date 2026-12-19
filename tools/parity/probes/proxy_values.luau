@@ -390,3 +390,6 @@ print("key-eq " .. joined({
 	end),
 }))
 print("globals " .. typeof(SecurityCapabilities) .. " " .. typeof(ValueCurveKey) .. " " .. typeof(DockWidgetPluginGuiInfo))
+-- capabilities-sets prints the set fromCurrent returns to a game script, and capabilities-eq whether two calls compare equal
+-- (declared here, at the end, so the recorded lines keep their positions)
+-- members: SecurityCapabilities.fromCurrent

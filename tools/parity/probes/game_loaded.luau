@@ -19,3 +19,6 @@ end
 print("ten frames", game:IsLoaded(), Fired)
 Connection:Disconnect()
 print("values", select("#", game:IsLoaded()), typeof(game.Loaded), game:IsLoaded(1, "x"))
+-- Loaded: a client's code runs after it fired, and it fires no more; a server's never fires (declared at the end, so the
+-- recorded lines keep their positions)
+-- members: DataModel.Loaded
