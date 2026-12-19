@@ -217,14 +217,6 @@
 			"why": "CollectionService's AddTag, HasTag and RemoveTag check their arguments their own way: given a value that is no Instance and a nil tag a client does nothing (HasTag answers false), where r-engine raises the tag's \"Argument 3 missing or nil\", measured for an Instance in collection_tags.luau (ARGS-TAGS-NO-INSTANCE)"
 		},
 		{
-			"line": "EditableImage.ReadPixelsBuffer |",
-			"why": "a client binds ReadPixelsBuffer and WritePixelsBuffer the Luau way: \"EditableImage:ReadPixelsBuffer expects 2 arguments\" (3 for WritePixelsBuffer), then each argument in turn (\"invalid argument #2 to 'ReadPixelsBuffer' (Vector2 expected, got number)\"); r-engine's Luau behaviour indexes what it is given (ARGS-PIXEL-BUFFERS)"
-		},
-		{
-			"line": "EditableImage.WritePixelsBuffer |",
-			"why": "a client binds ReadPixelsBuffer and WritePixelsBuffer the Luau way: \"EditableImage:ReadPixelsBuffer expects 2 arguments\" (3 for WritePixelsBuffer), then each argument in turn (\"invalid argument #2 to 'ReadPixelsBuffer' (Vector2 expected, got number)\"); r-engine's Luau behaviour indexes what it is given (ARGS-PIXEL-BUFFERS)"
-		},
-		{
 			"line": "Instance.FindFirstChild |",
 			"why": "a client casts FindFirstChild's and FindFirstChildWhichIsA's recursive argument as a bool (\"Unable to cast Array to bool\"); r-engine's inline call (lua/raw.rs) and its behaviour read the value's truth (ARGS-FIND-RECURSIVE)"
 		},

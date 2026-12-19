@@ -924,7 +924,25 @@ local function Within(Self, Name, Position, Size)
 	local Width, Height = ImageSize(Self)
 	if Position.X < 0 or Position.Y < 0 or Position.X + Size.X > Width or Position.Y + Size.Y > Height then error(`EditableImage:{Name} expects position + size to be within EditableImage bounds`, 0) end
 end
-Method("EditableImage", "ReadPixelsBuffer", function(Self, Position, Size)
+-- ReadPixelsBuffer's and WritePixelsBuffer's arguments, checked the Luau way before anything reads them (Studio 0.751, a play test's
+-- client and server: tools/parity/probes/argument_checks_emulated.luau): too few "EditableImage:ReadPixelsBuffer expects 2 arguments",
+-- then each in turn, the image counted as #1 ("invalid argument #2 to 'ReadPixelsBuffer' (Vector2 expected, got number)")
+local function PixelArguments(Name, Kinds, Count, ...)
+	if Count < #Kinds then
+		error(`EditableImage:{Name} expects {#Kinds} arguments`, 0)
+	end
+	for Index, Kind in Kinds do
+		local Value = select(Index, ...)
+		if typeof(Value) ~= Kind then
+			error(`invalid argument #{Index + 1} to '{Name}' ({Kind} expected, got {typeof(Value)})`, 0)
+		end
+	end
+end
+local ReadKinds = { "Vector2", "Vector2" }
+local WriteKinds = { "Vector2", "Vector2", "buffer" }
+Method("EditableImage", "ReadPixelsBuffer", function(Self, ...)
+	PixelArguments("ReadPixelsBuffer", ReadKinds, select("#", ...), ...)
+	local Position, Size = ...
 	-- (a position below 0 and a size below 1 have texts of their own, before the bounds': Studio 0.751, a play test's client,
 	-- studio_editable_image_edges.luau read-negative, read-zero-size)
 	if Position.X < 0 or Position.Y < 0 then
@@ -942,7 +960,9 @@ Method("EditableImage", "ReadPixelsBuffer", function(Self, Position, Size)
 	end
 	return Out
 end)
-Method("EditableImage", "WritePixelsBuffer", function(Self, Position, Size, Source)
+Method("EditableImage", "WritePixelsBuffer", function(Self, ...)
+	PixelArguments("WritePixelsBuffer", WriteKinds, select("#", ...), ...)
+	local Position, Size, Source = ...
 	if buffer.len(Source) ~= math.floor(Size.X) * math.floor(Size.Y) * 4 then error("EditableImage:WritePixelsBuffer expects buffer length to equal size.X * size.Y * 4 bytes", 0) end
 	Within(Self, "WritePixelsBuffer", Position, Size)
 	local X, Y, W, H, Stride = Rectangle(Self, Position, Size)
