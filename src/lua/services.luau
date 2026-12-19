@@ -5012,6 +5012,21 @@ if R.Side == "client" then
 	end)
 end
 
+-- HttpService:CreateWebStreamClient's options are checked after its arguments are cast (lua/arguments.rs CHECKED_EMULATED), on a client and a server alike, as a Studio
+-- play test refused them (0.751.0.7511587, tools/parity/probes/studio_close_web_stream.luau, recording
+-- parity/studio_close_web_stream/2026-12-19-172425-6f2388): an empty table raises "Invalid request options", one with no Url
+-- "Invalid request options, Url is empty". A stream to a URL is not emulated: the call reports itself (Missing) and answers nil.
+Method("HttpService", "CreateWebStreamClient", function(_, _, Options)
+	if next(Options) == nil then
+		error("Invalid request options", 0)
+	end
+	if Options.Url == nil then
+		error("Invalid request options, Url is empty", 0)
+	end
+	Missing("HttpService", "CreateWebStreamClient")
+	return nil
+end)
+
 -- HttpService:GetSecret on a client: the secrets store is "only available to live servers", and "You receive an identical error if you
 -- try to access secrets from a client script" (create.roblox.com/docs/cloud-services/secrets: `Can't find secret with given key`;
 -- a server's: lua/server.luau). Its argument is checked first, as on a server (lua/arguments.rs).

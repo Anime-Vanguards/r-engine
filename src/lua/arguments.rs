@@ -144,6 +144,8 @@ pub(crate) const CHECKED_EMULATED: &[(&str, &str)] = &[
     ("GuiService", "SendNotification"),
     ("GuiService", "SetGameplayPausedNotificationEnabled"),
     ("GuiService", "SetInspectMenuEnabled"),
+    // (tools/parity/probes/studio_close_web_stream.luau)
+    ("HttpService", "CreateWebStreamClient"),
     ("HttpService", "GenerateGUID"),
     // (GetSecret's checks measured on a live server, 0.750.0.7502040: nil, and a table cast after its warning)
     ("HttpService", "GetSecret"),
