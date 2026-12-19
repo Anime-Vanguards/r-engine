@@ -492,8 +492,9 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
         copy_into(server, server_end.as_deref(), joiner, pairs, &ranks, &filter, &excluded, &private);
     }
     // (a place file's LightingStyle and PrioritizeLightingQuality, which a client takes from its Technology where the file has no
-    // migration marker: project.rs migrate_place_lighting)
-    let migrated = server.state.borrow().project.migrated_lighting;
+    // migration marker: project.rs migrate_place_lighting; Compatibility's effects come over with the server's Lighting, so no
+    // second pair)
+    let migrated = crate::project::MigratedLighting { compatibility: false, ..server.state.borrow().project.migrated_lighting };
     if migrated != Default::default() {
         for (pairs, joiner) in pairs_of.iter().zip(joining) {
             if let Some(&(_, _, copy)) = pairs.iter().find(|&&(name, _, _)| name == "Lighting") {

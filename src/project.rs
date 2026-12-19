@@ -5063,6 +5063,8 @@ pub struct MigratedLighting {
     /// LightingStyle Soft (else Realistic)
     pub soft: Option<bool>,
     pub prioritize_quality: Option<bool>,
+    /// The place's Technology is Compatibility: Studio's ColorGrading and Bloom go under Lighting too ([`add_compatibility_effects`])
+    pub compatibility: bool,
 }
 
 /// The attribute the engine leaves on a Lighting whose Technology it has turned into a LightingStyle: the places Studio saves have it
@@ -5078,16 +5080,19 @@ fn migrated_lighting(technology: Option<u32>) -> MigratedLighting {
         // (Legacy, Voxel, Compatibility, Unified, none saved: a place without a Lighting too)
         _ => (true, false),
     };
-    MigratedLighting { soft: Some(soft), prioritize_quality: Some(prioritize_quality) }
+    // (a Lighting that saves no Technology is Compatibility's: Studio records RBX_OriginalTechnologyOnFileLoad 2 for it and adds the
+    // same effects, 0.751.0.7511587)
+    MigratedLighting { soft: Some(soft), prioritize_quality: Some(prioritize_quality), compatibility: matches!(technology, None | Some(2)) }
 }
 
 /// Turns a mounted place file's Technology into its LightingStyle and PrioritizeLightingQuality, as Roblox does where the file's
-/// Lighting lacks [`MIGRATED_LIGHTING`] (or has it false): a client as it joins and Studio as it opens the place read the migrated
-/// values whatever the file saves, and a server the file's. Measured 2026-12-13 on 0.750.0.7502041, Technology 0 to 5 and none, the
-/// file Soft with true or Realistic with false, in a Roblox server and client and in Studio's edit view; with the marker all three
-/// read the file's. (A 0.747 client reads the same for Technology 1 to 5, but Realistic with true where the file saves none.) Studio
-/// also gives Lighting the marker and, under Compatibility, another Brightness and ExposureCompensation, which a client does not: not
-/// followed. Called once the place's snapshots are mounted and before a project's values, which win ([`merge_values`]).
+/// Lighting lacks [`MIGRATED_LIGHTING`] (or has it false): Studio as it opens the place reads the migrated values whatever the file
+/// saves, and a play test's server starts from that copy, so it and its clients have them (unmodified Studio 0.751.0.7511587, a play
+/// test of a Compatibility place: the server's Script and the client's LocalScript read Soft and false and the same two effects, the
+/// client's replicated from the server's). The table is the one measured 2026-12-13 on 0.750 for Technology 0 to 5 and none; with the
+/// marker every side reads the file's. A Compatibility place also gets Studio's ColorGrading and Bloom ([`add_compatibility_effects`]).
+/// Studio also gives Lighting the marker and, under Compatibility, another Brightness and ExposureCompensation: not followed. Called
+/// once the place's snapshots are mounted and before a project's values, which win ([`merge_values`]).
 pub(crate) fn migrate_place_lighting(engine: &Engine) {
     let Ok(lighting) = services::get_service(engine, engine.world().game, "Lighting") else { return };
     let migrated = {
@@ -5103,9 +5108,7 @@ pub(crate) fn migrate_place_lighting(engine: &Engine) {
         migrated_lighting(technology)
     };
     engine.state.borrow_mut().project.migrated_lighting = migrated;
-    if !engine.options.server() {
-        give_migrated_lighting(engine, lighting, migrated);
-    }
+    give_migrated_lighting(engine, lighting, migrated);
 }
 
 /// Gives `lighting` a place's migrated values ([`migrate_place_lighting`])
@@ -5115,6 +5118,98 @@ pub(crate) fn give_migrated_lighting(engine: &Engine, lighting: InstanceId, migr
     for (property, value) in [("LightingStyle", style), ("PrioritizeLightingQuality", quality)] {
         if let (Some(value), Some(name)) = (value, engine.reflection.name_id(property)) {
             core::raw_set_silent(&mut engine.state.borrow_mut(), &engine.reflection, lighting, name, value);
+        }
+    }
+    if migrated.compatibility {
+        migrate_compatibility(engine, lighting);
+    }
+}
+
+/// What Studio does to a Compatibility place's Lighting beside the style: [`add_compatibility_effects`] where the file saves none of
+/// its own, and its Brightness. Studio's edit view (0.751.0.7511587, read before any script ran) adds the pair to a Compatibility place's Lighting that saves
+/// no children, or only a disabled BloomEffect (kept), and none where it saves an enabled BloomEffect and a ColorGradingEffect (both
+/// kept). Every other saved child (one ColorGradingEffect alone, an enabled BloomEffect alone, another effect, a Sky) is not read
+/// yet (tech-reads2): no pair there, as before. It also turns Brightness 1 at ExposureCompensation 0 into 1.98125 (an unsaved
+/// Brightness reads 1 in such a file); other values are not read yet (tech-reads2) and keep theirs.
+fn migrate_compatibility(engine: &Engine, lighting: InstanceId) {
+    let reflection = &engine.reflection;
+    let (only_disabled_blooms, brightness, exposure, gradings) = {
+        let state = engine.state.borrow();
+        let only_disabled_blooms = state.dom.children_of(lighting).iter().all(|&child| {
+            &*reflection.class(state.dom.at(child).class).name == "BloomEffect"
+                && reflection.name_id("Enabled").is_some_and(|enabled| matches!(state.dom.at(child).props().get(enabled), Some(Value::Bool(false))))
+        });
+        // (Where the file saves an enabled BloomEffect and a ColorGradingEffect, its ColorGradingEffect saved with TonemapperPreset 0
+        // reads Retro after the open. Whether the open makes it Retro or Studio reads 0 as Retro anywhere is not read yet, a Voxel
+        // place's control in tech-reads2: here only that case is made Retro.)
+        let children: Vec<InstanceId> = state.dom.children_of(lighting).iter().copied().collect();
+        let class = |child: InstanceId| &*reflection.class(state.dom.at(child).class).name;
+        let enabled = |child: InstanceId| !reflection.name_id("Enabled").is_some_and(|enabled| matches!(state.dom.at(child).props().get(enabled), Some(Value::Bool(false))));
+        let saved_pair = children.iter().all(|&child| matches!(class(child), "BloomEffect" | "ColorGradingEffect"))
+            && children.iter().any(|&child| class(child) == "BloomEffect" && enabled(child))
+            && children.iter().any(|&child| class(child) == "ColorGradingEffect");
+        let gradings: Vec<InstanceId> = if saved_pair { children.iter().copied().filter(|&child| class(child) == "ColorGradingEffect").collect() } else { Vec::new() };
+        // (a property the file leaves out reads as Studio reads it there: Brightness 1, ExposureCompensation 0)
+        let number = |property: &str| reflection.name_id(property).and_then(|name| match state.dom.at(lighting).props().get(name) {
+            Some(Value::Number(value)) => Some(*value),
+            _ => None,
+        });
+        (only_disabled_blooms, number("Brightness"), number("ExposureCompensation"), gradings)
+    };
+    let retro = dom_enum_value(reflection, "ColorGradingEffect", "TonemapperPreset", 1);
+    if let (Some(retro), Some(preset)) = (retro, reflection.name_id("TonemapperPreset")) {
+        for grading in gradings {
+            core::raw_set_silent(&mut engine.state.borrow_mut(), reflection, grading, preset, retro.clone());
+        }
+    }
+    if brightness.unwrap_or(1.0) == 1.0 && exposure.unwrap_or(0.0) == 0.0 {
+        for (property, value) in [("Brightness", 1.98125), ("ExposureCompensation", 0.0)] {
+            if let Some(name) = reflection.name_id(property) {
+                core::raw_set_silent(&mut engine.state.borrow_mut(), reflection, lighting, name, Value::Number(value));
+            }
+        }
+    }
+    if only_disabled_blooms {
+        add_compatibility_effects(engine, lighting);
+    }
+}
+
+/// The ColorGradingEffect "ColorGrading" with the Retro tonemapper and the BloomEffect "Bloom" of Intensity 0, Size 24 and Threshold
+/// 0.95, both enabled, that Studio adds under a Compatibility place's Lighting ([`migrate_compatibility`]); a play test's server holds
+/// them and its client takes them with the server's Lighting. (r-object does the same as it reads such a place:
+/// scene/environment.rs migrate_compatibility.)
+fn add_compatibility_effects(engine: &Engine, lighting: InstanceId) {
+    let reflection = &engine.reflection;
+    let retro = dom_enum_value(reflection, "ColorGradingEffect", "TonemapperPreset", 1);
+    let effects = [
+        ("ColorGradingEffect", "ColorGrading", vec![("Enabled", Some(Value::Bool(true))), ("TonemapperPreset", retro)]),
+        (
+            "BloomEffect",
+            "Bloom",
+            vec![
+                ("Enabled", Some(Value::Bool(true))),
+                ("Intensity", Some(Value::Number(0.0))),
+                ("Size", Some(Value::Number(24.0))),
+                ("Threshold", Some(Value::Number(0.95))),
+            ],
+        ),
+    ];
+    let hooks = engine.hooks.borrow();
+    let mut state = engine.state.borrow_mut();
+    for (class, name, values) in effects {
+        let Some(class) = reflection.class_id(class) else { continue };
+        let id = core::create(&mut state, reflection, class);
+        core::raw_set_silent(&mut state, reflection, id, K::Name as NameId, Value::String(Str::from(name)));
+        for (property, value) in values {
+            if let (Some(value), Some(property)) = (value, reflection.name_id(property)) {
+                core::raw_set_silent(&mut state, reflection, id, property, value);
+            }
+        }
+        if let Err(error) = core::set_parent(&mut state, reflection, &hooks, id, Some(lighting)) {
+            drop(state);
+            drop(hooks);
+            engine.warn(format!("Lighting's {name}: {error:?}"));
+            return;
         }
     }
 }

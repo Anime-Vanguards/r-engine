@@ -2565,10 +2565,101 @@ return {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A place file whose Lighting lacks the engine's migration marker (RBX_LightingTechnologyUnifiedMigration) gives a client and
-/// Studio's edit view the LightingStyle and PrioritizeLightingQuality its Technology becomes, whatever it saves, and its server the
-/// file's (project.rs `migrate_place_lighting`: the table, measured on 0.750); one that has it, as the places Studio saves, gives
-/// every side the file's. A project's own values are the run's on both sides, and a run with no place file has none of it.
+/// A Compatibility place file whose Lighting lacks the migration marker gets what Studio does to its Lighting as it opens it: a
+/// ColorGradingEffect "ColorGrading" (Retro) and a BloomEffect "Bloom" (Intensity 0, Size 24, Threshold 0.95), both enabled, where it
+/// saves no effect or only a disabled BloomEffect (kept), none where it saves an enabled BloomEffect and a ColorGradingEffect (kept, the
+/// ColorGradingEffect's preset 0 read as Retro),
+/// and Brightness 1.98125 for an unsaved or saved Brightness of 1 at exposure 0. The server holds them and the client takes them with
+/// the server's Lighting (a Studio play test, 0.751.0.7511587: the server's Script and the client's LocalScript read the same two);
+/// a Lighting that saves no Technology is Compatibility's; nothing changes with the marker or for another Technology (project.rs
+/// `migrate_compatibility`).
+#[test]
+fn a_compatibility_place_gives_studios_color_grading_and_bloom() {
+    use rbx_dom_weak::types::{Attributes, Enum, Variant};
+    use rbx_dom_weak::{InstanceBuilder, WeakDom};
+    let dir = scratch("compatibility-effects");
+    let save = |name: &str, technology: Option<u32>, marker: bool, saved: &[InstanceBuilder]| -> String {
+        let mut lighting = InstanceBuilder::new("Lighting").with_property("LightingStyle", Variant::Enum(Enum::from_u32(0))).with_property("PrioritizeLightingQuality", true);
+        if let Some(technology) = technology {
+            lighting = lighting.with_property("Technology", Variant::Enum(Enum::from_u32(technology)));
+        }
+        if marker {
+            lighting = lighting.with_property("Attributes", Attributes::new().with("RBX_LightingTechnologyUnifiedMigration", true));
+        }
+        for child in saved {
+            lighting = lighting.with_child(child.clone());
+        }
+        let dom = WeakDom::new(InstanceBuilder::new("DataModel").with_child(InstanceBuilder::new("ReplicatedStorage")).with_child(lighting));
+        let path = dir.join(name);
+        rbx_binary::to_writer(std::fs::File::create(&path).unwrap(), &dom, dom.root().children()).unwrap();
+        path.to_string_lossy().into_owned()
+    };
+    let read = r##"
+local Lighting = game:GetService("Lighting")
+local function Read(Side)
+	local Names = {}
+	for _, Child in Lighting:GetChildren() do
+		local Text = Child.ClassName .. ":" .. Child.Name .. ":" .. tostring(Child.Enabled)
+		if Child:IsA("ColorGradingEffect") then
+			Text ..= ":" .. Child.TonemapperPreset.Name
+		elseif Child:IsA("BloomEffect") then
+			Text ..= string.format(":%g:%g:%g", Child.Intensity, Child.Size, Child.Threshold)
+		end
+		table.insert(Names, Text)
+	end
+	table.sort(Names)
+	print(Side .. " [" .. table.concat(Names, " ") .. "]")
+	print(string.format("%s brightness %g exposure %g", Side, Lighting.Brightness, Lighting.ExposureCompensation))
+end
+"##;
+    let both = dir.join("Both.luau");
+    std::fs::write(&both, format!("{read}return {{ Server = function() Read(\"server\") end, Client = function() Read(\"client\") end }}")).unwrap();
+    let run_place = |place: &str| -> Vec<String> {
+        let words: Vec<String> = ["--harness", &both.to_string_lossy(), "--seconds", "0.1", "--run-context", "loopback", "--snapshot", place]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        lines(&run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap())
+    };
+    let check = |label: &str, read: &[String], children: &str, brightness: Option<&str>| {
+        for side in ["server", "client"] {
+            assert!(has(read, &format!("{side} print: {side} [{children}]")), "{label}: the {side} [{children}]: {read:?}");
+            if let Some(brightness) = brightness {
+                assert!(has(read, &format!("{side} print: {side} brightness {brightness} exposure 0")), "{label}: the {side}'s Brightness {brightness}: {read:?}");
+            }
+        }
+    };
+    let added = "BloomEffect:Bloom:true:0:24:0.95 ColorGradingEffect:ColorGrading:true:Retro";
+    check("Compatibility", &run_place(&save("compatibility.rbxl", Some(2), false, &[])), added, Some("1.98125"));
+    check("no Technology saved", &run_place(&save("none.rbxl", None, false, &[])), added, Some("1.98125"));
+    let disabled = InstanceBuilder::new("BloomEffect").with_name("SavedBloom").with_property("Enabled", false).with_property("Intensity", 0.4f32);
+    check(
+        "Compatibility with a saved disabled Bloom",
+        &run_place(&save("disabled.rbxl", Some(2), false, std::slice::from_ref(&disabled))),
+        "BloomEffect:Bloom:true:0:24:0.95 BloomEffect:SavedBloom:false:0.4:24:0.95 ColorGradingEffect:ColorGrading:true:Retro",
+        None,
+    );
+    let both_saved = [
+        InstanceBuilder::new("BloomEffect").with_name("SavedBloom").with_property("Intensity", 0.25f32).with_property("Size", 12.0f32).with_property("Threshold", 1.5f32),
+        InstanceBuilder::new("ColorGradingEffect").with_name("SavedGrading").with_property("TonemapperPreset", Enum::from_u32(0)),
+    ];
+    check(
+        "Compatibility with a saved enabled Bloom and ColorGrading",
+        &run_place(&save("saved.rbxl", Some(2), false, &both_saved)),
+        "BloomEffect:SavedBloom:true:0.25:12:1.5 ColorGradingEffect:SavedGrading:true:Retro",
+        Some("1.98125"),
+    );
+    check("Compatibility with the marker", &run_place(&save("marked.rbxl", Some(2), true, &[])), "", None);
+    for technology in [0, 1, 3, 4, 5] {
+        check(&format!("Technology {technology}"), &run_place(&save(&format!("technology-{technology}.rbxl"), Some(technology), false, &[])), "", None);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A place file whose Lighting lacks the engine's migration marker (RBX_LightingTechnologyUnifiedMigration) gives every side, its
+/// server as a Studio play test's starts from Studio's migrated copy, the LightingStyle and PrioritizeLightingQuality its Technology
+/// becomes, whatever it saves (project.rs `migrate_place_lighting`: the table, measured on 0.750); one that has it, as the places
+/// Studio saves, gives every side the file's. A project's own values are the run's on both sides, and a run with no place file has none of it.
 #[test]
 fn a_place_files_technology_becomes_the_clients_lighting_style() {
     use rbx_dom_weak::types::{Attributes, Enum, Variant};
@@ -2629,24 +2720,24 @@ end
         (Some(4), "Realistic true"),
         (Some(5), "Soft false"),
     ] {
-        for (soft, prioritize, server) in [(true, true, "Soft true"), (false, false, "Realistic false")] {
+        for (soft, prioritize) in [(true, true), (false, false)] {
             let place = save("technology.rbxl", Some(saved(soft, prioritize, technology, None)));
-            sides(&format!("Technology {technology:?}"), &["--snapshot", &place], server, client);
+            sides(&format!("Technology {technology:?}"), &["--snapshot", &place], client, client);
         }
     }
     let unsaved = save("unsaved.rbxl", Some(InstanceBuilder::new("Lighting")));
-    sides("a Lighting that saves nothing", &["--snapshot", &unsaved], "Realistic true", "Soft false");
+    sides("a Lighting that saves nothing", &["--snapshot", &unsaved], "Soft false", "Soft false");
     let without = save("without.rbxl", None);
-    sides("a place without a Lighting", &["--snapshot", &without], "Realistic true", "Soft false");
+    sides("a place without a Lighting", &["--snapshot", &without], "Soft false", "Soft false");
 
     let marked = save("marked.rbxl", Some(saved(true, false, Some(4), Some(true))));
     sides("the marker", &["--snapshot", &marked], "Soft false", "Soft false");
     let marked_false = save("marked-false.rbxl", Some(saved(true, true, Some(4), Some(false))));
-    sides("the marker false", &["--snapshot", &marked_false], "Soft true", "Realistic true");
+    sides("the marker false", &["--snapshot", &marked_false], "Realistic true", "Realistic true");
 
-    // (a run of one side: a client and Studio's edit view have the migrated values, a server the file's)
+    // (a run of one side: a client, Studio's edit view and a server alike have the migrated values)
     let future = save("future.rbxl", Some(saved(true, false, Some(4), None)));
-    for (context, mode, wanted) in [("client", "play", "Realistic true"), ("edit", "edit", "Realistic true"), ("server", "play", "Soft false")] {
+    for (context, mode, wanted) in [("client", "play", "Realistic true"), ("edit", "edit", "Realistic true"), ("server", "play", "Realistic true")] {
         let read = run_of(&one, context, &["--mode", mode, "--snapshot", &future]);
         assert!(read.iter().any(|line| line.ends_with(&format!("run {wanted}"))), "{context}: {wanted}: {read:?}");
     }
@@ -2662,7 +2753,7 @@ end
     let given = project("given", r#""LightingStyle": "Soft", "PrioritizeLightingQuality": false"#);
     sides("a project's values over the place's", &["--snapshot", &future, "--rojo", &given], "Soft false", "Soft false");
     let style = project("style", r#""LightingStyle": "Soft""#);
-    sides("a project's style beside the place's quality", &["--snapshot", &future, "--rojo", &style], "Soft false", "Soft true");
+    sides("a project's style beside the place's quality", &["--snapshot", &future, "--rojo", &style], "Soft true", "Soft true");
     sides("a project alone", &["--rojo", &style], "Soft true", "Soft true");
     sides("no place", &["--roots", &empty.to_string_lossy()], "Realistic true", "Realistic true");
     let _ = std::fs::remove_dir_all(&dir);
