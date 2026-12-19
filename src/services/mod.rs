@@ -2767,10 +2767,17 @@ fn install_remotes_and_http(behaviors: &mut Behaviors, reflection: &Reflection) 
         // GetAsync, PostAsync and RequestAsync raise "HttpError: DnsResolve" for an unresolvable host, "HttpError: ConnectFail"
         // for a closed local port (after about 2 s), "HttpService is not allowed to access that Roblox resource" for a Roblox
         // domain; the last two are not emulated (every host is an unreachable one here, and the request does not yield).
+        // A client's are refused before anything else, whatever HttpEnabled says: HttpService "allows HTTP requests to be sent from
+        // experience servers" (create.roblox.com/docs/reference/engine/classes/HttpService), so a client never gets as far as a host.
+        // Roblox's words for it are not in the docs; these are r-engine's own (tools/parity/probes/docs_http_requests_refused.luau
+        // checks only that each errors).
         let enabled = name(reflection, "HttpEnabled");
         for member in ["GetAsync", "PostAsync", "RequestAsync"] {
             if let Some(n) = name(reflection, member) {
                 behaviors.add_method(http, n, method(move |_, engine, id, _| {
+                    if crate::lua::sides::side(engine) == Some(crate::lua::sides::Side::Client) {
+                        return raise(CLIENT_HTTP_REFUSAL);
+                    }
                     let on = enabled.is_some_and(|enabled| engine.state.borrow().dom.boolean(id, enabled) == Some(true));
                     raise(if on { "HttpError: DnsResolve" } else { "Http requests are not enabled. Enable via game settings" })
                 }));
@@ -2794,6 +2801,9 @@ fn install_remotes_and_http(behaviors: &mut Behaviors, reflection: &Reflection) 
         }
     }
 }
+
+/// What a client's HttpService:GetAsync, PostAsync and RequestAsync raise (r-engine's words: Roblox's are not documented)
+pub(crate) const CLIENT_HTTP_REFUSAL: &str = "HttpService requests can only be sent from experience servers";
 
 /// Tables JSONEncode nests at most. Each level is native stack in the encoder (this copy, mlua's serde, serde_json): a
 /// 1 MiB stack, a library host's main thread, held about 700 before it overflowed and ended the process. Roblox's limit is

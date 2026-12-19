@@ -2032,6 +2032,39 @@ fn a_harness_answers_http_requests() {
     assert!(has(&lines, "print: off false Http requests are not enabled. Enable via game settings 0"), "{lines:?}");
 }
 
+/// A client's GetAsync, PostAsync and RequestAsync attempt no request: HttpService "allows HTTP requests to be sent from experience
+/// servers" (its reference page). A client run has no request path a handler could hear (Context.OnRequest is a server's), and each
+/// call raises at once, without yielding, even with HttpEnabled on.
+#[test]
+fn client_http_requests_attempt_nothing() {
+    let (lua, engine) = start(RunContext::Client);
+    assert!(crate::lua::stubs::on_request(&lua).is_none(), "a client run has a request handler to ask");
+    let http = super::services::get_service(&engine, engine.world().game, "HttpService").expect("HttpService");
+    let name = engine.reflection.name_id("HttpEnabled").unwrap();
+    super::instance::raw_set_silent(&mut engine.state.borrow_mut(), &engine.reflection, http, name, super::value::Value::Bool(true));
+    let lines = run_with(
+        &lua,
+        &engine,
+        r#"
+        local Http = game:GetService("HttpService")
+        local Url = "https://docs-probe.invalid/"
+        for _, Call in { function() return Http:GetAsync(Url) end, function() return Http:PostAsync(Url, "{}") end, function() return Http:RequestAsync({ Url = Url, Method = "GET" }) end } do
+            local Done, Ok, Message
+            task.spawn(function()
+                Ok, Message = pcall(Call)
+                Done = true
+            end)
+            print("call", Done, Ok, Message)
+        end
+        "#,
+        0.1,
+        &[],
+    );
+    let refused = format!("print: call true false {}", super::services::CLIENT_HTTP_REFUSAL);
+    assert_eq!(lines.iter().filter(|line| **line == refused).count(), 3, "{lines:?}");
+}");
+}
+
 /// A server run with HttpEnabled on and a harness's Context.Secret and Context.RevealSecret as the globals Secret and RevealSecret
 fn secret_server(handler: bool) -> (Lua, Rc<Engine>, Vec<(&'static str, LuaValue)>) {
     let (lua, engine) = start(RunContext::Server);
