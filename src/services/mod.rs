@@ -2332,6 +2332,8 @@ pub fn key_string(name: &str, abbreviated: bool, gamepad: Option<GamepadBrand>) 
         ("Nine", "9"), ("Colon", ";"), ("Semicolon", ";"), ("LessThan", ","), ("Equals", "="), ("GreaterThan", "."), ("Question", "/"),
         ("At", "2"), ("LeftBracket", "["), ("BackSlash", "\\"), ("RightBracket", "]"), ("Caret", "6"), ("Underscore", "-"), ("Backquote", "`"),
         ("LeftCurly", "["), ("Pipe", "\\"), ("RightCurly", "]"), ("Tilde", "`"),
+        // (Space types a space: " ", as a Studio 0.751 client answered, recording automation/client/sim_menu_and_glyphs/20261219T091143)
+        ("Space", " "),
     ];
     const SHORT: &[(&str, &str)] = &[("LeftControl", "LCtrl"), ("Backspace", "Bksp"), ("Escape", "Esc")];
     /// (the KeyCode, a PlayStation's, an Xbox's)
