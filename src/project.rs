@@ -5150,6 +5150,7 @@ pub(crate) fn give_migrated_lighting(engine: &Engine, lighting: InstanceId, migr
 /// - Brightness becomes [`compatibility_brightness`] of it (an unsaved Brightness reads 1 in such a file) and ExposureCompensation 0,
 ///   whatever it saved: Studio's grid of saved Brightness 0.5, 1, 2, 2.5 and 3 at ExposureCompensation -1, 0 and 0.5 reads 0.5605743,
 ///   1.9812492, 3.1333864, 3.135266 and 3.135266 at every exposure, as the conversion gives them, and 0 for the exposure.
+///
 /// (r-object does the same as it reads such a place: scene/environment.rs migrate_compatibility.)
 fn migrate_compatibility(engine: &Engine, lighting: InstanceId) {
     let reflection = &engine.reflection;
