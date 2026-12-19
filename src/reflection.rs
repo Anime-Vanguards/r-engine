@@ -902,7 +902,7 @@ fn default_supplement() -> [(&'static str, &'static str, Variant); 48] {
     ]
 }
 
-// Methods of classes only rbx-dom describes (it lists properties alone): UserGameSettings's and UserSettings' IsUserFeatureEnabled,
+// Methods the dump lacks: of classes only rbx-dom describes (it lists properties alone): UserGameSettings's and UserSettings' IsUserFeatureEnabled,
 // which Roblox's PlayerModule calls (behaviours in lua/services.luau: the user features it asks answer as a measured client's),
 // settings()' (services/settings.rs: GetMaxQualityLevel answers; GetFFlag and GetFVariable are not emulated, since r-engine knows no
 // other flag values), and ScriptEditorService's, which Studio's own code calls (data/reflection-security.json's;
@@ -921,6 +921,8 @@ const METHOD_SUPPLEMENT: &[(&str, &[&str])] = &[
         ],
     ),
     ("UserSettings", &["IsUserFeatureEnabled"]),
+    // (Player methods newer than the dump, data/reflection-security.json's, that lua/services.luau answers as recorded)
+    ("Player", &["ClearCachedAvatarAppearance", "PromptAgeCheck"]),
     ("GlobalSettings", &["GetFFlag", "GetFVariable"]),
     ("RenderSettings", &["GetMaxQualityLevel"]),
     (
