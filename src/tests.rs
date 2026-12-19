@@ -17640,9 +17640,10 @@ fn world_roots_collision_groups_are_the_workspaces_and_each_world_models_own() {
 /// WorldRoot's collision groups on a server (Studio 0.748): the Workspace's and PhysicsService's are one registry; a name
 /// that is neither a string nor a number warns, the last argument first; a WorldModel with UseWorkspaceCollisionGroups
 /// true warns once, by its full name, at its first call past the casts; its parts' CollisionGroupId follows its own groups
-/// while it is in the DataModel (the Workspace's reach none of them), the Workspace's while UseWorkspaceCollisionGroups is
-/// true, a change of which fires no Changed, and a WorldModel that comes in with it true fires Changed only for what its
-/// own groups change.
+/// while it is in the DataModel, the Workspace's while UseWorkspaceCollisionGroups is true (a group the Workspace registers or
+/// unregisters reaches them then, with Changed: Studio 0.751, a play test's server, tools/parity/probes/world_model_group_places.luau),
+/// a change of which fires no Changed, and a WorldModel that comes in with it true fires Changed only for what its own groups
+/// change.
 #[test]
 fn world_roots_collision_groups_on_a_server_share_the_registry_warn_and_follow_parts() {
     use super::RunContext;
@@ -17737,8 +17738,8 @@ fn world_roots_collision_groups_on_a_server_share_the_registry_warn_and_follow_p
             "print: entered 1 -1 A,W",
             "print: uses-workspace -1 1 ",
             "print: named 1 1 A",
-            "print: registries -1 1 A",
-            "print: own-again 1 -1 ",
+            "print: registries -1 -1 A,W",
+            "print: own-again 1 -1 W",
             "print: away 9 -1 A",
             "print: came-back -1 1 A",
         ]

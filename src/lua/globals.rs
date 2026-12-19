@@ -2218,9 +2218,10 @@ mod tests {
                 calls.typed_write(folder, i)
             end
 
-            -- 4) A float32 subnormal through float32 -> number -> float32: the engine's float mode flushes it to zero, so
-            -- the round trip writes 0 (buffer.writef32 of a readf32, and vector.create of readf32s: the reference
-            -- readvectorf32x3 the buffer_vector_f32 parity probe runs where the engine has none)
+            -- 4) A float32 subnormal through float32 -> number -> float32: a client script's first run keeps it (the float
+            -- mode, lua/float_mode.rs first_run), so the round trip writes it back, 1 and a vector with X not 0 a call
+            -- (buffer.writef32 of a readf32, and vector.create of readf32s: the reference readvectorf32x3 the
+            -- buffer_vector_f32 parity probe runs where the engine has none); every tier must agree on it
             local special = buffer.create(8)
             buffer.writeu32(special, 0, 0x00000001)
             local function float_round_trip(b: buffer): number
@@ -2400,7 +2401,7 @@ mod tests {
         assert!(interp.ops.iter().sum::<u64>() > 3_000, "expected substantial script instruction count");
         assert!(interp.coldcode > 20, "expected cold code tracking to be active");
         assert_eq!(interp_native, [false; 5], "an interpreting VM compiles nothing");
-        assert_eq!(interp.round_trip_bits, 0f64.to_bits(), "the float mode flushes the float32 subnormal in the round trip");
+        assert_eq!(interp.round_trip_bits, 72f64.to_bits(), "a client's first run keeps the float32 subnormal in the round trip: 24 calls of 1 + 2");
         for vm in [Vm::Modules, Vm::AllButScripts] {
             let (jit, native) = run_mode(vm);
             // hot_step and the typed functions past their 16 calls, the chunk's 200-turn loop past 64 backedges (OSR)
