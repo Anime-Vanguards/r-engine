@@ -1,0 +1,20 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 17 of 18 lines all three sessions print alike; recording automation/loopback/chat_sides/20261219T072313Z-1501
+# captured: 2026-12-19
+server: bubble default false
+server: filter no players error Argument 3 missing or nil
+server: filter no recipient error Argument 3 missing or nil
+server: filter part sender error Argument 2 is invalid: expected 'Player' instance type
+server: filter string sender error Unable to cast value to Object
+server: broadcast no sender error Argument 2 missing or nil
+server: broadcast part sender error Argument 2 is invalid: expected 'Player' instance type
+server: broadcast table text ok {}
+server: bubble write ok true
+client: filter no players error Argument 3 missing or nil
+client: filter no recipient error Argument 3 missing or nil
+client: filter part sender error Argument 2 is invalid: expected 'Player' instance type
+client: filter string sender error Unable to cast value to Object
+client: broadcast no sender error Argument 2 missing or nil
+client: broadcast part sender error Argument 2 is invalid: expected 'Player' instance type
+client: broadcast table text ok {}
+client: bubble after server write true

@@ -1,0 +1,61 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/description_ids/20261219T064930Z-6fd9
+# captured: 2026-12-19
+server: Torso default ok 0
+server: LeftArm default ok 0
+server: RightArm default ok 0
+server: LeftLeg default ok 0
+server: RightLeg default ok 0
+server: Shirt default ok 0
+server: Pants default ok 0
+server: GraphicTShirt default ok 0
+server: ClimbAnimation default ok 0
+server: FallAnimation default ok 0
+server: JumpAnimation default ok 0
+server: RunAnimation default ok 0
+server: SwimAnimation default ok 0
+server: WalkAnimation default ok 0
+server: Torso writes ok 3 -3 1099511627777
+server: LeftArm writes ok 3 -3 1099511627777
+server: RightArm writes ok 3 -3 1099511627777
+server: LeftLeg writes ok 3 -3 1099511627777
+server: RightLeg writes ok 3 -3 1099511627777
+server: Shirt writes ok 3 -3 1099511627777
+server: Pants writes ok 3 -3 1099511627777
+server: GraphicTShirt writes ok 3 -3 1099511627777
+server: ClimbAnimation writes ok 3 -3 1099511627777
+server: FallAnimation writes ok 3 -3 1099511627777
+server: JumpAnimation writes ok 3 -3 1099511627777
+server: RunAnimation writes ok 3 -3 1099511627777
+server: SwimAnimation writes ok 3 -3 1099511627777
+server: WalkAnimation writes ok 3 -3 1099511627777
+server: load ok true
+server: clothing ok false false false
+server: Torso applied ok 0
+server: LeftArm applied ok 0
+server: RightArm applied ok 0
+server: LeftLeg applied ok 0
+server: RightLeg applied ok 0
+server: Shirt applied ok 0
+server: Pants applied ok 0
+server: GraphicTShirt applied ok 0
+server: ClimbAnimation applied ok 0
+server: FallAnimation applied ok 0
+server: JumpAnimation applied ok 0
+server: RunAnimation applied ok 0
+server: SwimAnimation applied ok 0
+server: WalkAnimation applied ok 0
+client: Torso shared ok 1001
+client: LeftArm shared ok 1002
+client: RightArm shared ok 1003
+client: LeftLeg shared ok 1004
+client: RightLeg shared ok 1005
+client: Shirt shared ok 1006
+client: Pants shared ok 1007
+client: GraphicTShirt shared ok 1008
+client: ClimbAnimation shared ok 1009
+client: FallAnimation shared ok 1010
+client: JumpAnimation shared ok 1011
+client: RunAnimation shared ok 1012
+client: SwimAnimation shared ok 1013
+client: WalkAnimation shared ok 1014

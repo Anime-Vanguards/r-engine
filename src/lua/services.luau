@@ -1192,6 +1192,15 @@ end)
 Method("Player", "IsVerified", function() if not game:GetService("RunService"):IsServer() then error("isVerified() can only be called by the backend server", 0) end
 	return false
 end)
+-- (both return nothing, as their pages' `()` says and the calls answer in the recording automation/loopback/player_prompts; the
+-- appearance cache and the age check prompt are Roblox's web and UI. PromptAgeCheck: "When called from a LocalScript, it must target
+-- the Players.LocalPlayer", the recording's words on another player)
+Method("Player", "ClearCachedAvatarAppearance", function() end)
+Method("Player", "PromptAgeCheck", function(Self)
+	if R.Side == "client" and not R.IsLocalPlayer(Self) then
+		error("Player:PromptAgeCheck() must prompt the LocalPlayer when called from a local script.", 0)
+	end
+end)
 Method("Player", "GetNetworkPing", function()
 	return 0.05
 end)
@@ -1438,6 +1447,14 @@ Method("SocialService", "CanSendGameInviteAsync", function()
 end)
 Method("SocialService", "CanSendCallInviteAsync", function()
 	return false
+end)
+-- (a server's GetPartyAsync, our automation tool's recording automation/loopback/social_sides: "" and "not-a-party" raise this before any
+-- request, an id shaped as a UUID is asked of Roblox's web; offline, no party has it)
+Method("SocialService", "GetPartyAsync", function(_, PartyId)
+	if not string.match(PartyId, "^%x%x%x%x%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x$") then
+		error("SocialService:GetPartyAsync Received invalid party id.", 0)
+	end
+	return {}
 end)
 Getter("VRService", "VREnabled", function()
 	return false

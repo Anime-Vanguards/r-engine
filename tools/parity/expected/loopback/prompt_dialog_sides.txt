@@ -1,0 +1,16 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/prompt_dialog_sides/20261219T065602Z-5116
+# captured: 2026-12-19
+server: root table default ok nil
+server: root table in workspace ok true
+server: root table folder error Expected LocalizationTable got Folder for ProximityPrompt.RootLocalizationTable.
+server: root table nil ok nil
+server: choice selected connect ok done
+server: choice selected count 0
+client: root table default ok nil
+client: root table in workspace ok true
+client: root table folder error Expected LocalizationTable got Folder for ProximityPrompt.RootLocalizationTable.
+client: root table nil ok nil
+client: shared root table ok true
+client: choice selected connect ok done
+client: choice selected count 0

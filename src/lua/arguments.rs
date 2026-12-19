@@ -66,7 +66,7 @@ pub(crate) const CHECKED_STAND_INS: &[(&str, &str)] = &[
     ("Players", "GetHumanoidDescriptionFromUserId"), ("Players", "GetHumanoidDescriptionFromUserIdAsync"), ("Players", "GetNameFromUserIdAsync"),
     ("Players", "GetUserThumbnailAsync"),
     ("PolicyService", "GetPolicyInfoForPlayerAsync"),
-    ("SocialService", "CanSendCallInviteAsync"), ("SocialService", "CanSendGameInviteAsync"),
+    ("SocialService", "CanSendCallInviteAsync"), ("SocialService", "CanSendGameInviteAsync"), ("SocialService", "GetPartyAsync"),
     ("TextBox", "ReleaseFocus"),
     ("TextChatService", "CanUserChatAsync"), ("TextChatService", "CanUsersChatAsync"), ("TextChatService", "CanUsersDirectChatAsync"),
     ("TextFilterResult", "GetChatForUserAsync"), ("TextFilterResult", "GetNonChatStringForUserAsync"),

@@ -1,0 +1,30 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/social_sides/20261219T072239Z-74f4
+# captured: 2026-12-19
+server: share sheet connect ok done
+server: link sharing no player error Argument 1 missing or nil
+server: link sharing part error Argument 1 is invalid: expected 'Player' instance type
+server: link sharing number options error Unable to cast double to Dictionary
+server: party [] error SocialService:GetPartyAsync Received invalid party id.
+server: party [not-a-party] error SocialService:GetPartyAsync Received invalid party id.
+server: party none error Argument 1 missing or nil
+server: show self view ok 
+server: show self view top left ok 
+server: show self view number error Unable to cast double to SelfViewPosition
+server: show self view other enum error Unable to cast KeyCode to SelfViewPosition
+server: hide self view ok 
+server: feedback ok 
+server: feedback number options error Unable to cast double to Dictionary
+server: share sheet closed 0
+client: link sharing error SocialService:PromptLinkSharing can only be called from script with Server RunContext
+client: share sheet connect ok done
+client: party [] error SocialService:GetPartyAsync Must be called from a server script.
+client: party [not-a-party] error SocialService:GetPartyAsync Must be called from a server script.
+client: party none error Argument 1 missing or nil
+client: show self view ok 
+client: show self view top left ok 
+client: show self view number error Unable to cast double to SelfViewPosition
+client: show self view other enum error Unable to cast KeyCode to SelfViewPosition
+client: hide self view ok 
+client: feedback ok 
+client: feedback number options error Unable to cast double to Dictionary
