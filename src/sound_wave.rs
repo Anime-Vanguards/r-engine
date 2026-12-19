@@ -47,17 +47,27 @@ pub fn mono(bytes: Vec<u8>) -> Result<(Vec<f32>, u32), String> {
     Ok((out, rate))
 }
 
-/// `count` values of `wave` (at `rate`) over `start` to `end` seconds: the sample at the start of each of `count` equal parts, within
-/// -1 and 1
-pub fn sampled(wave: &[f32], rate: u32, start: f64, end: f64, count: usize) -> Vec<f64> {
-    if wave.is_empty() {
-        return vec![0.0; count];
-    }
+/// The waveform a client gives of `wave` (at `rate`) over `start` to `end` seconds for `count` samples: places a `count`th of the
+/// range's frames apart from its first frame on, each between its two neighbours by straight line, for as long as the neighbour after
+/// it lies inside the range; so a range of 64 frames asked for 64 gives 63. The range's ends are its times by the rate, in 32-bit
+/// floats, rounded down, and the samples are 16-bit ones over 32,767.
+///
+/// Measured on a Studio 0.751 play client, two sim sessions alike (r-interface's recording
+/// automation/client/waveform_install/20261219T223255: 36 calls on three sounds of the install, 44.1 kHz Ogg Vorbis and MP3 and
+/// 22.05 kHz Ogg Vorbis), against the files themselves: every count, and 1,313 values to 2.3 of a 16-bit step, 0.4 in the mean (the
+/// decoders' own rounding). Not measured: how channels that differ are brought to one.
+pub fn sampled(wave: &[f32], rate: u32, start: f32, end: f32, count: usize) -> Vec<f64> {
+    let frame = |seconds: f32| f64::from((seconds * rate as f32).floor().max(0.0));
+    let (first, last) = (frame(start), frame(end).min(wave.len() as f64));
+    let step = (last - first) / count as f64;
+    let sample = |at: usize| (f64::from(wave[at]) * 32767.0).round().clamp(-32767.0, 32767.0) / 32767.0;
     (0..count)
-        .map(|i| {
-            let at = start + (end - start) * i as f64 / count as f64;
-            let index = ((at * f64::from(rate)).floor().max(0.0) as usize).min(wave.len() - 1);
-            f64::from(wave[index].clamp(-1.0, 1.0))
+        .map(|i| first + i as f64 * step)
+        .take_while(|at| at + 1.0 < last)
+        .map(|at| {
+            let (before, along) = (at.floor() as usize, at.fract());
+            let value = sample(before);
+            f64::from((value + (sample(before + 1) - value) * along) as f32)
         })
         .collect()
 }
@@ -66,11 +76,31 @@ pub fn sampled(wave: &[f32], rate: u32, start: f64, end: f64, count: usize) -> V
 mod tests {
     use super::*;
 
+    fn close(got: &[f64], wanted: &[f64]) {
+        assert_eq!(got.len(), wanted.len(), "{got:?}");
+        assert!(got.iter().zip(wanted).all(|(a, b)| (a - b).abs() < 1e-4), "{got:?}, not {wanted:?}");
+    }
+
     #[test]
-    fn a_waveform_takes_the_sample_at_the_start_of_each_part() {
-        let wave: Vec<f32> = (0..100).map(|i| i as f32 / 100.0 - 0.5).collect();
-        assert_eq!(sampled(&wave, 100, 0.0, 1.0, 4), vec![f64::from(-0.5f32), f64::from(-0.25f32), f64::from(0.0f32), f64::from(0.25f32)]);
-        assert_eq!(sampled(&[2.0, -3.0], 2, 0.0, 1.0, 2), vec![1.0, -1.0], "within -1 and 1");
-        assert_eq!(sampled(&[], 44100, 0.0, 1.0, 3), vec![0.0; 3], "a stream with no samples is silent");
+    fn a_waveform_goes_by_straight_lines_between_samples_and_stops_at_the_last_pair() {
+        let wave = [0.0, 0.5, -0.5, 1.0, 0.25, -0.25, 0.75, -1.0];
+        close(&sampled(&wave, 8, 0.0, 1.0, 1), &[0.0]);
+        close(&sampled(&wave, 8, 0.0, 1.0, 4), &[0.0, -0.5, 0.25, 0.75]);
+        close(&sampled(&wave, 8, 0.0, 1.0, 8), &[0.0, 0.5, -0.5, 1.0, 0.25, -0.25, 0.75]);
+        close(&sampled(&wave, 8, 0.0, 0.5, 8), &[0.0, 0.25, 0.5, 0.0, -0.5, 0.25]);
+        close(&sampled(&wave, 8, 0.25, 1.0, 3), &[-0.5, 0.25, 0.75]);
+        close(&sampled(&[2.0, -3.0, 0.0], 3, 0.0, 1.0, 3), &[1.0, -1.0]);
+        close(&sampled(&wave, 8, 0.5, 0.5, 4), &[]);
+        close(&sampled(&[], 44100, 0.0, 1.0, 3), &[]);
+    }
+
+    /// The counts the recording gave for ranges of 64 frames and of 32, and of a 7,327-frame sound
+    #[test]
+    fn a_waveform_leaves_out_places_with_no_sample_after_them() {
+        let wave = [0.0f32; 7327];
+        assert_eq!(sampled(&wave, 44100, 0.1, 0.101_451_25, 64).len(), 63);
+        assert_eq!(sampled(&wave, 22050, 0.1, 0.101_451_25, 64).len(), 62);
+        assert_eq!(sampled(&wave, 22050, 0.0, 0.332_290_26, 8192).len(), 8191);
+        assert_eq!(sampled(&wave, 22050, 0.0, 0.332_290_26, 2).len(), 2);
     }
 }

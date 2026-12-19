@@ -393,3 +393,40 @@ print("came in", Read())
         }
     }
 }
+
+/// AudioPlayer:GetWaveformAsync on an own tone: 0.05 s of it is 2,205 frames, which asked for 2,205 gives 2,204 samples as they are, and
+/// asked for twice as many 4,408, each second one halfway between its neighbours; none under a count of 1 or past the end, and an error
+/// out of a DataModel (sound_wave.rs)
+#[test]
+fn a_waveform_is_the_assets_samples_and_the_places_between_them() {
+    let (lines, missing) = run_lines(
+        "waveform",
+        "client",
+        r#"
+	local P = Instance.new("AudioPlayer")
+	P.Asset = "rbxassetid://9100000006"
+	print(select(2, pcall(function() return P:GetWaveformAsync(NumberRange.new(0, 1), 10) end)))
+	P.Parent = workspace
+	while not P.IsReady do task.wait() end
+	local One = P:GetWaveformAsync(NumberRange.new(0, 0.05), 2205)
+	local Two = P:GetWaveformAsync(NumberRange.new(0, 0.05), 4410)
+	local Loudest, Off, Between = 0, 0, 0
+	for I, Value in One do
+		Loudest = math.max(Loudest, math.abs(Value))
+		Off = math.max(Off, math.abs(Value * 32767 - math.round(Value * 32767)), math.abs(Two[2 * I - 1] - Value) * 32767)
+		if One[I + 1] then
+			Between = math.max(Between, math.abs(Two[2 * I] - (Value + One[I + 1]) / 2) * 32767)
+		end
+	end
+	print(#One, #Two, Loudest > 0.01 and Loudest <= 1, Off < 0.01, Between < 0.01)
+	local function Count(From, To, Samples) return #P:GetWaveformAsync(NumberRange.new(From, To), Samples) end
+	local L = P.TimeLength
+	print(Count(0, L, 12), Count(0, L, 1), Count(0, L, 1.5), Count(0, L, 0), Count(0, L, -1), Count(0, L, 100000), Count(L + 1, L + 2, 4))
+"#,
+    );
+    assert_eq!(missing, Vec::<String>::new());
+    assert_eq!(
+        lines,
+        ["GetWaveformAsync cannot be called on AudioPlayers that are not in a DataModel", "2204 4408 true true true", "12 1 2 0 0 8192 0"]
+    );
+}

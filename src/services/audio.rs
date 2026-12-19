@@ -1707,11 +1707,11 @@ pub(crate) fn install(engine: &Rc<Engine>) {
             behaviors.add_method(player_class, member, method(move |_, engine, id, args| schedule(engine, id, args, stop)));
         }
     }
-    // AudioPlayer:GetWaveformAsync(timeRange, samples): its loaded asset's samples on one channel over timeRange (sound_wave.rs).
-    // Measured in a Studio 0.751 play test's client (r-interface's recording parity/play_probe_116 of 2026-12-19, two takes alike, two
-    // published sounds): ceil(samples) values (1.5 gives 2), at most 8192, signed and within -1 and 1; none for a count under 1 or a
-    // range that starts past the asset's end; an AudioPlayer out of a DataModel raises. Which sample each value is Roblox does not say,
-    // and the recording doesn't pin it: here the one at the start of each of the equal parts. One not loaded yet gives none.
+    // AudioPlayer:GetWaveformAsync(timeRange, samples): its loaded asset's samples on one channel over timeRange, by the rule
+    // sound_wave.rs `sampled` measured. From a Studio 0.751 play test's client (r-interface's recording parity/play_probe_116 of
+    // 2026-12-19, two takes alike, two published sounds): for at most 8192 samples; none for a count under 1 or a range that starts
+    // past the asset's end; an AudioPlayer out of a DataModel raises. 1.5 counts as 2 there, which rounding up and rounding to the
+    // nearest both give: r-engine rounds up, not measured further. One not loaded yet gives none.
     if let Some(member) = name("GetWaveformAsync") {
         let n = names.clone();
         behaviors.add_method(player_class, member, method(move |lua, engine, id, args| {
@@ -1729,15 +1729,13 @@ pub(crate) fn install(engine: &Rc<Engine>) {
             let Value::NumberRange(range) = convert::from_lua(args.get(1)) else { return raise("Argument 1 missing or nil") };
             let wanted = args.number(2).unwrap_or(0.0);
             let count = if wanted.is_finite() && wanted >= 1.0 { (wanted.ceil() as usize).min(WAVEFORM_MOST) } else { 0 };
-            let (start, end) = (f64::from(range.min).max(0.0), f64::from(range.max));
             let values = match length {
-                Some(length) if count > 0 && start < length => {
-                    let end = end.min(length).max(start);
+                Some(length) if count > 0 && f64::from(range.min) < length => {
                     let wave = crate::world::sound::asset_file(engine, &asset)
                         .and_then(|file| std::fs::read(file).ok())
                         .and_then(|bytes| crate::sound_wave::mono(bytes).ok());
                     match wave {
-                        Some((wave, rate)) => crate::sound_wave::sampled(&wave, rate, start, end, count),
+                        Some((wave, rate)) => crate::sound_wave::sampled(&wave, rate, range.min, range.max, count),
                         None => Vec::new(),
                     }
                 }
