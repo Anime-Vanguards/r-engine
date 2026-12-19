@@ -630,6 +630,25 @@ fn enum_item(lua: &Lua, engine: &Engine, enum_name: &str, item: &str) -> LuaResu
     }
 }
 
+/// A new parentless InputObject of `input_type` (a UserInputType item's name), at Position 0, 0, 0 and otherwise as the class's
+/// defaults: what UserInputService's sensor getters answer on a device without the sensor (install_gui_and_input)
+fn sensor_input(lua: &Lua, engine: &Rc<Engine>, input_type: &str) -> LuaResult<LuaValue> {
+    let reflection = &engine.reflection;
+    let Some(class) = reflection.class_id("InputObject") else { return Ok(LuaValue::Nil) };
+    let object = {
+        let mut state = engine.state.borrow_mut();
+        let object = core::create_named(&mut state, reflection, class, "InputObject");
+        if let (Some(property), Some(item)) = (reflection.name_id("UserInputType"), reflection.enum_item("UserInputType", input_type)) {
+            core::raw_set_silent(&mut state, reflection, object, property, Value::EnumItem(item));
+        }
+        if let Some(property) = reflection.name_id("Position") {
+            core::raw_set_silent(&mut state, reflection, object, property, Value::Vector3(dom::Vector3::new(0.0, 0.0, 0.0)));
+        }
+        object
+    };
+    instance_value(lua, engine, object)
+}
+
 fn vector2(lua: &Lua, x: f64, y: f64) -> LuaResult<LuaValue> {
     let vector = lune_roblox::datatypes::types::Vector2::from(dom::Vector2::new(x as f32, y as f32));
     Ok(LuaValue::UserData(lune_roblox::datatypes::create::vector2(lua, vector)?))
@@ -2259,6 +2278,32 @@ fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, opt
         if !options.server() && !options.edit_mode() && let (Some(gui), Some(n)) = (class(reflection, "GuiService"), name(reflection, "ViewportDisplaySize")) {
             let item = device.viewport_display_size();
             behaviors.add_getter(gui, n, getter(move |lua, engine, _| Ok(enum_item(lua, engine, "DisplaySize", item)?)));
+        }
+        // (a playing client's sensor getters answer an InputObject of the sensor's input type whose Position is zero where the device
+        // has no such sensor: a Studio 0.751 desktop client reads Accelerometer 0 0 0, Accelerometer 0 0 0 and Gyro 0 0 0 (recording
+        // automation/client/play_probe_095/20261218T141219Z, two takes). GetDeviceRotation's second value, "the CFrame of the device's
+        // current rotation relative to its default reference frame" (UserInputService.yaml), is not measured: it is not given, and the
+        // call says so. A device whose profile has the sensor reads no values here: each call reports itself as not emulated and
+        // answers the same.)
+        if !options.server() && !options.edit_mode() {
+            for (member, input_type, has_sensor) in [
+                ("GetDeviceAcceleration", "Accelerometer", device.inputs.accelerometer),
+                ("GetDeviceGravity", "Accelerometer", device.inputs.gyroscope),
+                ("GetDeviceRotation", "Gyro", device.inputs.gyroscope),
+            ] {
+                let Some(n) = name(reflection, member) else { continue };
+                let rotation = member == "GetDeviceRotation";
+                behaviors.add_method(input, n, method(move |lua, engine, _, _| {
+                    if has_sensor == Some(true) {
+                        engine.missing(lua, "UserInputService", member)?;
+                    }
+                    let object = sensor_input(lua, engine, input_type)?;
+                    if rotation {
+                        engine.missing_unprompted("UserInputService", "GetDeviceRotation (its second value, the rotation's CFrame, is not measured)");
+                    }
+                    Ok(values([object]))
+                }));
+            }
         }
         if let Some(n) = name(reflection, "GetMouseLocation") {
             // (where the mouse is comes from a GUI layer, which replaces this: a stand-in without one)

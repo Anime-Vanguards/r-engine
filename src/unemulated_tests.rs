@@ -122,7 +122,9 @@ fn an_unemulated_method_answers_a_value_of_its_type() {
 	One:Disconnect()
 	assert(not One.Connected and Two.Connected)
 	-- nothing the type fixes: one nil; a Tuple and nothing: no value
-	Is("nil nil", game:GetService("UserInputService"):GetDeviceGravity())
+	-- (a Variant: StudioTestService:GetTestArgs, "1 nil" in tools/parity/expected/stand_ins.txt; UserInputService:GetDeviceGravity was
+	-- this example until a playing client's sensor getters answered an InputObject)
+	Is("nil nil", game:GetService("StudioTestService"):GetTestArgs())
 	Is("", Terrain:GetWaterCell(1, 1, 1))
 	Is("", Instance.new("VideoPlayer"):Unload())
 	-- switched off in Roblox: no script has its value

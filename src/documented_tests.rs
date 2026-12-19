@@ -1318,3 +1318,48 @@ fn a_servers_camera_state_and_stream_requests_raise_without_their_features() {
     );
     assert_eq!(missing, NOTHING);
 }
+
+/// RUI-FAST's Play probes, recorded with our own automation tool on a Studio 0.751 play test's desktop client: PlayerGui.ScreenOrientation
+/// is LandscapeSensor ("This property defaults to Enum.ScreenOrientation|LandscapeSensor") and CurrentScreenOrientation LandscapeLeft
+/// (play_probe_041/20261218T120717Z, play_probe_056/20261218T122931Z); the sensor getters answer InputObjects of the sensor's type at a
+/// zero Position (play_probe_095/20261218T141219Z), GetDeviceRotation's second value unmeasured. A server still refuses the sensor
+/// getters. (Player:GetCameraState on a client: a_clients_camera_state_and_stream_requests_raise_without_their_features.)
+#[test]
+fn orientation_and_sensor_getters_answer_as_recorded() {
+    let missing = run(
+        client(),
+        r##"
+        local Player = game:GetService("Players").LocalPlayer
+        local Gui = Player:WaitForChild("PlayerGui")
+        assert(Gui.ScreenOrientation == Enum.ScreenOrientation.LandscapeSensor, tostring(Gui.ScreenOrientation))
+        assert(Gui.CurrentScreenOrientation == Enum.ScreenOrientation.LandscapeLeft, tostring(Gui.CurrentScreenOrientation))
+        assert(game:GetService("StarterGui").ScreenOrientation == Enum.ScreenOrientation.LandscapeSensor)
+        local UIS = game:GetService("UserInputService") :: any
+        local Seen = {}
+        for _, Name in { "GetDeviceAcceleration", "GetDeviceGravity", "GetDeviceRotation" } do
+            local Object = UIS[Name](UIS)
+            assert(typeof(Object) == "Instance" and Object.ClassName == "InputObject" and Object.Parent == nil, Name)
+            table.insert(Seen, `{Object.UserInputType.Name} {Object.Position}`)
+        end
+        assert(table.concat(Seen, "; ") == "Accelerometer 0, 0, 0; Accelerometer 0, 0, 0; Gyro 0, 0, 0", table.concat(Seen, "; "))
+        local Rotation, Frame = UIS:GetDeviceRotation()
+        assert(Rotation.UserInputType == Enum.UserInputType.Gyro and Frame == nil, tostring(Frame))
+        assert(UIS:GetDeviceAcceleration() ~= UIS:GetDeviceAcceleration())
+        "##,
+        0.2,
+    );
+    // (GetDeviceRotation's second value is not measured, and says so)
+    assert_eq!(missing, ["UserInputService.GetDeviceRotation (its second value, the rotation's CFrame, is not measured) is not emulated"]);
+    let missing = run(
+        server(),
+        r##"
+        local UIS = game:GetService("UserInputService") :: any
+        for _, Name in { "GetDeviceAcceleration", "GetDeviceGravity", "GetDeviceRotation" } do
+            local Called, Message = pcall(UIS[Name], UIS)
+            assert(not Called and Message == `{Name} data can only be used from local scripts`, tostring(Message))
+        end
+        "##,
+        0.2,
+    );
+    assert_eq!(missing, NOTHING);
+}

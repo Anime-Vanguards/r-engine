@@ -848,6 +848,11 @@ const DOCUMENTED_DEFAULTS: &[(&str, &str, DocumentedDefault)] = &[
     // studio_defaults_sounds.luau)
     ("TextChatCommand", "MatchMode", DocumentedDefault::Item("TextChatCommandMatchMode", "StartsWith")),
     ("AudioRecorder", "Layout", DocumentedDefault::Item("AudioChannelLayout", "Stereo")),
+    // PlayerGui.ScreenOrientation: "This property defaults to Enum.ScreenOrientation|LandscapeSensor" (PlayerGui.yaml), where the dump
+    // gives none and the enum's first item, LandscapeLeft, was read; CurrentScreenOrientation stays LandscapeLeft. A Studio 0.751
+    // client on a desktop reads LandscapeSensor, its CurrentScreenOrientation LandscapeLeft and StarterGui's LandscapeSensor (recordings
+    // automation/client/play_probe_041/20261218T120717Z and play_probe_056/20261218T122931Z, two takes each)
+    ("PlayerGui", "ScreenOrientation", DocumentedDefault::Item("ScreenOrientation", "LandscapeSensor")),
 ];
 
 fn default_supplement() -> [(&'static str, &'static str, Variant); 48] {
