@@ -3982,8 +3982,9 @@ fn a_long_motion_track_is_reduced_in_time_proportional_to_its_length() {
     // straight: every key fits, which the test answered by going over every key between each time
     let (kept, tests, took) = timed(track(&|frame| [frame as f64 * 0.25, 10.0, -(frame as f64) * 0.125]));
     eprintln!("reduce_motion, {KEYS} keys, straight: kept {kept}, {tests} between-key tests, {took:?}");
+    // (the count of between-key tests is the cost's invariant: none here, against the reference's (n - 2)(n - 1) / 2 below; the
+    // time is printed, not checked, since a loaded or throttled machine slows it whatever the work)
     assert_eq!((kept, tests), (2, 0), "a straight track's two ends, and no test of a key between");
-    assert!(took < std::time::Duration::from_millis(250), "{took:?}");
     // the reference, on a track short enough for it: the same two keys, and what it costs
     let short: Vec<super::MotionKey> = track(&|frame| [frame as f64 * 0.25, 10.0, -(frame as f64) * 0.125]).into_iter().take(2000).collect();
     let (mut anchor, mut reference_tests) = (0usize, replayed());
@@ -4002,7 +4003,6 @@ fn a_long_motion_track_is_reduced_in_time_proportional_to_its_length() {
     let (kept, tests, took) = timed(track(&|frame| [if (frame / 50) % 2 == 0 { (frame % 50) as f64 } else { 50.0 - (frame % 50) as f64 }, 0.0, 0.0]));
     eprintln!("reduce_motion, {KEYS} keys, a turn every 50: kept {kept}, {tests} between-key tests, {took:?}");
     assert_eq!((kept, tests), (KEYS / 50 + 1, 0));
-    assert!(took < std::time::Duration::from_millis(250), "{took:?}");
 }
 
 /// A carrier's history over a span of frames is what the search from its track's end gave for each frame: its last key
@@ -4037,13 +4037,18 @@ fn a_carriers_history_is_its_last_key_at_each_frame() {
     }
     // ten minutes at 60 Hz of a carrier with a key a frame
     let motion: Vec<(u32, Affine3A)> = (0..36_000).map(|frame| (frame, place(frame as f32))).collect();
+    let steps = || super::CARRIER_STEPS.with(std::cell::Cell::get);
+    let before = steps();
     let started = std::time::Instant::now();
     let history = super::carrier_history(&motion, None, 0, 36_000).unwrap();
     let took = started.elapsed();
-    eprintln!("carrier_history, 36000 frames of 36000 keys: {took:?}");
+    let taken = steps() - before;
+    eprintln!("carrier_history, 36000 frames of 36000 keys: {taken} steps, {took:?}");
     assert_eq!(history.len(), 36_000);
     assert!(history.iter().all(|(frame, cframe)| cframe.translation.x == *frame as f32));
-    assert!(took < std::time::Duration::from_millis(100), "{took:?}");
+    // (its cost by count, the invariant: a step per frame and per key passed, not a search per frame; the time is printed,
+    // not checked, since a loaded or throttled machine slows it whatever the work)
+    assert!(taken <= 36_000 + 36_000, "{taken} steps for 36000 frames and 36000 keys");
 }
 
 #[test]

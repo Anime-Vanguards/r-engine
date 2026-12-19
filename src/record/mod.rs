@@ -3810,12 +3810,23 @@ fn carrier_history(motion: &[(u32, Affine3A)], rest: Option<Affine3A>, from: u32
     let mut history = Vec::with_capacity(to.saturating_sub(from) as usize);
     for f in from..to {
         while next < motion.len() && motion[next].0 <= f {
+            #[cfg(test)]
+            CARRIER_STEPS.with(|count| count.set(count.get() + 1));
             current = motion[next].1;
             next += 1;
         }
+        #[cfg(test)]
+        CARRIER_STEPS.with(|count| count.set(count.get() + 1));
         history.push((f, current));
     }
     Some(history)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many steps this thread's [`carrier_history`] took over sorted keys: one per key it passed and one per frame it
+    /// wrote, so a history costs its frames and keys
+    static CARRIER_STEPS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 /// An attachment or bone whose own track starts after it appeared (a Transform first set later, an
