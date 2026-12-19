@@ -179,3 +179,8 @@ for _, Row in Rows do
 		print(table.concat(Line, " "))
 	end
 end
+-- (at the end, so the recorded lines' positions stay as recorded) TextChatService.ChatTranslationEnabled, "This property is
+-- client-side only and reflects the user's own preference": its value is the player's own and isn't printed; a game script reads
+-- it as a boolean and is refused its write, on a client and on a server (coordinator's ruling 2026-12-19: a refusal in a play test
+-- counts)
+-- members: TextChatService.ChatTranslationEnabled
