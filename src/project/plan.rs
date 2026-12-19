@@ -1352,6 +1352,7 @@ impl ModelPlan {
                 crate::project::note_rojo_ref(&mut state, id);
             }
         }
+        index_made_in_worlds(&mut state, reflection, &ids);
         result
     }
 
@@ -1404,6 +1405,7 @@ impl ModelPlan {
                 crate::project::note_rojo_ref(&mut state, id);
             }
         }
+        index_made_in_worlds(&mut state, reflection, &ids[1..]);
         result
     }
 
@@ -1992,6 +1994,18 @@ enum Placing {
     As(InstanceId),
     /// The children of the plan's one root, as children of this instance (the root is not made)
     Members(InstanceId),
+}
+
+/// Indexes each joint of `made`, instances an eager instantiation made and filled, that stands in a world or JointsService
+/// (world/joints.rs made_in_place), as a lazy import indexes what it makes ([`make_level`]): no Parent write took it there, so a
+/// joint made after the joint index first looked at the place would link nothing (a model file mounted into the Workspace after a
+/// script's PivotTo). One made outside every world is indexed by the Parent write that takes it into one.
+fn index_made_in_worlds(state: &mut State, reflection: &Reflection, made: &[InstanceId]) {
+    for &id in made {
+        if state.dom.home(id).is_some() {
+            crate::world::joints::made_in_place(state, reflection, id);
+        }
+    }
 }
 
 /// Makes plan nodes `nodes` of import `import` (siblings, in order) as children of `parent`:

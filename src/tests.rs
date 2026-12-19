@@ -5876,6 +5876,88 @@ fn a_lazy_imports_welds_hold_its_parts_together() {
     }
 }
 
+/// A model file mounted into a world after the joint index first looked at the place (a harness's `Context.Mount` after a script's
+/// PivotTo: project.rs mount_at, plan.rs instantiate) links its joints as the same file mounted before that look does. Its
+/// instances are made where they stand, with no Parent write, so the joints among them are indexed as they are made
+/// (plan.rs index_made_in_worlds), as a lazy import's are. Formerly a WeldConstraint mounted so read Active false, the part it holds
+/// rooted its own assembly and, with physics on, fell away from the anchored part it is welded to; a Weld the same. A file mounted
+/// as the Workspace itself (its top instance's children made there: instantiate_root_children) alike.
+#[test]
+fn a_model_file_mounted_after_the_joint_index_looked_links_its_joints() {
+    use super::project::{Mount, mount_at};
+    use rbx_dom_weak::{
+        InstanceBuilder, WeakDom,
+        types::{CFrame, Matrix3, Ref, Variant, Vector3},
+    };
+    let dir = std::env::temp_dir().join(format!("r-engine-mounted-joints-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    // a stand: an anchored Base, a Top held on it by a WeldConstraint, a Tip held above the Top by a Weld; saved as a model of its
+    // own, and as the one child of a Folder that stands for the Workspace
+    let stand = |dom: &mut WeakDom, parent: Ref, name: &str| {
+        let at = |y: f32| CFrame::new(Vector3::new(0.0, y, 0.0), Matrix3::identity());
+        let model = dom.insert(parent, InstanceBuilder::new("Model").with_name(name));
+        let base = dom.insert(model, InstanceBuilder::new("Part").with_name("Base").with_property("Anchored", true).with_property("Size", Vector3::new(2.0, 2.0, 1.0)).with_property("CFrame", at(10.0)));
+        let top = dom.insert(model, InstanceBuilder::new("Part").with_name("Top").with_property("Size", Vector3::new(2.0, 2.0, 1.0)).with_property("CFrame", at(12.0)));
+        let tip = dom.insert(model, InstanceBuilder::new("Part").with_name("Tip").with_property("Size", Vector3::new(1.0, 1.0, 1.0)).with_property("CFrame", at(13.5)));
+        dom.insert(top, InstanceBuilder::new("WeldConstraint").with_name("Hold").with_property("Part0", Variant::Ref(base)).with_property("Part1", Variant::Ref(top)));
+        dom.insert(top, InstanceBuilder::new("Weld").with_name("Pin").with_property("Part0", Variant::Ref(top)).with_property("Part1", Variant::Ref(tip)).with_property("C0", at(1.5)));
+        model
+    };
+    let save = |file: &str, top: Ref, dom: &WeakDom| {
+        let path = dir.join(file);
+        rbx_binary::to_writer(std::fs::File::create(&path).unwrap(), dom, &[top]).unwrap();
+        path.to_string_lossy().replace('\\', "/")
+    };
+    let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
+    let root = dom.root_ref();
+    let model = stand(&mut dom, root, "Stand");
+    let model_file = save("Stand.rbxm", model, &dom);
+    let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
+    let root = dom.root_ref();
+    let place = dom.insert(root, InstanceBuilder::new("Folder").with_name("Place"));
+    stand(&mut dom, place, "Shelf");
+    let place_file = save("Place.rbxm", place, &dom);
+    let check = r#"
+        local function Name(Part) return Part and Part.Name end
+        for _, Stand in { workspace.Second, workspace.Shelf } do
+            print(Stand.Name, "active", Stand.Top.Hold.Active, Stand.Top.Pin.Active)
+            print(Stand.Name, "roots", Name(Stand.Base.AssemblyRootPart), Name(Stand.Top.AssemblyRootPart), Name(Stand.Tip.AssemblyRootPart))
+        end
+        task.wait(0.5)
+        print("held", workspace.Second.Top.Position, workspace.Second.Tip.Position, workspace.Shelf.Top.Position, workspace.Shelf.Tip.Position)
+    "#;
+    let mut outputs = Vec::new();
+    for looked_first in [false, true] {
+        let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+        let mount = |spec: String| {
+            mount_at(&engine, &Mount::parse(&spec, false).unwrap()).unwrap();
+        };
+        mount(format!("Workspace/First={model_file}"));
+        let rest = || {
+            mount(format!("Workspace/Second={model_file}"));
+            mount(format!("Workspace={place_file}"));
+        };
+        if !looked_first {
+            rest();
+        }
+        // (a model pivoted and an assembly read: the joint index looks at the place now)
+        run(&lua, &engine, "workspace.First:PivotTo(CFrame.Angles(0, 0.3, 0)); assert(workspace.First.Top.AssemblyRootPart == workspace.First.Base)");
+        if looked_first {
+            rest();
+        }
+        outputs.push(run(&lua, &engine, check));
+        super::world::joints::check_index(&mut engine.state.borrow_mut(), &engine.reflection).expect("the joint index holds together");
+        drop(lua);
+        engine.teardown();
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(outputs[0], outputs[1], "mounted after the index looked as mounted before");
+    for line in ["print: Second active true true", "print: Second roots Base Base Base", "print: Shelf active true true", "print: Shelf roots Base Base Base", "print: held 0, 12, 0 0, 13.5, 0 0, 12, 0 0, 13.5, 0"] {
+        assert!(outputs[0].iter().any(|printed| printed == line), "{line}: {:?}", outputs[0]);
+    }
+}
+
 /// Tags a newer Studio writes as a SharedString (as uploaded assets can hold them; project::decode_model
 /// reads the property as one) are the instance's tags, as when they are written as Tags.
 #[test]

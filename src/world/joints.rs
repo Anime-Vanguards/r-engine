@@ -59,8 +59,9 @@
 //! joints_entering, [`entering_price`]): each joint in a world it looks at, each link it makes and each joint it brings in, and a
 //! link change's price when a link it makes reaches a part that was in the world already.
 //! The joints made before the index was first needed are taken in by one look at the dom ([`ensure_scanned`]), the later ones
-//! by their Part0 / Part1 and Parent writes, and one made where it stands with no write (a lazy import's) as it is made
-//! ([`made_in_place`]), so a lazily made model's welds link as the same model's made with the place.
+//! by their Part0 / Part1 and Parent writes, and one made where it stands with no write (a lazy import's, or a model file's
+//! mounted into a world later) as it is made ([`made_in_place`]), so such a model's welds link as the same model's made with
+//! the place.
 //!
 //! Each list also marks which of its joints link the part now ([`relink`]: worked out again when a joint
 //! is made, re-pointed, enabled or disabled, when its home or a part's world or class changes and when a
@@ -2860,7 +2861,8 @@ fn scan_and_take(state: &mut State, reflection: &Reflection, setup: &Setup, star
 }
 
 /// `id` was made where it stands, its values filled, with no Parent write taking it there (a lazy import's instance: project/plan.rs
-/// make_level, make_as; a manifest alias's copy: model_assets.rs install_alias): a rigid joint is indexed now when the index has
+/// make_level, make_as; an eager instantiation's in a world, a model file mounted there: plan.rs index_made_in_worlds; a manifest
+/// alias's copy: model_assets.rs install_alias): a rigid joint is indexed now when the index has
 /// looked at the place already ([`ensure_scanned`]; before that, that look indexes it with the rest), so it links its parts as the
 /// same joint made with the place does. Nothing is placed or charged: a client has it from the place's load.
 pub fn made_in_place(state: &mut State, reflection: &Reflection, id: InstanceId) {
