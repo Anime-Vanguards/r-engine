@@ -745,32 +745,6 @@
 			"why": "a thread's memory category starts as its script's Name, and the recording's script is named by its place in the batch (P045 on the client, P040 on the server); r-engine's is named after the probe. The probe has to print the name apart before these lines can match"
 		}
 	],
-	"parallel_yield_refused": [
-		{
-			"line": "parallel sort-CreateEditableMeshAsync-none ",
-			"why": "in a parallel phase a client refuses a method that is not safe to call there (\"Function AssetService.CreateEditableMeshAsync is not safe to call in parallel\") before its arguments are cast; r-engine has no thread-safety data and casts them (PARALLEL-UNSAFE-CALLS)"
-		},
-		{
-			"line": "parallel sort-CreateEditableMeshAsync-table ",
-			"why": "in a parallel phase a client refuses a method that is not safe to call there (\"Function AssetService.CreateEditableMeshAsync is not safe to call in parallel\") before its arguments are cast; r-engine has no thread-safety data and casts them (PARALLEL-UNSAFE-CALLS)"
-		},
-		{
-			"line": "parallel gsub-CreateEditableMeshAsync-none ",
-			"why": "in a parallel phase a client refuses a method that is not safe to call there (\"Function AssetService.CreateEditableMeshAsync is not safe to call in parallel\") before its arguments are cast; r-engine has no thread-safety data and casts them (PARALLEL-UNSAFE-CALLS)"
-		},
-		{
-			"line": "parallel gsub-CreateEditableMeshAsync-table ",
-			"why": "in a parallel phase a client refuses a method that is not safe to call there (\"Function AssetService.CreateEditableMeshAsync is not safe to call in parallel\") before its arguments are cast; r-engine has no thread-safety data and casts them (PARALLEL-UNSAFE-CALLS)"
-		},
-		{
-			"line": "parallel index-CreateEditableMeshAsync-none ",
-			"why": "in a parallel phase a client refuses a method that is not safe to call there (\"Function AssetService.CreateEditableMeshAsync is not safe to call in parallel\") before its arguments are cast; r-engine has no thread-safety data and casts them (PARALLEL-UNSAFE-CALLS)"
-		},
-		{
-			"line": "parallel index-CreateEditableMeshAsync-table ",
-			"why": "in a parallel phase a client refuses a method that is not safe to call there (\"Function AssetService.CreateEditableMeshAsync is not safe to call in parallel\") before its arguments are cast; r-engine has no thread-safety data and casts them (PARALLEL-UNSAFE-CALLS)"
-		}
-	],
 	"part_rules": [
 		{
 			"line": "obstacle move touching 900 62.0000076 40 1 0 0 0 1 0 0 0 1 900 68.0000153 40 800 67.0000229 40 1 0 0 0 1 0 0 0 1",
@@ -1145,12 +1119,6 @@
 		{
 			"line": "idle moved true true true",
 			"why": "Studio 0.751 prints this line; r-engine prints \"slow motor placed true turned true\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"script_env": [
-		{
-			"line": "empty error Module code did not return exactly one value",
-			"why": "the module with an empty Source is now a clone of the place's template (P.script); r-engine treats a project module whose Source is empty as one with no source (\"Module ... has no source\"); a recording at identity 2 in the template place decides what Roblox does"
 		}
 	],
 	"service_answers": [
@@ -1553,16 +1521,6 @@
 			"why": "Studio 0.751 gives another largest cutoff distance for two of the random scenes (25.851 for 13.304, 14.109 for 7.711); which part its rays stop at there is not worked out (recording 2026-12-17)"
 		}
 	],
-	"cframe_new_quat": [
-		{
-			"line": "scale 9.9999999999999995e-21 1 | 0 0 0 -2.9826097248873473e-21 1.9714670521593673e-21 -2.3846938513307553e-21 -9.029429249620691e-21 | 0 0 0 0.80853003263473511 -0.54825371503829956 -0.21377336978912354 0.31304779648780823 0.70834392309188843 -0.6326555609703064 0.49827933311462402 0.44460076093673706 0.74434578418731689",
-			"why": "Studio 0.751 normalizes a quaternion of length 1e-20 to a rotation; r-engine's squared length underflows to 0 and the rotation reads inf and nan (recording 2026-12-17)"
-		},
-		{
-			"line": "scale 9.9999999999999995e-21 2 | 0 0 0 -6.7591496635250781e-21 2.6049850135403761e-21 -6.6837695990319156e-21 -1.6897266294153568e-21 | 0 0 0 -0.029151201248168945 -0.57801145315170288 0.81547927856445312 -0.12627191841602325 -0.80713677406311035 -0.57663166522979736 0.99154376983642578 -0.11979737877845764 -0.049417257308959961",
-			"why": "Studio 0.751 normalizes a quaternion of length 1e-20 to a rotation; r-engine's squared length underflows to 0 and the rotation reads inf and nan (recording 2026-12-17)"
-		}
-	],
 	"context_action_covers": [
 		{
 			"line": "Enum.UserInputType.Keyboard 268 | ",
@@ -1581,12 +1539,6 @@
 		{
 			"line": "ChatBarDisabled start | boolean false",
 			"why": "Studio 0.751 prints this line; r-engine prints \"ChatWindowSize start | nil nil\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"datatype_edges_more": [
-		{
-			"line": "lookat up-tiny ok 1 2 3 -0.857492924 -0.291042745 -0.424264073 0 0.824621141 -0.565685451 0.51449573 -0.485071272 -0.707106829 | along ok 1 2 3 -0.857492924 -0.291042745 -0.424264073 0 0.824621141 -0.565685451 0.51449573 -0.485071272 -0.707106829",
-			"why": "CFrame.lookAt and lookAlong with an up vector too short to normalize in float32 still give a rotation in Studio 0.751; r-engine's reads nan (recording 2026-12-17)"
 		}
 	],
 	"task_states": [
@@ -1659,40 +1611,6 @@
 		{
 			"line": "include nil nil:nil Wall",
 			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
-		}
-	],
-	"sound_pitch": [
-		{
-			"line": "Pitch 1.85: Pitch 1.8500000238418579 PlaybackSpeed 1.8500000238418579 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
-			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
-		},
-		{
-			"line": "PlaybackSpeed 0.5: Pitch 0.5 PlaybackSpeed 0.5 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
-			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
-		},
-		{
-			"line": "Pitch then PlaybackSpeed 1.6: Pitch 1.6000000238418579 PlaybackSpeed 1.6000000238418579 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
-			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
-		},
-		{
-			"line": "Pitch -1: Pitch 0 PlaybackSpeed 0 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
-			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
-		},
-		{
-			"line": "Pitch 0.001: Pitch 0.0010000000474974513 PlaybackSpeed 0.0010000000474974513 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
-			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
-		},
-		{
-			"line": "Pitch 25: Pitch 20 PlaybackSpeed 20 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
-			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
-		},
-		{
-			"line": "Pitch 0.33333333333333331: Pitch 0.3333333432674408 PlaybackSpeed 0.3333333432674408 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
-			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
-		},
-		{
-			"line": "PlaybackSpeed 1e9: Pitch 20 PlaybackSpeed 20 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
-			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
 		}
 	],
 	"starting_tree": [
@@ -1823,36 +1741,6 @@
 		{
 			"line": "parent-after-5.5s false",
 			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"studio_lighting_time": [
-		{
-			"line": "lat 0 clock 12 sun 0.00000 0.91707 -0.39874 moon 0.00000 -0.91707 -0.39874",
-			"why": "Studio 0.751 prints this line; r-engine prints \"lat 0 clock 12 sun 0.00000 0.91706 -0.39875 moon 0.00000 -0.91706 -0.39875\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "lat 0 clock 18 sun -0.91707 0.00000 -0.39872 moon 0.91707 0.00000 -0.39872",
-			"why": "Studio 0.751 prints this line; r-engine prints \"lat 0 clock 18 sun -0.91706 0.00000 -0.39875 moon 0.91706 0.00000 -0.39875\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "lat 41.7332993 clock 12 sun 0.00000 0.94979 0.31290 moon 0.00000 -0.94979 0.31290",
-			"why": "Studio 0.751 prints this line; r-engine prints \"lat 41.7332993 clock 12 sun 0.00000 0.94979 0.31289 moon 0.00000 -0.94979 0.31289\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "lat 41.7332993 clock 18 sun -0.94978 0.00000 0.31292 moon 0.94978 0.00000 0.31292",
-			"why": "Studio 0.751 prints this line; r-engine prints \"lat 41.7332993 clock 18 sun -0.94979 0.00000 0.31289 moon 0.94979 0.00000 0.31289\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "lat -60 clock 6 sun 0.11321 0.00000 -0.99357 moon -0.11321 0.00000 -0.99357",
-			"why": "Studio 0.751 prints this line; r-engine prints \"lat -60 clock 6 sun 0.11320 0.00000 -0.99357 moon -0.11320 0.00000 -0.99357\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "lat -60 clock 12 sun 0.00000 0.11322 -0.99357 moon 0.00000 -0.11322 -0.99357",
-			"why": "Studio 0.751 prints this line; r-engine prints \"lat -60 clock 12 sun 0.00000 0.11320 -0.99357 moon 0.00000 -0.11320 -0.99357\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "lat -60 clock 18 sun -0.11324 0.00000 -0.99357 moon 0.11324 0.00000 -0.99357",
-			"why": "Studio 0.751 prints this line; r-engine prints \"lat -60 clock 18 sun -0.11320 0.00000 -0.99357 moon 0.11320 0.00000 -0.99357\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"studio_text_chat_messages": [
@@ -3333,12 +3221,6 @@
 			"why": "a game script calls AudioEmitter's and AudioListener's GetWorldCFrame in Studio 0.751 (audio_attenuation's recordings of 2026-12-18 read nil for a parentless one, a client and a server), where this 0.747 headless capture refused it for RobloxScript; r-engine lists it as open; needs a 0.751 recording"
 		}
 	],
-	"docs_terrain": [
-		{
-			"line": "inside 60 100 0 / 60 100 0 / 59 100 0",
-			"why": "WorldToCellPreferEmpty at the centre of a solid cell (242, 402, 2): Studio 0.751 gives the empty neighbour on X (59 100 0), r-engine the cell itself, as the page's \"on a grid edge\" reads; one point recorded, the rule (which neighbour, which axis first) is not pinned yet"
-		}
-	],
 	"path2d_layout": [
 		{
 			"line": "on screen: set then insert 4 -> error Spline inserting control point at index 3 access out of bounds",
@@ -3371,6 +3253,116 @@
 		{
 			"line": "under the gui: set then insert 4 -> error Spline inserting control point at index 3 access out of bounds",
 			"why": "a Studio 0.747 rendered client's capture: 0.747 raised \"Spline inserting control point at index 3 access out of bounds\" for an edit past a spline that trailed the list; a Studio 0.751 play test's client and server raise nothing there (tools/parity/probes/path2d.luau, recordings parity/path2d and parity-server/path2d of 2026-12-18), and r-engine follows 0.751"
+		}
+	],
+	"float_flush": [
+		{
+			"line": "format 0 0 0 0.000e+00 | 0",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		},
+		{
+			"line": "mul 0000000000000000 0000000000000000 0000000000000000 | 0000000000000000 0000000000000000",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		},
+		{
+			"line": "add 0000000000000000 0000000000000000 0000000000000000 | 0000000000000000 0000000000000000",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		},
+		{
+			"line": "sub 0000000000000000 0000000000000000 | 0000000000000000",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		},
+		{
+			"line": "div 0000000000000000 0000000000000000 | 0000000000000000 0000000000000000",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		},
+		{
+			"line": "pow 0000000000000000 0000000000000000 | 0000000000000000 0000000000000000",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		},
+		{
+			"line": "mod 0000000000000000 | 0000000000000000",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		},
+		{
+			"line": "writef32 00000000 00000000 00000080 00008000 | 00000000 00000000",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		},
+		{
+			"line": "pack-f 00000000 00000000 | 00000000 00000000",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		},
+		{
+			"line": "vector-create 0000000000000000 0000000000000000 8000000000000000 | 0000000000000000 0000000000000000 8000000000000000",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		},
+		{
+			"line": "vector3-new 0000000000000000 0000000000000000 8000000000000000 | 0000000000000000 0000000000000000 8000000000000000",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		},
+		{
+			"line": "vector-mul 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 | 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		},
+		{
+			"line": "vector-add 0000000000000000 0000000000000000 0000000000000000 | 0000000000000000 0000000000000000 0000000000000000",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		},
+		{
+			"line": "magnitude 0000000000000000 0000000000000000 0000000000000000 7FF0000000000000 7FF0000000000000 FFF8000000000000 | 0000000000000000 0000000000000000",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		},
+		{
+			"line": "vector-cross 0000000000000000 0000000000000000 0000000000000000 0000000000000000",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		},
+		{
+			"line": "read-vector 0000000000000000 8000000000000000 0000000000000000 0000000000000000 8000000000000000 0000000000000000 false true",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		},
+		{
+			"line": "read-scale 3CE0000000000000 00000000 00000080",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		},
+		{
+			"line": "datatypes 0000000000000000 0000000000000000 0000000000000000 0000000000000000 | 0000000000000000",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		},
+		{
+			"line": "properties 0000000000000000 0000000000000001 0000000000000000",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		},
+		{
+			"line": "cframe-mul 3BC79CA100000000 0000000000000000 0000000000000000",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		},
+		{
+			"line": "path main 0000000000000000 00000000 0000000000000000 36A0000000000000 true",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		},
+		{
+			"line": "path coroutine 0000000000000000 00000000 0000000000000000 36A0000000000000 true",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		},
+		{
+			"line": "path pcall 0000000000000000 00000000 0000000000000000 36A0000000000000 true",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		},
+		{
+			"line": "path spawned 0000000000000000 00000000 0000000000000000 36A0000000000000 true",
+			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		}
+	],
+	"instance_api_texts": [
+		{
+			"line": "key-edge 0 error 5e-324 is not a valid member of Part \"Workspace.Holder\"",
+			"why": "a 0.747 headless client's line: it flushed the subnormal key a script's first run made, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
+		}
+	],
+	"string_parameter_casts": [
+		{
+			"line": "flushes true",
+			"why": "a script's first run on a Studio 0.751 play test's client keeps or flushes subnormal results by where in the frame the script started: this recording's two sessions flushed, studio_flush_after_calls.luau's two sessions differed (one kept, one flushed), and studio_float_flush.luau, studio_tonumber_fold.luau, cframe_new_quat.luau and datatype_edges_more.luau kept in both; r-engine keeps"
 		}
 	]
 }

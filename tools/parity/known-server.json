@@ -1291,12 +1291,22 @@
 		{
 			"line": "idle moved true true true",
 			"why": "the probe waits 60 frames, a quarter of a second at the 240 frames a second a Studio play test's server steps (and r-engine steps it at): Studio's server has started each idle track by then, r-engine starts a loaded track's clip later"
-		}
-	],
-	"script_env": [
+		},
 		{
-			"line": "empty error Module code did not return exactly one value",
-			"why": "the module with an empty Source is now a clone of the place's template (P.script); r-engine treats a project module whose Source is empty as one with no source (\"Module ... has no source\"); a recording at identity 2 in the template place decides what Roblox does"
+			"line": "break 1 kept Weld1=false AnimationConstraint2=false WeldConstraint3=false RigidConstraint4=true ACd5=false Motor6D6=false after {RigidConstraint4}",
+			"why": "BreakJoints of a part with a WeldConstraint on a server: this recording took the WeldConstraint out, where a Studio 0.751 play test's server kept it switched off in 32 other cases with the same joints beside it (studio_break_joints_welds.luau, studio_break_joints_mix.luau, part_methods.luau), which r-engine follows"
+		},
+		{
+			"line": "break 1 fired Weld1,AnimationConstraint2,ACd5,Motor6D6,WeldConstraint3",
+			"why": "BreakJoints of a part with a WeldConstraint on a server: this recording took the WeldConstraint out, where a Studio 0.751 play test's server kept it switched off in 32 other cases with the same joints beside it (studio_break_joints_welds.luau, studio_break_joints_mix.luau, part_methods.luau), which r-engine follows"
+		},
+		{
+			"line": "break 2 kept AnimationConstraint1=false WeldConstraint2=false Weld3=false ACd4=false RigidConstraint5=true after {RigidConstraint5}",
+			"why": "BreakJoints of a part with a WeldConstraint on a server: this recording took the WeldConstraint out, where a Studio 0.751 play test's server kept it switched off in 32 other cases with the same joints beside it (studio_break_joints_welds.luau, studio_break_joints_mix.luau, part_methods.luau), which r-engine follows"
+		},
+		{
+			"line": "break 2 fired AnimationConstraint1,Weld3,ACd4,WeldConstraint2",
+			"why": "BreakJoints of a part with a WeldConstraint on a server: this recording took the WeldConstraint out, where a Studio 0.751 play test's server kept it switched off in 32 other cases with the same joints beside it (studio_break_joints_welds.luau, studio_break_joints_mix.luau, part_methods.luau), which r-engine follows"
 		}
 	],
 	"table_breadth": [
@@ -2017,40 +2027,6 @@
 			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
 		}
 	],
-	"sound_pitch": [
-		{
-			"line": "Pitch 1.85: Pitch 1.8500000238418579 PlaybackSpeed 1.8500000238418579 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
-			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
-		},
-		{
-			"line": "PlaybackSpeed 0.5: Pitch 0.5 PlaybackSpeed 0.5 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
-			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
-		},
-		{
-			"line": "Pitch then PlaybackSpeed 1.6: Pitch 1.6000000238418579 PlaybackSpeed 1.6000000238418579 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
-			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
-		},
-		{
-			"line": "Pitch -1: Pitch 0 PlaybackSpeed 0 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
-			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
-		},
-		{
-			"line": "Pitch 0.001: Pitch 0.0010000000474974513 PlaybackSpeed 0.0010000000474974513 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
-			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
-		},
-		{
-			"line": "Pitch 25: Pitch 20 PlaybackSpeed 20 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
-			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
-		},
-		{
-			"line": "Pitch 0.33333333333333331: Pitch 0.3333333432674408 PlaybackSpeed 0.3333333432674408 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
-			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
-		},
-		{
-			"line": "PlaybackSpeed 1e9: Pitch 20 PlaybackSpeed 20 Changed PlaybackSpeed,Pitch signals PlaybackSpeed,Pitch",
-			"why": "Studio 0.751 fires Changed for PlaybackSpeed before Pitch when either is written; r-engine fires Pitch first (recording 2026-12-18)"
-		}
-	],
 	"starting_tree": [
 		{
 			"line": "services Workspace Run Service GuiService Stats TimerService CollectionService SoundService VideoCaptureService LogService MicroProfilerService",
@@ -2239,20 +2215,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"  f3/PreAnim: Running (0.00)\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"part_methods": [
-		{
-			"line": "part-break Weld_A_B@nil WeldConstraint_A_C@A Motor6D_B_A@nil Snap_A_C@nil HingeConstraint_A_B@A NoCollisionConstraint_A_B@A Weld_B_C@B Rotate_A_B@A Weld_A_nil@A Weld_A_C@A WeldInRS@ReplicatedStorage",
-			"why": "Studio 0.751 prints this line; r-engine prints \"part-break Weld_A_B@nil WeldConstraint_A_C@nil Motor6D_B_A@nil Snap_A_C@nil HingeConstraint_A_B@A NoCollisionConstraint_A_B@A Weld_B_C@B Rotate_A_B@A Weld_A_nil...\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "part-break events Weld_A_B,Motor6D_B_A,Snap_A_C",
-			"why": "Studio 0.751 prints this line; r-engine prints \"part-break events Weld_A_B,Motor6D_B_A,Snap_A_C,WeldConstraint_A_C\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "model-break Weld_A_B@nil WeldConstraint_B_C@B Weld_C_nil@C Motor6D_A_B@nil",
-			"why": "Studio 0.751 prints this line; r-engine prints \"model-break Weld_A_B@nil WeldConstraint_B_C@nil Weld_C_nil@C Motor6D_A_B@nil\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"reflection": [
 		{
 			"line": "count 666 643",
@@ -2411,26 +2373,10 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"FilterStringForPlayerAsync bytes: passes\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"world_model_group_places": [
-		{
-			"line": "parts-use-true-workspace-unregister ok  | -1 -1 -1 | Pw",
-			"why": "Studio 0.751 prints this line; r-engine prints \"parts-use-true-workspace-unregister ok  | -1 -1 1 | \" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "parts-use-true-workspace-register ok  | -1 -1 1 | Pw",
-			"why": "Studio 0.751 prints this line; r-engine prints \"parts-use-true-workspace-register ok  | -1 -1 1 | \" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"docs_pathfinding_routes": [
 		{
 			"line": "door-too-narrow Success",
 			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"door-too-narrow NoPath\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"docs_terrain": [
-		{
-			"line": "inside 60 100 0 / 60 100 0 / 59 100 0",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"inside 60 100 0 / 60 100 0 / 60 100 0\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"studio_fx_links": [
@@ -2453,36 +2399,6 @@
 		{
 			"line": "parent-after-5.5s false",
 			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"studio_lighting_time": [
-		{
-			"line": "lat 0 clock 12 sun 0.00000 0.91707 -0.39874 moon 0.00000 -0.91707 -0.39874",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"lat 0 clock 12 sun 0.00000 0.91706 -0.39875 moon 0.00000 -0.91706 -0.39875\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "lat 0 clock 18 sun -0.91707 0.00000 -0.39872 moon 0.91707 0.00000 -0.39872",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"lat 0 clock 18 sun -0.91706 0.00000 -0.39875 moon 0.91706 0.00000 -0.39875\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "lat 41.7332993 clock 12 sun 0.00000 0.94979 0.31290 moon 0.00000 -0.94979 0.31290",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"lat 41.7332993 clock 12 sun 0.00000 0.94979 0.31289 moon 0.00000 -0.94979 0.31289\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "lat 41.7332993 clock 18 sun -0.94978 0.00000 0.31292 moon 0.94978 0.00000 0.31292",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"lat 41.7332993 clock 18 sun -0.94979 0.00000 0.31289 moon 0.94979 0.00000 0.31289\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "lat -60 clock 6 sun 0.11321 0.00000 -0.99357 moon -0.11321 0.00000 -0.99357",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"lat -60 clock 6 sun 0.11320 0.00000 -0.99357 moon -0.11320 0.00000 -0.99357\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "lat -60 clock 12 sun 0.00000 0.11322 -0.99357 moon 0.00000 -0.11322 -0.99357",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"lat -60 clock 12 sun 0.00000 0.11320 -0.99357 moon 0.00000 -0.11320 -0.99357\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "lat -60 clock 18 sun -0.11324 0.00000 -0.99357 moon 0.11324 0.00000 -0.99357",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"lat -60 clock 18 sun -0.11320 0.00000 -0.99357 moon 0.11320 0.00000 -0.99357\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"task_order": [
