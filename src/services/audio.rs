@@ -40,7 +40,8 @@
 //!   audio_place_entry.luau; PositionType Instance changed nothing measured).
 //!   GetInteractingListeners / GetInteractingEmitters list the others in the DataModel with the same group.
 //! - **AudioPlayer.** It loads its asset (Asset, AssetId and AudioContent are one value) while in the DataModel, AutoLoad or asked to
-//!   play: IsReady and TimeLength at the next audio step, at once when a Sound in the DataModel holds the id loaded; an asset that does
+//!   play: IsReady and TimeLength at the next audio step, at once when a Sound in the DataModel holds the id loaded (a client's: a Studio
+//!   0.751 play test's server waits for the step then too, recording parity-server/audio_player/2026-12-18-054359-9203ef); an asset that does
 //!   not load fires Changed for both and stays unready. A new asset unloads it (Changed IsReady and TimeLength whatever they held,
 //!   then AssetId, Asset and AudioContent; a client's IsReady comes back at once for an asset it loaded a moment before); leaving the DataModel unloads it quietly and fires Changed("IsPlaying"). Play() sets
 //!   IsPlaying and plays on from TimePosition (from its region's start, read so at the next step), heard from the call while the
@@ -1004,7 +1005,7 @@ fn hold_position(state: &mut State, reflection: &Reflection, names: &Names, id: 
     core::raw_set_silent(state, reflection, id, names.time_position, Value::Number(at));
 }
 
-/// Asks for the asset: at the next step, at once while a Sound in the DataModel holds it loaded
+/// Asks for the asset: at the next step, at once on a client while a Sound in the DataModel holds it loaded
 fn ask_load(engine: &Engine, state: &mut State, names: &Names, id: InstanceId) {
     let mut kept = player(state, id);
     if !kept.inside || matches!(kept.load, Load::Ready(_) | Load::Due) {
@@ -1014,7 +1015,8 @@ fn ask_load(engine: &Engine, state: &mut State, names: &Names, id: InstanceId) {
     if uri.as_bytes().is_empty() {
         return;
     }
-    if crate::world::sound::held_loaded(state, &uri)
+    if !engine.options.server()
+        && crate::world::sound::held_loaded(state, &uri)
         && let Some(length) = crate::world::sound::known_length(state, &uri)
     {
         kept.load = Load::Due;
