@@ -5204,7 +5204,7 @@ fn migrate_compatibility(engine: &Engine, lighting: InstanceId) {
 /// clamped to 0-5, from 0.5 up 3.135266 + (0.5605744 - 3.135266) / (1 + (b / 92.74922)^3.400255)^3365850, below it b x 1.44611366946,
 /// in float32 throughout (`1 + ...` rounded before the outer power: in double 1 would give 1.84, not 1.98125). (r-object's
 /// scene/environment.rs compatibility_brightness is the same.)
-fn compatibility_brightness(brightness: f32) -> f32 {
+pub(crate) fn compatibility_brightness(brightness: f32) -> f32 {
     let b = brightness.clamp(0.0, 5.0);
     if b >= 0.5 {
         let inner: f32 = 1.0 + (b / 92.749_22_f32).powf(3.400_255);

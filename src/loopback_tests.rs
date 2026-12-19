@@ -2434,6 +2434,8 @@ return {
 /// preview) ends on them. Formerly only the service's children were mounted: both sides read the class defaults (GlobalShadows
 /// false), the recording stated no Lighting, and writing back what was read turned the place's shadows off. The same process
 /// then plays a place whose Lighting says nothing (a teleport to another place): a new Lighting's values, none of the first's.
+/// Both places save no Technology, so both are Compatibility places to Studio and their Brightness is its converted value
+/// (`a_compatibility_place_gives_studios_color_grading_and_bloom`): 3 gives 3.135266, the unsaved 1 gives 1.98125.
 #[test]
 fn a_place_files_lighting_reaches_its_scripts_and_the_clients_recording() {
     use rbx_dom_weak::types::{Attributes, Color3, Variant};
@@ -2514,15 +2516,17 @@ return {
         let mut sets = playback["actions"].as_array().unwrap().iter().filter(|a| a["target"] == "Lighting" && !a["set"][name].is_null());
         sets.next_back().unwrap_or_else(|| panic!("no write of {name}: {playback}"))["set"][name].clone()
     };
+    let lit_brightness = crate::project::compatibility_brightness(3.0);
+    let plain_brightness = f64::from(crate::project::compatibility_brightness(1.0));
     // (twice: the snapshot's plan made from the file, then the one kept of it)
     for out in ["lit", "lit-kept"] {
         let (read, scene, playback) = record(out, &lit, &[]);
         for (side, label) in [("server", "server"), ("client", "client"), ("client", "restored")] {
-            assert!(has(&read, &format!("{side} print: {label}|true|3|0.25, 0.5, 0.75|-15.5|9.5|5000 8 true")), "{out}: {label}: {read:?}");
+            assert!(has(&read, &format!("{side} print: {label}|true|{}|0.25, 0.5, 0.75|-15.5|9.5|5000 8 true", f64::from(lit_brightness))), "{out}: {label}: {read:?}");
         }
         for (name, value) in [
             ("GlobalShadows", Variant::Bool(true)),
-            ("Brightness", Variant::Float32(3.0)),
+            ("Brightness", Variant::Float32(lit_brightness)),
             ("GeographicLatitude", Variant::Float32(-15.5)),
             ("TimeOfDay", Variant::String("09:30:00".into())),
             ("FogEnd", Variant::Float32(5000.0)),
@@ -2531,7 +2535,7 @@ return {
         }
         assert_eq!(scene.descendants().filter(|instance| instance.class == "Sky").count(), 1, "{out}: the place's sky is in the scene once");
         assert_eq!(last(&playback, "GlobalShadows"), serde_json::json!(true), "{out}: the place's shadows come back");
-        assert_eq!(last(&playback, "Brightness"), serde_json::json!(3.0), "{out}");
+        assert_eq!(last(&playback, "Brightness"), serde_json::json!(f64::from(lit_brightness)), "{out}");
     }
     // (a recorder installed once the client has joined, as r-interface's play does, holds the place's sky too)
     let words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--snapshot", &lit.to_string_lossy(), "--seconds", "0.5", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
@@ -2540,12 +2544,12 @@ return {
     recorder.sample(&emulator.engine, 0);
     recorder.write(&emulator.engine, &dir.join("late"), serde_json::Map::new()).unwrap();
     let scene = rbx_binary::from_reader(std::fs::read(dir.join("late").join("scene.rbxm")).unwrap().as_slice()).unwrap();
-    assert_eq!(stated(&scene, "Brightness"), Some(Variant::Float32(3.0)));
+    assert_eq!(stated(&scene, "Brightness"), Some(Variant::Float32(lit_brightness)));
     assert_eq!(scene.descendants().filter(|instance| instance.class == "Sky").count(), 1, "the sky the client joined with");
     drop(emulator);
     let (read, scene, playback) = record("plain", &plain, &[]);
     for (side, label) in [("server", "server"), ("client", "client"), ("client", "restored")] {
-        assert!(read.iter().any(|line| line.starts_with(&format!("{side} print: {label}|false|1|0.5")) && line.ends_with("|14|100000 nil false")), "{label}: {read:?}");
+        assert!(read.iter().any(|line| line.starts_with(&format!("{side} print: {label}|false|{plain_brightness}|0.5")) && line.ends_with("|14|100000 nil false")), "{label}: {read:?}");
     }
     assert_eq!(stated(&scene, "GlobalShadows"), Some(Variant::Bool(false)));
     assert_eq!(stated(&scene, "TimeOfDay"), Some(Variant::String("14:00:00".into())));
