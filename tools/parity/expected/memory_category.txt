@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/memory_category/2026-12-17-210124-b39680
-# captured: 2026-12-17
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1x1 at device scale null), only the 25 of 25 lines all 2 sessions print alike; frame time 239.3 fps (mean 4.18 ms, sd 0.75 ms, 2.99-5.99 ms over 60 Heartbeats) / 238.6 fps (mean 4.19 ms, sd 0.86 ms, 2.71-6.00 ms over 60 Heartbeats); recording parity/memory_category/2026-12-19-074915-30356f
+# captured: 2026-12-19
 debug dumpcodesize,dumpheap,dumprefs,getmemorycategory,info,loadmodule,profilebegin,profileend,resetmemorycategory,setmemorycategory,traceback,tracerefs
 type setmemorycategory function
 type resetmemorycategory function
@@ -7,15 +7,15 @@ type getmemorycategory function
 type dumpcodesize function
 type profilebegin function
 type profileend function
-get-start ok P045
-set ok P045
+get-start ok <script name>
+set ok <script name>
 get-after-set ok abc
 set-again ok abc
 reset ok 
-get-after-reset ok P045
-set-none error missing argument #1 to 'setmemorycategory' (string expected) get ok P045
-set-nil error invalid argument #1 to 'setmemorycategory' (string expected, got nil) get ok P045
-set-number ok P045 get ok 5
+get-after-reset ok <script name>
+set-none error missing argument #1 to 'setmemorycategory' (string expected) get ok <script name>
+set-nil error invalid argument #1 to 'setmemorycategory' (string expected, got nil) get ok <script name>
+set-number ok <script name> get ok 5
 set-table error invalid argument #1 to 'setmemorycategory' (string expected, got table) get ok 5
 set-true error invalid argument #1 to 'setmemorycategory' (string expected, got boolean) get ok 5
 set-empty ok 5 get ok 

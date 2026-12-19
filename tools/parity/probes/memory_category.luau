@@ -1,5 +1,6 @@
 -- debug's memory-category functions: which exist, what setmemorycategory / resetmemorycategory answer and take, and
--- whether a category set reads back.
+-- whether a category set reads back. A thread's own category is its script's Name, which the recording's harness picks (P040,
+-- P045): the script's Name prints as <script name>.
 local Names = {}
 for Name in debug do
 	table.insert(Names, Name)
@@ -9,11 +10,16 @@ print("debug " .. table.concat(Names, ","))
 for _, Name in { "setmemorycategory", "resetmemorycategory", "getmemorycategory", "dumpcodesize", "profilebegin", "profileend" } do
 	print("type " .. Name .. " " .. type(debug[Name]))
 end
--- (a script's own category may hold its chunk name, which differs between engines: written as <chunk>)
+-- (a script's own category may hold its chunk name, which differs between engines: written as <chunk>; and its Name, the
+-- harness's, as a whole word: <script name>)
+local Name = if typeof(script) == "Instance" then script.Name else ""
 local function Plain(Text)
 	local Start, Finish = string.find(Text, P.chunk(), 1, true)
 	if Start then
-		return string.sub(Text, 1, Start - 1) .. "<chunk>" .. string.sub(Text, Finish + 1)
+		Text = string.sub(Text, 1, Start - 1) .. "<chunk>" .. string.sub(Text, Finish + 1)
+	end
+	if Name ~= "" then
+		Text = string.gsub(Text, "%f[%w_]" .. string.gsub(Name, "%W", "%%%0") .. "%f[^%w_]", "<script name>")
 	end
 	return Text
 end

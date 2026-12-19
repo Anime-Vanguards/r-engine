@@ -1,0 +1,74 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1x1 at device scale null), only the 72 of 72 lines all 2 sessions print alike; frame time 240 fps (mean 4.17 ms, sd 0.84 ms, 2.00-5.97 ms over 60 Heartbeats) / 240.5 fps (mean 4.16 ms, sd 1.01 ms, 2.00-6.03 ms over 60 Heartbeats); recording parity/studio_datatype_rules/2026-12-19-134056-ce60e8
+# captured: 2026-12-19
+faces true ok false false false true false false
+axes true ok true false false
+faces false ok false false false true false false
+axes false ok true false false
+faces axis-item error Faces.new expects Enum.NormalId inputs
+axes axis-item ok true true false
+faces material-item error Faces.new expects Enum.NormalId inputs
+axes material-item error Axes.new expects Enum.Axis or Enum.NormalId inputs
+faces normal-item ok true false false true false false
+axes normal-item ok true true false
+faces string ok false false false true false false
+axes string ok true false false
+faces number ok false false false true false false
+axes number ok true false false
+faces table ok false false false true false false
+axes table ok true false false
+faces vector ok false false false true false false
+axes vector ok true false false
+faces function ok false false false true false false
+axes function ok true false false
+faces nil-between ok true false false true false false
+fuzzy2 (1, 2) (1, 2.125) 0.0625 ok true
+fuzzy3 (1, 2) (1, 2.125) 0.0625 ok true
+fuzzy2 (1, 2) (1, 2.15) 0.0625 ok true
+fuzzy3 (1, 2) (1, 2.15) 0.0625 ok true
+fuzzy2 (1, 2) (1, 2.2) 0.0625 ok false
+fuzzy3 (1, 2) (1, 2.2) 0.0625 ok false
+fuzzy2 (1, 2) (1.125, 2) 0.0625 ok true
+fuzzy3 (1, 2) (1.125, 2) 0.0625 ok true
+fuzzy2 (1, 2) (1.15, 2.15) 0.0625 ok false
+fuzzy3 (1, 2) (1.15, 2.15) 0.0625 ok false
+fuzzy2 (0, 0) (0.05, 0) 0.0625 ok true
+fuzzy3 (0, 0) (0.05, 0) 0.0625 ok true
+fuzzy2 (0, 0) (0.07, 0) 0.0625 ok false
+fuzzy3 (0, 0) (0.07, 0) 0.0625 ok false
+fuzzy2 (0, 0) (0.05, 0.05) 0.0625 ok true
+fuzzy3 (0, 0) (0.05, 0.05) 0.0625 ok true
+fuzzy2 (100, 0) (100, 5) 0.0625 ok false
+fuzzy3 (100, 0) (100, 5) 0.0625 ok false
+fuzzy2 (100, 0) (100, 7) 0.0625 ok false
+fuzzy3 (100, 0) (100, 7) 0.0625 ok false
+fuzzy2 (100, 0) (105, 0) 0.0625 ok true
+fuzzy3 (100, 0) (105, 0) 0.0625 ok true
+fuzzy2 (100, 0) (107, 0) 0.0625 ok false
+fuzzy3 (100, 0) (107, 0) 0.0625 ok false
+fuzzy2 (10, 10) (10.5, 10.5) 0.05 ok true
+fuzzy3 (10, 10) (10.5, 10.5) 0.05 ok true
+fuzzy2 (10, 10) (10.8, 10.8) 0.05 ok false
+fuzzy3 (10, 10) (10.8, 10.8) 0.05 ok false
+fuzzy2 (1000, 0) (1000.005, 0) default ok true
+fuzzy3 (1000, 0) (1000.005, 0) default ok true
+fuzzy2 (1000, 0) (1000.02, 0) default ok false
+fuzzy3 (1000, 0) (1000.02, 0) default ok false
+fuzzy2 (0, 0) (0.000005, 0) default ok true
+fuzzy3 (0, 0) (0.000005, 0) default ok true
+fuzzy2 (0, 0) (0.00002, 0) default ok false
+fuzzy3 (0, 0) (0.00002, 0) default ok false
+utc 2020,1,1,0,1,-10 ok 2019 12 31 23 58 50 0
+utc 2020,1,1,0,0,-10 ok 2019 12 31 23 59 50 0
+utc 2020,1,1,0,2,-10 ok 2019 12 31 23 57 50 0
+utc 2020,1,1,0,5,-10 ok 2019 12 31 23 54 50 0
+utc 2020,1,1,0,5,-70 ok 2019 12 31 23 53 50 0
+utc 2020,1,1,0,1,-1 ok 2019 12 31 23 58 59 0
+utc 2020,1,1,0,1,-60 ok 2019 12 31 23 58 0 0
+utc 2020,1,1,1,-1,0 ok 2019 12 31 22 59 0 0
+utc 2020,1,1,1,-1,30 ok 2019 12 31 22 58 30 0
+utc 2020,1,1,2,0,-10 ok 2019 12 31 21 59 50 0
+utc 2020,1,1,-1,0,0 ok 2019 12 31 23 0 0 0
+utc 2020,1,2,0,0,-10 ok 2020 1 1 23 59 50 0
+utc 2020,3,1,0,0,-10 ok 2020 2 29 23 59 50 0
+utc 2020,1,1,0,0,70 ok 2020 1 1 0 1 10 0
+utc 2020,1,1,0,61,0 ok 2020 1 1 1 1 0 0

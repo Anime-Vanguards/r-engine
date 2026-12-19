@@ -1,0 +1,18 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1x1 at device scale null), only the 16 of 16 lines all 2 sessions print alike; frame time 240.2 fps (mean 4.16 ms, sd 0.80 ms, 2.00-6.00 ms over 60 Heartbeats) / 240.7 fps (mean 4.16 ms, sd 0.73 ms, 2.99-6.00 ms over 60 Heartbeats); recording parity/studio_sparkles_color/2026-12-19-074916-e08816
+# captured: 2026-12-19
+default sparkle 0.564705908 0.0980392247 1 color 1 1.00000012 1
+write sparkle 1 0 0 -> sparkle 1 0 0 color 1.77083337 0 0
+write sparkle 0 1 0 -> sparkle 0 1 0 color 0 10.1999998 0
+write sparkle 0.5 0.25 0.75 -> sparkle 0.5 0.25 0.75 color 0.885416687 2.54999995 0.75
+write sparkle 0.200000003 0.400000006 0.600000024 -> sparkle 0.200000003 0.400000006 0.600000024 color 0.354166657 4.07999992 0.600000024
+write sparkle 1 1 1 -> sparkle 1 1 1 color 1.77083337 10.1999998 1
+write sparkle 0 0 0 -> sparkle 0 0 0 color 0 0 0
+write sparkle 2 0.5 -1 -> sparkle 2 0.5 -1 color 3.54166675 5.0999999 -1
+write color 1 0 0 -> sparkle 0.564705908 0 0 color 1 0 0
+write color 0 1 0 -> sparkle 0 0.0980392173 0 color 0 1 0
+write color 0.5 0.25 0.75 -> sparkle 0.282352954 0.0245098043 0.75 color 0.5 0.25 0.75
+write color 0.200000003 0.400000006 0.600000024 -> sparkle 0.112941183 0.0392156877 0.600000024 color 0.200000003 0.400000006 0.600000024
+write color 1 1 1 -> sparkle 0.564705908 0.0980392173 1 color 1 1 1
+write color 0 0 0 -> sparkle 0 0 0 color 0 0 0
+write color 2 0.5 -1 -> sparkle 1.12941182 0.0490196086 -1 color 2 0.5 -1
+changed SparkleColor 14

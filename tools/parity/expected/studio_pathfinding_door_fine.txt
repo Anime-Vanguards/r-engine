@@ -1,0 +1,18 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1x1 at device scale null), only the 16 of 16 lines all 2 sessions print alike; frame time 239.5 fps (mean 4.17 ms, sd 0.80 ms, 2.99-5.99 ms over 60 Heartbeats) / 238.5 fps (mean 4.19 ms, sd 0.87 ms, 2.00-6.01 ms over 60 Heartbeats); recording parity/studio_pathfinding_door_fine/2026-12-19-095056-585a9d
+# captured: 2026-12-19
+radii 6 6.5 7 7.5 8 8.5 9 9.5 10 10.5 11 11.5 12
+door 2 S S S S N N N N N N N N N
+door 3 S S S S N N N N N N N N N
+door 4 S S S S S N N N N N N N N
+door 5 S S S S S N N N N N N N N
+door 6 S S S S S S N N N N N N N
+door 7 S S S S S S N N N N N N N
+door 8 S S S S S S S S N N N N N
+door 9 S S S S S S S S N N N N N
+door 10 S S S S S S S S S N N N N
+door 11 S S S S S S S S S N N N N
+door 12 S S S S S S S S S S N N N
+door 13 S S S S S S S S S S N N N
+door 14 S S S S S S S S S S S S N
+door 15 S S S S S S S S S S S S N
+door 16 S S S S S S S S S S S S S
