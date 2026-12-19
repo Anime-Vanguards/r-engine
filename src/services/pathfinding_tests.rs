@@ -347,13 +347,14 @@ fn an_open_floor_gives_a_straight_route() {
             assert(#select(2, Compute({ WaypointSpacing = 10 }, A, B)) == 5)
             -- a part's material at math.huge is still crossed (Studio 0.751, the docs_pathfinding_routes probe)
             assert(#select(2, Compute({ Costs = { Plastic = math.huge } }, A, B)) == 11)
-            -- round a pillar, never nearer it than the agent's radius
+            -- round a pillar, never nearer it than the agent's clearance: 1 stud for AgentRadius 2 (Studio 0.751, the
+            -- studio_pathfinding_door_widths probe: it passes a 2-stud door)
             local Pillar = Part(Vector3.new(6, 20, 6), Vector3.new(0, 10, 0))
             local _, Round = Compute(nil, A, B)
             assert(#Round > 2)
             for _, Point in Round do
                 local Away = Vector3.new(math.max(math.abs(Point.Position.X) - 3, 0), 0, math.max(math.abs(Point.Position.Z) - 3, 0))
-                assert(math.max(Away.X, Away.Z) >= 2 - 1e-3, tostring(Point))
+                assert(math.max(Away.X, Away.Z) >= 1 - 1e-3, tostring(Point))
             end
             Pillar.CanCollide = false
             assert(#select(2, Compute(nil, A, B)) == 11)
