@@ -447,12 +447,6 @@
 						"Source": "local x = 1\nerror('parity-req failed')"
 					}
 				},
-				"ModuleScript-16903d8c-362": {
-					"$className": "ModuleScript",
-					"$properties": {
-						"Source": "local M = {}\nfunction M.info() return debug.info(1, 's') end\nfunction M.fail() error('inside') end\nfunction M.index() local Missing = nil return Missing.Field end\nfunction M.trace() return debug.traceback('t') end\nfunction M.member() return workspace.NotAMember end\nfunction M.level2() local function Inner() error('up', 2) end Inner() end\nreturn M"
-					}
-				},
 				"ModuleScript-175aa71e-89": {
 					"$className": "ModuleScript",
 					"$properties": {
@@ -2743,6 +2737,12 @@
 					"$className": "ModuleScript",
 					"$properties": {
 						"Source": "return { luau = { aliases = { Lib = \"@GAME\" } } }"
+					}
+				},
+				"ModuleScript-f1fe9953-390": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local M = { Chunk = debug.info(1, 'f') }\nfunction M.info() return debug.info(1, 's') end\nfunction M.fail() error('inside') end\nfunction M.index() local Missing = nil return Missing.Field end\nfunction M.trace() return debug.traceback('t') end\nfunction M.member() return workspace.NotAMember end\nfunction M.level2() local function Inner() error('up', 2) end Inner() end\nreturn M"
 					}
 				},
 				"ModuleScript-f24daf59-102": {

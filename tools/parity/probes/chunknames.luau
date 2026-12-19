@@ -1,6 +1,8 @@
 -- parity: sources
 -- What scripts see of a module's chunk name: debug.info, error positions and tracebacks. A real client lets a script
 -- write Source only at identity 4: its modules are clones of the place's templates (P.script).
+-- Each module keeps its own chunk (debug.info's "f"): the engine holds a source text's first chunk only weakly, so without it
+-- the later modules' names would turn on whether a collection ran between two of them.
 local Folder = Instance.new("Folder")
 Folder.Name = "ParityProbes"
 Folder.Parent = game:GetService("ReplicatedStorage")
@@ -12,7 +14,7 @@ local function Make(Name, Parent, Source)
 	return Module
 end
 local Source = table.concat({
-	"local M = {}",
+	"local M = { Chunk = debug.info(1, 'f') }",
 	"function M.info() return debug.info(1, 's') end",
 	"function M.fail() error('inside') end",
 	"function M.index() local Missing = nil return Missing.Field end",
