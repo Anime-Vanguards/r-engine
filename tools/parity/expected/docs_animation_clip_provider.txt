@@ -1,9 +1,13 @@
 # source: docs https://create.roblox.com/docs/reference/engine/classes/AnimationClipProvider
 # written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
-active-type string
-active-scheme active://
-active-curves-scheme active://
-active-as-animation-id true
+# docs conflict: active-type: the page's value is "active-type string"; Studio 0.751 prints "active-type error Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode." on a client (recording parity/docs_animation_clip_provider/2026-12-19-222737-2d4905, 3 sessions) and in a play test's server (recording parity-server/docs_animation_clip_provider/2026-12-19-223415-ef7d33, 3 sessions)
+# docs conflict: active-scheme: the page's value is "active-scheme active://"; Studio 0.751 prints "active-scheme error Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode." on a client (recording parity/docs_animation_clip_provider/2026-12-19-222737-2d4905, 3 sessions) and in a play test's server (recording parity-server/docs_animation_clip_provider/2026-12-19-223415-ef7d33, 3 sessions)
+# docs conflict: active-curves-scheme: the page's value is "active-curves-scheme active://"; Studio 0.751 prints "active-curves-scheme error Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode." on a client (recording parity/docs_animation_clip_provider/2026-12-19-222737-2d4905, 3 sessions) and in a play test's server (recording parity-server/docs_animation_clip_provider/2026-12-19-223415-ef7d33, 3 sessions)
+# docs conflict: active-as-animation-id: the page's value is "active-as-animation-id true"; Studio 0.751 prints "active-as-animation-id error Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode." on a client (recording parity/docs_animation_clip_provider/2026-12-19-222737-2d4905, 3 sessions) and in a play test's server (recording parity-server/docs_animation_clip_provider/2026-12-19-223415-ef7d33, 3 sessions)
+active-type error Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+active-scheme error Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+active-curves-scheme error Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+active-as-animation-id error Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
 hash-type string
 hash-not-active true
 hash-curves-type string

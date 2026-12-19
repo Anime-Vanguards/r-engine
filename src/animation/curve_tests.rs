@@ -352,6 +352,12 @@ fn scene(source: &str) {
     check(&format!("{SCENE}\n{source}"), 3.0);
 }
 
+/// [`scene`] in an edit session, where alone the providers give an active id.
+fn edit_scene(source: &str) {
+    let (lua, engine) = start("edit");
+    run(&lua, &engine, &format!("{SCENE}\n{source}"), 3.0);
+}
+
 /// The clip measured in Studio: the arm's Position (X Linear, Y Cubic, Z Constant then Linear) and an Euler Rotation
 /// in YZX order (Z Cubic through three keys), the hand's RotationCurve (Linear, then Cubic). Studio's Transforms at
 /// ten times, the track paused; between two samples Studio's own rotations are off the curve by up to 1e-4.
@@ -591,7 +597,7 @@ fn a_joint_without_a_rotation_curve_leaves_the_rotation_to_other_tracks() {
 /// What each provider takes and gives, as Studio does (the ids themselves are this engine's).
 #[test]
 fn the_providers_register_and_return_curve_animations() {
-    scene(
+    edit_scene(
         r#"
         local function Raises(Call, Message)
             local Ok, Got = pcall(Call)

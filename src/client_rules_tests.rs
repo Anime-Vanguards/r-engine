@@ -63,7 +63,8 @@ fn done(lines: &[String]) {
     assert!(lines.iter().any(|line| line == "print: done") && !lines.iter().any(|line| line.starts_with("error")), "{lines:?}");
 }
 
-/// A live game (`--studio false`) refuses the providers' registration before its argument; a Studio session registers.
+/// A live game (`--studio false`) refuses the providers' registration before its argument; a Studio play test registers a clip,
+/// but refuses the Active two on both sides.
 #[test]
 fn registering_a_clip_is_refused_in_a_live_game() {
     let source = r#"
@@ -88,21 +89,19 @@ fn registering_a_clip_is_refused_in_a_live_game() {
             "print: Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.",
         ]
     );
-    let studio = run(play(), source, 0.0);
-    assert_eq!(studio[0], "print: ok string", "{studio:?}");
-    assert_eq!(studio[2], "print: ok string", "{studio:?}");
-    // a Studio play test's server registers a clip, but refuses the Active two (Studio 0.751, docs_animation_clip_provider.luau)
-    let server = run(server(), source, 0.0);
-    assert_eq!(
-        server,
-        [
-            "print: ok string",
-            "print: Argument 1 missing or nil",
-            "print: Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.",
-            "print: ok string",
-            "print: Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.",
-        ]
-    );
+    // (Studio 0.751, docs_animation_clip_provider.luau)
+    for options in [play(), server()] {
+        assert_eq!(
+            run(options, source, 0.0),
+            [
+                "print: ok string",
+                "print: Argument 1 missing or nil",
+                "print: Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.",
+                "print: ok string",
+                "print: Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.",
+            ]
+        );
+    }
 }
 
 /// GetScreenResolution is a core script's: a game script gets the capability error on both sides. TouchControlsEnabled starts true;
