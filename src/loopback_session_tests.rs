@@ -1256,6 +1256,57 @@ return {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A character the server owns (SetNetworkOwner(nil)) ignores its client's Player:Move on the server (world/ownership.rs
+/// `walk_reaches`).
+#[test]
+fn a_server_owned_character_ignores_its_clients_move() {
+    let summary = run_pair(
+        "player-move-server-owned",
+        r##"
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+return {
+    Server = function()
+        local floor = Instance.new("SpawnLocation")
+        floor.Size, floor.CFrame, floor.Duration, floor.Anchored = Vector3.new(512, 1, 512), CFrame.new(0, -.5, 0), 0, true
+        floor.Parent = workspace
+        local done = Instance.new("RemoteEvent")
+        done.Name = "Done"
+        done.Parent = workspace
+        local player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        local character = player.Character or player.CharacterAdded:Wait()
+        local root = character:WaitForChild("HumanoidRootPart")
+        task.wait(.5)
+        root:SetNetworkOwner(nil)
+        local from = root.Position
+        workspace:SetAttribute("ServerOwned", true)
+        done.OnServerEvent:Wait()
+        task.wait(.2)
+        assert(math.abs(root.Position.X - from.X) < 1, "a server-owned character walked on its client's Move: " .. tostring(root.Position - from))
+        print("verified server")
+    end,
+    Client = function()
+        local player = Players.LocalPlayer
+        local _ = player.Character or player.CharacterAdded:Wait()
+        while not workspace:GetAttribute("ServerOwned") do RunService.Heartbeat:Wait() end
+        for _ = 1, 60 do
+            player:Move(Vector3.xAxis)
+            RunService.Heartbeat:Wait()
+        end
+        workspace:WaitForChild("Done"):FireServer()
+        print("verified client")
+    end,
+}
+"##,
+        None,
+        &["--physics", "on", "--seconds", "4"],
+    );
+    let lines = lines(&summary);
+    for marker in ["server print: verified server", "client print: verified client"] {
+        assert!(has(&lines, marker), "{lines:?}");
+    }
+}
+
 /// A client's Player:Move on its own character reaches the server's Humanoid, which walks it, and the motion replicates back.
 /// The echo of the client's own command does not overwrite a newer one.
 #[test]

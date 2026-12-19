@@ -22,9 +22,16 @@
 //! that takes a body over jumps to the newest motion that had reached it ([`show_buffered`]).
 //!
 //! Roblox's documentation (physics/network-ownership) gives the server's default ownership and automatic ownership by a
-//! character's proximity. The rest (when a grant takes effect, the radius and its growth, the hold after a server write,
-//! the buffer's delays) was fitted to Studio 0.749 recordings that r-engine removed in 59575c969, with the solver they were
-//! made with. It is unverified until recorded again.
+//! character's proximity. Studio 0.751 through our own automation tool (tools/parity/probes/loopback/studio_ownership_grants,
+//! studio_ownership_auto and studio_ownership_motion, recordings automation/loopback/studio_ownership_*/20261219T10*)
+//! shows the rest that r-engine does here, timed in game time: SetNetworkOwner reads back in the call's frame and
+//! SetNetworkOwnershipAuto keeps the owner there; a character is its player's within half a second of LoadCharacter; a
+//! server velocity or CFrame write takes an automatic part back in the write's frame for about three seconds, a Color write
+//! not at all; a server-owned character ignores its client's Move ([`walk_reaches`]); each side sees the other's body move
+//! within a quarter of a second. Not decided by those takes: how far automatic ownership reaches (it varied between
+//! sessions), and the exact frame a grant takes effect and the server's awake parts follow it (the takes that count frames
+//! are not paced as Studio's are). So [`AUTO_RADIUS`], [`AUTO_GROWTH`], [`AUTO_DELAY`], the frame counts and the buffer's
+//! delays are r-engine's own and unverified.
 use std::collections::VecDeque;
 
 use glam::{Affine3A, Vec3};
@@ -59,7 +66,8 @@ const AUTO_RADIUS_MAX: f32 = 1000.0;
 /// player can get it at that frame's end
 const AUTO_DELAY: u64 = 6;
 /// Frames the server keeps an automatic body a player had once a server script writes its velocity or CFrame; the player gets
-/// it back at the end of the last one
+/// it back at the end of the last one (Studio 0.751: about three seconds, and a Color write takes nothing back:
+/// tools/parity/probes/loopback/studio_ownership_auto.luau)
 const SERVER_WRITE_HOLD: u64 = 180;
 
 #[derive(Default)]
@@ -218,6 +226,19 @@ fn character(state: &State, engine: &Engine, player: InstanceId) -> Option<Insta
 
 fn humanoid(state: &State, engine: &Engine, model: InstanceId) -> Option<InstanceId> {
     state.dom.find_child_of_class(model, engine.reflection.class_id("Humanoid")?)
+}
+
+/// Server: whether a client's movement command reaches its character's Humanoid: only while that player simulates the
+/// character's root. A character the server owns (SetNetworkOwner(nil)) ignores its client's Player:Move (Studio 0.751
+/// through our own automation tool, three sessions alike: tools/parity/probes/loopback/studio_ownership_auto.luau, recording
+/// automation/loopback/studio_ownership_auto/20261219T104414Z-1a19). R_ENGINE_MOVE_NEEDS_OWNER=0 lets it walk such a
+/// character as before.
+fn walk_reaches(engine: &Engine, state: &mut State, player: InstanceId) -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if !crate::env_track::cached(crate::env_track::Key::R_ENGINE_MOVE_NEEDS_OWNER, &ON, |v| v != Some("0")) {
+        return true;
+    }
+    character_body(state, engine, player).is_some_and(|(_, root)| state.ownership.owner(root) == Some(player))
 }
 
 fn character_body(state: &mut State, engine: &Engine, player: InstanceId) -> Option<(InstanceId, InstanceId)> {
@@ -592,7 +613,13 @@ fn assign(engine: &Engine, frame_end: bool) {
             continue;
         }
         // (a body the server steps goes to its player at the frame's end; one passing between players goes at once, and
-        // so does one the server has not stepped yet, so it never counts in the server's awake parts)
+        // so does one the server has not stepped yet, so it never counts in the server's awake parts. Source of the deferral:
+        // two Studio 0.751 sessions of our own automation tool, the frame-counting first version of
+        // tools/parity/probes/loopback/studio_ownership_grants.luau, recordings
+        // automation/loopback/studio_ownership_grants/20261218T172549Z-3469 and 20261218T173057Z-ca2b: the server counted a
+        // part it gave a player in GetNumAwakeParts through that frame and one Heartbeat more, where r-engine stops at the
+        // next Heartbeat. The exact count is unverified: those takes count frames, which the simulator does not pace as
+        // Studio does, so they were not imported, and the one-Heartbeat gap stays open while physics work is paused.)
         if !frame_end && !grants.contains_key(&root) && !moved.contains(&root)
             && state.physics.as_ref().is_some_and(|scene| scene.stepped(root)) {
             state.ownership.deferred = true;
@@ -743,6 +770,7 @@ pub(crate) fn receive(engine: &Engine, bridge: &Bridge, side: Side, msg: &Packet
             if character(&state, engine, player).and_then(|m| humanoid(&state, engine, m)) == Some(h)
                 && direction.is_finite()
                 && strength.is_finite()
+                && walk_reaches(engine, &mut state, player)
             {
                 state.ownership.from_player = Some(player);
                 super::humanoid::receive_walk(engine, &mut state, h, direction, strength);
