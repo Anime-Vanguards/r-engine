@@ -867,32 +867,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"deferred out MessageError[@73: parity-text deferred] trace [ReplicatedStorage.RInterfaceFixtures.logservice_text, line 317 / ]\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"memory_category": [
-		{
-			"line": "get-start ok P040",
-			"why": "a thread's memory category starts as its script's Name, and the recording's script is named by its place in the batch (P045 on the client, P040 on the server); r-engine's is named after the probe. The probe has to print the name apart before these lines can match"
-		},
-		{
-			"line": "set ok P040",
-			"why": "a thread's memory category starts as its script's Name, and the recording's script is named by its place in the batch (P045 on the client, P040 on the server); r-engine's is named after the probe. The probe has to print the name apart before these lines can match"
-		},
-		{
-			"line": "get-after-reset ok P040",
-			"why": "a thread's memory category starts as its script's Name, and the recording's script is named by its place in the batch (P045 on the client, P040 on the server); r-engine's is named after the probe. The probe has to print the name apart before these lines can match"
-		},
-		{
-			"line": "set-none error missing argument #1 to 'setmemorycategory' (string expected) get ok P040",
-			"why": "a thread's memory category starts as its script's Name, and the recording's script is named by its place in the batch (P045 on the client, P040 on the server); r-engine's is named after the probe. The probe has to print the name apart before these lines can match"
-		},
-		{
-			"line": "set-nil error invalid argument #1 to 'setmemorycategory' (string expected, got nil) get ok P040",
-			"why": "a thread's memory category starts as its script's Name, and the recording's script is named by its place in the batch (P045 on the client, P040 on the server); r-engine's is named after the probe. The probe has to print the name apart before these lines can match"
-		},
-		{
-			"line": "set-number ok P040 get ok 5",
-			"why": "a thread's memory category starts as its script's Name, and the recording's script is named by its place in the batch (P045 on the client, P040 on the server); r-engine's is named after the probe. The probe has to print the name apart before these lines can match"
-		}
-	],
 	"part_rules": [
 		{
 			"line": "obstacle move touching 900 62.0000076 40 1 0 0 0 1 0 0 0 1 900 68.0000153 40 800 67.0000229 40 1 0 0 0 1 0 0 0 1",
@@ -2373,21 +2347,7 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"FilterStringForPlayerAsync bytes: passes\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"docs_pathfinding_routes": [
-		{
-			"line": "door-too-narrow Success",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"door-too-narrow NoPath\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"studio_fx_links": [
-		{
-			"line": "Sparkles SparkleColor->Color 1.77083337 0 0",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Sparkles SparkleColor->Color 1 1.00000012 1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Sparkles Color->SparkleColor 0 0 1",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"Sparkles Color->SparkleColor 1 0 0\" (recording 2026-12-18; cause not worked out yet)"
-		},
 		{
 			"line": "hit-count 1",
 			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"hit-count 0\" (recording 2026-12-18; cause not worked out yet)"

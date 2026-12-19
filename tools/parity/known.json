@@ -719,32 +719,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"deferred out MessageError[@73: parity-text deferred] trace [ReplicatedStorage.RInterfaceFixtures.logservice_text, line 317 / ]\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"memory_category": [
-		{
-			"line": "get-start ok P045",
-			"why": "a thread's memory category starts as its script's Name, and the recording's script is named by its place in the batch (P045 on the client, P040 on the server); r-engine's is named after the probe. The probe has to print the name apart before these lines can match"
-		},
-		{
-			"line": "set ok P045",
-			"why": "a thread's memory category starts as its script's Name, and the recording's script is named by its place in the batch (P045 on the client, P040 on the server); r-engine's is named after the probe. The probe has to print the name apart before these lines can match"
-		},
-		{
-			"line": "get-after-reset ok P045",
-			"why": "a thread's memory category starts as its script's Name, and the recording's script is named by its place in the batch (P045 on the client, P040 on the server); r-engine's is named after the probe. The probe has to print the name apart before these lines can match"
-		},
-		{
-			"line": "set-none error missing argument #1 to 'setmemorycategory' (string expected) get ok P045",
-			"why": "a thread's memory category starts as its script's Name, and the recording's script is named by its place in the batch (P045 on the client, P040 on the server); r-engine's is named after the probe. The probe has to print the name apart before these lines can match"
-		},
-		{
-			"line": "set-nil error invalid argument #1 to 'setmemorycategory' (string expected, got nil) get ok P045",
-			"why": "a thread's memory category starts as its script's Name, and the recording's script is named by its place in the batch (P045 on the client, P040 on the server); r-engine's is named after the probe. The probe has to print the name apart before these lines can match"
-		},
-		{
-			"line": "set-number ok P045 get ok 5",
-			"why": "a thread's memory category starts as its script's Name, and the recording's script is named by its place in the batch (P045 on the client, P040 on the server); r-engine's is named after the probe. The probe has to print the name apart before these lines can match"
-		}
-	],
 	"part_rules": [
 		{
 			"line": "obstacle move touching 900 62.0000076 40 1 0 0 0 1 0 0 0 1 900 68.0000153 40 800 67.0000229 40 1 0 0 0 1 0 0 0 1",
@@ -1722,14 +1696,6 @@
 		}
 	],
 	"studio_fx_links": [
-		{
-			"line": "Sparkles SparkleColor->Color 1.77083337 0 0",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Sparkles SparkleColor->Color 1 1.00000012 1\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Sparkles Color->SparkleColor 0 0 1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Sparkles Color->SparkleColor 1 0 0\" (recording 2026-12-18; cause not worked out yet)"
-		},
 		{
 			"line": "hit-count 1",
 			"why": "Studio 0.751 prints this line; r-engine prints \"hit-count 0\" (recording 2026-12-18; cause not worked out yet)"
@@ -3113,12 +3079,6 @@
 		{
 			"line": "cloud face 1",
 			"why": "cloud families (rbxassetid://, Roblox's font catalogue) measure with their own faces only where their font files download: tools/parity/run.mjs gives r-engine public-asset-worker.mjs (asset delivery's public route, no credentials), and then every line here matches; a run with no asset worker or offline (cargo's tests/parity.rs, which needs no asset access) measures them as SourceSans, which these lines allow; open as TEXT-METRICS-751 (cloud, offline)"
-		}
-	],
-	"docs_pathfinding_routes": [
-		{
-			"line": "door-too-narrow Success",
-			"why": "Studio 0.751 prints this line on a client (recording automation/client/docs_pathfinding_routes/20261218T160504Z-7ab1, made with our own automation tool); r-engine prints \"door-too-narrow NoPath\": an AgentRadius of 6 through a door 8 studs wide is the one case recorded, which does not tell a cap on the radius from another measure of the agent's space (2026-12-18)"
 		}
 	],
 	"studio_point_velocity": [
