@@ -1685,3 +1685,125 @@ fn an_empty_terrain_is_not_recorded() {
     let (terrain, sets) = recorded_terrain("workspace.Terrain.WaterTransparency = 0.5");
     assert!(terrain.is_none() && sets.is_empty(), "{terrain:?} {sets:?}");
 }
+
+/// A cell an `RVoxels` value holds: its cell coordinates, its slot and its solid occupancy
+type VoxelCell = ((i32, i32, i32), u8, u8);
+
+/// The cells an `RVoxels` value holds (world/terrain.rs `encode`): each cell with any solid occupancy, its slot and occupancy
+fn voxel_cells(bytes: &[u8]) -> Vec<VoxelCell> {
+    assert!(bytes.starts_with(b"RTV1"), "not RVoxels: {} bytes", bytes.len());
+    let mut at = 5;
+    for _ in 0..bytes[4] {
+        at += 7;
+        at += 1 + usize::from(bytes[at]);
+    }
+    let u32_at = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
+    let chunks = u32_at(at);
+    at += 4;
+    let mut cells = Vec::new();
+    for _ in 0..chunks {
+        let [cx, cy, cz] = [0, 4, 8].map(|offset| u32_at(at + offset) as i32);
+        at += 12;
+        let mut index = 0;
+        while index < 4096 {
+            let run = usize::from(u16::from_le_bytes([bytes[at], bytes[at + 1]]));
+            let (slot, solid) = (bytes[at + 2], bytes[at + 3]);
+            at += 5;
+            if solid > 0 {
+                for cell in index..index + run {
+                    let (x, rest) = (cell / 256, cell % 256);
+                    cells.push(((cx * 16 + x as i32, cy * 16 + (rest / 16) as i32, cz * 16 + (rest % 16) as i32), slot, solid));
+                }
+            }
+            index += run;
+        }
+    }
+    cells
+}
+
+/// The cells of the Terrain a run recorded (its root Terrain's RVoxels), and the cells of each later RVoxels playback action
+fn recorded_cells(script: &str) -> (Vec<VoxelCell>, Vec<Vec<VoxelCell>>) {
+    let (terrain, sets) = recorded_terrain(script);
+    let terrain = terrain.expect("a root Terrain");
+    let first = match terrain.get(&rbx_dom_weak::ustr("RVoxels")) {
+        Some(rbx_dom_weak::types::Variant::BinaryString(bytes)) => AsRef::<[u8]>::as_ref(bytes).to_vec(),
+        Some(rbx_dom_weak::types::Variant::String(text)) => text.as_bytes().to_vec(),
+        other => panic!("RVoxels: {other:?}"),
+    };
+    let later = sets
+        .iter()
+        .filter_map(|action| action["set"]["RVoxels"].as_str())
+        .map(|text| voxel_cells(&base64::decode(text).expect("base64 RVoxels")))
+        .collect();
+    (voxel_cells(&first), later)
+}
+
+/// Terrain:FillBall: "Fills a ball of smooth terrain in a given space": the ball's cells reach the recording, one material, none
+/// past the radius from the centre (and the cell holding the centre full).
+#[test]
+fn a_filled_ball_is_recorded() {
+    let (cells, _) = recorded_cells("workspace.Terrain:FillBall(Vector3.new(10, 10, 10), 6, Enum.Material.Rock)");
+    assert!(!cells.is_empty());
+    assert!(cells.iter().all(|&(_, slot, _)| slot == cells[0].1 && slot > 1), "{cells:?}");
+    let centre_of = |(x, y, z): (i32, i32, i32)| ((x * 4 + 2 - 10).pow(2) + (y * 4 + 2 - 10).pow(2) + (z * 4 + 2 - 10).pow(2)) as f32;
+    assert!(cells.iter().all(|&(cell, ..)| centre_of(cell).sqrt() <= 6.0 + 3.5), "a cell past the ball: {cells:?}");
+    assert!(cells.iter().any(|&(cell, _, solid)| cell == (2, 2, 2) && solid == 255), "{cells:?}");
+}
+
+/// Terrain:FillWedge: "Fills a wedge-shaped volume of Terrain": the wedge's cells reach the recording, fewer the higher they are.
+#[test]
+fn a_filled_wedge_is_recorded() {
+    let (cells, _) = recorded_cells("workspace.Terrain:FillWedge(CFrame.new(8, 8, 8), Vector3.new(16, 16, 16), Enum.Material.Grass)");
+    let layer = |y: i32| cells.iter().filter(|&&((_, cy, _), ..)| cy == y).count();
+    assert!(layer(0) > 0 && layer(0) > layer(3), "layers from the bottom: {:?}", (0..4).map(layer).collect::<Vec<_>>());
+}
+
+/// Terrain:FillCylinder: "Fills a cylinder of smooth terrain in a given space": the cylinder's cells reach the recording, none past
+/// its radius from the axis or its height.
+#[test]
+fn a_filled_cylinder_is_recorded() {
+    let (cells, _) = recorded_cells("workspace.Terrain:FillCylinder(CFrame.new(8, 8, 8), 8, 4, Enum.Material.Sand)");
+    assert!(!cells.is_empty());
+    assert!(cells.iter().all(|&((x, y, z), ..)| (((x * 4 + 2 - 8).pow(2) + (z * 4 + 2 - 8).pow(2)) as f32).sqrt() <= 4.0 + 3.5 && (y * 4 + 2 - 8).abs() <= 4 + 2), "{cells:?}");
+}
+
+/// Terrain:WriteVoxels: "Sets terrain in a Region3 given the voxel materials and occupancy": the four cells written reach the
+/// recording, full, and no others.
+#[test]
+fn written_voxels_are_recorded() {
+    const SCRIPT: &str = r#"
+local materials, occupancies = {}, {}
+for x = 1, 2 do
+    materials[x], occupancies[x] = { {} }, { {} }
+    for z = 1, 2 do
+        materials[x][1][z] = Enum.Material.Sand
+        occupancies[x][1][z] = 1
+    end
+end
+workspace.Terrain:WriteVoxels(Region3.new(Vector3.new(0, 0, 0), Vector3.new(8, 4, 8)), 4, materials, occupancies)
+"#;
+    let (cells, _) = recorded_cells(SCRIPT);
+    let mut at: Vec<(i32, i32, i32)> = cells.iter().map(|&(cell, ..)| cell).collect();
+    at.sort_unstable();
+    assert_eq!(at, vec![(0, 0, 0), (0, 0, 1), (1, 0, 0), (1, 0, 1)], "{cells:?}");
+    assert!(cells.iter().all(|&(_, _, solid)| solid == 255), "{cells:?}");
+}
+
+/// Terrain:Clear: "Clears the terrain": a run that fills a block and later clears it records the block, then a playback action
+/// whose voxels hold no cell.
+#[test]
+fn a_cleared_terrain_is_recorded() {
+    const SCRIPT: &str = r#"
+workspace.Terrain:FillBlock(CFrame.new(8, 2, 8), Vector3.new(16, 4, 16), Enum.Material.Grass)
+local frame = 0
+game:GetService("RunService").Heartbeat:Connect(function()
+    frame += 1
+    if frame == 2 then
+        workspace.Terrain:Clear()
+    end
+end)
+"#;
+    let (cells, later) = recorded_cells(SCRIPT);
+    assert!(!cells.is_empty());
+    assert!(later.last().is_some_and(Vec::is_empty), "the clear's voxels: {later:?}");
+}
