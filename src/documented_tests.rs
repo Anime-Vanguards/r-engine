@@ -527,12 +527,24 @@ fn a_drawn_prompt_takes_a_click_where_it_is_clickable() {
         PressPrompt(Prompt, false)
         Hears("TriggerEnded")
         -- "When set to false, the prompt cannot be activated by click/tap except on mobile"
+        -- (a shown prompt keeps the value it was shown with: Studio 0.751 play tests, parity/play_probe_074 and play_probe_104)
         Prompt.ClickablePrompt = false
         PressPrompt(Prompt, true)
         PressPrompt(Prompt, false)
+        Hears("Triggered TriggerEnded")
+        Prompt.Enabled = false
+        Hears("PromptHidden")
+        Prompt.Enabled = true
+        Hears("PromptShown")
+        PressPrompt(Prompt, true)
+        PressPrompt(Prompt, false)
         Hears("")
-        -- a hold by the pointer, as by the key: "after a specified amount of time holding the button"
+        Prompt.Enabled = false
+        Hears("PromptHidden")
         Prompt.ClickablePrompt = true
+        Prompt.Enabled = true
+        Hears("PromptShown")
+        -- a hold by the pointer, as by the key: "after a specified amount of time holding the button"
         Prompt.HoldDuration = 0.3
         PressPrompt(Prompt, true)
         Hears("PromptButtonHoldBegan")

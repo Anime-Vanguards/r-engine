@@ -39,7 +39,8 @@
 //! a shown prompt of that style reports that it is not drawn.
 //! - "ClickablePrompt: Whether the prompt can be activated by clicking/tapping on the prompt UI ... When set to false, the prompt cannot
 //!   be activated by click/tap except on mobile"; the guide: "if a user is using a phone or a tablet, they can always interact with the
-//!   proximity prompt by directly clicking the proximity prompt regardless of the ClickablePrompt property's value". A press on the
+//!   proximity prompt by directly clicking the proximity prompt regardless of the ClickablePrompt property's value". A shown prompt keeps
+//!   the value it was shown with (recorded in Studio 0.751): a change counts once it is shown again. A press on the
 //!   drawn prompt holds it as its key does (Triggered at once, or after HoldDuration) and its release lets go. r-engine's own choices:
 //!   the input in use being Touch stands for a phone or a tablet, and a prompt that hides while the pointer holds it is let go, as one
 //!   its key holds.
@@ -147,7 +148,7 @@ pub struct ShownPrompt {
     pub prompt: InstanceId,
     /// Where it is in the world: its part's, attachment's or the model's PrimaryPart's position
     pub at: Vec3,
-    /// Whether a click or a tap on it presses it: ClickablePrompt, or the input in use is Touch
+    /// Whether a click or a tap on it presses it: ClickablePrompt as it was when the prompt was shown, or the input in use is Touch
     pub clickable: bool,
     /// When it was shown (the scheduler's time)
     pub since: f64,
@@ -197,8 +198,10 @@ pub struct Interact {
     /// The prompts shown, and the input they were shown for
     shown: Vec<InstanceId>,
     shown_for: PromptInput,
-    /// When each shown prompt was last shown (the scheduler's time), for a host that draws it coming
-    shown_since: Vec<(InstanceId, f64)>,
+    /// Each shown prompt as a host draws it: when it was last shown (the scheduler's time), and its ClickablePrompt then. Studio's
+    /// prompt keeps the value it was shown with: turned off while it showed, a click still triggered it, and turned off while it was
+    /// hidden, none did (Studio 0.751 play tests, two takes each: parity/play_probe_074, parity/play_probe_104)
+    shown_since: Vec<(InstanceId, f64, bool)>,
     indicated: Vec<InstanceId>,
     holds: Vec<Hold>,
     /// Whether the host draws Roblox's own prompt UI ([`draw_prompts`])
@@ -546,15 +549,14 @@ pub fn shown_prompts(engine: &Engine) -> (Vec<ShownPrompt>, PromptInput) {
         .filter(|&&prompt| state.dom.get(prompt).is_some() && item(&state, prompt, names.style) != names.custom)
         .filter_map(|&prompt| {
             let (_, at) = prompted(engine, &state, &names, prompt)?;
-            let clickable = touch || names.clickable.is_none_or(|name| state.dom.boolean(prompt, name) != Some(false));
             let hold = interact.holds.iter().find(|hold| hold.prompt == prompt).map(|hold| PromptHold {
                 began: hold.began,
                 duration: hold.duration,
                 triggered: hold.triggered,
                 pointer: hold.pointer,
             });
-            let since = interact.shown_since.iter().find(|(each, _)| *each == prompt).map_or(0.0, |(_, at)| *at);
-            Some(ShownPrompt { prompt, at, clickable, since, hold })
+            let (since, clickable) = interact.shown_since.iter().find(|(each, ..)| *each == prompt).map_or((0.0, true), |&(_, since, clickable)| (since, clickable));
+            Some(ShownPrompt { prompt, at, clickable: touch || clickable, since, hold })
         })
         .collect();
     (shown, interact.shown_for)
@@ -868,10 +870,11 @@ fn show(engine: &Engine, names: &Names) {
         let input = interact.input;
         let before = (std::mem::replace(&mut interact.shown, shown.clone()), std::mem::replace(&mut interact.indicated, indicated.clone()), input, std::mem::replace(&mut interact.shown_for, input) != input);
         let now = state.sched.time();
-        let interact = &mut state.interact;
-        let since = std::mem::take(&mut interact.shown_since);
+        let since = std::mem::take(&mut state.interact.shown_since);
         // (a prompt shown again for a new input comes anew)
-        interact.shown_since = shown.iter().map(|&prompt| (prompt, since.iter().find(|(each, _)| *each == prompt && !before.3).map_or(now, |(_, at)| *at))).collect();
+        let anew = |prompt| (prompt, now, names.clickable.is_none_or(|name| state.dom.boolean(prompt, name) != Some(false)));
+        let shown_since = shown.iter().map(|&prompt| since.iter().find(|(each, ..)| *each == prompt && !before.3).copied().unwrap_or_else(|| anew(prompt))).collect();
+        state.interact.shown_since = shown_since;
         before
     };
     let (own, service) = (&names.own, &names.service);
