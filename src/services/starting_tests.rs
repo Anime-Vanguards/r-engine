@@ -71,9 +71,9 @@ fn a_client_lists_what_it_starts_with() {
         &engine,
         &format!(
             r##"{LIST}
-            game:GetService("HapticService")
+            game:GetService("DataStoreService")
             local Services = game:GetChildren()
-            print(#Services, Services[1], Services[2], Services[3], Services[4], Services[15], Services[16], Services[62], Services[#Services - 1], Services[#Services])
+            print(#Services, Services[1], Services[2], Services[3], Services[4], Services[15], Services[16], Services[59], Services[#Services - 1], Services[#Services])
             print(List(workspace), "|", List(game:GetService("GuiService")), "|", List(game:GetService("NetworkClient")), "|", List(game.Players.LocalPlayer))
             print(List(game.StarterPlayer), "|", List(game:GetService("TextChatService")))
             print(List(game:GetService("Stats")), game.Stats.Network.ServerStatsItem["Data Ping"].ClassName, #game.Stats:GetDescendants())
@@ -89,8 +89,9 @@ fn a_client_lists_what_it_starts_with() {
     assert_eq!(
         output,
         [
-            // (a client in Studio holds its place's ServerStorage too, after ServerScriptService: starting.rs STUDIO_CLIENT_SERVICES)
-            "print: 82 Workspace Run Service GuiService Stats Players PointsService HttpService VideoService HapticService",
+            // (a client in Studio holds its place's ServerStorage too, after ServerScriptService, and what a Studio 0.751 play test
+            // starts with, but no DataStoreService: starting.rs STUDIO_CLIENT_SERVICES, STUDIO_START_CLIENT, STUDIO_NOT_AT_START_CLIENT)
+            "print: 112 Workspace Run Service GuiService Stats Players PointsService HttpService Visit DataStoreService",
             "print: Camera Terrain | ScreenshotHud | ClientReplicator | PlayerScripts PlayerGui StarterGear Backpack",
             "print: StarterPlayerScripts StarterCharacterScripts | ChatWindowConfiguration ChatInputBarConfiguration BubbleChatConfiguration ChannelTabsConfiguration",
             "print: StatsItem StatsItem StatsItem StatsItem StatsItem StatsItem RunningAverageItemInt 839",
@@ -289,7 +290,7 @@ fn a_server_lists_its_services_and_a_replicator_a_player() {
     );
     assert_eq!(
         output,
-        ["print: Game 82 Players Script Context nil ServerStorage ClusterPacketCache", "print:  | StatsItem | Camera Terrain", "print: 611"]
+        ["print: Game 107 Players Script Context nil ServerStorage ClusterPacketCache", "print:  | StatsItem | Camera Terrain", "print: 611"]
     );
     let summary = run_pair(
         "replicators",

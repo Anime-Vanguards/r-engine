@@ -680,8 +680,28 @@ pub fn notify_changed(
     notify_changed_hooks(state, reflection, hooks, id, name, old);
 }
 
+/// game.ItemChanged(object, descriptor): "Fires when a property of any object in the DataModel is changed" (DataModel's page), for an
+/// instance in the DataModel whose property changed, with the property's name, its Parent included (Studio 0.751, a client and a
+/// server: events_fired, a Folder's Name, the Workspace's Gravity twice, a Sound's Parent and its Playing). Nothing is looked at
+/// while nothing listens.
+fn item_changed(state: &mut State, reflection: &Reflection, id: InstanceId, name: NameId) {
+    let Some((game, event)) = state.item_changed else { return };
+    if !has_event_handlers(state, game, event) {
+        return;
+    }
+    let mut at = Some(id);
+    while let Some(here) = at {
+        if here == game {
+            fire_event(state, game, event, vec![Value::Instance(id), Value::String(Str::from(reflection.name(name)))]);
+            return;
+        }
+        at = state.dom.at(here).parent;
+    }
+}
+
 /// NotifyChanged's events (Changed and the property signals, with the derived views').
 fn notify_changed_events(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, name: NameId, old: Option<&Value>) {
+    item_changed(state, reflection, id, name);
     // Nothing fires on an instance with no signals created (derived::changed_views only computes views that someone listens to)
     let instance = state.dom.at(id);
     if !instance.has_cold() || instance.cold().signals.is_none() {

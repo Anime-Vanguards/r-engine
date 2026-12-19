@@ -71,7 +71,7 @@ end)
 -- "Fires after a service is added to the DataModel ... (the first time ServiceProvider:GetService() is called for them)"
 Show("service-added", function()
 	local Name
-	for _, Candidate in { "BadgeService", "SocialService", "AvatarEditorService", "GroupService", "PointsService", "TestService" } do
+	for _, Candidate in { "BadgeService", "SocialService", "AvatarEditorService", "GroupService", "PointsService", "TestService", "MemoryStoreService" } do
 		if not game:FindService(Candidate) then
 			Name = Candidate
 			break

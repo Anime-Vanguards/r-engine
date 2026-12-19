@@ -1,12 +1,16 @@
-# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 102 of 107 lines all 3 sessions print alike; frame time 126.3 fps (mean 7.92 ms, sd 6.14 ms, 1.99-40.19 ms over 60 Heartbeats) / 133 fps (mean 7.52 ms, sd 3.02 ms, 1.00-16.07 ms over 60 Heartbeats) / 139.3 fps (mean 7.18 ms, sd 3.48 ms, 0.99-18.01 ms over 60 Heartbeats); recording parity-server/starting_tree/2026-12-18-175257-15d972
-# captured: 2026-12-18
-services Workspace Run Service GuiService Stats TimerService CollectionService SoundService VideoCaptureService LogService MicroProfilerService
-services ContentProvider KeyframeSequenceProvider AnimationClipProvider Chat Players Script Context MarketplaceService PointsService NotificationService ReplicatedFirst
-services HttpRbxApiService TweenService MaterialService TextChatService TextService PermissionsService SharedTableRegistry StarterPlayer StarterPack StarterGui
-services LocalizationService PolicyService Teleport Service JointsService PhysicsService BadgeService FriendService InsertService GamePassService Debris
-services CookiesService Selection UserInputService KeyboardService MouseService VRService ContextActionService ScriptService AssetService TouchInputService
-services StudioTestService HttpService Instance DataStoreService Lighting SerializationService TestService VideoScreenCaptureService VideoService VirtualInputManager
-services VoiceChatService Teams FeatureRestrictionManager CommerceService RecommendationService AdService SocialService ProximityPromptService AvatarCreationService AvatarEditorService
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording eng-api-2/studio-alone2/starting_tree-server/parity-server/starting_tree/2026-12-19-101924-1fbb07
+# captured: 2026-12-19
+services AdService AnalyticsService AnimationClipProvider AssetService AvatarCreationService AvatarEditorService BadgeService BrowserService CaptureService ChangeHistoryService
+services Chat ClusterPacketCache CollectionService CommerceService ConfigureServerService ContentProvider ContextActionService CookiesService DataStoreService Debris
+services EncodingService FeatureRestrictionManager FriendService GamePassService GenerationService GroupService GuiService GuidRegistryService HeapProfilerService HttpRbxApiService
+services HttpService InsertService Instance InstanceExtensionsService JointsService KeyboardService KeyframeSequenceProvider Lighting LocalizationService LogService
+services LuaWebService MarketplaceService MaterialService MemStorageService MicroProfilerService ModerationService MouseService NetworkServer NotificationService OpenCloudService
+services PackageService Packages PathfindingService PermissionsService PhysicsService PlacesService Players PluginManagementService PointsService PolicyService
+services ProcessInstancePhysicsService ProximityPromptService PublishService RecommendationService ReflectionService RemoteCommandService RemoteDebuggerServer ReplicatedFirst ReplicatedStorage Run Service
+services Script Context ScriptProfilerService ScriptService Selection SelectionHighlightManager SerializationService ServerScriptService ServiceVisibilityService SharedTableRegistry SlimContentProvider
+services SocialService SoundService StarterGui StarterPack StarterPlayer Stats StudioTestService StylingService Teams Teleport Service
+services TestService TextBoxService TextChatService TextService TimerService TouchInputService TweenService UGCValidationService UniqueIdLookupService UserInputService
+services UserService VRService VideoCaptureService VideoScreenCaptureService VideoService VirtualInputManager VoiceChatService Workspace
 GuiService {ScreenshotHud:ScreenshotHud}
 NetworkClient {none}
 terrain Terrain true true true true
@@ -91,9 +95,10 @@ Workspace.Terrain true
   display name false DisplayName is not a valid member of Terrain "Workspace.Terrain"
   destroy false Cannot Destroy() Terrain
   left true true
-copies refused refused true {Workspace TimerService CollectionService SoundService VideoCaptureService Chat Players ReplicatedFirst TweenService MaterialService TextChatService PermissionsService StarterPlayer StarterPack StarterGui LocalizationService Teleport Service PhysicsService InsertService GamePassService Debris CookiesService Selection VRService ContextActionService ScriptService AssetService TouchInputService Packages GuidRegistryService LuaWebService ProcessInstancePhysicsService ReplicatedStorage ServerScriptService ConfigureServerService ServiceVisibilityService HttpService Instance DataStoreService Lighting SerializationService VideoScreenCaptureService VideoService VoiceChatService Teams OpenCloudService}
+copies nil refused true {AdService AnalyticsService AnimationClipProvider AvatarCreationService AvatarEditorService BadgeService BrowserService CaptureService ChangeHistoryService ClusterPacketCache CommerceService ContentProvider EncodingService FeatureRestrictionManager FriendService GenerationService GroupService GuiService HeapProfilerService HttpRbxApiService InstanceExtensionsService KeyboardService KeyframeSequenceProvider LogService MarketplaceService MemStorageService MicroProfilerService ModerationService MouseService NetworkServer NotificationService PackageService PathfindingService PlacesService PluginManagementService PointsService PolicyService PublishService RecommendationService ReflectionService RemoteCommandService RemoteDebuggerServer Run Service Script Context ScriptProfilerService SelectionHighlightManager SharedTableRegistry SlimContentProvider SocialService Stats StudioTestService StylingService TextBoxService TextService UGCValidationService UniqueIdLookupService UserInputService UserService}
+copies refused refused true {AssetService Chat CollectionService ConfigureServerService ContextActionService CookiesService DataStoreService Debris GamePassService GuidRegistryService HttpService InsertService Instance Lighting LocalizationService LuaWebService MaterialService OpenCloudService Packages PermissionsService PhysicsService Players ProcessInstancePhysicsService ReplicatedFirst ReplicatedStorage ScriptService Selection SerializationService ServerScriptService ServiceVisibilityService SoundService StarterGui StarterPack StarterPlayer Teams Teleport Service TextChatService TimerService TouchInputService TweenService VRService VideoCaptureService VideoScreenCaptureService VideoService VoiceChatService Workspace}
 copies nil refused false {JointsService}
-copies copied copied true {TestService VirtualInputManager ProximityPromptService}
+copies copied copied true {ProximityPromptService TestService VirtualInputManager}
   clone PathfindingService true false
   clone HapticService true false
   clone GroupService true false

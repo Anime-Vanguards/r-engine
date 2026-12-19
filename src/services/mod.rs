@@ -789,6 +789,16 @@ pub fn data_model_child(engine: &Engine, game: InstanceId, name: &[u8], hidden: 
     Ok(None)
 }
 
+/// Whether GetService of `name` makes nothing new (starting.rs `holds_service`). Edit mode holds none of what only a play test starts
+/// with, the place's ServerStorage aside.
+fn held_from_start(engine: &Engine, name: &str) -> bool {
+    let (server, studio) = (engine.options.server(), engine.options.studio);
+    if engine.options.edit_mode() {
+        return starting::holds_service(name, server, false) || (!server && studio && name == "ServerStorage");
+    }
+    starting::holds_service(name, server, studio)
+}
+
 /// GetService: the existing service child, or a new one (named, parented without events and
 /// parent-locked).
 pub fn get_service(engine: &Engine, game: InstanceId, service_name: &str) -> Result<InstanceId, Flow> {
@@ -806,13 +816,15 @@ pub(crate) fn make_service(engine: &Engine, game: InstanceId, service_name: &str
     let Some(class) = reflection.class_id(service_name).filter(|&c| reflection.class(c).service) else {
         return raise(format!("'{service_name}' is not a valid Service name"));
     };
-    let service = core::create_named(&mut state, reflection, class, service_instance_name(service_name));
+    // (one a Studio play test holds from the start carries its class's name: starting.rs)
+    let starts = !engine.options.edit_mode() && starting::studio_starts(service_name, engine.options.server(), engine.options.studio);
+    let service = core::create_named(&mut state, reflection, class, if starts { service_name } else { service_instance_name(service_name) });
     place_service(&mut state, reflection, game, service, service_name);
     // (the DataModel's ServiceAdded for a service a client or a server makes when a script first gets it, not for those it holds
     // from the start: starting.rs)
     if announce
         && Some(state.dom.at(game).class) == reflection.class_id("DataModel")
-        && !starting::holds_service(service_name, engine.options.server(), engine.options.studio)
+        && !held_from_start(engine, service_name)
         && let Some(added) = reflection.name_id("ServiceAdded")
     {
         core::fire_event(&mut state, game, added, vec![Value::Instance(service)]);
@@ -823,7 +835,8 @@ pub(crate) fn make_service(engine: &Engine, game: InstanceId, service_name: &str
 /// The name a service's instance has: Roblox's names that are not the class's, which scripts index (`game["Run Service"]`,
 /// `UserSettings().GameSettings`; Studio 0.748: Run Service, Script Context and Teleport Service are the DataModel's services there
 /// from the start named otherwise; a playing client and a server name the PathfindingService GetService makes "Instance", measured,
-/// 0.747, tools/parity/probes/events_fired.luau)
+/// 0.747, tools/parity/probes/events_fired.luau; those a Studio 0.751 play test holds from the start carry their class's name there:
+/// starting.rs `studio_starts`)
 fn service_instance_name(service_name: &str) -> &str {
     match service_name {
         "RunService" => "Run Service",

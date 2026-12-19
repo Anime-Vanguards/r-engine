@@ -1,4 +1,6 @@
--- What a session holds before a script makes anything, as a game script lists and finds it: the DataModel's services in order (but
+-- @fresh-session: it lists the services the session holds
+-- What a session holds before a script makes anything, as a game script lists and finds it: the DataModel's services by name (a
+-- fresh Studio 0.751 play test lists them in an order of its session's, the same set each time; but
 -- for the sim's own folders, a place's ServerStorage, which a place without one lists last, the SpawnerService a server's first
 -- character makes and the FilteredSelection Studio's own plugins make), what they hold from the start, and the items under Stats (but
 -- for the names of the engine's own allocations and of the transport's figures).
@@ -9,6 +11,9 @@ for _, Child in game:GetChildren() do
 		table.insert(Services, Child)
 	end
 end
+table.sort(Services, function(A, B)
+	return A.Name < B.Name
+end)
 for Start = 1, #Services, 10 do
 	local Names = {}
 	for Index = Start, math.min(Start + 9, #Services) do

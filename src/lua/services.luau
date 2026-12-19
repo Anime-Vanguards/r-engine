@@ -5552,4 +5552,17 @@ do
 	end)
 end
 
+-- Humanoid:ApplyAvatarRulesAsync given a table that names no rules category raises at once, as a Studio 0.751 play test's client does
+-- (parity/observable_members/2026-12-19-104514-04c19f, RUI-KEYS: `ApplyAvatarRulesAsync({})`); any other call is answered as a member
+-- nothing emulates. Here at the end, so no line above moves.
+do
+	local RulesBefore = R.Unemulated("Humanoid", "ApplyAvatarRulesAsync")
+	Method("Humanoid", "ApplyAvatarRulesAsync", function(Self, Rules, ...)
+		if type(Rules) == "table" and (type(Rules.AvatarRules) ~= "table" or next(Rules.AvatarRules) == nil) then
+			error("Humanoid::ApplyAvatarRulesAsync(): avatarRules table expected a table with an 'AvatarRules' key naming at least one rules category", 0)
+		end
+		return RulesBefore(Self, Rules, ...)
+	end)
+end
+
 return true

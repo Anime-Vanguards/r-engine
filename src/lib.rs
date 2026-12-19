@@ -1032,6 +1032,9 @@ pub struct State {
     pub persistent_players: FxHashMap<InstanceId, Vec<InstanceId>>,
     /// A physics move is being stored (instance::raw_set_unsignalled): its property hooks see it as one
     pub quiet_write: bool,
+    /// The DataModel and its ItemChanged event, once services are installed: a property change of an instance in it fires that
+    /// event when someone listens (instance::item_changed)
+    pub(crate) item_changed: Option<(InstanceId, NameId)>,
     /// The style pass is telling the property hooks of a styled value it changed (styles/resolve.rs): no script wrote the property,
     /// whose own value is as it was (a layer redraws it; loopback's server and the recorder tell it from a write)
     pub styled_write: bool,
@@ -1519,6 +1522,7 @@ impl Engine {
                 secondary_refused: None,
                 persistent_players: FxHashMap::default(),
                 quiet_write: false,
+                item_changed: None,
                 styled_write: false,
                 focused_text_box: None,
                 styled_pseudo: None,
@@ -1684,6 +1688,8 @@ impl Engine {
         self.state.borrow().sched.touched.borrow_mut().workspace = Some(world.workspace);
         services::players::set_world(&mut self.state.borrow_mut(), world.workspace, world.local_player);
         scripts::set_world(&mut self.state.borrow_mut(), world.game, world.workspace, world.local_player);
+        // game.ItemChanged for a property change in the DataModel (instance::item_changed)
+        self.state.borrow_mut().item_changed = self.reflection.name_id("ItemChanged").map(|event| (world.game, event));
     }
 
     /// Output.Add with the virtual clock.

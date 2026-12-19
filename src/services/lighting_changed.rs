@@ -46,14 +46,18 @@ pub(crate) fn install(engine: &Rc<Engine>) {
             fire(state, at, sky_changed);
         }
     }));
+    // (a Sky added fires twice: Studio 0.751, a client and a server, events_fired's lighting-sky; one removed is not recorded and
+    // fires once)
     hooks.hierarchy_changed.push(Box::new(move |state, id, old, new| {
         if state.dom.at(id).class != sky {
             return;
         }
-        for parent in [old, new].into_iter().flatten() {
-            if state.dom.at(parent).class == lighting {
-                fire(state, parent, true);
-            }
+        if let Some(parent) = old.filter(|&parent| state.dom.at(parent).class == lighting) {
+            fire(state, parent, true);
+        }
+        if let Some(parent) = new.filter(|&parent| state.dom.at(parent).class == lighting) {
+            fire(state, parent, true);
+            fire(state, parent, true);
         }
     }));
 }

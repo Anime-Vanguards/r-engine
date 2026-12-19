@@ -73,6 +73,46 @@ const CLIENT_SERVICES: &[&str] = &[
 /// ServerScriptService, where a server lists it. A run outside Studio (`--studio false`) has none.
 const STUDIO_CLIENT_SERVICES: &[&str] = &["ServerStorage"];
 
+/// What a Studio 0.751 play test holds from the start besides the lists above, a client and a server, the last of what the DataModel
+/// lists here (starting_tree recorded alone in two fresh play tests of each side, the same set in each, the order the session's own:
+/// recording eng-api-2/studio-alone): among them PathfindingService on both and HapticService on a client, so GetService of
+/// PathfindingService fires no ServiceAdded on either side and of HapticService only on a server (events_fired, recorded alone the
+/// same way). Left out: SerializationService, which r-engine's class data lacks, and two services Studio names "Instance", whose
+/// classes the recording does not show. A run outside Studio (`--studio false`) holds none of them from the start.
+const STUDIO_START_CLIENT: &[&str] = &[
+    "PathfindingService", "HapticService", "ChangeHistoryService", "CreatorStoreService", "EncodingService",
+    "ExperienceNotificationService", "GamepadService", "GenericChallengeService", "GroupService", "HSRDataContentProvider",
+    "InstanceExtensionsService", "LuaWebService", "MemStorageService", "MeshContentProvider", "PlacesService", "PluginManagementService",
+    "ProcessInstancePhysicsService", "PublishService", "ReflectionService", "RemoteCommandService", "RemoteDebuggerServer",
+    "SelectionHighlightManager", "ServiceVisibilityService", "SolidModelContentProvider", "StudioTestService", "StylingService",
+    "TextBoxService", "UGCValidationService", "UniqueIdLookupService", "UserService", "VideoScreenCaptureService", "VirtualInputManager",
+    "Visit",
+];
+const STUDIO_START_SERVER: &[&str] = &[
+    "PathfindingService", "ChangeHistoryService", "ConfigureServerService", "EncodingService", "GroupService",
+    "InstanceExtensionsService", "LuaWebService", "MemStorageService", "OpenCloudService", "PackageService", "PlacesService",
+    "PluginManagementService", "ProcessInstancePhysicsService", "PublishService", "ReflectionService", "RemoteCommandService",
+    "RemoteDebuggerServer", "SelectionHighlightManager", "ServiceVisibilityService", "StudioTestService", "StylingService",
+    "TextBoxService", "UGCValidationService", "UniqueIdLookupService", "UserService", "VideoScreenCaptureService", "VirtualInputManager",
+];
+
+/// What the lists above hold that a Studio 0.751 play test does not hold from the start (the same recordings): a client holds no
+/// DataStoreService, MemoryStoreService or MessagingService, a server no MemoryStoreService or MessagingService; GetService makes
+/// them there.
+const STUDIO_NOT_AT_START_CLIENT: &[&str] = &["DataStoreService", "MemoryStoreService", "MessagingService"];
+const STUDIO_NOT_AT_START_SERVER: &[&str] = &["MemoryStoreService", "MessagingService"];
+
+/// Whether a run's side (a server's with `server`, in Studio with `studio`) holds `name` from the start as a Studio play test alone
+/// does: by its class's name, where one GetService makes later may be named "Instance" (services::service_instance_name)
+pub(super) fn studio_starts(name: &str, server: bool, studio: bool) -> bool {
+    studio && (if server { STUDIO_START_SERVER } else { STUDIO_START_CLIENT }).contains(&name)
+}
+
+/// Whether a run's side (a server's with `server`, in Studio with `studio`) leaves `name` out of what it holds from the start
+fn studio_leaves_out(name: &str, server: bool, studio: bool) -> bool {
+    studio && (if server { STUDIO_NOT_AT_START_SERVER } else { STUDIO_NOT_AT_START_CLIENT }).contains(&name)
+}
+
 /// [`CLIENT_SERVICES`] on a server. (ServerStorage is where Studio's server lists it; a place without one lists it last.)
 const SERVER_SERVICES: &[&str] = &[
     "Workspace", "RunService", "GuiService", "Stats", "TimerService", "SoundService", "VideoCaptureService", "LogService",
@@ -231,6 +271,12 @@ pub fn finish_load(engine: &Engine) {
 /// start, and on a server its own. A server's SpawnerService is made by the first character's spawn (a game script gets it from then
 /// on; r-engine's spawns do not make it).
 pub fn holds_service(name: &str, server: bool, studio: bool) -> bool {
+    if studio_starts(name, server, studio) {
+        return true;
+    }
+    if studio_leaves_out(name, server, studio) {
+        return false;
+    }
     CLIENT_SERVICES.contains(&name)
         || (server && (name == "SpawnerService" || SERVER_SERVICES.contains(&name)))
         || (!server && studio && STUDIO_CLIENT_SERVICES.contains(&name))
@@ -238,6 +284,12 @@ pub fn holds_service(name: &str, server: bool, studio: bool) -> bool {
 
 /// Whether the DataModel of a play run's client (a server's with `server`) holds `name` from the start
 pub fn side_holds_service(name: &str, server: bool, studio: bool) -> bool {
+    if studio_starts(name, server, studio) {
+        return true;
+    }
+    if studio_leaves_out(name, server, studio) {
+        return false;
+    }
     if server { SERVER_SERVICES.contains(&name) } else { CLIENT_SERVICES.contains(&name) || (studio && STUDIO_CLIENT_SERVICES.contains(&name)) }
 }
 
@@ -268,12 +320,20 @@ pub fn make(engine: &Engine, id: InstanceId) {
             let names = if state.starting.server { SERVER_SERVICES } else { CLIENT_SERVICES };
             let mut services: Vec<InstanceId> = Vec::with_capacity(names.len() + 1);
             for name in names {
+                if studio_leaves_out(name, state.starting.server, state.starting.studio) {
+                    continue;
+                }
                 services.extend(service(state, reflection, id, name));
                 // (a Studio play test's client: its place's ServerStorage, after ServerScriptService as a server lists it)
                 if *name == "ServerScriptService" && !state.starting.server && state.starting.studio {
                     for extra in STUDIO_CLIENT_SERVICES {
                         services.extend(service(state, reflection, id, extra));
                     }
+                }
+            }
+            if state.starting.studio {
+                for extra in if state.starting.server { STUDIO_START_SERVER } else { STUDIO_START_CLIENT } {
+                    services.extend(service(state, reflection, id, extra));
                 }
             }
             state.dom.lead_children(id, &services);
@@ -326,7 +386,8 @@ fn service(state: &mut State, reflection: &Reflection, game: InstanceId, name: &
     if let Some(found) = child_of_class(state, reflection, game, name) {
         return Some(found);
     }
-    let made = create(state, reflection, name, super::service_instance_name(name))?;
+    let starts = studio_starts(name, state.starting.server, state.starting.studio);
+    let made = create(state, reflection, name, if starts { name } else { super::service_instance_name(name) })?;
     super::place_service(state, reflection, game, made, name);
     Some(made)
 }
