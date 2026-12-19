@@ -5,7 +5,10 @@
 //!
 //! - **Where an agent stands:** on the top of a part whose CanCollide is on, or of the Terrain's cells, with AgentRadius "horizontal
 //!   space" and AgentHeight "vertical space" free of such parts. The parts of a character (a Model with a Humanoid) are no obstacles
-//!   (own: an agent is one itself).
+//!   (own: an agent is one itself). The horizontal space is not the radius itself: a Studio 0.751 play test lets an AgentRadius r
+//!   through a gap twice [`Map::clearance`] wide (tools/parity/probes/studio_pathfinding_door_widths.luau and
+//!   studio_pathfinding_door_fine.luau: doors 2 to 16 studs wide against radii 0.5 to 12, all 285 answers; a client and a server
+//!   alike), so a radius up to 6 passes a 2-stud door.
 //! - **How it moves:** it walks to a place beside it at most [`STEP`] higher or lower (own). With AgentCanJump it jumps up or down
 //!   [`JUMP_HEIGHT`] studs and across a gap of [`JUMP_REACH`] (own: what a default character can), which the search "attempts to avoid"
 //!   ([`JUMP_COST`]). With AgentCanClimb it climbs a TrussPart, at the cost "Climb", 1 by default. A PathfindingLink takes it from one
@@ -210,9 +213,14 @@ impl<'a> Map<'a> {
         passes
     }
 
+    /// The half width the agent needs free beside it ([`clearance_of`])
+    fn clearance(&self) -> f32 {
+        clearance_of(self.agent.radius)
+    }
+
     /// Whether the obstacles of [`Map::near`] leave the agent its space over a floor at `y`, up to `top`
     fn room(&self, x: f32, z: f32, y: f32, top: f32) -> bool {
-        let (low, width) = (y + self.step, (self.agent.radius * 2.0).max(0.1));
+        let (low, width) = (y + self.step, (self.clearance() * 2.0).max(0.1));
         let size = Vec3::new(width, (top - low).max(0.05), width);
         let frame = Affine3A::from_translation(Vec3::new(x, low + size.y * 0.5, z));
         !self.near.iter().any(|(_, solid)| query::overlaps_box_by(solid, &frame, size, 1e-3))
@@ -719,6 +727,12 @@ fn modifiers(engine: &Engine) -> (Vec<Region>, Vec<Link>) {
     (regions, links)
 }
 
+/// The half width an agent of AgentRadius `radius` needs free beside it: max(min(r, 1), round(1.5 r - 10)), halves rounded up (a fit
+/// of a Studio 0.751 play test's 285 answers: module notes)
+pub(crate) fn clearance_of(radius: f32) -> f32 {
+    radius.min(1.0).max((1.5 * radius - 10.0 + 0.5).floor())
+}
+
 /// The route an agent takes from one point to another, None without one
 pub(crate) fn find(engine: &Engine, agent: &Agent, start: Vec3, finish: Vec3) -> Option<Vec<Waypoint>> {
     if !start.is_finite() || !finish.is_finite() || !agent.radius.is_finite() || !agent.height.is_finite() || agent.radius > 64.0 {
@@ -766,8 +780,9 @@ impl Map<'_> {
     /// Whether an agent can still be at a point of its route (`near_wall`: with only its middle free)
     fn open(&mut self, at: Vec3, near_wall: bool) -> bool {
         let agent = self.agent;
+        let clearance = self.clearance();
         self.gather(at.x, at.z, agent.radius.max(0.05));
-        let width = if near_wall { 0.2 } else { (agent.radius * 2.0 - self.cell).max(0.1) };
+        let width = if near_wall { 0.2 } else { (clearance * 2.0 - self.cell).max(0.1) };
         let low = at.y + self.step;
         let size = Vec3::new(width, (at.y + agent.height - low).max(0.05), width);
         let frame = Affine3A::from_translation(Vec3::new(at.x, low + size.y * 0.5, at.z));
@@ -803,4 +818,18 @@ pub(crate) fn stamp(engine: &Engine, waypoints: &[Waypoint]) -> u64 {
     });
     terrain::version(engine).hash(&mut hash);
     hash.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clearance_of;
+
+    /// The narrowest door each radius passes, as a Studio 0.751 play test answers (tools/parity/probes/studio_pathfinding_door_fine.luau
+    /// and studio_pathfinding_door_widths.luau): twice the clearance, a door of an odd width passing as the even one below it
+    #[test]
+    fn a_radius_passes_doors_twice_its_clearance_wide() {
+        for (radius, door) in [(0.5, 1.0), (2.0, 2.0), (6.0, 2.0), (7.5, 2.0), (8.0, 4.0), (8.5, 6.0), (9.0, 8.0), (9.5, 8.0), (10.0, 10.0), (10.5, 12.0), (11.0, 14.0), (11.5, 14.0), (12.0, 16.0)] {
+            assert_eq!(clearance_of(radius) * 2.0, door, "radius {radius}");
+        }
+    }
 }

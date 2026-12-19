@@ -141,6 +141,12 @@ local function MakeLerp(Dotted)
 	end
 end
 
+-- Whether a component Difference apart passes FuzzyEq's Limit for a self component of size Size (MakeFuzzyEq)
+local function Near(Difference, Size, Limit)
+	local Scale = Size + 1
+	return Difference <= (if Scale == math.huge then Limit else Limit * Scale)
+end
+
 local function MakeFuzzyEq(Dotted)
 	local Level = if Dotted then 3 else 4 -- (the line past the method's C function, lua/cfunction.rs, and a `:` call's __namecall)
 	return function(...)
@@ -151,9 +157,11 @@ local function MakeFuzzyEq(Dotted)
 			error(Problem, Level)
 		end
 		Charge(FuzzyEqCost)
-		local Difference = vector.abs(Self - Other)
+		local Difference, Size = vector.abs(Self - Other), vector.abs(Self)
 		local Limit = (if type(Epsilon) == "number" or type(Epsilon) == "string" then tonumber(Epsilon) else nil) or 1e-5
-		return Difference.x <= Limit and Difference.y <= Limit and Difference.z <= Limit
+		-- (each component within eps times one more than the size of self's, as Vector2:FuzzyEq and CFrame:FuzzyEq's position:
+		-- Studio 0.751, a play test's client and server, the studio_datatype_rules probe `fuzzy3`; eps alone once that is infinite)
+		return Near(Difference.x, Size.x, Limit) and Near(Difference.y, Size.y, Limit) and Near(Difference.z, Size.z, Limit)
 	end
 end
 

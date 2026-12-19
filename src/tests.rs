@@ -128,6 +128,27 @@ fn scripts_flush_subnormal_results_where_roblox_does_and_keep_them_in_a_clients_
     }
 }
 
+/// A Sparkles' Color is its SparkleColor seen through the default sparkle colour, to the bit, and only SparkleColor fires Changed
+/// (derived.rs; a Studio 0.751 server: tools/parity/probes/studio_sparkles_color.luau)
+#[test]
+fn a_sparkles_color_is_its_sparkle_color_over_the_default() {
+    assert_script(
+        r#"
+        local S = Instance.new("Sparkles")
+        local function Show(C) return string.format("%.9g %.9g %.9g", C.R, C.G, C.B) end
+        assert(Show(S.Color) == "1 1.00000012 1", Show(S.Color))
+        local Fired = {}
+        S.Changed:Connect(function(Name) table.insert(Fired, Name) end)
+        S.SparkleColor = Color3.new(1, 1, 1)
+        assert(Show(S.Color) == "1.77083337 10.1999998 1", Show(S.Color))
+        S.Color = Color3.new(0.5, 0.25, 0.75)
+        assert(Show(S.SparkleColor) == "0.282352954 0.0245098043 0.75" and Show(S.Color) == "0.5 0.25 0.75", Show(S.SparkleColor))
+        task.wait()
+        assert(table.concat(Fired, ",") == "SparkleColor,SparkleColor", table.concat(Fired, ","))
+        "#,
+    );
+}
+
 /// A playing client's mouse and gamepad sensitivities start at 1 (measured: tools/parity/probes/settings.luau); they
 /// read 0 before (a service has no reflection defaults, and rbx-dom leaves UserGameSettings' numbers out).
 #[test]

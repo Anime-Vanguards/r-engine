@@ -514,6 +514,25 @@ pub fn install(engine: &Rc<Engine>) {
     });
     derive(&mut views, "Sound", "Pitch", "PlaybackSpeed", ViewEvents::After, identity, write);
 
+    // A Sparkles' Color is its SparkleColor seen through the default sparkle colour (144, 25, 255 in bytes): each of red and green
+    // read as the stored channel times 255 over 144 or 25, in single precision, and a write of Color stores each times 144 or 25 over
+    // 255; blue is the same in both, and only SparkleColor fires Changed (a Studio 0.751 server, our own automation tool's recording:
+    // tools/parity/probes/studio_sparkles_color.luau, 15 lines to the bit; studio_fx_links.luau). The reference page says Color
+    // "functions identically" to SparkleColor.
+    const SPARKLE: [f32; 2] = [144.0, 25.0];
+    let read: ReadFn = Rc::new(|value| match value {
+        Some(Value::Color3(c)) => Value::Color3(dom::Color3::new((c.r * 255.0) / SPARKLE[0], (c.g * 255.0) / SPARKLE[1], c.b)),
+        other => other.cloned().unwrap_or(Value::Nil),
+    });
+    let sparkle = name_of("SparkleColor");
+    let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
+        if let (Value::Color3(c), Some(sparkle)) = (&value, sparkle) {
+            let stored = dom::Color3::new((c.r * SPARKLE[0]) / 255.0, (c.g * SPARKLE[1]) / 255.0, c.b);
+            raw_set(state, reflection, hooks, id, sparkle, Value::Color3(stored));
+        }
+    });
+    derive(&mut views, "Sparkles", "Color", "SparkleColor", ViewEvents::None, read, write);
+
     // Measured: Transparency reads BackgroundTransparency; on text objects writing it also sets
     // TextTransparency (events: TextTransparency, BackgroundTransparency; none for Transparency).
     let identity: ReadFn = Rc::new(|value| value.cloned().unwrap_or(Value::Nil));

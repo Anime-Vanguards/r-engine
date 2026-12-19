@@ -431,9 +431,14 @@ local Faces = FlagSet("Faces", FaceNames, function(Item)
 	return { Name }
 end, { "Right", "Top", "Back", "Left", "Bottom", "Front" })
 
+-- (as Faces.new: a value that is no EnumItem is ignored, an item of an enum but Axis and NormalId raises: Studio 0.751, a play
+-- test's client and server, the studio_datatype_rules probe)
 local Axes = FlagSet("Axes", { "X", "Y", "Z", "Top", "Bottom", "Left", "Right", "Back", "Front" }, function(Item)
 	local Name = EnumItemName(Item)
 	local TypeName = EnumItemType(Item)
+	if Name ~= nil and TypeName ~= "Axis" and TypeName ~= "NormalId" then
+		error("Axes.new expects Enum.Axis or Enum.NormalId inputs", 0)
+	end
 	if TypeName == "Axis" and Name then
 		return { Name, table.unpack(AxisFaces[Name] or {}) }
 	elseif TypeName == "NormalId" and Name then

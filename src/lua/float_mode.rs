@@ -9,7 +9,9 @@
 //! them): a server flushes everywhere; a playing client flushes everywhere but its render step and, since Studio 0.751, a script's
 //! first run (a play test's client keeps subnormals in a LocalScript's body up to its first yield, and in the coroutines, pcalls
 //! and spawned threads it runs there; what a resumption or the deferred queue runs flushes: studio_float_flush.luau, client and
-//! server; [`Keep`] around scripts.rs run_start and lua/globals.rs call_then); a plugin in Studio's edit DataModel
+//! server; [`Keep`] around scripts.rs run_start and lua/globals.rs call_then: Studio keeps or flushes a first run by where in the
+//! frame the script started, keeping in 9 of 12 sessions recorded, and r-engine keeps; studio_flush_after_calls.luau's two sessions
+//! differed from their first line); a plugin in Studio's edit DataModel
 //! (Studio's own main loop) flushes in its resumptions, deferred threads and Heartbeat handlers and keeps subnormals in its
 //! RenderStepped and PreRender handlers; constants fold to zero (`2 ^ -1074`, `5e-324 * 1`) in all three.
 //!
