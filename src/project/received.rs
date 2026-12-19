@@ -240,6 +240,12 @@ fn quat_from_rot(r: &Rot) -> [f32; 4] {
     q
 }
 
+/// A rotation taken through the engine's quaternion and back ([`quat_from_rot`], [`rot_from_quat`]), in single precision: how a
+/// Motor6D's Transform turns its joint (world/joints.rs motor_transform)
+pub fn through_quaternion(rows: Rot) -> Rot {
+    rot_from_quat(quat_from_rot(&rows))
+}
+
 /// A quaternion's rotation, normalized first (lune-roblox's float32 port)
 fn rot_from_quat(q: [f32; 4]) -> Rot {
     let dot = (q[0] * q[0] + q[1] * q[1]) + (q[2] * q[2] + q[3] * q[3]);

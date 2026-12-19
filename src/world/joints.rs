@@ -4035,7 +4035,7 @@ fn across(state: &State, reflection: &Reflection, setup: &Setup, joint: Instance
             let c0 = frame::affine_of(state.dom.raw_get(joint, setup.c0));
             let c1 = frame::affine_of(state.dom.raw_get(joint, setup.c1));
             let transform = match setup.motor6d {
-                Some(motor) if reflection.class(class).is_a(motor) => frame::affine_of(state.dom.raw_get(joint, setup.transform)),
+                Some(motor) if reflection.class(class).is_a(motor) => motor_transform(state.dom.raw_get(joint, setup.transform)),
                 _ => Affine3A::IDENTITY,
             };
             match legacy_angle(state, reflection, setup, joint) {
@@ -4117,7 +4117,7 @@ fn across_edge(state: &State, setup: &Setup, edge: &Edge) -> Affine3A {
             };
             match edge.kind {
                 EdgeKind::Motor6D => {
-                    let transform = frame::affine_of(state.dom.raw_get(edge.joint, setup.transform));
+                    let transform = motor_transform(state.dom.raw_get(edge.joint, setup.transform));
                     if state.joints.is_transformed(edge.joint) {
                         let forward = c0 * transform * inv_c1;
                         return if edge.forward { forward } else { inverse(&forward) };
@@ -4182,6 +4182,23 @@ fn turn_z(angle: f32) -> Affine3A {
     let (sin, cos) = f64::from(angle).sin_cos();
     let (sin, cos) = (sin as f32, cos as f32);
     Affine3A::from_mat3(glam::Mat3::from_cols(glam::Vec3::new(cos, sin, 0.0), glam::Vec3::new(-sin, cos, 0.0), glam::Vec3::Z))
+}
+
+/// A Motor6D's stored Transform (`value`) as its joint turns by it: the rotation taken through the engine's quaternion and back
+/// (project/received.rs through_quaternion), the position as stored. Studio 0.751, a play test's client and server alike
+/// (tools/parity/probes/part_rules.luau, part_tree_kinds.luau): a Transform of CFrame.Angles(0.3, 0, 0) turns Part1 by cosine
+/// 0.955336452 where the CFrame holds 0.955336511, and after a C0 turned by 0.2 a turn of 0.5 reads cos 0.87758255, not the matrix
+/// product's 0.87758261.
+fn motor_transform(value: Option<&Value>) -> Affine3A {
+    let transform = frame::affine_of(value);
+    if transform.matrix3 == glam::Mat3A::IDENTITY {
+        return transform;
+    }
+    let m = transform.matrix3;
+    let rows = [[m.x_axis.x, m.y_axis.x, m.z_axis.x], [m.x_axis.y, m.y_axis.y, m.z_axis.y], [m.x_axis.z, m.y_axis.z, m.z_axis.z]];
+    let r = crate::project::received::through_quaternion(rows);
+    let column = |c: usize| glam::Vec3A::new(r[0][c], r[1][c], r[2][c]);
+    Affine3A { matrix3: glam::Mat3A::from_cols(column(0), column(1), column(2)), translation: transform.translation }
 }
 
 /// Notes `motor` as turning when its CurrentAngle is not its DesiredAngle and it has a MaxVelocity ([`step_motors`]).
@@ -6057,7 +6074,7 @@ pub fn move_alone(state: &mut State, reflection: &Reflection, hooks: &Hooks, par
                     let c1 = frame::affine_of(state.dom.raw_get(joint, setup.c1));
                     let class = state.dom.at(joint).class;
                     let transform = match setup.motor6d {
-                        Some(motor) if reflection.class(class).is_a(motor) => frame::affine_of(state.dom.raw_get(joint, setup.transform)),
+                        Some(motor) if reflection.class(class).is_a(motor) => motor_transform(state.dom.raw_get(joint, setup.transform)),
                         _ => Affine3A::IDENTITY,
                     };
                     // (a legacy motor's turn, the way it turns from the side nearer the root: legacy_angle, across; measured, a Position
