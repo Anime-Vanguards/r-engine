@@ -998,6 +998,8 @@ const PROPERTY_SUPPLEMENT: &[(&str, &str, &str, &str, bool, bool)] = &[
     ("Players", "UseStrafingAnimations", "boolean", "bool", true, true),
     ("StarterPlayer", "CreateDefaultPlayerModule", "boolean", "bool", true, true),
     ("Model", "LevelOfDetail", "EnumItem", "ModelLevelOfDetail", true, true),
+    // (the reference's "Internal-only" VideoFrame.MaximumResolution, tagged Hidden: [`CAPABILITY_ONLY`])
+    ("VideoFrame", "MaximumResolution", "EnumItem", "VideoSampleSize", true, false),
     // Player members rbx-dom 700 lacks that a game script reads (data/reflection-security.json's types and permits; values and writes
     // measured in Roblox 0.747, a client's and a server's player: tools/parity/probes/player_members.luau), GuiService's
     // CoreGuiNavigationEnabled and VoiceChatInternal's VoiceChatState, which the dump leaves out of a game script's view (their
@@ -1122,6 +1124,9 @@ pub const CAPABILITY_ONLY: &[(&str, &str, &str)] = &[
     ("StarterGui", "VirtualCursorMode", "PluginOrOpenCloud"),
     // (a playing client and a server, Studio 0.747: tools/parity/probes/instances.luau, loopback/replicated_properties.luau)
     ("Model", "LevelOfDetail", "PluginOrOpenCloud"),
+    // (two sim sessions alike, a server's game script: "The current thread cannot read 'MaximumResolution' (lacking capability
+    // InternalTest)", and "cannot write" for each VideoSampleSize; r-interface's recording rui-gui-2/video-values/20261219T173650)
+    ("VideoFrame", "MaximumResolution", "InternalTest"),
     // settings().Physics' debug drawing settings rbx-dom lists as not scriptable: a plugin's read raises as well (identity 4,
     // tools/parity/probes/global_settings_tree.luau; services/settings.rs)
     ("PhysicsSettings", "AreAssemblyCentersOfMassShown", "RobloxScript"),

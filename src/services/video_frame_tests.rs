@@ -110,3 +110,47 @@ fn a_video_loads_plays_loops_and_ends() {
     assert_eq!(printed(server, &source), wanted, "a server");
     let _ = std::fs::remove_dir_all(file.parent().unwrap());
 }
+
+/// A script's writes of Volume are held within 0 and 10 and of the roll-off distances at 0 or more, the two distances not held against
+/// each other, and MaximumResolution refuses a game script's read and write (two sim sessions alike, r-interface's recording
+/// rui-gui-2/video-values/20261219T173650)
+#[test]
+fn volume_and_roll_off_writes_are_held_and_maximum_resolution_is_internal() {
+    let source = r#"
+        local function Read(Writes)
+            local Video = Instance.new("VideoFrame")
+            for _, Write in Writes do
+                (Video :: any)[Write[1]] = Write[2]
+            end
+            return string.format("%g %g %g", Video.Volume, Video.RollOffMinDistance, Video.RollOffMaxDistance)
+        end
+        print(Read({}))
+        for _, Volume in { 0.5, 10, 50, 1000, -1 } do
+            print("Volume", Volume, Read({ { "Volume", Volume } }))
+        end
+        print("Min -5", Read({ { "RollOffMinDistance", -5 } }))
+        print("Min 20000", Read({ { "RollOffMinDistance", 20000 } }))
+        print("Max -5", Read({ { "RollOffMaxDistance", -5 } }))
+        print("Min 50 Max 20", Read({ { "RollOffMinDistance", 50 }, { "RollOffMaxDistance", 20 } }))
+        local Video = Instance.new("VideoFrame") :: any
+        print(pcall(function() return Video.MaximumResolution end))
+        print(pcall(function() Video.MaximumResolution = Enum.VideoSampleSize.Small end))
+    "#;
+    let wanted = [
+        "1 1 10000",
+        "Volume 0.5 0.5 1 10000",
+        "Volume 10 10 1 10000",
+        "Volume 50 10 1 10000",
+        "Volume 1000 10 1 10000",
+        "Volume -1 0 1 10000",
+        "Min -5 1 0 10000",
+        "Min 20000 1 20000 10000",
+        "Max -5 1 1 0",
+        "Min 50 Max 20 1 50 20",
+        "false The current thread cannot read 'MaximumResolution' (lacking capability InternalTest)",
+        "false The current thread cannot write 'MaximumResolution' (lacking capability InternalTest)",
+    ];
+    assert_eq!(printed(Options { mode: "play".into(), ..Options::default() }, source), wanted, "a client");
+    let server = Options { mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() };
+    assert_eq!(printed(server, source), wanted, "a server");
+}

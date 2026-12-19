@@ -229,6 +229,22 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         }
         Ok(())
     }));
+    // A script's write of Volume is held within 0 and 10, and of RollOffMinDistance or RollOffMaxDistance at 0 or more, neither held
+    // against the other (the reference says Volume "can be set to a number between 0 and 100"; measured in two sim sessions alike,
+    // r-interface's recording rui-gui-2/video-values/20261219T173650: 50, 100 and 1000 read 10, -1 reads 0; a distance of -5 reads 0,
+    // 20,000 is kept, and a minimum of 50 with a maximum of 20 keeps both)
+    for (member, top) in [("Volume", 10.0), ("RollOffMinDistance", f64::INFINITY), ("RollOffMaxDistance", f64::INFINITY)] {
+        let Some(member) = engine.reflection.name_id(member) else { continue };
+        behaviors.add_setter(names.class, member, Rc::new(move |lua, engine, id, value| {
+            let class = engine.state.borrow().dom.at(id).class;
+            let Some(info) = engine.reflection.class_property(class, member).cloned() else { return Ok(()) };
+            let Value::Number(number) = convert::coerce(lua, engine, &info, &value)? else { return Ok(()) };
+            let hooks = engine.hooks.borrow();
+            let mut state = engine.state.borrow_mut();
+            core::raw_set(&mut state, &engine.reflection, &hooks, id, member, Value::Number(number.clamp(0.0, top)));
+            Ok(())
+        }));
+    }
     engine.hooks.borrow_mut().instance_freed.push(Box::new(|state: &mut State, id| {
         if !state.videos.loaded.is_empty() {
             state.videos.loaded.remove(&id);
