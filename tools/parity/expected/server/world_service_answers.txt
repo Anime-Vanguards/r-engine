@@ -1,0 +1,64 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/world_service_answers/20261219T233905Z-c499
+# captured: 2026-12-19
+developer-products: waits
+roblox-subscription-part: error Argument 1 is invalid: expected 'Player' instance type
+roblox-subscription-none: error Argument 1 missing or nil
+subscription-info: error Can only call GetSubscriptionProductInfoAsync from Script with RunContext = Client
+subscription-info-not-exp: error Can only call GetSubscriptionProductInfoAsync from Script with RunContext = Client
+subscription-info-none: error Argument 1 missing or nil
+price-levels: waits
+price-levels-empty: error MarketplaceService:GetUsersPriceLevelsAsync() must have at least one user ID
+price-levels-text: error MarketplaceService:GetUsersPriceLevelsAsync(): Expected numeric UserID at index 0, received string 'x'
+price-levels-number: error Unable to cast double to Array
+user-subscription-part: error Argument 1 is invalid: expected 'Player' instance type
+payment-history-part: error Argument 1 is invalid: expected 'Player' instance type
+open-shop-nil: ok 
+open-shop-part: ok 
+vip-server-nil: error MarketplaceService:PromptVIPServerPurchase(): player should be of type Player.
+vip-server-part: error MarketplaceService:PromptVIPServerPurchase(): player should be of type Player.
+rank-empty: error MarketplaceService:RankProductsAsync() must have at least one ProductIdentifier.
+rank-asset: error MarketplaceService:RankProductsAsync() Cannot be called from the Server.
+rank-no-id: error MarketplaceService:RankProductsAsync() Cannot be called from the Server.
+rank-number: error MarketplaceService:RankProductsAsync() Cannot be called from the Server.
+rank-51: error MarketplaceService:RankProductsAsync() must have fewer than 50 ProductIdentifiers in the input.
+rank-one: error MarketplaceService:RankProductsAsync() Cannot be called from the Server.
+recommend-empty: error MarketplaceService:RecommendTopProductsAsync() Cannot be called from the Server.
+recommend-asset: error MarketplaceService:RecommendTopProductsAsync() Cannot be called from the Server.
+recommend-number: error MarketplaceService:RecommendTopProductsAsync() Cannot be called from the Server.
+recommend-game-pass: error MarketplaceService:RecommendTopProductsAsync() Cannot be called from the Server.
+badge-info: waits
+badge-info-zero: error Invalid badgeId
+badge-info-negative: error Invalid badgeId
+badge-info-text: error Unable to cast string to int64
+corescript-localizations: ok 0 
+country-region-part: error Instance was not a player
+country-region-nil: error Argument 1 missing or nil
+create-place: error CreatePlaceAsync templatePlaceId <= 0, should be a positive value
+create-place-description: error CreatePlaceAsync templatePlaceId <= 0, should be a positive value
+package-ids: waits
+game-places: waits
+save-place: error Game:SavePlace placeID is not valid!
+save-place-params: error Game:SavePlace placeID is not valid!
+search-audio: waits
+search-audio-part: error Argument 1 is invalid: expected 'AudioSearchParams' instance type
+search-audio-nil: error Argument 1 missing or nil
+session-encrypted: ok 
+session-encrypted-empty-key: ok 
+session-encrypted-text-id: ok 
+session-encrypted-no-key: error Argument 2 missing or nil
+unregister-default: ok 
+unregister-default-after-register: ok 
+unregister-default-part: error Expected ':' not '.' calling member function UnregisterDefaultEncryptionKey
+unregister-default-none: error Expected ':' not '.' calling member function UnregisterDefaultEncryptionKey
+unregister-default-extra: ok 
+unregister-default-twice: ok 
+free-decals: waits
+free-decals-negative: waits
+free-decals-text: error Unable to cast string to int
+free-decals-none: error Argument 2 missing or nil
+free-models: waits
+free-models-text: error Unable to cast string to int
+animations: waits
+animations-text: error Unable to cast string to User
+animations-none: error Argument 1 missing or nil

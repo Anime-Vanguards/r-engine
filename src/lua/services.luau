@@ -1454,7 +1454,11 @@ Method("BadgeService", "GetBadgeInfoAsync", function(_, BadgeId)
 	if type(BadgeId) == "number" and BadgeId <= 0 then
 		error("Invalid badgeId", 0)
 	end
-	Missing("BadgeService", "GetBadgeInfoAsync") return { Name = "Badge", Description = "", IconImageId = 0, IsEnabled = true }
+	Missing("BadgeService", "GetBadgeInfoAsync")
+	if coroutine.isyieldable() then
+		task.wait(0.2)
+	end
+	return { Name = "Badge", Description = "", IconImageId = 0, IsEnabled = true }
 end)
 Method("GroupService", "GetGroupInfoAsync", function()
 	return R.NoWeb("GroupService:GetGroupInfoAsync() failed because HTTP unknown error (HttpError: ConnectFail)", 2) -- (R.NoWeb, below)
@@ -5342,13 +5346,20 @@ do
 	local function IsServer()
 		return game:GetService("RunService"):IsServer()
 	end
-	-- the subscription methods: an empty id first, then the side ("Can only call <name> from Script with RunContext = Server")
+	-- the subscription methods: an empty id first, then one that does not start "EXP-" (as PromptSubscriptionPurchase's), then the
+	-- side ("Can only call <name> from Script with RunContext = Server")
+	local function SubscriptionId(Id)
+		if Id == "" then
+			error("Missing SubscriptionId", 0)
+		elseif string.sub(Id, 1, 4) ~= "EXP-" then
+			error("Invalid SubscriptionId", 0)
+		end
+	end
 	for _, Name in { "GetUserSubscriptionDetailsAsync", "GetUserSubscriptionPaymentHistoryAsync" } do
 		local Stand = Before(Name)
 		Method(Marketplace, Name, function(Self, Player, Id, ...)
-			if Id == "" then
-				error("Missing SubscriptionId", 0)
-			elseif not IsServer() then
+			SubscriptionId(Id)
+			if not IsServer() then
 				error(`Can only call {Name} from Script with RunContext = Server`, 0)
 			end
 			return Stand(Self, Player, Id, ...)
@@ -5357,9 +5368,7 @@ do
 	do
 		local Stand = Before("GetSubscriptionProductInfoAsync")
 		Method(Marketplace, "GetSubscriptionProductInfoAsync", function(Self, Id, ...)
-			if Id == "" then
-				error("Missing SubscriptionId", 0)
-			end
+			SubscriptionId(Id)
 			return Stand(Self, Id, ...)
 		end)
 	end
@@ -5434,8 +5443,10 @@ do
 			end
 			for Index, Item in List do
 				local Type = if type(Item) == "table" then Item.InfoType else nil
-				if typeof(Type) ~= "EnumItem" or Type.EnumType ~= Enum.InfoType or type(Item.Id) ~= "number" then
+				if typeof(Type) ~= "EnumItem" or Type.EnumType ~= Enum.InfoType then
 					error(`{Name}: Invalid ProductIdentifier at index {Index}`, 0)
+				elseif Item.Id == nil then
+					error(`{Name}: ProductIdentifier at index {Index} does not contain 'Id'`, 0)
 				elseif not Supported(Type) then
 					error(`{Name}: Found Unsupported InfoType at index {Index}. {Unsupported}`, 0)
 				end
@@ -5459,6 +5470,36 @@ do
 				end
 			end
 			return Stand(Self, Types, ...)
+		end)
+	end
+end
+
+-- AssetService's creating and saving methods, what they refuse at once (0.751, our recording tool's client and server:
+-- tools/parity/probes/world_service_answers.luau, world_create_asset.luau): a save in a place that is not published, or to a place id
+-- that is none; a clone of a template id that is none (a client is refused first: lua/sides.rs); an asset made outside Studio.
+do
+	local Save = R.Unemulated("AssetService", "SavePlaceAsync")
+	Method("AssetService", "SavePlaceAsync", function(Self, Parameters, ...)
+		local PlaceId = if type(Parameters) == "table" and Parameters.PlaceId ~= nil then Parameters.PlaceId else game.PlaceId
+		if type(PlaceId) == "number" and PlaceId <= 0 then
+			error("Game:SavePlace placeID is not valid!", 0)
+		end
+		return Save(Self, Parameters, ...)
+	end)
+	local Clone = R.Unemulated("AssetService", "CreatePlaceAsync")
+	Method("AssetService", "CreatePlaceAsync", function(Self, Name, TemplateId, ...)
+		if TemplateId <= 0 then
+			error("CreatePlaceAsync templatePlaceId <= 0, should be a positive value", 0)
+		end
+		return Clone(Self, Name, TemplateId, ...)
+	end)
+	for _, Name in { "CreateAssetAsync", "CreateAssetVersionAsync" } do
+		local Create = R.Unemulated("AssetService", Name)
+		Method("AssetService", Name, function(...)
+			if not game:GetService("RunService"):IsStudio() then
+				error("CreateAssetAsync and CreateAssetVersionAsync can only be used in Studio or Open Cloud Luau execution tasks", 0)
+			end
+			return Create(...)
 		end)
 	end
 end

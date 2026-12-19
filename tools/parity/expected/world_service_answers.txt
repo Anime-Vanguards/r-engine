@@ -1,0 +1,69 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/world_service_answers/20261219T233451Z-8fad
+# captured: 2026-12-19
+developer-products: waits
+roblox-subscription: error Can only call GetRobloxSubscriptionDetailsAsync from Script with RunContext = Server
+roblox-subscription-part: error Argument 1 is invalid: expected 'Player' instance type
+roblox-subscription-none: error Argument 1 missing or nil
+subscription-info: waits
+subscription-info-not-exp: error Invalid SubscriptionId
+subscription-info-none: error Argument 1 missing or nil
+price-levels: error MarketplaceService:GetUsersPriceLevelsAsync() can only be called on the server
+price-levels-empty: error MarketplaceService:GetUsersPriceLevelsAsync() must have at least one user ID
+price-levels-text: error MarketplaceService:GetUsersPriceLevelsAsync() can only be called on the server
+price-levels-number: error Unable to cast double to Array
+user-subscription: error Can only call GetUserSubscriptionDetailsAsync from Script with RunContext = Server
+user-subscription-not-exp: error Invalid SubscriptionId
+user-subscription-part: error Argument 1 is invalid: expected 'Player' instance type
+payment-history: error Can only call GetUserSubscriptionPaymentHistoryAsync from Script with RunContext = Server
+payment-history-not-exp: error Invalid SubscriptionId
+payment-history-part: error Argument 1 is invalid: expected 'Player' instance type
+open-shop-nil: ok 
+open-shop-part: ok 
+vip-server-nil: error MarketplaceService:PromptVIPServerPurchase(): player should be of type Player.
+vip-server-part: error MarketplaceService:PromptVIPServerPurchase(): player should be of type Player.
+rank-empty: error MarketplaceService:RankProductsAsync() must have at least one ProductIdentifier.
+rank-asset: error MarketplaceService:RankProductsAsync(): Found Unsupported InfoType at index 1. Only GamePass and Product are currently supported.
+rank-no-id: error MarketplaceService:RankProductsAsync(): ProductIdentifier at index 1 does not contain 'Id'
+rank-number: error MarketplaceService:RankProductsAsync(): Invalid ProductIdentifier at index 1
+rank-51: error MarketplaceService:RankProductsAsync() must have fewer than 50 ProductIdentifiers in the input.
+rank-one: waits
+recommend-empty: error MarketplaceService:RecommendTopProductsAsync() must specify at least InfoType
+recommend-asset: error MarketplaceService:RecommendTopProductsAsync(): Found Unsupported InfoType at index 0. Only GamePass and Product are currently supported.
+recommend-number: error MarketplaceService:RecommendTopProductsAsync(): Invalid InfoType at index 0
+recommend-game-pass: waits
+badge-info: waits
+badge-info-zero: error Invalid badgeId
+badge-info-negative: error Invalid badgeId
+badge-info-text: error Unable to cast string to int64
+corescript-localizations: ok 0 
+country-region-part: error Instance was not a player
+country-region-nil: error Argument 1 missing or nil
+create-place: error CreatePlaceAsync can only be called from a server script, aborting create function
+create-place-description: error CreatePlaceAsync can only be called from a server script, aborting create function
+package-ids: waits
+game-places: waits
+save-place: error Game:SavePlace placeID is not valid!
+save-place-params: error Game:SavePlace placeID is not valid!
+search-audio: waits
+search-audio-part: error Argument 1 is invalid: expected 'AudioSearchParams' instance type
+search-audio-nil: error Argument 1 missing or nil
+session-encrypted: ok 
+session-encrypted-empty-key: ok 
+session-encrypted-text-id: ok 
+session-encrypted-no-key: error Argument 2 missing or nil
+unregister-default: ok 
+unregister-default-after-register: ok 
+unregister-default-part: error Expected ':' not '.' calling member function UnregisterDefaultEncryptionKey
+unregister-default-none: error Expected ':' not '.' calling member function UnregisterDefaultEncryptionKey
+unregister-default-extra: ok 
+unregister-default-twice: ok 
+free-decals: waits
+free-decals-negative: waits
+free-decals-text: error Unable to cast string to int
+free-decals-none: error Argument 2 missing or nil
+free-models: waits
+free-models-text: error Unable to cast string to int
+animations: waits
+animations-text: error Unable to cast string to User
+animations-none: error Argument 1 missing or nil

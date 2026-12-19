@@ -1,0 +1,12 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/world_create_asset/20261219T233450Z-8fad
+# captured: 2026-12-19
+create: error CreateAssetAsync and CreateAssetVersionAsync can only be used in Studio or Open Cloud Luau execution tasks
+create-image: error CreateAssetAsync and CreateAssetVersionAsync can only be used in Studio or Open Cloud Luau execution tasks
+create-none: error Argument 2 missing or nil
+create-number: error Unable to cast value to Object
+create-no-type: error Argument 2 missing or nil
+create-type-text: error Unable to cast string to AssetType
+version: error CreateAssetAsync and CreateAssetVersionAsync can only be used in Studio or Open Cloud Luau execution tasks
+version-no-id: error Argument 3 missing or nil
+version-id-text: error Unable to cast string to int64
