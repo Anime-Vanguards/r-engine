@@ -71,10 +71,13 @@ A category's bar is the sum of its groups. `failing` may list fewer cases than `
 older data does not have) fewer than `match`; the page says how many it leaves out. A failing case may give `match`
 and `total` instead of a `note`: how many of its results (or frames: `unit`) match Roblox, of how many. The page then
 draws it as a small bar with its share. `path` and `line` link a case's results page to its source at `commit`.
-A group may also list `unscored`: cases it does not score, each `{ "name": "...", "reason": "..." }` (a scene whose
-Roblox frames cannot decide it, say). They are in no bar, nor in `total`; the pages count them apart, and the group's
-page lists them below the scored cases with their reasons. A group that scores nothing has `total` 0 and reads "N not
-scored" in place of a bar.
+A group may also list `notRun`: cases the run behind the page could not check, each `{ "name": "...", "reason": "..." }`
+with what it lacked ("not run here"), and `unscored`: cases it does not score, in the same form (a scene whose Roblox
+frames cannot decide it, say). Neither is in a bar nor in `total`: each row gives its matches, misses and cases not run
+here apart, and the group's page lists them below the scored cases with their reasons. A group that scores nothing has
+`total` 0 and reads "N not run here" or "N not scored" in place of a bar. A case with `"installed": { "studio": "...",
+"date": "...", "commit": "..." }`, matching or not, was checked in a maintainers' run (r-interface and r-object have
+one; the page code is the same file in the three repositories).
 `build.mjs` refuses data that does not validate (`validate()` in `render.mjs`).
 
 ## Results (results.json)
