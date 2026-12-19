@@ -1,0 +1,43 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/world_appearance_reads/20261219T220855Z-b186
+# captured: 2026-12-19
+meshpart-doublesided: ok false
+meshpart-doublesided-write: ok true
+union-usepartcolor: ok false
+negate-usepartcolor: ok false
+union-usepartcolor-write: ok true
+union-one-color: UnionOperation usepartcolor false color Color3(1, 0, 0)
+union-two-colors: UnionOperation usepartcolor false color Color3(1, 0, 0)
+subtract-one-color: UnionOperation usepartcolor false color Color3(1, 0, 0)
+subtract-two-colors: UnionOperation usepartcolor false color Color3(1, 0, 0)
+intersect-one-color: IntersectOperation usepartcolor false color Color3(1, 0, 0)
+intersect-two-colors: IntersectOperation usepartcolor false color Color3(1, 0, 0)
+decal-new: ok  Content(None, nil) 
+decal-colormap-write: ok rbxassetid://123 Content(Uri, rbxassetid://123) rbxassetid://123
+decal-colormapcontent-write: ok rbxassetid://456 Content(Uri, rbxassetid://456) rbxassetid://456
+decal-colormapcontent-none: ok  Content(None, nil)
+decal-texture-write: ok rbxassetid://789 Content(Uri, rbxassetid://789) rbxassetid://789
+decal-colormap-number-text: ok 789 Content(Uri, 789)
+decal-colormap-empty: ok  Content(None, nil)
+texture-offsetv-new: ok 0
+texture-offsetv-tenth: ok 0.10000000149011612
+texture-offsetv-large: ok -123456792
+texture-offsetv-nan: ok true
+texture-offsetv-huge: ok true
+texture-offsetv-string: ok 2.5
+lighting-colorshift: ok Color3(0, 0, 0) Color3(0, 0, 0)
+lighting-colorshift-out-of-range: ok Color3(2, -1, 0.5) Color3(-0.5, 3, 1)
+beam-settextureoffset-default: ok 
+beam-settextureoffset-number-text: ok 
+beam-settextureoffset-text: error Unable to cast string to float
+beam-settextureoffset-table: error Unable to cast Array to float
+beam-settextureoffset-part: error Expected ':' not '.' calling member function SetTextureOffset
+trail-clear: ok 
+trail-clear-extra: ok 
+trail-clear-part: error Expected ':' not '.' calling member function Clear
+trail-clear-none: error Expected ':' not '.' calling member function Clear
+trail-clear-beam: error Expected ':' not '.' calling member function Clear
+insertpoint: ok Vector3(0, 0, 0)
+insertpoint-write: ok Vector3(1, 2, 3)
+pgs: ok true
+bypass: ok false false
