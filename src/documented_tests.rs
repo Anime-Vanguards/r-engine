@@ -1297,3 +1297,23 @@ fn a_clients_camera_state_and_stream_requests_raise_without_their_features() {
     );
     assert_eq!(missing, NOTHING);
 }
+
+/// A server's Player:GetCameraState and RequestStreamAroundAsync raise the same as a client's while Workspace.AuthorityMode is
+/// Automatic and streaming is off (recorded on a play test's server)
+#[test]
+fn a_servers_camera_state_and_stream_requests_raise_without_their_features() {
+    let missing = run(
+        Options { mode: "play".into(), run_context: RunContext::Server, ..Options::default() },
+        r##"
+        local Player = game:GetService("Players"):GetPlayers()[1]
+        assert(Player, "a player")
+        assert(workspace.AuthorityMode == Enum.AuthorityMode.Automatic)
+        local Got, Message = pcall(function() return Player:GetCameraState() end)
+        assert(not Got and Message == "GetCameraState requires Server Authority to be enabled", tostring(Message))
+        Got, Message = pcall(function() return Player:RequestStreamAroundAsync(Vector3.zero) end)
+        assert(not Got and Message == "Workspace.StreamingEnabled is false, cannot RequestStreamAroundAsync", tostring(Message))
+        "##,
+        1.0,
+    );
+    assert_eq!(missing, NOTHING);
+}

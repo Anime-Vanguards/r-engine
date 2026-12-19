@@ -969,6 +969,8 @@ Everything about the emulated client and its player comes from one `ClientProfil
 With `Workspace.StreamingEnabled`, each player receives nearby Workspace parts and their descendants.
 The server uses `StreamingTargetRadius` around the player's `ReplicationFocus` or character root, plus any
 parts added with `AddReplicationFocus`, and for 10 seconds around a position given to `RequestStreamAroundAsync`.
+Without streaming, `RequestStreamAroundAsync` raises on either side, as a play test does; `Player:GetCameraState` raises
+unless `Workspace.AuthorityMode` is `Server`.
 A player without a focus (no character yet) receives no parts. Persistent models stay visible, also those
 `AddPersistentPlayer` names the player for, and atomic models enter together when any part comes into range. With
 `ModelStreamingBehavior` `Improved` a model enters with the first of its parts. `Workspace.PersistentLoaded` fires on the
