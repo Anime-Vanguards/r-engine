@@ -8405,7 +8405,7 @@ fn text_service_measures_text_bounds_without_a_text_layer() {
     assert_eq!(
         missing,
         [
-            "TextService.GetTextBoundsAsync of rbxassetid://12187365364 Regular Normal (no open font file to measure it with; measured as SourceSans)",
+            "TextService.GetTextBoundsAsync of rbxassetid://12187365364 Regular Normal (its font file could not be had: rbxassetid://12187365364: this run downloads no assets; measured as SourceSans)",
             "TextService.GetTextBoundsAsync of rich text markup (measured as plain text)",
         ]
     );
