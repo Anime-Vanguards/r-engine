@@ -58,11 +58,13 @@ impl Plane {
 }
 
 /// Where a piece of the boundary came from: its part's Color and the face of that part (its NormalId's Value + 1, 0 where the face
-/// has no NormalId of its own), kept through every split for the result's mesh ([`mesh_bytes`])
+/// has no NormalId of its own), and whether it lies on a curved surface (a ball's, a cylinder's side), kept through every split
+/// for the result's mesh ([`mesh_bytes`])
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Tag {
     pub color: [u8; 3],
     pub face: u8,
+    pub smooth: bool,
 }
 
 /// Triangles in a part's frame, each with the [`Tag`] of the part it came from
@@ -325,7 +327,7 @@ fn shape_polygons(shape: Shape, half: DVec3, to_world: impl Fn(DVec3) -> DVec3) 
         }
         Shape::Ball => {
             let r = half.min_element();
-            let (around, down) = (16usize, 8usize);
+            let (around, down) = (32usize, 16usize);
             let at = |i: usize, j: usize| {
                 let (theta, phi) = (std::f64::consts::TAU * i as f64 / around as f64, std::f64::consts::PI * j as f64 / down as f64);
                 to_world(DVec3::new(r * phi.sin() * theta.cos(), r * phi.cos(), r * phi.sin() * theta.sin()))
@@ -338,6 +340,7 @@ fn shape_polygons(shape: Shape, half: DVec3, to_world: impl Fn(DVec3) -> DVec3) 
                     polygons.extend(Polygon::new(points).map(|mut polygon| {
                         // (wound outward whatever the angles' order: the normal agrees with the direction from the centre)
                         if polygon.plane.normal.dot(polygon.points[0] - to_world(DVec3::ZERO)) < 0.0 { polygon.flip(); }
+                        polygon.tag.smooth = true;
                         polygon
                     }));
                 }
@@ -346,7 +349,7 @@ fn shape_polygons(shape: Shape, half: DVec3, to_world: impl Fn(DVec3) -> DVec3) 
         }
         Shape::Cylinder => {
             let r = y.min(z);
-            let sides = 24usize;
+            let sides = 32usize;
             let ring = |side: f64| -> Vec<DVec3> {
                 (0..sides).map(|i| {
                     let theta = std::f64::consts::TAU * i as f64 / sides as f64;
@@ -357,7 +360,10 @@ fn shape_polygons(shape: Shape, half: DVec3, to_world: impl Fn(DVec3) -> DVec3) 
             let mut polygons = Vec::new();
             for i in 0..sides {
                 let j = (i + 1) % sides;
-                polygons.extend(Polygon::new(vec![to_world(left[i]), to_world(left[j]), to_world(right[j]), to_world(right[i])]));
+                polygons.extend(Polygon::new(vec![to_world(left[i]), to_world(left[j]), to_world(right[j]), to_world(right[i])]).map(|mut side| {
+                    side.tag.smooth = true;
+                    side
+                }));
             }
             polygons.extend(Polygon::new(right.iter().map(|&p| to_world(p)).collect()).map(|mut cap| { cap.tag.face = 1; cap }));
             polygons.extend(Polygon::new(left.iter().rev().map(|&p| to_world(p)).collect()).map(|mut cap| { cap.tag.face = 4; cap }));
@@ -577,8 +583,9 @@ fn bodies(triangles: &[([DVec3; 3], Tag)]) -> Vec<Vec<usize>> {
 }
 
 /// The result's mesh for a renderer, the property `REngineMesh` (a BinaryString of our own, little-endian, no padding): `RENGMESH`,
-/// version 1 (u32), the vertex count V and triangle count T (u32 each), V positions and V normals (3 f32 each, the triangle's own
-/// flat normal), V colours (RGBA u8, the source part's Color, alpha 255), V source faces (u8: [`Tag`]'s face), T triangles (3 u32
+/// version 1 (u32), the vertex count V and triangle count T (u32 each), V positions and V normals (3 f32 each: the triangle's own
+/// flat normal, or on a curved surface the mean of the curved triangles' normals at that corner within [`SMOOTH_ANGLE`] of its
+/// own, so a ball or a cylinder's side in a result shades round as its part did), V colours (RGBA u8, the source part's Color, alpha 255), V source faces (u8: [`Tag`]'s face), T triangles (3 u32
 /// each, counter-clockwise seen from outside). Each triangle has its own three vertices. Positions are in the part's frame at its
 /// size when made (the `InitialSize` beside it).
 pub(crate) fn mesh_bytes(triangles: &[([Vec3; 3], Tag)]) -> Vec<u8> {
@@ -589,9 +596,8 @@ pub(crate) fn mesh_bytes(triangles: &[([Vec3; 3], Tag)]) -> Vec<u8> {
     for (t, _) in triangles {
         for p in t { for v in p.to_array() { out.extend_from_slice(&v.to_le_bytes()); } }
     }
-    for (t, _) in triangles {
-        let normal = (t[1] - t[0]).cross(t[2] - t[0]).normalize_or_zero();
-        for _ in 0..3 { for v in normal.to_array() { out.extend_from_slice(&v.to_le_bytes()); } }
+    for normal in vertex_normals(triangles) {
+        for v in normal.to_array() { out.extend_from_slice(&v.to_le_bytes()); }
     }
     for (_, tag) in triangles {
         for _ in 0..3 { out.extend_from_slice(&[tag.color[0], tag.color[1], tag.color[2], 255]); }
@@ -599,6 +605,37 @@ pub(crate) fn mesh_bytes(triangles: &[([Vec3; 3], Tag)]) -> Vec<u8> {
     for (_, tag) in triangles { out.extend_from_slice(&[tag.face; 3]); }
     for index in 0..count * 3 { out.extend_from_slice(&index.to_le_bytes()); }
     out
+}
+
+/// How far apart two curved triangles' normals may be for a corner they share to shade as one surface: a seam where a part's
+/// curved surface meets another's stays sharp (a ball of 32 x 16 facets turns about 11° from one to the next)
+const SMOOTH_ANGLE: f32 = 60.0;
+
+/// Each triangle corner's normal for [`mesh_bytes`], three per triangle in order
+fn vertex_normals(triangles: &[([Vec3; 3], Tag)]) -> Vec<Vec3> {
+    let flat: Vec<Vec3> = triangles.iter().map(|(t, _)| (t[1] - t[0]).cross(t[2] - t[0]).normalize_or_zero()).collect();
+    let key = |p: Vec3| (p * 1e4).round().as_ivec3();
+    let mut at: FxHashMap<glam::IVec3, Vec<usize>> = FxHashMap::default();
+    for (index, (t, tag)) in triangles.iter().enumerate() {
+        if tag.smooth {
+            for &p in t { at.entry(key(p)).or_default().push(index); }
+        }
+    }
+    let near = SMOOTH_ANGLE.to_radians().cos();
+    let mut normals = Vec::with_capacity(triangles.len() * 3);
+    for (index, (t, tag)) in triangles.iter().enumerate() {
+        for &p in t {
+            let own = flat[index];
+            let normal = if tag.smooth {
+                let sum: Vec3 = at[&key(p)].iter().map(|&other| flat[other]).filter(|other| other.dot(own) >= near).sum();
+                sum.try_normalize().unwrap_or(own)
+            } else {
+                own
+            };
+            normals.push(normal);
+        }
+    }
+    normals
 }
 
 /// [`mesh_bytes`] read back: each triangle with its first corner's colour and face
@@ -615,7 +652,7 @@ pub(crate) fn mesh_of(bytes: &[u8]) -> Option<Vec<([Vec3; 3], Tag)>> {
         let (a, b, c) = (corner(0)?, corner(1)?, corner(2)?);
         let point = |v: usize| Some(Vec3::new(float(positions + v * 12)?, float(positions + v * 12 + 4)?, float(positions + v * 12 + 8)?));
         let rgb = bytes.get(colours + a * 4..colours + a * 4 + 3)?;
-        Some(([point(a)?, point(b)?, point(c)?], Tag { color: [rgb[0], rgb[1], rgb[2]], face: *bytes.get(faces + a)? }))
+        Some(([point(a)?, point(b)?, point(c)?], Tag { color: [rgb[0], rgb[1], rgb[2]], face: *bytes.get(faces + a)?, smooth: false }))
     }).collect()
 }
 
@@ -683,7 +720,7 @@ fn made_triangles(state: &State, ids: &Ids, part: InstanceId) -> Option<(Tagged,
     });
     kept.or_else(|| {
         let (triangles, made) = crate::meshes_collision::created_shape(state, part)?;
-        let tag = Tag { color: color_of(state, ids, part), face: 0 };
+        let tag = Tag { color: color_of(state, ids, part), face: 0, smooth: false };
         Some((triangles.into_iter().map(|t| (t, tag)).collect(), made))
     })
 }
@@ -696,7 +733,7 @@ fn solid_of(lua: &Lua, engine: &Engine, state: &State, ids: &Ids, part: Instance
     let class = reflection.class(class_id).name.to_string();
     let placed = frame::affine_of(state.dom.raw_get(part, ids.cframe));
     let size = state.dom.raw_get(part, ids.size).and_then(frame::vector_of).unwrap_or(Vec3::ONE);
-    let tag = Tag { color: color_of(state, ids, part), face: 0 };
+    let tag = Tag { color: color_of(state, ids, part), face: 0, smooth: false };
     let mesh = reflection.is_a(class_id, "MeshPart");
     if class == "Terrain" || !reflection.is_a(class_id, "BasePart") {
         return Err(err(format!("{class} is not supported: only parts can be in a solid modelling operation")));
@@ -911,6 +948,33 @@ mod tests {
         edges.values().all(|&n| n == 0)
     }
 
+    /// A block's union with a ball shades the ball round, as Studio draws one (audit-unions, Studio Edit): each corner on the
+    /// ball takes the ball's own normal there, and the block's faces keep theirs
+    #[test]
+    fn a_ball_in_a_union_keeps_its_round_normals() {
+        let cube = block(Vec3::ZERO, Vec3::splat(4.0));
+        let at = Vec3::new(1.5, 1.0, 1.5);
+        let ball = Solid { shape: Solidity::Shape(Shape::Ball), frame: Affine3A::from_translation(at), size: Vec3::splat(5.0), tag: Tag::default() };
+        let (frame, _, triangles) = operate(Operation::Union, &cube, std::slice::from_ref(&ball)).unwrap();
+        let centre = at - frame::translation(&frame);
+        let normals = vertex_normals(&triangles);
+        let (mut round, mut flat) = (0, 0);
+        for (index, (t, tag)) in triangles.iter().enumerate() {
+            for (corner, &p) in t.iter().enumerate() {
+                let normal = normals[index * 3 + corner];
+                if tag.smooth {
+                    let radial = (p - centre).normalize();
+                    assert!(normal.dot(radial) > 0.98, "ball corner {p}: {normal} against {radial}");
+                    round += 1;
+                } else {
+                    assert!(normal.abs().max_element() > 0.999, "block corner {p}: {normal}");
+                    flat += 1;
+                }
+            }
+        }
+        assert!(round > 0 && flat > 0, "{round} {flat}");
+    }
+
     #[test]
     fn solid_modelling_makes_closed_surfaces_of_the_right_volume() {
         let main = block(Vec3::ZERO, Vec3::splat(4.0));
@@ -945,8 +1009,8 @@ mod tests {
     /// part's colour and face; the mesh's bytes read back as written
     #[test]
     fn solid_modelling_splits_bodies_and_keeps_each_parts_colour() {
-        let red = Tag { color: [255, 0, 0], face: 0 };
-        let blue = Tag { color: [0, 0, 255], face: 0 };
+        let red = Tag { color: [255, 0, 0], face: 0, smooth: false };
+        let blue = Tag { color: [0, 0, 255], face: 0, smooth: false };
         let main = Solid { tag: red, ..block(Vec3::new(10.0, 0.0, 0.0), Vec3::splat(2.0)) };
         let apart = Solid { tag: blue, ..block(Vec3::new(20.0, 0.0, 0.0), Vec3::splat(2.0)) };
         let bodies = operate_in_place(Operation::Union, &main, std::slice::from_ref(&apart), true).unwrap();
