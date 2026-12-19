@@ -639,7 +639,7 @@ Say("loaded", S.TimeLength, S.IsPlaying)
     ]);
 }
 
-/// PlayLocalSound: a client's leaves the Sound as it was; a server refuses it
+/// PlayLocalSound: a client's leaves the Sound as it was and takes nothing but a Sound; a server refuses it
 #[test]
 fn play_local_sound_leaves_the_sound_and_a_server_refuses_it() {
     let client = lines_of("local-client", "client", r#"
@@ -648,8 +648,10 @@ Frames(1)
 game:GetService("SoundService"):PlayLocalSound(S)
 Frames(2)
 Say("client", St(S))
+Say("part", pcall(function() game:GetService("SoundService"):PlayLocalSound(Instance.new("Part")) end))
 "#);
     assert!(client.contains(&"client TP=0 Playing=false IsPlaying=false IsPaused=true IsLoaded=true TL=0.5".to_string()), "{client:#?}");
+    assert!(client.contains(&"part false SoundService:PlayLocalSound expects a Sound object.".to_string()), "{client:#?}");
     assert!(!client.iter().any(|line| line.contains("event Played")), "{client:#?}");
     let server = lines_of("local-server", "server", r#"
 local S = New(HALF, "s")

@@ -1,0 +1,27 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/world_sound_reads/20261219T234445Z-a878
+# captured: 2026-12-19
+listener-new: ok CFrame(0 0 0 1 0 0 0 1 0 0 0 1) Enum.ListenerType.Camera nil
+listener-set-cframe: ok CFrame(0 0 0 1 0 0 0 1 0 0 0 1) Enum.ListenerType.CFrame CFrame(1 2 3 1 0 0 0 1 0 0 0 1)
+listener-write: ok CFrame(4 5 6 -4.3711388286737929e-08 0 1 0 1 0 -1 0 -4.3711388286737929e-08) Enum.ListenerType.CFrame CFrame(1 2 3 1 0 0 0 1 0 0 0 1)
+listener-set-camera: ok CFrame(4 5 6 -4.3711388286737929e-08 0 1 0 1 0 -1 0 -4.3711388286737929e-08) Enum.ListenerType.Camera nil
+listener-write-under-camera: ok CFrame(7 8 9 1 0 0 0 1 0 0 0 1) Enum.ListenerType.Camera nil
+listener-set-object-position: ok CFrame(7 8 9 1 0 0 0 1 0 0 0 1) Enum.ListenerType.ObjectPosition Part
+playlocalsound: error SoundService:PlayLocalSound only works on a client.
+playlocalsound-after: playing false played 0 ended 0 children 0 folder 2
+playlocalsound-unparented: error SoundService:PlayLocalSound only works on a client.
+playlocalsound-part: error SoundService:PlayLocalSound only works on a client.
+playlocalsound-nil: error SoundService:PlayLocalSound only works on a client.
+playlocalsound-none: error Argument 1 missing or nil
+playlocalsound-text: error Unable to cast value to Object
+waveform-no-asset: ok {}
+waveform-no-asset-zero: ok {}
+waveform-no-asset-negative: ok {}
+waveform-number-range: error Unable to cast double to NumberRange
+waveform-samples-text: error Unable to cast string to int
+waveform-none: error Argument 2 missing or nil
+clip-evaluator-empty: error AnimationClipProvider:GetClipEvaluatorAsync is not currently enabled
+clip-evaluator-text: error AnimationClipProvider:GetClipEvaluatorAsync is not currently enabled
+clip-evaluator-number: error Unable to cast double to ContentId
+clip-evaluator-table: error Unable to cast Array to ContentId
+clip-evaluator-none: error Argument 1 missing or nil
