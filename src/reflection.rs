@@ -816,6 +816,9 @@ const EVENT_SUPPLEMENT: &[(&str, &[&str])] = &[
             "OnTeleport",
         ],
     ),
+    // (a game script on a client connects to both, and neither fires in a session that is joined: its scripts start after the client
+    // connected; tools/parity/probes/studio_close_network.luau)
+    ("NetworkClient", &["ConnectionAccepted", "ConnectionFailed"]),
     ("UserGameSettings", &["FullscreenChanged", "StudioModeChanged"]),
     // (settings().Studio's theme never changes offline: a signal that never fires; services/settings.rs)
     ("Studio", &["ThemeChanged"]),

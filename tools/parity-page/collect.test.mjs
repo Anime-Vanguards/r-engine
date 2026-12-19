@@ -442,8 +442,10 @@ test('the documented lists come from creator-docs, each entry once, and the page
 		assert.ok(entries.length > 200, `${name}: ${entries.length} entries`);
 		assert.equal(new Set(entries.map((e) => e.name)).size, entries.length, `${name} lists an entry twice`);
 		for (const e of entries) assert.match(e.url, /^https:\/\/create\.roblox\.com\/docs\/reference\/engine\//);
+		// (with no case at all every entry is a gap; with the page's, some are not, and none may be left)
+		assert.equal(documentedGaps(entries, []).length, entries.length, `${name}: an entry is no gap with no case`);
 		const gaps = documentedGaps(entries, caseSources());
-		assert.ok(gaps.length > 0 && gaps.length < entries.length, `${name}: ${gaps.length} of ${entries.length} with no case`);
+		assert.ok(gaps.length < entries.length, `${name}: ${gaps.length} of ${entries.length} with no case`);
 	}
 });
 

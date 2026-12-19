@@ -1,0 +1,9 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_close_network/20261219T235050Z-17ea
+# captured: 2026-12-19
+OnTeleport connect ok RBXScriptConnection
+NetworkClient ok none
+RemoveDefaultLoadingScreen ok 0
+RemoveDefaultLoadingScreen again ok 0
+StreamingIntegrityMode error The current thread cannot read 'StreamingIntegrityMode' (lacking capability PluginOrOpenCloud)
+fired 0 0 0

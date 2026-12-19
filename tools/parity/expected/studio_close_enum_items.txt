@@ -1,0 +1,18 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/studio_close_enum_items/20261219T234641Z-0d97
+# captured: 2026-12-19
+ReplicateInstanceDestroySetting.Default ok Default 0 true Enum.ReplicateInstanceDestroySetting.Default EnumItem 1 3
+ReplicateInstanceDestroySetting.Default from ok true true true true true
+ReplicateInstanceDestroySetting.Disabled ok Disabled 1 true Enum.ReplicateInstanceDestroySetting.Disabled EnumItem 2 3
+ReplicateInstanceDestroySetting.Disabled from ok true true true true true
+ReplicateInstanceDestroySetting.Enabled ok Enabled 2 true Enum.ReplicateInstanceDestroySetting.Enabled EnumItem 3 3
+ReplicateInstanceDestroySetting.Enabled from ok true true true true true
+MembershipType.BuildersClub ok BuildersClub 1 true Enum.MembershipType.BuildersClub EnumItem 2 5
+MembershipType.BuildersClub from ok true true true true true
+MembershipType.TurboBuildersClub ok TurboBuildersClub 2 true Enum.MembershipType.TurboBuildersClub EnumItem 3 5
+MembershipType.TurboBuildersClub from ok true true true true true
+MembershipType.OutrageousBuildersClub ok OutrageousBuildersClub 3 true Enum.MembershipType.OutrageousBuildersClub EnumItem 4 5
+MembershipType.OutrageousBuildersClub from ok true true true true true
+membership order ok None=0 BuildersClub=1 TurboBuildersClub=2 OutrageousBuildersClub=3 Premium=4
+workspace property error ReplicateInstanceDestroySetting is not a valid member of Workspace "Workspace"
+cross compare ok false true
