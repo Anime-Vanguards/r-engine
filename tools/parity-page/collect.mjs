@@ -79,11 +79,22 @@ export function unrecordedProbes(set) {
 // The note of a case with no expected value from an allowed source (README.md, "unmeasured")
 export const UNMEASURED = 'unmeasured';
 
+// Whether an expected file's recording stopped before its probe's end: the probe raised, so its last line is the harness's
+// "probe-error <message>" (a paired probe's under its side's name), and nothing after that call ran
+export function stoppedEarly(path) {
+	if (!existsSync(join(ROOT, path))) return false;
+	return text(path).split(/\r?\n/).some((line) => /^(?:(?:server|client\d*): )?probe-error /.test(line));
+}
+
+// The probes of each group whose matching side stopped early, by path: the probe matches, but it says nothing of a member it
+// names and never reached (probeStatuses)
+const STOPPED = new WeakMap();
+
 // One group of Script API from a set's records. A probe matches only when every expected line printed alike and its expected
 // file is an allowed recording or written from the docs (recording()); any other probe, and each probe with no expected
 // file yet (unrecordedProbes()), is a miss marked unmeasured, with no results page (its lines are not Roblox's by an
 // allowed source). `recordingOf` and `unrecorded` stand in for the files in tests.
-export function probeGroup(set, name, rows, { recordingOf = (probe) => recording(`${expectedDir(set)}/${probe}.txt`), unrecorded = unrecordedProbes(set) } = {}) {
+export function probeGroup(set, name, rows, { recordingOf = (probe) => recording(`${expectedDir(set)}/${probe}.txt`), unrecorded = unrecordedProbes(set), stopped = (probe) => stoppedEarly(`${expectedDir(set)}/${probe}.txt`) } = {}) {
 	const probes = probesDir(set);
 	const expected = expectedDir(set);
 	const scored = rows.filter((row) => !rendered(`${probes}/${row.name}.luau`));
@@ -105,8 +116,10 @@ export function probeGroup(set, name, rows, { recordingOf = (probe) => recording
 		if (row.lines.length !== row.total || row.differ?.length !== row.missing) throw new Error(`collect: the ${set} record of ${row.name} counts ${row.missing} / ${row.total} but lists ${row.differ?.length} / ${row.lines.length}`);
 		if (recordingOf(row.name)) results[row.name] = { lines: row.lines, differ: row.differ };
 	}
+	const group = { name, total: scored.length + unrecorded.length, match: passing.length, failing, passing };
+	STOPPED.set(group, new Set(passing.filter((probe) => stopped(probe.name)).map((probe) => probe.path)));
 	return {
-		group: { name, total: scored.length + unrecorded.length, match: passing.length, failing, passing },
+		group,
 		results,
 		files: measured.map((row) => `${expected}/${row.name}.txt`),
 		sources: new Set(measured.map((row) => recordingOf(row.name))),
@@ -138,13 +151,15 @@ export function scriptsCategory(groups, studio, docs, automation = 0) {
 }
 
 // Each probe file's best outcome over the sets it runs in, from Script API's probe groups: 'match', 'differs' (measured,
-// some line differs) or 'unmeasured', by its path
+// some line differs) or 'unmeasured', by its path. A side that matches a recording that stopped early counts as unmeasured
+// here: the members the probe names after the call that raised were never called, so it can't show them right. Guard each
+// step of such a probe and record it again (README.md).
 export function probeStatuses(groups) {
 	const rank = { unmeasured: 0, differs: 1, match: 2 };
 	const status = new Map();
 	const put = (path, value) => { if (!status.has(path) || rank[value] > rank[status.get(path)]) status.set(path, value); };
 	for (const g of groups) {
-		for (const p of g.passing ?? []) put(p.path, 'match');
+		for (const p of g.passing ?? []) put(p.path, STOPPED.get(g)?.has(p.path) ? 'unmeasured' : 'match');
 		for (const f of g.failing) put(f.path, f.note === UNMEASURED ? 'unmeasured' : 'differs');
 	}
 	return status;

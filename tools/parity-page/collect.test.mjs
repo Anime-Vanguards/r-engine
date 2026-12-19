@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { caseSources, coverageGroups, declaredMembers, documentedGaps, NETWORKING as LISTED_NETWORKING, markedProbes, networkingCategory, networkingGroups, PHYSICS_PROBES as LISTED_PHYSICS, physicsBoard, physicsProbeGroups, probeMarker, withMarkedProbes, physicsCategory, physicsRecorded, physicsScenarios, probeGroup, readDocumented, recording, headerSource, scriptsCategory, UNMEASURED, unrecordedProbes } from './collect.mjs';
+import { caseSources, coverageGroups, declaredMembers, documentedGaps, NETWORKING as LISTED_NETWORKING, markedProbes, networkingCategory, networkingGroups, PHYSICS_PROBES as LISTED_PHYSICS, physicsBoard, physicsProbeGroups, probeMarker, withMarkedProbes, physicsCategory, physicsRecorded, physicsScenarios, probeGroup, probeStatuses, readDocumented, recording, headerSource, scriptsCategory, UNMEASURED, unrecordedProbes } from './collect.mjs';
 import { readReference, scriptable } from './members.mjs';
 import { renderSite, validate, validateResults } from './render.mjs';
 
@@ -468,6 +468,19 @@ test('documented members: a member matches only when a probe that declares it ma
 	assert.throws(() => coverageGroups(statuses, { list, declared: new Map([['p/a.luau', ['Vector3.new()']]]) }), /p\/a\.luau declares Vector3\.new\(\), which members\.json does not list/);
 	const data = { schema: 1, engine: 'r-engine', repo: 'o/r', commit: 'c', measured: 'm', categories: [scriptsCategory(groups, [], false)] };
 	assert.deepEqual(validate(data), []);
+});
+
+test('a probe whose recording stopped early matches, but shows no member it names', () => {
+	const rows = [probe('docs_rotation_curve', ['length-new 0', 'probe-error out of range'], []), probe('docs_tween', ['a'], [])];
+	const stops = { recordingOf: () => 'studio', unrecorded: [], stopped: (name) => name === 'docs_rotation_curve' };
+	const client = probeGroup('client', 'Client', rows, stops).group;
+	assert.equal(client.match, 2);
+	const path = (name) => `tools/parity/probes/${name}.luau`;
+	assert.deepEqual([...probeStatuses([client])], [[path('docs_rotation_curve'), 'unmeasured'], [path('docs_tween'), 'match']]);
+	// (a side that ran to its end shows them, whatever the other side did)
+	const server = probeGroup('server', 'Server', rows.slice(0, 1), { ...stops, stopped: () => false }).group;
+	assert.equal(probeStatuses([client, server]).get(path('docs_rotation_curve')), 'match');
+	assert.equal(probeStatuses([server, client]).get(path('docs_rotation_curve')), 'match');
 });
 
 test('every member a probe declares is in members.json', () => {

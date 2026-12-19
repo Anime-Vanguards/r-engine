@@ -98,6 +98,10 @@ calls to do its job, and only names the list has (the page's tests fail on any o
 that it exists, that a call does not error, or that a value written reads back proves nothing the page states: such a member goes
 on a `-- not counted` line instead, which the page ignores. Ask: if r-engine got this member wrong, would a line catch it?
 
+Guard each step that Roblox may refuse (`pcall`, with the error printed on that step's own line). An unguarded error ends the probe: the
+recording stops at a `probe-error` line, and nothing after it ran. The page counts no member from a side whose recording stopped so, even
+when r-engine stops at the same line.
+
 Every other expected file (captured before 2026-12-16 in simulated headless clients and servers, or by hand with no recording
 kept) and every client or paired probe with no expected file is shown as unmeasured, a miss, until Studio records it. The
 gate (`cargo test --test parity`) still runs them as regression checks.
