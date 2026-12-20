@@ -3285,12 +3285,6 @@
 			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
 		}
 	],
-	"instance_api_texts": [
-		{
-			"line": "key-edge 0 error 5e-324 is not a valid member of Part \"Workspace.Holder\"",
-			"why": "a 0.747 headless client's line: it flushed the subnormal key a script's first run made, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		}
-	],
 	"string_parameter_casts": [
 		{
 			"line": "flushes true",

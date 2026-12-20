@@ -2334,12 +2334,6 @@
 			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"task_order": [
-		{
-			"line": "spawn-running ok thread: ADDR",
-			"why": "this expected file is a 0.747 server's capture (2026-11-14), where task.spawn of the running thread returned it; a Studio 0.751 play test's server raises 'cannot spawn non-suspended coroutine with arguments' there (recording parity-server/task_spawn_dead/2026-12-18-053621-c271d1, and parity/task_order/2026-12-18-041928-713fd5 on the client), which r-engine follows; it waits for this probe's server recording"
-		}
-	],
 	"studio_tween_service_curves": [
 		{
 			"line": "smooth-cframe ok 0.492493 -0.096901 -0.994446",

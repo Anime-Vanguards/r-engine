@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 187 of 189 lines all 3 sessions print alike; frame time 241.6 fps (mean 4.14 ms, sd 0.97 ms, 1.99-6.06 ms over 60 Heartbeats) / 241.3 fps (mean 4.15 ms, sd 0.76 ms, 2.00-5.98 ms over 60 Heartbeats) / 240.3 fps (mean 4.16 ms, sd 0.71 ms, 2.01-5.53 ms over 60 Heartbeats); recording parity/text_filter/2026-12-20-044428-0f36a8
+# captured: 2026-12-20
 none: error Argument 2 missing or nil
 text alone: error Argument 2 missing or nil
 no text: error Argument 1 missing or nil
@@ -127,8 +127,6 @@ translate no sender: error Must only be called from server scripts
 Instance.new TextFilterResult: error Unable to create an Instance of type "TextFilterResult"
 Instance.new TextFilterTranslatedResult: error Unable to create an Instance of type "TextFilterTranslatedResult"
 broadcast first: ok "hello"
-broadcast first logged 1
-  MessageWarning Calling Chat:FilterStringAsync or Chat:FilterStringForBroadcast from LocalScripts is deprecated and will be disabled in the future. Text filtering should be done from server-side Scripts. For more info see: https://devforum.roblox.com/t/deprecating-text-filtering-from-localscripts/46403
 player to player: ok "hello"
 player to player logged 0
 for player: error ChatService:FilterString called on a client, only works from server.

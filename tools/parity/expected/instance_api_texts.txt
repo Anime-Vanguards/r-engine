@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred; the place with StarterPlayer's script folders and TextChatService's configurations, as Studio makes them)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 296 of 297 lines all 3 sessions print alike; frame time 236.5 fps (mean 4.23 ms, sd 1.36 ms, 2.00-9.99 ms over 60 Heartbeats) / 238.4 fps (mean 4.19 ms, sd 1.10 ms, 1.98-8.92 ms over 60 Heartbeats) / 232.1 fps (mean 4.31 ms, sd 1.32 ms, 1.99-11.02 ms over 60 Heartbeats); recording parity/instance_api_texts/2026-12-20-044429-eab844
+# captured: 2026-12-20
 pivot part nil error Argument 1 missing or nil
 pivot model nil error Argument 1 missing or nil
 pivot part string error Unable to cast string to CoordinateFrame
@@ -295,5 +295,4 @@ key-edge 1.0000000000000001e-05 error 0.00001 is not a valid member of Part "Wor
 key-edge 9.99e+20 error 999000000000000000000 is not a valid member of Part "Workspace.Holder"
 key-edge 1.5e+21 error 1.5e+21 is not a valid member of Part "Workspace.Holder"
 key-edge 1.23e-07 error 1.23e-07 is not a valid member of Part "Workspace.Holder"
-key-edge 0 error 5e-324 is not a valid member of Part "Workspace.Holder"
 key-edge 1.7976931348623157e+308 error 1.7976931348623157e+308 is not a valid member of Part "Workspace.Holder"
