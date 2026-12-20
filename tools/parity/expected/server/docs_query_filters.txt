@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_query_filters/20261218T061756Z-4c24
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_query_filters/20261220T043653Z-edba
+# captured: 2026-12-20
 plain ray High, box High Low
 result distance 9 true Slate at 1 11 1 normal 0 1 0
 exclude ray Low, box Low

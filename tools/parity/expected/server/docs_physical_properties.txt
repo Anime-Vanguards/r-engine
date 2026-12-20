@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_physical_properties/20261218T061756Z-4c24
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_physical_properties/20261220T043655Z-edba
+# captured: 2026-12-20
 new-3 2.00000 0.50000 0.25000
 new-5 4.00000 1.50000 0.75000 3.00000 8.00000
 new-6 4.00000 1.50000 0.75000 3.00000 8.00000 0.50000

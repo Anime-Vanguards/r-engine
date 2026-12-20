@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/axis_angle_small/20261218T062011Z-36ab
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/axis_angle_small/20261220T043803Z-edba
+# captured: 2026-12-20
 identity 1 0 0 0 | 0 0 0 1 0 0 0 1 0 0 0 1
 moved 1 0 0 0 | 1 2 3 1 0 0 0 1 0 0 0 1
 step-diagonal 1 0 0 0 | 0 0 0 0.99999994 0 0 0 1 0 0 0 1

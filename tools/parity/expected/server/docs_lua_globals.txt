@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_lua_globals/20261218T061757Z-892d
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_lua_globals/20261220T043645Z-edba
+# captured: 2026-12-20
 G-type table
 VERSION-type string
 assert-returns 1 2 three

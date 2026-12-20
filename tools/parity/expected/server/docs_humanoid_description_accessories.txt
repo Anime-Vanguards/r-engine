@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_humanoid_description_accessories/20261218T061758Z-0907
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_humanoid_description_accessories/20261220T043800Z-edba
+# captured: 2026-12-20
 HatAccessory-get 10 11 without rigid 0
 HatAccessory-set 100
 HairAccessory-get 20 21 without rigid 0

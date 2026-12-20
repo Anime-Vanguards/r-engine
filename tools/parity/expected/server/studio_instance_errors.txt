@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_instance_errors/20261218T061752Z-3a20
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_instance_errors/20261220T043704Z-edba
+# captured: 2026-12-20
 destroyed-parent error The Parent property of Folder is locked, current parent: NULL, new parent Folder
 classname-write error Unable to assign property ClassName. Property is read only
 new-Instance error Unable to create an Instance of type "Instance"

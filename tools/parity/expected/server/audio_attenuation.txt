@@ -1,6 +1,7 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/audio_attenuation/20261218T114111Z-d067
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two of three sessions agree; recording automation/server/audio_attenuation/20261219T232348Z-e3ce
+# captured: 2026-12-19
+# re-recorded: a third take (20261219T220954Z-e5ea) read "phases write 40 0.20000000298023224 | heartbeat 0.20000000298023224 | stepped 0.10000000149011612 | heartbeat 0.10000000149011612" where the two others read as below
 AudioEmitter distance default ok(1) #0 
 AudioEmitter angle default ok(1) #0 
 AudioEmitter set distance simple ok(0) 

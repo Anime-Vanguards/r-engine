@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/style_nesting/20261218T174207Z-c72b
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/style_nesting/20261219T214803Z-7079
+# captured: 2026-12-19
 [Frame]{:Idle} err=[] match=A,B
 [Frame]{> TextLabel} err=[] match=L1,L2
 [Frame]{>> TextLabel} err=[] match=L1,L2

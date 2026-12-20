@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_model_mesh_decal_edges/20261218T061752Z-63a8
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_model_mesh_decal_edges/20261220T043719Z-edba
+# captured: 2026-12-20
 lod-read error The current thread cannot read 'LevelOfDetail' (lacking capability PluginOrOpenCloud)
 lod-write error The current thread cannot write 'LevelOfDetail' (lacking capability PluginOrOpenCloud)
 extents-empty ok 0.00000 0.00000 0.00000

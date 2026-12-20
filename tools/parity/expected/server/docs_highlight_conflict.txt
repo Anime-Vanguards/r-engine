@@ -1,4 +1,4 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_highlight_conflict/20261218T061758Z-3a20
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_highlight_conflict/20261220T043730Z-edba
+# captured: 2026-12-20
 default-FillTransparency 0.50000

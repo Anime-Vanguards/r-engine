@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_path_waypoint/20261218T062006Z-36ab
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_path_waypoint/20261220T043737Z-edba
+# captured: 2026-12-20
 waypoint-defaults 0 0 0 Walk []
 waypoint-position 1 2 3 Walk []
 waypoint-action 4 5 6 Jump []

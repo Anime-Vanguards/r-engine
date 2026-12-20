@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_defaults_adornments/20261218T061753Z-892d
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_defaults_adornments/20261220T043637Z-edba
+# captured: 2026-12-20
 ArcHandles.Axes Axes X, Y, Z
 ArcHandles.Adornee nil nil
 ArcHandles.Color3 Color3 0.0509804, 0.411765, 0.67451

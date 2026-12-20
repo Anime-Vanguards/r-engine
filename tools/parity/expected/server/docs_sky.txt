@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_sky/20261218T061755Z-3a20
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_sky/20261220T043714Z-edba
+# captured: 2026-12-20
 default-CelestialBodiesShown true
 default-SunAngularSize 21.00000
 default-MoonTextureId rbxasset://sky/moon.jpg

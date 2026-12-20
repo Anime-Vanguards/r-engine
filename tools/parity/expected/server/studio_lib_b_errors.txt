@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_lib_b_errors/20261218T061752Z-0907
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_lib_b_errors/20261220T043727Z-edba
+# captured: 2026-12-20
 extract-field-32 error trying to access non-existent bits
 extract-width-0 error invalid argument #3 to 'extract' (width must be positive)
 replace-width-past error trying to access non-existent bits

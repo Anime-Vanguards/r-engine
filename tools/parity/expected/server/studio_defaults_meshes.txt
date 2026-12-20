@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_defaults_meshes/20261218T061752Z-63a8
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_defaults_meshes/20261219T132104Z-c5c4
+# captured: 2026-12-19
 BlockMesh.Offset Vector3 0, 0, 0
 BlockMesh.Scale Vector3 1, 1, 1
 BlockMesh.VertexColor Vector3 1, 1, 1

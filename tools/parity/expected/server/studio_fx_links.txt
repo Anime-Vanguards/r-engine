@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_fx_links/20261218T061752Z-63a8
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_fx_links/20261220T043725Z-edba
+# captured: 2026-12-20
 ParticleEmitter texture->content Uri rbxassetid://111
 ParticleEmitter content->texture "rbxassetid://222"
 ParticleEmitter none->texture ""

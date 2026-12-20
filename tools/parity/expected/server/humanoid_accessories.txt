@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 267 of 269 lines all three sessions print alike; recording automation/server/humanoid_accessories/20261218T114323Z-1689
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 267 of 269 lines all three sessions print alike; recording automation/server/humanoid_accessories/20261219T232436Z-eec6
+# captured: 2026-12-19
 basic call ok 
 basic now parent Basic
 basic now handle 5 5 5 anchored false collide true query true touch true massless false locked false

@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_sequence_errors/20261218T061752Z-892d
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_sequence_errors/20261220T043636Z-edba
+# captured: 2026-12-20
 range-inverted error NumberRange: invalid range
 number-one-keypoint error NumberSequence: requires at least 2 keypoints
 number-first-not-0 error NumberSequence must start at time=0.0

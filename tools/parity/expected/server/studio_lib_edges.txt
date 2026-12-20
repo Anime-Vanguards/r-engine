@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_lib_edges/20261218T061752Z-4c24
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_lib_edges/20261220T043641Z-edba
+# captured: 2026-12-20
 format-e ok 3.296000e+02
 format-E-precision ok 3.296E+02
 format-g-large ok 3e+14

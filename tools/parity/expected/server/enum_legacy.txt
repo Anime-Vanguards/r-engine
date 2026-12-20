@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/enum_legacy/20261218T061753Z-36ab
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/enum_legacy/20261220T043423Z-edba
+# captured: 2026-12-20
 legacy AccessoryType [TeeShirt] ok TShirt 9 Enum.AccessoryType.TShirt false
 legacy AssetType [TeeShirt] ok TShirt 2 Enum.AssetType.TShirt false
 legacy AssetType [TeeShirtAccessory] ok TShirtAccessory 64 Enum.AssetType.TShirtAccessory false

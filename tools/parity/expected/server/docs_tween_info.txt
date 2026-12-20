@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_tween_info/20261218T095638Z-b4ac
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_tween_info/20261220T043408Z-edba
+# captured: 2026-12-20
 defaults 1 Quad Out 0 false 0
 time-only 2.5 Quad Out 0 false 0
 all 0.5 Linear InOut 3 true 0.25

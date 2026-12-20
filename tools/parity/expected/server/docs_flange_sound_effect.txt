@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_flange_sound_effect/20261218T061758Z-0907
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_flange_sound_effect/20261220T043801Z-edba
+# captured: 2026-12-20
 isa-soundeffect true
 Depth-default 0.45000
 Mix-default 0.85000

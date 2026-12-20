@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_lib_errors/20261218T061752Z-892d
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_lib_errors/20261220T043636Z-edba
+# captured: 2026-12-20
 random-0 error invalid argument #1 to 'random' (interval is empty)
 random-5-1 error invalid argument #2 to 'random' (interval is empty)
 random-negative error invalid argument #1 to 'random' (interval is empty)

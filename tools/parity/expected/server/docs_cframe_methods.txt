@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_cframe_methods/20261218T095638Z-b4ac
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_cframe_methods/20261220T043408Z-edba
+# captured: 2026-12-20
 inverse-translation -1 -2 -3 1 0 0 0 1 0 0 0 1
 inverse-turned 3 -2 -1 0 0 -1 0 1 0 1 0 0
 inverse-product-turned 0 0 0 1 0 0 0 1 0 0 0 1

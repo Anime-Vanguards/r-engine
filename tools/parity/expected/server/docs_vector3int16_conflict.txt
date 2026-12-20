@@ -1,5 +1,5 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_vector3int16_conflict/20261218T061753Z-4c24
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_vector3int16_conflict/20261220T043645Z-edba
+# captured: 2026-12-20
 new-round-down-negative -2 0 -7
 div-round-down 3 -3 -2

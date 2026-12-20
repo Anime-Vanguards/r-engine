@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_defaults_constraints/20261218T061753Z-3a20
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_defaults_constraints/20261220T043707Z-edba
+# captured: 2026-12-20
 AlignOrientation.AlignType EnumItem Enum.AlignType.AllAxes
 AlignOrientation.CFrame CFrame 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
 AlignOrientation.LookAtPosition Vector3 0, 0, 0

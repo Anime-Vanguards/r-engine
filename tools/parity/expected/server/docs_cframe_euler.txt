@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_cframe_euler/20261218T095646Z-b412
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_cframe_euler/20261220T043415Z-edba
+# captured: 2026-12-20
 example-xyz rx: 30.00, ry: 45.00, rz: 60.00
 example-yxz rx: 30.00, ry: 45.00, rz: 60.00
 default-is-xyz true

@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_defaults_effects/20261218T061753Z-f4ef
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_defaults_effects/20261220T043643Z-edba
+# captured: 2026-12-20
 Atmosphere.Color Color3 0.7843, 0.6667, 0.4235
 Atmosphere.Decay Color3 0.3608, 0.2353, 0.0549
 Atmosphere.Density 0.395

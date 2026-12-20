@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_anim_defaults/20261218T061753Z-63a8
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_anim_defaults/20261220T043727Z-edba
+# captured: 2026-12-20
 hd-bodytypescale 0.30000
 hd-proportionscale 1.00000
 hd-depthscale 1.00000

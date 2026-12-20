@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/inset_area/20261218T061753Z-0907
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/inset_area/20261220T043732Z-edba
+# captured: 2026-12-20
 TopbarInset 0, 0, 0, 0 GetGuiInset 0, 0 0, 0
 whole 0 0 true true
 GetInsetArea None 0 0 true

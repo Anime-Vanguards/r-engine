@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_enum/20261218T061758Z-4c24
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_enum/20261220T043701Z-edba
+# captured: 2026-12-20
 items-normalid 6 0=Right 1=Top 2=Back 3=Left 4=Bottom 5=Front
 items-axis 3 0=X 1=Y 2=Z
 items-rotationorder 6 0=XYZ 1=XZY 2=YZX 3=YXZ 4=ZXY 5=ZYX

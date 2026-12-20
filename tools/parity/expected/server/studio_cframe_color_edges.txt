@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_cframe_color_edges/20261218T095638Z-b25e
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_cframe_color_edges/20261220T043407Z-edba
+# captured: 2026-12-20
 cframe-look-straight-up ok pos 0.00000 0.00000 0.00000 look 0.00000 1.00000 0.00000 up 1.00000 0.00000 0.00000 right 0.00000 0.00000 -1.00000
 cframe-look-straight-down ok pos 0.00000 0.00000 0.00000 look 0.00000 -1.00000 0.00000 up 1.00000 0.00000 0.00000 right 0.00000 0.00000 1.00000
 cframe-look-at-self ok pos 1.00000 2.00000 3.00000 look nan nan nan up nan nan nan right nan nan nan
