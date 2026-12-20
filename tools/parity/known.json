@@ -2786,5 +2786,19 @@
 			"line": "constraint uneven constraint-05 at 0.4 5 -0.9994962215423584 -0 -0.031738344579935074 0 0.9999997615814209 -0 0.031738344579935074 0 -0.9994962215423584",
 			"why": "the last digits only (under 1e-6): a mix towards a key half a turn away, whose axis Studio takes the other way round"
 		}
+	],
+	"studio_pathfinding_door_heldout": [
+		{
+			"line": "case offset w8 o0.5 t2 r9 Success",
+			"why": "a door exactly as wide as navigation.rs's fitted rule asks, moved along the wall or in a thicker one: Studio's answer turns on the door's place and the wall's thickness too, which the rule (width alone) and r-engine's 1-stud cells do not follow. Recorded after the rule was fitted, as its check; the rule is open"
+		},
+		{
+			"line": "case offset w4 o1 t2 r8 NoPath",
+			"why": "a door exactly as wide as navigation.rs's fitted rule asks, moved along the wall or in a thicker one: Studio's answer turns on the door's place and the wall's thickness too, which the rule (width alone) and r-engine's 1-stud cells do not follow. Recorded after the rule was fitted, as its check; the rule is open"
+		},
+		{
+			"line": "case thick w4 o0 t6 r8 NoPath",
+			"why": "a door exactly as wide as navigation.rs's fitted rule asks, moved along the wall or in a thicker one: Studio's answer turns on the door's place and the wall's thickness too, which the rule (width alone) and r-engine's 1-stud cells do not follow. Recorded after the rule was fitted, as its check; the rule is open"
+		}
 	]
 }

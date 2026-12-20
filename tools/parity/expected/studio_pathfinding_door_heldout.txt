@@ -1,0 +1,32 @@
+# engine: Roblox Studio 0.752.400.7521760 (--headless), a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1), only the 30 of 30 lines all 2 sessions print alike; frame time 195.4 fps (mean 5.12 ms, sd 3.24 ms, 0.00-14.90 ms over 60 Heartbeats) / 240 fps (mean 4.17 ms, sd 0.96 ms, 1.99-6.97 ms over 60 Heartbeats); recording parity/studio_pathfinding_door_heldout/2026-12-20-081200-728477
+# captured: 2026-12-20
+case offset w4 o0.5 t2 r2 Success
+case offset w4 o0.5 t2 r8 NoPath
+case offset w4 o0.5 t2 r9 NoPath
+case offset w6 o0.5 t2 r2 Success
+case offset w6 o0.5 t2 r8 Success
+case offset w6 o0.5 t2 r9 NoPath
+case offset w8 o0.5 t2 r2 Success
+case offset w8 o0.5 t2 r8 Success
+case offset w8 o0.5 t2 r9 Success
+case offset w4 o1 t2 r2 Success
+case offset w4 o1 t2 r8 NoPath
+case offset w4 o1 t2 r9 NoPath
+case offset w6 o1 t2 r2 Success
+case offset w6 o1 t2 r8 Success
+case offset w6 o1 t2 r9 NoPath
+case offset w8 o1 t2 r2 Success
+case offset w8 o1 t2 r8 Success
+case offset w8 o1 t2 r9 Success
+case half w3.5 o0 t2 r8 NoPath
+case half w3.5 o0 t2 r8.5 NoPath
+case half w4.5 o0 t2 r8 Success
+case half w4.5 o0 t2 r8.5 NoPath
+case half w7.5 o0 t2 r8 Success
+case half w7.5 o0 t2 r8.5 Success
+case thick w4 o0 t6 r2 Success
+case thick w4 o0 t6 r8 NoPath
+case thick w4 o0 t6 r9 NoPath
+case thick w8 o0 t6 r2 Success
+case thick w8 o0 t6 r8 Success
+case thick w8 o0 t6 r9 Success

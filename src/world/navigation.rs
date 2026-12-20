@@ -8,7 +8,8 @@
 //!   (own: an agent is one itself). The horizontal space is not the radius itself: a Studio 0.751 play test lets an AgentRadius r
 //!   through a gap twice [`Map::clearance`] wide (tools/parity/probes/studio_pathfinding_door_widths.luau and
 //!   studio_pathfinding_door_fine.luau: doors 2 to 16 studs wide against radii 0.5 to 12, all 285 answers; a client and a server
-//!   alike), so a radius up to 6 passes a 2-stud door.
+//!   alike), so a radius up to 6 passes a 2-stud door. The width alone is not the whole rule: doors exactly that wide, moved along
+//!   the wall or in a thicker one, differ in 3 of studio_pathfinding_door_heldout.luau's 30 cases, recorded after the fit.
 //! - **How it moves:** it walks to a place beside it at most [`STEP`] higher or lower (own). With AgentCanJump it jumps up or down
 //!   [`JUMP_HEIGHT`] studs and across a gap of [`JUMP_REACH`] (own: what a default character can), which the search "attempts to avoid"
 //!   ([`JUMP_COST`]). With AgentCanClimb it climbs a TrussPart, at the cost "Climb", 1 by default. A PathfindingLink takes it from one
@@ -728,7 +729,7 @@ fn modifiers(engine: &Engine) -> (Vec<Region>, Vec<Link>) {
 }
 
 /// The half width an agent of AgentRadius `radius` needs free beside it: max(min(r, 1), round(1.5 r - 10)), halves rounded up (a fit
-/// of a Studio 0.751 play test's 285 answers: module notes)
+/// of a Studio 0.751 play test's 285 answers, which a door's place and its wall's thickness break at the edge: module notes)
 pub(crate) fn clearance_of(radius: f32) -> f32 {
     radius.min(1.0).max((1.5 * radius - 10.0 + 0.5).floor())
 }
