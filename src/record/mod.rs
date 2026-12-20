@@ -30,6 +30,8 @@
 //! - The Terrain's Clouds (a Clouds in the Workspace's Terrain, the only place Roblox draws one) play on
 //!   r-object's `Workspace.Terrain.Clouds` as Lighting's own properties do: every write of the run, its setup's
 //!   at frame 0 (the engine's clouds stand in for the place's, r-object's stage). No Clouds is recorded as an instance.
+//!   A recording that states its Lighting states its clouds too: those the Terrain draws at each frame, the place's from
+//!   frame 0, whichever Clouds that is ([`sample_clouds`]).
 //! - A Studio-only placeholder (the place's hierarchy snapshot gives it a class and a name and no values;
 //!   project::materialize builds it when a script first lists its parent) is the place's own: one that
 //!   draws (an effect, a part, a highlight, a sky) is never drawn, in the world or in Lighting, since the
@@ -1107,6 +1109,10 @@ struct Inner {
     /// The Terrain's Clouds' properties (target [`CLOUDS`]) and what finds those clouds
     clouds: Option<Record>,
     terrain_clouds: Option<TerrainClouds>,
+    /// The hierarchy's version when the Terrain's drawn clouds were last looked for ([`sample_clouds`])
+    clouds_looked: Option<u64>,
+    /// A property of a Clouds in the Terrain was written since
+    clouds_written: bool,
     /// The Terrain's voxels and look as the run changed them (a root Terrain in scene.rbxm, then its changes)
     terrain: TerrainTrack,
     warnings: Vec<String>,
@@ -3153,6 +3159,47 @@ impl TerrainClouds {
         let Some(instance) = state.dom.get(id).filter(|instance| instance.class == self.clouds) else { return false };
         instance.parent.and_then(|parent| state.dom.get(parent)).is_some_and(|terrain| terrain.class == self.terrain && terrain.parent == Some(self.workspace))
     }
+
+    /// Every Clouds in the Workspace's Terrain, in order
+    fn all(self, state: &State) -> impl Iterator<Item = InstanceId> + '_ {
+        let terrain = state.dom.children_of(self.workspace).iter().copied().find(|&child| state.dom.at(child).class == self.terrain);
+        terrain.into_iter().flat_map(|terrain| state.dom.children_of(terrain).iter().copied()).filter(move |&child| state.dom.at(child).class == self.clouds)
+    }
+}
+
+/// The clouds the Terrain draws as the frame leaves them, in a recording that states its light ([`Inner::states_lighting`]): no
+/// place's clouds stand behind it, so the playback sets what is drawn, the place's own from frame 0. That is the first enabled Clouds
+/// in the Terrain (its documentation: `Enabled` is for switching between several), whatever its name, so one added, taken out,
+/// moved, renamed or switched is followed with every value it holds; none drawn after some were is `Enabled` off. A run that never
+/// draws clouds sets nothing. A Studio-only placeholder has no values of its own: only the run's writes to it play.
+fn sample_clouds(inner: &mut Inner, state: &State, engine: &Engine) {
+    let Some(found) = inner.terrain_clouds.filter(|_| inner.states_lighting) else { return };
+    let version = Some(state.dom.structure_version);
+    if !std::mem::take(&mut inner.clouds_written) && inner.clouds_looked == version {
+        return;
+    }
+    inner.clouds_looked = version;
+    let Some(enabled) = engine.reflection.name_id("Enabled") else { return };
+    let mut placeholder = false;
+    let drawn = found.all(state).find(|&id| {
+        let stands_in = state.dom.at(id).has(flags::STUDIO_ONLY);
+        placeholder |= stands_in;
+        !stands_in && state.dom.boolean(id, enabled).unwrap_or(true)
+    });
+    let list = tracked(inner, engine, found.clouds);
+    let Some(mut record) = inner.clouds.take() else { return };
+    let frame = inner.frame;
+    let cursor = if inner.fast_paths { inner.stream.as_deref().map(|s| s.clouds_cursor()) } else { None };
+    if let Some(id) = drawn {
+        for &(name, track, _) in list.iter() {
+            if let Some(value) = current(state, engine, id, name, track) {
+                change_with_cursor(&mut record, name, track, value, frame, cursor);
+            }
+        }
+    } else if !placeholder && record.last.get(&enabled) == Some(&Json::Bool(true)) {
+        change_with_cursor(&mut record, enabled, Track::Plain, Json::Bool(false), frame, cursor);
+    }
+    inner.clouds = Some(record);
 }
 
 /// Transparency as drawn: LocalTransparencyModifier over Transparency.
@@ -4395,6 +4442,7 @@ fn sample(inner: &mut Inner, engine: &Rc<Engine>) {
     }
     crate::timing::time("frames: sample: changes", || sample_changes(inner, &state, engine, lighting, walk));
     sample_terrain(inner, &state, engine);
+    sample_clouds(inner, &state, engine);
     // (styled GUI: the pseudo-instances a client draws)
     if !inner.pseudo.is_empty() || !inner.pseudo_dirty.is_empty() {
         sample_pseudo(inner, &state, engine, walk);
@@ -5376,6 +5424,11 @@ fn sample_changes(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lightin
             continue;
         }
         let clouds = inner.terrain_clouds.is_some_and(|found| found.holds(state, id));
+        // (a recording that states its light takes the drawn clouds whole: sample_clouds)
+        if clouds && inner.states_lighting && !state.dom.at(id).has(flags::STUDIO_ONLY) {
+            inner.clouds_written = true;
+            continue;
+        }
         if Some(id) == lighting_id || clouds {
             if let Some(mut record) = if clouds { inner.clouds.take() } else { inner.lighting.take() } {
                 let tracked_list = tracked(inner, engine, record.class).clone();

@@ -2772,6 +2772,95 @@ end
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A loopback client's recording states the clouds its place's Terrain draws, from the first frame and as the run changes them
+/// (public issue 50): the client takes them at the join, before the recorder is there, so no write of them was seen and a played
+/// place had none. The clouds drawn are the first enabled Clouds in the Terrain, whatever its name (its documentation: they draw as
+/// the Terrain's child, `Enabled` switches between several). A run that never draws clouds sets nothing.
+#[test]
+fn a_loopback_clients_recording_states_the_clouds_its_terrain_draws() {
+    use rbx_dom_weak::{InstanceBuilder, WeakDom};
+    let dir = scratch("place-clouds");
+    let clouds = |name: &str, enabled: bool, cover: f32| InstanceBuilder::new("Clouds").with_name(name).with_property("Enabled", enabled).with_property("Cover", cover).with_property("Density", 0.375f32);
+    let place = |name: &str, held: Option<Vec<InstanceBuilder>>| -> std::path::PathBuf {
+        let workspace = InstanceBuilder::new("Workspace").with_children(held.map(|held| InstanceBuilder::new("Terrain").with_children(held)));
+        let dom = WeakDom::new(InstanceBuilder::new("DataModel").with_child(workspace).with_child(InstanceBuilder::new("Lighting").with_property("Brightness", 3.0f32)));
+        let path = dir.join(name);
+        let file = std::fs::File::create(&path).unwrap();
+        if name.ends_with(".rbxl") { rbx_binary::to_writer(file, &dom, dom.root().children()).unwrap() } else { rbx_xml::to_writer_default(file, &dom, dom.root().children()).unwrap() }
+        path
+    };
+    // the playback's sets of the clouds in a run whose client makes `change` after 0.2 seconds
+    // (a harness file of its own each: a process that keeps its sources reads a path once)
+    let runs = std::cell::Cell::new(0);
+    let record = |place: &Path, change: &str| -> Vec<serde_json::Value> {
+        runs.set(runs.get() + 1);
+        let harness = dir.join(format!("Clouds{}.luau", runs.get()));
+        let source = format!(
+            r#"
+local Terrain = workspace.Terrain
+return {{
+	Client = function()
+		local Clouds = Terrain:FindFirstChildOfClass("Clouds")
+		task.wait(0.2)
+		{change}
+		print("changed {}")
+	end,
+}}
+"#,
+            runs.get()
+        );
+        std::fs::write(&harness, source).unwrap();
+        let out = dir.join("out");
+        let words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--snapshot", &place.to_string_lossy(), "--seconds", "0.5", "--run-context", "loopback", "--out", &out.to_string_lossy()].iter().map(|s| s.to_string()).collect();
+        let summary = run::record(&run::parse(&words, true).unwrap(), &Host::default()).unwrap();
+        assert_eq!(summary["status"], "ok", "{change}: {summary}");
+        let events = std::fs::read_to_string(out.join("events.json")).unwrap();
+        assert!(events.contains(&format!("changed {}", runs.get())), "{change}: its script ran to its end: {events}");
+        let playback: serde_json::Value = serde_json::from_slice(&std::fs::read(out.join("playback.json")).unwrap()).unwrap();
+        playback["actions"].as_array().unwrap().iter().filter(|action| action["target"] == "Workspace.Terrain.Clouds").cloned().collect()
+    };
+    // what they leave the clouds at by a second: Enabled, Cover and Density; None: nothing was set
+    let shown = |actions: &[serde_json::Value], until: f64| -> Option<(bool, f64, f64)> {
+        let last = |name: &str| actions.iter().rfind(|action| action["at"].as_f64().unwrap() <= until && !action["set"][name].is_null()).map(|action| action["set"][name].clone());
+        Some((last("Enabled")?.as_bool()?, last("Cover")?.as_f64()?, last("Density")?.as_f64()?))
+    };
+    let on = (true, 0.5, 0.375);
+    let off = (false, 0.5, 0.375);
+    for name in ["saved.rbxl", "saved.rbxlx"] {
+        let saved = place(name, Some(vec![clouds("Weather", true, 0.5)]));
+        // (Cover 0.5 is a new Clouds' own value: it is stated all the same)
+        assert_eq!(shown(&record(&saved, ""), 0.0), Some(on), "{name}: the place's clouds from the first frame");
+    }
+    let saved = dir.join("saved.rbxl");
+    for (change, ends) in [
+        ("Clouds:Destroy()", off),
+        ("Clouds.Parent = game.ReplicatedStorage", off),
+        ("Clouds.Enabled = false", off),
+        ("Clouds.Name = \"Other\"", on),
+        ("Clouds.Parent = nil Clouds.Parent = Terrain", on),
+        ("Clouds.Parent = nil task.wait(0.1) Clouds.Parent = Terrain", on),
+        ("Clouds.Cover = 0.25 Clouds.Density = 0.75", (true, 0.25, 0.75)),
+        ("Clouds.Parent = nil Clouds.Cover = 0.25 task.wait(0.1) Clouds.Parent = Terrain", (true, 0.25, 0.375)),
+        ("local New = Instance.new(\"Clouds\") New.Cover = 0.75 New.Density = 0.25 New.Parent = Terrain Clouds:Destroy()", (true, 0.75, 0.25)),
+    ] {
+        let actions = record(&saved, change);
+        assert_eq!((shown(&actions, 0.1), shown(&actions, 1.0)), (Some(on), Some(ends)), "{change}: {actions:?}");
+    }
+    // the one switched on of several, then the other
+    let two = place("two.rbxl", Some(vec![clouds("Storm", false, 0.875), clouds("Fair", true, 0.25)]));
+    let actions = record(&two, "Terrain.Storm.Enabled = true Terrain.Fair.Enabled = false");
+    assert_eq!((shown(&actions, 0.1), shown(&actions, 1.0)), (Some((true, 0.25, 0.375)), Some((true, 0.875, 0.375))), "{actions:?}");
+    // none drawn at the start: nothing is set until some are, and then every value they hold
+    for (name, held) in [("off.rbxl", Some(vec![clouds("Clouds", false, 0.25)])), ("none.rbxl", Some(Vec::new())), ("no-terrain.rbxl", None)] {
+        let place = place(name, held);
+        assert!(record(&place, "").is_empty(), "{name}");
+        let change = if name == "off.rbxl" { "Clouds.Enabled = true" } else { "Clouds = Instance.new(\"Clouds\") Clouds.Cover = 0.25 Clouds.Density = 0.375 Clouds.Parent = Terrain" };
+        let actions = record(&place, change);
+        assert_eq!((shown(&actions, 0.1), shown(&actions, 1.0)), (None, Some((true, 0.25, 0.375))), "{name}: {actions:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A place file whose Lighting lacks the engine's migration marker (RBX_LightingTechnologyUnifiedMigration) gives a client and
 /// Studio's edit view the LightingStyle and PrioritizeLightingQuality its Technology becomes, whatever it saves, a Studio play test's
 /// server those too, and a live game's server the file's (project.rs `migrate_place_lighting`: the table, measured on 0.750, and a
