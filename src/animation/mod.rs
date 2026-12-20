@@ -45,7 +45,7 @@ use std::{
     },
 };
 
-use glam::{Affine3A, Quat, Vec3A, Vec4};
+use glam::{Affine3A, Quat, Vec3A};
 use mlua::prelude::*;
 use rustc_hash::FxHashMap;
 
@@ -2436,25 +2436,39 @@ fn cached_clip_samples(clip: &Clip, time: f32, turn: bool) -> Rc<[(Quat, Vec3A)]
 /// One track's sample of a joint: (priority rank, weight, rotation, translation).
 pub type Layer = (u32, f32, Quat, Vec3A);
 
-/// [`blend`] for a single posing track (bit-identical to `blend(&mut [(rank, weight, q, t)])`).
+/// One priority's rotations, already weighted and summed, made whole. Studio rescales twice here and twice again at the end
+/// (studio_anim_weights: two, three, mix and over, all to the last digit).
+fn level(sum: Quat) -> Quat {
+    turns::unit(turns::unit(sum))
+}
+
+/// The priorities' sum with no turn for the weight that is left. That and the sums begin with what is there, never with a zero
+/// turn: adding one would lose the sign of a -0, which a joint's Transform shows (studio_anim_rotations: s).
+fn whole(sum: Option<Quat>, remaining: f32) -> Quat {
+    let Some(mut sum) = sum else { return Quat::IDENTITY };
+    sum.w += remaining.max(0.0);
+    let rotation = level(sum);
+    if rotation.length_squared() > 0.0 { rotation } else { Quat::IDENTITY }
+}
+
+fn add(sum: &mut Option<Quat>, turn: Quat) {
+    *sum = Some(sum.map_or(turn, |sum| sum + turn));
+}
+
 #[inline]
 pub(crate) fn blend_single(weight: f32, q: Quat, t: Vec3A) -> (Quat, Vec3A) {
     let align = |q: Quat| if q.w < 0.0 { -q } else { q };
     let mut remaining = 1.0f32;
-    let mut rotation = Vec4::ZERO;
+    let mut rotation = None;
     let mut translation = Vec3A::ZERO;
     let total = 0.0f32 + weight.max(0.0);
     if total > 0.0 {
-        let level_rotation = Vec4::ZERO + Vec4::from(align(q)) * total;
-        let level_translation = Vec3A::ZERO + t * total;
         let share = total.min(remaining);
-        rotation += level_rotation.normalize_or_zero() * share;
-        translation += level_translation / total * share;
+        add(&mut rotation, level(align(q) * total) * share);
+        translation += (Vec3A::ZERO + t * total) * (share / total);
         remaining -= share;
     }
-    rotation += Vec4::from(Quat::IDENTITY) * remaining.max(0.0);
-    let rotation = Quat::from_vec4(rotation.normalize_or_zero());
-    (if rotation.length_squared() > 0.0 { rotation } else { Quat::IDENTITY }, translation)
+    (whole(rotation, remaining), translation)
 }
 
 /// The blended offset of a joint: priorities from the highest down each take their summed weight, at most what is
@@ -2466,7 +2480,7 @@ pub fn blend(layers: &mut [Layer]) -> (Quat, Vec3A) {
     crate::sort::by(layers, |a, b| b.0.cmp(&a.0));
     let align = |q: Quat| if q.w < 0.0 { -q } else { q };
     let mut remaining = 1.0f32;
-    let mut rotation = Vec4::ZERO;
+    let mut rotation = None;
     let mut translation = Vec3A::ZERO;
     let mut start = 0;
     while start < layers.len() && remaining > 0.0 {
@@ -2478,23 +2492,23 @@ pub fn blend(layers: &mut [Layer]) -> (Quat, Vec3A) {
         if total <= 0.0 {
             continue;
         }
-        let mut level_rotation = Vec4::ZERO;
+        let mut level_rotation = None;
         let mut level_translation = Vec3A::ZERO;
         // (in float32 as measured: the weighted sum, over the level's weight, times its share: 8 studs at 0.4 with 2 at
         // 0.8 give 4, and with 2 at 0.2 give 3.60000014)
         for &(_, weight, q, t) in group {
             let weight = weight.max(0.0);
-            level_rotation += Vec4::from(align(q)) * weight;
+            add(&mut level_rotation, align(q) * weight);
             level_translation += t * weight;
         }
         let share = total.min(remaining);
-        rotation += level_rotation.normalize_or_zero() * share;
-        translation += level_translation / total * share;
+        if let Some(sum) = level_rotation {
+            add(&mut rotation, level(sum) * share);
+        }
+        translation += level_translation * (share / total);
         remaining -= share;
     }
-    rotation += Vec4::from(Quat::IDENTITY) * remaining.max(0.0);
-    let rotation = Quat::from_vec4(rotation.normalize_or_zero());
-    (if rotation.length_squared() > 0.0 { rotation } else { Quat::IDENTITY }, translation)
+    (whole(rotation, remaining), translation)
 }
 
 /// Writes `animator`'s blended pose into its rig's joints, and the rest pose into every other joint of the rig
