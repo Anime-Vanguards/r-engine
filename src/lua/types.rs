@@ -811,12 +811,14 @@ fn connect_as(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue, once: bool, p
         if (flags & crate::signal::FLAG_RENDER_STEPPED) != 0 && engine.options.server() {
             return raise("RenderStepped event can only be used from local scripts");
         }
-        // (the events only Roblox's own scripts connect to: reflection.rs CAPABILITY_EVENTS)
+        // (the events only Roblox's own scripts connect to: reflection.rs CAPABILITY_EVENTS; a plugin's code, the edit run context, holds
+        // PluginOrOpenCloud)
         if (flags & crate::signal::FLAG_CAPABILITY_RESTRICTED) != 0 {
             let label = state.signals.get(id).label.as_bytes();
             if let Some(&(_, event, capability)) = crate::reflection::CAPABILITY_EVENTS
                 .iter()
                 .find(|&&(class, event, _)| label.len() == class.len() + 1 + event.len() && label.starts_with(class.as_bytes()) && label.ends_with(event.as_bytes()))
+                && !(capability == "PluginOrOpenCloud" && engine.options.edit_mode())
             {
                 return raise(format!("The current thread cannot connect '{event}' (lacking capability {capability})"));
             }

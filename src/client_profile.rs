@@ -291,7 +291,8 @@ pub struct Game {
     pub game_id: Option<f64>,
     /// game.CreatorId. Unset: 0
     pub creator_id: Option<f64>,
-    /// game.CreatorType, an Enum.CreatorType item's name. Unset: Group
+    /// game.CreatorType, an Enum.CreatorType item's name. Unset: User, as a Studio session of an unpublished place reads
+    /// (tools/parity/probes/studio_close_data_model.luau)
     pub creator_type: Option<String>,
     /// game.JobId. Unset: ""
     pub job_id: Option<String>,

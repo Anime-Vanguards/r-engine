@@ -104,7 +104,7 @@ const DEFAULT_LINES: [&str; 30] = [
     r#"print settings Enum.SavedQualitySetting.Automatic 1"#,
     r#"print vr false"#,
     r#"print locale en-us en-us US"#,
-    r#"print game 0 0 0 Enum.CreatorType.Group  0  0 false"#,
+    r#"print game 0 0 0 Enum.CreatorType.User  0  0 false"#,
     r#"print policy {"AllowedExternalLinkReferences":0,"AreAdsAllowed":true,"ArePaidRandomItemsRestricted":false,"IsContentSharingAllowed":true,"IsEligibleToPurchaseCommerceProduct":false,"IsEligibleToPurchaseSubscription":true,"IsEndlessContentAutoplayAllowed":true,"IsEndlessContentLoadAllowed":true,"IsPaidItemTradingAllowed":true,"IsPhotoToAvatarAllowed":false,"IsSubjectToChinaPolicies":false,"IsThirdPartyAccountLinkingAllowed":true}"#,
     r#"print owns false false false false false"#,
     r#"missing MarketplaceService.PlayerOwnsAssetAsync is not emulated"#,

@@ -1271,7 +1271,7 @@ fn install_data_model(behaviors: &mut Behaviors, reflection: &Reflection, option
         behaviors.add_getter(data_model, K::JobId as NameId, getter(move |lua, _, _| Ok(string_value(lua, &job_id)?)));
         let creator_id = game.creator_id.unwrap_or(0.0);
         behaviors.add_getter(data_model, K::CreatorId as NameId, getter(move |_, _, _| Ok(LuaValue::Number(creator_id))));
-        let creator_type: Rc<str> = game.creator_type.as_deref().unwrap_or("Group").into();
+        let creator_type: Rc<str> = game.creator_type.as_deref().unwrap_or("User").into();
         behaviors.add_getter(data_model, K::CreatorType as NameId, getter(move |lua, engine, _| {
             Ok(enum_item(lua, engine, "CreatorType", &creator_type)?)
         }));
@@ -1281,6 +1281,16 @@ fn install_data_model(behaviors: &mut Behaviors, reflection: &Reflection, option
         behaviors.add_getter(data_model, K::PrivateServerId as NameId, getter(move |lua, _, _| Ok(string_value(lua, &private_server_id)?)));
         let private_server_owner_id = game.private_server_owner_id.unwrap_or(0.0);
         behaviors.add_getter(data_model, K::PrivateServerOwnerId as NameId, getter(move |_, _, _| Ok(LuaValue::Number(private_server_owner_id))));
+    }
+    // Instance.Capabilities: an empty set until a script writes one, a new value each read (a client and a server alike,
+    // tools/parity/probes/studio_close_sandboxed.luau; the dump records no default)
+    if let (Some(instance), Some(capabilities)) = (class(reflection, "Instance"), name(reflection, "Capabilities")) {
+        behaviors.add_getter(instance, capabilities, getter(move |lua, engine, id| {
+            match crate::lua::instance::read_property(lua, engine, id, capabilities)? {
+                LuaValue::Nil => Ok(engine.prelude().exports.raw_get::<LuaFunction>("CapabilitiesOfMask")?.call(0)?),
+                written => Ok(written),
+            }
+        }));
     }
 }
 

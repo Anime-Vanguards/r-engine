@@ -1,0 +1,21 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/studio_close_sandboxed/20261220T012040Z-45a8
+# captured: 2026-12-20
+mode error SandboxedInstanceMode is not a valid member of Workspace "Workspace"
+mode write error SandboxedInstanceMode is not a valid member of Workspace "Workspace"
+Folder new ok false SecurityCapabilities []
+Model new ok false SecurityCapabilities []
+Script new ok false SecurityCapabilities []
+LocalScript new ok false SecurityCapabilities []
+ModuleScript new ok false SecurityCapabilities []
+Actor new ok false SecurityCapabilities []
+Part new ok false SecurityCapabilities []
+Configuration new ok false SecurityCapabilities []
+workspace ok false []
+folder write ok true [Basic | UI]
+part write ok true [Physics]
+parented write ok true [Basic]
+wrong types ok nil Unable to assign property Capabilities. SecurityCapabilities expected, got EnumItem
+clone ok true [Basic | Audio]
+changed ok Sandboxed Capabilities
+current ok false

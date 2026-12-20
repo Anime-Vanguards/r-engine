@@ -1,0 +1,22 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/studio_close_data_model/20261220T012041Z-45a8
+# captured: 2026-12-20
+PlaceId ok number 0 true
+GameId ok number 0 true
+CreatorId ok number 0 true
+CreatorType ok Enum.CreatorType.User
+PlaceId write error Unable to assign property PlaceId. Property is read only
+GameId write error Unable to assign property GameId. Property is read only
+CreatorId write error Unable to assign property CreatorId. Property is read only
+CreatorType write error Unable to assign property CreatorType. Property is read only
+GraphicsQualityChangeRequest connect ok RBXScriptConnection true
+ServerLowMemoryWarning connect ok RBXScriptConnection true
+ServerRestartScheduled connect ok RBXScriptConnection true
+Close connect ok RBXScriptConnection true
+ServiceRemoving connect ok RBXScriptConnection true
+service made ok KeyframeSequenceProvider
+GraphicsQualityChangeRequest fired 0
+ServerLowMemoryWarning fired 0
+ServerRestartScheduled fired 0
+Close fired 0
+ServiceRemoving fired 0

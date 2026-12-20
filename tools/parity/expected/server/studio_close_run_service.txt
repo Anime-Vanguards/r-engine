@@ -1,0 +1,17 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_close_run_service/20261220T012816Z-c492
+# captured: 2026-12-20
+# docs conflict: SetPredictionMode: the page says "Can only be called on the client."; on a server it returns nothing and raises nothing
+# docs conflict: Misprediction: the page gives it no security; a game script's Connect raises "lacking capability PluginOrOpenCloud"
+BindToAnimationParallel error RunService:BindToAnimationParallel: The calling script must be rooted under an Actor.
+BindToAnimationParallel frequency error RunService:BindToAnimationParallel: The calling script must be rooted under an Actor.
+BindToSimulationParallel error RunService:BindToSimulationParallel: The calling script must be rooted under an Actor.
+BindToSimulationParallel frequency error RunService:BindToSimulationParallel: The calling script must be rooted under an Actor.
+SetPredictionMode ok 0
+SetPredictionMode status ok Authoritative
+SetPredictionMode off ok Authoritative
+SetPredictionMode unparented ok 0
+SetPredictionMode wrong error Unable to cast string to PredictionMode
+Misprediction connect error The current thread cannot connect 'Misprediction' (lacking capability PluginOrOpenCloud)
+Rollback connect ok RBXScriptConnection
+fired 0 0

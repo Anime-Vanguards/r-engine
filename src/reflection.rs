@@ -1178,6 +1178,8 @@ pub const CAPABILITY_EVENTS: &[(&str, &str, &str)] = &[
     ("PlayerScripts", "ComputerMovementModeRegistered", "RobloxScript"),
     ("PlayerScripts", "TouchCameraMovementModeRegistered", "RobloxScript"),
     ("PlayerScripts", "TouchMovementModeRegistered", "RobloxScript"),
+    // (a client and a server alike: tools/parity/probes/studio_close_run_service.luau, where Rollback connects)
+    ("RunService", "Misprediction", "PluginOrOpenCloud"),
     ("ScriptContext", "ErrorDetailed", "RobloxScript"),
 ];
 
