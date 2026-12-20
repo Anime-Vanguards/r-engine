@@ -1,3 +1,3 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/teleport_requests/2026-12-18-041928-b636bd
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 1 of 1 lines all 3 sessions print alike; frame time 238.4 fps (mean 4.19 ms, sd 0.76 ms, 2.21-6.02 ms over 60 Heartbeats) / 238.8 fps (mean 4.19 ms, sd 0.85 ms, 1.98-6.01 ms over 60 Heartbeats) / 215.5 fps (mean 4.64 ms, sd 1.96 ms, 2.00-13.02 ms over 60 Heartbeats); recording parity/teleport_requests/2026-12-20-064753-b3482c
+# captured: 2026-12-20
 a server's calls

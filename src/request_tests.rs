@@ -111,7 +111,7 @@ fn a_harness_lets_teleports_through() {
         [
             "missing TeleportService.TeleportAsync is not emulated",
             "print unanswered nil 00000000-0000-4000-9000-000000000001",
-            "print reserved 00000000-0000-4000-9000-000000000002 00000000-0000-4000-8000-000000000002",
+            "print reserved 00000000-0000-4000-9000-000000000002 ",
             "print no options nil",
             "print stages RequestedFromServer 7 \"\", Started 7 \"\", InProgress 7 \"\"",
             "print options nil",
@@ -124,6 +124,28 @@ fn a_harness_lets_teleports_through() {
             "print data 9 here true",
             "print left true",
             "print late failure Ann Enum.TeleportResult.GameFull full 7 TeleportOptions",
+        ]
+    );
+}
+
+/// Outside Studio a reserved server's private server id comes with its code, as Roblox's documentation says ReserveServerAsync
+/// returns them; unanswered, the call reports itself not emulated
+#[test]
+fn a_live_server_reserves_a_server_with_its_id() {
+    let harness = r#"return function(Context)
+	local Teleport = game:GetService("TeleportService")
+	print("unanswered", Teleport:ReserveServerAsync(7))
+	Context.OnRequest(function() end)
+	print("reserved", Teleport:ReserveServerAsync(7))
+	print("@done")
+end"#;
+    let summary = run_harness("live-reserve", harness, &["--run-context", "server", "--studio", "false"]);
+    assert_eq!(
+        lines(&summary),
+        [
+            "missing TeleportService.ReserveServerAsync is not emulated",
+            "print unanswered nil",
+            "print reserved 00000000-0000-4000-9000-000000000001 00000000-0000-4000-8000-000000000001",
         ]
     );
 }

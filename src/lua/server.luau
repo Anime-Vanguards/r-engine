@@ -1406,9 +1406,9 @@ Method("MessagingService", "PublishAsync", function(_, Name, Message)
 end)
 
 -- TeleportService, the server's side: TeleportAsync, ReserveServer and ReserveServerAsync, the arguments cast as services.luau casts
--- them. The checks, the refusals and what a failed request does are measured in a 0.747 playing server whose session reaches no
--- network (tools/parity/probes/teleport_calls.luau, teleport_requests.luau, loopback/teleport_failed.luau); a request that succeeds
--- is never seen there, so its answers are Roblox's documentation's.
+-- them. The checks and the refusals are a Studio 0.751 play test's server's (tools/parity/probes/teleport_calls.luau,
+-- teleport_requests.luau); the events of a failed request are a 0.747 playing server's whose session reaches no network
+-- (loopback/teleport_failed.luau). A request that succeeds is never seen there, so its answers are Roblox's documentation's.
 --
 -- TeleportAsync checks its options ("Can only specify one of ..."), the place ("Invalid placeId."), the list ("Invalid list of players
 -- for teleport." when empty, "Invalid player for teleport. The invalid instance name is Folder." for its first instance that is no
@@ -1420,7 +1420,9 @@ end)
 -- TeleportInitFailed (Failure, the error, the place, the options themselves). A thread that cannot yield raises "thread is not
 -- yieldable", its request made all the same. With no handler to answer it (Context.OnRequest) a call reports itself not emulated once
 -- its arguments are checked, but for ReserveServer in Studio: a play test's server gives a new code, a GUID in capitals, at once, also on
--- a thread that cannot yield and for place 0 (teleport_calls and teleport_requests, recorded in Studio 0.751 on 2026-12-20).
+-- a thread that cannot yield and for place 0 (teleport_calls and teleport_requests, recorded in Studio 0.751 on 2026-12-20). The private
+-- server id beside it is "" there. A live server gives one: "an access code that can be used to teleport players to a reserved server, along
+-- with the DataModel.PrivateServerId for it" (Roblox's reference, TeleportService:ReserveServerAsync).
 --
 -- A request that succeeds fires OnTeleport (RequestedFromServer, Started, InProgress, each with the place and "") for each listed player
 -- still in the game, on its client too, and returns a TeleportAsyncResult when the options name a private server (its PrivateServerId, and its access
@@ -1600,11 +1602,18 @@ Method("TeleportService", "TeleportAsync", function(Self, ...)
 	return Teleported(Self, PlaceId, List, Options, Set)
 end)
 
+-- What ReserveServer gives a script: a new code and its private server id, which Studio leaves empty
+local function Reserved(InStudio)
+	local Code, Id = NewReservedServer()
+	return Code, if InStudio then "" else Id
+end
+
 for _, Name in { "ReserveServer", "ReserveServerAsync" } do
 	Method("TeleportService", Name, function(_, ...)
 		local PlaceId = R.PlaceArgument(...)
-		if not Handler and game:GetService("RunService"):IsStudio() then
-			return NewReservedServer()
+		local InStudio = game:GetService("RunService"):IsStudio()
+		if not Handler and InStudio then
+			return Reserved(InStudio)
 		elseif not coroutine.isyieldable() then
 			error("thread is not yieldable", 0)
 		elseif not Handler then
@@ -1617,7 +1626,7 @@ for _, Name in { "ReserveServer", "ReserveServerAsync" } do
 		if Failure then
 			error(Failure, 0)
 		end
-		return NewReservedServer()
+		return Reserved(InStudio)
 	end)
 end
 

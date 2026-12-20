@@ -1,6 +1,6 @@
--- TeleportService's requests on a server that reaches no network: what a failed request raises and fires, by where its options send
--- the player, how many requests a player may be asked for, and that a request under way refuses another. In r-engine the harness answers
--- as the network does there (Context.OnRequest).
+-- TeleportService's requests on a play test's server: what a failed request raises and fires, by where its options send the player, how
+-- many requests a player may be asked for, that a request under way refuses another, and what ReserveServer gives. In r-engine the
+-- harness answers TeleportAsync as Studio answers a play test of an unpublished place (Context.OnRequest).
 P.sync()
 local RunService = game:GetService("RunService")
 if not RunService:IsServer() then
@@ -12,9 +12,12 @@ local Player = game:GetService("Players"):GetPlayers()[1] or Context.Join()
 if Context then
 	Context.OnRequest(function(Request)
 		task.wait(0.02)
+		if Request.Method ~= "TeleportAsync" then
+			return nil
+		end
 		local Options = Request.Options
-		local Reserved = Options == nil and Request.Method ~= "TeleportAsync" or Options and Options:IsA("TeleportOptions") and (Options.ReservedServerAccessCode ~= "" or Options.ReservedServerId ~= "" or Options.ShouldReserveServer)
-		return if Reserved then "HTTP unknown error (HttpError: ConnectFail)" else "Failed to send teleport authorization request"
+		local Vip = typeof(Options) == "Instance" and Options:IsA("TeleportOptions") and Options.VipServerId ~= ""
+		return if Vip then "Teleports to VIP servers are not supported during play testing." else "Unable to look up the experience of the teleport destination."
 	end)
 end
 
@@ -124,12 +127,22 @@ print(`cannot yield | {P.err(Message)} | then {Ask({ Player }, nil)}`)
 task.wait(1)
 print(`after it | {table.concat(Lines, " ; ")} | {Ask({ Player }, nil)}`)
 
--- ReserveServer is not held to a count
+-- ReserveServer is not held to a count: the forms of the access code and the id it gives (the code is random)
+local Hex = "[%dA-F]"
+local Form = `^{Hex:rep(8)}%-{Hex:rep(4)}%-{Hex:rep(4)}%-{Hex:rep(4)}%-{Hex:rep(12)}$`
+local function Shape(Value)
+	if type(Value) ~= "string" then
+		return typeof(Value)
+	elseif Value:match(Form) then
+		return "a GUID in capitals"
+	end
+	return if Value:upper():match(Form) then "a GUID" else `a string of {#Value}`
+end
 for _, Name in { "ReserveServer", "ReserveServerAsync" } do
 	for Index = 1, 6 do
-		local Ok, Message = pcall(function()
+		local Ok, Code, Id = pcall(function()
 			return (TS :: any)[Name](TS, if Index == 1 then 0 else 123)
 		end)
-		print(`{Name} {Index} | {Ok} {P.err(Message)}`)
+		print(`{Name} {Index} | {Ok} {if Ok then Shape(Code) else P.err(Code)}, {Shape(Id)}`)
 	end
 end

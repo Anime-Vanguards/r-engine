@@ -1,38 +1,38 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-28
-access code | false HTTP unknown error (HttpError: ConnectFail) | OnTeleport(Enum.TeleportState.Failed, 123, "") ; TeleportInitFailed(the player, Enum.TeleportResult.Failure, HTTP unknown error (HttpError: ConnectFail), 123, Instance) | the options themselves true, data 5
-reserved server id | false HTTP unknown error (HttpError: ConnectFail) | OnTeleport(Enum.TeleportState.Failed, 123, "") ; TeleportInitFailed(the player, Enum.TeleportResult.Failure, HTTP unknown error (HttpError: ConnectFail), 123, Instance) | the options themselves true, data 6
-new reserved server | false HTTP unknown error (HttpError: ConnectFail) | 
-vip server | false Failed to send teleport authorization request | 
-server instance | false Failed to send teleport authorization request | 
-no server | false Failed to send teleport authorization request | 
-no options | false Failed to send teleport authorization request | 
-another instance as options | false Failed to send teleport authorization request | 
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 36 of 36 lines all 3 sessions print alike; frame time 207 fps (mean 4.83 ms, sd 2.68 ms, 2.00-19.99 ms over 60 Heartbeats) / 217.5 fps (mean 4.60 ms, sd 2.19 ms, 2.00-19.64 ms over 60 Heartbeats) / 228.9 fps (mean 4.37 ms, sd 1.14 ms, 1.99-8.05 ms over 60 Heartbeats); recording parity-server/teleport_requests/2026-12-20-065242-8e6d49
+# captured: 2026-12-20
+access code | false Unable to look up the experience of the teleport destination. | 
+reserved server id | false Unable to look up the experience of the teleport destination. | 
+new reserved server | false Unable to look up the experience of the teleport destination. | 
+vip server | false Teleports to VIP servers are not supported during play testing. | 
+server instance | false Unable to look up the experience of the teleport destination. | 
+no server | false Unable to look up the experience of the teleport destination. | 
+no options | false Unable to look up the experience of the teleport destination. | 
+another instance as options | false Unable to look up the experience of the teleport destination. | 
 sixth and on 1 | false All players in teleport request are already in progress or throttled. | 
 sixth and on 2 | false All players in teleport request are already in progress or throttled. | 
 four seconds on | false All players in teleport request are already in progress or throttled. | 
-again 1 | false Failed to send teleport authorization request
-again 2 | false Failed to send teleport authorization request
-again 3 | false Failed to send teleport authorization request
-again 4 | false Failed to send teleport authorization request
-again 5 | false Failed to send teleport authorization request
+again 1 | false Unable to look up the experience of the teleport destination.
+again 2 | false Unable to look up the experience of the teleport destination.
+again 3 | false Unable to look up the experience of the teleport destination.
+again 4 | false Unable to look up the experience of the teleport destination.
+again 5 | false Unable to look up the experience of the teleport destination.
 again 6 | false All players in teleport request are already in progress or throttled.
-twice in the list | false HTTP unknown error (HttpError: ConnectFail) | OnTeleport(Enum.TeleportState.Failed, 123, "") ; TeleportInitFailed(the player, Enum.TeleportResult.Failure, HTTP unknown error (HttpError: ConnectFail), 123, Instance) ; OnTeleport(Enum.TeleportState.Failed, 123, "") ; TeleportInitFailed(the player, Enum.TeleportResult.Failure, HTTP unknown error (HttpError: ConnectFail), 123, Instance) | the options themselves true, data nil
-twice 2 | false HTTP unknown error (HttpError: ConnectFail)
-twice 3 | false HTTP unknown error (HttpError: ConnectFail)
+twice in the list | false Unable to look up the experience of the teleport destination. | 
+twice 2 | false Unable to look up the experience of the teleport destination.
+twice 3 | false Unable to look up the experience of the teleport destination.
 twice 4 | false All players in teleport request are already in progress or throttled.
-three at once | false HTTP unknown error (HttpError: ConnectFail) ; false All players in teleport request are already in progress or throttled. ; false All players in teleport request are already in progress or throttled. | 2 events
+three at once | false Unable to look up the experience of the teleport destination. ; false All players in teleport request are already in progress or throttled. ; false All players in teleport request are already in progress or throttled. | 0 events
 cannot yield | thread is not yieldable | then false All players in teleport request are already in progress or throttled.
-after it | OnTeleport(Enum.TeleportState.Failed, 123, "") ; TeleportInitFailed(the player, Enum.TeleportResult.Failure, HTTP unknown error (HttpError: ConnectFail), 123, Instance) | false Failed to send teleport authorization request
-ReserveServer 1 | false HTTP unknown error (HttpError: ConnectFail)
-ReserveServer 2 | false HTTP unknown error (HttpError: ConnectFail)
-ReserveServer 3 | false HTTP unknown error (HttpError: ConnectFail)
-ReserveServer 4 | false HTTP unknown error (HttpError: ConnectFail)
-ReserveServer 5 | false HTTP unknown error (HttpError: ConnectFail)
-ReserveServer 6 | false HTTP unknown error (HttpError: ConnectFail)
-ReserveServerAsync 1 | false HTTP unknown error (HttpError: ConnectFail)
-ReserveServerAsync 2 | false HTTP unknown error (HttpError: ConnectFail)
-ReserveServerAsync 3 | false HTTP unknown error (HttpError: ConnectFail)
-ReserveServerAsync 4 | false HTTP unknown error (HttpError: ConnectFail)
-ReserveServerAsync 5 | false HTTP unknown error (HttpError: ConnectFail)
-ReserveServerAsync 6 | false HTTP unknown error (HttpError: ConnectFail)
+after it |  | false Unable to look up the experience of the teleport destination.
+ReserveServer 1 | true a GUID in capitals, a string of 0
+ReserveServer 2 | true a GUID in capitals, a string of 0
+ReserveServer 3 | true a GUID in capitals, a string of 0
+ReserveServer 4 | true a GUID in capitals, a string of 0
+ReserveServer 5 | true a GUID in capitals, a string of 0
+ReserveServer 6 | true a GUID in capitals, a string of 0
+ReserveServerAsync 1 | true a GUID in capitals, a string of 0
+ReserveServerAsync 2 | true a GUID in capitals, a string of 0
+ReserveServerAsync 3 | true a GUID in capitals, a string of 0
+ReserveServerAsync 4 | true a GUID in capitals, a string of 0
+ReserveServerAsync 5 | true a GUID in capitals, a string of 0
+ReserveServerAsync 6 | true a GUID in capitals, a string of 0
