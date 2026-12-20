@@ -706,10 +706,10 @@ fn copy_of_registered(engine: &Engine, uri: &str, registered: InstanceId, bare: 
     Some(copy)
 }
 
-/// The copy one of the two Get...Async members gave of id `uri` before, if it did (measured, Studio 0.747 for a registered id
-/// and a 0.747 playing client and server for an asset's: each gives the same instance every time, also after a script
-/// renamed, emptied or destroyed it, the two members' copies are two, and an asset's id in any of its forms is one;
-/// animation_clips.luau). The Luau stubs ask first ([`kept_copy`]): a copy given before comes back without a yield.
+/// The copy one of the two Get...Async members gave of id `uri` before, if it did: each gives the same instance every time, also
+/// after a script renamed, emptied or destroyed it, and the two members' copies are two, for a registered id and for an asset's (a
+/// Studio 0.751 play test's client and server: studio_anim_provider_copies.luau). That an asset's id in any of its forms is one is
+/// only in captures of 0.747 (animation_clips.luau). The Luau stubs ask first ([`kept_copy`]): a copy given before comes back without a yield.
 fn earlier_copy(engine: &Engine, uri: &str, sequences: bool) -> Option<InstanceId> {
     let key = copy_key(engine, uri)?;
     let slot = loader(engine).borrow();
@@ -717,8 +717,16 @@ fn earlier_copy(engine: &Engine, uri: &str, sequences: bool) -> Option<InstanceI
     engine.state.borrow().dom.get(found).map(|_| found)
 }
 
-/// The copy [`earlier_copy`] keeps for `uri`, for the providers' stubs (lua/stubs.rs): the members yield only for an id they
-/// have not given yet.
+/// The copy of a registered clip that AnimationClipProvider has given out. Its tracks play that copy, so a script that writes to it,
+/// empties it or destroys it changes what they show. KeyframeSequenceProvider's copy of the same clip isn't played, and neither is
+/// the registered clip itself (studio_anim_provider_copies: plays).
+pub(crate) fn played_copy(engine: &Engine, uri: &str) -> Option<InstanceId> {
+    if !loader(engine).borrow().registered.contains_key(uri.trim()) {
+        return None;
+    }
+    earlier_copy(engine, uri, false)
+}
+
 pub fn kept_copy(engine: &Engine, uri: &str, sequences: bool) -> Option<InstanceId> {
     earlier_copy(engine, uri, sequences)
 }

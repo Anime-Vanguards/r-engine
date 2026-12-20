@@ -536,10 +536,11 @@ fn load_track(engine: &Rc<Engine>, shared: &Shared, names: &Names, animator: Ins
         let state = engine.state.borrow();
         (animation_uri(&state, names, animation), state.dom.at(animation).name.clone())
     };
-    // (measured: an `active://` id that is none, or names no registered clip, raises here)
+
+    let played_copy = source::played_copy(engine, &uri);
     let live = match source::active_clip(engine, &uri) {
         Some(found) => Some(found.map_err(|problem| Flow::Error(ScriptError::plain(problem)))?),
-        None => None,
+        None => played_copy,
     };
     // (measured in Studio 0.747's client, 2026-11-24: an empty id, and one the Animator cannot read, raise here too;
     // crate::content_id::animation)
@@ -551,7 +552,7 @@ fn load_track(engine: &Rc<Engine>, shared: &Shared, names: &Names, animator: Ins
     }
     let mut pending = None;
     let clip = match source::resolve(engine, &uri, true) {
-        Ok(source::Plays::Clip(clip)) => Some(clip),
+        Ok(source::Plays::Clip(clip)) => Some(played_copy.map_or(clip, |copy| Arc::new(live_clip(engine, copy)))),
         Ok(source::Plays::Nothing) => None,
         // (Length 0 until it arrives, as a client's first fetch: [`fetched`])
         Ok(source::Plays::Fetching(file)) => {
@@ -773,23 +774,23 @@ fn follow(engine: &Engine, shared: &Shared, names: &Names) {
     }));
 }
 
-/// Reads a followed clip again for the track that plays it, when it changed since.
+fn live_clip(engine: &Engine, live: InstanceId) -> Clip {
+    let state = engine.state.borrow();
+    let tree = clip::EngineTree { state: &state, reflection: &engine.reflection };
+    match tree.class(live) {
+        "CurveAnimation" => Clip::of(&tree, live, true),
+        "KeyframeSequence" => Clip::of(&tree, live, false),
+        _ => Clip::default(),
+    }
+}
+
 fn refresh(engine: &Engine, shared: &Shared, id: InstanceId) {
     let live = match shared.borrow().tracks.get(&id) {
         Some(track) if track.stale => track.live,
         _ => return,
     };
     let Some(live) = live else { return };
-    let clip = {
-        let state = engine.state.borrow();
-        let tree = clip::EngineTree { state: &state, reflection: &engine.reflection };
-        match tree.class(live) {
-            "CurveAnimation" => Clip::of(&tree, live, true),
-            "KeyframeSequence" => Clip::of(&tree, live, false),
-            // (the instance is gone)
-            _ => Clip::default(),
-        }
-    };
+    let clip = live_clip(engine, live);
     if let Some(track) = shared.borrow_mut().tracks.get_mut(&id) {
         track.clip = Some(Arc::new(clip));
         track.stale = false;

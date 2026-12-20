@@ -1,0 +1,126 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 124 of 124 lines all 3 sessions print alike; frame time 240.8 fps (mean 4.15 ms, sd 1.32 ms, 0.00-9.95 ms over 60 Heartbeats) / 241.7 fps (mean 4.14 ms, sd 1.18 ms, 0.00-8.99 ms over 60 Heartbeats) / 241.2 fps (mean 4.15 ms, sd 1.13 ms, 1.00-8.03 ms over 60 Heartbeats); recording parity-server/studio_anim_provider_copies/2026-12-20-090518-a48f75
+# captured: 2026-12-20
+id sequence string again-same=true like-clip-same=true
+id sequence two clips: ids-differ=true first=old/3 second=old/3
+same sequence given=false twice=true
+has sequence KeyframeSequence name-same=false parent=nil children=3 of 3 descendants=9 of 9 holds=old/3
+write sequence name ok
+write sequence loop ok
+write sequence keys ok then holds=new/3
+write sequence child ok
+write sequence parent ok
+write sequence registered clip after that: name-same=true loop=false holds=old/3
+id sequence-active error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+same sequence-active error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+id clip string again-same=true like-clip-same=true
+id clip two clips: ids-differ=true first=old/3 second=old/3
+same clip given=false twice=true
+has clip KeyframeSequence name-same=true parent=nil children=3 of 3 descendants=9 of 9 holds=old/3
+write clip name ok
+write clip loop ok
+write clip keys ok then holds=new/3
+write clip child ok
+write clip parent ok
+write clip registered clip after that: name-same=true loop=false holds=old/3
+id clip-active error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+same clip-active error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+id curve string again-same=true like-clip-same=true
+id curve two clips: ids-differ=true first=old/1 second=old/1
+same curve given=false twice=true
+has curve CurveAnimation name-same=true parent=nil children=1 of 1 descendants=6 of 6 holds=old/1
+write curve name ok
+write curve loop ok
+write curve keys ok then holds=new/1
+write curve child ok
+write curve parent ok
+write curve registered clip after that: name-same=true loop=false holds=old/1
+id curve-active error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+same curve-active error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+edit sequence registered-written asked-before: the next=old/3 the one before=old/3 registered=new/3 not-asked-before: old/3
+edit sequence registered-emptied asked-before: the next=old/3 the one before=old/3 registered=empty not-asked-before: old/3
+edit sequence registered-destroyed asked-before: the next=old/3 the one before=old/3 registered=empty not-asked-before: old/3
+edit sequence returned-written asked-before: the next=new/3 the one before=new/3 registered=old/3
+edit sequence returned-emptied asked-before: the next=empty the one before=empty registered=old/3
+edit sequence returned-destroyed asked-before: the next=empty the one before=empty registered=old/3
+edit sequence-active registered-written error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+edit sequence-active registered-emptied error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+edit sequence-active registered-destroyed error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+edit sequence-active returned-written error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+edit sequence-active returned-emptied error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+edit sequence-active returned-destroyed error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+edit clip registered-written asked-before: the next=old/3 the one before=old/3 registered=new/3 not-asked-before: old/3
+edit clip registered-emptied asked-before: the next=old/3 the one before=old/3 registered=empty not-asked-before: old/3
+edit clip registered-destroyed asked-before: the next=old/3 the one before=old/3 registered=empty not-asked-before: old/3
+edit clip returned-written asked-before: the next=new/3 the one before=new/3 registered=old/3
+edit clip returned-emptied asked-before: the next=empty the one before=empty registered=old/3
+edit clip returned-destroyed asked-before: the next=empty the one before=empty registered=old/3
+edit clip-active registered-written error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+edit clip-active registered-emptied error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+edit clip-active registered-destroyed error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+edit clip-active returned-written error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+edit clip-active returned-emptied error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+edit clip-active returned-destroyed error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+edit curve registered-written asked-before: the next=old/1 the one before=old/1 registered=new/1 not-asked-before: old/1
+edit curve registered-emptied asked-before: the next=old/1 the one before=old/1 registered=empty not-asked-before: old/1
+edit curve registered-destroyed asked-before: the next=old/1 the one before=old/1 registered=empty not-asked-before: old/1
+edit curve returned-written asked-before: the next=new/1 the one before=new/1 registered=old/1
+edit curve returned-emptied asked-before: the next=empty the one before=empty registered=old/1
+edit curve returned-destroyed asked-before: the next=empty the one before=empty registered=old/1
+edit curve-active registered-written error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+edit curve-active registered-emptied error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+edit curve-active registered-destroyed error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+edit curve-active returned-written error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+edit curve-active returned-emptied error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+edit curve-active returned-destroyed error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+plays sequence registered-written before=old playing=old again=old loaded-later=old second-animator=old edited-before-loading=old
+plays sequence registered-emptied before=old playing=old again=old loaded-later=old second-animator=old edited-before-loading=old
+plays sequence registered-destroyed before=old playing=old again=old loaded-later=old second-animator=old edited-before-loading=old
+plays sequence returned-written before=old playing=old again=old loaded-later=old second-animator=old edited-before-loading=old
+plays sequence returned-emptied before=old playing=old again=old loaded-later=old second-animator=old edited-before-loading=old
+plays sequence returned-destroyed before=old playing=old again=old loaded-later=old second-animator=old edited-before-loading=old
+plays sequence-active registered-written error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+plays sequence-active registered-emptied error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+plays sequence-active registered-destroyed error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+plays sequence-active returned-written error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+plays sequence-active returned-emptied error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+plays sequence-active returned-destroyed error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+plays clip registered-written before=old playing=old again=old loaded-later=old second-animator=old edited-before-loading=old
+plays clip registered-emptied before=old playing=old again=old loaded-later=old second-animator=old edited-before-loading=old
+plays clip registered-destroyed before=old playing=old again=old loaded-later=old second-animator=old edited-before-loading=old
+plays clip returned-written before=old playing=new again=new loaded-later=new second-animator=new edited-before-loading=new
+plays clip returned-emptied before=old playing=0 again=0 loaded-later=0 second-animator=0 edited-before-loading=0
+plays clip returned-destroyed before=old playing=0 again=0 loaded-later=0 second-animator=0 edited-before-loading=0
+plays clip-active registered-written error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+plays clip-active registered-emptied error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+plays clip-active registered-destroyed error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+plays clip-active returned-written error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+plays clip-active returned-emptied error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+plays clip-active returned-destroyed error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+plays curve registered-written before=old playing=old again=old loaded-later=old second-animator=old edited-before-loading=old
+plays curve registered-emptied before=old playing=old again=old loaded-later=old second-animator=old edited-before-loading=old
+plays curve registered-destroyed before=old playing=old again=old loaded-later=old second-animator=old edited-before-loading=old
+plays curve returned-written before=old playing=new again=new loaded-later=new second-animator=new edited-before-loading=new
+plays curve returned-emptied before=old playing=0 again=0 loaded-later=0 second-animator=0 edited-before-loading=0
+plays curve returned-destroyed before=old playing=0 again=0 loaded-later=0 second-animator=0 edited-before-loading=0
+plays curve-active registered-written error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+plays curve-active registered-emptied error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+plays curve-active registered-destroyed error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+plays curve-active returned-written error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+plays curve-active returned-emptied error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+plays curve-active returned-destroyed error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+across sequence through AnimationClipProvider KeyframeSequence given=false its-own-provider's=false holds=old/3
+across sequence through AnimationClipProvider written there: its own provider's next=old/3 registered=old/3
+across sequence-active through AnimationClipProvider error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+across clip through KeyframeSequenceProvider KeyframeSequence given=false its-own-provider's=false holds=old/3
+across clip through KeyframeSequenceProvider written there: its own provider's next=old/3 registered=old/3
+across clip-active through KeyframeSequenceProvider error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+across curve through KeyframeSequenceProvider KeyframeSequence given=false its-own-provider's=false holds=old/31
+across curve through KeyframeSequenceProvider written there: its own provider's next=old/1 registered=old/1
+across curve-active through KeyframeSequenceProvider error registering refused Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
+asset KeyframeSequenceProvider twice=true parent-nil=true children-alike=true descendants-alike=true
+asset KeyframeSequenceProvider written: next is it=true next has the name=true next has the child=true the other has the child=true
+asset KeyframeSequenceProvider destroyed: next has the children=false descendants=false
+asset AnimationClipProvider twice=true parent-nil=true children-alike=true descendants-alike=true
+asset AnimationClipProvider written: next is it=true next has the name=true next has the child=true the other has the child=true
+asset AnimationClipProvider destroyed: next has the children=false descendants=false
+asset across both answered=true same=false
