@@ -35,7 +35,7 @@ use std::{
 mod models;
 
 use rbx_dom_weak::WeakDom;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::clip::{self, Clip, EngineTree, FileTree, Tree};
 use crate::{
@@ -73,6 +73,8 @@ pub(crate) struct Loader {
     /// instance every time
     sequence_copies: FxHashMap<String, InstanceId>,
     clip_copies: FxHashMap<String, InstanceId>,
+    /// Registered KeyframeSequences a track loaded before AnimationClipProvider gave out a copy ([`loaded_as_registered`])
+    loaded_as_registered: FxHashSet<String>,
     /// What each id that is not Active plays: the clip as it was when registered, None for an instance that is no clip
     snapshots: FxHashMap<String, Option<Arc<Clip>>>,
     /// File-backed AnimationIds already resolved cleanly in this engine (avoids re-statting disk and
@@ -719,12 +721,25 @@ fn earlier_copy(engine: &Engine, uri: &str, sequences: bool) -> Option<InstanceI
 
 /// The copy of a registered clip that AnimationClipProvider has given out. Its tracks play that copy, so a script that writes to it,
 /// empties it or destroys it changes what they show. KeyframeSequenceProvider's copy of the same clip isn't played, and neither is
-/// the registered clip itself (studio_anim_provider_copies: plays).
+/// the registered clip itself (studio_anim_provider_copies: plays). A KeyframeSequence that was loaded before its copy was asked for
+/// keeps playing as registered, in later tracks too; a CurveAnimation plays the copy all the same ([`super::copy_given`];
+/// studio_anim_sequence_edges: later).
 pub(crate) fn played_copy(engine: &Engine, uri: &str) -> Option<InstanceId> {
-    if !loader(engine).borrow().registered.contains_key(uri.trim()) {
-        return None;
+    {
+        let slot = loader(engine).borrow();
+        if !slot.registered.contains_key(uri.trim()) || slot.loaded_as_registered.contains(uri.trim()) {
+            return None;
+        }
     }
     earlier_copy(engine, uri, false)
+}
+
+/// A track has loaded the KeyframeSequence registered as `uri` while no copy of it was given out ([`played_copy`]).
+pub(crate) fn loaded_as_registered(engine: &Engine, uri: &str) {
+    let mut slot = loader(engine).borrow_mut();
+    if slot.registered.contains_key(uri.trim()) && !slot.loaded_as_registered.contains(uri.trim()) {
+        slot.loaded_as_registered.insert(uri.trim().to_string());
+    }
 }
 
 /// The copy [`earlier_copy`] keeps for `uri`, for the providers' stubs (lua/stubs.rs): the members yield only for an id they
@@ -851,7 +866,11 @@ pub fn animation_clip(engine: &Engine, uri: &str) -> Result<InstanceId, String> 
     if let Some(copy) = earlier_copy(engine, uri, false) {
         return Ok(copy);
     }
-    provider_result(engine, uri, false, animation_clip_made(engine, uri))
+    let copy = provider_result(engine, uri, false, animation_clip_made(engine, uri))?;
+    if played_copy(engine, uri) == Some(copy) {
+        super::copy_given(engine, uri, copy);
+    }
+    Ok(copy)
 }
 
 fn animation_clip_made(engine: &Engine, uri: &str) -> Result<InstanceId, String> {

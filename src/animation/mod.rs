@@ -599,6 +599,9 @@ fn load_track(engine: &Rc<Engine>, shared: &Shared, names: &Names, animator: Ins
             None
         }
     };
+    if live.is_none() && clip.as_ref().is_some_and(|clip| !clip.curve) {
+        source::loaded_as_registered(engine, &uri);
+    }
     // An asset not fetched yet arrives later (cost::ANIMATION_FETCH); a registered sequence is here
     let registered = source::is_registered(engine, &uri);
     let clip = match clip {
@@ -807,6 +810,28 @@ fn follow(engine: &Engine, shared: &Shared, names: &Names) {
             }
         }
     }));
+}
+
+/// AnimationClipProvider has just given out `copy` of the CurveAnimation registered as `uri`: the tracks that loaded it before follow
+/// the copy from now on, as later ones do (studio_anim_sequence_edges: later, curve).
+pub(super) fn copy_given(engine: &Engine, uri: &str, copy: InstanceId) {
+    let Some((shared, names)) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()) else { return };
+    let loaded: Vec<InstanceId> = {
+        let animations = shared.borrow();
+        let of = |track: &Track| track.live.is_none() && track.clip.as_ref().is_some_and(|clip| clip.curve) && track.asset.as_bytes().trim_ascii() == uri.trim().as_bytes();
+        animations.tracks.iter().filter(|(_, track)| of(track)).map(|(&id, _)| id).collect()
+    };
+    if loaded.is_empty() {
+        return;
+    }
+    follow(engine, &shared, &names);
+    let mut animations = shared.borrow_mut();
+    for id in &loaded {
+        if let Some(track) = animations.tracks.get_mut(id) {
+            track.live = Some(copy);
+        }
+    }
+    animations.live.entry(copy).or_default().extend(loaded);
 }
 
 fn live_clip(engine: &Engine, live: InstanceId) -> Clip {
