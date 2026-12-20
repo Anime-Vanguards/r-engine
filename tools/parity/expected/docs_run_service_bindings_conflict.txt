@@ -1,9 +1,9 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/docs_run_service_bindings_conflict/2026-12-18-041108-8b1c43
-# captured: 2026-12-18
-BindToAnimation-frequency default as often as Hz60 false, Hz15 a quarter as often true, steps default false Hz60 true Hz15 true
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 7 of 7 lines all 2 sessions print alike; frame time 153.9 fps (mean 6.50 ms, sd 3.80 ms, 0.00-19.97 ms over 60 Heartbeats) / 231.7 fps (mean 4.32 ms, sd 0.98 ms, 2.22-7.01 ms over 60 Heartbeats); recording parity/docs_run_service_bindings_conflict/2026-12-20-155157-c38b58
+# captured: 2026-12-20
+BindToAnimation-frequency default as often as Hz60 true, Hz15 a quarter as often true, steps default true Hz60 true Hz15 true
 BindToAnimation-priority 1 2000 3000
 BindToAnimation-disconnect ran true, none once disconnected true
-BindToSimulation-frequency default as often as Hz60 false, Hz15 a quarter as often true, steps default false Hz60 true Hz15 true
+BindToSimulation-frequency default as often as Hz60 true, Hz15 a quarter as often true, steps default true Hz60 true Hz15 true
 BindToSimulation-priority 1 2000 3000
 BindToSimulation-disconnect ran true, none once disconnected true
 animation before simulation true

@@ -1592,7 +1592,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             held.snapshot = Rc::from(held.list.as_slice());
             Ok(none())
         }));
-        // BindToSimulation / BindToAnimation(callback, frequency = Hz30, priority = 2000): a connection; the arguments cast from the
+        // BindToSimulation / BindToAnimation(callback, frequency = Hz60, priority = 2000): a connection; the arguments cast from the
         // last ("Unable to cast string to StepFrequency", "Unable to cast double to Function", "Argument 1 missing or nil"); the
         // Parallel ones refuse outside an Actor as ConnectParallel does, in its words ("Function RunService:BindToSimulationParallel
         // can only be used inside scripts" where no script calls; inside an Actor not emulated)
@@ -1608,8 +1608,9 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                         None => return raise(format!("Unable to cast {} to double", cast_name(engine, value))),
                     },
                 };
+                // (no frequency is Hz60, as ReflectionService's DefaultValue and the reference give it; a 0.751.630 client ran it less often)
                 let every = match args.get(2) {
-                    LuaValue::Nil => 2,
+                    LuaValue::Nil => 1,
                     value => {
                         let Some(item) = engine.reflection.enum_id("StepFrequency").and_then(|id| convert::coerce_enum_arg(lua, engine, id, value)) else {
                             return raise(format!("Unable to cast {} to StepFrequency", cast_name(engine, value)));

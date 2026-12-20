@@ -16503,7 +16503,8 @@ fn step_bindings_run_sixty_times_a_second_at_any_frame_rate() {
             local RunService = game:GetService("RunService")
             shared.Ran = ""
             RunService:BindToSimulation(function(Delta) assert(math.abs(Delta - 1 / 60) < 1e-6) shared.Ran ..= "S" end, Enum.StepFrequency.Hz60)
-            RunService:BindToAnimation(function() shared.Ran ..= "A" end, Enum.StepFrequency.Hz60)
+            -- (the default frequency is Hz60 too)
+            RunService:BindToAnimation(function() shared.Ran ..= "A" end)
             "#,
         );
         for _ in 0..frames {
