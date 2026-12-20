@@ -261,7 +261,8 @@ impl Clip {
                     }
                     let key = ValueKey {
                         time,
-                        value: tree.number(number, "Value").unwrap_or(0.0),
+                        // held to 0..1 on the key, before the mix (studio_anim_number_poses: value 2, 3 and 4)
+                        value: tree.number(number, "Value").unwrap_or(0.0).clamp(0.0, 1.0),
                         style,
                         direction: tree.enumeration(number, "EasingDirection").unwrap_or(IN),
                     };
@@ -583,8 +584,9 @@ pub fn sample_value(keys: &[ValueKey], time: f32, even: bool) -> f32 {
         let (from, to) = (a.value as f32, b.value as f32);
         return from + (to - from) * ((time - a.time) / span).clamp(0.0, 1.0);
     }
-    let eased = 1.0 - kept(a.style, a.direction, left(a.time, b.time, time));
-    (a.value + (b.value - a.value) * eased as f64) as f32
+    // in double precision, with both shares in single (studio_anim_number_poses: value)
+    let kept = kept(a.style, a.direction, left(a.time, b.time, time));
+    (a.value * kept as f64 + b.value * (1.0 - kept) as f64) as f32
 }
 
 /// Precomputed keyframe bracket for a clip at one time ([`Clip::bracket`]).
