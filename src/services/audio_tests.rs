@@ -422,11 +422,14 @@ fn a_waveform_is_the_assets_samples_and_the_places_between_them() {
 	local function Count(From, To, Samples) return #P:GetWaveformAsync(NumberRange.new(From, To), Samples) end
 	local L = P.TimeLength
 	print(Count(0, L, 12), Count(0, L, 1), Count(0, L, 1.5), Count(0, L, 0), Count(0, L, -1), Count(0, L, 100000), Count(L + 1, L + 2, 4))
+	print(Count(0, L, 0.4), Count(0, L, 0.5), Count(0, L, 1.2), Count(0, L, 2.4), Count(0, L, 2.5), Count(0, L, 3.5))
+	local Past, To = P:GetWaveformAsync(NumberRange.new(L / 2, L * 2), 8), P:GetWaveformAsync(NumberRange.new(L / 2, L), 8)
+	print(#Past, table.concat(Past, " ") == table.concat(To, " "))
 "#,
     );
     assert_eq!(missing, Vec::<String>::new());
     assert_eq!(
         lines,
-        ["GetWaveformAsync cannot be called on AudioPlayers that are not in a DataModel", "2204 4408 true true true", "12 1 2 0 0 8192 0"]
+        ["GetWaveformAsync cannot be called on AudioPlayers that are not in a DataModel", "2204 4408 true true true", "12 1 2 0 0 8192 0", "0 1 1 2 3 4", "8 true"]
     );
 }

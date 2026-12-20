@@ -1709,9 +1709,10 @@ pub(crate) fn install(engine: &Rc<Engine>) {
     }
     // AudioPlayer:GetWaveformAsync(timeRange, samples): its loaded asset's samples on one channel over timeRange, by the rule
     // sound_wave.rs `sampled` measured. From a Studio 0.751 play test's client (r-interface's recording parity/play_probe_116 of
-    // 2026-12-19, two takes alike, two published sounds): for at most 8192 samples; none for a count under 1 or a range that starts
-    // past the asset's end; an AudioPlayer out of a DataModel raises. 1.5 counts as 2 there, which rounding up and rounding to the
-    // nearest both give: r-engine rounds up, not measured further. One not loaded yet gives none.
+    // 2026-12-19, two takes alike, two published sounds): for at most 8192 samples; none for a range that starts past the asset's
+    // end; an AudioPlayer out of a DataModel raises. The count is rounded to the nearest (0.4 gives none, 0.5 and 1.2 one, 2.4 two, 2.5
+    // three) and the range ends at TimeLength at the latest, where the file may hold more (two sim sessions alike, r-interface's
+    // recording automation/client/punch_two_distances/20261220T171741). One not loaded yet gives none.
     if let Some(member) = name("GetWaveformAsync") {
         let n = names.clone();
         behaviors.add_method(player_class, member, method(move |lua, engine, id, args| {
@@ -1728,14 +1729,14 @@ pub(crate) fn install(engine: &Rc<Engine>) {
             };
             let Value::NumberRange(range) = convert::from_lua(args.get(1)) else { return raise("Argument 1 missing or nil") };
             let wanted = args.number(2).unwrap_or(0.0);
-            let count = if wanted.is_finite() && wanted >= 1.0 { (wanted.ceil() as usize).min(WAVEFORM_MOST) } else { 0 };
+            let count = if wanted.is_finite() && wanted >= 0.5 { (wanted.round() as usize).min(WAVEFORM_MOST) } else { 0 };
             let values = match length {
                 Some(length) if count > 0 && f64::from(range.min) < length => {
                     let wave = crate::world::sound::asset_file(engine, &asset)
                         .and_then(|file| std::fs::read(file).ok())
                         .and_then(|bytes| crate::sound_wave::mono(bytes).ok());
                     match wave {
-                        Some((wave, rate)) => crate::sound_wave::sampled(&wave, rate, range.min, range.max, count),
+                        Some((wave, rate)) => crate::sound_wave::sampled(&wave, rate, range.min, range.max.min(length as f32), count),
                         None => Vec::new(),
                     }
                 }
