@@ -1,3 +1,7 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_text_chat_messages/2026-12-18-041928-46ea99
-# captured: 2026-12-18
-probe-error TextChatService is not enabled. Check TextChatService.ChatVersion and make sure it is not set as ChatVersion.LegacyChatService.
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 5 of 5 lines all 3 sessions print alike; frame time 225.2 fps (mean 4.44 ms, sd 0.92 ms, 3.00-8.08 ms over 60 Heartbeats) / 235.5 fps (mean 4.25 ms, sd 1.17 ms, 2.00-8.89 ms over 60 Heartbeats) / 196.9 fps (mean 5.08 ms, sd 1.19 ms, 2.98-8.06 ms over 60 Heartbeats); recording parity/studio_text_chat_messages/2026-12-20-044203-4386f0
+# captured: 2026-12-20
+returned text=System hello prefix=[] source=nil status=Success translation=[] metadata=Probe.Info
+events-before-wait service-callback channel-callback
+events service-callback channel-callback service-received channel-received
+received text=System hello prefix=[] source=nil status=Success translation=[] metadata=Probe.Info
+received-is-returned true

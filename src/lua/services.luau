@@ -4062,11 +4062,12 @@ do
 end
 
 -- The legacy Chat's callbacks and event, and TextChatService's messages on a client, as Roblox's reference states them (Chat,
--- TextChatService, TextChannel and TextChatMessage; nothing of this is measured yet, the errors' words are ours):
+-- TextChatService, TextChannel and TextChatMessage; only DisplaySystemMessage's order of callbacks and events is measured, by
+-- studio_text_chat_messages in a Studio 0.751 play test; the errors' words are ours):
 -- - InvokeChatCallback "will return the result of the registered function, or raise an error if no function has been registered";
 -- - DisplaySystemMessage(message, metadata) makes a TextChatMessage of the channel, unfiltered and unlocalized, with an id of its own;
 --   TextChatService's OnIncomingMessage runs first, then the channel's, each one's TextChatMessageProperties merged in; then both
---   MessageReceived events get the result;
+--   MessageReceived events get the result, TextChatService's first (measured; a sent message's are taken to come in the same order);
 -- - DisplayBubble fires BubbleDisplayed with the part or character and the bubble's TextChatMessage;
 -- - SendAsync: SendingMessage and both OnIncomingMessage callbacks get the message as it is sent, its Status Sending; the server asks
 --   its ShouldDeliverCallback for each of the channel's users and sends it to those it answers truthy for, and to the sender
@@ -4147,6 +4148,10 @@ do
 			error(`{Member} can only be called from the client`, 0)
 		end
 	end
+	local function Received(Channel, Message)
+		R.FireEvent(game:GetService("TextChatService"), "MessageReceived", Message)
+		R.FireEvent(Channel, "MessageReceived", Message)
+	end
 	Method("TextChannel", "DisplaySystemMessage", function(Self, ...)
 		local Text, Metadata = CastAll({ { "string" }, { "string", "" } }, ...)
 		ClientOnly("DisplaySystemMessage")
@@ -4155,8 +4160,7 @@ do
 		Decorate(TextChatService, Message)
 		Decorate(Self, Message)
 		Displayed(Message)
-		R.FireEvent(Self, "MessageReceived", Message)
-		R.FireEvent(TextChatService, "MessageReceived", Message)
+		Received(Self, Message)
 		return Message
 	end)
 
@@ -4191,8 +4195,7 @@ do
 			Decorate(TextChatService, Message)
 			Decorate(Channel, Message)
 			Displayed(Message)
-			R.FireEvent(Channel, "MessageReceived", Message)
-			R.FireEvent(TextChatService, "MessageReceived", Message)
+			Received(Channel, Message)
 		end
 		local Thread = Waiting[Id]
 		if Thread then

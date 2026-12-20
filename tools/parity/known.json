@@ -1687,12 +1687,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"studio_text_chat_messages": [
-		{
-			"line": "probe-error TextChatService is not enabled. Check TextChatService.ChatVersion and make sure it is not set as ChatVersion.LegacyChatService.",
-			"why": "Studio 0.751 prints this line; r-engine prints \"returned text=System hello prefix=[] source=nil status=Success translation=[] metadata=Probe.Info\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"studio_tween_service_curves": [
 		{
 			"line": "smooth-cframe ok 0.492493 -0.096901 -0.994446",
