@@ -213,7 +213,9 @@ impl Clip {
             ..Clip::default()
         };
         let mut joints: Vec<JointTrack> = Vec::new();
-        // The keyframe (by its place in the sequence) each named keyframe and marker is of: packing moves them with it
+        // beside each joint: the Keyframe its last key came from
+        let mut last_from: Vec<usize> = Vec::new();
+
         let (mut named_of, mut marker_of) = (Vec::new(), Vec::new());
         // Whether every NumberPose eases Linear, whatever its Weight: one that does not keeps the sequence from being packed
         let mut numbers_linear = true;
@@ -291,9 +293,18 @@ impl Clip {
                     style: tree.enumeration(pose, "EasingStyle").unwrap_or(LINEAR),
                     direction: tree.enumeration(pose, "EasingDirection").unwrap_or(IN),
                 };
-                match joints.iter_mut().find(|joint| joint.name == name && joint.parent == parent) {
-                    Some(joint) => joint.keys.push(key),
-                    None => joints.push(JointTrack { parent, name, keys: vec![key], rotation: true }),
+                match joints.iter().position(|joint| joint.name == name && joint.parent == parent) {
+                    // Of two Poses of one name under one parent in a Keyframe the last counts (studio_anim_joint_names: twice), which
+                    // this walk, from the last child to the first, meets first.
+                    Some(index) if last_from[index] == ordinal => {}
+                    Some(index) => {
+                        joints[index].keys.push(key);
+                        last_from[index] = ordinal;
+                    }
+                    None => {
+                        joints.push(JointTrack { parent, name, keys: vec![key], rotation: true });
+                        last_from.push(ordinal);
+                    }
                 }
             }
         }
