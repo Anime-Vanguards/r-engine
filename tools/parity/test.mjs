@@ -3,6 +3,7 @@
 //
 //   R_ENGINE_TEST_BINARY=<r-engine> node --test tools/parity/test.mjs     (tests/standalone.rs runs it with the build's r-engine)
 
+import { RENDERED_NO_TOPBAR_PROFILE, RENDERED_PROFILE } from "./run.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -110,6 +111,9 @@ test("a probe recorded in a Studio play test's client runs under its top bar's 5
 	assert.equal(JSON.parse(STUDIO_PLAY_PROFILE).device.topbarInset, 58);
 	assert.equal(profile(rEngineRun("gui_objects_at_position_plain", os.tmpdir(), true).args), null, "a server has no top bar");
 	assert.notEqual(profile(rEngineRun("gui_objects_at_position", os.tmpdir()).args), STUDIO_PLAY_PROFILE, "device=desktop rendered keeps its profile");
+	// (a rendered recording whose client had no top bar runs without its inset; the others keep it)
+	assert.equal(profile(rEngineRun("path2d_layout", os.tmpdir()).args), RENDERED_NO_TOPBAR_PROFILE);
+	assert.equal(profile(rEngineRun("camera_steps", os.tmpdir()).args), RENDERED_PROFILE);
 });
 
 test("a top-bar probe recorded in a Studio play test's client runs under that client's profile; a gamepad-only one keeps its own", () => {

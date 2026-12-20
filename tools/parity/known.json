@@ -2657,40 +2657,6 @@
 			"why": "positions and GetVelocityAtPosition on a turned assembly: r-engine's differ from Studio 0.751's in the last float digits (a position 2 against 1.99999988)"
 		}
 	],
-	"path2d_layout": [
-		{
-			"line": "on screen: set then insert 4 -> error Spline inserting control point at index 3 access out of bounds",
-			"why": "a Studio 0.747 rendered client's capture: 0.747 raised \"Spline inserting control point at index 3 access out of bounds\" for an edit past a spline that trailed the list; a Studio 0.751 play test's client and server raise nothing there (tools/parity/probes/path2d.luau, recordings parity/path2d and parity-server/path2d of 2026-12-18), and r-engine follows 0.751"
-		},
-		{
-			"line": "hidden parent: set then insert 4 -> error Spline inserting control point at index 3 access out of bounds",
-			"why": "a Studio 0.747 rendered client's capture: 0.747 raised \"Spline inserting control point at index 3 access out of bounds\" for an edit past a spline that trailed the list; a Studio 0.751 play test's client and server raise nothing there (tools/parity/probes/path2d.luau, recordings parity/path2d and parity-server/path2d of 2026-12-18), and r-engine follows 0.751"
-		},
-		{
-			"line": "hidden parent: set, frames, insert 4 -> error Spline inserting control point at index 3 access out of bounds",
-			"why": "a Studio 0.747 rendered client's capture: 0.747 raised \"Spline inserting control point at index 3 access out of bounds\" for an edit past a spline that trailed the list; a Studio 0.751 play test's client and server raise nothing there (tools/parity/probes/path2d.luau, recordings parity/path2d and parity-server/path2d of 2026-12-18), and r-engine follows 0.751"
-		},
-		{
-			"line": "hidden parent: not visible, set, frames, insert 4 -> error Spline inserting control point at index 3 access out of bounds",
-			"why": "a Studio 0.747 rendered client's capture: 0.747 raised \"Spline inserting control point at index 3 access out of bounds\" for an edit past a spline that trailed the list; a Studio 0.751 play test's client and server raise nothing there (tools/parity/probes/path2d.luau, recordings parity/path2d and parity-server/path2d of 2026-12-18), and r-engine follows 0.751"
-		},
-		{
-			"line": "disabled gui: set then insert 4 -> error Spline inserting control point at index 3 access out of bounds",
-			"why": "a Studio 0.747 rendered client's capture: 0.747 raised \"Spline inserting control point at index 3 access out of bounds\" for an edit past a spline that trailed the list; a Studio 0.751 play test's client and server raise nothing there (tools/parity/probes/path2d.luau, recordings parity/path2d and parity-server/path2d of 2026-12-18), and r-engine follows 0.751"
-		},
-		{
-			"line": "disabled gui: set, frames, insert 4 -> error Spline inserting control point at index 3 access out of bounds",
-			"why": "a Studio 0.747 rendered client's capture: 0.747 raised \"Spline inserting control point at index 3 access out of bounds\" for an edit past a spline that trailed the list; a Studio 0.751 play test's client and server raise nothing there (tools/parity/probes/path2d.luau, recordings parity/path2d and parity-server/path2d of 2026-12-18), and r-engine follows 0.751"
-		},
-		{
-			"line": "disabled gui: not visible, set, frames, insert 4 -> error Spline inserting control point at index 3 access out of bounds",
-			"why": "a Studio 0.747 rendered client's capture: 0.747 raised \"Spline inserting control point at index 3 access out of bounds\" for an edit past a spline that trailed the list; a Studio 0.751 play test's client and server raise nothing there (tools/parity/probes/path2d.luau, recordings parity/path2d and parity-server/path2d of 2026-12-18), and r-engine follows 0.751"
-		},
-		{
-			"line": "under the gui: set then insert 4 -> error Spline inserting control point at index 3 access out of bounds",
-			"why": "a Studio 0.747 rendered client's capture: 0.747 raised \"Spline inserting control point at index 3 access out of bounds\" for an edit past a spline that trailed the list; a Studio 0.751 play test's client and server raise nothing there (tools/parity/probes/path2d.luau, recordings parity/path2d and parity-server/path2d of 2026-12-18), and r-engine follows 0.751"
-		}
-	],
 	"string_parameter_casts": [
 		{
 			"line": "flushes true",

@@ -274,6 +274,8 @@ export const TOPBAR_PROFILE = JSON.stringify({ device: { topbarInset: 58, viewpo
 // ("rendered": a probe captured on a rendered desktop client, 1920 x 1080 at device scale 1 under a 58 px top-bar inset, with no
 // core scripts)
 export const RENDERED_PROFILE = JSON.stringify({ device: { topbarInset: 58, viewport: [1920, 1080] } });
+// The same screen without a top bar, for a recording whose client ran none (its header says "no top-bar inset": renderedWithoutTopbar)
+export const RENDERED_NO_TOPBAR_PROFILE = JSON.stringify({ device: { topbarInset: 0, viewport: [1920, 1080] } });
 // ("topbar=gamepad": the same on a client whose only input is a gamepad)
 export const TOPBAR_GAMEPAD_PROFILE = JSON.stringify({ device: { kind: "gamepad", topbarInset: 58, viewport: [1280, 720] } });
 // (a probe recorded in a Studio play test's client, its expected file's "# engine:" line says: that client runs Roblox's top bar,
@@ -289,6 +291,11 @@ export const STUDIO_PLAY_FPS = 240;
 // Whether a client probe's expected file was recorded in a Studio play test's client
 export function studioPlayClient(name) {
 	return Boolean(readExpected(name)?.header.some(line => line.startsWith("# engine:") && line.includes("a Studio play test's client")));
+}
+
+// Whether a rendered client probe's expected file was recorded on a client with no top bar, whose GUI starts at the screen's top
+export function renderedWithoutTopbar(name) {
+	return Boolean(readExpected(name)?.header.some(line => line.startsWith("# engine:") && line.includes("no top-bar inset")));
 }
 
 // Whether a probe's server expected file was recorded in a Studio play test's server, which steps as fast as its client: the
@@ -358,7 +365,7 @@ export function rEngineRun(name, scratch, server = false, realAssets = false) {
 	if (options.device === "phone" && !server) context.push("--client-profile", "phone");
 	// ("device=desktop rendered": captured on a rendered 1920 x 1080 desktop client at device scale 1, whose GUI sits below a
 	// 58 px top-bar inset)
-	else if (options.rendered && !options.topbar && !server) context.push("--client-profile", RENDERED_PROFILE, "--scale", "1");
+	else if (options.rendered && !options.topbar && !server) context.push("--client-profile", renderedWithoutTopbar(name) ? RENDERED_NO_TOPBAR_PROFILE : RENDERED_PROFILE, "--scale", "1");
 	// (recorded in a Studio play test's client, whose GUI sits below its top bar's 58 px inset: STUDIO_PLAY_PROFILE)
 	else if (options.topbar !== "gamepad" && !options.device && !server && studioPlayClient(name)) context.push("--client-profile", STUDIO_PLAY_PROFILE);
 	// (a Studio play test client's frame step, whatever else its profile: STUDIO_PLAY_FPS)
