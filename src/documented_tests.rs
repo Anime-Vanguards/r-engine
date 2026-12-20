@@ -1375,3 +1375,26 @@ fn orientation_and_sensor_getters_answer_as_recorded() {
     );
     assert_eq!(missing, NOTHING);
 }
+
+/// UserInputService:GetStringForKeyCode is empty for the micro gamepad's and the TV remote's buttons and for a thumbstick's directions, with
+/// a gamepad connected or not, where the other gamepad KeyCodes have a name (recordings parity/glyphs_all_keys/2026-12-20-075513-f6001c, an
+/// unmodified Studio 0.752.400 play test, and automation/client/glyphs_all_keys_pad/20261220T063602)
+#[test]
+fn some_gamepad_keys_have_no_string() {
+    use crate::services::{GamepadBrand, key_string};
+    for brand in [None, Some(GamepadBrand::Xbox), Some(GamepadBrand::PlayStation)] {
+        for key in [
+            "ButtonUp", "ButtonDown", "ButtonLeft", "ButtonRight", "ButtonCenter", "ButtonBack", "Thumbstick1Up", "Thumbstick1Down",
+            "Thumbstick1Left", "Thumbstick1Right", "Thumbstick2Up", "Thumbstick2Down", "Thumbstick2Left", "Thumbstick2Right",
+        ] {
+            assert_eq!(key_string(key, false, brand), "", "{key} {brand:?}");
+            assert_eq!(key_string(key, true, brand), "", "{key} {brand:?} abbreviated");
+        }
+        for key in ["DPadUp", "DPadDown", "DPadLeft", "DPadRight", "Thumbstick1", "Thumbstick2"] {
+            assert_eq!(key_string(key, false, brand), key, "{key} {brand:?}");
+        }
+    }
+    for key in ["ButtonA", "ButtonL1", "ButtonR3", "ButtonStart", "ButtonSelect"] {
+        assert_eq!(key_string(key, false, None), key);
+    }
+}

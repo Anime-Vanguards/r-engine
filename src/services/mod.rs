@@ -2377,7 +2377,7 @@ pub enum GamepadBrand {
 /// typed with Shift 2"); a key that types nothing, and one of the numeric keypad, keep the KeyCode's name ("LeftControl").
 /// `abbreviated`: "LCtrl" for LeftControl, "Bksp" for Backspace and "Esc" for Escape; "if no abbreviation exists for the given key
 /// code, the default string is returned" (the page names those three). A gamepad's buttons by the connected `gamepad`'s table there;
-/// ButtonSelect is "ButtonTouchpad and ButtonShare" on a PlayStation's, the first here.
+/// ButtonSelect is "ButtonTouchpad and ButtonShare" on a PlayStation's, the first here. A few KeyCodes have none (NAMELESS).
 pub fn key_string(name: &str, abbreviated: bool, gamepad: Option<GamepadBrand>) -> &str {
     /// (the KeyCode, the key of the US layout that types it, with Shift for a symbol that needs it)
     const KEYS: &[(&str, &str)] = &[
@@ -2398,6 +2398,17 @@ pub fn key_string(name: &str, abbreviated: bool, gamepad: Option<GamepadBrand>) 
         ("ButtonL3", "ButtonL3", "ButtonLS"), ("ButtonR1", "ButtonR1", "ButtonRB"), ("ButtonR2", "ButtonR2", "ButtonRT"),
         ("ButtonR3", "ButtonR3", "ButtonRS"), ("ButtonStart", "ButtonOptions", "ButtonStart"), ("ButtonSelect", "ButtonTouchpad", "ButtonSelect"),
     ];
+    /// The KeyCodes whose string is empty: an unmodified Studio 0.752.400 play test's client, two sessions alike, no gamepad connected
+    /// (recording parity/glyphs_all_keys/2026-12-20-075513-f6001c), and a Studio 0.751 client our own automation tool ran, with a gamepad
+    /// connected and without (automation/client/glyphs_all_keys_pad/20261220T063602). The directions those two did not ask for: the
+    /// same client, no gamepad connected, two sessions alike (automation/client/glyphs_directions/20261220T092036).
+    const NAMELESS: [&str; 14] = [
+        "ButtonUp", "ButtonDown", "ButtonLeft", "ButtonRight", "ButtonCenter", "ButtonBack", "Thumbstick1Up", "Thumbstick1Down",
+        "Thumbstick1Left", "Thumbstick1Right", "Thumbstick2Up", "Thumbstick2Down", "Thumbstick2Left", "Thumbstick2Right",
+    ];
+    if NAMELESS.contains(&name) {
+        return "";
+    }
     let of = |table: &[(&str, &'static str)]| table.iter().find(|(key, _)| *key == name).map(|&(_, text)| text);
     if let Some(short) = of(SHORT).filter(|_| abbreviated) {
         return short;
