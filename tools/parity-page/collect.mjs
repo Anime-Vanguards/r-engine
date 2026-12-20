@@ -50,18 +50,23 @@ export function recording(rel) {
 }
 
 // What an expected file's lines say its expected lines came from, as recording() reads them: its header lines, those that start
-// with `# `, decide
+// with `# `, decide. A recording our own automation tool made counts from 2026-12-17 on, by its `# captured:` line: older ones
+// are the simulated sessions' captures, whatever their header was changed to say.
+const AUTOMATION_SINCE = '2026-12-17';
 export function headerSource(lines) {
 	const header = lines.filter((line) => line.startsWith('# '));
 	// (a file with the tool's marker is never an unmodified Studio's, whatever else it says)
 	if (header.some((line) => /^# recorded-with:/.test(line))) {
 		const marked = header.some((line) => /^# recorded-with: studio-automation\s*$/.test(line));
-		return marked && header.some((line) => /^# engine: Roblox Studio \d/.test(line) && line.includes('our own automation tool') && /\brecording automation\/\S+/.test(line)) ? 'automation' : null;
+		return marked && header.some((line) => /^# engine: Roblox Studio \d/.test(line) && line.includes('our own automation tool') && /\brecording automation\/\S+/.test(line)) && capturedOn(header) >= AUTOMATION_SINCE ? 'automation' : null;
 	}
 	if (header.some((line) => /^# engine: Roblox Studio \d/.test(line) && line.includes("a Studio play test's") && /\brecording \S+/.test(line))) return 'studio';
 	if (header.some((line) => /^# source: docs https:\/\/create\.roblox\.com\/docs\//.test(line))) return 'docs';
 	return null;
 }
+
+// The day an expected file's `# captured:` line names, '' without one
+const capturedOn = (header) => /^# captured: (\d{4}-\d{2}-\d{2})/.exec(header.find((line) => line.startsWith('# captured: ')) ?? '')?.[1] ?? '';
 
 // The probes of a set that have no expected file at all (client and paired probes: every file in their folder is one;
 // the server set runs only the probes a server recording exists for, so it has none of these): waiting for a Studio

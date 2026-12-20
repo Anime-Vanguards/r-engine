@@ -21,6 +21,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { headerSource } from "../parity-page/collect.mjs";
 import { captureCommand } from "./capture-command.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -205,6 +206,10 @@ export function readExpected(name, server = false, loopback = false) {
 }
 
 const NOT_COMPARED = "# not compared: ";
+
+// What a differing probe's row says when its expected lines have no allowed source (collect.mjs headerSource): they are a check
+// that r-engine did not change, and no evidence of what Roblox does
+export const NO_SOURCE = "expected lines from no allowed source (CONTRIBUTING.md \"Sources\"): don't change r-engine to match them, record the probe in Studio first";
 
 // `lines` less those an expected file's "# not compared:" headers name by their start
 export function notCompared(lines, skip) {
@@ -760,6 +765,7 @@ function main() {
 		console.log(`${pad(row.name, 22)} ${pad(row.status, 8)} ${pad(r ? r.total : "-", 6)} ${pad(r ? r.same : "-", 6)} ${pad(r ? r.known.length : "-", 6)} ${pad(r ? r.unknown.length : "-", 6)}`);
 		for (const error of row.ran.errors) console.log(`    error: ${error}`);
 		if (r && r.stale.length) console.log(`    known.json entries that now match (remove them): ${r.stale.join(" | ")}`);
+		if (r && (r.known.length || r.unknown.length) && !headerSource(row.header)) console.log(`    ${NO_SOURCE}`);
 		// (on the real asset: a load that failed here, which is why its lines differ)
 		if (options.realAssets) for (const message of row.ran.messages.filter(text => text.includes("Failed to load animation"))) console.log(`    ${message}`);
 	}

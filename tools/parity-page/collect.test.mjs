@@ -224,7 +224,10 @@ test('only a Studio play test recording or the docs are a source: earlier captur
 		const engine = '# engine: Roblox Studio 0.751.0.1, a client our own automation tool ran (script identity 2), two sessions agree; recording automation/client/x/2026-12-17-180000-a1b2c3';
 		const play = "# engine: Roblox Studio 0.751.0.1, a Studio play test's client; recording parity/x/2026-12-17-180000-a1b2c3";
 		for (const [lines, source] of [
-			[['# recorded-with: studio-automation', engine], 'automation'],
+			[['# recorded-with: studio-automation', engine, '# captured: 2026-12-17'], 'automation'],
+			// (one from before the sources rules allowed the tool, or with no date, is none)
+			[['# recorded-with: studio-automation', engine, '# captured: 2026-12-16'], null],
+			[['# recorded-with: studio-automation', engine], null],
 			[[engine], null],
 			[['# recorded-with: studio-automation', play], null],
 			[['# recorded-with: something-else', engine], null],

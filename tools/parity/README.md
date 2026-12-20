@@ -104,7 +104,9 @@ when r-engine stops at the same line.
 
 Every other expected file (captured before 2026-12-16 in simulated headless clients and servers, or by hand with no recording
 kept) and every client or paired probe with no expected file is shown as unmeasured, a miss, until Studio records it. The
-gate (`cargo test --test parity`) still runs them as regression checks.
+gate (`cargo test --test parity`) still runs them as regression checks. Their lines are no evidence of what Roblox does, so
+`run.mjs` says so under each one that differs: don't change r-engine to match them, record the probe in Studio first. A
+recording by our own automation tool counts only when its `# captured:` line is 2026-12-17 or later.
 
 ## Lines not compared
 
