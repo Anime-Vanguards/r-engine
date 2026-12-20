@@ -2383,3 +2383,22 @@ fn nested_rotations_turn_about_float32_centres() {
         Is(Leaf.AbsolutePosition, 836.032898, 366.583466, "fourth")"#,
     );
 }
+
+/// A turned object's children: their AbsolutePosition is reached from its centre in float32 steps, the degrees turned to radians
+/// in float32 first (Studio 0.751, recordings ui-draw/rotation-nested and clips-descendants, ui-layout/rotation-values)
+#[test]
+fn a_turned_objects_children_are_placed_in_float32() {
+    recorded(
+        r#"
+        local function Turned(Parent, X, Y, W, H, Degrees)
+            local Made = F(Parent, "Turned", UDim2.fromOffset(W, H))
+            Made.Position, Made.Rotation = UDim2.fromOffset(X, Y), Degrees
+            return Made
+        end
+        Is(Turned(Turned(Target, 210, 50, 100, 60, 15), 0, 0, 16, 16, 0).AbsolutePosition, 217.125137, 39.8792343, "15")
+        Is(Turned(Turned(Target, 280, 270, 160, 100, 370), 125, 75, 30, 20, 0).AbsolutePosition, 398.010773, 354.887177, "370")
+        Is(Turned(Turned(Target, 520, 270, 160, 100, 720.5), 125, 75, 30, 20, 0).AbsolutePosition, 644.692261, 345.522247, "720.5")
+        local Overhang = Turned(Turned(Target, 470, 200, 140, 90, 20), 80, 50, 100, 70, 0)
+        Is(Overhang.AbsolutePosition, 532.700745, 268.108917, "20")"#,
+    );
+}

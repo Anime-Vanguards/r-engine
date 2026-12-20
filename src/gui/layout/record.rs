@@ -168,6 +168,8 @@ pub struct RecordCold {
     pub canvas: Option<Rect>,
     pub window: Option<Rect>,
     pub outer: Option<Transform>,
+    /// Where `outer` takes the box's centre, as Studio keeps it in float32 (pass.rs `turned_centre`); None without `outer`
+    pub centre: Option<[f64; 2]>,
     pub transform: Option<Transform>,
     pub scroll_bars: Option<ScrollBars>,
     pub sizing_w: Option<f64>,
@@ -203,6 +205,7 @@ impl RecordCold {
         canvas: None,
         window: None,
         outer: None,
+        centre: None,
         transform: None,
         scroll_bars: None,
         sizing_w: None,
@@ -231,7 +234,7 @@ impl RecordCold {
     /// same_inputs' cold fields
     fn same_inputs(&self, b: &RecordCold) -> bool {
         let a = self;
-        a.same_shape(b) && same_transform(&a.outer, &b.outer) && same_transform(&a.transform, &b.transform)
+        a.same_shape(b) && same_transform(&a.outer, &b.outer) && a.centre == b.centre && same_transform(&a.transform, &b.transform)
     }
 
     /// same_shape's cold fields
@@ -428,7 +431,7 @@ impl Record {
             && a.own_rotation == b.own_rotation
             && a.visible == b.visible
             && a.scale == b.scale
-            && (a.both_plain(b) || (same_transform(&a.outer, &b.outer) && same_rect(&a.window, &b.window)))
+            && (a.both_plain(b) || (same_transform(&a.outer, &b.outer) && a.centre == b.centre && same_rect(&a.window, &b.window)))
     }
 
     /// Whether two records differ at most in where they are (position, rotation transforms,
@@ -460,6 +463,9 @@ pub fn absolute_position(record: &Record) -> (f64, f64) {
     let Some(outer) = record.outer else {
         return (record.x, record.y);
     };
+    if let Some([x, y]) = record.centre {
+        return (x - record.w / 2.0, y - record.h / 2.0);
+    }
     let center_x = record.x + record.w / 2.0;
     let center_y = record.y + record.h / 2.0;
     let x = outer[0] * center_x + outer[2] * center_y + outer[4];

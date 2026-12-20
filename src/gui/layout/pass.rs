@@ -78,12 +78,36 @@ struct ParentPlace {
     transform: Option<Transform>,
     rotation: f64,
     visible: bool,
+    /// The parent's centre before any turn, and where its own ancestors' turns put it
+    centre: [f64; 2],
+    turned: [f64; 2],
 }
 
 impl ParentPlace {
     fn of(record: &Record) -> ParentPlace {
-        ParentPlace { transform: record.transform, rotation: record.rotation, visible: record.visible }
+        let centre = [f32r(record.x + f32r(record.w * 0.5)), f32r(record.y + f32r(record.h * 0.5))];
+        ParentPlace {
+            transform: record.transform,
+            rotation: record.rotation,
+            visible: record.visible,
+            centre,
+            turned: record.centre.unwrap_or(centre),
+        }
     }
+}
+
+/// Where a turned parent puts the `centre` of an object in it: the parent's turned centre and the object's offset from the
+/// parent's centre turned by the parent's whole rotation, each step in float32, the angle's radians too. Every turned object
+/// in three Studio 0.751 recordings (ui-draw/rotation-nested, ui-layout/rotation-values, ui-layout/absolute: 75 of 75
+/// AbsolutePositions; the matrix in double gave 74, and double radians miss two beyond 360 degrees).
+fn turned_centre(parent: &ParentPlace, centre: [f64; 2]) -> [f64; 2] {
+    let radians = f32r(f32r(parent.rotation) * f32r(std::f64::consts::PI / 180.0));
+    let (cos, sin) = (f32r(radians.cos()), f32r(radians.sin()));
+    let [dx, dy] = [f32r(centre[0] - parent.centre[0]), f32r(centre[1] - parent.centre[1])];
+    [
+        f32r(parent.turned[0] + f32r(f32r(cos * dx) - f32r(sin * dy))),
+        f32r(parent.turned[1] + f32r(f32r(sin * dx) + f32r(cos * dy))),
+    ]
 }
 
 /// Moves a placed record's content origin to `start` local units below its top (an aspect holder whose box is shorter
@@ -111,25 +135,21 @@ fn locate(record: &mut Record, origin_x: f64, origin_y: f64, parent: ParentPlace
     record.content.y = f32r(y + place[5]);
     let own_rotation = record.own_rotation.unwrap_or(0.0);
     let outer = parent.transform;
+    let centre = outer.map(|_| turned_centre(&parent, [f32r(x + half_w), f32r(y + half_h)]));
     let mut inner = outer;
     if own_rotation != 0.0 {
         let (center_x, center_y) = (x + record.w / 2.0, y + record.h / 2.0);
-        // (under a turned parent: by its whole rotation in one turn, about its centre as float32 keeps it. Studio 0.751, recording
-        // ui-layout/rotation-values/2026-12-17: 39 of 39 AbsolutePositions, where the turns multiplied in double put the
-        // fourth level of a nest an ulp off)
-        inner = Some(match outer {
-            Some(outer) => {
+        // (under a turned parent: by its whole rotation in one turn, about its centre as float32 keeps it)
+        inner = Some(match centre {
+            Some([to_x, to_y]) => {
                 let turned = rotation_about(parent.rotation + own_rotation, center_x, center_y);
-                let (to_x, to_y) = (
-                    f32r(outer[0] * center_x + outer[2] * center_y + outer[4]),
-                    f32r(outer[1] * center_x + outer[3] * center_y + outer[5]),
-                );
                 [turned[0], turned[1], turned[2], turned[3], turned[4] + (to_x - center_x), turned[5] + (to_y - center_y)]
             }
             None => rotation_about(own_rotation, center_x, center_y),
         });
     }
     record.set_cold(outer, |cold| &mut cold.outer);
+    record.set_cold(centre, |cold| &mut cold.centre);
     record.set_cold(inner, |cold| &mut cold.transform);
     record.rotation = parent.rotation + own_rotation;
     record.visible = parent.visible && visible;
@@ -3451,6 +3471,7 @@ impl<'a> Pass<'a> {
                 kept.content.x = record.content.x;
                 kept.content.y = record.content.y;
                 kept.set_cold(record.outer, |cold| &mut cold.outer);
+                kept.set_cold(record.centre, |cold| &mut cold.centre);
                 kept.set_cold(record.transform, |cold| &mut cold.transform);
                 kept.rotation = record.rotation;
                 kept.visible = record.visible;
