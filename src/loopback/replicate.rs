@@ -646,7 +646,7 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
     // (a place file's LightingStyle and PrioritizeLightingQuality, which a client takes from its Technology where the file has no
     // migration marker: project.rs migrate_place_lighting; Compatibility's effects come over with the server's Lighting, so no
     // second pair)
-    let migrated = crate::project::MigratedLighting { compatibility: false, ..server.state.borrow().project.migrated_lighting };
+    let migrated = server.state.borrow().project.migrated_lighting.for_client();
     if migrated != Default::default() {
         for (pairs, joiner) in pairs_of.iter().zip(joining) {
             if let Some(&(_, _, copy)) = pairs.iter().find(|&&(name, _, _)| name == "Lighting") {
@@ -738,7 +738,7 @@ pub fn join_late(server: &Rc<Engine>, joiner: &Joining) -> Result<(), String> {
     let guis = player_guis(server);
     let private = hidden_at_join(server, &filter, joiner.server_bridge, &guis, joiner.server_player);
     copy_into(server, Some(&server_end), joiner, &pairs, &Ranks::default(), &filter, &private);
-    let migrated = server.state.borrow().project.migrated_lighting;
+    let migrated = server.state.borrow().project.migrated_lighting.for_client();
     if migrated != Default::default()
         && let Some(&(_, _, copy)) = pairs.iter().find(|&&(name, _, _)| name == "Lighting")
     {
@@ -1005,7 +1005,7 @@ pub(super) fn read_join(server: &Rc<Engine>, server_bridge: &Rc<Bridge>, server_
         let assets = &state.project.model_assets;
         assets.waiting().map(|original| (original, assets.waiting_keys(original).cloned())).collect()
     };
-    let migrated = server.state.borrow().project.migrated_lighting;
+    let migrated = server.state.borrow().project.migrated_lighting.for_client();
     {
         let mut state = server.state.borrow_mut();
         for &(name, service) in &services {

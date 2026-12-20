@@ -5073,6 +5073,15 @@ pub struct MigratedLighting {
     pub compatibility: bool,
 }
 
+impl MigratedLighting {
+    /// What a client's copy of the server's Lighting is given beside the values it copies, whichever way the client joins
+    /// (loopback/replicate.rs): never Compatibility's, whose effects, Brightness and attributes the copy has from the server's already
+    /// (the conversion run on its own result gives 3.13339, where the server reads 1.98125)
+    pub(crate) fn for_client(self) -> MigratedLighting {
+        MigratedLighting { compatibility: false, ..self }
+    }
+}
+
 /// The attribute the engine leaves on a Lighting whose Technology it has turned into a LightingStyle: the places Studio saves have it
 const MIGRATED_LIGHTING: &str = "RBX_LightingTechnologyUnifiedMigration";
 

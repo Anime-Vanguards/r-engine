@@ -2861,6 +2861,43 @@ return {{
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A client takes a Compatibility place's converted Lighting as its server has it, whichever way it joins: at the start, in a session in
+/// progress (`joinAt`), and beside a server on a thread of its own. The last two ran the conversion again on the server's result.
+#[test]
+fn a_compatibility_places_lighting_is_converted_once_for_every_client() {
+    use rbx_dom_weak::types::{Enum, Variant};
+    use rbx_dom_weak::{InstanceBuilder, WeakDom};
+    let dir = scratch("compatibility-joins");
+    let place = dir.join("compatibility.rbxl");
+    let lighting = InstanceBuilder::new("Lighting").with_property("Technology", Variant::Enum(Enum::from_u32(2)));
+    let dom = WeakDom::new(InstanceBuilder::new("DataModel").with_child(InstanceBuilder::new("ReplicatedStorage")).with_child(lighting));
+    rbx_binary::to_writer(std::fs::File::create(&place).unwrap(), &dom, dom.root().children()).unwrap();
+    let harness = dir.join("Read.luau");
+    let source = r#"
+local Lighting = game:GetService("Lighting")
+local function Read(Side)
+	print(string.format("%s %g %g %s %d", Side, Lighting.Brightness, Lighting:GetAttribute("RBX_BackupBrightness"), Lighting.LightingStyle.Name, #Lighting:GetChildren()))
+end
+return { Server = function() Read("server") end, Client = function() Read("client") end }
+"#;
+    std::fs::write(&harness, source).unwrap();
+    let run_with = |extra: &[&str]| -> Vec<String> {
+        let mut words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--seconds", "0.5", "--run-context", "loopback", "--snapshot", &place.to_string_lossy()].iter().map(|s| s.to_string()).collect();
+        words.extend(extra.iter().map(|s| s.to_string()));
+        lines(&run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap())
+    };
+    let late = run_with(&["--client-profile", r#"[{"identity":{"userId":1,"name":"A"}},{"identity":{"userId":2,"name":"B"},"joinAt":0.1}]"#]);
+    let (server, client) = ("server print: server 1.98125 1 Soft 2", "client print: client 1.98125 1 Soft 2");
+    assert_eq!(late, [server, client, client], "the client there from the start and the one that joins later");
+    let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2")), ("R_ENGINE_LOOPBACK_THREADS", Some("1"))]).unwrap();
+    let _here = crate::env_track::enter(Some(job));
+    let threaded = run_with(&[]);
+    for line in [server, client] {
+        assert!(has(&threaded, line), "a threaded pair: {line}: {threaded:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A place file whose Lighting lacks the engine's migration marker (RBX_LightingTechnologyUnifiedMigration) gives a client and
 /// Studio's edit view the LightingStyle and PrioritizeLightingQuality its Technology becomes, whatever it saves, a Studio play test's
 /// server those too, and a live game's server the file's (project.rs `migrate_place_lighting`: the table, measured on 0.750, and a
