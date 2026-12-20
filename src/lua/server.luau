@@ -1419,7 +1419,8 @@ end)
 -- listed player still in the game fires OnTeleport (Failed, the place, "") first, on its client too, and TeleportService fires
 -- TeleportInitFailed (Failure, the error, the place, the options themselves). A thread that cannot yield raises "thread is not
 -- yieldable", its request made all the same. With no handler to answer it (Context.OnRequest) a call reports itself not emulated once
--- its arguments are checked.
+-- its arguments are checked, but for ReserveServer in Studio: a play test's server gives a new code, a GUID in capitals, at once, also on
+-- a thread that cannot yield and for place 0 (teleport_calls and teleport_requests, recorded in Studio 0.751 on 2026-12-20).
 --
 -- A request that succeeds fires OnTeleport (RequestedFromServer, Started, InProgress, each with the place and "") for each listed player
 -- still in the game, on its client too, and returns a TeleportAsyncResult when the options name a private server (its PrivateServerId, and its access
@@ -1434,7 +1435,7 @@ local ReservedServers, ReservedCount = {}, 0
 -- A new reserved server's access code and private server id (opaque to a script; the run's own, counted)
 local function NewReservedServer()
 	ReservedCount += 1
-	local Code, Id = `reserved-server-{ReservedCount}`, string.format("00000000-0000-4000-8000-%012x", ReservedCount)
+	local Code, Id = string.format("00000000-0000-4000-9000-%012X", ReservedCount), string.format("00000000-0000-4000-8000-%012x", ReservedCount)
 	ReservedServers[Code] = Id
 	return Code, Id
 end
@@ -1548,7 +1549,7 @@ Method("TeleportService", "TeleportAsync", function(Self, ...)
 	local PlaceId, Given, Options = R.TeleportArguments(...)
 	local Set, Count = Destination(Options)
 	if Count > 1 then
-		TeleportRefused("Can only specify one of ReservedServerId, VipServerId, ReservedServerAccessCode, ShouldReserveServer, or ServerInstanceId.")
+		TeleportRefused("Can only specify one of ForcePublicServer, ReservedServerId, VipServerId, ReservedServerAccessCode, ShouldReserveServer, or ServerInstanceId.")
 	elseif PlaceId <= 0 then
 		TeleportRefused("Invalid placeId.")
 	elseif rawlen(Given) == 0 then
@@ -1602,7 +1603,9 @@ end)
 for _, Name in { "ReserveServer", "ReserveServerAsync" } do
 	Method("TeleportService", Name, function(_, ...)
 		local PlaceId = R.PlaceArgument(...)
-		if not coroutine.isyieldable() then
+		if not Handler and game:GetService("RunService"):IsStudio() then
+			return NewReservedServer()
+		elseif not coroutine.isyieldable() then
 			error("thread is not yieldable", 0)
 		elseif not Handler then
 			Missing("TeleportService", Name)
