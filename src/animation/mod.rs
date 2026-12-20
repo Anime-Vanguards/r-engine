@@ -1939,9 +1939,10 @@ fn step_of(engine: &Rc<Engine>, delta: f64, only: Option<InstanceId>) {
 /// A playing track as `pose` blends it: its clip, time, weight and priority rank.
 type PosingTrack = (Arc<Clip>, f32, f32, u32);
 
-/// A FaceControls property keeps what it shows until an animation moves it by this much (studio_anim_number_poses: ease). A move
-/// of 0.00195 isn't shown there and one of 0.00399 is. Where between them the limit lies is not recorded: 0.002 is our choice.
-const FACE_STEP: f64 = 0.002;
+/// A FaceControls property keeps what it shows until an animation is this far from it: in studio_anim_limits a move of 0.0039 isn't
+/// shown and one of 0.00395 is, up or down, from 0, 0.3, 0.5 and 1 (face), and small moves add up (creep). 1/256 is our choice inside
+/// that gap.
+const FACE_STEP: f64 = 1.0 / 256.0;
 
 #[derive(Clone, Copy)]
 struct Posing {
