@@ -111,7 +111,13 @@ fn scripts_flush_subnormal_results_where_roblox_does_and_keep_them_in_a_clients_
         task.delay(0.05, function() Note("delay") end)
         "##;
     let flushes = super::lua::float_mode::supported();
-    for (mode, run_context, render, tween, start) in [("play", RunContext::Client, true, "keep", "keep"), ("play", RunContext::Server, false, "flush", "flush"), ("edit", RunContext::Edit, true, "keep", "flush")] {
+    // (an edit run's context is a client's unless it names another: its scripts' first run flushes either way)
+    for (mode, run_context, render, tween, start) in [
+        ("play", RunContext::Client, true, "keep", "keep"),
+        ("play", RunContext::Server, false, "flush", "flush"),
+        ("edit", RunContext::Edit, true, "keep", "flush"),
+        ("edit", RunContext::Client, true, "keep", "flush"),
+    ] {
         let (lua, engine) = start_with(Options { mode: mode.into(), run_context, ..Options::default() });
         run(&lua, &engine, script);
         scheduler::run_until(&lua, &engine, 0.3).unwrap();

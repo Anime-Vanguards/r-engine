@@ -154,7 +154,8 @@ impl Drop for Keep<'_> {
     }
 }
 
-/// A script's first run on a playing client keeps subnormals (module notes): the scope, or None where it flushes (a server, edit mode)
+/// A script's first run on a playing client keeps subnormals (module notes): the scope, or None where it flushes (a server, edit mode,
+/// whose run context is a client's unless the run names another)
 pub fn first_run<'a>(lua: &'a Lua, engine: &crate::Engine) -> Option<Keep<'a>> {
-    (engine.options.run_context == crate::RunContext::Client).then(|| Keep::enter(lua))
+    (engine.options.run_context == crate::RunContext::Client && !engine.options.edit_mode()).then(|| Keep::enter(lua))
 }
