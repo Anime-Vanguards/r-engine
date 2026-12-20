@@ -3,6 +3,7 @@
 -- call yields, and what an applied description changes on R15 and R6 rigs: the scale values (the same instances or new ones),
 -- HipHeight, each body part's size and colour, Body Colors, the description kept under the Humanoid, and what
 -- GetAppliedDescription returns (a copy or the kept one, its values).
+-- parity: physics=on
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local function V(X)

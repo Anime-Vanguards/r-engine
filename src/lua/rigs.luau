@@ -770,19 +770,28 @@ local function RigAttachment(Part, JointName)
 	local A = Part and Part:FindFirstChild(JointName .. "RigAttachment")
 	return if A and A:IsA("Attachment") then A else nil
 end
-local function StandingHipHeight(Model, Root, Lower)
+-- `Shorter`: the side whose leg is the shorter before a scale write evens the two out ([LegCorrection]); nil takes the legs as they are.
+local function StandingHipHeight(Model, Root, Lower, Shorter)
 	if Lower then
-		-- hip-levels: either child-owned leg works on its own. With both, the
-		-- lower sole sets the standing height even when the hip sockets differ.
-		local Height
-		for _, Side in { "Right", "Left" } do
+		-- Either child-owned leg works on its own. With both, the body stands on the one whose hip socket is lower, and on the shorter
+		-- one when the sockets are level: within 5e-7 of all 60 heights three Studio 0.751 play-test recordings give, client and
+		-- server (studio_leg_correction, studio_hip_levels, humanoid_descriptions and description_scales). Their last float32 digit
+		-- follows no sum of the leg's lengths found so far.
+		local Heights = {}
+		for _, Side in { "Left", "Right" } do
 			local _, _, Foot = BoundLeg(Model, Lower, Side)
-			if Foot then
-				local H = LegHipHeight(Model, Root, Foot, Side)
-				Height = if Height then math.max(Height, H) else H
-			end
+			Heights[Side] = if Foot then LegHipHeight(Model, Root, Foot, Side) else nil
 		end
-		return Height or 0
+		local Left, Right = Heights.Left, Heights.Right
+		if Left and Right then
+			local LeftHip, RightHip = RigAttachment(Lower, "LeftHip"), RigAttachment(Lower, "RightHip")
+			local Drop = if LeftHip and RightHip then RawGet(LeftHip, "CFrame").Y - RawGet(RightHip, "CFrame").Y else 0
+			if math.abs(Drop) > 1e-4 then
+				return if Drop < 0 then Left else Right
+			end
+			return if (Shorter or if Left < Right then "Left" else "Right") == "Left" then Left else Right
+		end
+		return Left or Right or 0
 	end
 	local Pivot = RigAttachment(Root, "Root")
 	local PivotY = if Pivot then RawGet(Pivot, "CFrame").Y else 0
@@ -793,36 +802,45 @@ local function VerticalFactor(Kind, BodyType, Proportion)
 	return if Kind and BodyType ~= 0 then BodyFactor(Kind, BodyType, Proportion).Y else 1
 end
 
--- leg-correction, Studio 0.747: either shorter leg grew from hip pivot to sole.
--- The torso's hip stayed put. All three segment sizes and their local joint
--- endpoints changed on the scale write, while their saved originals stayed put.
-local function LegCorrection(Model, Lower, BodyType, Proportion)
+-- A height scaled by a part's factor and the body's scale, each product in float32, as a description sizes the body
+local function ScaledHeight(Y, Factor, Height)
+	return ((V(0, Y, 0) * V(0, Factor, 0)) * V(0, Height, 0)).Y
+end
+
+-- A shorter leg is stretched from its hip pivot to its sole until it is as long as the other (Studio 0.751, a play test's client and
+-- server: every size, pivot and leg length studio_leg_correction and studio_hip_levels print). Both legs are scaled first; the ratio
+-- is their two lengths', each added up segment by segment in float32, so it is worked out again at each scale. A part's size is its
+-- scaled size times the ratio, and its pivots are their saved places times (scaled size / saved size) * ratio. The torso's hips and the
+-- saved originals stay. Returns each stretched part's ratio, or nil when the legs are level but for float noise (the default body's
+-- are 2.2e-6 of their length apart and keep their own sizes; the limit, 1e-5, is r-engine's own), and the shorter leg's side.
+local function LegCorrection(Model, Lower, BodyType, Proportion, Height)
 	if not Lower then return end
 	local function SavedY(Item, Name, Current)
 		local Original = Item:FindFirstChild(Name)
 		return if Original and Original:IsA("Vector3Value") then Original.Value.Y else Current
 	end
-	local function PivotY(Part, Name)
+	local function PivotY(Part, Name, Factor)
 		local A = RigAttachment(Part, Name)
-		if A then return SavedY(A, "OriginalPosition", RawGet(A, "CFrame").Y) end
+		return if A then V(0, ScaledHeight(SavedY(A, "OriginalPosition", RawGet(A, "CFrame").Y), Factor, Height), 0) else nil
 	end
 	local function Read(Side)
 		local Thigh, Shin, Foot = BoundLeg(Model, Lower, Side)
 		if not Foot then return end
 		local Hip, Knee, Ankle = Side .. "Hip", Side .. "Knee", Side .. "Ankle"
-		local ThighTop, ThighBottom = PivotY(Thigh, Hip), PivotY(Thigh, Knee)
-		local ShinTop, ShinBottom, FootTop = PivotY(Shin, Knee), PivotY(Shin, Ankle), PivotY(Foot, Ankle)
+		local OfThigh, OfShin, OfFoot = VerticalFactor("UpperLeg", BodyType, Proportion), VerticalFactor("LowerLeg", BodyType, Proportion), VerticalFactor("Foot", BodyType, Proportion)
+		local ThighTop, ThighBottom = PivotY(Thigh, Hip, OfThigh), PivotY(Thigh, Knee, OfThigh)
+		local ShinTop, ShinBottom, FootTop = PivotY(Shin, Knee, OfShin), PivotY(Shin, Ankle, OfShin), PivotY(Foot, Ankle, OfFoot)
 		if not (ThighTop and ThighBottom and ShinTop and ShinBottom and FootTop) then return end
-		local Length = (ThighTop - ThighBottom) * VerticalFactor("UpperLeg", BodyType, Proportion)
-			+ (ShinTop - ShinBottom) * VerticalFactor("LowerLeg", BodyType, Proportion)
-			+ (FootTop + SavedY(Foot, "OriginalSize", Foot.Size.Y) / 2) * VerticalFactor("Foot", BodyType, Proportion)
-		if Length > 0 then return { Length = Length, Thigh = Thigh, Shin = Shin, Foot = Foot } end
+		local Sole = V(0, ScaledHeight(SavedY(Foot, "OriginalSize", Foot.Size.Y), OfFoot, Height), 0) / 2
+		local Length = (((ThighTop - ThighBottom) + (ShinTop - ShinBottom)) + (FootTop + Sole)).Y
+		if Length > 0 then return { Length = Length, Side = Side, Thigh = Thigh, Shin = Shin, Foot = Foot } end
 	end
 	local A, B = Read("Left"), Read("Right")
-	if not A or not B or A.Length == B.Length then return end
+	if not A or not B then return end
 	if B.Length < A.Length then A, B = B, A end
-	local Ratio = B.Length / A.Length
-	return { [A.Thigh] = Ratio, [A.Shin] = Ratio, [A.Foot] = Ratio }
+	if B.Length - A.Length <= 1e-5 * B.Length then return nil, A.Side end
+	local Ratio = (V(0, B.Length, 0) / V(1, A.Length, 1)).Y
+	return { [A.Thigh] = Ratio, [A.Shin] = Ratio, [A.Foot] = Ratio }, A.Side
 end
 
 -- scaling-metadata called BuildRigFromAttachments on a connected R15 before the
@@ -951,7 +969,7 @@ function Rigs.ChangeHeight(Humanoid, Initial)
 	local TorsoPivot = RigAttachment(Lower, "Root")
 	local LeftHip, RightHip = RigAttachment(Lower, "LeftHip"), RigAttachment(Lower, "RightHip")
 	local RootPivot = if TorsoPivot and LeftHip and RightHip then RigAttachment(Root, "Root") else nil
-	local Correction = LegCorrection(Model, Lower, BodyType, Proportion)
+	local Correction, Shorter = LegCorrection(Model, Lower, BodyType, Proportion, Height)
 	for _, Part in Model:GetChildren() do
 		local Kind = KindOf(Part.Name)
 		if not Part:IsA("BasePart") or (Part ~= Root and Kind == nil) then continue end
@@ -961,14 +979,19 @@ function Rigs.ChangeHeight(Humanoid, Initial)
 			if A:IsA("Attachment") and not A:FindFirstChild("OriginalPosition") then SaveVector(A, "OriginalPosition", PositionOf(A)) end
 		end
 		if Kind == "Head" then continue end
-		local Factor = VerticalFactor(Kind, BodyType, Proportion) * (Correction and Correction[Part] or 1)
-		local Y = (Original.Y * Factor) * Height
+		local Factor, Stretch = VerticalFactor(Kind, BodyType, Proportion), Correction and Correction[Part]
+		local Y = ScaledHeight(Original.Y, Factor, Height)
+		-- (what a stretched part's pivots are multiplied by: its scaled size over its saved one, times the ratio)
+		local Grown = if Stretch then (V(0, Y, 0) / V(1, Original.Y, 1)) * V(0, Stretch, 0) else nil
+		if Stretch then Y = (V(0, Y, 0) * V(0, Stretch, 0)).Y end
 		if Size.Y ~= Y then Part.Size = V(Size.X, Y, Size.Z) end
 		if Part ~= Root or Lower then
 			for _, A in Part:GetChildren() do
 				if not A:IsA("Attachment") or A == RootPivot then continue end
 				local P = RawGet(A, "CFrame").Position
-				local NewY = if Part == Root then P.Y * (Part.Size.Y / Size.Y) else (KeepVector(A, "OriginalPosition", P).Y * Factor) * Height
+				local NewY = if Part == Root then P.Y * (Part.Size.Y / Size.Y) else
+					if Grown then (V(0, KeepVector(A, "OriginalPosition", P).Y, 0) * Grown).Y
+					else ScaledHeight(KeepVector(A, "OriginalPosition", P).Y, Factor, Height)
 				if P.Y ~= NewY then MoveTo(A, V(P.X, NewY, P.Z), true) end
 			end
 		end
@@ -978,14 +1001,20 @@ function Rigs.ChangeHeight(Humanoid, Initial)
 		-- pivot from -0.700001 to -0.400002. A socket counts even if its leg's
 		-- joints are parented to Part0. The stored original and rotation survive.
 		local HipY = math.min(RawGet(LeftHip, "CFrame").Y, RawGet(RightHip, "CFrame").Y)
-		local Y = RawGet(TorsoPivot, "CFrame").Y - (Root.Size.Y / 2 + HipY)
+		-- (the lower socket taken off first, then half the root, each in float32: every root pivot studio_hip_root_anchor and
+		-- humanoid_descriptions give, Studio 0.751, client and server; the other way round is a step off on a description's body)
+		local Y = ((V(0, RawGet(TorsoPivot, "CFrame").Y, 0) - V(0, HipY, 0)) - V(0, Root.Size.Y / 2, 0)).Y
 		local P = RawGet(RootPivot, "CFrame").Position
 		if P.Y ~= Y then MoveTo(RootPivot, V(P.X, Y, P.Z), true) end
 	end
 	UpdateMotorOffsets(Model, true)
 	-- scaling-joint-owner and hip-levels: either child-owned leg can supply the
 	-- height. A child-owned root on its own gave zero HipHeight.
-	Humanoid.HipHeight = StandingHipHeight(Model, Root, Lower)
+	-- A height that differs from the one it has by float noise is not written: a body of HipHeight 2 whose legs come to 1.99999857 keeps
+	-- 2 at a scale of 1, and reads 1.99999857 once it has been another height in between (Studio 0.751, client and server:
+	-- studio_leg_correction "motor-equal"). The limit is r-engine's own.
+	local Standing = StandingHipHeight(Model, Root, Lower, Shorter)
+	if math.abs(Standing - Humanoid.HipHeight) > 1e-5 then Humanoid.HipHeight = Standing end
 end
 
 -- Marks a cached description body template with static properties that create no instances ("Player" name and black body parts
