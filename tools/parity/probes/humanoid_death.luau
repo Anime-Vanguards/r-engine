@@ -216,7 +216,13 @@ for _, Signal in { "PreAnimation", "Stepped", "PreSimulation", "PostSimulation",
 		table.insert(Seen, "killed")
 		H.Health = 0
 	end)
-	Wait(4)
+	-- (until nine are seen: how many steps a count of task.wait() covers is not the same in each session)
+	for _ = 1, 60 do
+		if #Seen >= 9 then
+			break
+		end
+		task.wait()
+	end
 	C1:Disconnect()
 	C2:Disconnect()
 	C3:Disconnect()

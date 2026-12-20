@@ -309,12 +309,6 @@
 			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
 		}
 	],
-	"humanoid_death": [
-		{
-			"line": "at PostSimulation killed PreAnimation:alive Died Stepped:dead PreSimulation:dead PreAnimation:dead Stepped:dead PreSimulation:dead",
-			"why": "how many frames the probe's four task.wait() calls cover differs between sessions: a server's recording prints this shorter line in one session and one more PreAnimation in two (parity-server/humanoid_death/2026-12-18-200105-2db72f); the step the kill is taken in matches"
-		}
-	],
 	"humanoid_descriptions": [
 		{
 			"line": "r15 placed hip 2.92451453 auto true",
@@ -1769,84 +1763,6 @@
 		{
 			"line": "  fromEnum 471 48 upright false italic true",
 			"why": "Studio 0.751 prints this line; r-engine prints \"  fromEnum 473 48 upright false italic true\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"humanoid_jump": [
-		{
-			"line": "  f2/PreAnim: Jumping (false)",
-			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
-		},
-		{
-			"line": "  f2/PreAnim: FreeFalling (true)",
-			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
-		},
-		{
-			"line": "  f2/PreAnim: StateChanged (Jumping,Freefall)",
-			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
-		},
-		{
-			"line": "  f2/Stepped: ~Freefall jump false",
-			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
-		},
-		{
-			"line": "  f2/PreAnim: Changed Jump false",
-			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
-		},
-		{
-			"line": "  f2/PreAnim: Jumping (false)",
-			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
-		},
-		{
-			"line": "  f2/PreAnim: FreeFalling (true)",
-			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
-		},
-		{
-			"line": "  f2/PreAnim: StateChanged (Jumping,Freefall)",
-			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
-		},
-		{
-			"line": "  f2/Stepped: ~Freefall jump false",
-			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
-		},
-		{
-			"line": "  f4/PreAnim: Jumping (false)",
-			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
-		},
-		{
-			"line": "  f4/PreAnim: FreeFalling (true)",
-			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
-		},
-		{
-			"line": "  f4/PreAnim: StateChanged (Jumping,Freefall)",
-			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
-		},
-		{
-			"line": "  f4/Stepped: ~Freefall jump false",
-			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
-		},
-		{
-			"line": "  f4/PreAnim: Jumping (false)",
-			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
-		},
-		{
-			"line": "  f4/PreAnim: FreeFalling (true)",
-			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
-		},
-		{
-			"line": "  f4/PreAnim: StateChanged (Jumping,Freefall)",
-			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
-		},
-		{
-			"line": "  f4/Stepped: ~Freefall jump false",
-			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
-		},
-		{
-			"line": "  end Jumping jump false sit false",
-			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
-		},
-		{
-			"line": "  end Jumping jump false sit false",
-			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		}
 	],
 	"reflection": [

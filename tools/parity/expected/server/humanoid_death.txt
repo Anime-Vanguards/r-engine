@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/humanoid_death/2026-12-18-053620-a52caf
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 631 of 631 lines all 3 sessions print alike; frame time 210.5 fps (mean 4.75 ms, sd 2.37 ms, 1.98-15.14 ms over 60 Heartbeats) / 238 fps (mean 4.20 ms, sd 0.77 ms, 2.00-6.00 ms over 60 Heartbeats) / 208.8 fps (mean 4.79 ms, sd 2.71 ms, 0.99-15.97 ms over 60 Heartbeats); recording parity-server/humanoid_death/2026-12-20-074054-a1e698
+# captured: 2026-12-20
 case Health = 0 anchored
   Changed Health 0
   HealthChanged (0) 0 FallingDown

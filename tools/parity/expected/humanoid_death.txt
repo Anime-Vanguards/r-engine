@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 549 of 550 lines all 3 sessions print alike; frame time 239.8 fps (mean 4.17 ms, sd 0.84 ms, 1.98-6.62 ms over 60 Heartbeats) / 237.5 fps (mean 4.21 ms, sd 1.12 ms, 0.99-6.48 ms over 60 Heartbeats) / 230.2 fps (mean 4.34 ms, sd 1.69 ms, 2.01-14.94 ms over 60 Heartbeats); recording parity/humanoid_death/2026-12-18-195511-2adbf5
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 550 of 550 lines all 3 sessions print alike; frame time 236.2 fps (mean 4.23 ms, sd 1.21 ms, 1.98-7.04 ms over 60 Heartbeats) / 171.8 fps (mean 5.82 ms, sd 3.92 ms, 2.00-20.02 ms over 60 Heartbeats) / 240.3 fps (mean 4.16 ms, sd 0.73 ms, 2.98-5.98 ms over 60 Heartbeats); recording parity/humanoid_death/2026-12-20-073757-e2db82
+# captured: 2026-12-20
 case Health = 0 anchored
   Changed Health 0
   HealthChanged (0) 0 FallingDown
@@ -545,7 +545,8 @@ neck Motor6D R15 Body Head alive
 neck Motor6D R6 Torso Skull alive
 at PreAnimation killed PreAnimation:alive Died Stepped:dead PreSimulation:dead PreAnimation:dead Stepped:dead PreSimulation:dead PreAnimation:dead
 at Stepped killed Stepped:alive PreSimulation:alive PreAnimation:alive Died Stepped:dead PreSimulation:dead PreAnimation:dead Stepped:dead
-at PostSimulation killed PreAnimation:alive Died Stepped:dead PreSimulation:dead PreAnimation:dead Stepped:dead PreSimulation:dead
+at PreSimulation killed PreSimulation:alive PreAnimation:alive Died Stepped:dead PreSimulation:dead PreAnimation:dead Stepped:dead PreSimulation:dead
+at PostSimulation killed PreAnimation:alive Died Stepped:dead PreSimulation:dead PreAnimation:dead Stepped:dead PreSimulation:dead PreAnimation:dead
 at Heartbeat killed PreAnimation:alive Died Stepped:dead PreSimulation:dead PreAnimation:dead Stepped:dead PreSimulation:dead PreAnimation:dead
 broken Ancestry nil nil true true false true
 back ok  true
