@@ -2310,6 +2310,29 @@ fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, opt
                 behaviors.add_method(gui, n, strings(params, method(|_, _, _, _| Ok(none()))));
             }
         }
+        // (the two calls that open it check what they are given, then return nothing, on a client and a server, the second time too:
+        // Studio 0.751, two sim sessions alike each, r-interface's recordings automation/client/punch_two_distances/20261220T171741 and
+        // automation/server/contract_server/20261220T170407. User ids 1, 1.5 and 10,000,000,000 pass; -1, 0 and 2^53 are invalid, and
+        // where between the last two it turns is not measured)
+        if let Some(n) = name(reflection, "InspectPlayerFromUserId") {
+            behaviors.add_method(gui, n, method(|_, engine, _, args| match crate::lua::users::argument(engine, args.get(1), 1, false) {
+                Ok(user) if !(1..1 << 53).contains(&user) => raise("GuiService:InspectPlayerFromUserId - Got invalid userId."),
+                Ok(_) => Ok(none()),
+                Err(message) => raise(message),
+            }));
+        }
+        if let Some(n) = name(reflection, "InspectPlayerFromHumanoidDescription") {
+            behaviors.add_method(gui, n, method(|_, engine, _, args| {
+                let description = crate::lua::instance_id(args.get(1)).is_some_and(|id| {
+                    let class = engine.state.borrow().dom.get(id).map(|node| node.class);
+                    class.is_some_and(|class| engine.reflection.is_a(class, "HumanoidDescription"))
+                });
+                if !description {
+                    return raise("GuiService:InspectPlayerFromHumanoidDescription - Expected a HumanoidDescription object.");
+                }
+                Ok(none())
+            }));
+        }
         // (not kept: SelectedObject unset)
         for (member, params) in [("Select", NONE), ("AddSelectionParent", FIRST)] {
             if let Some(n) = name(reflection, member) {

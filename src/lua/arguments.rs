@@ -141,6 +141,7 @@ pub(crate) const CHECKED_EMULATED: &[(&str, &str)] = &[
     ("GeometryService", "SubtractAsync"),
     ("GeometryService", "UnionAsync"),
     ("GuiService", "DismissNotification"),
+    ("GuiService", "InspectPlayerFromHumanoidDescription"),
     ("GuiService", "SendNotification"),
     ("GuiService", "SetGameplayPausedNotificationEnabled"),
     ("GuiService", "SetInspectMenuEnabled"),

@@ -1782,6 +1782,38 @@ fn automatic_line_alignment_stretches_with_any_cross_flex() {
     );
 }
 
+/// GuiService's two calls that open the avatar inspect menu, which r-engine has none of: they return nothing, and refuse what a client
+/// refuses (services/mod.rs)
+#[test]
+fn the_inspect_calls_check_what_they_are_given() {
+    documented(
+        r#"
+        local GuiService = game:GetService("GuiService") :: any
+        local function Error(Name, ...)
+            local Ok, Why = pcall(GuiService[Name], GuiService, ...)
+            return if Ok then "none" else Why
+        end
+        local function Is(Wanted, ...)
+            local Got = Error(...)
+            assert(Got == Wanted, `{Got}, not {Wanted}`)
+        end
+        local User, Description = "InspectPlayerFromUserId", "InspectPlayerFromHumanoidDescription"
+        assert(select("#", GuiService:InspectPlayerFromUserId(1)) == 0)
+        assert(select("#", GuiService:InspectPlayerFromHumanoidDescription(Instance.new("HumanoidDescription"), "Probe")) == 0)
+        for _, Id in { 1, 1.5, 10000000000 } do
+            Is("none", User, Id)
+        end
+        for _, Id in { -1, 0, 2 ^ 53 } do
+            Is("GuiService:InspectPlayerFromUserId - Got invalid userId.", User, Id)
+        end
+        Is("Unable to cast string to User", User, "x")
+        Is("Argument 1 missing or nil", User, nil)
+        Is("GuiService:InspectPlayerFromHumanoidDescription - Expected a HumanoidDescription object.", Description, Instance.new("Part"), "Probe")
+        Is("GuiService:InspectPlayerFromHumanoidDescription - Expected a HumanoidDescription object.", Description, nil, "Probe")
+        Is("Argument 2 missing or nil", Description, Instance.new("HumanoidDescription"), nil)"#,
+    );
+}
+
 /// GuiService:SendNotification "returns a unique identifier string for the notification"; DismissNotification: "If the
 /// notification was created with an OnDismiss callback, that callback is invoked. Returns true when a matching notification is
 /// found and dismissed, or false when no active notification has the given notificationId"
