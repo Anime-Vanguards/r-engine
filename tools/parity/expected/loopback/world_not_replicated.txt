@@ -1,0 +1,7 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/world_not_replicated/20261220T005233Z-434a
+# captured: 2026-12-20
+server: server first: colormap rbxassetid://5 content Uri rbxassetid://5 texture rbxassetid://5 insertpoint 1, 2, 3
+server: server second: colormap rbxassetid://456 content Uri rbxassetid://456 insertpoint 4, 5, 6
+client: client first: colormap rbxassetid://5 content Uri rbxassetid://5 texture rbxassetid://5 color 1, 0, 0 insertpoint 0, 0, 0
+client: client second: colormap rbxassetid://456 content Uri rbxassetid://456 color 0, 1, 0 insertpoint 0, 0, 0

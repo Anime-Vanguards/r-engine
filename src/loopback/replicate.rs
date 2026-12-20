@@ -74,15 +74,22 @@ pub const CONTAINERS: [&str; 19] = [
 /// The properties whose values stay on the server, by (class, name; None: any class). Measured (Studio 0.747,
 /// tools/parity/probes/loopback/replicated_properties.luau: 70 properties of 25 classes written on the server, before and
 /// after the join): every one arrives but LocalTransparencyModifier. rbx-dom's NotReplicated tag is not used: it marks a
-/// property not sent as itself (a script's Enabled, sent as Disabled; a part's Color, Size and Position), whose value arrives
-/// all the same. A Workspace's CurrentCamera is each side's own; Parent is the hierarchy's. A player's Team each side works
+/// property not sent as itself (a script's Enabled, sent as Disabled; a part's Color, Size and Position; a Decal's ColorMap, sent as
+/// its Texture), whose value arrives all the same. A Workspace's CurrentCamera is each side's own, and its InsertPoint stays where
+/// it was written (measured, Studio 0.751: tools/parity/probes/loopback/world_not_replicated.luau); Parent is the hierarchy's. A player's Team each side works
 /// out from its TeamColor, Neutral and that side's teams (services/teams.rs; loopback/team_links.luau: the client's events
 /// are those of the TeamColor and Neutral it receives). A joint's Transform (a Motor6D's, an AnimationConstraint's, a Bone's: the
 /// classes that have one) stays on the side that wrote it, either way, and so does where it puts the parts: each side's Animator
 /// poses its own rigs from the tracks that replicate (measured, Studio 0.747 sessions of a server and two clients, two takes: a
 /// Transform written on either side reads the identity on the others, the part it moves at rest there;
 /// tools/parity/probes/loopback/animation_replication.luau; animation/mod.rs receive).
-const NOT_REPLICATED: [(Option<&str>, &str); 4] = [(None, "LocalTransparencyModifier"), (None, "Transform"), (Some("Workspace"), "CurrentCamera"), (Some("Player"), "Team")];
+const NOT_REPLICATED: [(Option<&str>, &str); 5] = [
+    (None, "LocalTransparencyModifier"),
+    (None, "Transform"),
+    (Some("Workspace"), "CurrentCamera"),
+    (Some("Workspace"), "InsertPoint"),
+    (Some("Player"), "Team"),
+];
 
 /// When each server instance came into the replicated containers, from the link to the join's copy: the order a joining client
 /// is sent each list in (Studio 0.747, client and server: tools/parity/probes/loopback/child_order.luau). The server keeps its
