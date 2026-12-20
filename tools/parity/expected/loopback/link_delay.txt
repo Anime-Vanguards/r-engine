@@ -1,0 +1,21 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only 18 of its 34 lines: all three sessions print 25 alike, and 7 of those print elapsed time and are held; recording automation/loopback/link_delay/20261220T094010Z-0616
+# captured: 2026-12-20
+server: lag error The current thread cannot call 'settings' (lacking capability Plugin)
+server: the event's answer after the call: 8 of 8
+server: the equipped tool's event after the call: 8 of 8
+server: the grip after the call: 8 of 8
+server: the grip after the equipped tool's event: 8 of 8
+server: the grip and the event fired as the tool is equipped: the same frame true, within a frame true
+client: lag error The current thread cannot call 'settings' (lacking capability Plugin)
+client: the value after the event: 8 of 8
+client: the instance after the event: 8 of 8
+client: the tool's move after the event: 8 of 8
+client: Equipped after the event: 8 of 8
+client: the dropping event's echo after the call: 8 of 8
+client: the dropped tool's grip gone after the echo: 8 of 8
+client: the picking event's echo after the call: 8 of 8
+client: the picked tool's move after the echo: 8 of 8
+client: a value written beside an event: the same frame true, within a frame true
+client: an instance made beside an event: the same frame true, within a frame true
+client: a tool moved beside an event: the same frame true, within a frame true
