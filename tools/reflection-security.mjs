@@ -81,7 +81,8 @@ function property(c, p) {
 	if (entry.permits.Read === undefined && gate("visible", `${c}.${p.name}`)) entry.visible = gate("visible", `${c}.${p.name}`);
 	return entry;
 }
-const method = m => ({ name: m.name, returns: m.returns, parameters: m.parameters, permits: permitText(m.permits), display: empty(m.display) });
+// (a method's ReleaseState when it is not Stable, and an ephemeral one's Context)
+const method = m => ({ name: m.name, returns: m.returns, parameters: m.parameters, permits: permitText(m.permits), display: empty(m.display), state: m.state, context: m.context });
 const event = e => ({ name: e.name, parameters: e.parameters, permits: permitText(e.permits), display: empty(e.display) });
 
 const listed = Object.fromEntries(raw.classes.map(c => [c.name, c]));

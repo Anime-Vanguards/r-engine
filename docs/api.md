@@ -40,7 +40,7 @@ for line in emulator.output() {
 
 ## Class, member and enum metadata
 
-`reflection::Reflection` is Studio's API as the engine knows it, readable on its own (no `Engine` needed) by an editor, a documentation generator or a linter. `Reflection::shared()` gives the compiled-in database (`data/reflection.json`, Studio 0.747's ReflectionService, merged over the database `rbx_reflection_database` bundles), loaded once per process.
+`reflection::Reflection` is Studio's API as the engine knows it, readable on its own (no `Engine` needed) by an editor, a documentation generator or a linter. `Reflection::shared()` gives the compiled-in database (`data/reflection.json`, Studio 0.751's ReflectionService, merged over the database `rbx_reflection_database` bundles), loaded once per process.
 
 ```rust
 use r_engine::reflection::{Reflection, ReflectedMember};

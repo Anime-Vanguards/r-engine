@@ -14270,6 +14270,59 @@ fn reflection_service_lists_the_dumps_classes_as_a_game_script_gets_them() {
     assert_eq!(reflected, 666);
 }
 
+/// A method entry's ReleaseState and Context, and the filter field that leaves the ephemeral methods out (measured in Studio
+/// 0.751, both sides of a play test alike, tools/parity/probes/studio_reflection_release_states.luau): 79 of the 3,648 methods
+/// every capability lists are ephemeral, each with a Context; the filter's fields are checked with ExcludeEphemeral last,
+/// whichever members are asked for.
+#[test]
+fn reflection_service_names_ephemeral_methods_and_leaves_them_out_when_asked() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+    let output = run(
+        &lua,
+        &engine,
+        r#"
+        local RS = game:GetService("ReflectionService")
+        local function Find(List, Name)
+            for _, Entry in List do
+                if Entry.Name == Name then
+                    return Entry
+                end
+            end
+            return nil
+        end
+        local Kick = Find(RS:GetMethodsOfClass("Player"), "Kick")
+        print("stable", Kick.ReleaseState, Kick.Context)
+        local Clothing = Find(RS:GetMethodsOfClass("StarterPlayer"), "GetLoadCharacterLayeredClothing")
+        print("ephemeral", Clothing.ReleaseState, Clothing.Context)
+        print("left out", Find(RS:GetMethodsOfClass("StarterPlayer", { ExcludeEphemeral = true }), "GetLoadCharacterLayeredClothing"))
+        local Property = Find(RS:GetPropertiesOfClass("Part"), "Name")
+        print("methods only", Property.ReleaseState, Find(RS:GetEventsOfClass("Part"), "Touched").ReleaseState)
+        local All = SecurityCapabilities.new(table.unpack(Enum.SecurityCapability:GetEnumItems()))
+        local States, Contexts, Left = {}, 0, 0
+        for _, Class in RS:GetClasses({ Security = All }) do
+            for _, Method in RS:GetMethodsOfClass(Class.Name, { Security = All, ExcludeInherited = true }) or {} do
+                States[Method.ReleaseState] = (States[Method.ReleaseState] or 0) + 1
+                Contexts += if Method.Context then 1 else 0
+            end
+            Left += #(RS:GetMethodsOfClass(Class.Name, { Security = All, ExcludeInherited = true, ExcludeEphemeral = true }) or {})
+        end
+        print("every class", States.Stable, States.Ephemeral, Contexts, Left)
+        for _, Filter in { { ExcludeEphemeral = 1 }, { ExcludeEphemeral = 1, ExcludeDisplay = 1 } } do
+            print("error", select(2, pcall(RS.GetPropertiesOfClass, RS, "Player", Filter)))
+        end
+        "#,
+    );
+    assert_eq!(output, [
+        "print: stable Stable nil",
+        "print: ephemeral Ephemeral Returns whether characters that spawn into the experience have layered clothing equipped.",
+        "print: left out nil",
+        "print: methods only nil nil",
+        "print: every class 3569 79 79 3569",
+        "print: error ReflectionMemberFilter's ExcludeEphemeral field is expected to be type bool",
+        "print: error ReflectionMemberFilter's ExcludeDisplay field is expected to be type bool",
+    ]);
+}
+
 /// ReflectionService's member queries as a game script gets them (measured in Roblox 0.747 playing client and server,
 /// tools/parity/probes/reflection_members.luau): each class's members and then each superclass's, a name declared again listed
 /// once (Workspace:BreakJoints is Workspace's); every field of a property, method and event entry, DefaultValues of each kind

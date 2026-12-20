@@ -15,14 +15,15 @@
 //!   those it has), `Serialized` (always), `ContentType` (an Enum.AssetType item, where it has one), `Display`, `Permits`
 //!   (Read, Write, ReadParallel, WriteParallel); a method `Name`, `Owner`, `Parameters` (each `Name`, `Type` and its
 //!   `DefaultValue`, a new value each call), `ReturnType`, `Display` (DeprecationMessage, or empty), `Permits` (Call,
-//!   CallParallel); an event `Name`, `Owner`, `Parameters`, `Display`, `Permits` (Listen). The member filter: `Security`,
-//!   `ExcludeInherited` (the class's own members only), `ExcludeDisplay`. A name no class has, or a class the set may not
-//!   query, answers nil.
+//!   CallParallel), `ReleaseState` ("Stable", or "Ephemeral" for a temporary method, which also has a `Context` text: Studio
+//!   0.751, studio_reflection_release_states.luau); an event `Name`, `Owner`, `Parameters`, `Display`, `Permits` (Listen). The
+//!   member filter: `Security`, `ExcludeInherited` (the class's own members only), `ExcludeDisplay`, `ExcludeEphemeral` (no
+//!   ephemeral methods). A name no class has, or a class the set may not query, answers nil.
 //! - casts: the class name is read as a client reads a string parameter (services::strings; nil "Argument 2 missing or nil");
 //!   the filter is nil or a dictionary ("Unable to cast double to Dictionary", "... Array to Dictionary"), checked before the
 //!   class is looked up; its fields are read raw only for a class there is, Security first (class filter: Security, IsA,
-//!   ExcludeDisplay; member filter: Security, ExcludeInherited, ExcludeDisplay): "ReflectionMemberFilter's ExcludeInherited
-//!   field is expected to be type bool".
+//!   ExcludeDisplay; member filter: Security, ExcludeInherited, ExcludeDisplay, ExcludeEphemeral, whichever members are asked
+//!   for): "ReflectionMemberFilter's ExcludeInherited field is expected to be type bool".
 //! - not matched: the order a script's `pairs` walks an entry's keys in (a client's tables are not built as r-engine's are).
 
 use std::rc::Rc;
@@ -266,8 +267,31 @@ enum Kind {
     Events,
 }
 
-/// A member query's answer: the class's members (and its superclasses' unless `own`), those the set lists
-fn members_list(lua: &Lua, engine: &Engine, data: &Data, index: u32, kind: Kind, security: Caps, own: bool, display: bool) -> LuaResult<(LuaTable, Made)> {
+/// A ReflectionMemberFilter, checked (its fields in this order: measured with two wrong at once)
+struct MemberFilter {
+    security: Caps,
+    /// ExcludeInherited
+    own: bool,
+    display: bool,
+    /// Not ExcludeEphemeral
+    ephemeral: bool,
+}
+
+impl MemberFilter {
+    fn read(engine: &Engine, table: Option<&LuaTable>) -> Result<Self, Flow> {
+        const NAME: &str = "ReflectionMemberFilter";
+        Ok(Self {
+            security: security(engine, table, NAME)?,
+            own: flag(table, NAME, "ExcludeInherited")?,
+            display: !flag(table, NAME, "ExcludeDisplay")?,
+            ephemeral: !flag(table, NAME, "ExcludeEphemeral")?,
+        })
+    }
+}
+
+/// A member query's answer: the class's members (and its superclasses' unless the filter excludes them), those the set lists
+fn members_list(lua: &Lua, engine: &Engine, data: &Data, index: u32, kind: Kind, filter: &MemberFilter) -> LuaResult<(LuaTable, Made)> {
+    let &MemberFilter { security, own, display, ephemeral } = filter;
     let make: LuaFunction = engine.prelude().exports.raw_get("CapabilitiesOfMask")?;
     let mut made = Made::default();
     let mut seen: rustc_hash::FxHashSet<&str> = rustc_hash::FxHashSet::default();
@@ -306,15 +330,20 @@ fn members_list(lua: &Lua, engine: &Engine, data: &Data, index: u32, kind: Kind,
             }
             Kind::Methods => {
                 for member in declared.methods.iter() {
-                    if !seen.insert(&member.name) {
+                    let state = member.state.as_deref().unwrap_or("Stable");
+                    if (!ephemeral && state == "Ephemeral") || !seen.insert(&member.name) {
                         continue;
                     }
-                    let entry = lua.create_table_with_capacity(0, 6)?;
+                    let entry = lua.create_table_with_capacity(0, 8)?;
                     entry.raw_set("Name", &*member.name)?;
                     entry.raw_set("Owner", &*owner.name)?;
                     entry.raw_set("Parameters", parameters_table(lua, engine, &member.parameters)?)?;
                     made.parameters += member.parameters.len();
                     entry.raw_set("ReturnType", type_table(lua, &member.returns)?)?;
+                    entry.raw_set("ReleaseState", state)?;
+                    if let Some(context) = &member.context {
+                        entry.raw_set("Context", &**context)?;
+                    }
                     if display {
                         entry.raw_set("Display", display_table(lua, &member.display)?)?;
                         made.displays += 1;
@@ -435,18 +464,16 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             let data = data::data();
             // (a name no class has answers nil before the fields are read; one only a Subclasses list gives has them read)
             let Some(index) = data.index(&name) else { return Ok(values([LuaValue::Nil])) };
-            let security = security(engine, table.as_ref(), "ReflectionMemberFilter")?;
-            let own = flag(table.as_ref(), "ReflectionMemberFilter", "ExcludeInherited")?;
-            let display = !flag(table.as_ref(), "ReflectionMemberFilter", "ExcludeDisplay")?;
+            let filter = MemberFilter::read(engine, table.as_ref())?;
             let class = &data.classes[index as usize];
             if !class.answers {
                 return Ok(values([LuaValue::Nil]));
             }
-            if !data::holds(security, class.members) {
+            if !data::holds(filter.security, class.members) {
                 charge_seconds(engine, crate::cost::REFLECTED_MEMBERS_REFUSED);
                 return Ok(values([LuaValue::Nil]));
             }
-            let (list, made) = members_list(lua, engine, data, index, kind, security, own, display)?;
+            let (list, made) = members_list(lua, engine, data, index, kind, &filter)?;
             charge_members(engine, kind, &made);
             Ok(values([LuaValue::Table(list)]))
         })));

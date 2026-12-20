@@ -166,6 +166,9 @@ for _, Class in ReflectionService:GetClasses() do
 				parameters = Parameters(Method.Parameters),
 				permits = CopyTable(Method.Permits),
 				display = CopyTable(Method.Display),
+				-- (left out for "Stable", which nearly every method is)
+				state = if Method.ReleaseState ~= "Stable" then Method.ReleaseState else nil,
+				context = Method.Context,
 			})
 		end
 	end

@@ -138,6 +138,10 @@ pub(crate) struct Method {
     pub parameters: Box<[Parameter]>,
     pub permits: Permits,
     pub display: Display,
+    /// ReleaseState: `None` for "Stable", else the state's name ("Ephemeral": a temporary method)
+    pub state: Option<Box<str>>,
+    /// Context: what an ephemeral method is for
+    pub context: Option<Box<str>>,
 }
 
 #[derive(Debug)]
@@ -289,6 +293,8 @@ struct FileMethod {
     permits: Pairs,
     #[serde(default)]
     display: Pairs,
+    state: Option<String>,
+    context: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -408,6 +414,8 @@ fn method(file: FileMethod) -> Method {
         parameters: parameters(file.parameters),
         permits: permits(&file.permits),
         display: display(&file.display),
+        state: file.state.map(Into::into),
+        context: file.context.map(Into::into),
     }
 }
 

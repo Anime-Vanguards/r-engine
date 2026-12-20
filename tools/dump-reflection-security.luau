@@ -112,7 +112,7 @@ for _, Name in Names do
 			table.insert(Entry.properties, { name = Property.Name, type = TypeOf(Property.Type), serialized = Property.Serialized, content = if Property.ContentType then Property.ContentType.Name else nil, permits = Text(Property.Permits), display = Text(Property.Display) })
 		end
 		for _, Method in Methods do
-			table.insert(Entry.methods, { name = Method.Name, returns = TypeOf(Method.ReturnType or {}), parameters = Parameters(Method.Parameters), permits = Text(Method.Permits), display = Text(Method.Display) })
+			table.insert(Entry.methods, { name = Method.Name, returns = TypeOf(Method.ReturnType or {}), parameters = Parameters(Method.Parameters), permits = Text(Method.Permits), display = Text(Method.Display), state = if Method.ReleaseState ~= "Stable" then Method.ReleaseState else nil, context = Method.Context })
 		end
 		for _, Event in Events do
 			table.insert(Entry.events, { name = Event.Name, parameters = Parameters(Event.Parameters), permits = Text(Event.Permits), display = Text(Event.Display) })

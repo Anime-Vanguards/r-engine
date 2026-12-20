@@ -1961,60 +1961,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"  fromEnum 473 48 upright false italic true\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"reflection_members": [
-		{
-			"line": "method Part:FindFirstChild F{Display=F{},Name=\"FindFirstChild\",Owner=\"Instance\",Parameters=F{F{Name=\"name\",Type=F{EngineType=\"string\",ScriptType=\"string\"}},F{DefaultValue=boolean:false,Name=\"recursive\",Type=F{EngineType=\"bool\",ScriptType=\"boolean\"}}},Permits=F{Call=SC<>,CallParallel=SC<>},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"Instance\",InstanceType=\"Instance\",ScriptType=\"Instance\"}}",
-			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
-		},
-		{
-			"line": "method Part:WaitForChild F{Display=F{},Name=\"WaitForChild\",Owner=\"Instance\",Parameters=F{F{Name=\"childName\",Type=F{EngineType=\"string\",ScriptType=\"string\"}},F{Name=\"timeOut\",Type=F{EngineType=\"double\",ScriptType=\"number\"}}},Permits=F{Call=SC<>},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"Instance\",InstanceType=\"Instance\",ScriptType=\"Instance\"}}",
-			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
-		},
-		{
-			"line": "method Part:Destroy F{Display=F{},Name=\"Destroy\",Owner=\"Instance\",Parameters=F{},Permits=F{Call=SC<>},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"Void\"}}",
-			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
-		},
-		{
-			"line": "method Humanoid:LoadAnimation F{Display=F{DeprecationMessage=\"Use `LoadAnimation` instead.\"},Name=\"LoadAnimation\",Owner=\"Humanoid\",Parameters=F{F{Name=\"animation\",Type=F{EngineType=\"Instance\",InstanceType=\"Animation\",ScriptType=\"Instance\"}}},Permits=F{Call=SC<Animation>},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"Instance\",InstanceType=\"AnimationTrack\",ScriptType=\"Instance\"}}",
-			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
-		},
-		{
-			"line": "method Player:Kick F{Display=F{},Name=\"Kick\",Owner=\"Player\",Parameters=F{F{DefaultValue=\"\",Name=\"message\",Type=F{EngineType=\"string\",ScriptType=\"string\"}}},Permits=F{Call=SC<Players | Consequences>},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"Void\"}}",
-			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
-		},
-		{
-			"line": "method Selection:Get F{Display=F{},Name=\"Get\",Owner=\"Selection\",Parameters=F{},Permits=F{},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"Instances\",InstanceType=\"Instance\",ScriptType=\"Instances\"}}",
-			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
-		},
-		{
-			"line": "method HttpService:JSONEncode F{Display=F{},Name=\"JSONEncode\",Owner=\"HttpService\",Parameters=F{F{Name=\"input\",Type=F{EngineType=\"Variant\"}}},Permits=F{Call=SC<>,CallParallel=SC<>},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"string\",ScriptType=\"string\"}}",
-			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
-		},
-		{
-			"line": "method Workspace:GetPartBoundsInBox F{Display=F{},Name=\"GetPartBoundsInBox\",Owner=\"WorldRoot\",Parameters=F{F{Name=\"cframe\",Type=F{EngineType=\"CoordinateFrame\",ScriptType=\"CFrame\"}},F{Name=\"size\",Type=F{EngineType=\"Vector3\",ScriptType=\"Vector3\"}},F{DefaultValue=OverlapParams:OverlapParams{MaxParts=0, Tolerance=0, BruteForceAllSlow=false, RespectCanCollide=false, CollisionGroup=Default, FilterDescendantsInstances={}},Name=\"overlapParams\",Type=F{EngineType=\"OverlapParams\",ScriptType=\"OverlapParams\"}}},Permits=F{Call=SC<>,CallParallel=SC<>},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"Instances\",InstanceType=\"BasePart\",ScriptType=\"Instances\"}}",
-			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
-		},
-		{
-			"line": "security all 966 Part:c110/ok #77 Workspace:c120/ok #119 Player:c98/ok #134 CoreGui:c25/ok #47 Studio:-235/ok #43 UserGameSettings:-99/ok #53 NetworkClient:c23/ok #44",
-			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
-		},
-		{
-			"line": "all classes 966 F{Display=F{Category=\"General\"},Name=\"CoreGui\",Permits=F{GetService=SC<Plugin | UI>},Superclass=\"BasePlayerGui\"} F{Name=\"Player\",Permits=F{New=SC<WritePlayer | Players>},Superclass=\"Instance\"}",
-			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
-		},
-		{
-			"line": "subclasses HSRDataContentProvider,MeshContentProvider,SlimContentProvider,SolidModelContentProvider,WrapContentProvider 635 35 true true",
-			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
-		},
-		{
-			"line": "view default classes 666 c01bee7a properties 677 e98c38ae methods 677 ba8ff477 events 677 9cd5e10f",
-			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
-		},
-		{
-			"line": "view all classes 966 fd976e14 properties 979 a608ac1b methods 979 784b4402 events 979 227ffcc8",
-			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
-		}
-	],
 	"script_starts": [
 		{
 			"line": "no container CharacterPart",
