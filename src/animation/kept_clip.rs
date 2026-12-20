@@ -7,6 +7,8 @@ use glam::{Quat, Vec3A};
 
 use super::clip::{Clip, JointTrack, Key, Marker, ValueKey, ValueTrack};
 
+/// The layout's own version (the store's key also holds the digest of the code that decodes a clip: build.rs
+/// `emit_clip_identity`)
 const MAGIC: &[u8; 8] = b"REECLIP3";
 
 /// `clip` as bytes ([`read`] gives it back).

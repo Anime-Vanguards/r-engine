@@ -318,6 +318,7 @@ fn rotation_left_tangent(keys: &[RotationKey], index: usize) -> f32 {
     }
 }
 
+/// RotationCurve:GetValueAtTime; None without keys.
 pub fn rotation_at(keys: &[RotationKey], time: f32) -> Option<Quat> {
     if keys.is_empty() {
         return None;
@@ -465,6 +466,7 @@ pub fn kept_rotation(rotation: Quat) -> Quat {
     if (squared - 1.0).abs() < 1e-3 { rotation } else { rotation.normalize() }
 }
 
+/// A RotationCurve's keys; none when `bytes` is not the stored form.
 pub fn decode_rotations(bytes: &[u8]) -> Vec<RotationKey> {
     let mut reader = Reader(bytes);
     let read = |reader: &mut Reader| {

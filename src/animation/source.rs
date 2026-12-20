@@ -727,6 +727,8 @@ pub(crate) fn played_copy(engine: &Engine, uri: &str) -> Option<InstanceId> {
     earlier_copy(engine, uri, false)
 }
 
+/// The copy [`earlier_copy`] keeps for `uri`, for the providers' stubs (lua/stubs.rs): the members yield only for an id they
+/// have not given yet.
 pub fn kept_copy(engine: &Engine, uri: &str, sequences: bool) -> Option<InstanceId> {
     earlier_copy(engine, uri, sequences)
 }

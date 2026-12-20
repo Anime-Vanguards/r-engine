@@ -1,3 +1,32 @@
+//! AnimationTracks: Animator:LoadAnimation (and the Humanoid's and AnimationController's), the
+//! track's playback members and events, and the Animator's step, which writes the blended pose into
+//! the rig's Motor6D.Transform, AnimationConstraint.Transform (its rotation turned once more: [`pose`]) and Bone.Transform each
+//! frame. A track plays a KeyframeSequence
+//! ([`clip`]) or a CurveAnimation ([`curve_clip`], measured in Studio; the curve instances' own
+//! members are in `curves`). A track of either steps as Studio 0.747 steps one (measured with
+//! Animator:StepAnimations in an edit session, docs/engine.md "Animation curves", Stepping; golden scripts in
+//! `curve_golden/`):
+//!
+//! - The step runs after RunService.PreAnimation and before Stepped (the task scheduler's order), in
+//!   play mode only (an Animator does not run in edit mode; Animator:StepAnimations steps one there); the
+//!   Motor6D batch after PreSimulation then poses the parts in the same frame. That order is Roblox's
+//!   documentation.
+//! - TimePosition, WeightCurrent and the fade are float32 ([`advance`], [`fade_step`]). A fade (Play, Stop,
+//!   AdjustWeight) starts from the weight the track has and takes effect with the next step, a fade of 0 too.
+//!   A track whose fade is over and that is stopped, or whose target weight is 0, ends with the next step:
+//!   Stopped if it was playing, then Ended, and it is stepped no more (its WeightCurrent stays as it was).
+//! - Per joint, priorities from the highest down each take the smaller of their tracks' summed weight and
+//!   what is left; tracks of one priority blend by their weights; whatever no track takes stays at the rest
+//!   pose. A clip's FaceControls values blend the same way into the rig's FaceControls instance ([`pose`]).
+//!   A weight below 0.001 poses nothing. While an animator has a track that is stepped it writes every joint
+//!   of its rig each step (the rest pose into those no track poses); with none it writes nothing, so the
+//!   pose of a track stopped with a fade of 0 stays.
+//! - A track that reaches its end without looping fires Stopped and fades out over 0.3 s. KeyframeReached
+//!   (a KeyframeSequence's keyframes not named "Keyframe"; "End" for a CurveAnimation) and
+//!   GetMarkerReachedSignal(name) fire for what the step passed. Events are deferred.
+//! - Translations scale with the rig model's Scale (Model:ScaleTo scales the animations it plays).
+//! - A track of an `active://` id follows its clip instance as scripts change it ([`clip_changed`]).
+
 mod arc_cosine;
 pub mod clip;
 pub mod curve;
@@ -7,6 +36,10 @@ mod kept_clip;
 mod members;
 pub mod source;
 pub mod turns;
+#[cfg(test)]
+mod curve_tests;
+#[cfg(test)]
+pub(crate) mod tests;
 
 use std::{
     cell::RefCell,
@@ -538,6 +571,7 @@ fn load_track(engine: &Rc<Engine>, shared: &Shared, names: &Names, animator: Ins
     };
 
     let played_copy = source::played_copy(engine, &uri);
+    // (an `active://` id that is none, or names no registered clip, raises here)
     let live = match source::active_clip(engine, &uri) {
         Some(found) => Some(found.map_err(|problem| Flow::Error(ScriptError::plain(problem)))?),
         None => played_copy,
@@ -784,6 +818,7 @@ fn live_clip(engine: &Engine, live: InstanceId) -> Clip {
     }
 }
 
+/// Reads a followed clip again for the track that plays it, when it changed since.
 fn refresh(engine: &Engine, shared: &Shared, id: InstanceId) {
     let live = match shared.borrow().tracks.get(&id) {
         Some(track) if track.stale => track.live,
@@ -1917,6 +1952,9 @@ type PosingTrack = (Arc<Clip>, f32, f32, u32);
 /// that gap.
 const FACE_STEP: f64 = 1.0 / 256.0;
 
+/// How a step poses: whether sampled rotations go through [`clip::through_angle`] (Animator:StepAnimations, as Studio's edit
+/// session gives them; a running client's and server's frame step writes them as they are, studio_anim_rotations) and whether it
+/// drives the rig's FaceControls (not on a server: studio_anim_limits, face, reads 0 there throughout).
 #[derive(Clone, Copy)]
 struct Posing {
     turn: bool,
@@ -2429,6 +2467,7 @@ fn add(sum: &mut Option<Quat>, turn: Quat) {
     *sum = Some(sum.map_or(turn, |sum| sum + turn));
 }
 
+/// [`blend`] for a single posing track (bit-identical to `blend(&mut [(rank, weight, q, t)])`).
 #[inline]
 pub(crate) fn blend_single(weight: f32, q: Quat, t: Vec3A) -> (Quat, Vec3A) {
     let align = |q: Quat| if q.w < 0.0 { -q } else { q };

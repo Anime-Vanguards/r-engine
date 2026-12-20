@@ -220,6 +220,7 @@ impl Clip {
         // beside each joint: its keys' vectors, and the Keyframe its last key came from
         let mut vectors: Vec<(Vec<glam::Vec3>, usize)> = Vec::new();
 
+        // The keyframe (by its place in the sequence) each named keyframe and marker is of: packing moves them with it
         let (mut named_of, mut marker_of) = (Vec::new(), Vec::new());
         // Whether every NumberPose eases Linear, whatever its Weight: one that does not keeps the sequence from being packed
         let mut numbers_linear = true;
@@ -676,7 +677,8 @@ fn left(from: f32, to: f32, time: f32) -> f32 {
     ((span - (time - from)) / span).clamp(0.0, 1.0)
 }
 
-/// The later key's share after `alpha` of the way.
+/// The later key's share after `alpha` of the way. Cubic's directions are the other way round: its In starts fast. Constant holds
+/// the later key's pose from the start with In, the earlier key's to the end with Out, and changes half way with InOut.
 pub fn ease(style: u32, direction: u32, alpha: f32) -> f32 {
     1.0 - kept(style, direction, 1.0 - alpha)
 }
