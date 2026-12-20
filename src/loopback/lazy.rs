@@ -81,8 +81,13 @@ pub fn materialized(engine: &Engine, id: InstanceId, before: usize) {
     }
     let shared = !server || parent_flags & flags::SENT != 0;
     let ahead = endpoint.bridge.ahead();
+    let filter = endpoint.bridge.filter.borrow();
     let mut lazy = endpoint.lazy.borrow_mut();
     for child in made {
+        // (what stays on the server: the client makes none of its own either, project.rs materialize)
+        if server && filter.as_ref().is_some_and(|filter| filter.withheld.holds(&state, &engine.reflection, child)) {
+            continue;
+        }
         let node = match state.dom.at(child).studio_node() {
             StudioNode::Node(node) if state.dom.at(child).flags & flags::STUDIO_ONLY != 0 => Some(node),
             _ => None,
@@ -102,7 +107,9 @@ pub fn materialized(engine: &Engine, id: InstanceId, before: usize) {
             _ if server && state.dom.at(child).flags & flags::SENT != 0 => {}
             _ if server => {
                 // (a parent not sent yet takes it along; otherwise it goes as a new instance)
-                super::replicate::mark(&mut state, child, true, &[]);
+                if let Some(filter) = filter.as_ref() {
+                    super::replicate::mark(&mut state, &engine.reflection, child, true, &filter.withheld);
+                }
                 if parent_flags & flags::SENT != 0
                     && let Some(log) = state.loopback_log.as_mut()
                 {
@@ -384,8 +391,10 @@ pub fn bundle_imported(server: &Engine, id: InstanceId, before: &[InstanceId]) {
     super::replicate::make_whole(server, &made);
     if original & flags::REPLICATED != 0 {
         let mut state = server.state.borrow_mut();
-        for &root in &made {
-            super::replicate::mark(&mut state, root, true, &[]);
+        if let Some(filter) = endpoint.bridge.filter.borrow().as_ref() {
+            for &root in &made {
+                super::replicate::mark(&mut state, &server.reflection, root, true, &filter.withheld);
+            }
         }
     }
     // (not sent yet: the tree that sends `id` takes them)
@@ -428,7 +437,7 @@ fn imported_for(server: &Engine, bridge: &super::Bridge, id: InstanceId, made: &
         let Some(filter) = bridge.filter.borrow().clone() else { return };
         let import = super::replicate::snapshot_import(server, &filter, id, made, removed.to_vec());
         let mut state = server.state.borrow_mut();
-        super::replicate::mark_sent(&mut state, id, made);
+        super::replicate::mark_sent(&mut state, &server.reflection, &filter, id, made);
         if bridge.looking.get() {
             bridge.imported.borrow_mut().push((id, import));
         } else if let Some(log) = state.loopback_log.as_mut() {
@@ -454,7 +463,7 @@ fn imported_for(server: &Engine, bridge: &super::Bridge, id: InstanceId, made: &
             // to them after this follow as messages)
             let Some(filter) = bridge.filter.borrow().clone() else { return };
             let snapshot = super::replicate::snapshot_import(server, &filter, id, made, removed.to_vec());
-            super::replicate::mark_sent(&mut server.state.borrow_mut(), id, made);
+            super::replicate::mark_sent(&mut server.state.borrow_mut(), &server.reflection, &filter, id, made);
             let mut deferred = bridge.deferred.borrow_mut();
             match deferred.get_mut(&id) {
                 // (a second import there before the copy arrived: the root as the first import left it, which the server's

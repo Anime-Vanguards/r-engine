@@ -259,6 +259,8 @@ fn keep_listing(engine: &Engine, node: std::sync::Arc<ScanNode>) {
 struct Studio {
     game: InstanceId,
     index: std::sync::Arc<StudioIndex>,
+    /// A loopback client's, its server's shared ([`share_studio`]): what stays on the server is not made here
+    joined: bool,
 }
 
 const STUDIO_INDEX_MAGIC: &[u8; 8] = b"REESTUD1";
@@ -894,7 +896,7 @@ pub fn materialize(state: &mut State, reflection: &Reflection, id: InstanceId) {
         return;
     }
     state.dom.at_mut(id).set_flag(flags::MATERIALIZED, true);
-    let Some((game, index)) = state.project.studio.as_ref().map(|s| (s.game, s.index.clone())) else { return };
+    let Some((game, index, joined)) = state.project.studio.as_ref().map(|s| (s.game, s.index.clone(), s.joined)) else { return };
     if id == game {
         return;
     }
@@ -912,6 +914,10 @@ pub fn materialize(state: &mut State, reflection: &Reflection, id: InstanceId) {
     for &child_node in children {
         let name = Str::new(index.name(child_node));
         let class_name = index.class_name(child_node);
+        // (a loopback client has none of what stays on its server, made by the project or by the snapshot alike)
+        if joined && reflection.class_id(class_name).is_some_and(|class| crate::loopback::replicate::stays_on_server(reflection, class)) {
+            continue;
+        }
         let count = seen.entry(name.clone()).or_default();
         *count += 1;
         if *count <= existing.get(&name).copied().unwrap_or(0) {
@@ -948,7 +954,7 @@ pub fn materialize(state: &mut State, reflection: &Reflection, id: InstanceId) {
 /// A loopback client's place hierarchy: the server's snapshot (shared), its own DataModel at the top, and the same stand-in
 /// sources (loopback/lazy.rs: each side makes the Studio-only instances of what it copied)
 pub fn share_studio(server: &State, client: &mut State, client_game: InstanceId) {
-    client.project.studio = server.project.studio.as_ref().map(|studio| Studio { game: client_game, index: studio.index.clone() });
+    client.project.studio = server.project.studio.as_ref().map(|studio| Studio { game: client_game, index: studio.index.clone(), joined: true });
     client.project.stand_in_sources = server.project.stand_in_sources.clone();
     client.project.hierarchy_path = server.project.hierarchy_path.clone();
 }
@@ -971,7 +977,7 @@ pub fn studio_share(server: &State) -> StudioShare {
 
 /// [`share_studio`]'s write of the client
 pub fn take_studio(client: &mut State, client_game: InstanceId, share: StudioShare) {
-    client.project.studio = share.index.map(|index| Studio { game: client_game, index });
+    client.project.studio = share.index.map(|index| Studio { game: client_game, index, joined: true });
     client.project.stand_in_sources = share.stand_in_sources.into_iter().map(|(path, source)| (path, Rc::from(source))).collect();
     client.project.hierarchy_path = share.hierarchy_path;
 }
@@ -4646,7 +4652,7 @@ pub fn use_studio_hierarchy(engine: &Engine, roots: &[String]) -> Option<String>
         }
     }
     let mut state = engine.state.borrow_mut();
-    state.project.studio = Some(Studio { game: engine.world().game, index: index.clone() });
+    state.project.studio = Some(Studio { game: engine.world().game, index: index.clone(), joined: false });
     state.project.stand_in_sources = sources;
     state.project.hierarchy_path = Some(path.clone());
     // A directory that holds only scripts stands for an instance the place keeps (a Part a script sits in, as a script

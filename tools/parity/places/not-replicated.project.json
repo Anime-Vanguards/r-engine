@@ -1,0 +1,9 @@
+{
+	"name": "not-replicated",
+	"tree": {
+		"$className": "DataModel",
+		"Workspace": { "Saved": { "$path": "not-replicated/world.rbxmx" } },
+		"ReplicatedStorage": { "Saved": { "$path": "not-replicated/storage.rbxmx" } },
+		"StarterGui": { "SavedGui": { "$path": "not-replicated/gui.rbxmx" } }
+	}
+}

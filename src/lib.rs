@@ -108,6 +108,8 @@ mod player_scripts_tests;
 #[cfg(test)]
 mod loopback_session_tests;
 #[cfg(test)]
+mod loopback_camera_tests;
+#[cfg(test)]
 mod loopback_touch_tests;
 #[cfg(test)]
 mod teams_tests;
@@ -1021,6 +1023,8 @@ pub struct State {
     /// A loopback run's server: what changed this frame in the replicated containers, with its remote messages in their
     /// places (loopback/replicate.rs; None in every other engine)
     pub loopback_log: Option<Vec<loopback::replicate::Change>>,
+    /// A loopback run's client: its copies' properties that name a server instance it lacks (loopback/replicate.rs)
+    pub unresolved: loopback::replicate::Unresolved,
     /// An Attachment whose last CFrame write had its Y column refused, with the CFrame that write stored: that write's Changed
     /// events leave SecondaryAxis and WorldSecondaryAxis out (lua/instance.rs cframe_as_stored, instance.rs notify_changed_events)
     pub secondary_refused: Option<(InstanceId, rbx_dom_weak::types::CFrame)>,
@@ -1511,6 +1515,7 @@ impl Engine {
                 localization: Default::default(),
                 videos: Default::default(),
                 loopback_log: None,
+                unresolved: Default::default(),
                 secondary_refused: None,
                 persistent_players: FxHashMap::default(),
                 quiet_write: false,

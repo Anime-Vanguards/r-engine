@@ -1,0 +1,16 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and 2 clients, each with the client's half, our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/camera_late_client/20261220T101512Z-b034
+# captured: 2026-12-20
+server: players as the Cameras are made: 1
+server: both in Workspace: Between:Folder{Cam:Camera{Inner:Part{Folder:Folder}}}
+server: both in ReplicatedStorage: Between:Folder{Cam:Camera{Inner:Part{Folder:Folder}}}
+server: Inner out Workspace: Between:Folder{Cam:Camera,Inner:Part{Folder:Folder}}
+server: Inner out ReplicatedStorage: Between:Folder{Cam:Camera{Inner:Part{Folder:Folder}}}
+client1: both in Workspace: Between:Folder
+client1: both in ReplicatedStorage: Between:Folder
+client1: Inner out Workspace: Between:Folder{Inner:Part{Folder:Folder}}
+client1: Inner out ReplicatedStorage: Between:Folder
+client2: both in Workspace: Between:Folder
+client2: both in ReplicatedStorage: Between:Folder
+client2: Inner out Workspace: Between:Folder{Inner:Part{Folder:Folder}}
+client2: Inner out ReplicatedStorage: Between:Folder

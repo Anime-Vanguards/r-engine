@@ -3,9 +3,10 @@
 //! tools/parity/probes/loopback; docs/engine.md, Log 2026-11-19):
 //!
 //! - What reaches the client: the children of [`CONTAINERS`] (ReplicatedFirst's only at the join), not ServerStorage's
-//!   or ServerScriptService's; the server's own Camera and the harness's RInterfaceFixtures stay the server's.
+//!   or ServerScriptService's; the harness's RInterfaceFixtures stays the server's, and so does, wherever it is and with all below
+//!   it, an instance of a class Roblox tags NotReplicated (a Camera: [`stays_on_server`]; Studio 0.751).
 //! - Of an instance: its class, Name, every property but those rbx-dom marks NotReplicated (LocalTransparencyModifier among
-//!   them, measured), its attributes and tags; a property holding an instance the client lacks arrives as nil, an attribute
+//!   them, measured), its attributes and tags; a property holding an instance the client lacks reads nil until that arrives ([`Unresolved`]), an attribute
 //!   holding one as an InstanceHandle of none (Studio 0.748: [`attribute_ref`]); a server
 //!   Script without its source (one whose RunContext is Client with it), a LocalScript or ModuleScript with it.
 //! - When: a frame's changes go out when the frame ends, each as its value then, in the order first made: an instance made
@@ -73,8 +74,8 @@ pub const CONTAINERS: [&str; 19] = [
 
 /// The properties whose values stay on the server, by (class, name; None: any class). Measured (Studio 0.747,
 /// tools/parity/probes/loopback/replicated_properties.luau: 70 properties of 25 classes written on the server, before and
-/// after the join): every one arrives but LocalTransparencyModifier. rbx-dom's NotReplicated tag is not used: it marks a
-/// property not sent as itself (a script's Enabled, sent as Disabled; a part's Color, Size and Position; a Decal's ColorMap, sent as
+/// after the join): every one arrives but LocalTransparencyModifier. rbx-dom's NotReplicated tag of a property is not used (a class's
+/// is: [`stays_on_server`]): it marks a property not sent as itself (a script's Enabled, sent as Disabled; a part's Color, Size and Position; a Decal's ColorMap, sent as
 /// its Texture), whose value arrives all the same. A Workspace's CurrentCamera is each side's own, and its InsertPoint stays where
 /// it was written (measured, Studio 0.751: tools/parity/probes/loopback/world_not_replicated.luau); Parent is the hierarchy's. A player's Team each side works
 /// out from its TeamColor, Neutral and that side's teams (services/teams.rs; loopback/team_links.luau: the client's events
@@ -90,6 +91,152 @@ const NOT_REPLICATED: [(Option<&str>, &str); 5] = [
     (Some("Workspace"), "InsertPoint"),
     (Some("Player"), "Team"),
 ];
+
+/// Whether an instance of `class` stays on the server with all below it, wherever it is in the containers: Roblox's own NotReplicated
+/// tag of the class, but for a service. Measured (Studio 0.751, a server and its client,
+/// tools/parity/probes/loopback/camera_not_replicated.luau, made before the join and after it): nothing arrives of a Camera, an
+/// AudioSearchParams, an ExperienceInviteOptions, a Path, the four DataStore options objects, nor of what is in them, where a
+/// Folder beside them arrives with its child; while the children of Chat, LocalizationService and PolicyService, tagged too,
+/// arrive (replicated_services.luau): each side has those services itself. The one place that says so.
+#[inline]
+pub(crate) fn stays_on_server(reflection: &Reflection, class: ClassId) -> bool {
+    let class = reflection.class(class);
+    class.not_replicated && !class.service
+}
+
+/// A client's properties whose value is a server instance it has no copy of, which read nil: each takes the copy as that arrives, with
+/// its Changed after the copy's ChildAdded (Studio 0.751, tools/parity/probes/loopback/camera_moves.luau: an ObjectValue naming a
+/// Part in a Camera, named before the join or after it, and one in ServerStorage), unless the server wrote the property again
+/// meanwhile or the client holds a value of its own there.
+#[derive(Default)]
+pub struct Unresolved {
+    /// By the server instance named: the copies' properties that name it
+    waiting: FxHashMap<InstanceId, Vec<(InstanceId, NameId)>>,
+    /// By copy: its properties that wait, and for what
+    holders: FxHashMap<InstanceId, Vec<(NameId, InstanceId)>>,
+}
+
+impl Unresolved {
+    fn note(&mut self, holder: InstanceId, name: NameId, target: InstanceId) {
+        self.written(holder, name);
+        self.waiting.entry(target).or_default().push((holder, name));
+        self.holders.entry(holder).or_default().push((name, target));
+    }
+
+    /// The server wrote `holder`'s `name`: what it waited for is void
+    #[inline]
+    fn written(&mut self, holder: InstanceId, name: NameId) {
+        if self.holders.is_empty() {
+            return;
+        }
+        let Some(list) = self.holders.get_mut(&holder) else { return };
+        let Some(at) = list.iter().position(|&(held, _)| held == name) else { return };
+        let (_, target) = list.swap_remove(at);
+        if list.is_empty() {
+            self.holders.remove(&holder);
+        }
+        self.unwait(target, |waiting| waiting != (holder, name));
+    }
+
+    /// The client freed `holder`
+    fn freed(&mut self, holder: InstanceId) {
+        if self.holders.is_empty() {
+            return;
+        }
+        for (name, target) in self.holders.remove(&holder).unwrap_or_default() {
+            self.unwait(target, |waiting| waiting != (holder, name));
+        }
+    }
+
+    fn unwait(&mut self, target: InstanceId, keep: impl Fn((InstanceId, NameId)) -> bool) {
+        if let Some(list) = self.waiting.get_mut(&target) {
+            list.retain(|&waiting| keep(waiting));
+            if list.is_empty() {
+                self.waiting.remove(&target);
+            }
+        }
+    }
+
+    /// What waits for the server's `target`, which arrived, in the order noted
+    fn arrived(&mut self, target: InstanceId) -> Vec<(InstanceId, NameId)> {
+        let found = self.waiting.remove(&target).unwrap_or_default();
+        for &(holder, name) in &found {
+            if let Some(list) = self.holders.get_mut(&holder) {
+                list.retain(|&waiting| waiting != (name, target));
+                if list.is_empty() {
+                    self.holders.remove(&holder);
+                }
+            }
+        }
+        found
+    }
+}
+
+/// A copy's property that holds an instance, as the copy is made: the client's copy of the server's `target`, or nil until that
+/// arrives ([`Unresolved`])
+fn store_ref(state: &mut State, holder: InstanceId, name: NameId, target: InstanceId, copy: Option<InstanceId>) {
+    state.dom.at_mut(holder).store(name, copy.map_or(Value::Nil, Value::Instance));
+    if copy.is_none() {
+        state.unresolved.note(holder, name, target);
+    }
+}
+
+/// A value the server sent as the client takes it, and the instance it names that the client lacks
+fn received(client: &Engine, endpoint: &Endpoint, value: Value) -> (Value, Option<InstanceId>) {
+    match value {
+        Value::Instance(target) => match super::lazy::to_client(client, endpoint, target) {
+            Some(copy) => (Value::Instance(copy), None),
+            None => (Value::Nil, Some(target)),
+        },
+        other => (other, None),
+    }
+}
+
+/// The properties that waited for the copies just made (`arrived`: the server's instance, its copy) take them ([`Unresolved`])
+fn resolve(client: &Engine, arrived: impl Iterator<Item = (InstanceId, InstanceId)>) {
+    if client.state.borrow().unresolved.waiting.is_empty() {
+        return;
+    }
+    let hooks = client.hooks.borrow();
+    let mut state = client.state.borrow_mut();
+    for (target, copy) in arrived {
+        for (holder, name) in state.unresolved.arrived(target) {
+            let waits = state.dom.get(holder).is_some_and(|instance| instance.flags & flags::DESTROYED == 0) && state.dom.raw_get(holder, name).is_none_or(|value| matches!(value, Value::Nil));
+            if waits {
+                write_prop(&mut state, &client.reflection, &hooks, holder, name, (Value::Instance(copy), None), false);
+            }
+        }
+    }
+}
+
+/// What of the server's containers never reaches a client, with all below it: what [`stays_on_server`], and instances of the
+/// run's own (the harness's RInterfaceFixtures). The join's copy, the live changes, the bundles and the snapshot's instances all ask
+/// it, so they can't disagree. To a client such an instance is as one out of the containers: what is moved out of it arrives as
+/// one that enters them, what is moved into it leaves them.
+#[derive(Default)]
+pub struct Withheld {
+    own: Vec<InstanceId>,
+}
+
+impl Withheld {
+    fn new(server: &Engine) -> Withheld {
+        let world = server.world();
+        let mut own = vec![world.camera];
+        let state = server.state.borrow();
+        if let Some(storage) = crate::services::find_service(server, world.game, "ReplicatedStorage")
+            && let Some(fixtures) = state.dom.find_child(storage, b"RInterfaceFixtures")
+        {
+            own.push(fixtures);
+        }
+        Withheld { own }
+    }
+
+    /// Whether `id` itself is withheld (what is below it goes with it: every walk stops here)
+    #[inline]
+    pub fn holds(&self, state: &State, reflection: &Reflection, id: InstanceId) -> bool {
+        stays_on_server(reflection, state.dom.at(id).class) || self.own.contains(&id)
+    }
+}
 
 /// When each server instance came into the replicated containers, from the link to the join's copy: the order a joining client
 /// is sent each list in (Studio 0.747, client and server: tools/parity/probes/loopback/child_order.luau). The server keeps its
@@ -129,10 +276,13 @@ impl Ranks {
     }
 }
 
-/// Whether `at` is one of the replicated containers or inside one (`classes`: theirs)
-fn in_containers(state: &State, game: InstanceId, classes: &[ClassId], mut at: Option<InstanceId>) -> bool {
+/// Whether `at` is one of the replicated containers or inside one (`classes`: theirs), with nothing withheld above it
+fn in_containers(state: &State, reflection: &Reflection, game: InstanceId, classes: &[ClassId], withheld: &Withheld, mut at: Option<InstanceId>) -> bool {
     while let Some(node) = at {
         let Some(instance) = state.dom.get(node) else { return false };
+        if withheld.holds(state, reflection, node) {
+            return false;
+        }
         if instance.parent == Some(game) {
             return classes.contains(&instance.class);
         }
@@ -146,22 +296,24 @@ fn in_containers(state: &State, game: InstanceId, classes: &[ClassId], mut at: O
 pub fn install_ranks(server: &Rc<Engine>, bridge: &Rc<Bridge>) {
     let game = server.world().game;
     let classes: Vec<ClassId> = CONTAINERS.iter().filter_map(|&name| server.reflection.class_id(name)).collect();
-    let excluded = excluded(server);
+    let withheld = Withheld::new(server);
     {
         let state = server.state.borrow();
         let mut ranks = bridge.ranks.borrow_mut();
         ranks.on = true;
         for (_, service) in containers(server) {
-            for &child in state.dom.at(service).children.iter().filter(|child| !excluded.contains(child)) {
+            for &child in state.dom.at(service).children.iter().filter(|&&child| !withheld.holds(&state, &server.reflection, child)) {
                 ranks.rank_tree(&state, child);
             }
         }
     }
     let mut hooks = server.hooks.borrow_mut();
     let ranks = bridge.clone();
+    let reflection = server.reflection.clone();
     hooks.hierarchy_changed.push(Box::new(move |state, id, old, new| {
         let mut ranks = ranks.ranks.borrow_mut();
-        if ranks.on && new.is_some() && in_containers(state, game, &classes, new) && !in_containers(state, game, &classes, old) {
+        let inside = |at| in_containers(state, &reflection, game, &classes, &withheld, at);
+        if ranks.on && new.is_some() && inside(new) && !inside(old) {
             ranks.rank_tree(state, id);
         }
     }));
@@ -282,9 +434,20 @@ pub struct Filter {
     /// The server's Players, set at the join: a lone client's frame is routed by view while it holds another player ([`flush`])
     players: Option<InstanceId>,
     streaming: Option<std::cell::RefCell<Streaming>>,
+    /// The instances that stay on the server
+    pub(super) withheld: Withheld,
 }
 
 impl Filter {
+    /// The server's: a session's, made at its join
+    fn of_server(server: &Engine) -> Filter {
+        let mut filter = Filter::new(&server.reflection);
+        filter.players = crate::services::find_service(server, server.world().game, "Players");
+        filter.streaming = Streaming::new(server).map(std::cell::RefCell::new);
+        filter.withheld = Withheld::new(server);
+        filter
+    }
+
     pub fn new(reflection: &Reflection) -> Filter {
         let mut filter = Filter {
             animator: reflection.class_id("Animator"),
@@ -331,6 +494,9 @@ pub fn replication(engine: &Engine, state: &State, id: InstanceId) -> Option<boo
         let game = engine.world().game;
         let mut node = id;
         loop {
+            if stays_on_server(&engine.reflection, state.dom.at(node).class) {
+                break false;
+            }
             match state.dom.at(node).parent {
                 None => break false,
                 Some(parent) if parent == game => break CONTAINERS.contains(&&*engine.reflection.class(state.dom.at(node).class).name),
@@ -362,13 +528,13 @@ fn containers(engine: &Engine) -> Vec<(&'static str, InstanceId)> {
 /// either side looks: lazy.rs), but in a world (the Workspace, a WorldModel), whose walks and recorder read it whole with
 /// no script looking, it is imported now with all below it, as before; the Studio snapshot's placeholders stay lazy (each
 /// side makes its own) outside those.
-fn make_lazy_regions(server: &Engine, root: InstanceId, excluded: &[InstanceId]) {
+fn make_lazy_regions(server: &Engine, root: InstanceId, withheld: &Withheld) {
     let mut in_worlds = Vec::new();
     {
         let mut state = server.state.borrow_mut();
         let mut stack = vec![root];
         while let Some(node) = stack.pop() {
-            if excluded.contains(&node) {
+            if withheld.own.contains(&node) {
                 continue;
             }
             if crate::project::bundle_waits(&state, node) && state.dom.home(node).is_some() {
@@ -415,19 +581,6 @@ fn mirror_waiting(server: &State, client: &mut State, ids: &super::bridge::Ids, 
     }
 }
 
-/// The server instances that never replicate: its Camera, the harness's RInterfaceFixtures
-fn excluded(server: &Engine) -> Vec<InstanceId> {
-    let world = server.world();
-    let mut out = vec![world.camera];
-    let state = server.state.borrow();
-    if let Some(storage) = crate::services::find_service(server, world.game, "ReplicatedStorage")
-        && let Some(fixtures) = state.dom.find_child(storage, b"RInterfaceFixtures")
-    {
-        out.push(fixtures);
-    }
-    out
-}
-
 /// A client joining ([`join`]): its engine, its bridge, its player on the server and its own local player
 pub struct Joining<'a> {
     pub client: &'a Rc<Engine>,
@@ -448,11 +601,7 @@ pub struct Joining<'a> {
 /// what was in them, and no PlayerGui), a lone client's of the players a harness let in with no client of their own neither.
 /// No event fires for the copy: no client script runs yet.
 pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
-    let mut filter = Filter::new(&server.reflection);
-    filter.players = crate::services::find_service(server, server.world().game, "Players");
-    filter.streaming = Streaming::new(server).map(std::cell::RefCell::new);
-    let filter = Rc::new(filter);
-    let excluded = excluded(server);
+    let filter = Rc::new(Filter::of_server(server));
     for joiner in joining {
         // (what both sides hold from the start and the server sends, as it has it now: services/starting.rs)
         crate::services::starting::share(server, joiner.client);
@@ -461,7 +610,7 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
     for &(_, service) in &services {
         // (what only the server can make, made now: a lazily imported plan's instances; a bundle that waits to import stays
         // waiting, and the Studio snapshot's placeholders stay lazy: lazy.rs)
-        crate::timing::time("loopback: join: make the server's lazy regions", || make_lazy_regions(server, service, &excluded));
+        crate::timing::time("loopback: join: make the server's lazy regions", || make_lazy_regions(server, service, &filter.withheld));
     }
     // each client's services, made where it has none (with no state borrowed: services run code as they are made)
     let mut pairs_of = Vec::with_capacity(joining.len());
@@ -489,7 +638,7 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
     let server_end = server.loopback();
     for (joiner, pairs) in joining.iter().zip(&pairs_of) {
         let private = hidden_at_join(server, &filter, joiner.server_bridge, &guis, joiner.server_player);
-        copy_into(server, server_end.as_deref(), joiner, pairs, &ranks, &filter, &excluded, &private);
+        copy_into(server, server_end.as_deref(), joiner, pairs, &ranks, &filter, &private);
     }
     // (a place file's LightingStyle and PrioritizeLightingQuality, which a client takes from its Technology where the file has no
     // migration marker: project.rs migrate_place_lighting; Compatibility's effects come over with the server's Lighting, so no
@@ -511,7 +660,7 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
             if name == "ReplicatedFirst" {
                 continue;
             }
-            mark(&mut state, service, true, &excluded);
+            mark(&mut state, &server.reflection, service, true, &filter.withheld);
         }
     }
     for joiner in joining {
@@ -537,7 +686,7 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
         *joiner.bridge.filter.borrow_mut() = Some(filter.clone());
     }
     let bridges: Vec<Rc<Bridge>> = joining.iter().map(|joiner| joiner.server_bridge.clone()).collect();
-    install(server, &bridges, filter, excluded);
+    install(server, &bridges, filter);
     for joiner in joining {
         install_client(joiner.client, joiner.bridge);
     }
@@ -566,11 +715,10 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
 pub fn join_late(server: &Rc<Engine>, joiner: &Joining) -> Result<(), String> {
     let server_end = server.loopback().ok_or("not a loopback server")?;
     let filter = server_end.bridge.filter.borrow().clone().ok_or("the session has not joined")?;
-    let excluded = excluded(server);
     crate::services::starting::share(server, joiner.client);
     let services = containers(server);
     for &(_, service) in &services {
-        make_lazy_regions(server, service, &excluded);
+        make_lazy_regions(server, service, &filter.withheld);
     }
     let game = joiner.client.world().game;
     let mut pairs = Vec::with_capacity(services.len());
@@ -586,7 +734,7 @@ pub fn join_late(server: &Rc<Engine>, joiner: &Joining) -> Result<(), String> {
     server_end.hidden.borrow_mut().forget_bit(joiner.bridge.bit.get());
     let guis = player_guis(server);
     let private = hidden_at_join(server, &filter, joiner.server_bridge, &guis, joiner.server_player);
-    copy_into(server, Some(&server_end), joiner, &pairs, &Ranks::default(), &filter, &excluded, &private);
+    copy_into(server, Some(&server_end), joiner, &pairs, &Ranks::default(), &filter, &private);
     let migrated = server.state.borrow().project.migrated_lighting;
     if migrated != Default::default()
         && let Some(&(_, _, copy)) = pairs.iter().find(|&&(name, _, _)| name == "Lighting")
@@ -792,16 +940,12 @@ enum Pairing {
 /// containers marked replicated, its groups, aliases and tracks read, and its hooks installed
 pub(super) fn read_join(server: &Rc<Engine>, server_bridge: &Rc<Bridge>, server_player: InstanceId) -> JoinCopy {
     let reflection = &server.reflection;
-    let mut filter = Filter::new(reflection);
-    filter.players = crate::services::find_service(server, server.world().game, "Players");
-    filter.streaming = Streaming::new(server).map(std::cell::RefCell::new);
+    let filter = Rc::new(Filter::of_server(server));
     let players = filter.players;
-    let filter = Rc::new(filter);
-    let excluded = excluded(server);
     let shared_starting = crate::services::starting::share_server(server);
     let services = containers(server);
     for &(_, service) in &services {
-        crate::timing::time("loopback: join: make the server's lazy regions", || make_lazy_regions(server, service, &excluded));
+        crate::timing::time("loopback: join: make the server's lazy regions", || make_lazy_regions(server, service, &filter.withheld));
     }
     let ranks = std::mem::take(&mut *server_bridge.ranks.borrow_mut());
     let private = hidden_at_join(server, &filter, server_bridge, &player_guis(server), server_player);
@@ -822,7 +966,7 @@ pub(super) fn read_join(server: &Rc<Engine>, server_bridge: &Rc<Bridge>, server_
             }
             let mut list: Vec<Joined> = Vec::new();
             while let Some((id, parent)) = stack.pop() {
-                if excluded.contains(&id) {
+                if filter.withheld.holds(&state, reflection, id) {
                     continue;
                 }
                 if private.contains(&id) {
@@ -865,7 +1009,7 @@ pub(super) fn read_join(server: &Rc<Engine>, server_bridge: &Rc<Bridge>, server_
             if name == "ReplicatedFirst" {
                 continue;
             }
-            mark(&mut state, service, true, &excluded);
+            mark(&mut state, &server.reflection, service, true, &filter.withheld);
         }
     }
     let groups = crate::services::physics::snapshot(server);
@@ -873,7 +1017,7 @@ pub(super) fn read_join(server: &Rc<Engine>, server_bridge: &Rc<Bridge>, server_
     #[cfg(feature = "bundles")]
     let aliases = crate::project::model_assets::alias_source(server);
     server.state.borrow_mut().loopback_log = Some(Vec::new());
-    install(server, std::slice::from_ref(server_bridge), filter, excluded);
+    install(server, std::slice::from_ref(server_bridge), filter);
     let tracks = {
         let state = server.state.borrow();
         crate::animation::carried(server, &state, |animator| state.dom.get(animator).is_some_and(|instance| instance.flags & flags::REPLICATED != 0))
@@ -967,8 +1111,7 @@ pub(super) fn make_join(client: &Rc<Engine>, bridge: &Rc<Bridge>, client_player:
             }
         }
         for (made, name, target) in refs {
-            let value = ids.to_client.get(target).map_or(Value::Nil, Value::Instance);
-            state.dom.at_mut(made).store(name, value);
+            store_ref(&mut state, made, name, target, ids.to_client.get(target));
         }
         for (made, name, target) in attribute_refs {
             set_attribute_ref(&mut state, made, &name, ids.to_client.get(target));
@@ -1383,14 +1526,9 @@ fn hidden_at_join(server: &Engine, filter: &Filter, bridge: &Bridge, guis: &[(In
     if let Some(stream) = &filter.streaming {
         let mut state = server.state.borrow_mut();
         let mut roots = Vec::new();
-        stream.borrow_mut().update(&mut state, &server.reflection, bridge, &mut roots);
-        for root in roots {
-            hidden.insert(root);
-            state.dom.at_mut(root).flags |= flags::SENT;
-            for child in state.dom.descendants(root) {
-                state.dom.at_mut(child).flags |= flags::SENT;
-            }
-        }
+        stream.borrow_mut().update(&mut state, &server.reflection, &filter.withheld, bridge, &mut roots);
+        hidden.extend(roots.iter().copied());
+        flag_sent(&mut state, &server.reflection, &filter.withheld, roots, flags::SENT);
     }
     hidden.extend(guis.iter().filter(|&&(owner, _)| owner != player).map(|&(_, gui)| gui));
     hidden
@@ -1398,7 +1536,7 @@ fn hidden_at_join(server: &Engine, filter: &Filter, bridge: &Bridge, guis: &[(In
 
 /// The join's copy into one client ([`join`]). Each withheld instance is noted as one the client lacks ([`Hidden`]).
 #[allow(clippy::too_many_arguments)]
-fn copy_into(server: &Engine, server_end: Option<&Endpoint>, joiner: &Joining, pairs: &[(&'static str, InstanceId, InstanceId)], ranks: &Ranks, filter: &Filter, excluded: &[InstanceId], private: &FxHashSet<InstanceId>) {
+fn copy_into(server: &Engine, server_end: Option<&Endpoint>, joiner: &Joining, pairs: &[(&'static str, InstanceId, InstanceId)], ranks: &Ranks, filter: &Filter, private: &FxHashSet<InstanceId>) {
     let (client, bridge, server_player, client_player) = (joiner.client, joiner.bridge, joiner.server_player, joiner.client_player);
     let mut server_state = server.state.borrow_mut();
     let mut client_state = client.state.borrow_mut();
@@ -1420,7 +1558,7 @@ fn copy_into(server: &Engine, server_end: Option<&Endpoint>, joiner: &Joining, p
             push_joined(&server_state, ranks, service, copy, &mut keyed, &mut stack);
         }
         while let Some((node, parent)) = stack.pop() {
-            if excluded.contains(&node) {
+            if filter.withheld.holds(&server_state, reflection, node) {
                 continue;
             }
             if private.contains(&node) {
@@ -1466,8 +1604,7 @@ fn copy_into(server: &Engine, server_end: Option<&Endpoint>, joiner: &Joining, p
     }
     // instance values, once every copy is made: the client's copy, or nil for one it lacks
     for (copy, name, target) in refs {
-        let value = ids.to_client.get(target).map_or(Value::Nil, Value::Instance);
-        client_state.dom.at_mut(copy).store(name, value);
+        store_ref(&mut client_state, copy, name, target, ids.to_client.get(target));
     }
     for (copy, name, target) in attribute_refs {
         set_attribute_ref(&mut client_state, copy, &name, ids.to_client.get(target));
@@ -1798,11 +1935,11 @@ fn script_source(reflection: &Reflection, instance: &crate::dom::Instance) -> Op
     runs_on_client.then(|| script.clone())
 }
 
-/// Sets or clears [`flags::REPLICATED`] on `root` and what is below it (an excluded instance and its subtree stay out)
-pub(super) fn mark(state: &mut State, root: InstanceId, on: bool, excluded: &[InstanceId]) {
+/// Sets or clears [`flags::REPLICATED`] on `root` and what is below it (a withheld instance and its subtree stay out)
+pub(super) fn mark(state: &mut State, reflection: &Reflection, root: InstanceId, on: bool, withheld: &Withheld) {
     let mut stack = vec![root];
     while let Some(node) = stack.pop() {
-        if on && excluded.contains(&node) {
+        if on && withheld.holds(state, reflection, node) {
             continue;
         }
         let instance = state.dom.at_mut(node);
@@ -1820,28 +1957,33 @@ pub(super) fn mark(state: &mut State, root: InstanceId, on: bool, excluded: &[In
 
 /// The server's hooks: a moved, written, attributed or tagged instance that replicates is logged for the frame's flush
 /// ([`flush`]); each tests the instance's flag first, so a change elsewhere costs one test.
-fn install(server: &Rc<Engine>, bridges: &[Rc<Bridge>], filter: Rc<Filter>, excluded: Vec<InstanceId>) {
+fn install(server: &Rc<Engine>, bridges: &[Rc<Bridge>], filter: Rc<Filter>) {
     for bridge in bridges {
         *bridge.filter.borrow_mut() = Some(filter.clone());
     }
     // (what no class sends is not logged: an Animator's Transform writes, every joint of a rig a frame)
     let unsent = filter.names.clone();
     let mut hooks = server.hooks.borrow_mut();
-    hooks.hierarchy_changed.push(Box::new(move |state, id, _old, new| {
+    let (moving, reflection) = (filter.clone(), server.reflection.clone());
+    hooks.hierarchy_changed.push(Box::new(move |state, id, old, new| {
         let was = state.dom.at(id).flags & flags::REPLICATED != 0;
-        let now = new.is_some_and(|parent| state.dom.at(parent).flags & flags::REPLICATED != 0) && !excluded.contains(&id);
+        let now = new.is_some_and(|parent| state.dom.at(parent).flags & flags::REPLICATED != 0) && !moving.withheld.holds(state, &reflection, id);
         if was != now {
-            mark(state, id, now, &excluded);
+            mark(state, &reflection, id, now, &moving.withheld);
         }
         let sent = state.dom.at(id).flags & flags::SENT != 0;
         // (a destroy in the containers takes the client's copy and the copies of what is below it, wherever the client has put
         // them; one out of them reaches no client, nor does an instance below a destroyed one on its own, which the destroy that
         // took it decided for: Studio 0.747, tools/parity/probes/loopback/replication_client_moved.luau)
         let gone = new.is_none() && state.dom.at(id).flags & flags::DESTROYED != 0;
-        if gone && !was {
+        // (one of what stays on the server, destroyed where the client's view would hold it, takes the copies of what is in it all the
+        // same; what is destroyed in it, or with it out of the containers, reaches no client: Studio 0.751,
+        // tools/parity/probes/loopback/camera_moves.luau)
+        let withheld = gone && !was && old.is_some_and(|parent| state.dom.get(parent).is_some_and(|parent| parent.flags & flags::REPLICATED != 0));
+        if gone && !was && !withheld {
             return;
         }
-        if (was || now || sent) && state.loopback_log.is_some() {
+        if (was || now || sent || withheld) && state.loopback_log.is_some() {
             // (a copy the client has, taken out of the tree: kept until the frame's flush has sent its move or its Destroy, which an
             // instance no script holds would otherwise be freed before, the client's copy left in place: a spawn's old Backpack)
             let held = sent && new.is_none();
@@ -1928,7 +2070,7 @@ pub fn install_client(client: &Rc<Engine>, bridge: &Rc<Bridge>) {
     let ids = bridge.clone();
     client.hooks.borrow_mut().instance_freed.push(Box::new(move |state, id| {
         ids.ids.borrow_mut().forget_client(id);
-        let _ = &state;
+        state.unresolved.freed(id);
         #[cfg(feature = "bundles")]
         state.project.model_assets.set_remote(id, None);
     }));
@@ -2007,7 +2149,7 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Vec<
         let mut stream = stream.borrow_mut();
         if stream.changed(log) {
             for link in links.iter().filter(|link| link.joined.get() && !link.left.get() && !link.cut.get()) {
-                stream.update(state, &server.reflection, link, &mut visibility);
+                stream.update(state, &server.reflection, &filter.withheld, link, &mut visibility);
             }
         }
     }
@@ -2465,6 +2607,10 @@ fn route(server: &Engine, endpoint: &Endpoint, state: &State, links: &[Rc<Bridge
     let mut by_idx = 0usize;
     let all = live;
     for (index, message) in out.into_iter().enumerate() {
+        // (what a tree makes is new to every client: what was noted of it before, below a hidden instance in a Camera, is void)
+        if let Msg::Tree { nodes, .. } = &message {
+            nodes.iter().for_each(|node| hidden.remove(node.id));
+        }
         let to = if to_idx < tos.len() && tos[to_idx].0 == index {
             let to = tos[to_idx].1;
             to_idx += 1;
@@ -2782,8 +2928,8 @@ type RefLists<'a> = (&'a mut Vec<(InstanceId, NameId, InstanceId)>, &'a mut Vec<
 /// Whether `node` (below an instance entering the containers) goes with it: not when a later move of the batch is its own (it
 /// came under it after this move, and that move sends it); else its flag says so while the instance is still in the
 /// containers when the batch is sealed, and one that left again in the same frame takes its whole subtree (flags cleared)
-fn goes_along(state: &State, node: InstanceId, flagged: bool, pending: &Pending) -> bool {
-    (!flagged || state.dom.at(node).flags & flags::REPLICATED != 0) && pending.get(&node).is_none_or(|&count| count == 0)
+fn goes_along(state: &State, reflection: &Reflection, filter: &Filter, node: InstanceId, flagged: bool, pending: &Pending) -> bool {
+    !filter.withheld.holds(state, reflection, node) && (!flagged || state.dom.at(node).flags & flags::REPLICATED != 0) && pending.get(&node).is_none_or(|&count| count == 0)
 }
 
 /// A new instance entering the containers under `parent`: the client makes its tree; what the client already has below it
@@ -2834,7 +2980,7 @@ fn re_enter(server: &Engine, state: &mut State, reflection: &Reflection, filter:
             groups.extend(crate::services::physics::sent_models(server, std::iter::once(node)).into_iter().map(|(_, snapshot)| Msg::WorldGroups { id: node, snapshot: Box::new(snapshot) }));
         }
         out.push(Msg::Parent { id: node, parent: Some(node_parent) });
-        stack.extend(state.dom.at(node).children.iter().rev().filter(|&&child| goes_along(state, child, flagged, pending)).map(|&child| (child, node)));
+        stack.extend(state.dom.at(node).children.iter().rev().filter(|&&child| goes_along(state, reflection, filter, child, flagged, pending)).map(|&child| (child, node)));
     }
     out.splice(at..at, groups);
     made
@@ -2929,7 +3075,7 @@ pub(super) fn snapshot_import(server: &Engine, filter: &Filter, original: Instan
         let mut nodes: Vec<Node> = Vec::new();
         let mut stack: Vec<(InstanceId, Option<u32>)> = made.iter().rev().map(|&made| (made, None)).collect();
         while let Some((id, parent)) = stack.pop() {
-            if state.dom.get(id).is_none() {
+            if state.dom.get(id).is_none() || filter.withheld.holds(&state, reflection, id) {
                 continue;
             }
             let index = nodes.len() as u32;
@@ -2990,8 +3136,7 @@ fn take_deferred(client: &Engine, bridge: &Bridge, copy: InstanceId, deferred: s
             }
         }
         for (holder, name, target) in refs {
-            let value = ids.to_client.get(target).map_or(Value::Nil, Value::Instance);
-            state.dom.at_mut(holder).store(name, value);
+            store_ref(&mut state, holder, name, target, ids.to_client.get(target));
         }
         for (holder, name, target) in attribute_refs {
             set_attribute_ref(&mut state, holder, &name, ids.to_client.get(target));
@@ -3010,6 +3155,7 @@ fn take_deferred(client: &Engine, bridge: &Bridge, copy: InstanceId, deferred: s
             crate::services::physics::apply_model_snapshot(client, made_copy, snapshot);
         }
     }
+    resolve(client, nodes.iter().map(|node| node.id).zip(made.iter().copied()));
     let count = made.len() as u64;
     bridge.stats.borrow_mut().created += count;
     count
@@ -3130,7 +3276,7 @@ fn tree_of(state: &mut State, reflection: &Reflection, filter: &Filter, root: In
     let mut stack: Vec<(InstanceId, Option<u32>)> = vec![(root, None)];
     while let Some((id, parent)) = stack.pop() {
         let instance = state.dom.at(id);
-        if id != root && !goes_along(state, id, flagged, pending) {
+        if id != root && !goes_along(state, reflection, filter, id, flagged, pending) {
             continue;
         }
         if id != root && instance.flags & flags::SENT != 0 {
@@ -3169,12 +3315,18 @@ pub(super) fn make_whole(server: &Engine, made: &[InstanceId]) {
 
 /// Marks the subtrees `made` (what an import made below an instance the client has a copy of, or will have) [`flags::SENT`],
 /// and [`flags::STALE`] too when that instance is out of the containers: its client copy holds them
-pub(super) fn mark_sent(state: &mut State, original: InstanceId, made: &[InstanceId]) {
+pub(super) fn mark_sent(state: &mut State, reflection: &Reflection, filter: &Filter, original: InstanceId, made: &[InstanceId]) {
     let stale = state.dom.at(original).flags & flags::STALE;
-    let mut stack: Vec<InstanceId> = made.to_vec();
+    flag_sent(state, reflection, &filter.withheld, made.to_vec(), flags::SENT | stale);
+}
+
+/// Sets `given` (flags::SENT, and what goes with it) on the subtrees of `stack`, but for what is withheld in them
+fn flag_sent(state: &mut State, reflection: &Reflection, withheld: &Withheld, mut stack: Vec<InstanceId>, given: u16) {
     while let Some(node) = stack.pop() {
-        let Some(instance) = state.dom.get_mut(node) else { continue };
-        instance.flags |= flags::SENT | stale;
+        if state.dom.get(node).is_none() || withheld.holds(state, reflection, node) {
+            continue;
+        }
+        state.dom.at_mut(node).flags |= given;
         state.dom.at(node).children.copy_to(&mut stack);
     }
 }
@@ -3228,6 +3380,9 @@ pub(super) fn copy_import(server: &Engine, client: &Engine, bridge: &Bridge, ori
         let mut stack: Vec<(InstanceId, InstanceId)> = Vec::new();
         stack.extend(made.iter().rev().filter(|&&root| server_state.dom.get(root).is_some_and(|instance| instance.parent == Some(original)) && lacks(&ids, &client_state, root)).map(|&root| (root, copy)));
         while let Some((node, parent)) = stack.pop() {
+            if filter.withheld.holds(&server_state, reflection, node) {
+                continue;
+            }
             let class = server_state.dom.at(node).class;
             let made_copy = core::create(&mut client_state, reflection, class);
             client_state.dom.attach(made_copy, parent);
@@ -3236,11 +3391,10 @@ pub(super) fn copy_import(server: &Engine, client: &Engine, bridge: &Bridge, ori
             copied.push((node, made_copy));
             stack.extend(server_state.dom.at(node).children.iter().rev().map(|&child| (child, made_copy)));
         }
-        mark_sent(&mut server_state, original, made);
+        mark_sent(&mut server_state, reflection, &filter, original, made);
         // instance values, every copy made: the client's copy, or nil for one it lacks
         for (holder, name, target) in refs {
-            let value = ids.to_client.get(target).map_or(Value::Nil, Value::Instance);
-            client_state.dom.at_mut(holder).store(name, value);
+            store_ref(&mut client_state, holder, name, target, ids.to_client.get(target));
         }
         for (holder, name, target) in attribute_refs {
             set_attribute_ref(&mut client_state, holder, &name, ids.to_client.get(target));
@@ -3264,6 +3418,7 @@ pub(super) fn copy_import(server: &Engine, client: &Engine, bridge: &Bridge, ori
     }
     // (made in place: the client's style pass takes what is below the copy whole)
     crate::styles::attached(&mut client.state.borrow_mut(), copy);
+    resolve(client, copied.iter().copied());
     let count = copied.len() as u64;
     bridge.stats.borrow_mut().created += count;
     count
@@ -3319,12 +3474,6 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
         let state = client.state.borrow();
         state.dom.get(copy).filter(|instance| instance.flags & flags::DESTROYED == 0).map(|_| copy)
     };
-    let mapped = |value: Value| -> Value {
-        match value {
-            Value::Instance(target) => map(target).map_or(Value::Nil, Value::Instance),
-            other => other,
-        }
-    };
     match message {
         Msg::Tree { parent, mut nodes, groups } => {
             let Some(parent) = live(parent) else { return Ok(()) };
@@ -3360,8 +3509,8 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
             }
             // instance values, every copy made (one the client makes of the snapshot is paired now: nothing borrowed)
             for (copy, name, target) in refs {
-                let value = map(target).map_or(Value::Nil, Value::Instance);
-                client.state.borrow_mut().dom.at_mut(copy).store(name, value);
+                let found = map(target);
+                store_ref(&mut client.state.borrow_mut(), copy, name, target, found);
             }
             for (copy, name, target) in attribute_refs {
                 let target = map(target);
@@ -3390,6 +3539,7 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
             if let Some(&root) = made.first() {
                 let _ = crate::lua::instance::set_parent(client, root, Some(parent));
             }
+            resolve(client, nodes.iter().map(|node| node.id).zip(made.iter().copied()));
         }
         Msg::Detach { id } => {
             let Some(copy) = live(id) else { return Ok(()) };
@@ -3419,7 +3569,7 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
         }
         Msg::Prop { id, name, value, quiet } => {
             let Some(copy) = live(id) else { return Ok(()) };
-            let value = mapped(value);
+            let value = received(client, endpoint, value);
             let hooks = client.hooks.borrow();
             let mut state = client.state.borrow_mut();
             write_prop(&mut state, &client.reflection, &hooks, copy, name, value, quiet);
@@ -3502,9 +3652,13 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
     Ok(())
 }
 
-/// Applies one property write with `state` and `hooks` already held
+/// Applies one property write with `state` and `hooks` already held (the value, and what it names that the client lacks: [`received`])
 #[inline]
-fn write_prop(state: &mut State, reflection: &Reflection, hooks: &crate::Hooks, copy: InstanceId, name: NameId, value: Value, quiet: bool) {
+fn write_prop(state: &mut State, reflection: &Reflection, hooks: &crate::Hooks, copy: InstanceId, name: NameId, (value, lacks): (Value, Option<InstanceId>), quiet: bool) {
+    match lacks {
+        Some(target) => state.unresolved.note(copy, name, target),
+        None => state.unresolved.written(copy, name),
+    }
     if crate::world::ownership::keeps_own_motion(state, reflection, copy, name, quiet) {
         return;
     }
@@ -3542,10 +3696,7 @@ pub(super) fn apply_props_owned_slice(client: &Rc<Engine>, endpoint: &Rc<Endpoin
         if let Some((found_copy, value)) = try_apply_prop_owned(reflection, &ids, &hooks, &mut state, id, name, value, quiet) {
             drop((state, hooks, ids));
             let copy = found_copy.or_else(|| super::lazy::to_client(client, endpoint, id));
-            let value = match value {
-                Value::Instance(target) => super::lazy::to_client(client, endpoint, target).map_or(Value::Nil, Value::Instance),
-                other => other,
-            };
+            let value = received(client, endpoint, value);
             ids = bridge.ids.borrow();
             hooks = client.hooks.borrow();
             state = client.state.borrow_mut();
@@ -3578,10 +3729,7 @@ pub(super) fn apply_props_shared_owned_slice(client: &Rc<Engine>, endpoint: &Rc<
         if let Some((found_copy, value)) = try_apply_prop_owned(reflection, &ids, &hooks, &mut state, id, name, value, quiet) {
             drop((state, hooks, ids));
             let copy = found_copy.or_else(|| super::lazy::to_client(client, endpoint, id));
-            let value = match value {
-                Value::Instance(target) => super::lazy::to_client(client, endpoint, target).map_or(Value::Nil, Value::Instance),
-                other => other,
-            };
+            let value = received(client, endpoint, value);
             ids = bridge.ids.borrow();
             hooks = client.hooks.borrow();
             state = client.state.borrow_mut();
@@ -3620,7 +3768,7 @@ fn try_apply_prop_owned(
         },
         other => other,
     };
-    write_prop(state, reflection, hooks, copy, name, value, quiet);
+    write_prop(state, reflection, hooks, copy, name, (value, None), quiet);
     None
 }
 
@@ -3644,10 +3792,7 @@ pub(super) fn apply_props_shared_ref_slice(client: &Rc<Engine>, endpoint: &Rc<En
             None => {
                 drop((state, hooks, ids));
                 let found = super::lazy::to_client(client, endpoint, id);
-                let value = match value {
-                    Value::Instance(target) => super::lazy::to_client(client, endpoint, *target).map_or(Value::Nil, Value::Instance),
-                    other => other.clone(),
-                };
+                let value = received(client, endpoint, value.clone());
                 ids = bridge.ids.borrow();
                 hooks = client.hooks.borrow();
                 state = client.state.borrow_mut();
@@ -3664,10 +3809,10 @@ pub(super) fn apply_props_shared_ref_slice(client: &Rc<Engine>, endpoint: &Rc<En
         }
         let value = match value {
             Value::Instance(target) => match ids.to_client.get(*target) {
-                Some(mapped) => Value::Instance(mapped),
+                Some(mapped) => (Value::Instance(mapped), None),
                 None => {
                     drop((state, hooks, ids));
-                    let mapped = super::lazy::to_client(client, endpoint, *target).map_or(Value::Nil, Value::Instance);
+                    let mapped = received(client, endpoint, Value::Instance(*target));
                     ids = bridge.ids.borrow();
                     hooks = client.hooks.borrow();
                     state = client.state.borrow_mut();
@@ -3677,7 +3822,7 @@ pub(super) fn apply_props_shared_ref_slice(client: &Rc<Engine>, endpoint: &Rc<En
                     mapped
                 }
             },
-            other => other.clone(),
+            other => (other.clone(), None),
         };
         write_prop(&mut state, reflection, &hooks, copy, name, value, quiet);
     }
@@ -3724,8 +3869,8 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
                 }
             }
             for (copy, name, target) in refs {
-                let value = map(target).map_or(Value::Nil, Value::Instance);
-                client.state.borrow_mut().dom.at_mut(copy).store(name, value);
+                let found = map(target);
+                store_ref(&mut client.state.borrow_mut(), copy, name, target, found);
             }
             for (copy, name, target) in attribute_refs {
                 let target = map(target);
@@ -3750,6 +3895,7 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
             if let Some(&root) = made.first() {
                 let _ = crate::lua::instance::set_parent(client, root, Some(parent));
             }
+            resolve(client, nodes.iter().map(|node| node.id).zip(made.iter().copied()));
         }
         &Msg::Detach { id } => {
             let Some(copy) = live(id) else { return Ok(()) };
@@ -3778,10 +3924,7 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
         }
         Msg::Prop { id, name, value, quiet } => {
             let Some(copy) = live(*id) else { return Ok(()) };
-            let value = match value {
-                Value::Instance(target) => map(*target).map_or(Value::Nil, Value::Instance),
-                other => other.clone(),
-            };
+            let value = received(client, endpoint, value.clone());
             let hooks = client.hooks.borrow();
             let mut state = client.state.borrow_mut();
             write_prop(&mut state, &client.reflection, &hooks, copy, *name, value, *quiet);

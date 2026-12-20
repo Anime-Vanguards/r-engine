@@ -1,0 +1,163 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/camera_moves/20261220T101504Z-5618
+# captured: 2026-12-20
+client: point at Fresh in the Camera: remote in: nil; nil; Workspace.Moves.Kept.Known
+client:   Moves{HeldIn,Kept{Below{Child},Control{Child},Direct{Child},Gone{Child},Held{Child},Known{Child},Nested{Child},Quick{Child},Through{Child}},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote} Away
+client:   Known{Child} in Kept; no Fresh; Direct{Child} in Kept; Nested{Child} in Kept; Held{Child} in Kept; Below{Child} in Kept; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step start transparency 0, Fresh step nil
+client:   values: Known Workspace.Moves.Kept.Known; Fresh nil; Early nil; Stored nil; Dropped nil; Mine ReplicatedStorage.Away
+client: Fresh out of the Camera: Fresh added; ToFresh changed to Workspace.Moves.Fresh; remote out: nil; Workspace.Moves.Fresh; Workspace.Moves.Kept.Known
+client:   Moves{Fresh{Child},HeldIn,Kept{Below{Child},Control{Child},Direct{Child},Gone{Child},Held{Child},Known{Child},Nested{Child},Quick{Child},Through{Child}},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote} Away
+client:   Known{Child} in Kept; Fresh{Child} in Moves; Direct{Child} in Kept; Nested{Child} in Kept; Held{Child} in Kept; Below{Child} in Kept; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step start transparency 0, Fresh step out
+client:   values: Known Workspace.Moves.Kept.Known; Fresh Workspace.Moves.Fresh; Early nil; Stored nil; Dropped nil; Mine ReplicatedStorage.Away
+client: Fresh back into the Camera: Fresh to nil
+client:   Moves{HeldIn,Kept{Below{Child},Control{Child},Direct{Child},Gone{Child},Held{Child},Known{Child},Nested{Child},Quick{Child},Through{Child}},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote} Away
+client:   Known{Child} in Kept; Fresh{Child} in nil; Direct{Child} in Kept; Nested{Child} in Kept; Held{Child} in Kept; Below{Child} in Kept; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step start transparency 0, Fresh step out
+client:   values: Known Workspace.Moves.Kept.Known; Fresh Fresh; Early nil; Stored nil; Dropped nil; Mine ReplicatedStorage.Away
+client: Fresh out again: Fresh added; Fresh to Moves
+client:   Moves{Fresh{Child},HeldIn,Kept{Below{Child},Control{Child},Direct{Child},Gone{Child},Held{Child},Known{Child},Nested{Child},Quick{Child},Through{Child}},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote} Away
+client:   Known{Child} in Kept; Fresh{Child} in Moves; Direct{Child} in Kept; Nested{Child} in Kept; Held{Child} in Kept; Below{Child} in Kept; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step start transparency 0, Fresh step in again
+client:   values: Known Workspace.Moves.Kept.Known; Fresh Workspace.Moves.Fresh; Early nil; Stored nil; Dropped nil; Mine ReplicatedStorage.Away
+client: Known into the Camera: Known to nil
+client:   Moves{Fresh{Child},HeldIn,Kept{Below{Child},Control{Child},Direct{Child},Gone{Child},Held{Child},Nested{Child},Quick{Child},Through{Child}},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote} Away
+client:   Known{Child} in nil; Fresh{Child} in Moves; Direct{Child} in Kept; Nested{Child} in Kept; Held{Child} in Kept; Below{Child} in Kept; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step start transparency 0, Fresh step in again
+client:   values: Known Known; Fresh Workspace.Moves.Fresh; Early nil; Stored nil; Dropped nil; Mine ReplicatedStorage.Away
+client: Known deeper in the Camera: 
+client:   Moves{Fresh{Child},HeldIn,Kept{Below{Child},Control{Child},Direct{Child},Gone{Child},Held{Child},Nested{Child},Quick{Child},Through{Child}},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote} Away
+client:   Known{Child} in nil; Fresh{Child} in Moves; Direct{Child} in Kept; Nested{Child} in Kept; Held{Child} in Kept; Below{Child} in Kept; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step start transparency 0, Fresh step in again
+client:   values: Known Known; Fresh Workspace.Moves.Fresh; Early nil; Stored nil; Dropped nil; Mine ReplicatedStorage.Away
+client: Known out of the Camera: Known to Kept
+client:   Moves{Fresh{Child},HeldIn,Kept{Below{Child},Control{Child},Direct{Child},Gone{Child},Held{Child},Known{Added,Renamed},Nested{Child},Quick{Child},Through{Child}},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote} Away
+client:   Known{Added,Renamed} in Kept; Fresh{Child} in Moves; Direct{Child} in Kept; Nested{Child} in Kept; Held{Child} in Kept; Below{Child} in Kept; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known Workspace.Moves.Kept.Known; Fresh Workspace.Moves.Fresh; Early nil; Stored nil; Dropped nil; Mine ReplicatedStorage.Away
+client: Known in and out in one frame: Known to nil; Known to Kept
+client:   Moves{Fresh{Child},HeldIn,Kept{Below{Child},Control{Child},Direct{Child},Gone{Child},Held{Child},Known{Added,Renamed},Nested{Child},Quick{Child},Through{Child}},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote} Away
+client:   Known{Added,Renamed} in Kept; Fresh{Child} in Moves; Direct{Child} in Kept; Nested{Child} in Kept; Held{Child} in Kept; Below{Child} in Kept; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known Workspace.Moves.Kept.Known; Fresh Workspace.Moves.Fresh; Early nil; Stored nil; Dropped nil; Mine ReplicatedStorage.Away
+client: the Camera moved with Known in it: Known to nil
+client:   Moves{Fresh{Child},HeldIn,Kept{Below{Child},Control{Child},Direct{Child},Gone{Child},Held{Child},Nested{Child},Quick{Child},Through{Child}},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote} Away
+client:   Known{Added,Renamed} in nil; Fresh{Child} in Moves; Direct{Child} in Kept; Nested{Child} in Kept; Held{Child} in Kept; Below{Child} in Kept; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known Known; Fresh Workspace.Moves.Fresh; Early nil; Stored nil; Dropped nil; Mine ReplicatedStorage.Away
+client: the Camera out of the containers and back: 
+client:   Moves{Fresh{Child},HeldIn,Kept{Below{Child},Control{Child},Direct{Child},Gone{Child},Held{Child},Nested{Child},Quick{Child},Through{Child}},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote} Away
+client:   Known{Added,Renamed} in nil; Fresh{Child} in Moves; Direct{Child} in Kept; Nested{Child} in Kept; Held{Child} in Kept; Below{Child} in Kept; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known Known; Fresh Workspace.Moves.Fresh; Early nil; Stored nil; Dropped nil; Mine ReplicatedStorage.Away
+client: Known out to ReplicatedStorage: Known to Away
+client:   Moves{Fresh{Child},HeldIn,Kept{Below{Child},Control{Child},Direct{Child},Gone{Child},Held{Child},Nested{Child},Quick{Child},Through{Child}},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote} Away{Known{Added,Renamed}}
+client:   Known{Added,Renamed} in Away; Fresh{Child} in Moves; Direct{Child} in Kept; Nested{Child} in Kept; Held{Child} in Kept; Below{Child} in Kept; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known ReplicatedStorage.Away.Known; Fresh Workspace.Moves.Fresh; Early nil; Stored nil; Dropped nil; Mine ReplicatedStorage.Away
+client: a Folder that holds a Camera moved: Holder added
+client:   Moves{Fresh{Child},HeldIn,Kept{Below{Child},Control{Child},Direct{Child},Gone{Child},Held{Child},Nested{Child},Quick{Child},Through{Child}},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote} Away{Holder{Beside},Known{Added,Renamed}}
+client:   Known{Added,Renamed} in Away; Fresh{Child} in Moves; Direct{Child} in Kept; Nested{Child} in Kept; Held{Child} in Kept; Below{Child} in Kept; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known ReplicatedStorage.Away.Known; Fresh Workspace.Moves.Fresh; Early nil; Stored nil; Dropped nil; Mine ReplicatedStorage.Away
+client: Early out of its Camera: Early added; ToEarly changed to Workspace.Moves.Early
+client:   Moves{Early{Child},Fresh{Child},HeldIn,Kept{Below{Child},Control{Child},Direct{Child},Gone{Child},Held{Child},Nested{Child},Quick{Child},Through{Child}},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote} Away{Holder{Beside},Known{Added,Renamed}}
+client:   Known{Added,Renamed} in Away; Fresh{Child} in Moves; Direct{Child} in Kept; Nested{Child} in Kept; Held{Child} in Kept; Below{Child} in Kept; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known ReplicatedStorage.Away.Known; Fresh Workspace.Moves.Fresh; Early Workspace.Moves.Early; Stored nil; Dropped nil; Mine ReplicatedStorage.Away
+client: Stored out of ServerStorage: Stored added; ToStored changed to Workspace.Moves.Stored
+client:   Moves{Early{Child},Fresh{Child},HeldIn,Kept{Below{Child},Control{Child},Direct{Child},Gone{Child},Held{Child},Nested{Child},Quick{Child},Through{Child}},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote,Stored{Child}} Away{Holder{Beside},Known{Added,Renamed}}
+client:   Known{Added,Renamed} in Away; Fresh{Child} in Moves; Direct{Child} in Kept; Nested{Child} in Kept; Held{Child} in Kept; Below{Child} in Kept; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known ReplicatedStorage.Away.Known; Fresh Workspace.Moves.Fresh; Early Workspace.Moves.Early; Stored Workspace.Moves.Stored; Dropped nil; Mine ReplicatedStorage.Away
+client: Dropped out of the Camera, no longer pointed at: Dropped added
+client:   Moves{Dropped{Child},Early{Child},Fresh{Child},HeldIn,Kept{Below{Child},Control{Child},Direct{Child},Gone{Child},Held{Child},Nested{Child},Quick{Child},Through{Child}},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote,Stored{Child}} Away{Holder{Beside},Known{Added,Renamed}}
+client:   Known{Added,Renamed} in Away; Fresh{Child} in Moves; Direct{Child} in Kept; Nested{Child} in Kept; Held{Child} in Kept; Below{Child} in Kept; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known ReplicatedStorage.Away.Known; Fresh Workspace.Moves.Fresh; Early Workspace.Moves.Early; Stored Workspace.Moves.Stored; Dropped nil; Mine ReplicatedStorage.Away
+client: Mine out of the Camera, the client's own value over it: Mine added
+client:   Moves{Dropped{Child},Early{Child},Fresh{Child},HeldIn,Kept{Below{Child},Control{Child},Direct{Child},Gone{Child},Held{Child},Nested{Child},Quick{Child},Through{Child}},Mine{Child},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote,Stored{Child}} Away{Holder{Beside},Known{Added,Renamed}}
+client:   Known{Added,Renamed} in Away; Fresh{Child} in Moves; Direct{Child} in Kept; Nested{Child} in Kept; Held{Child} in Kept; Below{Child} in Kept; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known ReplicatedStorage.Away.Known; Fresh Workspace.Moves.Fresh; Early Workspace.Moves.Early; Stored Workspace.Moves.Stored; Dropped nil; Mine ReplicatedStorage.Away
+client: Direct into the Camera: Direct to nil
+client:   Moves{Dropped{Child},Early{Child},Fresh{Child},HeldIn,Kept{Below{Child},Control{Child},Gone{Child},Held{Child},Nested{Child},Quick{Child},Through{Child}},Mine{Child},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote,Stored{Child}} Away{Holder{Beside},Known{Added,Renamed}}
+client:   Known{Added,Renamed} in Away; Fresh{Child} in Moves; Direct{Child} in nil; Nested{Child} in Kept; Held{Child} in Kept; Below{Child} in Kept; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known ReplicatedStorage.Away.Known; Fresh Workspace.Moves.Fresh; Early Workspace.Moves.Early; Stored Workspace.Moves.Stored; Dropped nil; Mine ReplicatedStorage.Away
+client: Direct destroyed in the Camera: 
+client:   Moves{Dropped{Child},Early{Child},Fresh{Child},HeldIn,Kept{Below{Child},Control{Child},Gone{Child},Held{Child},Nested{Child},Quick{Child},Through{Child}},Mine{Child},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote,Stored{Child}} Away{Holder{Beside},Known{Added,Renamed}}
+client:   Known{Added,Renamed} in Away; Fresh{Child} in Moves; Direct{Child} in nil; Nested{Child} in Kept; Held{Child} in Kept; Below{Child} in Kept; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known ReplicatedStorage.Away.Known; Fresh Workspace.Moves.Fresh; Early Workspace.Moves.Early; Stored Workspace.Moves.Stored; Dropped nil; Mine ReplicatedStorage.Away
+client: Nested into a Folder in the Camera: Nested to nil
+client:   Moves{Dropped{Child},Early{Child},Fresh{Child},HeldIn,Kept{Below{Child},Control{Child},Gone{Child},Held{Child},Quick{Child},Through{Child}},Mine{Child},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote,Stored{Child}} Away{Holder{Beside},Known{Added,Renamed}}
+client:   Known{Added,Renamed} in Away; Fresh{Child} in Moves; Direct{Child} in nil; Nested{Child} in nil; Held{Child} in Kept; Below{Child} in Kept; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known ReplicatedStorage.Away.Known; Fresh Workspace.Moves.Fresh; Early Workspace.Moves.Early; Stored Workspace.Moves.Stored; Dropped nil; Mine ReplicatedStorage.Away
+client: Nested's Folder destroyed: 
+client:   Moves{Dropped{Child},Early{Child},Fresh{Child},HeldIn,Kept{Below{Child},Control{Child},Gone{Child},Held{Child},Quick{Child},Through{Child}},Mine{Child},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote,Stored{Child}} Away{Holder{Beside},Known{Added,Renamed}}
+client:   Known{Added,Renamed} in Away; Fresh{Child} in Moves; Direct{Child} in nil; Nested{Child} in nil; Held{Child} in Kept; Below{Child} in Kept; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known ReplicatedStorage.Away.Known; Fresh Workspace.Moves.Fresh; Early Workspace.Moves.Early; Stored Workspace.Moves.Stored; Dropped nil; Mine ReplicatedStorage.Away
+client: Held into a Folder's Camera: Held to nil
+client:   Moves{Dropped{Child},Early{Child},Fresh{Child},HeldIn,Kept{Below{Child},Control{Child},Gone{Child},Quick{Child},Through{Child}},Mine{Child},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote,Stored{Child}} Away{Holder{Beside},Known{Added,Renamed}}
+client:   Known{Added,Renamed} in Away; Fresh{Child} in Moves; Direct{Child} in nil; Nested{Child} in nil; Held{Child} in nil; Below{Child} in Kept; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known ReplicatedStorage.Away.Known; Fresh Workspace.Moves.Fresh; Early Workspace.Moves.Early; Stored Workspace.Moves.Stored; Dropped nil; Mine ReplicatedStorage.Away
+client: Held's Folder destroyed: Held destroying
+client:   Moves{Dropped{Child},Early{Child},Fresh{Child},Kept{Below{Child},Control{Child},Gone{Child},Quick{Child},Through{Child}},Mine{Child},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote,Stored{Child}} Away{Holder{Beside},Known{Added,Renamed}}
+client:   Known{Added,Renamed} in Away; Fresh{Child} in Moves; Direct{Child} in nil; Nested{Child} in nil; Held in nil; Below{Child} in Kept; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known ReplicatedStorage.Away.Known; Fresh Workspace.Moves.Fresh; Early Workspace.Moves.Early; Stored Workspace.Moves.Stored; Dropped nil; Mine ReplicatedStorage.Away
+client: Below into the Camera: Below to nil
+client:   Moves{Dropped{Child},Early{Child},Fresh{Child},Kept{Control{Child},Gone{Child},Quick{Child},Through{Child}},Mine{Child},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote,Stored{Child}} Away{Holder{Beside},Known{Added,Renamed}}
+client:   Known{Added,Renamed} in Away; Fresh{Child} in Moves; Direct{Child} in nil; Nested{Child} in nil; Held in nil; Below{Child} in nil; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known ReplicatedStorage.Away.Known; Fresh Workspace.Moves.Fresh; Early Workspace.Moves.Early; Stored Workspace.Moves.Stored; Dropped nil; Mine ReplicatedStorage.Away
+client: Below's Camera destroyed: Below destroying
+client:   Moves{Dropped{Child},Early{Child},Fresh{Child},Kept{Control{Child},Gone{Child},Quick{Child},Through{Child}},Mine{Child},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote,Stored{Child}} Away{Holder{Beside},Known{Added,Renamed}}
+client:   Known{Added,Renamed} in Away; Fresh{Child} in Moves; Direct{Child} in nil; Nested{Child} in nil; Held in nil; Below in nil; Quick{Child} in Kept; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known ReplicatedStorage.Away.Known; Fresh Workspace.Moves.Fresh; Early Workspace.Moves.Early; Stored Workspace.Moves.Stored; Dropped nil; Mine ReplicatedStorage.Away
+client: Quick into a Camera and that destroyed in one frame: Quick to nil; Quick destroying
+client:   Moves{Dropped{Child},Early{Child},Fresh{Child},Kept{Control{Child},Gone{Child},Through{Child}},Mine{Child},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote,Stored{Child}} Away{Holder{Beside},Known{Added,Renamed}}
+client:   Known{Added,Renamed} in Away; Fresh{Child} in Moves; Direct{Child} in nil; Nested{Child} in nil; Held in nil; Below in nil; Quick in nil; Gone{Child} in Kept; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known ReplicatedStorage.Away.Known; Fresh Workspace.Moves.Fresh; Early Workspace.Moves.Early; Stored Workspace.Moves.Stored; Dropped nil; Mine ReplicatedStorage.Away
+client: Gone into a Camera, that out to ServerStorage: Gone to nil
+client:   Moves{Dropped{Child},Early{Child},Fresh{Child},Kept{Control{Child},Through{Child}},Mine{Child},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote,Stored{Child}} Away{Holder{Beside},Known{Added,Renamed}}
+client:   Known{Added,Renamed} in Away; Fresh{Child} in Moves; Direct{Child} in nil; Nested{Child} in nil; Held in nil; Below in nil; Quick in nil; Gone{Child} in nil; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known ReplicatedStorage.Away.Known; Fresh Workspace.Moves.Fresh; Early Workspace.Moves.Early; Stored Workspace.Moves.Stored; Dropped nil; Mine ReplicatedStorage.Away
+client: Gone's Camera destroyed in ServerStorage: 
+client:   Moves{Dropped{Child},Early{Child},Fresh{Child},Kept{Control{Child},Through{Child}},Mine{Child},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote,Stored{Child}} Away{Holder{Beside},Known{Added,Renamed}}
+client:   Known{Added,Renamed} in Away; Fresh{Child} in Moves; Direct{Child} in nil; Nested{Child} in nil; Held in nil; Below in nil; Quick in nil; Gone{Child} in nil; Control{Child} in Kept; Through{Child} in Kept
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known ReplicatedStorage.Away.Known; Fresh Workspace.Moves.Fresh; Early Workspace.Moves.Early; Stored Workspace.Moves.Stored; Dropped nil; Mine ReplicatedStorage.Away
+client: Control out to ServerStorage: Control to nil
+client:   Moves{Dropped{Child},Early{Child},Fresh{Child},Kept{Through{Child}},Mine{Child},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote,Stored{Child}} Away{Holder{Beside},Known{Added,Renamed}}
+client:   Known{Added,Renamed} in Away; Fresh{Child} in Moves; Direct{Child} in nil; Nested{Child} in nil; Held in nil; Below in nil; Quick in nil; Gone{Child} in nil; Control{Child} in nil; Through{Child} in Kept
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known ReplicatedStorage.Away.Known; Fresh Workspace.Moves.Fresh; Early Workspace.Moves.Early; Stored Workspace.Moves.Stored; Dropped nil; Mine ReplicatedStorage.Away
+client: Control destroyed in ServerStorage: 
+client:   Moves{Dropped{Child},Early{Child},Fresh{Child},Kept{Through{Child}},Mine{Child},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote,Stored{Child}} Away{Holder{Beside},Known{Added,Renamed}}
+client:   Known{Added,Renamed} in Away; Fresh{Child} in Moves; Direct{Child} in nil; Nested{Child} in nil; Held in nil; Below in nil; Quick in nil; Gone{Child} in nil; Control{Child} in nil; Through{Child} in Kept
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known ReplicatedStorage.Away.Known; Fresh Workspace.Moves.Fresh; Early Workspace.Moves.Early; Stored Workspace.Moves.Stored; Dropped nil; Mine ReplicatedStorage.Away
+client: Through out to ServerStorage: Through to nil
+client:   Moves{Dropped{Child},Early{Child},Fresh{Child},Kept,Mine{Child},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote,Stored{Child}} Away{Holder{Beside},Known{Added,Renamed}}
+client:   Known{Added,Renamed} in Away; Fresh{Child} in Moves; Direct{Child} in nil; Nested{Child} in nil; Held in nil; Below in nil; Quick in nil; Gone{Child} in nil; Control{Child} in nil; Through{Child} in nil
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known ReplicatedStorage.Away.Known; Fresh Workspace.Moves.Fresh; Early Workspace.Moves.Early; Stored Workspace.Moves.Stored; Dropped nil; Mine ReplicatedStorage.Away
+client: Through on into a Camera: 
+client:   Moves{Dropped{Child},Early{Child},Fresh{Child},Kept,Mine{Child},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote,Stored{Child}} Away{Holder{Beside},Known{Added,Renamed}}
+client:   Known{Added,Renamed} in Away; Fresh{Child} in Moves; Direct{Child} in nil; Nested{Child} in nil; Held in nil; Below in nil; Quick in nil; Gone{Child} in nil; Control{Child} in nil; Through{Child} in nil
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known ReplicatedStorage.Away.Known; Fresh Workspace.Moves.Fresh; Early Workspace.Moves.Early; Stored Workspace.Moves.Stored; Dropped nil; Mine ReplicatedStorage.Away
+client: Through destroyed in the Camera: 
+client:   Moves{Dropped{Child},Early{Child},Fresh{Child},Kept,Mine{Child},Pointers{ToDropped,ToEarly,ToFresh,ToKnown,ToMine,ToStored},Remote,Stored{Child}} Away{Holder{Beside},Known{Added,Renamed}}
+client:   Known{Added,Renamed} in Away; Fresh{Child} in Moves; Direct{Child} in nil; Nested{Child} in nil; Held in nil; Below in nil; Quick in nil; Gone{Child} in nil; Control{Child} in nil; Through{Child} in nil
+client:   Known step in transparency 0.5, Fresh step in again
+client:   values: Known ReplicatedStorage.Away.Known; Fresh Workspace.Moves.Fresh; Early Workspace.Moves.Early; Stored Workspace.Moves.Stored; Dropped nil; Mine ReplicatedStorage.Away

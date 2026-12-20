@@ -7,7 +7,7 @@
 use glam::Vec3;
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::{Bridge, Change, ClassId, Engine, InstanceId, NameId, Reflection, State, Value};
+use super::{Bridge, Change, ClassId, Engine, InstanceId, NameId, Reflection, State, Value, Withheld};
 use crate::world::{frame, gravity, joints};
 
 pub(super) struct Streaming {
@@ -90,7 +90,7 @@ impl Streaming {
         })
     }
 
-    fn gather(&mut self, state: &State, reflection: &Reflection, player: InstanceId) {
+    fn gather(&mut self, state: &State, reflection: &Reflection, withheld: &Withheld, player: InstanceId) {
         let reference = |id, name| state.dom.raw_get(id, name).and_then(Value::as_instance).filter(|&id| state.dom.get(id).is_some());
         let character = reference(player, self.character);
         let main = reference(player, self.focus).or_else(|| {
@@ -112,7 +112,8 @@ impl Streaming {
         self.stack.extend(state.dom.at(self.workspace).children.iter().copied());
         while let Some(node) = self.stack.pop() {
             let instance = state.dom.at(node);
-            if character == Some(node) || Some(instance.class) == self.terrain {
+            // (what stays on the server is in no client's view: nothing of it streams)
+            if character == Some(node) || Some(instance.class) == self.terrain || withheld.holds(state, reflection, node) {
                 continue;
             }
             let class = reflection.class(instance.class);
@@ -158,10 +159,10 @@ impl Streaming {
 
     /// Re-evaluate the roots for one client. Changes to focus or position may put a whole subtree
     /// in or out of view without changing its server parent. The usual hide/reveal path handles both.
-    pub(super) fn update(&mut self, state: &mut State, reflection: &Reflection, link: &Bridge, changes: &mut Vec<InstanceId>) {
+    pub(super) fn update(&mut self, state: &mut State, reflection: &Reflection, withheld: &Withheld, link: &Bridge, changes: &mut Vec<InstanceId>) {
         let Some((player, _)) = link.player.get().filter(|(player, _)| state.dom.get(*player).is_some()) else { return };
         let bit = link.bit.get();
-        self.gather(state, reflection, player);
+        self.gather(state, reflection, withheld, player);
         for &part in &self.parts {
             if self.active.contains(&part) {
                 continue;

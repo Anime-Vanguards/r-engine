@@ -1,0 +1,53 @@
+<roblox version="4">
+	<Item class="Folder" referent="RBX34">
+		<Properties><string name="Name">Saved</string></Properties>
+		<Item class="Folder" referent="RBX23">
+			<Properties><string name="Name">Folder</string></Properties>
+			<Item class="Camera" referent="CAM">
+				<Properties><string name="Name">Cam</string></Properties>
+				<Item class="Part" referent="INNER">
+					<Properties><string name="Name">Inner</string><bool name="Anchored">true</bool><CoordinateFrame name="CFrame"><X>0</X><Y>50</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame></Properties>
+					<Item class="Folder" referent="RBX21">
+						<Properties><string name="Name">Deep</string></Properties>
+						<Item class="StringValue" referent="RBX20">
+							<Properties><string name="Name">Deeper</string></Properties>
+						</Item>
+					</Item>
+				</Item>
+				<Item class="Folder" referent="RBX22">
+					<Properties><string name="Name">Side</string></Properties>
+				</Item>
+			</Item>
+		</Item>
+		<Item class="Camera" referent="RBX28">
+			<Properties><string name="Name">Top</string></Properties>
+			<Item class="Part" referent="RBX26">
+				<Properties><string name="Name">Inner</string><bool name="Anchored">true</bool><CoordinateFrame name="CFrame"><X>0</X><Y>50</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame></Properties>
+				<Item class="Folder" referent="RBX25">
+					<Properties><string name="Name">Deep</string></Properties>
+					<Item class="StringValue" referent="RBX24">
+						<Properties><string name="Name">Deeper</string></Properties>
+					</Item>
+				</Item>
+			</Item>
+			<Item class="Folder" referent="RBX27">
+				<Properties><string name="Name">Side</string></Properties>
+			</Item>
+		</Item>
+		<Item class="ObjectValue" referent="RBX29">
+			<Properties><string name="Name">ToCamera</string><Ref name="Value">CAM</Ref></Properties>
+		</Item>
+		<Item class="ObjectValue" referent="RBX30">
+			<Properties><string name="Name">ToInner</string><Ref name="Value">INNER</Ref></Properties>
+		</Item>
+		<Item class="Folder" referent="RBX33">
+			<Properties><string name="Name">Others</string></Properties>
+			<Item class="Folder" referent="RBX32">
+				<Properties><string name="Name">Control</string></Properties>
+				<Item class="Folder" referent="RBX31">
+					<Properties><string name="Name">In</string></Properties>
+				</Item>
+			</Item>
+		</Item>
+	</Item>
+</roblox>

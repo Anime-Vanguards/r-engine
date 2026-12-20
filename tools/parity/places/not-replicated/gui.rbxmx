@@ -1,0 +1,26 @@
+<roblox version="4">
+	<Item class="ScreenGui" referent="RBX41">
+		<Properties><string name="Name">SavedGui</string></Properties>
+		<Item class="ViewportFrame" referent="RBX40">
+			<Properties><string name="Name">View</string><Ref name="CurrentCamera">GUICAM</Ref></Properties>
+			<Item class="Camera" referent="GUICAM">
+				<Properties><string name="Name">Cam</string></Properties>
+				<Item class="Part" referent="RBX37">
+					<Properties><string name="Name">Inner</string><bool name="Anchored">true</bool><CoordinateFrame name="CFrame"><X>0</X><Y>50</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame></Properties>
+					<Item class="Folder" referent="RBX36">
+						<Properties><string name="Name">Deep</string></Properties>
+						<Item class="StringValue" referent="RBX35">
+							<Properties><string name="Name">Deeper</string></Properties>
+						</Item>
+					</Item>
+				</Item>
+				<Item class="Folder" referent="RBX38">
+					<Properties><string name="Name">Side</string></Properties>
+				</Item>
+			</Item>
+			<Item class="Folder" referent="RBX39">
+				<Properties><string name="Name">Beside</string></Properties>
+			</Item>
+		</Item>
+	</Item>
+</roblox>

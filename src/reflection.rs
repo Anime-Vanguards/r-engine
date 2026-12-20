@@ -489,6 +489,8 @@ pub struct ClassInfo {
     pub superclass: Option<ClassId>,
     pub creatable: bool,
     pub service: bool,
+    /// Roblox tags the class itself NotReplicated (rbx-dom's tag; a subclass has its own: Object is tagged, Instance is not)
+    pub not_replicated: bool,
     /// How its instances refuse a Parent write ([`ParentLock`])
     pub parent_lock: ParentLock,
     /// Its instances are copied by nothing ([`crate::instance::UNCOPIED`])
@@ -1799,6 +1801,7 @@ impl Reflection {
             superclass: None,
             creatable: false,
             service: false,
+            not_replicated: false,
             parent_lock: ParentLock::Instance,
             uncopied: false,
             flags: 0,
@@ -1974,6 +1977,7 @@ impl Reflection {
                     (id, true)
                 }
             };
+            self.classes[id as usize].not_replicated = descriptor.tags.contains(&rbx_reflection::ClassTag::NotReplicated);
 
             if is_new {
                 let mut properties: Vec<_> = descriptor.properties.iter().collect();

@@ -1,0 +1,65 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/camera_not_replicated/20261220T101430Z-c5bc
+# captured: 2026-12-20
+server: Joined CustomLog: The current thread cannot create 'CustomLog' (lacking capability InternalTest)
+server: Joined Path parent: true 
+server: Saved Workspace: Saved:Folder{Folder:Folder{Cam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}},Part:Part{Beside:Folder,Cam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}},Top:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}}
+server: Saved Workspace own child: nil
+server: Saved ReplicatedStorage: Saved:Folder{Folder:Folder{Cam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}},Others:Folder{Control:Folder{In:Folder}},ToCamera:ObjectValue,ToInner:ObjectValue,Top:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}}
+server: Saved ReplicatedStorage own child: nil
+server: Saved ToCamera: Camera ReplicatedStorage.Saved.Folder.Cam
+server: Saved ToInner: Part ReplicatedStorage.Saved.Folder.Cam.Inner
+server: Saved StarterGui: SavedGui:ScreenGui{View:ViewportFrame{Beside:Folder,Cam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}}} CurrentCamera nil
+server: Joined Workspace: Joined:Folder{Clone:Model{Body:Part,Cam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}},Folder:Folder{Cam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}},Listed:Folder{First:Folder,Second:Folder,Taken:Folder},Part:Part{Beside:Folder,Cam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},PutIn:Part,Side:Folder}},Source:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}}
+server: Joined Workspace own child: JoinedCam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}
+server: Joined ReplicatedStorage: Joined:Folder{Folder:Folder{Cam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}},Others:Folder{AudioSearchParams:AudioSearchParams{In:Folder},DataStoreGetOptions:DataStoreGetOptions{In:Folder},DataStoreIncrementOptions:DataStoreIncrementOptions{In:Folder},DataStoreOptions:DataStoreOptions{In:Folder},DataStoreSetOptions:DataStoreSetOptions{In:Folder},ExperienceInviteOptions:ExperienceInviteOptions{In:Folder},Folder:Folder{In:Folder},Instance:Path},ToCamera:ObjectValue,ToInner:ObjectValue,ToView:ObjectValue,View:ViewportFrame{Cam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}}}
+server: Joined ReplicatedStorage own child: JoinedCam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}
+server: Joined ToCamera: Camera ReplicatedStorage.Joined.Folder.Cam
+server: Joined ToInner: Part ReplicatedStorage.Joined.Folder.Cam.Inner
+server: Joined ToView: ViewportFrame ReplicatedStorage.Joined.View
+server: Joined View.CurrentCamera: Camera ReplicatedStorage.Joined.View.Cam
+server: Joined StarterGui: JoinedGui:ScreenGui{View:ViewportFrame{Beside:Folder,Cam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}}} CurrentCamera Camera StarterGui.JoinedGui.View.Cam
+server: Joined Listed: First,Second,Taken
+server: Later CustomLog: The current thread cannot create 'CustomLog' (lacking capability InternalTest)
+server: Later Path parent: true 
+server: Later Workspace: Later:Folder{Clone:Model{Body:Part,Cam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}},Folder:Folder{Cam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}},Listed:Folder{First:Folder,Second:Folder,Taken:Folder},Part:Part{Beside:Folder,Cam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},PutIn:Part,Side:Folder}},Source:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}}
+server: Later Workspace own child: LaterCam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}
+server: Later ReplicatedStorage: Later:Folder{Folder:Folder{Cam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}},Others:Folder{AudioSearchParams:AudioSearchParams{In:Folder},DataStoreGetOptions:DataStoreGetOptions{In:Folder},DataStoreIncrementOptions:DataStoreIncrementOptions{In:Folder},DataStoreOptions:DataStoreOptions{In:Folder},DataStoreSetOptions:DataStoreSetOptions{In:Folder},ExperienceInviteOptions:ExperienceInviteOptions{In:Folder},Folder:Folder{In:Folder},Instance:Path},ToCamera:ObjectValue,ToInner:ObjectValue,ToView:ObjectValue,View:ViewportFrame{Cam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}}}
+server: Later ReplicatedStorage own child: LaterCam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}
+server: Later ToCamera: Camera ReplicatedStorage.Later.Folder.Cam
+server: Later ToInner: Part ReplicatedStorage.Later.Folder.Cam.Inner
+server: Later ToView: ViewportFrame ReplicatedStorage.Later.View
+server: Later View.CurrentCamera: Camera ReplicatedStorage.Later.View.Cam
+server: Later StarterGui: LaterGui:ScreenGui{View:ViewportFrame{Beside:Folder,Cam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}}} CurrentCamera Camera StarterGui.LaterGui.View.Cam
+server: Later Listed: First,Second,Taken
+server: PlayerGui SavedGui: SavedGui:ScreenGui{View:ViewportFrame{Beside:Folder,Cam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}}} CurrentCamera nil
+server: PlayerGui JoinedGui: JoinedGui:ScreenGui{View:ViewportFrame{Beside:Folder,Cam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}}} CurrentCamera nil
+client: Saved Workspace: Saved:Folder{Folder:Folder,Part:Part{Beside:Folder}}
+client: Saved Workspace own child: nil
+client: Saved ReplicatedStorage: Saved:Folder{Folder:Folder,Others:Folder{Control:Folder{In:Folder}},ToCamera:ObjectValue,ToInner:ObjectValue}
+client: Saved ReplicatedStorage own child: nil
+client: Saved ToCamera: nil
+client: Saved ToInner: nil
+client: Saved StarterGui: SavedGui:ScreenGui{View:ViewportFrame{Beside:Folder}} CurrentCamera nil
+client: Joined Workspace: Joined:Folder{Clone:Model{Body:Part},Folder:Folder,Listed:Folder{First:Folder,Second:Folder,Taken:Folder},Part:Part{Beside:Folder}}
+client: Joined Workspace own child: nil
+client: Joined ReplicatedStorage: Joined:Folder{Folder:Folder,Others:Folder{Folder:Folder{In:Folder}},ToCamera:ObjectValue,ToInner:ObjectValue,ToView:ObjectValue,View:ViewportFrame}
+client: Joined ReplicatedStorage own child: nil
+client: Joined ToCamera: nil
+client: Joined ToInner: nil
+client: Joined ToView: ViewportFrame ReplicatedStorage.Joined.View
+client: Joined View.CurrentCamera: nil
+client: Joined StarterGui: JoinedGui:ScreenGui{View:ViewportFrame{Beside:Folder}} CurrentCamera nil
+client: Joined Listed: First,Second,Taken
+client: Later Workspace: Later:Folder{Clone:Model{Body:Part},Folder:Folder,Listed:Folder{First:Folder,Second:Folder,Taken:Folder},Part:Part{Beside:Folder}}
+client: Later Workspace own child: nil
+client: Later ReplicatedStorage: Later:Folder{Folder:Folder,Others:Folder{Folder:Folder{In:Folder}},ToCamera:ObjectValue,ToInner:ObjectValue,ToView:ObjectValue,View:ViewportFrame}
+client: Later ReplicatedStorage own child: nil
+client: Later ToCamera: nil
+client: Later ToInner: nil
+client: Later ToView: ViewportFrame ReplicatedStorage.Later.View
+client: Later View.CurrentCamera: nil
+client: Later StarterGui: LaterGui:ScreenGui{View:ViewportFrame{Beside:Folder}} CurrentCamera nil
+client: Later Listed: First,Second,Taken
+client: PlayerGui SavedGui: SavedGui:ScreenGui{View:ViewportFrame{Beside:Folder}} CurrentCamera nil
+client: PlayerGui JoinedGui: JoinedGui:ScreenGui{View:ViewportFrame{Beside:Folder}} CurrentCamera nil
