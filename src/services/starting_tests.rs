@@ -105,7 +105,7 @@ fn a_client_lists_what_it_starts_with() {
             "print: Stats.Network.ServerStatsItem.Received Stream Data.AvgReadTimePerItem",
             "print: Stats.Network.ServerStatsItem.Sent Data Packets.New Items Per Sec",
             "print: Players.Player.StarterGear",
-            "print: true nil Place",
+            "print: true nil Place1",
             "print: false true",
         ]
     );
@@ -227,7 +227,7 @@ fn what_a_session_starts_with_refuses_what_a_client_refuses() {
             "print: Network nil !Unable to create an Instance of type \"StatsItem\" !Unable to create an Instance of type \"StatsItem\" !Stats.Network cannot be cloned nil",
             "print: Stats.Workspace.Renamed !The current thread cannot call 'GetValue' (lacking capability Plugin) !The current thread cannot call 'GetValueString' (lacking capability Plugin) !The current thread cannot read 'DisplayName' (lacking capability Plugin)",
             "print: Workspace",
-            "print: !Place cannot be cloned !Lighting cannot be cloned nil nil TestService",
+            "print: !Place1 cannot be cloned !Lighting cannot be cloned nil nil TestService",
             "print: !Unable to create an Instance of type \"Workspace\" !Unable to create an Instance of type \"StarterPlayer\" Folder",
         ]
     );

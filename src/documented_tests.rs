@@ -174,16 +174,17 @@ fn lighting_changed_says_whether_the_sky_did() {
         end)
         -- (GlobalShadows fires, the page's "Changing GlobalShadows will not fire this event" aside: Studio 0.751, the docs_lighting probe)
         Hears("1 false", function() Lighting.GlobalShadows = not Lighting.GlobalShadows end)
+        -- (a Sky added fires twice: Studio 0.751, the events_fired probe)
         -- "true when a Sky is added or removed, or when a Sky property other than SkyboxOrientation changes"
         local Sky = Instance.new("Sky")
         Hears("", function() Sky.StarCount = 10 end)
-        Hears("1 true", function() Sky.Parent = Lighting end)
+        Hears("1 true, 1 true", function() Sky.Parent = Lighting end)
         Hears("1 true", function() Sky.StarCount = 20 end)
         -- "false for [...] SkyboxOrientation changes"
         Hears("1 false", function() Sky.SkyboxOrientation = Vector3.new(0, 90, 0) end)
         Hears("1 true", function() Sky.Parent = workspace end)
         Hears("", function() Sky.StarCount = 30 end)
-        Hears("1 true", function() Sky.Parent = Lighting end)
+        Hears("1 true, 1 true", function() Sky.Parent = Lighting end)
         Hears("1 true", function() Sky:Destroy() end)
         -- (an Atmosphere's changes fire nothing, the page's "false for [...] Atmosphere property changes" aside: Studio 0.751, the
         -- docs_lighting probe)

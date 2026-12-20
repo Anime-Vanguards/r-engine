@@ -18,9 +18,10 @@ local Name = game.Name
 local function Table(Label, List)
 	for _, Order in { "given", "reversed" } do
 		local Entries = {}
-		for Index, Context in List do
-			-- (the DataModel's own name as a Context, printed as <game>)
-			local Text = if Context == Name then "<game>" elseif Context == "" then "none" else Context
+		for Index, Text in List do
+			-- (<game>: the DataModel's own name as a Context)
+			local Context = if Text == "<game>" then Name else Text
+			Text = if Text == "" then "none" else Text
 			local Entry = { Source = "Bye", Context = Context, Values = { ["es-es"] = Text } }
 			if Order == "given" then
 				Entries[Index] = Entry
@@ -47,18 +48,18 @@ end
 for _, Context in { "Workspace", "workspace", "Game", "game", "DataModel", "ServerScriptService", "aaa", "zzz", "" } do
 	Table("one [" .. Context .. "]", { Context })
 end
-Table("one [<game>]", { Name })
+Table("one [<game>]", { "<game>" })
 -- two: the Workspace's against another
 for _, Context in { "", "aaa", "zzz", "Game", "game", "DataModel", "ServerScriptService", "Loose", "X.Workspace", "Workspace.Inside" } do
 	Table("Workspace+[" .. Context .. "]", { "Workspace", Context })
 end
-Table("Workspace+[<game>]", { "Workspace", Name })
+Table("Workspace+[<game>]", { "Workspace", "<game>" })
 -- without the Workspace's
 Table("none+aaa", { "", "aaa" })
 Table("none+zzz", { "", "zzz" })
 Table("aaa+zzz", { "aaa", "zzz" })
 Table("none+aaa+zzz", { "", "aaa", "zzz" })
-Table("none+<game>", { "", Name })
+Table("none+<game>", { "", "<game>" })
 -- the earlier recording's contexts, then with one taken out at a time
 local Earlier = { "Gui.Label", "X.Label", "Label", "Workspace", "", "aaa" }
 Table("earlier", Earlier)
