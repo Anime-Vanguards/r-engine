@@ -2691,10 +2691,11 @@ end
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A place file whose Lighting lacks the engine's migration marker (RBX_LightingTechnologyUnifiedMigration) gives every side, its
-/// server as a Studio play test's starts from Studio's migrated copy, the LightingStyle and PrioritizeLightingQuality its Technology
-/// becomes, whatever it saves (project.rs `migrate_place_lighting`: the table, measured on 0.750); one that has it, as the places
-/// Studio saves, gives every side the file's. A project's own values are the run's on both sides, and a run with no place file has none of it.
+/// A place file whose Lighting lacks the engine's migration marker (RBX_LightingTechnologyUnifiedMigration) gives a client and
+/// Studio's edit view the LightingStyle and PrioritizeLightingQuality its Technology becomes, whatever it saves, a Studio play test's
+/// server those too, and a live game's server the file's (project.rs `migrate_place_lighting`: the table, measured on 0.750, and a
+/// play test's server on 0.751); one that has it, as the places Studio saves, gives
+/// every side the file's. A project's own values are the run's on both sides, and a run with no place file has none of it.
 #[test]
 fn a_place_files_technology_becomes_the_clients_lighting_style() {
     use rbx_dom_weak::types::{Attributes, Enum, Variant};
@@ -2739,10 +2740,15 @@ end
         words.extend(extra.iter().map(|s| s.to_string()));
         lines(&run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap())
     };
+    // (`server` is a live game's; a play test's server reads what its client does, the values Studio made of the place it opened)
     let sides = |label: &str, extra: &[&str], server: &str, client: &str| {
-        let read = run_of(&both, "loopback", extra);
-        assert!(has(&read, &format!("server print: server {server}")), "{label}: the server {server}: {read:?}");
-        assert!(has(&read, &format!("client print: client {client}")), "{label}: the client {client}: {read:?}");
+        for (studio, server) in [("false", server), ("true", client)] {
+            let mut words = vec!["--studio", studio];
+            words.extend(extra);
+            let read = run_of(&both, "loopback", &words);
+            assert!(has(&read, &format!("server print: server {server}")), "{label}, studio {studio}: the server {server}: {read:?}");
+            assert!(has(&read, &format!("client print: client {client}")), "{label}, studio {studio}: the client {client}: {read:?}");
+        }
     };
 
     // (Technology -> what a client has of it, over both of the file's saved pairs)
@@ -2755,26 +2761,31 @@ end
         (Some(4), "Realistic true"),
         (Some(5), "Soft false"),
     ] {
-        for (soft, prioritize) in [(true, true), (false, false)] {
+        for (soft, prioritize, server) in [(true, true, "Soft true"), (false, false, "Realistic false")] {
             let place = save("technology.rbxl", Some(saved(soft, prioritize, technology, None)));
-            sides(&format!("Technology {technology:?}"), &["--snapshot", &place], client, client);
+            sides(&format!("Technology {technology:?}"), &["--snapshot", &place], server, client);
         }
     }
     let unsaved = save("unsaved.rbxl", Some(InstanceBuilder::new("Lighting")));
-    sides("a Lighting that saves nothing", &["--snapshot", &unsaved], "Soft false", "Soft false");
+    sides("a Lighting that saves nothing", &["--snapshot", &unsaved], "Realistic true", "Soft false");
     let without = save("without.rbxl", None);
-    sides("a place without a Lighting", &["--snapshot", &without], "Soft false", "Soft false");
+    sides("a place without a Lighting", &["--snapshot", &without], "Realistic true", "Soft false");
 
     let marked = save("marked.rbxl", Some(saved(true, false, Some(4), Some(true))));
     sides("the marker", &["--snapshot", &marked], "Soft false", "Soft false");
     let marked_false = save("marked-false.rbxl", Some(saved(true, true, Some(4), Some(false))));
-    sides("the marker false", &["--snapshot", &marked_false], "Realistic true", "Realistic true");
+    sides("the marker false", &["--snapshot", &marked_false], "Soft true", "Realistic true");
 
-    // (a run of one side: a client, Studio's edit view and a server alike have the migrated values)
+    // (a run of one side: a client, Studio's edit view and a play test's server have the migrated values, a live server the file's)
     let future = save("future.rbxl", Some(saved(true, false, Some(4), None)));
-    for (context, mode, wanted) in [("client", "play", "Realistic true"), ("edit", "edit", "Realistic true"), ("server", "play", "Realistic true")] {
-        let read = run_of(&one, context, &["--mode", mode, "--snapshot", &future]);
-        assert!(read.iter().any(|line| line.ends_with(&format!("run {wanted}"))), "{context}: {wanted}: {read:?}");
+    for (context, mode, studio, wanted) in [
+        ("client", "play", "true", "Realistic true"),
+        ("edit", "edit", "true", "Realistic true"),
+        ("server", "play", "true", "Realistic true"),
+        ("server", "play", "false", "Soft false"),
+    ] {
+        let read = run_of(&one, context, &["--mode", mode, "--studio", studio, "--snapshot", &future]);
+        assert!(read.iter().any(|line| line.ends_with(&format!("run {wanted}"))), "{context}, studio {studio}: {wanted}: {read:?}");
     }
 
     // (what a project gives stays: both values, then one of them beside the place's other; the file's own value given too)
@@ -2788,7 +2799,7 @@ end
     let given = project("given", r#""LightingStyle": "Soft", "PrioritizeLightingQuality": false"#);
     sides("a project's values over the place's", &["--snapshot", &future, "--rojo", &given], "Soft false", "Soft false");
     let style = project("style", r#""LightingStyle": "Soft""#);
-    sides("a project's style beside the place's quality", &["--snapshot", &future, "--rojo", &style], "Soft true", "Soft true");
+    sides("a project's style beside the place's quality", &["--snapshot", &future, "--rojo", &style], "Soft false", "Soft true");
     sides("a project alone", &["--rojo", &style], "Soft true", "Soft true");
     sides("no place", &["--roots", &empty.to_string_lossy()], "Realistic true", "Realistic true");
     let _ = std::fs::remove_dir_all(&dir);

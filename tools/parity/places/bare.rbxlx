@@ -1,0 +1,8 @@
+<roblox version="4">
+	<Item class="Workspace" referent="RBX0">
+		<Properties>
+			<string name="Name">Workspace</string>
+			<token name="SignalBehavior2">2</token>
+		</Properties>
+	</Item>
+</roblox>

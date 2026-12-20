@@ -126,6 +126,10 @@ test("a probe recorded in a Studio play test's client or server steps 240 frames
 	assert.equal(fps(rEngineRun("deferred_points", os.tmpdir(), true).args), STUDIO_PLAY_FPS, "a Studio play test's server steps 240 too");
 	assert.equal(fps(rEngineRun("docs_moon_direction", os.tmpdir(), true).args), null, "a server our own automation tool ran keeps r-engine's step");
 	assert.equal(fps(rEngineRun("docs_text_channel", os.tmpdir()).args), null, "a client probe written from the docs keeps r-engine's step");
+	// (and it opens the recording's bare place, on both sides)
+	const bare = (args) => args.includes("--snapshot") && path.basename(args[args.indexOf("--snapshot") + 1]) === "bare.rbxlx";
+	assert.ok(bare(rEngineRun("deferred_points", os.tmpdir()).args) && bare(rEngineRun("deferred_points", os.tmpdir(), true).args), "a Studio play test's place");
+	assert.ok(!bare(rEngineRun("docs_moon_direction", os.tmpdir(), true).args) && !bare(rEngineRun("docs_text_channel", os.tmpdir()).args), "no other probe's");
 });
 
 test("the paired character spawn probe stands on the captured floor", t => {

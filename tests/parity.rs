@@ -340,6 +340,8 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: boo
     } else {
         ("--roots", empty.to_path_buf())
     };
+    // (a Studio play test's place: run.mjs BARE_PLACE)
+    let bare = if server { studio_play_server(name) } else { studio_play_client(name) };
     let mut args: Vec<String> = vec![
         "--harness".into(),
         harness.to_string_lossy().into_owned(),
@@ -352,6 +354,9 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: boo
         "60".into(),
     ];
     args.extend(["--animations".into(), animations_arg(!stand_ins)]);
+    if bare {
+        args.extend(["--snapshot".into(), parity_dir().join("places").join("bare.rbxlx").to_string_lossy().into_owned()]);
+    }
     if server {
         args.extend(["--run-context", "server", "--load-string"].map(str::to_owned));
     } else if directive("context=edit") {

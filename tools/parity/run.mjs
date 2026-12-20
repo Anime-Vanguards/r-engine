@@ -50,6 +50,9 @@ const JOINTS_OFF = path.join(HERE, "places", "joints-off.project.json");
 // A paired probe's place whose Terrain saves three material colours of its own ("-- parity: loopback terrain=colors";
 // the capture makes the real session's)
 const TERRAIN_COLORS = path.join(HERE, "places", "terrain-colors.project.json");
+// The place a Studio play test recording opens: a Workspace of SignalBehavior Deferred and nothing else, so the services read what
+// Studio gives a place that saves none of them (Lighting's LightingStyle Soft)
+const BARE_PLACE = path.join(HERE, "places", "bare.rbxlx");
 const BASEPLATE = path.join(HERE, "places", "baseplate.project.json");
 // The place a "-- parity: sources" probe runs in: a disabled template of each script those probes make, which P.script clones
 // (a game script may not write Source; sources.mjs writes it from the probes)
@@ -358,6 +361,8 @@ export function rEngineRun(name, scratch, server = false, realAssets = false) {
 	if (server && studioPlayServer(name)) context.push("--fps", String(STUDIO_PLAY_FPS));
 	// ("sources": the probe's scripts are clones of the templates places/sources.project.json holds, P.script)
 	const place = options.sources ? ["--rojo", SOURCES_PROJECT] : ["--roots", emptyRoot(scratch)];
+	// (a Studio play test's place: BARE_PLACE)
+	if (server ? studioPlayServer(name) : studioPlayClient(name)) place.push("--snapshot", BARE_PLACE);
 	// (300 s of the run's clock, the capture's cap on one job: a probe may wait on the engine, ten seconds a translator)
 	return { harness, text, seconds: 300, args: [...place, "--seconds", "300", ...context] };
 }

@@ -5097,8 +5097,8 @@ fn migrated_lighting(technology: Option<u32>) -> MigratedLighting {
 /// test of a Compatibility place: the server's Script and the client's LocalScript read Soft and false and the same two effects, the
 /// client's replicated from the server's). The table is the one measured 2026-12-13 on 0.750 for Technology 0 to 5 and none; with the
 /// marker every side reads the file's. A Compatibility place also gets Studio's ColorGrading and Bloom ([`add_compatibility_effects`]).
-/// Studio also gives Lighting the marker and, under Compatibility, another Brightness and ExposureCompensation: not followed. Called
-/// once the place's snapshots are mounted and before a project's values, which win ([`merge_values`]).
+/// Only a live game's server (`--studio false`) has what the file saves, as a Roblox server had in that measurement: no Studio opened
+/// its place. Called once the place's snapshots are mounted and before a project's values, which win ([`merge_values`]).
 pub(crate) fn migrate_place_lighting(engine: &Engine) {
     let Ok(lighting) = services::get_service(engine, engine.world().game, "Lighting") else { return };
     let migrated = {
@@ -5115,6 +5115,9 @@ pub(crate) fn migrate_place_lighting(engine: &Engine) {
     };
     let (migrated, technology) = migrated;
     engine.state.borrow_mut().project.migrated_lighting = migrated;
+    if engine.options.server() && !engine.options.studio {
+        return;
+    }
     give_migrated_lighting(engine, lighting, migrated);
     // (Studio leaves on the Lighting it migrates (edit view, 0.751.0.7511587): RBX_LightingTechnologyUnifiedMigration true and
     // RBX_OriginalTechnologyOnFileLoad, the file's Technology (Legacy recorded as 1, a Lighting saving none as 2), on every place; on a
