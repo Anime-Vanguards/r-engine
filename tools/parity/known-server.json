@@ -255,42 +255,8 @@
 	],
 	"humanoid_accessories": [
 		{
-			"line": "placed added Accessory:Hat Part:Handle Attachment:HatAttachment Vector3Value:OriginalSize Weld:AccessoryWeld TouchTransmitter:TouchInterest Weld:AccessoryWeld",
-			"why": "a running server gives a Handle that comes into a character in the Workspace a TouchInterest and makes and replaces an AccessoryWeld on the way (DescendantAdded hears both); r-engine makes the one that stays"
-		},
-		{
-			"line": "parented-placed added Accessory:Hat Part:Handle Attachment:HatAttachment Vector3Value:OriginalSize Weld:AccessoryWeld TouchTransmitter:TouchInterest Weld:AccessoryWeld",
-			"why": "a running server gives a Handle that comes into a character in the Workspace a TouchInterest and makes and replaces an AccessoryWeld on the way (DescendantAdded hears both); r-engine makes the one that stays"
-		},
-		{
-			"line": "nomatch-placed added Accessory:Hat Part:Handle Attachment:WaistBackAttachment Vector3Value:OriginalSize Weld:HeadWeld TouchTransmitter:TouchInterest Weld:HeadWeld",
-			"why": "a running server gives a Handle that comes into a character in the Workspace a TouchInterest and makes and replaces an AccessoryWeld on the way (DescendantAdded hears both); r-engine makes the one that stays"
-		},
-		{
 			"line": "R15-placed now handle 3.96605628e-07 22.4161301 -0.227710351 anchored false collide false query true touch true massless false locked false",
 			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
-		},
-		{
-			"line": "R15-placed added Accessory:Cap Part:Handle Attachment:HatAttachment Vector3Value:OriginalSize RigidConstraint:AccessoryRigidConstraint TouchTransmitter:TouchInterest",
-			"why": "a running server gives a Handle that comes into a character in the Workspace a TouchInterest and makes and replaces an AccessoryWeld on the way (DescendantAdded hears both); r-engine makes the one that stays"
-		},
-		{
-			"line": "R6-placed added Accessory:Cap Part:Handle Attachment:HatAttachment Vector3Value:OriginalSize Weld:AccessoryWeld TouchTransmitter:TouchInterest Weld:AccessoryWeld",
-			"why": "a running server gives a Handle that comes into a character in the Workspace a TouchInterest and makes and replaces an AccessoryWeld on the way (DescendantAdded hears both); r-engine makes the one that stays"
-		}
-	],
-	"humanoid_accessory_match": [
-		{
-			"line": "left-model handle 1 1 1 collide false original 1 1 1 children 4",
-			"why": "a running server gives a dropped accessory's Handle in the Workspace a TouchInterest (a hat is picked up by touch), which r-engine does not emulate"
-		},
-		{
-			"line": "left-first handle 1 1 1 collide false original 1 1 1 children 4",
-			"why": "a running server gives a dropped accessory's Handle in the Workspace a TouchInterest (a hat is picked up by touch), which r-engine does not emulate"
-		},
-		{
-			"line": "left-later handle 1 1 1 collide false original 1 1 1 children 4",
-			"why": "a running server gives a dropped accessory's Handle in the Workspace a TouchInterest (a hat is picked up by touch), which r-engine does not emulate"
 		}
 	],
 	"humanoid_accessory_welds": [

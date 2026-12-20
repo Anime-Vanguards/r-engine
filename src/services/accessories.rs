@@ -32,9 +32,15 @@
 //! - **Leaving.** An accessory that leaves a model holding a Humanoid loses those joints, either side; one that goes out of the
 //!   Workspace (to nil) turns CanCollide on again, one dropped in the Workspace keeps it off.
 //!
-//! Not emulated: the TouchInterest a server gives an accessory's Handle in the Workspace (a dropped hat is picked up by touch) and
-//! the joint a server makes and replaces as the accessory comes in (DescendantAdded hears two AccessoryWelds and a TouchInterest
-//! there; one AccessoryWeld stays), and a client's joining of its own accessories at a scale write.
+//! - **TouchInterest** (Studio 0.751, servers). An accessory that leaves a character for the Workspace gets a TouchInterest in its
+//!   Handle, and loses it as it comes into a character (humanoid_accessory_match.luau: the Handle's children). One that comes into a
+//!   character gets one too, after its joint, and loses it before the call returns; a Weld (AccessoryWeld, HeadWeld) is then made a
+//!   second time, an R15 body's RigidConstraint is not (humanoid_accessories.luau: what DescendantAdded hears); neither happens in a
+//!   character with no HumanoidRootPart. A client's have none.
+//!
+//! Not emulated: a client's joining of its own accessories at a scale write.
+//!
+//! Not measured: the TouchInterest of an accessory put into the Workspace that was in no character.
 //!
 //! The engine's own step: the call that moved the accessory pays for the move; what is made here is not priced.
 
@@ -61,6 +67,7 @@ pub(crate) struct Names {
     rigid: ClassId,
     vector3_value: ClassId,
     number_value: Option<ClassId>,
+    transmitter: Option<ClassId>,
     part0: NameId,
     part1: NameId,
     c0: NameId,
@@ -134,6 +141,7 @@ pub(crate) fn install(state: &mut State, reflection: &Reflection, server: bool) 
             rigid,
             vector3_value,
             number_value: class("NumberValue"),
+            transmitter: class("TouchTransmitter"),
             part0,
             part1,
             c0,
@@ -185,6 +193,13 @@ fn moved_with(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: 
             {
                 core::raw_set(state, reflection, hooks, handle, names.can_collide, Value::Bool(true));
             }
+            if let Some(handle) = handle
+                && placed
+                && state.collection.accessories.server
+                && !new.is_some_and(|new| humanoid_of(state, reflection, names, new).is_some())
+            {
+                touchable(state, reflection, hooks, names, handle);
+            }
         }
         if let Some(new) = new
             && placed
@@ -192,6 +207,9 @@ fn moved_with(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: 
             && let Some(humanoid) = humanoid_of(state, reflection, names, new)
         {
             join(state, reflection, hooks, names, id, (new, humanoid), Path::CameIn);
+            if let Some(handle) = handle_of(state, reflection, names, id) {
+                untouchable(state, reflection, hooks, names, handle);
+            }
         }
         return;
     }
@@ -237,6 +255,22 @@ fn handle_of(state: &State, reflection: &Reflection, names: &Names, accessory: I
     state.dom.find_child(accessory, b"Handle").filter(|&handle| is_a(state, reflection, handle, names.base_part))
 }
 
+/// Gives `handle` a TouchInterest, when it has none
+fn touchable(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names, handle: InstanceId) {
+    let Some(transmitter) = names.transmitter else { return };
+    if state.dom.find_child_of_class(handle, transmitter).is_none() {
+        let made = core::create_named(state, reflection, transmitter, "TouchInterest");
+        let _ = core::set_parent(state, reflection, hooks, made, Some(handle));
+    }
+}
+
+/// Takes `handle`'s TouchInterest away
+fn untouchable(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names, handle: InstanceId) {
+    if let Some(had) = names.transmitter.and_then(|transmitter| state.dom.find_child_of_class(handle, transmitter)) {
+        super::players::destroy_tree(state, reflection, hooks, had);
+    }
+}
+
 fn cframe_of(state: &State, id: InstanceId, name: NameId) -> dom::CFrame {
     match state.dom.raw_get(id, name) {
         Some(Value::Dom(variant)) => match variant.as_ref() {
@@ -259,10 +293,9 @@ fn vector_of(state: &State, id: InstanceId, name: NameId) -> Option<dom::Vector3
 }
 
 /// The joints `handle` has with the character `holder` ([`join`]'s): its children `AccessoryWeld` (a JointInstance) and
-/// `AccessoryRigidConstraint` (a RigidConstraint), and the holder's Head's `HeadWeld` holding it. Destroys them; returns whether
-/// there were any.
-fn unjoin(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names, handle: InstanceId, holder: InstanceId) -> bool {
-    let mut gone: Vec<InstanceId> = state
+/// `AccessoryRigidConstraint` (a RigidConstraint), and the holder's Head's `HeadWeld` holding it
+fn joints_of(state: &State, reflection: &Reflection, names: &Names, handle: InstanceId, holder: InstanceId) -> Vec<InstanceId> {
+    let mut found: Vec<InstanceId> = state
         .dom
         .at(handle)
         .children
@@ -274,12 +307,18 @@ fn unjoin(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Nam
         })
         .collect();
     if let Some(head) = state.dom.find_child(holder, b"Head") {
-        gone.extend(state.dom.at(head).children.iter().copied().filter(|&child| {
+        found.extend(state.dom.at(head).children.iter().copied().filter(|&child| {
             state.dom.at(child).name.as_bytes() == b"HeadWeld"
                 && is_a(state, reflection, child, names.joint)
                 && state.dom.raw_get(child, names.part1).and_then(Value::as_instance) == Some(handle)
         }));
     }
+    found
+}
+
+/// Destroys the joints `handle` has with the character `holder` ([`joints_of`]); returns whether there were any
+fn unjoin(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names, handle: InstanceId, holder: InstanceId) -> bool {
+    let gone = joints_of(state, reflection, names, handle, holder);
     let any = !gone.is_empty();
     for joint in gone {
         super::players::destroy_tree(state, reflection, hooks, joint);
@@ -378,7 +417,31 @@ fn join(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names
         let original = original.unwrap_or_else(|| vector_of(state, handle, names.size).unwrap_or(dom::Vector3::new(1.0, 1.0, 1.0)));
         resize(state, reflection, hooks, names, (handle, humanoid), (original, found.map(|(_, _, part)| part)));
     }
-    let made = match found {
+    let (joint, parent) = made_joint(state, reflection, names, (accessory, handle), (found, head), r15);
+    core::raw_set(state, reflection, hooks, handle, names.can_collide, Value::Bool(false));
+    let _ = core::set_parent(state, reflection, hooks, joint, Some(parent));
+    // (none of it in a character with no HumanoidRootPart: humanoid_accessories.luau "no-root-placed")
+    if path == Path::CameIn && state.dom.find_child(holder, b"HumanoidRootPart").is_some() {
+        touchable(state, reflection, hooks, names, handle);
+        if found.is_none() || !r15 {
+            super::players::destroy_tree(state, reflection, hooks, joint);
+            let (joint, parent) = made_joint(state, reflection, names, (accessory, handle), (found, head), r15);
+            let _ = core::set_parent(state, reflection, hooks, joint, Some(parent));
+        }
+    }
+}
+
+/// The joint of `accessory`'s `handle` with what it met ([`matched`]), else the character's Head, not parented yet: (the joint, where
+/// it goes)
+fn made_joint(
+    state: &mut State,
+    reflection: &Reflection,
+    names: &Names,
+    (accessory, handle): (InstanceId, InstanceId),
+    (found, head): (Option<(InstanceId, InstanceId, InstanceId)>, Option<InstanceId>),
+    r15: bool,
+) -> (InstanceId, InstanceId) {
+    match found {
         Some((mine, theirs, _)) if r15 => {
             let rigid = core::create_named(state, reflection, names.rigid, "AccessoryRigidConstraint");
             core::raw_set_silent(state, reflection, rigid, names.attachment0, Value::Instance(mine));
@@ -405,9 +468,7 @@ fn join(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names
             core::raw_set_silent(state, reflection, weld, names.part1, Value::Instance(handle));
             (weld, head)
         }
-    };
-    core::raw_set(state, reflection, hooks, handle, names.can_collide, Value::Bool(false));
-    let _ = core::set_parent(state, reflection, hooks, made.0, Some(made.1));
+    }
 }
 
 /// The Handle's `OriginalSize` (a Vector3Value child), made from its Size when it has none

@@ -2508,6 +2508,23 @@ fn a_server_joins_an_accessory_to_its_character() {
         local Weld = Handle:FindFirstChild("AccessoryWeld")
         print("weld", Accessory.Parent == Model, Weld.ClassName, Weld.Part0 == Handle, Weld.Part1 == Model.Head, Weld.C0.Y, Weld.C1.Y)
         print("handle", Handle.Position, Handle.CanCollide, Handle.OriginalSize.Value)
+        print("worn", Handle:FindFirstChild("TouchInterest"))
+        Accessory.Parent = workspace
+        print("dropped", Handle.TouchInterest.ClassName, Handle:FindFirstChild("AccessoryWeld"), Handle.CanCollide)
+        local Heard = {}
+        Model.DescendantAdded:Connect(function(X) table.insert(Heard, X.Name) end)
+        Accessory.Parent = Model
+        task.wait()
+        print("back", Handle:FindFirstChild("TouchInterest"), #Handle:GetChildren(), table.concat(Heard, " "))
+        -- (a character with a HumanoidRootPart: a TouchInterest on the way, and the weld made again)
+        local Root = Instance.new("Part")
+        Root.Name, Root.Anchored, Root.Parent = "HumanoidRootPart", true, Model
+        Accessory.Parent = nil
+        table.clear(Heard)
+        Accessory.Parent = Model
+        task.wait()
+        print("rooted", Handle:FindFirstChild("TouchInterest"), #Handle:GetChildren(), table.concat(Heard, " "))
+        Root:Destroy()
         Accessory.Parent = nil
         print("left", Handle:FindFirstChild("AccessoryWeld"), Handle.CanCollide)
         local Odd, OddHandle = Hat({ "NoSuchAttachment" })
@@ -2535,6 +2552,10 @@ fn a_server_joins_an_accessory_to_its_character() {
     for wanted in [
         "print: weld true Weld true true -0.25 1",
         "print: handle 0, 11.25, 0 false 1, 0.5, 1.5",
+        "print: worn nil",
+        "print: dropped TouchTransmitter nil false",
+        "print: back nil 4 Accessory Handle HatAttachment HairAttachment OriginalSize TouchInterest AccessoryWeld",
+        "print: rooted nil 4 HumanoidRootPart Accessory Handle HatAttachment HairAttachment OriginalSize AccessoryWeld TouchInterest AccessoryWeld",
         "print: left nil true",
         "print: head true true 0.5 -0.25 0, 10.75, 0",
         "print: stays true",
