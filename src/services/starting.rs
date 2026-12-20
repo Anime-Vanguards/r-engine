@@ -16,9 +16,10 @@
 //!   network step for a closed connection, the next one's for a script's removal); its GetPlayer is the player from when it came into
 //!   Players, after the leave too.
 //! - **Stats** holds the StatsItems of stats_items.txt (a game script lists, renames, moves and destroys them; their values lack the
-//!   capability Plugin), a connection's under Network: a client's one, a server's one a player. Left out: the 278 items
-//!   under Memory.CoreMemory (names the engine's own allocations), those of a connection's Stats (its transport's), and what
-//!   only a rendering client (FrameRateManager, Render) or Studio (ChangeHistory) has.
+//!   capability Plugin), a connection's under Network: a client's one, a server's one a player. In Studio both sides hold
+//!   ChangeHistory's and a client FrameRateManager's and Render's too (unmodified Studio 0.751, two play tests a side, recording
+//!   eng-api-2/unnamed-services-client and -server; where Luau stands among them is the session's own). Left out: the 278 items
+//!   under Memory.CoreMemory (names the engine's own allocations) and those of a connection's Stats (its transport's).
 //! - **Loaded.** A server's game is never loaded: `game:IsLoaded()` is false at its first script, at its first resumptions and
 //!   frames, after a player's join and spawn and 600 frames on, and its `Loaded` never fires. A client's is loaded from before
 //!   any script but ReplicatedFirst's runs: those start before (IsLoaded false), and the load comes right after their starts,
@@ -77,8 +78,7 @@ const STUDIO_CLIENT_SERVICES: &[&str] = &["ServerStorage"];
 /// lists here (starting_tree recorded alone in two fresh play tests of each side, the same set in each, the order the session's own:
 /// recording eng-api-2/studio-alone): among them PathfindingService on both and HapticService on a client, so GetService of
 /// PathfindingService fires no ServiceAdded on either side and of HapticService only on a server (events_fired, recorded alone the
-/// same way). Left out: SerializationService, which r-engine's class data lacks, and two services Studio names "Instance", whose
-/// classes the recording does not show. A run outside Studio (`--studio false`) holds none of them from the start.
+/// same way). A run outside Studio (`--studio false`) holds none of them from the start.
 const STUDIO_START_CLIENT: &[&str] = &[
     "PathfindingService", "HapticService", "ChangeHistoryService", "CreatorStoreService", "EncodingService",
     "ExperienceNotificationService", "GamepadService", "GenericChallengeService", "GroupService", "HSRDataContentProvider",
@@ -86,7 +86,7 @@ const STUDIO_START_CLIENT: &[&str] = &[
     "ProcessInstancePhysicsService", "PublishService", "ReflectionService", "RemoteCommandService", "RemoteDebuggerServer",
     "SelectionHighlightManager", "ServiceVisibilityService", "SolidModelContentProvider", "StudioTestService", "StylingService",
     "TextBoxService", "UGCValidationService", "UniqueIdLookupService", "UserService", "VideoScreenCaptureService", "VirtualInputManager",
-    "Visit",
+    "AnimationFromVideoCreatorService", "PackageService", "SerializationService", "Visit",
 ];
 const STUDIO_START_SERVER: &[&str] = &[
     "PathfindingService", "ChangeHistoryService", "ConfigureServerService", "EncodingService", "GroupService",
@@ -94,6 +94,7 @@ const STUDIO_START_SERVER: &[&str] = &[
     "PluginManagementService", "ProcessInstancePhysicsService", "PublishService", "ReflectionService", "RemoteCommandService",
     "RemoteDebuggerServer", "SelectionHighlightManager", "ServiceVisibilityService", "StudioTestService", "StylingService",
     "TextBoxService", "UGCValidationService", "UniqueIdLookupService", "UserService", "VideoScreenCaptureService", "VirtualInputManager",
+    "AnimationFromVideoCreatorService", "SerializationService",
 ];
 
 /// What the lists above hold that a Studio 0.751 play test does not hold from the start (the same recordings): a client holds no
@@ -103,9 +104,16 @@ const STUDIO_NOT_AT_START_CLIENT: &[&str] = &["DataStoreService", "MemoryStoreSe
 const STUDIO_NOT_AT_START_SERVER: &[&str] = &["MemoryStoreService", "MessagingService"];
 
 /// Whether a run's side (a server's with `server`, in Studio with `studio`) holds `name` from the start as a Studio play test alone
-/// does: by its class's name, where one GetService makes later may be named "Instance" (services::service_instance_name)
+/// does ([`studio_start_name`] is its name there)
 pub(super) fn studio_starts(name: &str, server: bool, studio: bool) -> bool {
     studio && (if server { STUDIO_START_SERVER } else { STUDIO_START_CLIENT }).contains(&name)
+}
+
+/// The name a service a Studio play test holds from the start has there: its class's, where one GetService makes later may be named
+/// "Instance" (services::service_instance_name), but for AnimationFromVideoCreatorService and a client's PackageService, which are
+/// "Instance" (unmodified Studio 0.751, two play tests a side: recording eng-api-2/unnamed-services-client and -server)
+pub(super) fn studio_start_name(name: &str, server: bool) -> &str {
+    if name == "AnimationFromVideoCreatorService" || (name == "PackageService" && !server) { "Instance" } else { name }
 }
 
 /// Whether a run's side (a server's with `server`, in Studio with `studio`) leaves `name` out of what it holds from the start
@@ -342,8 +350,12 @@ pub fn make(engine: &Engine, id: InstanceId) {
             make_terrain(state, reflection, engine.world().camera, id);
         }
         "Stats" => {
-            let mut items = Items::of("[session]");
-            items.make(state, reflection, id);
+            let (server, studio) = (state.starting.server, state.starting.studio);
+            for (section, held) in [("[session]", true), ("[studio]", studio), ("[network]", true), ("[rendering]", studio && !server)] {
+                if held {
+                    Items::of(section).make(state, reflection, id);
+                }
+            }
             if state.starting.server {
                 for at in 0..state.starting.connections.len() {
                     state.starting.connections[at].stats = connection_items(state, reflection, id);
@@ -387,7 +399,8 @@ fn service(state: &mut State, reflection: &Reflection, game: InstanceId, name: &
         return Some(found);
     }
     let starts = studio_starts(name, state.starting.server, state.starting.studio);
-    let made = create(state, reflection, name, if starts { name } else { super::service_instance_name(name) })?;
+    let given = if starts { studio_start_name(name, state.starting.server) } else { super::service_instance_name(name) };
+    let made = create(state, reflection, name, given)?;
     super::place_service(state, reflection, game, made, name);
     Some(made)
 }
@@ -701,7 +714,7 @@ mod tests {
     /// Every section of stats_items.txt is there, its items one level below the last at most, with a class each.
     #[test]
     fn stats_items_parse() {
-        for section in ["[session]", "[connection]", "[client]", "[server]"] {
+        for section in ["[session]", "[studio]", "[network]", "[rendering]", "[connection]", "[client]", "[server]"] {
             let mut depth_before = 0;
             let mut count = 0;
             for line in Items::of(section).0.lines().filter(|line| !line.is_empty()) {

@@ -1051,76 +1051,6 @@
 			"why": "Studio 0.751 lists 292 KeyCodes (268 the keyboard's and 24 the gamepad's here) and r-engine's API data, a 0.747 dump, 283 (259 and 24): the nine newer ones are in no public list yet"
 		}
 	],
-	"starting_tree": [
-		{
-			"line": "Stats/ChangeHistory {Data Size, Constrained Data Size, Stack Size}",
-			"why": "Studio's own Stats (ChangeHistory, and a rendering client's FrameRateManager and Render), which r-engine has no engine behind, and the order they put the rest in (recording eng-api-2/studio-alone2/starting_tree-client/parity/starting_tree/2026-12-19-101722-aa1a8c)"
-		},
-		{
-			"line": "Stats/FrameRateManager {DeviceFeatureLevel, DeviceShadingLanguage, AverageQualityLevel, AutoQuality, NumberOfSettles, AverageSwitches, FramebufferWidth, FramebufferHeight, Batches, Indices, MaterialChanges, VideoMemoryInMB, AverageFPS, FrameTimeVariance, FrameSpikeCount, RenderAverage, PrepareAverage, PerformAverage, AveragePresent, AverageGPU, RenderThreadAverage, TotalFrameWallAverage, PerformVariance, PresentVariance, GpuVariance, MsFrame0, MsFrame1, MsFrame2, MsFrame3, MsFrame4, MsFrame5, MsFrame6, MsFrame7, MsFrame8, MsFrame9, MsFrame10, MsFrame11}",
-			"why": "Studio's own Stats (ChangeHistory, and a rendering client's FrameRateManager and Render), which r-engine has no engine behind, and the order they put the rest in (recording eng-api-2/studio-alone2/starting_tree-client/parity/starting_tree/2026-12-19-101722-aa1a8c)"
-		},
-		{
-			"line": "Stats/Render {Memory}",
-			"why": "Studio's own Stats (ChangeHistory, and a rendering client's FrameRateManager and Render), which r-engine has no engine behind, and the order they put the rest in (recording eng-api-2/studio-alone2/starting_tree-client/parity/starting_tree/2026-12-19-101722-aa1a8c)"
-		},
-		{
-			"line": "Stats/Render/Memory {Video}",
-			"why": "Studio's own Stats (ChangeHistory, and a rendering client's FrameRateManager and Render), which r-engine has no engine behind, and the order they put the rest in (recording eng-api-2/studio-alone2/starting_tree-client/parity/starting_tree/2026-12-19-101722-aa1a8c)"
-		},
-		{
-			"line": "services HapticService HeapProfilerService HttpRbxApiService HttpService InsertService Instance Instance InstanceExtensionsService JointsService KeyboardService",
-			"why": "the services by name, ten a line: r-engine starts with all a Studio 0.751 play test does but SerializationService, which its class data lacks, and two services named \"Instance\" whose class the recording does not show, so every line from the first of them on is shifted (recording eng-api-2/studio-alone2/starting_tree-client/parity/starting_tree/2026-12-19-101722-aa1a8c)"
-		},
-		{
-			"line": "services KeyframeSequenceProvider Lighting LocalizationService LogService LuaWebService MarketplaceService MaterialService MemStorageService MeshContentProvider MicroProfilerService",
-			"why": "the services by name, ten a line: r-engine starts with all a Studio 0.751 play test does but SerializationService, which its class data lacks, and two services named \"Instance\" whose class the recording does not show, so every line from the first of them on is shifted (recording eng-api-2/studio-alone2/starting_tree-client/parity/starting_tree/2026-12-19-101722-aa1a8c)"
-		},
-		{
-			"line": "services ModerationService MouseService NetworkClient NotificationService Packages PathfindingService PermissionsService PhysicsService PlacesService Players",
-			"why": "the services by name, ten a line: r-engine starts with all a Studio 0.751 play test does but SerializationService, which its class data lacks, and two services named \"Instance\" whose class the recording does not show, so every line from the first of them on is shifted (recording eng-api-2/studio-alone2/starting_tree-client/parity/starting_tree/2026-12-19-101722-aa1a8c)"
-		},
-		{
-			"line": "services PluginManagementService PointsService PolicyService ProcessInstancePhysicsService ProximityPromptService PublishService RecommendationService ReflectionService RemoteCommandService RemoteDebuggerServer",
-			"why": "the services by name, ten a line: r-engine starts with all a Studio 0.751 play test does but SerializationService, which its class data lacks, and two services named \"Instance\" whose class the recording does not show, so every line from the first of them on is shifted (recording eng-api-2/studio-alone2/starting_tree-client/parity/starting_tree/2026-12-19-101722-aa1a8c)"
-		},
-		{
-			"line": "services ReplicatedFirst ReplicatedStorage Run Service Script Context ScriptProfilerService ScriptService Selection SelectionHighlightManager SerializationService ServerScriptService",
-			"why": "the services by name, ten a line: r-engine starts with all a Studio 0.751 play test does but SerializationService, which its class data lacks, and two services named \"Instance\" whose class the recording does not show, so every line from the first of them on is shifted (recording eng-api-2/studio-alone2/starting_tree-client/parity/starting_tree/2026-12-19-101722-aa1a8c)"
-		},
-		{
-			"line": "services ServiceVisibilityService SharedTableRegistry SlimContentProvider SocialService SolidModelContentProvider SoundService StarterGui StarterPack StarterPlayer Stats",
-			"why": "the services by name, ten a line: r-engine starts with all a Studio 0.751 play test does but SerializationService, which its class data lacks, and two services named \"Instance\" whose class the recording does not show, so every line from the first of them on is shifted (recording eng-api-2/studio-alone2/starting_tree-client/parity/starting_tree/2026-12-19-101722-aa1a8c)"
-		},
-		{
-			"line": "services StudioTestService StylingService Teams Teleport Service TestService TextBoxService TextChatService TextService TimerService TouchInputService",
-			"why": "the services by name, ten a line: r-engine starts with all a Studio 0.751 play test does but SerializationService, which its class data lacks, and two services named \"Instance\" whose class the recording does not show, so every line from the first of them on is shifted (recording eng-api-2/studio-alone2/starting_tree-client/parity/starting_tree/2026-12-19-101722-aa1a8c)"
-		},
-		{
-			"line": "services TweenService UGCValidationService UniqueIdLookupService UserInputService UserService VRService VideoCaptureService VideoScreenCaptureService VideoService VirtualInputManager",
-			"why": "the services by name, ten a line: r-engine starts with all a Studio 0.751 play test does but SerializationService, which its class data lacks, and two services named \"Instance\" whose class the recording does not show, so every line from the first of them on is shifted (recording eng-api-2/studio-alone2/starting_tree-client/parity/starting_tree/2026-12-19-101722-aa1a8c)"
-		},
-		{
-			"line": "services Visit VoiceChatService Workspace",
-			"why": "the services by name, ten a line: r-engine starts with all a Studio 0.751 play test does but SerializationService, which its class data lacks, and two services named \"Instance\" whose class the recording does not show, so every line from the first of them on is shifted (recording eng-api-2/studio-alone2/starting_tree-client/parity/starting_tree/2026-12-19-101722-aa1a8c)"
-		},
-		{
-			"line": "Stats {PerformanceStats, RenderBreakdown, Workspace, Sound, ChangeHistory, Network, Luau, FrameRateManager, Render}",
-			"why": "Studio's own Stats (ChangeHistory, and a rendering client's FrameRateManager and Render), which r-engine has no engine behind, and the order they put the rest in (recording eng-api-2/studio-alone2/starting_tree-client/parity/starting_tree/2026-12-19-101722-aa1a8c)"
-		},
-		{
-			"line": "Stats/Luau {disabled, threads, AverageGcTime}",
-			"why": "Studio's own Stats (ChangeHistory, and a rendering client's FrameRateManager and Render), which r-engine has no engine behind, and the order they put the rest in (recording eng-api-2/studio-alone2/starting_tree-client/parity/starting_tree/2026-12-19-101722-aa1a8c)"
-		},
-		{
-			"line": "copies nil refused true {AdService AnalyticsService AnimationClipProvider AvatarCreationService AvatarEditorService BadgeService BrowserService CaptureService ChangeHistoryService CommerceService ContentProvider CreatorStoreService EncodingService FeatureRestrictionManager FriendService GamepadService GenerationService GenericChallengeService GroupService GuiService HSRDataContentProvider HapticService HeapProfilerService HttpRbxApiService Instance InstanceExtensionsService KeyboardService KeyframeSequenceProvider LogService MarketplaceService MemStorageService MeshContentProvider MicroProfilerService ModerationService MouseService NetworkClient NotificationService PathfindingService PlacesService PluginManagementService PointsService PolicyService PublishService RecommendationService ReflectionService RemoteCommandService RemoteDebuggerServer Run Service Script Context ScriptProfilerService SelectionHighlightManager SharedTableRegistry SlimContentProvider SocialService SolidModelContentProvider Stats StudioTestService StylingService TextBoxService TextService UGCValidationService UniqueIdLookupService UserInputService UserService Visit}",
-			"why": "the same services grouped by how they copy: SerializationService and the ones named \"Instance\" are missing from r-engine's (recording eng-api-2/studio-alone2/starting_tree-client/parity/starting_tree/2026-12-19-101722-aa1a8c)"
-		},
-		{
-			"line": "copies refused refused true {AssetService Chat CollectionService ContextActionService CookiesService Debris ExperienceNotificationService GamePassService GuidRegistryService HttpService InsertService Instance Lighting LocalizationService LuaWebService MaterialService Packages PermissionsService PhysicsService Players ProcessInstancePhysicsService ReplicatedFirst ReplicatedStorage ScriptService Selection SerializationService ServerScriptService ServiceVisibilityService SoundService StarterGui StarterPack StarterPlayer Teams Teleport Service TextChatService TimerService TouchInputService TweenService VRService VideoCaptureService VideoScreenCaptureService VideoService VoiceChatService Workspace}",
-			"why": "the same services grouped by how they copy: SerializationService and the ones named \"Instance\" are missing from r-engine's (recording eng-api-2/studio-alone2/starting_tree-client/parity/starting_tree/2026-12-19-101722-aa1a8c)"
-		}
-	],
 	"text_family_faces": [
 		{
 			"line": "AccanthisADFStd Thin Normal 20: 220 20 | 48: 519 48",
@@ -2288,6 +2218,18 @@
 		},
 		{
 			"line": "VideoScreenCaptureService | nil | inst VideoScreenCaptureService/Instance | inst VideoScreenCaptureService/Instance | inst VideoScreenCaptureService/Instance | err VideoScreenCaptureService is not a valid member of DataModel \"<game>\"",
+			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+		},
+		{
+			"line": "AnimationFromVideoCreatorService | nil | inst AnimationFromVideoCreatorService/Instance | inst AnimationFromVideoCreatorService/Instance | inst AnimationFromVideoCreatorService/Instance | err AnimationFromVideoCreatorService is not a valid member of DataModel \"<game>\"",
+			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+		},
+		{
+			"line": "SerializationService | nil | nil | nil | nil | err SerializationService is not a valid member of DataModel \"<game>\"",
+			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+		},
+		{
+			"line": "PackageService | nil | inst PackageService/Instance | inst PackageService/Instance | inst PackageService/Instance | err PackageService is not a valid member of DataModel \"<game>\"",
 			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
 		}
 	],

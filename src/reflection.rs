@@ -1666,6 +1666,11 @@ impl Reflection {
             info.creatable = true;
             info.serialized = true;
         }
+        // (one rbx-dom describes without saying so, as data/reflection-security.json does: its Clone raises "cannot be cloned" in a
+        // Studio 0.751 play test's client and server, tools/parity/probes/starting_tree.luau)
+        if let Some(&id) = self.class_ids.get("SerializationService") {
+            self.classes[id as usize].serialized = true;
+        }
     }
 
     fn apply_supplements(&mut self, superclass_names: &[Option<String>]) {

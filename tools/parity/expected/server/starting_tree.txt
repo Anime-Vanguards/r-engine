@@ -1,5 +1,6 @@
 # engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording eng-api-2/studio-alone2/starting_tree-server/parity-server/starting_tree/2026-12-19-101924-1fbb07
 # captured: 2026-12-19
+# normalized: Stats' own items, and the lines below each, are in order of name, as the probe now sorts them: where Luau stands among them is the session's own
 services AdService AnalyticsService AnimationClipProvider AssetService AvatarCreationService AvatarEditorService BadgeService BrowserService CaptureService ChangeHistoryService
 services Chat ClusterPacketCache CollectionService CommerceService ConfigureServerService ContentProvider ContextActionService CookiesService DataStoreService Debris
 services EncodingService FeatureRestrictionManager FriendService GamePassService GenerationService GroupService GuiService GuidRegistryService HeapProfilerService HttpRbxApiService
@@ -14,24 +15,24 @@ services UserService VRService VideoCaptureService VideoScreenCaptureService Vid
 GuiService {ScreenshotHud:ScreenshotHud}
 NetworkClient {none}
 terrain Terrain true true true true
-Stats {PerformanceStats, RenderBreakdown, Workspace, Sound, Luau, ChangeHistory, Network}
+Stats {ChangeHistory, Luau, Network, PerformanceStats, RenderBreakdown, Sound, Workspace}
+Stats/ChangeHistory {Data Size, Constrained Data Size, Stack Size}
+Stats/Luau {disabled, threads, AverageGcTime}
+Stats/Network {Packets Thread}
+Stats/Network/Packets Thread {Rate, Activity, Physics Senders, Send Buffer Health}
 Stats/PerformanceStats {Memory, MaxMemory, CPU, MaxCPU, GPU, MaxGPU, Ping, MaxPing, NetworkReceived, MaxNetworkReceived, NetworkSent, MaxNetworkSent}
 Stats/PerformanceStats/Memory {CoreMemory, PlaceMemory, UntrackedMemory, PlaceScriptMemory, CoreScriptMemory}
 Stats/PerformanceStats/Memory/PlaceMemory {HttpCache, Instances, Signals, LuaHeap, Script, PhysicsCollision, BaseParts, GraphicsSolidModels, GraphicsHSR, GraphicsMeshParts, GraphicsParticles, GraphicsParts, GraphicsSpatialHash, GraphicsTerrain, GraphicsTexture, GraphicsTextureCharacter, Sounds, TerrainVoxels, TerrainPhysics, Gui, Animation, Navigation, GeometryCSG, GraphicsSlimModels}
 Stats/PerformanceStats/Memory/PlaceScriptMemory {MemoryCategory_0, MemoryCategory_1, ..., MemoryCategory_255, 256}
 Stats/PerformanceStats/Memory/CoreScriptMemory {MemoryCategory_0, MemoryCategory_1, ..., MemoryCategory_255, 256}
 Stats/RenderBreakdown {Undefined, Opaque, Transparent, Terrain, Grass, UI, Decal, Cloud, GenericPostProcess, SSAO, DOF, Particles, Sky}
+Stats/Sound {CPU, ChannelsPlaying, Current, Max, # Sounds, # Unused}
+Stats/Sound/CPU {Dsp, Stream, Geometry, Update}
 Stats/Workspace {FPS, Heartbeat, Environment Speed %, World, Contacts, Kernel, File Operations}
 Stats/Workspace/World {Primitives, Joints, Contacts, Non-Anchored Assemblies, Sleeping Assemblies, Sleep Checking Assemblies, Awake Assemblies}
 Stats/Workspace/Contacts {CtctStageCtcts, SteppingCtcts}
 Stats/Workspace/Kernel {Constraints}
 Stats/Workspace/File Operations {Total Load Time, SyncHttpGet Time, XML Load Time, Join All Time}
-Stats/Sound {CPU, ChannelsPlaying, Current, Max, # Sounds, # Unused}
-Stats/Sound/CPU {Dsp, Stream, Geometry, Update}
-Stats/Luau {disabled, threads, AverageGcTime}
-Stats/ChangeHistory {Data Size, Constrained Data Size, Stack Size}
-Stats/Network {Packets Thread}
-Stats/Network/Packets Thread {Rate, Activity, Physics Senders, Send Buffer Health}
 whichisa StatsItem Stats.PerformanceStats
 whichisa ScreenshotHud GuiService.ScreenshotHud
 whichisa NetworkPeer NetworkServer

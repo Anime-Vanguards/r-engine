@@ -91,10 +91,10 @@ fn a_client_lists_what_it_starts_with() {
         [
             // (a client in Studio holds its place's ServerStorage too, after ServerScriptService, and what a Studio 0.751 play test
             // starts with, but no DataStoreService: starting.rs STUDIO_CLIENT_SERVICES, STUDIO_START_CLIENT, STUDIO_NOT_AT_START_CLIENT)
-            "print: 112 Workspace Run Service GuiService Stats Players PointsService HttpService Visit DataStoreService",
+            "print: 115 Workspace Run Service GuiService Stats Players PointsService HttpService Visit DataStoreService",
             "print: Camera Terrain | ScreenshotHud | ClientReplicator | PlayerScripts PlayerGui StarterGear Backpack",
             "print: StarterPlayerScripts StarterCharacterScripts | ChatWindowConfiguration ChatInputBarConfiguration BubbleChatConfiguration ChannelTabsConfiguration",
-            "print: StatsItem StatsItem StatsItem StatsItem StatsItem StatsItem RunningAverageItemInt 839",
+            "print: StatsItem StatsItem StatsItem StatsItem StatsItem StatsItem StatsItem StatsItem StatsItem RunningAverageItemInt 884",
             "print: true true true",
             "print: TextChatService.BubbleChatConfiguration",
             "print: StarterPlayer.StarterPlayerScripts",
@@ -290,7 +290,7 @@ fn a_server_lists_its_services_and_a_replicator_a_player() {
     );
     assert_eq!(
         output,
-        ["print: Game 107 Players Script Context nil ServerStorage ClusterPacketCache", "print:  | StatsItem | Camera Terrain", "print: 611"]
+        ["print: Game 109 Players Script Context nil ServerStorage ClusterPacketCache", "print:  | StatsItem | Camera Terrain", "print: 615"]
     );
     let summary = run_pair(
         "replicators",

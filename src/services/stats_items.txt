@@ -94,12 +94,60 @@ s Luau
 	s disabled
 	s threads
 	s AverageGcTime
+[studio]
+s ChangeHistory
+	s Data Size
+	s Constrained Data Size
+	s Stack Size
+[network]
 s Network
 	s Packets Thread
 		s Rate
 		s Activity
 		s Physics Senders
 		s Send Buffer Health
+[rendering]
+s FrameRateManager
+	s DeviceFeatureLevel
+	s DeviceShadingLanguage
+	s AverageQualityLevel
+	s AutoQuality
+	s NumberOfSettles
+	s AverageSwitches
+	s FramebufferWidth
+	s FramebufferHeight
+	s Batches
+	s Indices
+	s MaterialChanges
+	s VideoMemoryInMB
+	s AverageFPS
+	s FrameTimeVariance
+	s FrameSpikeCount
+	s RenderAverage
+	s PrepareAverage
+	s PerformAverage
+	s AveragePresent
+	s AverageGPU
+	s RenderThreadAverage
+	s TotalFrameWallAverage
+	s PerformVariance
+	s PresentVariance
+	s GpuVariance
+	s MsFrame0
+	s MsFrame1
+	s MsFrame2
+	s MsFrame3
+	s MsFrame4
+	s MsFrame5
+	s MsFrame6
+	s MsFrame7
+	s MsFrame8
+	s MsFrame9
+	s MsFrame10
+	s MsFrame11
+s Render
+	s Memory
+		s Video
 [connection]
 s Network Ping
 i Data Ping

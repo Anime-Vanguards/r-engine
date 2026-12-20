@@ -1,5 +1,6 @@
 # engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1x1 at device scale null), two sessions agree; recording eng-api-2/studio-alone2/starting_tree-client/parity/starting_tree/2026-12-19-101722-aa1a8c
 # captured: 2026-12-19
+# normalized: Stats' own items, and the lines below each, are in order of name, as the probe now sorts them: where Luau stands among them is the session's own
 # normalized: the recording harness's temporary place file name (sh-parity-101523-404aeb.rbxlx in the clone line) is written <game>, as the probe writes the DataModel's name; the rest of each line is as Studio printed it
 services AdService AnalyticsService AnimationClipProvider AssetService AvatarCreationService AvatarEditorService BadgeService BrowserService CaptureService ChangeHistoryService
 services Chat CollectionService CommerceService ContentProvider ContextActionService CookiesService CreatorStoreService Debris EncodingService ExperienceNotificationService
@@ -18,21 +19,10 @@ NetworkClient {ClientReplicator:ClientReplicator}
 player {PlayerScripts:PlayerScripts PlayerGui:PlayerGui StarterGear:StarterGear Backpack:Backpack}
 replicator true
 terrain Terrain true true true true
-Stats {PerformanceStats, RenderBreakdown, Workspace, Sound, ChangeHistory, Network, Luau, FrameRateManager, Render}
-Stats/PerformanceStats {Memory, MaxMemory, CPU, MaxCPU, GPU, MaxGPU, Ping, MaxPing, NetworkReceived, MaxNetworkReceived, NetworkSent, MaxNetworkSent}
-Stats/PerformanceStats/Memory {CoreMemory, PlaceMemory, UntrackedMemory, PlaceScriptMemory, CoreScriptMemory}
-Stats/PerformanceStats/Memory/PlaceMemory {HttpCache, Instances, Signals, LuaHeap, Script, PhysicsCollision, BaseParts, GraphicsSolidModels, GraphicsHSR, GraphicsMeshParts, GraphicsParticles, GraphicsParts, GraphicsSpatialHash, GraphicsTerrain, GraphicsTexture, GraphicsTextureCharacter, Sounds, TerrainVoxels, TerrainPhysics, Gui, Animation, Navigation, GeometryCSG, GraphicsSlimModels}
-Stats/PerformanceStats/Memory/PlaceScriptMemory {MemoryCategory_0, MemoryCategory_1, ..., MemoryCategory_255, 256}
-Stats/PerformanceStats/Memory/CoreScriptMemory {MemoryCategory_0, MemoryCategory_1, ..., MemoryCategory_255, 256}
-Stats/RenderBreakdown {Undefined, Opaque, Transparent, Terrain, Grass, UI, Decal, Cloud, GenericPostProcess, SSAO, DOF, Particles, Sky}
-Stats/Workspace {FPS, Heartbeat, Environment Speed %, World, Contacts, Kernel, File Operations}
-Stats/Workspace/World {Primitives, Joints, Contacts, Non-Anchored Assemblies, Sleeping Assemblies, Sleep Checking Assemblies, Awake Assemblies}
-Stats/Workspace/Contacts {CtctStageCtcts, SteppingCtcts}
-Stats/Workspace/Kernel {Constraints}
-Stats/Workspace/File Operations {Total Load Time, SyncHttpGet Time, XML Load Time, Join All Time}
-Stats/Sound {CPU, ChannelsPlaying, Current, Max, # Sounds, # Unused}
-Stats/Sound/CPU {Dsp, Stream, Geometry, Update}
+Stats {ChangeHistory, FrameRateManager, Luau, Network, PerformanceStats, Render, RenderBreakdown, Sound, Workspace}
 Stats/ChangeHistory {Data Size, Constrained Data Size, Stack Size}
+Stats/FrameRateManager {DeviceFeatureLevel, DeviceShadingLanguage, AverageQualityLevel, AutoQuality, NumberOfSettles, AverageSwitches, FramebufferWidth, FramebufferHeight, Batches, Indices, MaterialChanges, VideoMemoryInMB, AverageFPS, FrameTimeVariance, FrameSpikeCount, RenderAverage, PrepareAverage, PerformAverage, AveragePresent, AverageGPU, RenderThreadAverage, TotalFrameWallAverage, PerformVariance, PresentVariance, GpuVariance, MsFrame0, MsFrame1, MsFrame2, MsFrame3, MsFrame4, MsFrame5, MsFrame6, MsFrame7, MsFrame8, MsFrame9, MsFrame10, MsFrame11}
+Stats/Luau {disabled, threads, AverageGcTime}
 Stats/Network {Packets Thread, ServerStatsItem}
 Stats/Network/Packets Thread {Rate, Activity, Physics Senders, Send Buffer Health}
 Stats/Network/ServerStatsItem {Network Ping, i:Data Ping, StreamingEnabled, Compression, Stats, Send kBps, Send Buffer Health, BandwidthExceeded, CongestionControlExceeded, Receive kBps, Packet Queue, Sent Data Packets, OutPhysicsDetails, InPhysicsDetails, DataPingDetails, Send Data Types, Received Data Types, Sent Physics Packets, SentTouchPackets, Received Packets, Received Data Packets, Received ISR Packets, Received LR Packets, Received Physics Packets, Sent ISR Packets, In ISR Physics Details, Out ISR Physics Details, Sent Cluster Packets, Received Cluster Packets, Received Touch Packets, ElapsedTime, MaxPacketLoss, TotalInDataBW, TotalOutDataBW, TotalRakIn, TotalRakOut, OutBufferHealth, PropSync, Received Stream Data, Lr Data}
@@ -107,10 +97,21 @@ Stats/Network/ServerStatsItem/Received Stream Data/PlayerPosition {X, Y, Z}
 Stats/Network/ServerStatsItem/Received Stream Data/PlayerRegion {X, Y, Z}
 Stats/Network/ServerStatsItem/Received Stream Data/LastKnownServerStreamCenter {X, Y, Z}
 Stats/Network/ServerStatsItem/Lr Data {LrBytesRecv, LrSegmentsRecv, LrEstimatedRawRecv, LrEstimatedOptimizedRecv, LrActualPreCompressRecv, LrActualPostCompressRecv, LrAssetsRecv, LrAssetsByDeltaRecv, LrDeltasRecv, LrCancelRecv, LrRemoveRecv, LrCompleteRecv, LrInlineRecv, LrIgnoreRecv, LrHashFail, LrHashCheck, LrMemCountRecv, LrMemEstBytesRecv}
-Stats/Luau {disabled, threads, AverageGcTime}
-Stats/FrameRateManager {DeviceFeatureLevel, DeviceShadingLanguage, AverageQualityLevel, AutoQuality, NumberOfSettles, AverageSwitches, FramebufferWidth, FramebufferHeight, Batches, Indices, MaterialChanges, VideoMemoryInMB, AverageFPS, FrameTimeVariance, FrameSpikeCount, RenderAverage, PrepareAverage, PerformAverage, AveragePresent, AverageGPU, RenderThreadAverage, TotalFrameWallAverage, PerformVariance, PresentVariance, GpuVariance, MsFrame0, MsFrame1, MsFrame2, MsFrame3, MsFrame4, MsFrame5, MsFrame6, MsFrame7, MsFrame8, MsFrame9, MsFrame10, MsFrame11}
+Stats/PerformanceStats {Memory, MaxMemory, CPU, MaxCPU, GPU, MaxGPU, Ping, MaxPing, NetworkReceived, MaxNetworkReceived, NetworkSent, MaxNetworkSent}
+Stats/PerformanceStats/Memory {CoreMemory, PlaceMemory, UntrackedMemory, PlaceScriptMemory, CoreScriptMemory}
+Stats/PerformanceStats/Memory/PlaceMemory {HttpCache, Instances, Signals, LuaHeap, Script, PhysicsCollision, BaseParts, GraphicsSolidModels, GraphicsHSR, GraphicsMeshParts, GraphicsParticles, GraphicsParts, GraphicsSpatialHash, GraphicsTerrain, GraphicsTexture, GraphicsTextureCharacter, Sounds, TerrainVoxels, TerrainPhysics, Gui, Animation, Navigation, GeometryCSG, GraphicsSlimModels}
+Stats/PerformanceStats/Memory/PlaceScriptMemory {MemoryCategory_0, MemoryCategory_1, ..., MemoryCategory_255, 256}
+Stats/PerformanceStats/Memory/CoreScriptMemory {MemoryCategory_0, MemoryCategory_1, ..., MemoryCategory_255, 256}
 Stats/Render {Memory}
 Stats/Render/Memory {Video}
+Stats/RenderBreakdown {Undefined, Opaque, Transparent, Terrain, Grass, UI, Decal, Cloud, GenericPostProcess, SSAO, DOF, Particles, Sky}
+Stats/Sound {CPU, ChannelsPlaying, Current, Max, # Sounds, # Unused}
+Stats/Sound/CPU {Dsp, Stream, Geometry, Update}
+Stats/Workspace {FPS, Heartbeat, Environment Speed %, World, Contacts, Kernel, File Operations}
+Stats/Workspace/World {Primitives, Joints, Contacts, Non-Anchored Assemblies, Sleeping Assemblies, Sleep Checking Assemblies, Awake Assemblies}
+Stats/Workspace/Contacts {CtctStageCtcts, SteppingCtcts}
+Stats/Workspace/Kernel {Constraints}
+Stats/Workspace/File Operations {Total Load Time, SyncHttpGet Time, XML Load Time, Join All Time}
 whichisa StatsItem Stats.PerformanceStats
 whichisa ScreenshotHud GuiService.ScreenshotHud
 whichisa NetworkPeer NetworkClient

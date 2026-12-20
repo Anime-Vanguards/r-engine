@@ -44,6 +44,12 @@ print("terrain", workspace:FindFirstChildOfClass("Terrain"), workspace:FindFirst
 local Letters = { StatsItem = "", RunningAverageItemInt = "i:", RunningAverageItemDouble = "d:", TotalCountTimeIntervalItem = "t:" }
 local function Walk(Item, Path, Depth)
 	local Children = Item:GetChildren()
+	-- (where Luau stands among Stats' own items is the session's)
+	if Depth == 0 then
+		table.sort(Children, function(A, B)
+			return A.Name < B.Name
+		end)
+	end
 	if #Children == 0 or Item.Name == "CoreMemory" or (Item.Name == "Stats" and Depth > 0) or (Item.Name == "ServerStatsItem" and not Player) then
 		return
 	end

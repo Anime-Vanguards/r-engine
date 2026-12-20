@@ -783,7 +783,8 @@ pub fn data_model_child(engine: &Engine, game: InstanceId, name: &[u8], hidden: 
             return Ok(Some(None));
         }
     }
-    if starting_service(engine, name) && !matches!(name, "RunService" | "ScriptContext" | "TeleportService") {
+    let named = starting::studio_start_name(name, engine.options.server()) == name && !matches!(name, "RunService" | "ScriptContext" | "TeleportService");
+    if named && starting_service(engine, name) {
         return Ok(Some(Some(get_service(engine, game, name)?)));
     }
     Ok(None)
@@ -816,9 +817,9 @@ pub(crate) fn make_service(engine: &Engine, game: InstanceId, service_name: &str
     let Some(class) = reflection.class_id(service_name).filter(|&c| reflection.class(c).service) else {
         return raise(format!("'{service_name}' is not a valid Service name"));
     };
-    // (one a Studio play test holds from the start carries its class's name: starting.rs)
+    // (one a Studio play test holds from the start has its name there: starting.rs)
     let starts = !engine.options.edit_mode() && starting::studio_starts(service_name, engine.options.server(), engine.options.studio);
-    let service = core::create_named(&mut state, reflection, class, if starts { service_name } else { service_instance_name(service_name) });
+    let service = core::create_named(&mut state, reflection, class, if starts { starting::studio_start_name(service_name, engine.options.server()) } else { service_instance_name(service_name) });
     place_service(&mut state, reflection, game, service, service_name);
     // (the DataModel's ServiceAdded for a service a client or a server makes when a script first gets it, not for those it holds
     // from the start: starting.rs)
@@ -835,8 +836,8 @@ pub(crate) fn make_service(engine: &Engine, game: InstanceId, service_name: &str
 /// The name a service's instance has: Roblox's names that are not the class's, which scripts index (`game["Run Service"]`,
 /// `UserSettings().GameSettings`; Studio 0.748: Run Service, Script Context and Teleport Service are the DataModel's services there
 /// from the start named otherwise; a playing client and a server name the PathfindingService GetService makes "Instance", measured,
-/// 0.747, tools/parity/probes/events_fired.luau; those a Studio 0.751 play test holds from the start carry their class's name there:
-/// starting.rs `studio_starts`)
+/// 0.747, tools/parity/probes/events_fired.luau; those a Studio 0.751 play test holds from the start are named as
+/// starting.rs `studio_start_name` says)
 fn service_instance_name(service_name: &str) -> &str {
     match service_name {
         "RunService" => "Run Service",
