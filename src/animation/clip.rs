@@ -10,7 +10,7 @@
 //! Between two keys of a joint the value moves by the earlier key's easing; after the last key it
 //! holds, and before the first a sequence that is not packed leaves the joint at rest ([`sample`]).
 //! The easing (legacy Cubic, Elastic and Bounce run In and Out the other way round from
-//! TweenService's; CubicV2 fixed it for Cubic) is [`ease`], fitted to a 0.747 client's values.
+//! TweenService's; CubicV2 fixed it for Cubic) is [`ease`], every style and direction as a Studio 0.751 play test has it (studio_anim_easings).
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -247,8 +247,8 @@ impl Clip {
                     _ => {}
                 }
             }
-            // (measured, a 0.747 playing client: a NumberPose of Weight 0 drives nothing, as a Pose of Weight 0 moves nothing;
-            // face_linear_weight0 and face_middle_weight0 in tools/parity/probes/animation_clips.luau)
+            // (a NumberPose of Weight 0 drives nothing, as a Pose of Weight 0 moves nothing: a Studio 0.751 play test,
+            // tools/parity/probes/studio_anim_number_poses.luau)
             let number_poses = |clip: &mut Clip, numbers_linear: &mut bool, folder: T::Node| {
                 for number in tree.children(folder) {
                     if tree.class(number) != "NumberPose" {
@@ -400,16 +400,14 @@ impl Clip {
     }
 }
 
-/// Whether Studio 0.747 plays a KeyframeSequence from a packed form ([`pack`]) and not from its keys as they are.
-/// Measured with a joint 1000 studs out, whose packed 4 studs read 3.9979248: it does when every gap between two
-/// keyframes is within a tenth of the first gap (in float32: gaps of 1 and 1.1 s are, of 1 and 1.105 s are not, of
-/// 1.1, 1 and 1 s are, seven of 1 s and then 8.1 - 7 are not), every posed joint has a Pose with a Weight in every
-/// keyframe, and each of those Poses eases Linear (the EasingDirection is nothing to it, nor a Pose of Weight 0). One
-/// keyframe is packed too, and so are keyframes all at one time (two at 0 s, two at 1 s), but not two at 1 s and one
-/// at 2 s (gaps of 0 and 1). An asset's sequence is packed as a registered one is. NumberPoses count as Poses do (a
-/// FaceControls value with a weighted NumberPose in some keyframes and not all: not packed), but each NumberPose must
-/// ease Linear whatever its Weight (`numbers_linear`: one Cubic or Constant NumberPose of Weight 0 keeps it unpacked).
-/// Measured on a 0.747 playing client and server with clips made for it (tools/parity/clips, animation_clips.luau).
+/// Whether Studio plays a KeyframeSequence from a packed form ([`pack`]) and not from its keys as they are: when its keyframes are
+/// evenly spaced, every posed joint has a Pose with a Weight in every keyframe, and each of those Poses eases Linear. A Studio 0.751
+/// play test, client and server (studio_anim_sequence_keys: even keys at several spacings, keys at uneven times, one key left out,
+/// joints keyed only in every third keyframe, eased Poses among them; NumberPoses beside evenly keyed Poses change nothing).
+///
+/// Only captures of a 0.747 client and server from 2026-12-01 show the rest (animation_clips.luau), not recorded again since: that
+/// each gap may be up to a tenth of the first gap away from it; that one keyframe is packed, and keyframes all at one time; that
+/// NumberPoses count as Poses do, and one that eases otherwise keeps a sequence unpacked whatever its Weight (`numbers_linear`).
 fn evenly_keyed(keyframes: &[(f32, String)], joints: &[JointTrack], face: &[ValueTrack], numbers_linear: bool) -> bool {
     let mut times: Vec<f32> = keyframes.iter().map(|(time, _)| *time).collect();
     crate::sort::by(&mut times, f32::total_cmp);
@@ -423,19 +421,18 @@ fn evenly_keyed(keyframes: &[(f32, String)], joints: &[JointTrack], face: &[Valu
 /// How many steps a packed translation has each side of 0, and a packed quaternion component.
 const PACKED_TRANSLATION: f32 = 32767.0;
 
-/// Makes `clip` the packed form Studio 0.747 plays an evenly keyed KeyframeSequence from (measured; 452 rotations and
-/// 150 translations agree to float32's last digits):
-/// - keyframe `i` of `n` moves to `i * Length / (n - 1)` s, its name and markers with it, so keyframes at 0, 0.5 and
-///   1.05 s play at 0, 0.525 and 1.05 s (GetTimeOfKeyframe gives 0.524999976) and keyframes at 0.1, 0.6 and 1.1 s at
-///   0, 0.55 and 1.1 s;
+/// Makes `clip` the packed form Studio plays an evenly keyed KeyframeSequence from:
+/// - keyframe `i` of `n` moves to `i * Length / (n - 1)` s, its name and markers with it;
 /// - a joint's translations are rounded down to steps of `M / 32767`, `M` the largest size of any of its translations'
-///   components in the clip: with 1000 studs on one axis 3 studs on another play as 2.99081397, -3 as -3.0213325 and
-///   500 as 499.984741;
+///   components in the clip;
 /// - a rotation keeps its three smaller quaternion components, each cut towards 0 to steps of `sqrt(2) / 32766`, and
-///   takes the largest from them: 0.7 rad about X plays as 0.699953356 rad.
-/// Between two keys such a clip mixes the quaternions and normalizes ([`sample`]).
+///   takes the largest from them.
 ///
-/// Measured on a 0.747 playing client and server (animation_clips.luau): keyframes at one time take their places in the
+/// Between two keys such a clip mixes the quaternions and normalizes ([`sample`]). The steps and the mix are a Studio 0.751 play
+/// test's, client and server (studio_anim_sequence_keys, studio_anim_rotations and studio_anim_limits).
+///
+/// What follows is only in captures of a 0.747 client and server from 2026-12-01 (animation_clips.luau), not recorded again since:
+/// where slightly uneven keyframes move to; keyframes at one time take their places in the
 /// sequence's order (two at 1 s play at 0 and 1 s). Keys before 0 s move too (-1, 0 and 1 s play at 0, 0.5 and 1 s, the
 /// Length being the last key's time), so a sequence whose keys all lie at or before 0 s has Length 0 and every keyframe
 /// at 0 s: it plays the first keyframe's pose, and its first step fires that keyframe's markers and name once, nothing
@@ -502,14 +499,15 @@ fn pack(clip: &mut Clip, named_of: &[usize], marker_of: &[usize]) {
 /// good to 7e-5 rad.
 const ARC_COSINE: [f32; 4] = [1.570_728_8, -0.212_114_4, 0.074_261_0, -0.018_729_3];
 
-/// A sampled rotation as Animator:StepAnimations gives it to the joint (measured, Studio 0.747's edit session): turned into an
+/// A sampled rotation as Animator:StepAnimations gives it to the joint (measured only in Studio 0.747's edit session, 2026-11, and
+/// not recorded again since): turned into an
 /// axis and an angle and back, the angle by [`ARC_COSINE`] and the axis by dividing through `sqrt(1 - w^2)`. So a
 /// constant 0.6 rad about X plays as 0.60000138 rad and 2.85 rad as 2.850123 rad, for an EulerRotationCurve and a
 /// RotationCurve alike, and a Pose of 1 rad in a KeyframeSequence as 1.0000431 rad; the curves' own members do not
 /// show it. 120 measured
 /// rotations about several axes agree with this within 4e-7 per matrix entry (the last one or two digits follow
 /// Studio's own float32 sine and cosine, which this does not copy). A running game's frame step does not (a 0.747 playing
-/// client and server: 0.6 rad of a curve reads 0.599999964, a Pose of 1 rad 1, packed or not; animation_clips.luau), but for
+/// client and server: 0.6 rad of a curve reads 0.599999964, a Pose of 1 rad 1, packed or not, and studio_anim_rotations agrees in Studio 0.751), but for
 /// an AnimationConstraint's, which goes through it once ([`super::pose_rig`]).
 pub fn through_angle(rotation: Quat) -> Quat {
     let q = if rotation.w < 0.0 { -rotation } else { rotation };
@@ -524,13 +522,12 @@ pub fn through_angle(rotation: Quat) -> Quat {
     Quat::from_xyzw(q.x / sine * turned, q.y / sine * turned, q.z / sine * turned, cosine)
 }
 
-/// A CurveAnimation's joint at `time` seconds from its 30 samples a second, as Studio 0.747 plays one (1814 measured
-/// translations of clips from 0.5 s to 10 s agree to the last digit): sample `k` is the curves' value at
+/// A CurveAnimation's joint at `time` seconds from its 30 samples a second, as a Studio 0.751 play test's
+/// client and server play one (studio_anim_curve_clips, studio_anim_limits): sample `k` is the curves' value at
 /// float32(k * float32(1/30)) s, held at the clip's Length; the place between two is float32(time * 30), whose
 /// whole part is the earlier sample and whose fraction `s`, taken as 0 below 1e-5, mixes the two as
-/// `a * (1 - s) + b * s`. So a line from 0 to 10 over 1 s reads 7.00000048 at 0.7 s, and a constant 1000 reads
-/// 999.999939 at 0.03 s. Rotations mix the same way as quaternions, normalized, then go through [`through_angle`] when
-/// `turn` (Animator:StepAnimations).
+/// `a * (1 - s) + b * s`. Rotations mix in a straight line as quaternions
+/// ([`turns::straight`]), then go through [`through_angle`] when `turn` (Animator:StepAnimations).
 fn sampled(keys: &[Key], time: f32, turn: bool) -> (Quat, Vec3A) {
     let place = time * super::curve_clip::SAMPLE_RATE;
     let whole = place.floor();
@@ -640,8 +637,8 @@ pub fn sample(keys: &[Key], time: f32, even: bool, turn: bool) -> (Quat, Vec3A) 
     }
     let next = keys.partition_point(|key| key.time <= time);
     if next == 0 {
-        // (measured, a 0.747 playing client and server: a sequence that is not packed leaves a joint at rest before its
-        // first key; keyframes at 1, 1 and 2 s read 0 at 0 and 0.5 s, animation_clips.luau. A packed one holds it)
+        // (a sequence that is not packed leaves a joint at rest before its first key, and a packed one holds it: only in captures
+        // of a 0.747 client and server from 2026-12-01, animation_clips.luau, not recorded again since)
         if !even && !coarse {
             return (Quat::IDENTITY, Vec3A::ZERO);
         }
@@ -661,13 +658,10 @@ pub fn sample(keys: &[Key], time: f32, even: bool, turn: bool) -> (Quat, Vec3A) 
         let towards = if a.rotation.dot(b.rotation) < 0.0 { -b.rotation } else { b.rotation };
         return ((a.rotation * (1.0 - alpha) + towards * alpha).normalize(), a.translation.lerp(b.translation, alpha));
     }
-    // (measured in float32, Studio 0.747: the translation is the earlier key's plus the fraction's share of the
-    // difference. In a clip that is not evenly keyed the fraction is 1 less what is left of the span: 88 of 90 poses
-    // of two such clips agree to the last digit, so 0.1 s of a line from 0 to 2.5 over 0.25 s reads 0.99999994. In an
-    // even one it is the time passed over the span: 45 of 45 poses of a line from 0 to 10 over 1 s)
-    // The rotation goes the short way round at an even turning rate, or in a packed clip as the normalized mix of
-    // the two quaternions (2 rad about X over 1 s reads 0.46675 rad at 0.25 s packed), and then through
-    // [`through_angle`] as a curve's does when `turn`.
+    // The place is mixed in float32 ([`turns::place`]). In a clip that is not evenly keyed the earlier key's share is eased and the
+    // turn is the mix of the two keys' axis times angle, the nearest way round ([`turns::mixed`]); a packed clip mixes the two
+    // quaternions and normalizes ([`turns::straight`]). A Studio 0.751 play test, client and server: studio_anim_sequence_keys,
+    // studio_anim_rotations, studio_anim_easings and studio_anim_limits. Then through [`through_angle`] as a curve's when `turn`.
     if even {
         let alpha = ((time - a.time) / span).clamp(0.0, 1.0);
         return (turned(turns::straight(a.rotation, b.rotation, alpha)), turns::place(a.translation, b.translation, alpha));
