@@ -431,6 +431,8 @@ pub struct Filter {
     /// Player and PlayerGui, cached once for [`Views`] and [`flush_log`]
     player: Option<ClassId>,
     gui: Option<ClassId>,
+    /// PartOperation, whose copies take their mesh ([`solid_values`])
+    solid: Option<ClassId>,
     /// The server's Players, set at the join: a lone client's frame is routed by view while it holds another player ([`flush`])
     players: Option<InstanceId>,
     streaming: Option<std::cell::RefCell<Streaming>>,
@@ -453,6 +455,7 @@ impl Filter {
             animator: reflection.class_id("Animator"),
             player: reflection.class_id("Player"),
             gui: reflection.class_id("PlayerGui"),
+            solid: reflection.class_id("PartOperation"),
             ..Filter::default()
         };
         for (class, name) in NOT_REPLICATED {
@@ -1167,7 +1170,7 @@ pub(super) fn make_join(client: &Rc<Engine>, bridge: &Rc<Bridge>, client_player:
 /// A copy's values from its node, as [`copy_values`] gives them from the server's instance (`fresh`: a copy made now, else one the
 /// client had, whose values are written over one by one)
 fn fill_joined(state: &mut State, reflection: &Reflection, to: InstanceId, node: Node, fresh: bool, (refs, attribute_refs): RefLists<'_>) {
-    let Node { props, plan_props, attributes, plan_attributes, tags, source, mesh, json, studio, studio_flags, .. } = node;
+    let Node { props, plan_props, attributes, plan_attributes, tags, source, mesh, solid, json, studio, studio_flags, .. } = node;
     let shared = if fresh { plan_props } else { None };
     let mut own: Vec<(NameId, Value)> = Vec::new();
     if shared.is_none() {
@@ -1217,6 +1220,9 @@ fn fill_joined(state: &mut State, reflection: &Reflection, to: InstanceId, node:
     }
     if let Some(script) = source {
         target.cold_mut().script = Some(Box::new(script));
+    }
+    if solid.is_some() {
+        target.set_unmodeled(solid);
     }
     if !fresh {
         state.dom.note_written(to);
@@ -1822,6 +1828,18 @@ fn can_share_plan_props(
     true
 }
 
+/// What a client's copy of a solid (a PartOperation) takes beside its properties: the values its file or the operation that made
+/// it gave it that the engine does not model, its mesh, the asset that holds its mesh and the size it was made at among them. A
+/// recording draws the client's copy from them; without them it drew no solid a place saves. Both sides share one block, so a
+/// copy costs no mesh data. Other classes' copies take none: what draws them replicates as properties.
+fn solid_values(reflection: &Reflection, filter: &Filter, instance: &crate::dom::Instance) -> Option<crate::project::Unmodeled> {
+    if !instance.has_cold() {
+        return None;
+    }
+    let held = instance.cold().unmodeled.as_ref()?;
+    reflection.class(instance.class).is_a(filter.solid?).then(|| held.clone())
+}
+
 #[allow(clippy::too_many_arguments)]
 fn copy_values(
     server: &State, client: &mut State, reflection: &Reflection, filter: &Filter, from: InstanceId, to: InstanceId, fresh: bool,
@@ -1830,6 +1848,7 @@ fn copy_values(
     let source = server.dom.at(from);
     let class = source.class;
     let script = script_source(reflection, source);
+    let solid = solid_values(reflection, filter, source);
     let share = loopback_share_plan_enabled();
     let shared_props = if fresh && share
         && let crate::dom::Props::Plan(table, node) = source.props()
@@ -1905,6 +1924,9 @@ fn copy_values(
     target.flags |= json;
     if let Some(script) = script {
         target.cold_mut().script = Some(Box::new(script));
+    }
+    if solid.is_some() {
+        target.set_unmodeled(solid);
     }
     // (a paired copy's values changed in place: the spatial queries' broadphase reads it again, world/broadphase.rs)
     if !fresh {
@@ -3047,6 +3069,7 @@ fn node_of(state: &State, reflection: &Reflection, filter: &Filter, id: Instance
         tags,
         source: script_source(reflection, instance),
         mesh: crate::meshes_collision::binding(state, id),
+        solid: solid_values(reflection, filter, instance),
         json: instance.flags & flags::JSON_MODULE != 0,
         studio,
         studio_flags,
@@ -3217,6 +3240,9 @@ fn fill_copy_ref(state: &mut State, copy: InstanceId, node: &Node, (refs, attrib
     if let Some(source) = &node.source {
         target.cold_mut().script = Some(Box::new(source.clone()));
     }
+    if node.solid.is_some() {
+        target.set_unmodeled(node.solid.clone());
+    }
     target.set_studio_node(node.studio);
     target.flags |= node.studio_flags;
 }
@@ -3261,6 +3287,9 @@ fn fill_copy(state: &mut State, copy: InstanceId, node: &mut Node, (refs, attrib
     }
     if let Some(source) = &node.source {
         target.cold_mut().script = Some(Box::new(source.clone()));
+    }
+    if node.solid.is_some() {
+        target.set_unmodeled(node.solid.clone());
     }
     target.set_studio_node(node.studio);
     target.flags |= node.studio_flags;

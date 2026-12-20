@@ -6118,7 +6118,7 @@ fn a_solid_modelling_result_records_its_mesh() {
         3,
     );
     let solid = instance(&scene, &["Solid"]);
-    let Some(Variant::BinaryString(bytes)) = solid.properties.get(&"REngineMesh".into()) else { panic!("no REngineMesh: {:?}", solid.properties.keys()) };
+    let Some(Variant::SharedString(bytes)) = solid.properties.get(&"REngineMesh".into()) else { panic!("no REngineMesh: {:?}", solid.properties.keys()) };
     let triangles = crate::world::csg::mesh_of(bytes.as_ref()).expect("a mesh");
     let colours: std::collections::BTreeSet<[u8; 3]> = triangles.iter().map(|(_, tag)| tag.color).collect();
     assert_eq!(colours.into_iter().collect::<Vec<_>>(), vec![[0, 0, 255], [255, 0, 0]]);

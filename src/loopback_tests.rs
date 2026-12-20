@@ -5674,3 +5674,161 @@ fn ahead_bundles() {
     a_bundle_entering_a_world_after_the_join_is_imported_on_either_side();
     collection_service_finds_the_tags_waiting_bundles_hold();
 }
+
+/// What a place saves of a solid (a UnionOperation, an IntersectOperation) reaches the recording of a loopback client: the mesh in
+/// the file under each name Studio gives it, or the asset that holds it, with the size it was made at, from .rbxl and .rbxlx alike.
+/// The client's copies held none of it, so r-object drew no saved solid of a played place. The mesh is a shared string, so a file of
+/// many copies holds it once; what Studio edits a solid from stays out. A clone a client makes and a solid the server makes carry
+/// theirs too. Other classes' copies take nothing of the kind: a MeshPart's collision data stays out of the recording.
+#[test]
+fn a_places_solids_reach_the_clients_recording_with_their_meshes() {
+    use rbx_dom_weak::types::{BinaryString, ContentId, NetAssetRef, SharedString, Variant, Vector3};
+    use rbx_dom_weak::{InstanceBuilder, WeakDom, ustr};
+    let dir = scratch("place-solids");
+    let harness = dir.join("Solids.luau");
+    std::fs::write(
+        &harness,
+        r##"
+return {
+	Server = function()
+		local A, B = Instance.new("Part"), Instance.new("Part")
+		A.Size, B.Size = Vector3.one * 4, Vector3.one * 4
+		B.Position = Vector3.new(2, 0, 0)
+		A.Parent, B.Parent = workspace, workspace
+		for Name, Method in { Added = "UnionAsync", Cut = "SubtractAsync", Common = "IntersectAsync" } do
+			local Made = A[Method](A, { B })
+			Made.Name = Name
+			Made.Parent = workspace
+		end
+	end,
+	Client = function()
+		local Clone = workspace:WaitForChild("Inline"):Clone()
+		Clone.Name = "Cloned"
+		Clone.Parent = workspace
+		workspace:WaitForChild("Common")
+		print("made")
+	end,
+}
+"##,
+    )
+    .unwrap();
+    let mesh: Vec<u8> = (0..4096u32).map(|n| (n * 7 % 251) as u8).collect();
+    let size = Vector3::new(6.0, 4.0, 2.0);
+    let solid = |class: &str, name: &str| InstanceBuilder::new(class).with_name(name).with_property("Anchored", true).with_property("Size", size).with_property("InitialSize", size);
+    let shared = |bytes: &[u8]| SharedString::new(bytes.to_vec());
+    let world = |xml: bool| {
+        let mut workspace = InstanceBuilder::new("Workspace")
+            .with_child(solid("UnionOperation", "Inline").with_property("MeshData", BinaryString::from(mesh.clone())).with_property("ChildData", BinaryString::from(b"sources".to_vec())))
+            .with_child(solid("IntersectOperation", "Newer").with_property("MeshData2", shared(&mesh)).with_property("ChildData2", shared(b"sources")))
+            .with_child(solid("UnionOperation", "Published").with_property("AssetId", ContentId::from("rbxassetid://123456789")))
+            .with_child(InstanceBuilder::new("MeshPart").with_name("Mesh").with_property("PhysicalConfigData", shared(b"CSGPHS")));
+        if !xml {
+            // (rbx-xml knows no such property)
+            workspace = workspace.with_child(solid("UnionOperation", "Unpublished").with_property("SolidMeshHolder", NetAssetRef::new(mesh.clone())));
+        }
+        for copy in 0..200 {
+            workspace = workspace.with_child(solid("UnionOperation", &format!("Copy{copy}")).with_property("MeshData", BinaryString::from(mesh.clone())));
+        }
+        WeakDom::new(InstanceBuilder::new("DataModel").with_child(workspace))
+    };
+    for (xml, ahead) in [(false, false), (true, false), (false, true)] {
+        let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", ahead.then_some("2"))]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        let case = format!("xml {xml}, ahead {ahead}");
+        let dom = world(xml);
+        let place = dir.join(if xml { "solids.rbxlx" } else { "solids.rbxl" });
+        let file = std::fs::File::create(&place).unwrap();
+        if xml {
+            rbx_xml::to_writer_default(file, &dom, dom.root().children()).unwrap();
+        } else {
+            rbx_binary::to_writer(file, &dom, dom.root().children()).unwrap();
+        }
+        let out = dir.join(format!("out-{xml}-{ahead}"));
+        let words: Vec<String> =
+            ["--harness", &harness.to_string_lossy(), "--snapshot", &place.to_string_lossy(), "--seconds", "0.5", "--run-context", "loopback", "--out", &out.to_string_lossy()].iter().map(|s| s.to_string()).collect();
+        let summary = run::record(&run::parse(&words, true).unwrap(), &Host::default()).unwrap();
+        assert_eq!(summary["status"], "ok", "{summary}");
+        let scene = rbx_binary::from_reader(std::fs::read(out.join("scene.rbxm")).unwrap().as_slice()).unwrap();
+        let found = |name: &str| scene.descendants().find(|instance| instance.name == name).unwrap_or_else(|| panic!("{case}: no {name}"));
+        let value = |name: &str, property: &str| found(name).properties.get(&ustr(property)).cloned();
+        for name in ["Inline", "Newer", "Cloned", "Copy0", "Copy199"] {
+            assert_eq!(value(name, "MeshData2"), Some(Variant::SharedString(shared(&mesh))), "{case}: {name}");
+            assert_eq!(value(name, "InitialSize"), Some(Variant::Vector3(size)), "{case}: {name}");
+            for sources in ["ChildData", "ChildData2"] {
+                assert!(!matches!(value(name, sources), Some(Variant::BinaryString(ref held)) if !AsRef::<[u8]>::as_ref(held).is_empty()), "{case}: {name} {sources}");
+                assert!(!matches!(value(name, sources), Some(Variant::SharedString(ref held)) if !held.data().is_empty()), "{case}: {name} {sources}");
+            }
+        }
+        assert_eq!(found("Newer").class.as_str(), "IntersectOperation");
+        // (rbx-dom files AssetId under its newer name)
+        assert!(matches!(value("Published", "Content"), Some(Variant::Content(ref content)) if content.as_uri() == Some("rbxassetid://123456789")), "{case}: {:?}", found("Published").properties);
+        if !xml {
+            assert!(matches!(value("Unpublished", "SolidMeshHolder"), Some(Variant::NetAssetRef(ref held)) if held.data() == mesh), "{case}: {:?}", value("Unpublished", "SolidMeshHolder"));
+        }
+        for name in ["Added", "Cut", "Common"] {
+            let Some(Variant::SharedString(held)) = value(name, "REngineMesh") else { panic!("{case}: {name} has no mesh") };
+            assert!(crate::world::csg::mesh_of(held.data()).is_some_and(|triangles| !triangles.is_empty()), "{case}: {name}");
+        }
+        assert!(!matches!(value("Mesh", "PhysicalConfigData"), Some(Variant::SharedString(ref held)) if !held.data().is_empty()), "{case}: a MeshPart's collision data stays out");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The solids of a server on a thread of its own reach its client's recording with their meshes: those the place has at the join,
+/// and one that arrives later
+#[test]
+fn a_recorder_hands_on_the_solids_of_a_server_on_its_own_thread() {
+    use crate::{Emulator, Engine, Options, RunContext, loopback, mount::ProjectSpec, record::{Recorder, StreamOptions}};
+    use rbx_dom_weak::{InstanceBuilder, WeakDom, types::{SharedString, Variant, Vector3}};
+    let dir = scratch("threaded-solids");
+    let harness = dir.join("Solids.luau");
+    let source = r##"
+return {
+	Server = function()
+		task.wait(0.1)
+		local A, B = Instance.new("Part"), Instance.new("Part")
+		local Made = A:UnionAsync({ B })
+		Made.Name = "Later"
+		Made.Parent = workspace
+	end,
+}
+"##;
+    std::fs::write(&harness, source).unwrap();
+    let size = Vector3::new(1.0, 2.0, 3.0);
+    let saved = InstanceBuilder::new("UnionOperation").with_name("Saved").with_property("Size", size).with_property("MeshData2", SharedString::new(b"a saved mesh".to_vec()));
+    let dom = WeakDom::new(InstanceBuilder::new("DataModel").with_child(InstanceBuilder::new("Workspace").with_child(saved)));
+    let place = dir.join("solids.rbxl");
+    rbx_binary::to_writer(std::fs::File::create(&place).unwrap(), &dom, dom.root().children()).unwrap();
+    let spec = ProjectSpec { snapshots: vec![place.to_string_lossy().into_owned()], ..ProjectSpec::default() };
+    let options = Options { mode: "play".into(), run_context: RunContext::Loopback, ..Options::default() };
+    let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2")), ("R_ENGINE_LOOPBACK_THREADS", Some("1"))]).unwrap();
+    let _here = crate::env_track::enter(Some(job));
+    let engine = Engine::new(loopback::side_options(&options, loopback::Side::Client)).unwrap();
+    loopback::ready_client(&engine);
+    let server = loopback::start_threaded(loopback::ThreadedServer { new_engine: std::sync::Arc::new(Engine::new), setup: Box::new(|_| {}) }, &options, &spec).unwrap();
+    let client = Emulator::start(engine, &ProjectSpec::default()).unwrap();
+    loopback::link_threaded(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
+    assert!(client.engine.server_threaded());
+    run::begin_server(&client.lua, &client.engine, Some(&harness), 1.0 / 60.0, 600).unwrap();
+    let recorder = Recorder::install(&client.engine, 60.0);
+    recorder.stream_with(StreamOptions { skip_screen_gui: false });
+    let mut meshes: std::collections::BTreeMap<String, Vec<u8>> = Default::default();
+    for frame in 0..30u32 {
+        if frame > 0 {
+            crate::scheduler::step(&client.lua, &client.engine, Some(1.0 / 60.0)).unwrap();
+        }
+        recorder.sample(&client.engine, frame);
+        for instance in recorder.take_typed().expect("a typed take").instances {
+            for (property, value) in instance.properties {
+                if let Variant::SharedString(bytes) = value
+                    && matches!(property.as_str(), "MeshData2" | "REngineMesh")
+                {
+                    meshes.insert(instance.name.clone(), bytes.data().to_vec());
+                }
+            }
+        }
+    }
+    assert_eq!(meshes.get("Saved").map(Vec::as_slice), Some(b"a saved mesh".as_slice()));
+    assert!(meshes.get("Later").is_some_and(|mesh| mesh.starts_with(b"RENGMESH")), "{:?}", meshes.keys());
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -110,6 +110,8 @@ pub struct Node {
     pub tags: Vec<Str>,
     pub source: Option<crate::dom::ScriptSource>,
     pub mesh: Option<crate::meshes_collision::Binding>,
+    /// What a solid keeps beside its properties, its mesh among it (replicate.rs `solid_values`)
+    pub solid: Option<crate::project::Unmodeled>,
     pub json: bool,
     /// Its place in the Studio snapshot and whether its Studio children were made (lazy.rs): the client makes them itself
     pub studio: crate::dom::StudioNode,

@@ -930,6 +930,7 @@ struct SnapshotPlan {
     is_bone: bool,
     is_viewport: bool,
     is_explosion: bool,
+    is_solid: bool,
     tracked: Vec<TrackedProp>,
 }
 
@@ -3441,10 +3442,37 @@ fn snapshot_plan(inner: &mut Inner, engine: &Engine, class: ClassId) -> Arc<Snap
         is_bone: is_a(engine, class, "Bone"),
         is_viewport: class_name == "ViewportFrame",
         is_explosion: class_name == "Explosion",
+        is_solid: is_a(engine, class, "PartOperation"),
         tracked: tracked_props,
     });
     inner.plans.insert(class, plan.clone());
     plan
+}
+
+/// A solid's (a PartOperation's) bytes, by the name the scene holds them under and the names its file may: the first that has any.
+/// All three are shared strings there, so that a scene of many copies of one solid holds its mesh once, as MeshParts share an id.
+const SOLID_BYTES: &[(&str, &[&str])] = &[
+    ("MeshData2", &["MeshData", "MeshData2"]),
+    ("REngineMesh", &["REngineMesh"]),
+    ("PhysicalConfigData", &["PhysicalConfigData", "PhysicsData"]),
+];
+/// What Studio makes a solid again from when it is separated or edited: draws nothing, and can be larger than the mesh
+const SOLID_SOURCES: &[&str] = &["ChildData", "ChildData2", "ManifoldMesh", "CSGMesh2KernelMap", "SerializedCSGTree", "SerializedOperationGraph"];
+
+/// What a solid holds that the engine does not model, as the scene holds it ([`SOLID_BYTES`]): its mesh, or the asset that holds it
+#[inline(never)]
+fn solid_properties(engine: &Engine, unmodeled: &crate::project::Unmodeled, properties: &mut Vec<(Ustr, Variant)>) {
+    for &(name, sources) in SOLID_BYTES {
+        if let Some(bytes) = sources.iter().find_map(|source| unmodeled.bytes(source).filter(|bytes| !bytes.is_empty())) {
+            properties.push((ustr(name), Variant::SharedString(dom::SharedString::new(bytes.to_vec()))));
+        }
+    }
+    for (name, mut value) in unmodeled.iter_but(|name| SOLID_SOURCES.contains(&name) || SOLID_BYTES.iter().any(|(_, sources)| sources.contains(&name))) {
+        if !properties.iter().any(|(property, _)| property.as_str() == name) {
+            encode::localize(engine, &mut value);
+            properties.push((ustr(name), value));
+        }
+    }
 }
 
 /// The copy of `id` as it is now: its serialized properties (as rbx-dom names and stores them, then
@@ -3490,7 +3518,11 @@ fn snapshot(state: &State, engine: &Engine, id: InstanceId, plan: &SnapshotPlan)
     }
     let instance = state.dom.at(id);
     // what the model it came from held that the engine does not model (a mesh's physics data, ...)
-    if let Some(unmodeled) = &instance.cold().unmodeled {
+    if plan.is_solid {
+        if let Some(unmodeled) = &instance.cold().unmodeled {
+            solid_properties(engine, unmodeled, &mut properties);
+        }
+    } else if let Some(unmodeled) = &instance.cold().unmodeled {
         for (name, mut value) in unmodeled.iter() {
             if !properties.iter().any(|(property, _)| property.as_str() == name) {
                 encode::localize(engine, &mut value);

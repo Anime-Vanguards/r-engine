@@ -494,8 +494,12 @@ impl ConvertMemo {
             let text = if text == "value" && crate::reflection::is_constrained_value(&reflection.class(class).name) { "Value" } else { text };
             // (a name the engine stores that no script reaches, a MeshPart's InitialSize, is stored as the engine stores it, so a
             // Clone, a loopback client's copy and the recorder carry the file's value as they carry any other)
+            // (a NetAssetRef, a solid's mesh in SolidMeshHolder, has no engine value: kept as the file holds it, not dropped)
             let modeled = |text: &str| {
-                reflection.name_id(text).filter(|&name_id| reflection.class_property(class, name_id).is_some() || crate::reflection::ENGINE_ONLY.contains(&text))
+                reflection.name_id(text).filter(|&name_id| {
+                    reflection.class_property(class, name_id).is_some_and(|property| &*property.engine_type_name != "NetAssetRef")
+                        || crate::reflection::ENGINE_ONLY.contains(&text)
+                })
             };
             // (a name rbx-dom files the file's property under that the engine does not have, under the name the file holds it
             // as when the engine has that one: StyleRule.Properties as PropertiesSerialize, StarterPlayer.AvatarJointUpgrade as
@@ -729,6 +733,11 @@ fn variant_key(variant: &Variant, key: &mut Vec<u8>) -> bool {
         }
         Variant::SharedString(s) => {
             key.push(3);
+            key.extend_from_slice(s.hash().as_bytes());
+        }
+        // (an unpublished solid's mesh: its copies hold it once)
+        Variant::NetAssetRef(s) => {
+            key.push(15);
             key.extend_from_slice(s.hash().as_bytes());
         }
         Variant::Bool(b) => key.extend_from_slice(&[4, *b as u8]),
@@ -1701,14 +1710,22 @@ impl Unmodeled {
 
     /// (name, value) of each, in the file's order.
     pub fn iter(&self) -> impl Iterator<Item = (&str, Variant)> + '_ {
-        self.table.entries[self.span.range()].iter().map(|entry| {
+        self.iter_but(|_| false)
+    }
+
+    /// [`Unmodeled::iter`] without the names `left` is true for, whose values are not copied out.
+    pub(crate) fn iter_but<'a>(&'a self, left: impl Fn(&str) -> bool + 'a) -> impl Iterator<Item = (&'a str, Variant)> + 'a {
+        self.table.entries[self.span.range()].iter().filter_map(move |entry| {
             let name = std::str::from_utf8(&self.table.text[entry.name.range()]).unwrap_or_default();
+            if left(name) {
+                return None;
+            }
             let value = match entry.value() {
                 Some(UnmodeledValue::Id(id)) => Variant::UniqueId(id),
                 Some(UnmodeledValue::Shared(index)) => self.table.values[index as usize].variant(&self.table.text, &self.table.floats),
                 None => Variant::String(String::new()),
             };
-            (name, value)
+            Some((name, value))
         })
     }
 }
