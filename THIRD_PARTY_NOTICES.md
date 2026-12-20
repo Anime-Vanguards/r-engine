@@ -13,6 +13,7 @@ the third-party components below, each under its own license.
 | [mlua-sys](https://github.com/mlua-rs/mlua) 0.13.0 (Copyright A. Orlenko, rlua), mlua's FFI layer | `vendor/mlua-sys/` | MIT | [vendor/mlua-sys/LICENSE](vendor/mlua-sys/LICENSE) (mlua's: the crate ships none) | the C API the vendored Luau moved, by [patches/mlua-sys.patch](patches/mlua-sys.patch), and its bytecode version range, set to the vendored Luau's by `tools/vendor.mjs` |
 | [Lune](https://github.com/lune-org/lune) 0.10.4: the `lune-roblox` crate | `vendor/lune-roblox/` | MPL-2.0 | [vendor/lune-roblox/LICENSE.txt](vendor/lune-roblox/LICENSE.txt) | modified by [patches/lune.patch](patches/lune.patch) |
 | [Lune](https://github.com/lune-org/lune) 0.10.4: the `lune-utils` crate | `vendor/lune-utils/` | MPL-2.0 | [vendor/lune-utils/LICENSE.txt](vendor/lune-utils/LICENSE.txt) | modified by [patches/lune.patch](patches/lune.patch) |
+| [AOCL-LibM](https://github.com/amd/aocl-libm-ose) 6.0.0 (Copyright Advanced Micro Devices, Inc.): the float32 arccosine | `src/animation/arc_cosine.rs` | BSD-3-Clause | [licenses/AOCL-LibM.txt](licenses/AOCL-LibM.txt) | ported to Rust from `src/ref/acosf.c`, with fused products |
 
 `vendor/` is generated: `node tools/vendor.mjs` downloads the pinned upstream archives (SHA-256 checked), applies the
 patches in `patches/` (and the changes the table names) and writes the result, and `node tools/vendor.mjs --check`

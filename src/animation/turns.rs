@@ -3,17 +3,15 @@
 
 use glam::{Mat3A, Quat, Vec3, Vec3A};
 
-/// A float32 sine, cosine and arccosine rounded from double precision, so every platform gives the same digits.
+use super::arc_cosine::arc_cosine;
+
+/// A float32 sine and cosine rounded from double precision, so every platform gives the same digits.
 pub fn sine(angle: f32) -> f32 {
     (angle as f64).sin() as f32
 }
 
 pub fn cosine(angle: f32) -> f32 {
     (angle as f64).cos() as f32
-}
-
-pub fn arc_cosine(cosine: f32) -> f32 {
-    (cosine.clamp(-1.0, 1.0) as f64).acos() as f32
 }
 
 /// The sum of the products, two by two.

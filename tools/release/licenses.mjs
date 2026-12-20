@@ -20,6 +20,7 @@ const EMBEDDED_FILES = [
 	["Lua code in Luau", "vendor/luau0-src/luau/lua_LICENSE.txt"],
 	["Luau build crate", "vendor/luau0-src/LICENSE"],
 	["UI Labs stand-in", "THIRD_PARTY_NOTICES.md"],
+	["AOCL-LibM arccosine", "licenses/AOCL-LibM.txt"],
 ];
 
 // C sources inside a crate's package, as [crate, folder in it], whose license files are included too
