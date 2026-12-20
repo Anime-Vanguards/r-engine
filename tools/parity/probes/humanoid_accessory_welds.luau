@@ -3,6 +3,7 @@
 -- RigidConstraint AccessoryRigidConstraint, the HeadWeld without a matching attachment: class, name, parent, parts, attachments,
 -- offsets), where the Handle ends up relative to the part it is joined to, its size and properties, a character entering the
 -- Workspace with accessories in it, an accessory leaving, and how an R15 body's scales size the Handle. Every rig is anchored.
+-- parity: physics=on
 local Players = game:GetService("Players")
 local function V(X)
 	return P.f32s(X.X, X.Y, X.Z)

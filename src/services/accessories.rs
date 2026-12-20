@@ -37,8 +37,8 @@
 //!   character gets one too, after its joint, and loses it before the call returns; a Weld (AccessoryWeld, HeadWeld) is then made a
 //!   second time, an R15 body's RigidConstraint is not (humanoid_accessories.luau: what DescendantAdded hears); neither happens in a
 //!   character with no HumanoidRootPart. A client's have none.
-//!
-//! Not emulated: a client's joining of its own accessories at a scale write.
+//! - **A scale write** (Studio 0.751, a client: humanoid_accessory_welds.luau). An accessory an R15 character holds unjoined, as a
+//!   client's is after AddAccessory, is joined as a write of the Humanoid's scales gives a part another size ([`scaled`]), as one its character brings is.
 //!
 //! Not measured: the TouchInterest of an accessory put into the Workspace that was in no character.
 //!
@@ -268,6 +268,40 @@ fn touchable(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &
 fn untouchable(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names, handle: InstanceId) {
     if let Some(had) = names.transmitter.and_then(|transmitter| state.dom.find_child_of_class(handle, transmitter)) {
         super::players::destroy_tree(state, reflection, hooks, had);
+    }
+}
+
+/// The Humanoid `humanoid`'s scales sized its R15 body: the accessories its character holds with no joint are joined to it, as those a
+/// character brings into the Workspace are
+pub(crate) fn scaled(engine: &crate::Engine, humanoid: InstanceId) {
+    let mut state = engine.state.borrow_mut();
+    let state = &mut *state;
+    let reflection = &engine.reflection;
+    let Some(names) = state.collection.accessories.names else { return };
+    if names.kinds.iter().flatten().all(|&kind| state.dom.tracked_count(kind) == 0) {
+        return;
+    }
+    let Some(holder) = state.dom.get(humanoid).and_then(|instance| instance.parent) else { return };
+    if !is_a(state, reflection, holder, names.model) || humanoid_of(state, reflection, &names, holder) != Some(humanoid) {
+        return;
+    }
+    let loose: Vec<InstanceId> = state
+        .dom
+        .at(holder)
+        .children
+        .iter()
+        .copied()
+        .filter(|&child| is_a(state, reflection, child, names.accoutrement))
+        .filter(|&child| !crate::loopback::is_copy(engine, child))
+        .filter(|&child| handle_of(state, reflection, &names, child).is_some_and(|handle| joints_of(state, reflection, &names, handle, holder).is_empty()))
+        .collect();
+    if loose.is_empty() {
+        return;
+    }
+    let hooks = engine.hooks.borrow();
+    let _muted = Muted::raise(&state.sched.muted);
+    for accessory in loose {
+        join(state, reflection, &hooks, &names, accessory, (holder, humanoid), Path::WithCharacter);
     }
 }
 

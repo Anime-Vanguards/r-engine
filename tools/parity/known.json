@@ -301,44 +301,12 @@
 	],
 	"humanoid_accessory_welds": [
 		{
-			"line": "R15-rescaled has Vector3Value OriginalSize in Workspace.RigR15.Cap.Handle 1 0.5 1.5",
-			"why": "a running client joins an R15 character's accessories at a scale write, which r-engine does not emulate (its server's joints reach a loopback client)"
-		},
-		{
-			"line": "R15-rescaled rigid AccessoryRigidConstraint in Workspace.RigR15.Cap.Handle a0 Workspace.RigR15.Cap.Handle.HatAttachment a1 Workspace.RigR15.Head.HatAttachment enabled true",
-			"why": "a running client joins an R15 character's accessories at a scale write, which r-engine does not emulate (its server's joints reach a loopback client)"
-		},
-		{
 			"line": "R15-rescaled handle at 0 0 6.02767614e-09 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
 			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
 		},
 		{
-			"line": "R15-rescaled handle size 0.968886793 0.491299987 1.45333016 anchored false collide false query true touch true massless false",
-			"why": "a running client joins an R15 character's accessories at a scale write, which r-engine does not emulate (its server's joints reach a loopback client)"
-		},
-		{
-			"line": "R15-rescaled handle HatAttachment 0 -0.245649993 0.121110849 1 0 0 0 0.866025388 -0.5 0 0.5 0.866025388",
-			"why": "a running client joins an R15 character's accessories at a scale write, which r-engine does not emulate (its server's joints reach a loopback client)"
-		},
-		{
-			"line": "R15-scaled-rescaled has Vector3Value OriginalSize in Workspace.RigR15-scaled.Cap.Handle 1 0.5 1.5",
-			"why": "a running client joins an R15 character's accessories at a scale write, which r-engine does not emulate (its server's joints reach a loopback client)"
-		},
-		{
-			"line": "R15-scaled-rescaled rigid AccessoryRigidConstraint in Workspace.RigR15-scaled.Cap.Handle a0 Workspace.RigR15-scaled.Cap.Handle.HatAttachment a1 Workspace.RigR15-scaled.Head.HatAttachment enabled true",
-			"why": "a running client joins an R15 character's accessories at a scale write, which r-engine does not emulate (its server's joints reach a loopback client)"
-		},
-		{
 			"line": "R15-scaled-rescaled handle at 0 0 -4.78007678e-09 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
 			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "R15-scaled-rescaled handle size 1.44792914 0.728249967 2.1718936 anchored false collide false query true touch true massless false",
-			"why": "a running client joins an R15 character's accessories at a scale write, which r-engine does not emulate (its server's joints reach a loopback client)"
-		},
-		{
-			"line": "R15-scaled-rescaled handle HatAttachment 0 -0.364124984 0.180991143 1 0 0 0 0.866025388 -0.5 0 0.5 0.866025388",
-			"why": "a running client joins an R15 character's accessories at a scale write, which r-engine does not emulate (its server's joints reach a loopback client)"
 		}
 	],
 	"humanoid_death": [

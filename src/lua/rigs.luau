@@ -936,6 +936,8 @@ end
 
 -- Studio 0.747 scaling-metadata: the first active write stored 16 part sizes
 -- and all 30 authored attachment positions. Later writes used these same originals.
+-- Returns whether it gave a part another size (an accessory a client holds unjoined is joined then, and not at a look that changes
+-- nothing: services/accessories.rs scaled).
 function Rigs.ChangeHeight(Humanoid, Initial)
 	if Humanoid.RigType ~= Enum.HumanoidRigType.R15 or not Humanoid.AutomaticScalingEnabled then return end
 	local Setting = Humanoid:FindFirstChild("BodyHeightScale")
@@ -952,8 +954,7 @@ function Rigs.ChangeHeight(Humanoid, Initial)
 	end
 	local Width, Depth, Head = Read("BodyWidthScale", 1), Read("BodyDepthScale", 1), Read("HeadScale", 1)
 	if not (Initial and Root:FindFirstChild("OriginalSize") and Humanoid:FindFirstChildOfClass("HumanoidDescription")) and (Width ~= 1 or Depth ~= 1 or Head ~= 1) then
-		Rigs.Rescale(Model, Humanoid, Read("BodyTypeScale", DEFAULT_BODY_TYPE), Read("BodyProportionScale", 1), Width, Read("BodyHeightScale", 1), Depth, Head)
-		return
+		return Rigs.Rescale(Model, Humanoid, Read("BodyTypeScale", DEFAULT_BODY_TYPE), Read("BodyProportionScale", 1), Width, Read("BodyHeightScale", 1), Depth, Head)
 	end
 	if not Setting or not Setting:IsA("NumberValue") then return end
 	-- A description's saved body is already at its authored scale when it joins the world.
@@ -970,6 +971,7 @@ function Rigs.ChangeHeight(Humanoid, Initial)
 	local LeftHip, RightHip = RigAttachment(Lower, "LeftHip"), RigAttachment(Lower, "RightHip")
 	local RootPivot = if TorsoPivot and LeftHip and RightHip then RigAttachment(Root, "Root") else nil
 	local Correction, Shorter = LegCorrection(Model, Lower, BodyType, Proportion, Height)
+	local Sized = false
 	for _, Part in Model:GetChildren() do
 		local Kind = KindOf(Part.Name)
 		if not Part:IsA("BasePart") or (Part ~= Root and Kind == nil) then continue end
@@ -984,7 +986,7 @@ function Rigs.ChangeHeight(Humanoid, Initial)
 		-- (what a stretched part's pivots are multiplied by: its scaled size over its saved one, times the ratio)
 		local Grown = if Stretch then (V(0, Y, 0) / V(1, Original.Y, 1)) * V(0, Stretch, 0) else nil
 		if Stretch then Y = (V(0, Y, 0) * V(0, Stretch, 0)).Y end
-		if Size.Y ~= Y then Part.Size = V(Size.X, Y, Size.Z) end
+		if Size.Y ~= Y then Part.Size, Sized = V(Size.X, Y, Size.Z), true end
 		if Part ~= Root or Lower then
 			for _, A in Part:GetChildren() do
 				if not A:IsA("Attachment") or A == RootPivot then continue end
@@ -1015,6 +1017,7 @@ function Rigs.ChangeHeight(Humanoid, Initial)
 	-- studio_leg_correction "motor-equal"). The limit is r-engine's own.
 	local Standing = StandingHipHeight(Model, Root, Lower, Shorter)
 	if math.abs(Standing - Humanoid.HipHeight) > 1e-5 then Humanoid.HipHeight = Standing end
+	return Sized
 end
 
 -- Marks a cached description body template with static properties that create no instances ("Player" name and black body parts
@@ -1200,7 +1203,7 @@ end
 local function Rescale(Model, Humanoid, BodyType, Proportion, Width, Height, Depth, HeadScale)
 	local Type, ProportionClamped = math.clamp(BodyType, 0, 1), math.clamp(Proportion, 0, 1)
 	local Default = BodyType == DEFAULT_BODY_TYPE and Proportion == 1 and Width == 1 and Height == 1 and Depth == 1 and HeadScale == 1
-	local Body = V(Width, Height, Depth)
+	local Body, Sized = V(Width, Height, Depth), false
 	local Root = Model:FindFirstChild("HumanoidRootPart")
 	for _, Part in Model:GetChildren() do
 		local Kind = KindOf(Part.Name)
@@ -1224,7 +1227,7 @@ local function Rescale(Model, Humanoid, BodyType, Proportion, Width, Height, Dep
 		local Size = (Original * Factor) * Axes
 		local Was = Before / Original
 		if Size ~= Before then
-			Part.Size = Size
+			Part.Size, Sized = Size, true
 		end
 		for _, X in Part:GetChildren() do
 			if X:IsA("Attachment") then
@@ -1244,6 +1247,7 @@ local function Rescale(Model, Humanoid, BodyType, Proportion, Width, Height, Dep
 	elseif Root and Foot then
 		Humanoid.HipHeight = LegHipHeight(Model, Root, Foot)
 	end
+	return Sized
 end
 
 Rigs.Rescale = Rescale

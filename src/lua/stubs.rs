@@ -46,7 +46,11 @@ const RIGS: &str = "r-engine.rigs";
 pub(crate) fn resize_humanoid(lua: &Lua, engine: &Engine, h: InstanceId, initial: bool) -> LuaResult<()> {
     let stubs: LuaTable = lua.named_registry_value(STUBS)?;
     let rigs: LuaTable = stubs.raw_get::<LuaFunction>("Rigs")?.call(())?;
-    rigs.raw_get::<LuaFunction>("ChangeHeight")?.call((instance_value(lua, engine, h)?, initial))
+    let sized: Option<bool> = rigs.raw_get::<LuaFunction>("ChangeHeight")?.call((instance_value(lua, engine, h)?, initial))?;
+    if !initial && sized == Some(true) {
+        crate::services::accessories::scaled(engine, h);
+    }
+    Ok(())
 }
 
 /// The named registry value holding server.luau's R.SetJoinData (a server run's only): what
