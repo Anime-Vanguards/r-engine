@@ -571,10 +571,10 @@ pub fn sample_value(keys: &[ValueKey], time: f32, even: bool) -> f32 {
     }
     if even || a.style == SAMPLED_COARSE {
         let (from, to) = (a.value as f32, b.value as f32);
-        return from + (to - from) * ease(a.style, a.direction, ((time - a.time) / span).clamp(0.0, 1.0));
+        return from + (to - from) * ((time - a.time) / span).clamp(0.0, 1.0);
     }
-    let eased = ease(a.style, a.direction, (1.0 - (b.time - time) / span).clamp(0.0, 1.0)) as f64;
-    (a.value + (b.value - a.value) * eased) as f32
+    let eased = 1.0 - kept(a.style, a.direction, left(a.time, b.time, time));
+    (a.value + (b.value - a.value) * eased as f64) as f32
 }
 
 /// Precomputed keyframe bracket for a clip at one time ([`Clip::bracket`]).
@@ -656,87 +656,57 @@ pub fn sample(keys: &[Key], time: f32, even: bool, turn: bool) -> (Quat, Vec3A) 
         let alpha = ((time - a.time) / span).clamp(0.0, 1.0);
         return (turned(turns::straight(a.rotation, b.rotation, alpha)), turns::place(a.translation, b.translation, alpha));
     }
-    let alpha = ease(a.style, a.direction, (1.0 - (b.time - time) / span).clamp(0.0, 1.0));
-    (turned(a.rotation.slerp(b.rotation, alpha)), a.translation + (b.translation - a.translation) * alpha)
+    let kept = kept(a.style, a.direction, left(a.time, b.time, time));
+    (turned(a.rotation.slerp(b.rotation, 1.0 - kept)), turns::place(a.translation, b.translation, 1.0 - kept))
 }
 
-/// A Pose's easing from its key to the next (measured, Studio 0.747, at a quarter and at 0.6 of the way for each
-/// style and direction). Cubic's directions are the other way round: its In starts fast. Constant holds the later
-/// key's pose from the start with In, the earlier key's to the end with Out, and changes half way with InOut.
-///
-/// The float32 forms were fitted to a 0.747 playing client's poses at 19 fractions of the way for each style and direction
-/// (tools/parity/clips, animation_clips.luau; the sine and powers rounded from double, as the client's are): a style is a
-/// curve mirrored, `1 - curve(1 - alpha)`. Cubic mirrors the cubic of the same direction worked in double (In `u^3`, Out
-/// `1 - (1-u)^3`, InOut half of each), CubicV2 the one of the other direction in float32 (InOut's second half its Out), Elastic
-/// In its Out (`2^(-10u) sin((u - p/4) 2pi / p) + 1`, `p` 0.3) and InOut Penner's InOut of period 0.45; all 19 of each but
-/// Elastic InOut (18). Bounce's In and Out were right as they were; its InOut is right but for three values in its first half.
+/// The part of the way from `from` to `to` still left at `time` (studio_anim_sequence_keys and studio_anim_easings, later).
+fn left(from: f32, to: f32, time: f32) -> f32 {
+    let span = to - from;
+    ((span - (time - from)) / span).clamp(0.0, 1.0)
+}
+
+/// The later key's share after `alpha` of the way.
 pub fn ease(style: u32, direction: u32, alpha: f32) -> f32 {
-    let mirrored = |curve: &dyn Fn(f32) -> f32| 1.0 - curve(1.0 - alpha);
-    match style {
-        LINEAR => alpha,
-        CONSTANT => match direction {
-            IN => (alpha > 0.0) as u32 as f32,
-            OUT => (alpha >= 1.0) as u32 as f32,
-            _ => (alpha >= 0.5) as u32 as f32,
-        },
-        CUBIC => mirrored(&|u| cubic_wide(direction, u)),
-        CUBIC_V2 => mirrored(&|u| match direction {
-            IN => 1.0 - cube(1.0 - u),
-            OUT => cube(u),
-            _ if u < 0.5 => cube(u * 2.0) * 0.5,
-            _ => 0.5 + (1.0 - cube(1.0 - (u * 2.0 - 1.0))) * 0.5,
-        }),
-        // (Bounce's InOut is its own curve: its second half is its first again from half way up, 0.6 of the way reads 0.53)
-        BOUNCE if direction != IN && direction != OUT => {
-            if alpha < 0.5 { bounce_in(alpha * 2.0) * 0.5 } else { 0.5 + bounce_in(alpha * 2.0 - 1.0) * 0.5 }
-        }
-        ELASTIC => match direction {
-            IN => mirrored(&elastic_out),
-            OUT => elastic_out(alpha),
-            _ => mirrored(&elastic_in_out),
-        },
-        BOUNCE => match direction {
-            IN => bounce_in(alpha),
-            _ => 1.0 - bounce_in(1.0 - alpha),
-        },
-        _ => alpha,
+    1.0 - kept(style, direction, 1.0 - alpha)
+}
+
+/// The earlier key's share with `left` of the way still to go. Studio eases this share and gives the later key the rest, which
+/// decides the last digits (studio_anim_easings: every style and direction, from 0 to 1 s and from 0.4 to 1.9 s).
+fn kept(style: u32, direction: u32, left: f32) -> f32 {
+    let wide = |x: f32| (x as f64).powi(3);
+    let cube = |x: f32| x * x * x;
+    match (style, direction) {
+        (CONSTANT, IN) => (left >= 1.0) as u32 as f32,
+        (CONSTANT, OUT) => (left > 0.0) as u32 as f32,
+        (CONSTANT, _) => (left > 0.5) as u32 as f32,
+        (CUBIC, IN) | (CUBIC_V2, OUT) => cube(left),
+        (CUBIC, OUT) => (1.0 - wide(1.0 - left)) as f32,
+        (CUBIC_V2, IN) => 1.0 - wide(1.0 - left) as f32,
+        (CUBIC | CUBIC_V2, _) if left < 0.5 => 0.5 * cube(2.0 * left),
+        (CUBIC, _) => (1.0 - 4.0 * (1.0 - left as f64).powi(3)) as f32,
+        (CUBIC_V2, _) => 0.5 * (1.0 - cube(2.0 - 2.0 * left)) + 0.5,
+        (ELASTIC, IN) => elastic_out(left),
+        (ELASTIC, OUT) => 1.0 - elastic_out(1.0 - left),
+        (ELASTIC, _) => elastic_in_out(left),
+        (BOUNCE, IN) => bounce_out(left),
+        (BOUNCE, OUT) => 1.0 - bounce_out(1.0 - left),
+        (BOUNCE, _) if left < 0.5 => 0.5 * bounce_out(2.0 * left),
+        (BOUNCE, _) => 0.5 * bounce_out(2.0 * left - 1.0) + 0.5,
+        _ => left,
     }
 }
 
-/// A float32 cube rounded once, as the client's is.
-fn cube(x: f32) -> f32 {
-    let x = x as f64;
-    (x * x * x) as f32
-}
-
-/// The cubic tween of `direction` (In `u^3`, Out `1 - (1-u)^3`, InOut half of each), worked in double.
-fn cubic_wide(direction: u32, u: f32) -> f32 {
-    let u = u as f64;
-    let cube = |x: f64| x * x * x;
-    (match direction {
-        IN => cube(u),
-        OUT => 1.0 - cube(1.0 - u),
-        _ if u < 0.5 => cube(2.0 * u) / 2.0,
-        _ => 1.0 - cube(2.0 * (1.0 - u)) / 2.0,
-    }) as f32
-}
-
-/// `2^power` and `sin(angle)` rounded from double.
 fn power_of_two(power: f32) -> f32 {
     (power as f64).exp2() as f32
 }
 
-fn sine(angle: f32) -> f32 {
-    (angle as f64).sin() as f32
-}
-
-/// Elastic Out of period 0.3: `2^(-10u) sin((u - p/4) 2pi / p) + 1`, in float32.
 fn elastic_out(u: f32) -> f32 {
     if u <= 0.0 || u >= 1.0 {
         return u.clamp(0.0, 1.0);
     }
     let period = 0.3f32;
-    power_of_two(-10.0 * u) * sine((u - period / 4.0) * std::f32::consts::TAU / period) + 1.0
+    power_of_two(-10.0 * u) * turns::sine((u - period / 4.0) * std::f32::consts::TAU / period) + 1.0
 }
 
 /// Penner's Elastic InOut of period 0.45, in float32.
@@ -745,12 +715,8 @@ fn elastic_in_out(u: f32) -> f32 {
         return u.clamp(0.0, 1.0);
     }
     let (period, along) = (0.45f32, u * 2.0 - 1.0);
-    let wave = sine((along - period / 4.0) * std::f32::consts::TAU / period);
+    let wave = turns::sine((along - period / 4.0) * std::f32::consts::TAU / period);
     if along < 0.0 { -0.5 * power_of_two(10.0 * along) * wave } else { power_of_two(-10.0 * along) * wave * 0.5 + 1.0 }
-}
-
-fn bounce_in(alpha: f32) -> f32 {
-    1.0 - bounce_out(1.0 - alpha)
 }
 
 fn bounce_out(alpha: f32) -> f32 {
