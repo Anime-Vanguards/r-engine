@@ -10,6 +10,10 @@ while GuiService.TopbarInset.Min.X == 0 and os.clock() - Started < 60 do
 	task.wait()
 end
 task.wait(1)
+-- (the chat sets ChatActive when its window is up, in some sessions later than that: nil until then)
+while StarterGui:GetCore("ChatActive") == nil and os.clock() - Started < 60 do
+	task.wait()
+end
 local Logged = {}
 LogService.MessageOut:Connect(function(Message, Kind)
 	local Text = string.match(Message, "^SetCore: Unexpected error while invoking callback: (.*)$")

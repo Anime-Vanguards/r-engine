@@ -587,7 +587,7 @@ Each name that Roblox's core scripts register takes, keeps or refuses its value 
 
 - The value is cast first, copied as a `BindableEvent`'s argument is (`tables cannot be cyclic`, `Invalid table key type used`), then the name. Then a server warns `StarterGui:SetCore must be called from a local script.`, and a name no core script registered raises `SetCore: <name> has not been registered by the CoreScripts`. A registered name raises nothing and does not yield.
 - A refused value changes nothing and is logged: `SetCore: Unexpected error while invoking callback: <text>` (a client's line has the core script's own place before the text, which changes with Roblox's releases). `SendNotification`, `ChatMakeSystemMessage` and the chat window's names take any value without a word, a notification without a `Title` too.
-- `ChatActive` keeps a copy, which `GetCore` reads (a copy each time) once the deferred queue reaches the `SetCore`'s place; the other switches read at once.
+- `ChatActive` keeps a copy, which `GetCore` reads (a copy each time) once the deferred queue reaches the `SetCore`'s place; the other switches read at once. What it starts as is the session's: ten Studio 0.751 play tests read `false` six times, `true` twice and `nil`, before the chat had set it, twice, and 30 seconds of one session change nothing; here it starts `true`, as a 0.747 client's did.
 - Prompts for another player are Roblox's dialogs: they report themselves. The names are registered from the start. A client registers its names before its first frame, except `ResetButtonCallback`, which it registers about 3 seconds after the core scripts start.
 
 ## Physics
