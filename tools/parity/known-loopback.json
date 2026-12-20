@@ -113,10 +113,16 @@
 			"why": "Roblox neither saves a ViewportFrame's CurrentCamera in a place nor copies it with a Clone, StarterGui's copy into a PlayerGui included: the property reads nil there; r-engine keeps it in both"
 		}
 	],
+	"studio_terrain_emptied_replicates": [
+		{
+			"line": "client: cells counted after Clear: 2168",
+			"why": "Studio's CountCells gives the client's 2148 cells with each 8-cell block's count rounded up to even; r-engine counts single cells, as that rule does not hold in every scene recorded (src/world/terrain.rs notes)"
+		}
+	],
 	"studio_terrain_replicates": [
 		{
 			"line": "client: cells counted after Clear: 6",
-			"why": "the client's 12 own cells stay here when the server clears; which of them a real client keeps, and how CountCells counts them, is not measured yet"
+			"why": "Studio's CountCells gives the client's 3 cells with each 8-cell block's count rounded up to even; r-engine counts single cells, as that rule does not hold in every scene recorded (src/world/terrain.rs notes)"
 		}
 	]
 }

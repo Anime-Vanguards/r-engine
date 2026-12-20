@@ -37,7 +37,7 @@ use std::sync::{Arc, OnceLock};
 
 use glam::{Affine3A, IVec3, Vec3};
 use mlua::prelude::*;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{camera, cframe_arg, vector_arg};
 use crate::{
@@ -119,6 +119,9 @@ pub struct Voxels {
     slots: Vec<(u8, Option<Slot>)>,
     /// The cells each TerrainRegion CopyRegion made holds, by the region's instance
     regions: FxHashMap<crate::InstanceId, Copied>,
+    /// The blocks of 32³ cells ([`block`]) a cell was filled in since the last Clear, the cells emptied since too: where a server's
+    /// Clear empties its clients' ([`Voxels::receive`])
+    blocks: FxHashSet<IVec3>,
     /// On a loopback server, what its clients have not heard of ([`Voxels::replicate`])
     pending: Option<Box<Pending>>,
 }
@@ -132,6 +135,8 @@ struct Pending {
     chunks: FxHashMap<IVec3, Option<Cells>>,
     /// The slot entries before the first slot changed since
     slots: Option<Vec<(u8, Option<Slot>)>>,
+    /// The blocks a Clear since emptied
+    cleared: FxHashSet<IVec3>,
     /// The frame's log holds the place these go out in
     logged: bool,
 }
@@ -141,6 +146,8 @@ struct Pending {
 #[derive(Clone, Debug, Default)]
 pub struct Changes {
     slots: Vec<(u8, Option<Slot>)>,
+    /// The blocks a Clear emptied, before the chunks below changed
+    cleared: Vec<IVec3>,
     chunks: Vec<ChunkChange>,
 }
 
@@ -182,6 +189,11 @@ pub struct Slot {
     pub color: [f32; 3],
 }
 
+/// The block of 32³ cells a chunk is in
+fn block(chunk: IVec3) -> IVec3 {
+    chunk >> 1
+}
+
 fn split(cell: IVec3) -> (IVec3, usize) {
     let chunk = IVec3::new(cell.x.div_euclid(CHUNK), cell.y.div_euclid(CHUNK), cell.z.div_euclid(CHUNK));
     let at = cell - chunk * CHUNK;
@@ -211,6 +223,7 @@ impl Voxels {
             None if value == Cell::EMPTY => return,
             None => {
                 self.gone.remove(&key);
+                self.blocks.insert(block(key));
                 if let Some(pending) = &mut self.pending {
                     pending.chunks.entry(key).or_insert(None);
                 }
@@ -284,12 +297,11 @@ impl Voxels {
             self.version += 1;
         }
         let version = self.version;
-        for (key, chunk) in self.chunks.drain() {
-            self.gone.insert(key, version);
-            if let Some(pending) = &mut self.pending {
-                pending.chunks.entry(key).or_insert(Some(chunk.cells));
-            }
+        self.gone.extend(self.chunks.drain().map(|(key, _)| (key, version)));
+        if let Some(pending) = &mut self.pending {
+            pending.cleared.extend(self.blocks.iter());
         }
+        self.blocks.clear();
         self.filled = 0;
     }
 
@@ -300,7 +312,7 @@ impl Voxels {
 
     /// Whether this is the first change since the last were taken, which the frame's log takes its place for. Asked once a change.
     fn first_change(&mut self) -> bool {
-        self.pending.as_mut().is_some_and(|pending| (!pending.chunks.is_empty() || pending.slots.is_some()) && !std::mem::replace(&mut pending.logged, true))
+        self.pending.as_mut().is_some_and(|pending| (!pending.chunks.is_empty() || pending.slots.is_some() || !pending.cleared.is_empty()) && !std::mem::replace(&mut pending.logged, true))
     }
 
     /// Everything there is, as a joining client takes it: the chunks' cells shared, so a large terrain costs its chunks and not its
@@ -310,30 +322,45 @@ impl Voxels {
             return None;
         }
         let chunks = self.chunks.iter().map(|(&key, chunk)| ChunkChange { key, was: None, now: Some((chunk.cells.clone(), chunk.filled)) }).collect();
-        Some(Box::new(Changes { slots: self.slots.clone(), chunks }))
+        Some(Box::new(Changes { slots: self.slots.clone(), cleared: Vec::new(), chunks }))
     }
 
     /// What changed since the changes were last taken (or [`Voxels::replicate`]), each chunk as it was and as it is now; None when
     /// nothing did, or what did is back as it was with no cell
     pub fn take_changes(&mut self) -> Option<Box<Changes>> {
         let pending = self.pending.as_mut()?;
-        let Pending { chunks, slots, .. } = std::mem::replace(&mut **pending, Pending { taken: self.version, ..Pending::default() });
+        let Pending { chunks, slots, cleared, .. } = std::mem::replace(&mut **pending, Pending { taken: self.version, ..Pending::default() });
         let chunks: Vec<ChunkChange> = chunks
             .into_iter()
-            .map(|(key, was)| ChunkChange { key, was, now: self.chunks.get(&key).map(|chunk| (chunk.cells.clone(), chunk.filled)) })
+            // (a block cleared since starts from nothing)
+            .map(|(key, was)| ChunkChange { key, was: was.filter(|_| !cleared.contains(&block(key))), now: self.chunks.get(&key).map(|chunk| (chunk.cells.clone(), chunk.filled)) })
             .filter(|change| change.was.is_some() || change.now.is_some())
             .collect();
         let slots: Vec<_> = slots.map_or_else(Vec::new, |was| self.slots.iter().filter(|entry| !was.contains(entry)).cloned().collect());
-        (!chunks.is_empty() || !slots.is_empty()).then(|| Box::new(Changes { slots, chunks }))
+        (!chunks.is_empty() || !slots.is_empty() || !cleared.is_empty()).then(|| Box::new(Changes { slots, cleared: cleared.into_iter().collect(), chunks }))
     }
 
     /// A server's changes on its client: the cells that changed there, one by one, so a cell the client wrote itself stays until the
     /// server changes that cell. Measured, a 0.751 Studio play test's server and client, three sessions
     /// (tools/parity/probes/loopback/studio_terrain_replicates.luau): a client's own cells 1 to 64 cells from one the server fills
-    /// all stay, and cells it erased stay erased. A chunk the client holds as the server did takes the server's whole.
+    /// all stay, and cells it erased stay erased. A server's Clear empties the client's own cells too, in every 32³ block the server
+    /// has filled a cell in, one it emptied since included, and nowhere else; Air filled over nothing is no such cell (three sessions
+    /// alike, studio_terrain_emptied_replicates.luau: which cells go along the axes, and the 2168 counted, which are the cells left
+    /// with each 8-cell block's rounded up to even, as in the notes at the top). Own: a Clear forgets the blocks, so a second one
+    /// right after it empties nothing. A chunk the client holds as the server did takes the server's whole.
     pub fn receive(&mut self, changes: &Changes) {
         for (index, slot) in &changes.slots {
             self.set_slot(*index, slot.clone());
+        }
+        for corner in &changes.cleared {
+            for at in 0..8 {
+                let key = *corner * 2 + IVec3::new(at >> 2, at >> 1 & 1, at & 1);
+                if let Some(chunk) = self.chunks.remove(&key) {
+                    self.version += 1;
+                    self.filled -= u64::from(chunk.filled);
+                    self.gone.insert(key, self.version);
+                }
+            }
         }
         self.chunks.reserve(changes.chunks.len());
         for ChunkChange { key, was, now } in &changes.chunks {
@@ -1931,6 +1958,42 @@ mod tests {
         server.set(at(5, 0, 0), cell(GRASS));
         assert!(hears(&mut server, &mut client));
         assert_eq!((client.get(at(5, 0, 0)), client.count()), (cell(GRASS), 3));
+    }
+
+    /// A server's Clear empties its client's own cells in the 32³ blocks the server filled a cell in, the one it emptied again included,
+    /// and no other (studio_terrain_emptied_replicates.luau); a fill right after it arrives, a cell that is as it was before too.
+    #[test]
+    fn a_servers_clear_empties_its_clients_blocks() {
+        let cell = |material| Cell { material, occupancy: 255 };
+        let (mut server, mut client) = (Voxels::default(), Voxels::default());
+        server.replicate();
+        // (a cell on the blocks' grid, one off it, one emptied before the Clear, and Air where nothing was)
+        let spots = [at(0, 0, 0), at(1029, 5, 5), at(2048, 0, 0), at(3072, 0, 0)];
+        for spot in &spots[..3] {
+            server.set(*spot, cell(ROCK));
+        }
+        server.set(spots[3], Cell::EMPTY);
+        assert!(hears(&mut server, &mut client));
+        server.set(spots[2], Cell::EMPTY);
+        assert!(hears(&mut server, &mut client));
+        for spot in spots {
+            for distance in (-70..=70).filter(|distance| *distance != 0) {
+                client.set(spot + IVec3::X * distance, cell(GRASS));
+            }
+        }
+        let own = client.count();
+        server.clear();
+        server.set(spots[0], cell(ROCK));
+        assert!(hears(&mut server, &mut client));
+        let lost = |spot: IVec3| (-70..=70).filter(|distance| *distance != 0 && client.get(spot + IVec3::X * *distance) == Cell::EMPTY).collect::<Vec<i32>>();
+        assert_eq!(lost(spots[0]), (1..=31).collect::<Vec<_>>());
+        assert_eq!(lost(spots[1]), (-5..=26).filter(|distance| *distance != 0).collect::<Vec<_>>());
+        assert_eq!(lost(spots[2]), (1..=31).collect::<Vec<_>>());
+        assert!(lost(spots[3]).is_empty());
+        assert_eq!((client.get(spots[0]), client.get(spots[1])), (cell(ROCK), Cell::EMPTY));
+        // (31 of its own in each of the three blocks, and the server's cell that was not filled again)
+        assert_eq!(client.count(), own - 3 * 31 - 1);
+        assert!(!hears(&mut server, &mut client));
     }
 
     /// A server that sets a slot and never fills a cell sends the slot, at the join and after it; a slot set as it was is not sent.

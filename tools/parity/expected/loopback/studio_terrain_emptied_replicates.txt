@@ -1,0 +1,55 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 1920x1080 at device scale 1.5); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, only the 53 of 53 lines all 3 sessions print alike; frame time 230.8 fps (mean 4.33 ms, sd 0.93 ms, 2.00-7.77 ms over 60 Heartbeats) / 239.7 fps (mean 4.17 ms, sd 0.93 ms, 2.00-6.02 ms over 60 Heartbeats) / 239.2 fps (mean 4.18 ms, sd 0.82 ms, 1.99-6.75 ms over 60 Heartbeats); recording parity-loopback/studio_terrain_emptied_replicates/2026-12-20-133152-5452e5
+# captured: 2026-12-20
+server: cells counted after Clear: 0
+client: the server's cell arrives: true
+client: the server's cell arrives: true
+client: the server's cell arrives: true
+client: the server's cell arrives: true
+client: the server's cell arrives: true
+client: one cell emptied, its middle: Air
+client: one cell emptied, left along +X: 1 to 70
+client: one cell emptied, left along -X: 1 to 70
+client: one cell emptied, left along +Y: 1 to 70
+client: one cell emptied, left along -Y: 1 to 70
+client: one cell emptied, left along +Z: 1 to 70
+client: one cell emptied, left along -Z: 1 to 70
+client: one cell emptied off the grid, its middle: Air
+client: one cell emptied off the grid, left along +X: 1 to 70
+client: one cell emptied off the grid, left along -X: 1 to 70
+client: one cell emptied off the grid, left along +Y: 1 to 70
+client: one cell emptied off the grid, left along -Y: 1 to 70
+client: one cell emptied off the grid, left along +Z: 1 to 70
+client: one cell emptied off the grid, left along -Z: 1 to 70
+client: Air filled where the server held nothing, its middle: Air
+client: Air filled where the server held nothing, left along +X: 1 to 70
+client: Air filled where the server held nothing, left along -X: 1 to 70
+client: Air filled where the server held nothing, left along +Y: 1 to 70
+client: Air filled where the server held nothing, left along -Y: 1 to 70
+client: Air filled where the server held nothing, left along +Z: 1 to 70
+client: Air filled where the server held nothing, left along -Z: 1 to 70
+client: the box filled again as it was, the client's cell in it: Snow
+client: the box filled again as it was, the client's cell beside it: Snow
+client: Clear, about a server's cell, its middle: Air
+client: Clear, about a server's cell, left along +X: 32 to 70
+client: Clear, about a server's cell, left along -X: 1 to 70
+client: Clear, about a server's cell, left along +Y: 32 to 70
+client: Clear, about a server's cell, left along -Y: 1 to 70
+client: Clear, about a server's cell, left along +Z: 32 to 70
+client: Clear, about a server's cell, left along -Z: 1 to 70
+client: Clear, about a server's cell off the grid, its middle: Air
+client: Clear, about a server's cell off the grid, left along +X: 27 to 70
+client: Clear, about a server's cell off the grid, left along -X: 6 to 70
+client: Clear, about a server's cell off the grid, left along +Y: 27 to 70
+client: Clear, about a server's cell off the grid, left along -Y: 6 to 70
+client: Clear, about a server's cell off the grid, left along +Z: 27 to 70
+client: Clear, about a server's cell off the grid, left along -Z: 6 to 70
+client: Clear, where the server held nothing, its middle: Air
+client: Clear, where the server held nothing, left along +X: 1 to 70
+client: Clear, where the server held nothing, left along -X: 1 to 70
+client: Clear, where the server held nothing, left along +Y: 1 to 70
+client: Clear, where the server held nothing, left along -Y: 1 to 70
+client: Clear, where the server held nothing, left along +Z: 1 to 70
+client: Clear, where the server held nothing, left along -Z: 1 to 70
+client: cells counted after Clear: 2168
+client: a fill after Clear arrives: true
+client: a slot set after Clear: Enum.Material.Slate 40, 50, 60
