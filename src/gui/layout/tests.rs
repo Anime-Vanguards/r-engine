@@ -2384,6 +2384,114 @@ fn nested_rotations_turn_about_float32_centres() {
     );
 }
 
+/// Runs `source` with a label whose UIScale its own change signals can write (Text, Scale) and `Wait(Frames)`, for 40 frames;
+/// its lines.
+fn feedback(source: &str) -> Vec<String> {
+    let source = format!(
+        r#"
+        return function(Target)
+            local Text = Instance.new("TextLabel")
+            Text.Size = UDim2.fromOffset(200, 50)
+            Text.TextSize = 20
+            Text.Font = Enum.Font.SourceSans
+            Text.Text = "A label that scales"
+            local Scale = Instance.new("UIScale")
+            Scale.Parent = Text
+            Text.Parent = Target
+            local function Wait(Frames) for _ = 1, Frames do task.wait() end end
+            task.spawn(function()
+                Wait(3)
+                {source}
+            end)
+        end"#
+    );
+    run(&source, 1.0, 40.0 / 60.0)
+}
+
+/// A handler of TextBounds and AbsoluteSize that scales its label again never settles: each read lays the label out and raises
+/// both signals, TextBounds (whole pixels) only at some of the steps, so the runs grow by less than twice a round. The frame
+/// ends all the same, and the run goes on. (The script stops itself at 20,000 runs: without a bound on the layout's rounds one
+/// frame runs them all.)
+#[test]
+fn a_layout_that_its_own_signals_change_again_ends_its_frame() {
+    let lines = feedback(
+        r#"
+        local Calls, Most, Before = 0, 0, 0
+        local function Again()
+            if Calls >= 20000 then return end
+            Calls += 1
+            Scale.Scale = 1 + Calls % 1000 * 0.006
+            local _ = Text.TextBounds, Text.AbsoluteSize
+        end
+        Text:GetPropertyChangedSignal("TextBounds"):Connect(Again)
+        Text:GetPropertyChangedSignal("AbsoluteSize"):Connect(Again)
+        Again()
+        for _ = 1, 20 do
+            task.wait()
+            Most = math.max(Most, Calls - Before)
+            Before = Calls
+        end
+        print(if Most < 1000 then "bounded" else `{Most} runs in a frame`)"#,
+    );
+    assert!(lines.contains(&"print: bounded".to_string()), "{:#?}", &lines[..lines.len().min(5)]);
+}
+
+/// A frame's first 100 reads of one object's layout lay its change out, those that find nothing changed included; a later one reads
+/// the last layout, and the next frame's has the change. Another object has reads of its own, and a changed text is always measured
+/// (Studio 0.751, client and server: tools/parity/probes/gui_layout_read_limit.luau).
+#[test]
+fn an_objects_first_hundred_reads_in_a_frame_lay_it_out() {
+    let lines = feedback(
+        r#"
+        local function Fresh(Object, Clean)
+            for _ = 1, Clean do local _ = Object.AbsolutePosition end
+            for N = 1, 260 do
+                Object.Size = UDim2.fromOffset(1000 + N, 400)
+                if Object.AbsoluteSize.X ~= 1000 + N then return N - 1 end
+            end
+            return "all"
+        end
+        Scale.Parent = nil
+        local Other = Instance.new("Frame")
+        Other.Parent = Target
+        Wait(1)
+        print("own", Fresh(Text, 0), Fresh(Other, 40))
+        local Measured = true
+        for N = 1, 20 do
+            Text.Text = if N % 2 == 1 then "a\nb" else "a"
+            Measured = Measured and (Text.TextBounds.Y > 30) == (N % 2 == 1)
+        end
+        print("text", Measured)
+        Wait(1)
+        print("next", Text.AbsoluteSize.X, Other.AbsoluteSize.X)"#,
+    );
+    for expected in ["print: own 100 60", "print: text true", "print: next 1101 1061"] {
+        assert!(lines.contains(&expected.to_string()), "{expected}: {lines:#?}");
+    }
+}
+
+/// A layout that settles after some steps of its own signals ends where it did: the last step's values, read and signalled
+#[test]
+fn a_layout_that_settles_by_its_own_signals_keeps_its_last_values() {
+    for steps in [1, 3, 10] {
+        let lines = feedback(&format!(
+            r#"
+            local Calls = 0
+            Text:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+                if Calls >= {steps} then return end
+                Calls += 1
+                Scale.Scale = 1 + Calls * 0.1
+                local _ = Text.AbsoluteSize
+            end)
+            Scale.Scale = 0.5
+            Wait(20)
+            print(Calls, math.round(Text.AbsoluteSize.X), math.round(Text.AbsoluteSize.Y))"#
+        ));
+        let expected = format!("print: {steps} {} {}", 200 + steps * 20, 50 + steps * 5);
+        assert!(lines.contains(&expected), "{expected}: {lines:#?}");
+    }
+}
+
 /// A turned object's children: their AbsolutePosition is reached from its centre in float32 steps, the degrees turned to radians
 /// in float32 first (Studio 0.751, recordings ui-draw/rotation-nested and clips-descendants, ui-layout/rotation-values)
 #[test]

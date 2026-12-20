@@ -289,6 +289,28 @@
 			"why": "a client's Blockcast and Spherecast pick among exact ties (two coincident tops) by their time of impact's iteration error, which depends on where the cast starts (measured, Studio 0.747, a client and a server: three lone coincident cubes cast from 0.5 to 35 studs above them take the first, but a Spherecast from 6 studs up the second, a Blockcast from 35 the second, Distance 34.7499962); r-engine takes the first in its walk (backlog Q-EDGES-GJK)"
 		}
 	],
+	"gui_layout_feedback": [
+		{
+			"line": "label-both-fine write+read:",
+			"why": "the runs follow which small steps of the UIScale change TextBounds, whole pixels of a measured text: r-engine's differ by 1 to 4 runs in some frames and the frames end alike; which steps differ is not recorded, open as TEXTBOUNDS-SIGNAL-STEPS"
+		},
+		{
+			"line": "label-both-mid write+read:",
+			"why": "the runs follow which small steps of the UIScale change TextBounds, whole pixels of a measured text: r-engine's differ by 1 to 4 runs in some frames and the frames end alike; which steps differ is not recorded, open as TEXTBOUNDS-SIGNAL-STEPS"
+		},
+		{
+			"line": "from-PreAnimation label write+read:",
+			"why": "the runs follow which small steps of the UIScale change TextBounds, whole pixels of a measured text: r-engine's differ by 1 to 4 runs in some frames and the frames end alike; which steps differ is not recorded, open as TEXTBOUNDS-SIGNAL-STEPS"
+		},
+		{
+			"line": "from-PreSimulation label write+read:",
+			"why": "the runs follow which small steps of the UIScale change TextBounds, whole pixels of a measured text: r-engine's differ by 1 to 4 runs in some frames and the frames end alike; which steps differ is not recorded, open as TEXTBOUNDS-SIGNAL-STEPS"
+		},
+		{
+			"line": "from-Heartbeat label write+read:",
+			"why": "the runs follow which small steps of the UIScale change TextBounds, whole pixels of a measured text: r-engine's differ by 1 to 4 runs in some frames and the frames end alike; which steps differ is not recorded, open as TEXTBOUNDS-SIGNAL-STEPS"
+		}
+	],
 	"humanoid_accessories": [
 		{
 			"line": "placed now handle -0.233253181 10.654006 1.01958202e-08 anchored false collide false query true touch true massless false locked false",

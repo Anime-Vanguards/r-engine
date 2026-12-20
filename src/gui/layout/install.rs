@@ -53,6 +53,23 @@ pub fn ensure(engine: &Engine, id: InstanceId) {
     });
 }
 
+/// A script's read of a layout property of `object`, which lies in `id`'s tree: [`ensure`], for the first
+/// [`super::READS_A_FRAME`] reads of that object in a frame. A later one gets the value as last laid out, and the frame's own
+/// layout ([`update_all`]) lays the change out and raises its signals. So a handler of such a signal that changes the layout and
+/// reads it again goes on at the next frame, not for ever in this one.
+fn ensure_read(engine: &Engine, object: InstanceId, id: InstanceId) {
+    if may_lay_out(engine, object) {
+        ensure(engine, id);
+    }
+}
+
+/// Counts a script's use of `object`'s layout; whether it lays a changed GUI out ([`super::READS_A_FRAME`])
+fn may_lay_out(engine: &Engine, object: InstanceId) -> bool {
+    // (a server's layout starts at its scripts' first read, which counts too)
+    crate::gui::wake(engine);
+    engine.layout().try_borrow_mut().is_ok_and(|mut layout| layout.as_mut().is_none_or(|layout| layout.take_read(object)))
+}
+
 /// Lays out `id`'s tree when it changed, at no price: Roblox's own GUI (chrome.rs), which a client's core scripts lay out
 /// on their own time, not a game script's.
 pub fn ensure_uncharged(engine: &Engine, id: InstanceId) {
@@ -227,7 +244,7 @@ fn frame_pass_idle(engine: &Engine) -> bool {
     let Ok(guard) = engine.layout().try_borrow() else { return false };
     let Some(layout) = guard.as_ref() else { return true };
     let (game, structure_version) = frame_pass_key(engine);
-    layout.update_all_calm(structure_version, game)
+    layout.update_all_calm(structure_version, game) && !layout.was_read()
 }
 
 /// Monotonic lifetime layout pass counters (unaffected by `R_INTERFACE_LAYOUT_STATS=1` resets).
@@ -483,7 +500,9 @@ fn ensure_laid_out(engine: &Engine, id: InstanceId) {
 /// (laid out first, like reading AbsoluteSize, without flushing pending scrolls that this write
 /// supersedes).
 fn clamp_canvas_position(engine: &Engine, id: InstanceId, value: Value) -> Value {
-    ensure_laid_out(engine, id);
+    if may_lay_out(engine, id) {
+        ensure_laid_out(engine, id);
+    }
     let Value::Vector2(position) = &value else { return value };
     let clamped = with_pass(engine, |pass| pass.clamp_canvas(id, position.x as f64, position.y as f64)).flatten();
     match clamped {
@@ -521,7 +540,11 @@ fn features_error(features: NameId) -> GetterFn {
 /// next read's.
 fn text_bounds(name: NameId) -> GetterFn {
     Rc::new(move |lua, engine, id| {
-        ensure(engine, id);
+        if may_lay_out(engine, id) {
+            ensure(engine, id);
+        } else {
+            with_pass(engine, |pass| pass.measure_in_last_box(id));
+        }
         let value = read(lua, engine, id, name)?;
         let held = engine.layout().try_borrow().is_ok_and(|layout| {
             layout.as_ref().is_some_and(|layout| !layout.held_bounds.is_empty() && layout.held_bounds.contains_key(&id))
@@ -533,10 +556,22 @@ fn text_bounds(name: NameId) -> GetterFn {
     })
 }
 
+/// TextFits's getter: [`lazy`], and past the frame's reads the changed text is measured as for TextBounds
+fn text_fits(name: NameId) -> GetterFn {
+    Rc::new(move |lua, engine, id| {
+        if may_lay_out(engine, id) {
+            ensure(engine, id);
+        } else {
+            with_pass(engine, |pass| pass.measure_in_last_box(id));
+        }
+        Ok(read(lua, engine, id, name)?)
+    })
+}
+
 /// A getter that lays out the instance's tree first.
 fn lazy(name: NameId) -> GetterFn {
     Rc::new(move |lua, engine, id| {
-        ensure(engine, id);
+        ensure_read(engine, id, id);
         Ok(read(lua, engine, id, name)?)
     })
 }
@@ -545,7 +580,7 @@ fn lazy(name: NameId) -> GetterFn {
 /// (a client's read lays it out for them: input/hit.rs `laid_out`)
 fn absolute(name: NameId) -> GetterFn {
     Rc::new(move |lua, engine, id| {
-        ensure(engine, id);
+        ensure_read(engine, id, id);
         crate::gui::laid_out(engine, id);
         Ok(read(lua, engine, id, name)?)
     })
@@ -556,7 +591,7 @@ pub(super) fn lazy_parent(name: NameId) -> GetterFn {
     Rc::new(move |lua, engine, id| {
         let parent = engine.state.borrow().dom.at(id).parent;
         if let Some(parent) = parent {
-            ensure(engine, parent);
+            ensure_read(engine, id, parent);
         }
         Ok(read(lua, engine, id, name)?)
     })
@@ -641,7 +676,7 @@ fn install_members(engine: &Rc<Engine>) {
             behaviors.add_getter(text_class, name, text_bounds(name));
         }
         if let Some(name) = n("TextFits") {
-            behaviors.add_getter(text_class, name, lazy(name));
+            behaviors.add_getter(text_class, name, text_fits(name));
         }
         if let (Some(features), Some(error)) = (n("OpenTypeFeatures"), n("OpenTypeFeaturesError")) {
             behaviors.add_getter(text_class, error, features_error(features));
@@ -664,8 +699,11 @@ fn install_members(engine: &Rc<Engine>) {
         if let Some(name) = n("ApplyLayout") {
             let apply: MethodFn = Rc::new(|_, engine, id, _| {
                 mark_changed(engine, id);
+                // (it is no read, and lays nothing out for a layout whose reads this frame are used up: Studio 0.751,
+                // tools/parity/probes/gui_layout_read_text.luau, "ApplyLayout")
+                let reads_left = engine.layout().try_borrow().is_ok_and(|layout| layout.as_ref().is_none_or(|layout| layout.reads_left(id)));
                 let parent = engine.state.borrow().dom.at(id).parent;
-                if let Some(parent) = parent {
+                if reads_left && let Some(parent) = parent {
                     ensure(engine, parent);
                 }
                 Ok(none())
@@ -742,6 +780,10 @@ fn install_members(engine: &Rc<Engine>) {
         Phase::Render,
         Rc::new(|_, engine, _| {
             update_all(engine);
+            // (only here, not in update_all, which a host also calls inside a frame)
+            if let Ok(mut guard) = engine.layout().try_borrow_mut() && let Some(layout) = guard.as_mut() {
+                layout.restart_reads();
+            }
             Ok(())
         }),
         IdleHook { idle: Rc::new(frame_pass_idle), skipped: None },

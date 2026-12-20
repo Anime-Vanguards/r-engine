@@ -637,6 +637,50 @@ impl<'a> Pass<'a> {
         }
     }
 
+    /// TextBounds and TextFits for a read past the frame's limit (install.rs `text_bounds`, `text_fits`): the object's text as it is
+    /// now, in the box and at the scale it was last laid out with; the frame's layout does the rest. So a changed Text or TextSize
+    /// reads fresh however often, with its signals, where a changed Size or UIScale does not (Studio 0.751, client and server:
+    /// tools/parity/probes/gui_layout_read_text.luau). Nothing for an object no layout has placed yet.
+    pub fn measure_in_last_box(&mut self, id: InstanceId) {
+        let root = self.find_root(id);
+        if self.unheld(root) || self.l.stored_stamps.get(id) == self.l.stamps.get(id) {
+            return;
+        }
+        let Some((width, height, scale, text_box)) = self
+            .l
+            .records
+            .get(id)
+            .filter(|record| record.text.is_some())
+            .map(|record| (record.content.w / record.scale, record.content.h / record.scale, record.scale, record.text_box.get()))
+        else {
+            return;
+        };
+        let info = self.layout_text(id, text_box.unwrap_or(width), height, scale, false);
+        self.l.held_bounds.remove(&id);
+        let n = self.l.ids.n;
+        self.set_vector(id, n.TextBounds, info.absolute_x, info.absolute_y);
+        let fits = self.text_fits(id, &info, width, height);
+        self.set_bool(id, n.TextFits, fits);
+    }
+
+    /// Whether a text object's text as laid out fits its content box (local px)
+    fn text_fits(&self, id: InstanceId, info: &TextMeasure, box_w: f64, box_h: f64) -> bool {
+        let n = self.l.ids.n;
+        let slack_w = lmax(1e-6, box_w * 4.0 * f64::from(f32::EPSILON));
+        let slack_h = lmax(1e-6, box_h * 4.0 * f64::from(f32::EPSILON));
+        // (the text as laid out, not TextBounds rounded up to whole logical px: measure.rs text_bounds; a single line of text
+        // that neither wraps nor scales fits on its width alone, and more lines than one need the box's height: Studio 0.751,
+        // recordings ui-text/size-sweep/2026-12-16-115244-62e0e2 and ui-text/fonts-sizes/2026-12-16-115242-084721, a 40 px
+        // line in a box 30 high fits and a line wider than its box does not;
+        // ui-layout/automatic-size/2026-12-16-115239-60530f, "Two\nlines" in 18 px, 36 high in a box 20 high, does not fit.
+        // What counts the height there is the label's AutomaticSize, not its lines: recordings of 2026-12-17,
+        // ui-text/text-alignment-pixels, three lines in a box 20 high without one fit, and ui-text/text-autosize, an 18 px line
+        // in a box AutomaticSize.X leaves 14 high does not.)
+        let automatic = self.code(id, n.AutomaticSize);
+        let height_counts = self.is_true(id, n.TextWrapped) || self.is_true(id, n.TextScaled) || (automatic != E::NONE && automatic != E::EMPTY);
+        info.layout_fits && info.fit_x <= box_w + slack_w && (!height_counts || info.fit_y <= box_h + slack_h)
+    }
+
     /// Whether a text object can hold its new TextBounds back (holds_text_bounds): not a TextBox, not TextScaled text, and not
     /// an AutomaticSize label this layout resized (measured: those read the new value at once).
     fn text_bounds_may_hold(&self, id: InstanceId, old: Option<&Record>, record: &Record) -> bool {
@@ -3559,22 +3603,7 @@ impl<'a> Pass<'a> {
             }
             let box_w = record.content.w / record.scale;
             let box_h = record.content.h / record.scale;
-            let slack_w = lmax(1e-6, box_w * 4.0 * f64::from(f32::EPSILON));
-            let slack_h = lmax(1e-6, box_h * 4.0 * f64::from(f32::EPSILON));
-            // (the text as laid out, not TextBounds rounded up to whole logical px: measure.rs text_bounds; a single line of text
-            // that neither wraps nor scales fits on its width alone, and more lines than one need the box's height: Studio 0.751,
-            // recordings ui-text/size-sweep/2026-12-16-115244-62e0e2 and ui-text/fonts-sizes/2026-12-16-115242-084721, a 40 px
-            // line in a box 30 high fits and a line wider than its box does not;
-            // ui-layout/automatic-size/2026-12-16-115239-60530f, "Two\nlines" in 18 px, 36 high in a box 20 high, does not fit.
-            // What counts the height there is the label's AutomaticSize, not its lines: recordings of 2026-12-17,
-            // ui-text/text-alignment-pixels, three lines in a box 20 high without one fit, and ui-text/text-autosize, an 18 px line
-            // in a box AutomaticSize.X leaves 14 high does not.)
-            let automatic = self.code(id, n_auto);
-            let height_counts = self.is_true(id, n.TextWrapped) || self.is_true(id, n.TextScaled) || (automatic != E::NONE && automatic != E::EMPTY);
-            let fits = !self.loose
-                && info.layout_fits
-                && info.fit_x <= box_w + slack_w
-                && (!height_counts || info.fit_y <= box_h + slack_h);
+            let fits = !self.loose && self.text_fits(id, &info, box_w, box_h);
             self.set_bool(id, n_fits, fits);
             record.text = Some(info);
         }

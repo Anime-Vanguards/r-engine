@@ -1,0 +1,51 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 49 of 49 lines all 2 sessions print alike; frame time 240.3 fps (mean 4.16 ms, sd 0.78 ms, 2.00-5.99 ms over 60 Heartbeats) / 240.5 fps (mean 4.16 ms, sd 0.60 ms, 3.00-6.00 ms over 60 Heartbeats); recording parity/gui_layout_read_limit/2026-12-20-070034-5bf315
+# captured: 2026-12-20
+size in thread: 100 then 100, later 101
+size in defer: 100 then 100, later 101
+size in PreRender: 100 then 100, later 101
+size in RenderStepped: 100 then 100, later 101
+size in PreAnimation: 100 then 100, later 101
+size in PreSimulation: 100 then 100, later 101
+size in PostSimulation: 100 then 100, later 101
+size in Heartbeat: 100 then 100, later 101
+size in bindable: 100 then 100, later 101
+size in property: 100 then 100, later 101
+size in layout: 100 then 100, later 101
+size in layout-bindable: 100 then 100, later 101
+size in layout-spawn: 100 then 100, later 101
+after 40 clean reads in thread: 60 then 60, later 61
+after 40 clean position reads in thread: 60 then 60, later 61
+after 40 clean reads of its ScreenGui in thread: 100 then 100, later 101
+after 40 writes unread in thread: 100 then 100, later 101
+after 40 changed reads of another GUI in thread: all 40 | 100 then 100, later 101
+after 40 changed reads of another object in thread: all 40 | 100 then 100, later 101
+after a full loop on another GUI in thread: 100 then 100 | 100 then 100, later 101
+after 40 clean reads in layout: 60 then 60, later 61
+after 40 clean position reads in layout: 60 then 60, later 61
+after 40 clean reads of its ScreenGui in layout: 100 then 100, later 101
+after 40 writes unread in layout: 100 then 100, later 101
+after 40 changed reads of another GUI in layout: all 40 | 100 then 100, later 101
+after 40 changed reads of another object in layout: all 40 | 100 then 100, later 101
+after a full loop on another GUI in layout: 100 then 100 | 100 then 100, later 101
+two handlers of 60: all 60 | all 60
+PostSimulation 60, then a layout handler's 60: all 60 | all 60
+Heartbeat 60, then a layout handler's 60: all 60 | all 60
+two flushes of 60: all 60 | all 60
+AbsolutePosition in thread: 100 then 100, later 101
+AbsolutePosition in layout: 100 then 100, later 101
+AbsoluteRotation in thread: 100 then 100, later 101
+AbsoluteRotation in layout: 100 then 100, later 101
+TextFits in thread: 100 then -1, later 101
+TextFits in layout: 100 then -1, later 101
+TextBounds in thread: all 260, later 260
+TextBounds in layout: all 260, later 260
+AbsoluteContentSize in thread: 100 then 100, later 101
+AbsoluteContentSize in layout: 100 then 100, later 101
+AbsoluteCellSize in thread: 100 then 100, later 101
+AbsoluteCellSize in layout: 100 then 100, later 101
+AbsoluteCanvasSize in thread: 100 then 100, later 101
+AbsoluteCanvasSize in layout: 100 then 100, later 101
+AbsoluteWindowSize in thread: 100 then 100, later 101
+AbsoluteWindowSize in layout: 100 then 100, later 101
+CanvasPosition in thread: 100 then 100, later 100
+CanvasPosition in layout: 100 then 100, later 100

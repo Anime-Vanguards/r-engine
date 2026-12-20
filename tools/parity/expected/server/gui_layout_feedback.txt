@@ -1,0 +1,77 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 75 of 75 lines all 2 sessions print alike; frame time 236.1 fps (mean 4.24 ms, sd 1.13 ms, 1.01-7.96 ms over 60 Heartbeats) / 239.1 fps (mean 4.18 ms, sd 0.86 ms, 2.00-6.25 ms over 60 Heartbeats); recording parity-server/gui_layout_feedback/2026-12-20-045609-e4018f
+# captured: 2026-12-20
+label-both write: Heartb+2 / Heartb+2 / Heartb+2 / Heartb+2 / Heartb+2 / Heartb+2
+label-both read+write: Heartb+100 / Heartb+100 / Heartb+100 / Heartb+100 / Heartb+100 / Heartb+100
+label-both write+read: Heartb+102 / Heartb+102 / Heartb+102 / Heartb+102 / Heartb+102 / Heartb+102
+label-both-fine write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+label-both-fine read+write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+label-both-fine write+read: Heartb+54 / Heartb+54 / Heartb+54 / Heartb+54 / Heartb+53 / Heartb+52
+label-both-mid write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+label-both-mid read+write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+label-both-mid write+read: Heartb+57 / Heartb+57 / Heartb+54 / Heartb+56 / Heartb+58 / Heartb+57
+label-bounds write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+label-bounds read+write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+label-bounds write+read: Heartb+51 / Heartb+51 / Heartb+51 / Heartb+51 / Heartb+51 / Heartb+51
+label-size write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+label-size read+write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+label-size write+read: Heartb+51 / Heartb+51 / Heartb+51 / Heartb+51 / Heartb+51 / Heartb+51
+frame-size write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+frame-size read+write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+frame-size write+read: Heartb+80 / 0 / 0 / 0 / 0 / 0
+frame-size-twice write: Heartb+2 / Heartb+2 / Heartb+2 / Heartb+2 / Heartb+2 / Heartb+2
+frame-size-twice read+write: Heartb+200 / Heartb+200 / Heartb+200 / Heartb+200 / Heartb+200 / Heartb+200
+frame-size-twice write+read: Heartb+202 / Heartb+202 / Heartb+202 / Heartb+202 / Heartb+202 / Heartb+202
+frame-position write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+frame-position read+write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+frame-position write+read: Heartb+80 / 0 / 0 / 0 / 0 / 0
+frame-rotation write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+frame-rotation read+write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+frame-rotation write+read: Heartb+80 / 0 / 0 / 0 / 0 / 0
+list-content write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+list-content read+write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+list-content write+read: Heartb+80 / 0 / 0 / 0 / 0 / 0
+canvas-size write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+canvas-size read+write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+canvas-size write+read: Heartb+80 / 0 / 0 / 0 / 0 / 0
+text-fits write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+text-fits read+write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+text-fits write+read: Heartb+80 / 0 / 0 / 0 / 0 / 0
+settles-2 write: Heartb+1 / Heartb+1 / 0 / 0 / 0 / 0
+settles-2 read+write: Heartb+1 / Heartb+1 / 0 / 0 / 0 / 0
+settles-2 write+read: Heartb+2 / 0 / 0 / 0 / 0 / 0
+settles-3 write: Heartb+1 / Heartb+1 / Heartb+1 / 0 / 0 / 0
+settles-3 read+write: Heartb+1 / Heartb+1 / Heartb+1 / 0 / 0 / 0
+settles-3 write+read: Heartb+3 / 0 / 0 / 0 / 0 / 0
+settles-5 write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / 0
+settles-5 read+write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / 0
+settles-5 write+read: Heartb+5 / 0 / 0 / 0 / 0 / 0
+settles-10 write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+settles-10 read+write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+settles-10 write+read: Heartb+10 / 0 / 0 / 0 / 0 / 0
+settles-20 write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+settles-20 read+write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+settles-20 write+read: Heartb+20 / 0 / 0 / 0 / 0 / 0
+settles-40 write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+settles-40 read+write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+settles-40 write+read: Heartb+40 / 0 / 0 / 0 / 0 / 0
+settles-100 write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+settles-100 read+write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+settles-100 write+read: Heartb+80 / 0 / 0 / 0 / 0 / 0
+from-PreAnimation size write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+from-PreAnimation size read+write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+from-PreAnimation size write+read: Heartb+80 / 0 / 0 / 0 / 0 / 0
+from-PreAnimation label write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+from-PreAnimation label read+write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+from-PreAnimation label write+read: Heartb+57 / Heartb+57 / Heartb+54 / Heartb+56 / Heartb+58 / Heartb+57
+from-PreSimulation size write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+from-PreSimulation size read+write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+from-PreSimulation size write+read: Heartb+80 / 0 / 0 / 0 / 0 / 0
+from-PreSimulation label write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+from-PreSimulation label read+write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+from-PreSimulation label write+read: Heartb+57 / Heartb+57 / Heartb+54 / Heartb+56 / Heartb+58 / Heartb+57
+from-Heartbeat size write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+from-Heartbeat size read+write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+from-Heartbeat size write+read: Heartb+80 / 0 / 0 / 0 / 0 / 0
+from-Heartbeat label write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+from-Heartbeat label read+write: Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1 / Heartb+1
+from-Heartbeat label write+read: Heartb+57 / Heartb+57 / Heartb+54 / Heartb+56 / Heartb+58 / Heartb+57

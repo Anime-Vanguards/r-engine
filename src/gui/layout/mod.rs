@@ -461,8 +461,21 @@ pub struct LayoutChurnEntry {
     pub scroll_moved: u64,
 }
 
+/// How many reads of one object's layout properties lay a changed GUI out in a frame: all its properties and all scripts' reads
+/// together, wherever they run, those that find nothing changed included, and each write of a ScrollingFrame's CanvasPosition (its
+/// reads count for nothing). A later read gets the value as last laid out (install.rs `ensure_read`); only a changed text is still
+/// measured, in the box it was last laid out in (pass.rs `measure_in_last_box`). The count starts again at the frame's layout
+/// ([`Layout::restart_reads`]). Measured in Studio 0.751 play tests, client and server alike:
+/// tools/parity/probes/gui_layout_read_limit.luau, gui_layout_read_text.luau, gui_layout_feedback.luau.
+pub const READS_A_FRAME: u32 = 100;
+
 /// The layout's persistent state (the module-level tables of runtime/layout/init.luau).
 pub struct Layout {
+    /// The `read_span` scripts last read each object's layout in and how many reads they made in it ([`READS_A_FRAME`])
+    reads: Slots<(u64, u32)>,
+    /// How many times the count of reads started again, and whether any was counted since
+    read_span: u64,
+    was_read: bool,
     pub ids: Ids,
     pub pixel_scale: f64,
     pub edit_mode: bool,
@@ -588,6 +601,9 @@ impl Layout {
     pub fn new(reflection: &std::sync::Arc<Reflection>, options: &crate::Options) -> Layout {
         let server = options.server();
         Layout {
+            reads: Slots::default(),
+            read_span: 0,
+            was_read: false,
             ids: Ids::of(reflection),
             // (a server lays its GUI out on an 800 x 600 screen with no inset and no device scale: measured in Roblox 0.747, a
             // ScreenGui's AbsoluteSize, and a (0.5, 0.25) frame at (0.5, 0.5) in it 400 x 150 at (400, 300))
@@ -894,6 +910,41 @@ impl Layout {
             && self.root_stamps.get(root).copied() == Some(self.stamps.get(root).copied().unwrap_or(0))
     }
 
+    /// Counts a script's read of `id`'s layout; whether it lays a changed GUI out ([`READS_A_FRAME`])
+    pub(crate) fn take_read(&mut self, id: InstanceId) -> bool {
+        let made = self.reads_made(id);
+        if made >= READS_A_FRAME {
+            return false;
+        }
+        self.reads.set(id, (self.read_span, made + 1));
+        self.was_read = true;
+        true
+    }
+
+    /// Whether a read of `id`'s layout would lay a changed GUI out, none counted
+    pub(crate) fn reads_left(&self, id: InstanceId) -> bool {
+        self.reads_made(id) < READS_A_FRAME
+    }
+
+    fn reads_made(&self, id: InstanceId) -> u32 {
+        self.reads.get(id).filter(|read| read.0 == self.read_span).map_or(0, |read| read.1)
+    }
+
+    /// The frame's layout is done: every object's reads count from none again. So PreRender's handlers share their reads with the
+    /// simulation step and Heartbeat before them (a server's Heartbeat with its frame), and the handlers of the signals this layout
+    /// raised have new ones (Studio 0.751: tools/parity/probes/gui_layout_read_text.luau).
+    pub(crate) fn restart_reads(&mut self) {
+        if self.was_read {
+            self.was_read = false;
+            self.read_span += 1;
+        }
+    }
+
+    /// Whether the frame's layout has reads to start again ([`Self::restart_reads`])
+    pub(crate) fn was_read(&self) -> bool {
+        self.was_read
+    }
+
     /// The frame's layout point: a client lays every changed GUI out once a frame, after the render step's bindings and before
     /// PreRender, for nothing a script pays (install.rs `ensure` charges only a tree changed after this point).
     pub fn mark_frame_layout(&mut self) {
@@ -1125,6 +1176,7 @@ impl Layout {
         self.pseudo_flags.get_mut().take(id);
         self.stamps.take(id);
         self.stored_stamps.take(id);
+        self.reads.take(id);
         self.size_memo.take(id);
         self.root_stamps.take(id);
         self.root_generations.take(id);

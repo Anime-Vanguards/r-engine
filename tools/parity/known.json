@@ -1263,6 +1263,50 @@
 			"why": "Studio's GUI here is drawn at 1.5 device pixels per unit (a 2880x1620 view for a 1920x1080 GUI), so sizes and positions land on thirds of a unit (217.333); r-engine lays out at one pixel per unit. A difference of the rendered client, not a layout rule (C8)"
 		}
 	],
+	"gui_layout_feedback": [
+		{
+			"line": "label-both read+write:",
+			"why": "not the count of reads: at device scale 1.5 a client's TextBounds signal does not fire at the steps to UIScale 2.4 and 2.5, though TextBounds itself reads r-engine's heights there (gui_layout_read_points, \"bounds\"); with those two steps silent the same count of 100 reads gives this line exactly, and a server, at scale 1, prints r-engine's line; why the signal is silent is open as TEXTBOUNDS-SIGNAL-STEPS"
+		},
+		{
+			"line": "label-both write+read:",
+			"why": "not the count of reads: at device scale 1.5 a client's TextBounds signal does not fire at the steps to UIScale 2.4 and 2.5, though TextBounds itself reads r-engine's heights there (gui_layout_read_points, \"bounds\"); with those two steps silent the same count of 100 reads gives this line exactly, and a server, at scale 1, prints r-engine's line; why the signal is silent is open as TEXTBOUNDS-SIGNAL-STEPS"
+		},
+		{
+			"line": "label-bounds write+read:",
+			"why": "not the count of reads: at device scale 1.5 a client's TextBounds signal does not fire at the steps to UIScale 2.4 and 2.5, though TextBounds itself reads r-engine's heights there (gui_layout_read_points, \"bounds\"); with those two steps silent the same count of 100 reads gives this line exactly, and a server, at scale 1, prints r-engine's line; why the signal is silent is open as TEXTBOUNDS-SIGNAL-STEPS"
+		},
+		{
+			"line": "label-both-fine write+read:",
+			"why": "the runs follow which small steps of the UIScale change TextBounds, whole pixels of a measured text: r-engine's differ by 1 to 4 runs in some frames and the frames end alike; which steps differ is not recorded, open as TEXTBOUNDS-SIGNAL-STEPS"
+		},
+		{
+			"line": "label-both-mid write+read:",
+			"why": "the runs follow which small steps of the UIScale change TextBounds, whole pixels of a measured text: r-engine's differ by 1 to 4 runs in some frames and the frames end alike; which steps differ is not recorded, open as TEXTBOUNDS-SIGNAL-STEPS"
+		},
+		{
+			"line": "from-PreRender label write+read:",
+			"why": "the runs follow which small steps of the UIScale change TextBounds, whole pixels of a measured text: r-engine's differ by 1 to 4 runs in some frames and the frames end alike; which steps differ is not recorded, open as TEXTBOUNDS-SIGNAL-STEPS"
+		},
+		{
+			"line": "from-PreAnimation label write+read:",
+			"why": "the runs follow which small steps of the UIScale change TextBounds, whole pixels of a measured text: r-engine's differ by 1 to 4 runs in some frames and the frames end alike; which steps differ is not recorded, open as TEXTBOUNDS-SIGNAL-STEPS"
+		},
+		{
+			"line": "from-PreSimulation label write+read:",
+			"why": "the runs follow which small steps of the UIScale change TextBounds, whole pixels of a measured text: r-engine's differ by 1 to 4 runs in some frames and the frames end alike; which steps differ is not recorded, open as TEXTBOUNDS-SIGNAL-STEPS"
+		},
+		{
+			"line": "from-Heartbeat label write+read:",
+			"why": "the runs follow which small steps of the UIScale change TextBounds, whole pixels of a measured text: r-engine's differ by 1 to 4 runs in some frames and the frames end alike; which steps differ is not recorded, open as TEXTBOUNDS-SIGNAL-STEPS"
+		}
+	],
+	"gui_layout_read_text": [
+		{
+			"line": "RenderStepped then PreRender:",
+			"why": "not the count of reads (RenderStepped and PreRender share it: gui_layout_read_points): a PreRender handler connected while RenderStepped fires first runs at the next frame in Studio, in the same frame in r-engine; open as RENDER-EVENTS-CONNECT"
+		}
+	],
 	"gui_objects_at_position": [
 		{
 			"line": "args [Child,Low,Base,OnBoard] error Argument 2 missing or nil ok 0 ok 14",

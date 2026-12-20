@@ -1,0 +1,45 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 43 of 43 lines all 2 sessions print alike; frame time 240.1 fps (mean 4.17 ms, sd 0.86 ms, 2.00-6.01 ms over 60 Heartbeats) / 238.9 fps (mean 4.19 ms, sd 0.91 ms, 0.99-6.02 ms over 60 Heartbeats); recording parity-server/gui_layout_read_limit/2026-12-20-070218-ab23c5
+# captured: 2026-12-20
+size in thread: 100 then 100, later 101
+size in defer: 100 then 100, later 101
+size in PreAnimation: 100 then 100, later 101
+size in PreSimulation: 100 then 100, later 101
+size in PostSimulation: 100 then 100, later 101
+size in Heartbeat: 100 then 100, later 101
+size in bindable: 100 then 100, later 101
+size in property: 100 then 100, later 101
+size in layout: 100 then 100, later 101
+size in layout-bindable: 100 then 100, later 101
+size in layout-spawn: 100 then 100, later 101
+after 40 clean reads in thread: 60 then 60, later 61
+after 40 clean position reads in thread: 60 then 60, later 61
+after 40 clean reads of its ScreenGui in thread: 100 then 100, later 101
+after 40 writes unread in thread: 100 then 100, later 101
+after 40 changed reads of another GUI in thread: all 40 | 100 then 100, later 101
+after 40 changed reads of another object in thread: all 40 | 100 then 100, later 101
+after a full loop on another GUI in thread: 100 then 100 | 100 then 100, later 101
+after 40 clean reads in layout: 60 then 60, later 61
+after 40 clean position reads in layout: 60 then 60, later 61
+after 40 clean reads of its ScreenGui in layout: 100 then 100, later 101
+after 40 writes unread in layout: 100 then 100, later 101
+after 40 changed reads of another GUI in layout: all 40 | 100 then 100, later 101
+after 40 changed reads of another object in layout: all 40 | 100 then 100, later 101
+after a full loop on another GUI in layout: 100 then 100 | 100 then 100, later 101
+two handlers of 60: all 60 | all 60
+PostSimulation 60, then a layout handler's 60: all 60 | all 60
+Heartbeat 60, then a layout handler's 60: all 60 | all 60
+two flushes of 60: all 60 | all 60
+AbsolutePosition in thread: 100 then 100, later 101
+AbsolutePosition in layout: 100 then 100, later 101
+AbsoluteRotation in thread: 100 then 100, later 101
+AbsoluteRotation in layout: 100 then 100, later 101
+AbsoluteContentSize in thread: 100 then 100, later 101
+AbsoluteContentSize in layout: 100 then 100, later 101
+AbsoluteCellSize in thread: 100 then 100, later 101
+AbsoluteCellSize in layout: 100 then 100, later 101
+AbsoluteCanvasSize in thread: 100 then 100, later 101
+AbsoluteCanvasSize in layout: 100 then 100, later 101
+AbsoluteWindowSize in thread: 100 then 100, later 101
+AbsoluteWindowSize in layout: 100 then 100, later 101
+CanvasPosition in thread: 100 then 100, later 100
+CanvasPosition in layout: 100 then 100, later 100

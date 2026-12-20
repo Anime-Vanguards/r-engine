@@ -1,0 +1,83 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 81 of 81 lines all 2 sessions print alike; frame time 240.9 fps (mean 4.15 ms, sd 1.09 ms, 2.00-6.06 ms over 60 Heartbeats) / 242.7 fps (mean 4.12 ms, sd 0.78 ms, 1.99-5.98 ms over 60 Heartbeats); recording parity/gui_layout_feedback/2026-12-20-045351-371e6c
+# captured: 2026-12-20
+label-both write: PreRen+2 / PreRen+2 / PreRen+2 / PreRen+2 / PreRen+2 / PreRen+2
+label-both read+write: PreRen+94 / PreRen+94 / PreRen+93 / PreRen+94 / PreRen+94 / PreRen+94
+label-both write+read: PreRen+96 / PreRen+96 / PreRen+96 / PreRen+96 / PreRen+96 / PreRen+96
+label-both-fine write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+label-both-fine read+write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+label-both-fine write+read: PreRen+54 / PreRen+54 / PreRen+54 / PreRen+53 / PreRen+54 / PreRen+55
+label-both-mid write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+label-both-mid read+write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+label-both-mid write+read: PreRen+57 / PreRen+56 / PreRen+58 / PreRen+58 / PreRen+58 / PreRen+58
+label-bounds write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+label-bounds read+write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+label-bounds write+read: PreRen+13 / 0 / 0 / 0 / 0 / 0
+label-size write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+label-size read+write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+label-size write+read: PreRen+51 / PreRen+51 / PreRen+51 / PreRen+51 / PreRen+51 / PreRen+51
+frame-size write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+frame-size read+write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+frame-size write+read: PreRen+80 / 0 / 0 / 0 / 0 / 0
+frame-size-twice write: PreRen+2 / PreRen+2 / PreRen+2 / PreRen+2 / PreRen+2 / PreRen+2
+frame-size-twice read+write: PreRen+200 / PreRen+200 / PreRen+200 / PreRen+200 / PreRen+200 / PreRen+200
+frame-size-twice write+read: PreRen+202 / PreRen+202 / PreRen+202 / PreRen+202 / PreRen+202 / PreRen+202
+frame-position write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+frame-position read+write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+frame-position write+read: PreRen+80 / 0 / 0 / 0 / 0 / 0
+frame-rotation write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+frame-rotation read+write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+frame-rotation write+read: PreRen+80 / 0 / 0 / 0 / 0 / 0
+list-content write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+list-content read+write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+list-content write+read: PreRen+80 / 0 / 0 / 0 / 0 / 0
+canvas-size write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+canvas-size read+write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+canvas-size write+read: PreRen+80 / 0 / 0 / 0 / 0 / 0
+text-fits write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+text-fits read+write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+text-fits write+read: PreRen+80 / 0 / 0 / 0 / 0 / 0
+settles-2 write: PreRen+1 / PreRen+1 / 0 / 0 / 0 / 0
+settles-2 read+write: PreRen+1 / PreRen+1 / 0 / 0 / 0 / 0
+settles-2 write+read: PreRen+2 / 0 / 0 / 0 / 0 / 0
+settles-3 write: PreRen+1 / PreRen+1 / PreRen+1 / 0 / 0 / 0
+settles-3 read+write: PreRen+1 / PreRen+1 / PreRen+1 / 0 / 0 / 0
+settles-3 write+read: PreRen+3 / 0 / 0 / 0 / 0 / 0
+settles-5 write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / 0
+settles-5 read+write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / 0
+settles-5 write+read: PreRen+5 / 0 / 0 / 0 / 0 / 0
+settles-10 write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+settles-10 read+write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+settles-10 write+read: PreRen+10 / 0 / 0 / 0 / 0 / 0
+settles-20 write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+settles-20 read+write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+settles-20 write+read: PreRen+20 / 0 / 0 / 0 / 0 / 0
+settles-40 write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+settles-40 read+write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+settles-40 write+read: PreRen+40 / 0 / 0 / 0 / 0 / 0
+settles-100 write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+settles-100 read+write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+settles-100 write+read: PreRen+80 / 0 / 0 / 0 / 0 / 0
+from-PreRender size write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+from-PreRender size read+write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+from-PreRender size write+read: PreRen+80 / 0 / 0 / 0 / 0 / 0
+from-PreRender label write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+from-PreRender label read+write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+from-PreRender label write+read: PreRen+57 / PreRen+56 / PreRen+58 / PreRen+58 / PreRen+58 / PreRen+58
+from-PreAnimation size write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+from-PreAnimation size read+write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+from-PreAnimation size write+read: PreRen+80 / 0 / 0 / 0 / 0 / 0
+from-PreAnimation label write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+from-PreAnimation label read+write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+from-PreAnimation label write+read: PreRen+57 / PreRen+56 / PreRen+58 / PreRen+58 / PreRen+58 / PreRen+58
+from-PreSimulation size write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+from-PreSimulation size read+write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+from-PreSimulation size write+read: PreRen+80 / 0 / 0 / 0 / 0 / 0
+from-PreSimulation label write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+from-PreSimulation label read+write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+from-PreSimulation label write+read: PreRen+57 / PreRen+56 / PreRen+58 / PreRen+58 / PreRen+58 / PreRen+58
+from-Heartbeat size write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+from-Heartbeat size read+write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+from-Heartbeat size write+read: PreRen+80 / 0 / 0 / 0 / 0 / 0
+from-Heartbeat label write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+from-Heartbeat label read+write: PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1 / PreRen+1
+from-Heartbeat label write+read: PreRen+57 / PreRen+56 / PreRen+58 / PreRen+58 / PreRen+58 / PreRen+58

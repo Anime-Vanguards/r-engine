@@ -1,0 +1,28 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 26 of 26 lines all 2 sessions print alike; frame time 240.6 fps (mean 4.16 ms, sd 0.92 ms, 2.99-7.99 ms over 60 Heartbeats) / 240.4 fps (mean 4.16 ms, sd 1.03 ms, 1.99-6.12 ms over 60 Heartbeats); recording parity-server/gui_layout_read_text/2026-12-20-080518-f498d1
+# captured: 2026-12-20
+TextBounds after Text: all 260, 260 signals
+TextBounds after TextSize: all 260, 260 signals
+TextBounds after UIScale: 100, 101 signals
+TextBounds after Size: 100, 101 signals
+TextFits after Text: all 260, 260 signals
+AbsoluteSize after Text: 100, 101 signals
+TextBounds after Text, AutomaticSize: all 260, 260 signals
+size after 40 clean TextBounds reads: 60
+size after 40 TextBounds reads of changed text: 60
+size after 40 reads of its list's AbsoluteContentSize: 100
+size after 40 ApplyLayout calls of its list: 100
+size after 40 CanvasPosition reads: 100
+size after 40 CanvasPosition writes: 60
+content after 40 reads of its container: 100
+content after ApplyLayout each time: 100
+PreAnimation then PreSimulation: all 60 | 40
+PreSimulation then PostSimulation: all 60 | 40
+PostSimulation then Heartbeat: all 60 | 40
+Heartbeat then PreAnimation: all 60 | all 60
+wait, Heartbeat, its deferred: all 60 | 40 | 0
+last point, then the layout's signal: all 60 | all 60
+signals of 260 changes read: 101
+text, one handler: 80 0 0 0 0 0
+text, two handlers: 1022 0 0 0 0 0
+text, three handlers, every other change: 1515 0 0 0 0 0
+text, five handlers, every third change capped: 3000 0 0 0 0 0

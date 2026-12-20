@@ -1,0 +1,9 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 7 of 8 lines all 2 sessions print alike; frame time 240.9 fps (mean 4.15 ms, sd 0.83 ms, 2.00-6.00 ms over 60 Heartbeats) / 241.5 fps (mean 4.14 ms, sd 0.74 ms, 2.46-5.98 ms over 60 Heartbeats); recording parity/gui_layout_read_points/2026-12-20-084459-ebc200
+# captured: 2026-12-20
+in PreRender PreRender PreAnimation Heartbeat new RenderStepped RenderStepped PreRender PreAnimation Heartbeat RenderStepped
+bind and RenderStepped: all | 40
+bind and PreRender: all | 40
+RenderStepped and PreRender: all | 40
+Heartbeat and bind: all | 40
+Heartbeat and PreRender: all | 40
+bounds 0:20 1:22 2:24 3:26 4:28 5:30 6:32 7:34 8:36 9:38 10:40 11:42 12:44 13:46 14:48 15:50 16:52 17:54 18:56 19:58
