@@ -19,9 +19,11 @@
 //!   by: for an R15 Humanoid the model's RightHand and the Humanoid's root part (HumanoidRootPart); for an R6 one its Right Arm and
 //!   its Torso holding a joint named Right Shoulder. Without them it stays in the model unequipped, and fires nothing either way.
 //!   A handler connected to Equipped while the tool is equipped (Connect or Once) is called once at the next resumption point, with
-//!   the Mouse, on either side, the tool old or new, in a character or another model, and a thread that calls Equipped:Wait() then
-//!   resumes so: one connected k frames after the equip is called the frame it connects, and the handlers connected before are not
-//!   called again; none is called so after the tool left, and Unequipped never is ([`connected`], [`waiting`]). A tool that arrives
+//!   the Mouse, on either side, the tool old or new, in a character or another model: one connected k frames after the equip is
+//!   called the frame it connects, and the handlers connected before are not called again; none is called so after the tool left,
+//!   and Unequipped never is. A client's thread that calls Equipped:Wait() then is not resumed: it waits for the next equip (a
+//!   Studio 0.751 play test, three sessions alike: recording parity-loopback/character_equipped/2026-12-20-083201-029c30); a
+//!   server's resumes as a handler is called, which no recording has yet ([`connected_in_state`], [`waiting_in_state`]). A tool that arrives
 //!   at a client as a new instance fires Equipped as it arrives, so a handler connected in ChildAdded hears it this way.
 //! - **The grip.** An equipped tool with a handle is held by a Weld named RightGrip in the arm: Part0 the arm, Part1 the handle, C0
 //!   an R15 hand's RightGripAttachment's CFrame when it has one (as the side that makes the grip holds it: a client's copy of the
@@ -860,10 +862,13 @@ pub(crate) fn connected_in_state(state: &mut State, reflection: &Reflection, sig
 }
 
 /// A thread about to wait on a `Tool.Equipped` signal while at least one tool is equipped (lua/types.rs Wait):
-/// Equipped of a tool equipped now resumes it at the next resumption point, with the Mouse, and the thread is taken;
-/// any other comes back to wait as before.
+/// on a server, Equipped of a tool equipped now resumes it at the next resumption point, with the Mouse, and the thread is
+/// taken; a client's, and any other, comes back to wait for the next one (the module's "Equipped").
 #[inline(never)]
 pub(crate) fn waiting_in_state(state: &mut State, reflection: &Reflection, signal: crate::signal::SignalId, thread: LuaThread) -> Option<LuaThread> {
+    if !state.collection.tools.server {
+        return Some(thread);
+    }
     replay_in_state(state, reflection, signal, crate::scheduler::JobTarget::Thread(thread), crate::cost::RESUMED_SIGNAL_WAIT).err()
 }
 

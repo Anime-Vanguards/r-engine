@@ -1064,6 +1064,79 @@ return {
     assert!(has(&lines, "client[2] print: unequipped 2 0"), "{lines:?}");
 }
 
+/// A tool that is equipped already (services/tools.rs "Equipped"): a client's handler connected then is called at once, while its
+/// thread that calls Equipped:Wait() then waits for the next equip; a server's thread is resumed at once
+#[test]
+fn a_clients_wait_for_equipped_takes_the_next_equip() {
+    let summary = run_pair(
+        "equipped-wait",
+        r##"
+local Players = game:GetService("Players")
+local function Character()
+	local Player = Players.LocalPlayer or Players:GetPlayers()[1]
+	while not (Player and Player.Character and Player.Character:FindFirstChild("RightHand") and Player.Character:FindFirstChildOfClass("Humanoid")) do
+		task.wait()
+		Player = Players.LocalPlayer or Players:GetPlayers()[1]
+	end
+	return Player.Character, Player
+end
+return {
+	Server = function()
+		local C, Player = Character()
+		local T = Instance.new("Tool")
+		T.Name = "T"
+		T.RequiresHandle = false
+		T.Parent = Player:FindFirstChildOfClass("Backpack")
+		task.wait(0.1)
+		local Equips = 1
+		C.Humanoid:EquipTool(T)
+		task.wait(0.05)
+		task.spawn(function()
+			T.Equipped:Wait()
+			print("waited", Equips)
+		end)
+		task.wait(0.4)
+		C.Humanoid:UnequipTools()
+		task.wait(0.2)
+		Equips = 2
+		C.Humanoid:EquipTool(T)
+	end,
+	Client = function()
+		local C = Character()
+		local T = C:WaitForChild("T")
+		local Equips = 1
+		C.ChildAdded:Connect(function(X)
+			if X == T then
+				Equips += 1
+			end
+		end)
+		task.wait(0.05)
+		T.Equipped:Connect(function()
+			print("heard", Equips)
+		end)
+		task.spawn(function()
+			T.Equipped:Wait()
+			print("waited", Equips)
+		end)
+		while Equips < 2 do
+			task.wait()
+		end
+		task.wait(0.1)
+		print("@done")
+	end,
+}
+"##,
+        None,
+        &["--seconds", "4"],
+    );
+    let lines = lines(&summary);
+    assert!(has(&lines, "client print: heard 1"), "{lines:?}");
+    assert!(has(&lines, "client print: heard 2"), "{lines:?}");
+    assert!(has(&lines, "client print: waited 2"), "{lines:?}");
+    assert!(!has(&lines, "client print: waited 1"), "{lines:?}");
+    assert!(has(&lines, "server print: waited 1"), "{lines:?}");
+}
+
 /// A client's own moves of its tools (services/tools.rs "A client's own tools"): its equip reaches its server and the session's
 /// other client, its unequip the frame after comes after it and is not undone by its own move sent back, and the server's Activated
 /// fires for its Activate

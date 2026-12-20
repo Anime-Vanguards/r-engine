@@ -756,7 +756,7 @@ fn wait_signal(lua: &Lua, engine: &Engine, args: LuaMultiValue) -> Ret {
         if flags & crate::signal::FLAG_TOUCH != 0 && engine.options.physics {
             crate::world::physics::events::subscribe(engine, &mut state, id)?;
         }
-        // (an equipped Tool's Equipped resumes it at the next resumption point: services/tools.rs)
+        // (an equipped Tool's Equipped resumes a server's at the next resumption point: services/tools.rs)
         if (flags & crate::signal::FLAG_EQUIPPED) != 0 && state.collection.tools.has_held() {
             if let Some(thread) = crate::services::tools::waiting_in_state(&mut state, &engine.reflection, id, thread) {
                 state.signals.wait(id, thread);
