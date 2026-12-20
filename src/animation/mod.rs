@@ -2218,6 +2218,9 @@ fn joint_pose_ahead(animations: &Animations, state: &State, reflection: &Reflect
             if joint.name.as_bytes() != part1 || (!clip.curve && joint.parent.as_bytes() != part0) {
                 continue;
             }
+            if !clip.drives(joint, time) {
+                continue;
+            }
             let (q, t) = clip::sample_bracketed(&joint.keys, time, clip.even, bracket, false);
             layers.push((rank, track.weight, q, t));
             if joint.rotation {
@@ -2407,8 +2410,12 @@ fn cached_single_pose(clip: &Clip, time: f32, weight: f32, scale: f32, constrain
     let mut all_finite = true;
     let mut values = Vec::with_capacity(clip.joints.len());
     for joint in &clip.joints {
-        let (q, t) = clip::sample_bracketed(&joint.keys, time, clip.even, bracket, turn);
-        let (mut rot, trans) = blend_single(weight, q, t);
+        let (mut rot, trans) = if clip.drives(joint, time) {
+            let (q, t) = clip::sample_bracketed(&joint.keys, time, clip.even, bracket, turn);
+            blend_single(weight, q, t)
+        } else {
+            (Quat::IDENTITY, Vec3A::ZERO)
+        };
         if !joint.rotation {
             rot = Quat::IDENTITY;
         }
@@ -2581,8 +2588,13 @@ fn pose_rig(
             } else {
                 let bracket = clip.bracket(time);
                 for &(ci, slot, rotates) in &binding.joints {
-                    let (q, t) = clip::sample_bracketed(&clip.joints[ci as usize].keys, time, clip.even, bracket, posing.turn);
-                    let (mut rot, trans) = blend_single(weight, q, t);
+                    let joint = &clip.joints[ci as usize];
+                    let (mut rot, trans) = if clip.drives(joint, time) {
+                        let (q, t) = clip::sample_bracketed(&joint.keys, time, clip.even, bracket, posing.turn);
+                        blend_single(weight, q, t)
+                    } else {
+                        (Quat::IDENTITY, Vec3A::ZERO)
+                    };
                     if !rotates {
                         rot = Quat::IDENTITY;
                     }
@@ -2694,6 +2706,9 @@ fn pose_multi(
         };
         let bracket = if samples.is_none() { clip.bracket(time) } else { clip::ClipBracket::General };
         for &(ci, slot, rotates) in &binding.joints {
+            if !clip.drives(&clip.joints[ci as usize], time) {
+                continue;
+            }
             let (q, t) = match &samples {
                 Some(sampled) => sampled[ci as usize],
                 None => clip::sample_bracketed(&clip.joints[ci as usize].keys, time, clip.even, bracket, turn),

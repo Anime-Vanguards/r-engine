@@ -38,8 +38,9 @@ fn easing_ends_and_legacy_directions() {
 #[test]
 fn sampling_holds_and_interpolates() {
     let keys = [key(0.5, 1.0, 0, 0), key(1.5, 3.0, 0, 0)];
-    // (before the first key a sequence that is not packed leaves the joint at rest: measured, a 0.747 playing client)
-    assert_eq!(sample(&keys, 0.0, false, false).1.x, 0.0);
+    // (one key at the first time is held before it: studio_anim_sequence_edges, first. Two Keyframes at that time, recorded with none after
+    // them, leave the joint at rest: Clip::drives)
+    assert_eq!(sample(&keys, 0.0, false, false).1.x, 1.0);
     assert_eq!(sample(&keys, 1.0, false, false).1.x, 2.0);
     assert_eq!(sample(&keys, 9.0, false, false).1.x, 3.0);
     // (Constant with Out holds the earlier key, with In the later one)

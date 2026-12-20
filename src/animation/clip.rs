@@ -130,6 +130,8 @@ pub struct Clip {
     pub curve: bool,
     /// A KeyframeSequence that plays from its packed form ([`evenly_keyed`], [`pack`])
     pub even: bool,
+    /// The first Keyframe's time in a KeyframeSequence that isn't packed ([`Clip::drives`])
+    pub starts: f32,
     /// The FaceControls properties it drives: a CurveAnimation's FloatCurves in a Folder named FaceControls, wherever
     /// that is in the clip, each named after its property; a KeyframeSequence's NumberPoses in such a Folder in a
     /// Pose (measured, Studio 0.747: the rig's FaceControls instance, the one of that name, takes them)
@@ -150,6 +152,7 @@ impl Default for Clip {
             markers: Vec::new(),
             curve: false,
             even: false,
+            starts: 0.0,
             face: Vec::new(),
         }
     }
@@ -323,6 +326,7 @@ impl Clip {
         }
         clip.even = evenly_keyed(&clip.names, &joints, &clip.face, numbers_linear);
         clip.joints = joints;
+        clip.starts = starts(&clip.names);
         // (packed before the sort: a packed joint has a key in every keyframe, in the sequence's order)
         if clip.even {
             pack(&mut clip, &named_of, &marker_of);
@@ -400,6 +404,19 @@ impl Clip {
         ClipBracket::EvenMix { a: next - 1, b: next, alpha }
     }
 
+    /// Whether this clip moves `joint` at `time`. In a sequence that isn't packed a joint with one key at the first Keyframe's time holds
+    /// it before that. A joint that gets its first key later isn't moved until then, so a track of lower priority shows
+    /// (studio_anim_sequence_edges: first). Neither is one that two Keyframes at that first time pose: recorded for two Keyframes at 0.5 s
+    /// and none after them (keys, two-later eased). That it also holds with later keys, or over a lower track, is r-engine's own extension.
+    pub fn drives(&self, joint: &JointTrack, time: f32) -> bool {
+        if self.even || self.curve {
+            return true;
+        }
+        let Some(first) = joint.keys.first() else { return true };
+        let before = time < first.time;
+        !before || first.time <= self.starts && joint.keys.get(1).is_none_or(|second| second.time > first.time)
+    }
+
     /// The earliest keyframe named `name` (one whose time is no number is never found: [`pack`]).
     pub fn time_of(&self, name: &str) -> Option<f32> {
         self.names.iter().filter(|(t, n)| n == name && !t.is_nan()).map(|(t, _)| *t).reduce(f32::min)
@@ -425,6 +442,10 @@ fn evenly_keyed(keyframes: &[(f32, String)], joints: &[JointTrack], face: &[Valu
         && joints.iter().all(|joint| joint.keys.len() == times.len() && joint.keys.iter().all(|key| key.style == LINEAR))
         && numbers_linear
         && face.iter().all(|track| track.keys.len() == times.len())
+}
+
+fn starts(names: &[(f32, String)]) -> f32 {
+    names.iter().map(|(time, _)| *time).reduce(f32::min).unwrap_or(0.0)
 }
 
 /// How many steps a packed translation has each side of 0, and a packed quaternion component.
@@ -641,11 +662,7 @@ pub fn sample(keys: &[Key], time: f32, even: bool, turn: bool) -> (Quat, Vec3A) 
     }
     let next = keys.partition_point(|key| key.time <= time);
     if next == 0 {
-        // (a sequence that is not packed leaves a joint at rest before its first key, and a packed one holds it: only in captures
-        // of a 0.747 client and server from 2026-12-01, animation_clips.luau, not recorded again since)
-        if !even && !coarse {
-            return (Quat::IDENTITY, Vec3A::ZERO);
-        }
+        // (held before the first key, packed or not; a joint that starts later than its clip isn't asked for: [`Clip::drives`])
         return (turned(held(&keys[0])), keys[0].translation);
     }
     if next == keys.len() {

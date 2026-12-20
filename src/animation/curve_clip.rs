@@ -298,6 +298,7 @@ pub fn clip<T: Tree>(tree: &T, node: T::Node) -> Clip {
         markers: read.markers,
         curve: true,
         even: false,
+        starts: 0.0,
     }
 }
 
