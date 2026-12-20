@@ -2,6 +2,8 @@
 // delivery's public route alone, the request r-interface's assets make first (its docs/assets.md), with no API key, cookie or
 // broker of any kind. An asset that route refuses (401 or 403: not public) is an error, which the run reports. run.mjs starts it
 // for r-engine when R_ENGINE_ASSET_WORKER is not set, so cloud font families measure with their own faces (src/text_measure_cloud.rs).
+// Asset delivery answers 429 to a burst of requests (about twenty fonts on an empty cache): the worker then waits as long as it
+// asks, or a doubling time, and asks again, for up to a minute, inside the 90 s r-engine waits for a reply.
 //
 //   node tools/parity/public-asset-worker.mjs [--offline]
 //
@@ -15,18 +17,32 @@ import zlib from "node:zlib";
 
 const OFFLINE = process.argv.includes("--offline");
 const DELIVERY = "https://assetdelivery.roblox.com/v1/assetId/";
+const PATIENCE_MS = 60_000;
+
+// `url`'s answer, asked for again while the server says it is asked too often
+async function polite(url, options) {
+	const until = Date.now() + PATIENCE_MS;
+	for (let pause = 2_000; ; pause *= 2) {
+		const answer = await fetch(url, options);
+		if (answer.status !== 429) return answer;
+		const asked = Number(answer.headers.get("retry-after")) * 1000;
+		const wait = asked > 0 ? asked : pause;
+		if (Date.now() + wait > until) return answer;
+		await new Promise(done => setTimeout(done, wait));
+	}
+}
 
 // The asset's bytes by the public route: its location from asset delivery, then the file from there
 async function download(uri) {
 	const match = /^rbxassetid:\/\/(\d+)(?:\?version=(\d+))?$/.exec(uri);
 	if (!match) throw new Error(`${uri}: not an asset id this worker reads`);
 	const [, id, version] = match;
-	const answer = await fetch(DELIVERY + id + (version ? `?version=${version}` : ""), { redirect: "follow" });
+	const answer = await polite(DELIVERY + id + (version ? `?version=${version}` : ""), { redirect: "follow" });
 	if (answer.status === 401 || answer.status === 403) throw new Error(`${uri}: not public (asset delivery answered ${answer.status})`);
 	if (!answer.ok) throw new Error(`${uri}: asset delivery answered ${answer.status}`);
 	const located = await answer.json();
 	if (!located.location) throw new Error(`${uri}: asset delivery gave no location (${JSON.stringify(located.errors ?? located)})`);
-	const file = await fetch(located.location);
+	const file = await polite(located.location);
 	if (!file.ok) throw new Error(`${uri}: its file's server answered ${file.status}`);
 	const bytes = Buffer.from(await file.arrayBuffer());
 	// (a gzip body the server did not mark as encoded)
