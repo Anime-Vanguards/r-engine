@@ -6117,3 +6117,56 @@ fn a_solid_modelling_result_records_its_mesh() {
     assert_eq!(colours.into_iter().collect::<Vec<_>>(), vec![[0, 0, 255], [255, 0, 0]]);
     assert_eq!(solid.properties.get(&"InitialSize".into()), Some(&Variant::Vector3(rbx_dom_weak::types::Vector3::new(6.0, 4.0, 4.0))));
 }
+
+/// A MeshPart made from an EditableMesh (a clone of one, as a scene makes several) takes part in solid modelling with its mesh's
+/// triangles and UVs in a recording, which runs no physics (it stopped the run before: the mesh was reported as not emulated while
+/// the engine's state was borrowed). The result is a MeshPart (GeometryService's page: "If the input contained any MeshParts, then
+/// the results will always be MeshParts") whose mesh keeps the main mesh's UVs and gives the block's faces (0, 0) (parts/solid-modeling:
+/// "the UVs of faces originating from the other parts are given UVs of (0, 0)").
+#[test]
+fn a_mesh_parts_solid_modelling_result_records_its_uvs() {
+    let (_, _, scene, _) = record(
+        r#"
+        local AssetService = game:GetService("AssetService")
+        local Mesh = AssetService:CreateEditableMesh()
+        local Corners = {}
+        local function Corner(P)
+            local Key = `{P.X},{P.Y},{P.Z}`
+            Corners[Key] = Corners[Key] or Mesh:AddVertex(P)
+            return Corners[Key]
+        end
+        local TL, TR, BR, BL = Mesh:AddUV(Vector2.new(0.25, 0.25)), Mesh:AddUV(Vector2.new(0.75, 0.25)), Mesh:AddUV(Vector2.new(0.75, 0.75)), Mesh:AddUV(Vector2.new(0.25, 0.75))
+        for _, Face in { { Vector3.zAxis, Vector3.xAxis, Vector3.yAxis }, { -Vector3.zAxis, -Vector3.xAxis, Vector3.yAxis }, { Vector3.xAxis, -Vector3.zAxis, Vector3.yAxis }, { -Vector3.xAxis, Vector3.zAxis, Vector3.yAxis }, { Vector3.yAxis, Vector3.xAxis, -Vector3.zAxis }, { -Vector3.yAxis, Vector3.xAxis, Vector3.zAxis } } do
+            local N, R, U = Face[1], Face[2], Face[3]
+            local C = N * 2
+            local A, B, D, E = Corner(C + (U - R) * 2), Corner(C + (U + R) * 2), Corner(C + (R - U) * 2), Corner(C - (R + U) * 2)
+            Mesh:SetFaceUVs(Mesh:AddTriangle(E, D, B), { BL, BR, TR })
+            Mesh:SetFaceUVs(Mesh:AddTriangle(E, B, A), { BL, TR, TL })
+        end
+        local Cube = AssetService:CreateMeshPartAsync(Content.fromObject(Mesh)):Clone()
+        Cube.Anchored = true
+        Cube.Position = Vector3.new(0, 2, 0)
+        Cube.Parent = workspace
+        local Cutter = Instance.new("Part")
+        Cutter.Anchored = true
+        Cutter.Size = Vector3.new(6, 2, 3)
+        Cutter.Position = Vector3.new(0, 4, 1.5)
+        Cutter.Parent = workspace
+        local Result = game:GetService("GeometryService"):SubtractAsync(Cube, { Cutter })[1]
+        Result.Name = "Stepped"
+        Result.Parent = workspace
+        Cube:Destroy()
+        Cutter:Destroy()
+        "#,
+        3,
+    );
+    let stepped = instance(&scene, &["Stepped"]);
+    assert_eq!(stepped.class.as_str(), "MeshPart");
+    let Some(Variant::BinaryString(bytes)) = stepped.properties.get(&"REngineMesh".into()) else { panic!("no REngineMesh: {:?}", stepped.properties.keys()) };
+    assert_eq!(AsRef::<[u8]>::as_ref(bytes)[8..12], 2u32.to_le_bytes(), "version 2: with UVs");
+    let triangles = crate::world::csg::mesh_of(bytes.as_ref()).expect("a mesh");
+    // (about the cube's origin, 2 studs above the floor: the step's lower top at y 1, the cube's own top at y 2)
+    let flat = |y: f32| triangles.iter().filter(move |(t, _)| t.iter().all(|p| (p.y - y).abs() < 1e-4));
+    assert!(flat(1.0).count() >= 2 && flat(1.0).all(|(_, tag)| tag.uv == Some([[0.0; 2]; 3])));
+    assert!(flat(2.0).count() >= 2 && flat(2.0).all(|(t, tag)| t.iter().zip(tag.uv.unwrap()).all(|(p, uv)| (uv[0] - (0.25 + (p.x + 2.0) / 8.0)).abs() < 1e-4)));
+}

@@ -329,6 +329,17 @@ impl Mesh {
         })
     }
 
+    /// [`Mesh::collision_triangles`] with each corner's UV
+    pub(crate) fn uv_triangles(&self) -> impl Iterator<Item = ([Vec3; 3], [[f32; 2]; 3])> + '_ {
+        self.faces.by_slot().flat_map(move |(_, face)| {
+            let (first, second) = self.split(face);
+            std::iter::once(first).chain(second).map(move |corners| (
+                corners.map(|i| self.positions.get(face.vertices[i]).copied().unwrap_or(Vec3::ZERO)),
+                corners.map(|i| self.uvs.get(face.uvs[i]).copied().unwrap_or([0.0; 2])),
+            ))
+        })
+    }
+
     fn face_normal(&self, face: &Face) -> Vec3 {
         let p = |i: usize| self.positions.get(face.vertices[i]).copied().unwrap_or(Vec3::ZERO);
         if face.len() == 4 {
@@ -1492,6 +1503,17 @@ fn kept_mesh(path: &Path, uri: &str) -> Result<Arc<Mesh>, String> {
 #[cfg(not(feature = "meshes"))]
 fn load_asset(_: &Engine, uri: &str) -> Result<Arc<Mesh>, String> {
     Err(format!("{uri}: this build decodes no mesh assets (feature `meshes`)"))
+}
+
+/// A mesh's triangles, each with its corners' UVs, and the size of their box ([`uv_triangles`])
+pub(crate) type UvTriangles = (Vec<([Vec3; 3], [[f32; 2]; 3])>, Vec3);
+
+/// The [`UvTriangles`] of the mesh a MeshPart's MeshId names, for solid modelling (world/csg.rs): the snapshot CreateMeshPartAsync
+/// wrote, a local file or an asset already here; none when it is not here yet or cannot be read
+pub(crate) fn uv_triangles(engine: &Engine, uri: &str) -> Option<UvTriangles> {
+    let mesh = load_asset(engine, uri).ok()?;
+    let triangles: Vec<_> = mesh.uv_triangles().collect();
+    (!triangles.is_empty()).then(|| (triangles, mesh.size()))
 }
 
 /// The folder of the snapshots MeshParts bound to an EditableMesh show (r-object draws them as an EditableMesh: no shadow)
