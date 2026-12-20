@@ -23,7 +23,8 @@
 //!   pose of a track stopped with a fade of 0 stays.
 //! - A track that reaches its end without looping fires Stopped and fades out over 0.3 s. KeyframeReached
 //!   (a KeyframeSequence's keyframes not named "Keyframe"; "End" for a CurveAnimation) and
-//!   GetMarkerReachedSignal(name) fire for what the step passed. Events are deferred.
+//!   GetMarkerReachedSignal(name) fire for what the step passed, and the end of a KeyframeSequence that does not loop for one Keyframe
+//!   ([`passed`]). Events are deferred.
 //! - Translations scale with the rig model's Scale (Model:ScaleTo scales the animations it plays).
 //! - A track of an `active://` id follows its clip instance as scripts change it ([`clip_changed`]).
 
@@ -1432,24 +1433,39 @@ type Stretch = (f32, f32, bool, bool);
 /// other in the clip's order, each its own markers in the step's direction (measured: curves a, b, c with one
 /// marker each at 0, 0.25 and 0.5 s fire b then c going backwards from 0.7 to 0.2 s, where one curve holding both
 /// fires the later first).
-fn passed(clip: &Clip, stretches: &[Stretch], back: bool, out: &mut Vec<Fire>) {
+///
+/// With `first_waits` the first Keyframe's are left out, and with `end` those of the Keyframe at the end that was reached come last
+/// ([`Clip::ends`]): the first one's going backwards, else the last one's.
+fn passed(clip: &Clip, stretches: &[Stretch], back: bool, first_waits: bool, end: bool, out: &mut Vec<Fire>) {
+    let (markers, keyframes, ends) = (&clip.markers[..], &clip.keyframes[..], clip.ends);
+    let (waiting_markers, waiting_names) = if first_waits { (ends.first_markers, ends.first_named as usize) } else { (0, 0) };
+    let at_end = |first: usize, last: usize, count: usize| if back { 0..first.min(count) } else { count.saturating_sub(last)..count };
+    let ordered = |range: std::ops::Range<usize>| range.clone().map(move |index| if back { range.start + range.end - 1 - index } else { index });
     let inside = |time: f32, &(low, high, low_counts, high_counts): &Stretch| {
         (time > low || low_counts && time == low) && (time < high || high_counts && time == high)
     };
-    if !clip.markers.is_empty() {
+    if !markers.is_empty() {
         for stretch in stretches {
-            let mut found: Vec<&clip::Marker> = clip.markers.iter().filter(|marker| inside(marker.time, stretch)).collect();
+            let mut found: Vec<&clip::Marker> = markers.iter().skip(waiting_markers).filter(|marker| inside(marker.time, stretch)).collect();
             if back {
                 found.reverse();
             }
             crate::sort::by_key(&mut found, |marker| marker.curve);
             out.extend(found.into_iter().map(|marker| Fire::Marker(marker.name.clone(), marker.value.clone())));
         }
+        if end {
+            let found = ordered(at_end(ends.first_markers, ends.last_markers, markers.len()));
+            out.extend(found.map(|index| Fire::Marker(markers[index].name.clone(), markers[index].value.clone())));
+        }
     }
-    if !clip.keyframes.is_empty() {
+    if !keyframes.is_empty() {
         for stretch in stretches {
-            let found = clip.keyframes.iter().filter(|(time, _)| inside(*time, stretch)).map(|(_, name)| Fire::Keyframe(name.clone()));
+            let found = keyframes.iter().skip(waiting_names).filter(|(time, _)| inside(*time, stretch)).map(|(_, name)| Fire::Keyframe(name.clone()));
             if back { out.extend(found.rev()) } else { out.extend(found) }
+        }
+        if end {
+            let found = ordered(at_end(ends.first_named as usize, ends.last_named as usize, keyframes.len()));
+            out.extend(found.map(|index| Fire::Keyframe(keyframes[index].1.clone())));
         }
     }
 }
@@ -1474,19 +1490,22 @@ fn passed(clip: &Clip, stretches: &[Stretch], back: bool, out: &mut Vec<Fire>) {
 /// that is no number (the time is no number from then on; a KeyframeSequence's track fires the rest of the clip
 /// once, a CurveAnimation's nothing).
 ///
-/// A clip of Length 0 has no end: its time runs on, below 0 too; a CurveAnimation's markers fire as it passes
-/// their times, a KeyframeSequence's only when it is packed and has more than one keyframe: every keyframe of such a one is
-/// at 0 s and it keeps the first one's markers and name, which its first step fires (measured, a 0.747 playing client and
-/// server, keyframes all at or before 0 s: clip::pack, animation_clips.luau). One not packed fires nothing (keys before
-/// 0 s), nor does one keyframe alone (Studio 0.747, sequence_steps.luau).
+/// The end a KeyframeSequence's track reaches, when it does not loop, fires one Keyframe's markers and name: the last one's forwards and
+/// the first one's backwards, wherever that one lies. Others at the same time stay silent, and the first one fires at no other moment
+/// going backwards (studio_anim_sequence_edges: keys, fired; a Studio 0.751 play test, client and server).
+///
+/// A clip of Length 0 has no end: its time runs on, below 0 too, and markers and names fire as it passes their times. Going backwards a
+/// KeyframeSequence's first Keyframe, which waits for the end, never does. A packed one has every keyframe at 0 s and keeps the first
+/// one's markers and name, which its first step fires either way; one packed keyframe alone fires nothing (the same recording; clip::pack).
 fn advance(track: &mut Track, clip: &Clip, delta: f64, looped: bool, out: &mut Vec<Fire>) {
     let length = clip.length;
     let from = track.time as f32;
     let raw = from + (delta * track.speed) as f32;
     let back = track.speed < 0.0;
     if length <= 0.0 {
-        if clip.curve || (clip.even && clip.names.len() > 1) {
-            passed(clip, &[if back { (raw, from, false, true) } else { (from, raw, true, false) }], back, out);
+        if clip.curve || !clip.even || clip.names.len() > 1 {
+            let first_waits = back && !clip.curve && !clip.even;
+            passed(clip, &[if back { (raw, from, false, true) } else { (from, raw, true, false) }], back, first_waits, false, out);
         }
         track.time = raw as f64;
         return;
@@ -1517,14 +1536,16 @@ fn advance(track: &mut Track, clip: &Clip, delta: f64, looped: bool, out: &mut V
             stretches[1] = (length, length, true, true);
             stretches[2] = (0.0, to, true, false);
         }
-        if ends { 2 } else { 3 }
+        // (a KeyframeSequence's end is one Keyframe's, not a time's)
+        if !ends { 3 } else if clip.curve { 2 } else { 1 }
     } else if ahead {
         stretches[0] = if back { (to, from, false, true) } else { (from, to, true, false) };
         1
     } else {
         0
     };
-    passed(clip, &stretches[..count], back, out);
+    let sequence_once = !looped && !clip.curve;
+    passed(clip, &stretches[..count], back, sequence_once && back, sequence_once && ends, out);
     if clip.curve && (ends || round) {
         out.push(Fire::Keyframe("End".to_string()));
     }

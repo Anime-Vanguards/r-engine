@@ -107,6 +107,16 @@ pub struct Marker {
     pub curve: u32,
 }
 
+/// How many of a KeyframeSequence's markers are its first Keyframe's, at the head of [`Clip::markers`], and its last one's, at the
+/// tail, and whether the two are named ([`Clip::keyframes`]). Of Keyframes at one time the first and the last are by their order.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Ends {
+    pub first_markers: usize,
+    pub first_named: bool,
+    pub last_markers: usize,
+    pub last_named: bool,
+}
+
 #[derive(Clone, Debug)]
 pub struct Clip {
     /// Unique id of this decoded clip (for rig bindings and pose/sample caches)
@@ -132,6 +142,8 @@ pub struct Clip {
     pub even: bool,
     /// The first Keyframe's time in a KeyframeSequence that isn't packed ([`Clip::drives`])
     pub starts: f32,
+    /// What the first and the last Keyframe of a KeyframeSequence fire ([`super::advance`])
+    pub ends: Ends,
     /// The FaceControls properties it drives: a CurveAnimation's FloatCurves in a Folder named FaceControls, wherever
     /// that is in the clip, each named after its property; a KeyframeSequence's NumberPoses in such a Folder in a
     /// Pose (measured, Studio 0.747: the rig's FaceControls instance, the one of that name, takes them)
@@ -153,6 +165,7 @@ impl Default for Clip {
             curve: false,
             even: false,
             starts: 0.0,
+            ends: Ends::default(),
             face: Vec::new(),
         }
     }
@@ -327,6 +340,7 @@ impl Clip {
         clip.even = evenly_keyed(&clip.names, &joints, &clip.face, numbers_linear);
         clip.joints = joints;
         clip.starts = starts(&clip.names);
+        clip.ends = ends(&clip.names, &named_of, &marker_of);
         // (packed before the sort: a packed joint has a key in every keyframe, in the sequence's order)
         if clip.even {
             pack(&mut clip, &named_of, &marker_of);
@@ -446,6 +460,14 @@ fn evenly_keyed(keyframes: &[(f32, String)], joints: &[JointTrack], face: &[Valu
 
 fn starts(names: &[(f32, String)]) -> f32 {
     names.iter().map(|(time, _)| *time).reduce(f32::min).unwrap_or(0.0)
+}
+
+fn ends(names: &[(f32, String)], named_of: &[usize], marker_of: &[usize]) -> Ends {
+    let mut order: Vec<usize> = (0..names.len()).collect();
+    crate::sort::by(&mut order, |&a, &b| names[a].0.total_cmp(&names[b].0));
+    let (Some(first), Some(last)) = (order.first(), order.last()) else { return Ends::default() };
+    let markers = |keyframe: &usize| marker_of.iter().filter(|&of| of == keyframe).count();
+    Ends { first_markers: markers(first), first_named: named_of.contains(first), last_markers: markers(last), last_named: named_of.contains(last) }
 }
 
 /// How many steps a packed translation has each side of 0, and a packed quaternion component.

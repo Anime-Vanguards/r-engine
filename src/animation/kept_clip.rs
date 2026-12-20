@@ -5,11 +5,11 @@
 
 use glam::{Quat, Vec3A};
 
-use super::clip::{Clip, JointTrack, Key, Marker, ValueKey, ValueTrack};
+use super::clip::{Clip, Ends, JointTrack, Key, Marker, ValueKey, ValueTrack};
 
 /// The layout's own version (the store's key also holds the digest of the code that decodes a clip: build.rs
 /// `emit_clip_identity`)
-const MAGIC: &[u8; 8] = b"REECLIP4";
+const MAGIC: &[u8; 8] = b"REECLIP5";
 
 /// `clip` as bytes ([`read`] gives it back).
 pub(crate) fn write(clip: &Clip) -> Vec<u8> {
@@ -22,6 +22,10 @@ pub(crate) fn write(clip: &Clip) -> Vec<u8> {
     out.flag(clip.curve);
     out.flag(clip.even);
     out.f32(clip.starts);
+    out.len(clip.ends.first_markers);
+    out.flag(clip.ends.first_named);
+    out.len(clip.ends.last_markers);
+    out.flag(clip.ends.last_named);
     out.len(clip.joints.len());
     for joint in &clip.joints {
         out.text(&joint.parent);
@@ -79,6 +83,7 @@ pub(crate) fn read(bytes: &[u8]) -> Option<Clip> {
         curve: input.flag()?,
         even: input.flag()?,
         starts: input.f32()?,
+        ends: Ends { first_markers: input.u32()? as usize, first_named: input.flag()?, last_markers: input.u32()? as usize, last_named: input.flag()? },
         ..Clip::default()
     };
     let joints = input.len(13)?;
