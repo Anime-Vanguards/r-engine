@@ -16,6 +16,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use glam::{Affine3A, Quat, Vec3A};
 
+use super::turns;
+
 static NEXT_CLIP_ID: AtomicU64 = AtomicU64::new(1);
 
 pub(super) fn next_clip_id() -> u64 {
@@ -289,7 +291,7 @@ impl Clip {
                 let key = Key {
                     time,
                     translation: cframe.translation,
-                    rotation: Quat::from_mat3a(&cframe.matrix3).normalize(),
+                    rotation: turns::from_matrix(&cframe.matrix3),
                     style: tree.enumeration(pose, "EasingStyle").unwrap_or(LINEAR),
                     direction: tree.enumeration(pose, "EasingDirection").unwrap_or(IN),
                 };
@@ -409,7 +411,6 @@ fn evenly_keyed(keyframes: &[(f32, String)], joints: &[JointTrack], face: &[Valu
 
 /// How many steps a packed translation has each side of 0, and a packed quaternion component.
 const PACKED_TRANSLATION: f32 = 32767.0;
-const PACKED_ROTATION: f32 = 16383.0;
 
 /// Makes `clip` the packed form Studio 0.747 plays an evenly keyed KeyframeSequence from (measured; 452 rotations and
 /// 150 translations agree to float32's last digits):
@@ -442,11 +443,14 @@ fn pack(clip: &mut Clip, named_of: &[usize], marker_of: &[usize]) {
     if count > 1 {
         let step = clip.length / (count - 1) as f32;
         let at = |ordinal: usize| place[ordinal] * step;
+        // a pose's time is worked out in the other order (studio_anim_sequence_keys: plain, step and long, between keys)
+        let length = clip.length;
+        let keyed = |ordinal: usize| place[ordinal] * length / (count - 1) as f32;
         for joint in &mut clip.joints {
-            joint.keys.iter_mut().enumerate().for_each(|(ordinal, key)| key.time = at(ordinal));
+            joint.keys.iter_mut().enumerate().for_each(|(ordinal, key)| key.time = keyed(ordinal));
         }
         for track in &mut clip.face {
-            track.keys.iter_mut().enumerate().for_each(|(ordinal, key)| key.time = at(ordinal));
+            track.keys.iter_mut().enumerate().for_each(|(ordinal, key)| key.time = keyed(ordinal));
         }
         clip.names.iter_mut().enumerate().for_each(|(ordinal, entry)| entry.0 = at(ordinal));
         clip.keyframes.iter_mut().zip(named_of).for_each(|(entry, &ordinal)| entry.0 = at(ordinal));
@@ -462,17 +466,7 @@ fn pack(clip: &mut Clip, named_of: &[usize], marker_of: &[usize]) {
                 // (5000 studs come back as 5000.00049: the step count times M, then over 32767, in float32)
                 key.translation = (key.translation / most * PACKED_TRANSLATION).floor() * most / PACKED_TRANSLATION;
             }
-            let step = std::f32::consts::SQRT_2 / (2.0 * PACKED_ROTATION);
-            let mut q = key.rotation.to_array();
-            let largest = (0..4).fold(0, |largest, index| if q[index].abs() > q[largest].abs() { index } else { largest });
-            let sign = if q[largest] < 0.0 { -1.0 } else { 1.0 };
-            let mut rest = 0.0;
-            for index in (0..4).filter(|&index| index != largest) {
-                q[index] = (q[index] * sign / step).trunc() * step;
-                rest += q[index] * q[index];
-            }
-            q[largest] = (1.0 - rest).max(0.0).sqrt();
-            key.rotation = Quat::from_array(q);
+            key.rotation = turns::packed(key.rotation);
         }
     }
     if count > 1 && clip.length <= 0.0 {
@@ -541,9 +535,7 @@ fn sampled(keys: &[Key], time: f32, turn: bool) -> (Quat, Vec3A) {
     let index = (whole as usize).min(last);
     let (a, b) = (&keys[index], &keys[(index + 1).min(last)]);
     let translation = a.translation * (1.0 - mix) + b.translation * mix;
-    let towards = if a.rotation.dot(b.rotation) < 0.0 { -b.rotation } else { b.rotation };
-    let rotation = if mix == 0.0 { a.rotation } else { (a.rotation * (1.0 - mix) + towards * mix).normalize() };
-    (turned(rotation), translation)
+    (turned(turns::straight(a.rotation, b.rotation, mix)), translation)
 }
 
 /// A [`ValueTrack`]'s value at `time` seconds, found as a joint's translation is ([`sample`], [`sampled`]). A sequence that is
@@ -605,16 +597,12 @@ pub fn sample_bracketed(keys: &[Key], time: f32, even: bool, bracket: ClipBracke
             }
             let (a, b) = (&keys[a], &keys[b]);
             let translation = a.translation * (1.0 - mix) + b.translation * mix;
-            let towards = if a.rotation.dot(b.rotation) < 0.0 { -b.rotation } else { b.rotation };
-            let rotation = if mix == 0.0 { a.rotation } else { (a.rotation * (1.0 - mix) + towards * mix).normalize() };
-            (turned(rotation), translation)
+            (turned(turns::straight(a.rotation, b.rotation, mix)), translation)
         }
-        ClipBracket::EvenHold { idx } => (turned(keys[idx].rotation), keys[idx].translation),
+        ClipBracket::EvenHold { idx } => (turned(turns::unit(keys[idx].rotation)), keys[idx].translation),
         ClipBracket::EvenMix { a, b, alpha } => {
             let (a, b) = (&keys[a], &keys[b]);
-            let towards = if a.rotation.dot(b.rotation) < 0.0 { -b.rotation } else { b.rotation };
-            let rotation = if alpha == 0.0 { a.rotation } else { (a.rotation * (1.0 - alpha) + towards * alpha).normalize() };
-            (turned(rotation), a.translation + (b.translation - a.translation) * alpha)
+            (turned(turns::straight(a.rotation, b.rotation, alpha)), turns::place(a.translation, b.translation, alpha))
         }
         ClipBracket::General => sample(keys, time, even, turn),
     }
@@ -629,9 +617,10 @@ pub fn sample(keys: &[Key], time: f32, even: bool, turn: bool) -> (Quat, Vec3A) 
     }
     let coarse = keys[0].style == SAMPLED_COARSE;
     let turned = |rotation: Quat| if coarse || !turn { rotation } else { through_angle(rotation) };
+    let held = |key: &Key| if key.style == PACKED { turns::unit(key.rotation) } else { key.rotation };
     if time.is_nan() {
         let last = &keys[keys.len() - 1];
-        return (turned(last.rotation), last.translation);
+        return (turned(held(last)), last.translation);
     }
     let next = keys.partition_point(|key| key.time <= time);
     if next == 0 {
@@ -640,16 +629,16 @@ pub fn sample(keys: &[Key], time: f32, even: bool, turn: bool) -> (Quat, Vec3A) 
         if !even && !coarse {
             return (Quat::IDENTITY, Vec3A::ZERO);
         }
-        return (turned(keys[0].rotation), keys[0].translation);
+        return (turned(held(&keys[0])), keys[0].translation);
     }
     if next == keys.len() {
         let last = &keys[keys.len() - 1];
-        return (turned(last.rotation), last.translation);
+        return (turned(held(last)), last.translation);
     }
     let (a, b) = (&keys[next - 1], &keys[next]);
     let span = b.time - a.time;
     if span <= 0.0 {
-        return (turned(b.rotation), b.translation);
+        return (turned(held(b)), b.translation);
     }
     if a.style == SAMPLED_COARSE {
         let alpha = ((time - a.time) / span).clamp(0.0, 1.0);
@@ -665,9 +654,7 @@ pub fn sample(keys: &[Key], time: f32, even: bool, turn: bool) -> (Quat, Vec3A) 
     // [`through_angle`] as a curve's does when `turn`.
     if even {
         let alpha = ((time - a.time) / span).clamp(0.0, 1.0);
-        let towards = if a.rotation.dot(b.rotation) < 0.0 { -b.rotation } else { b.rotation };
-        let rotation = if alpha == 0.0 { a.rotation } else { (a.rotation * (1.0 - alpha) + towards * alpha).normalize() };
-        return (turned(rotation), a.translation + (b.translation - a.translation) * alpha);
+        return (turned(turns::straight(a.rotation, b.rotation, alpha)), turns::place(a.translation, b.translation, alpha));
     }
     let alpha = ease(a.style, a.direction, (1.0 - (b.time - time) / span).clamp(0.0, 1.0));
     (turned(a.rotation.slerp(b.rotation, alpha)), a.translation + (b.translation - a.translation) * alpha)
