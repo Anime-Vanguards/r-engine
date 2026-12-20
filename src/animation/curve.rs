@@ -346,9 +346,29 @@ pub fn euler_matrix(x: f32, y: f32, z: f32, order: u32) -> Mat3 {
     Mat3::from_cols_array_2d(&rows).transpose()
 }
 
-/// [`euler_matrix`] as a quaternion.
+/// The same turn as [`euler_matrix`] the way a playing clip has it: one quaternion for each axis, the last two multiplied first, but
+/// w's two products from the first axis on (studio_anim_limits: euler, all 84 lines; studio_anim_curve_clips: euler).
 pub fn euler(x: f32, y: f32, z: f32, order: u32) -> Quat {
-    Quat::from_mat3(&euler_matrix(x, y, z, order)).normalize()
+    let about = |axis: glam::Vec3, angle: f32| {
+        let half = angle * 0.5;
+        let turned = axis * turns::sine(half);
+        Quat::from_xyzw(turned.x, turned.y, turned.z, turns::cosine(half))
+    };
+    let (x, y, z) = (about(glam::Vec3::X, x), about(glam::Vec3::Y, y), about(glam::Vec3::Z, z));
+    // an even order of the axes takes the sines' product from the cosines', an odd one adds it
+    let (first, second, third, even) = match order {
+        1 => (x, z, y, false),
+        2 => (y, z, x, true),
+        3 => (y, x, z, false),
+        4 => (z, x, y, true),
+        5 => (z, y, x, false),
+        _ => (x, y, z, true),
+    };
+    let sine = |q: Quat| q.x + q.y + q.z;
+    let sines = sine(first) * sine(second) * sine(third);
+    let mut turned = first * (second * third);
+    turned.w = first.w * second.w * third.w + if even { -sines } else { sines };
+    turned
 }
 
 // The stored form
