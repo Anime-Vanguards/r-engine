@@ -621,7 +621,7 @@ enum EdgeKind {
 #[derive(Clone, Copy)]
 enum EdgeCache {
     Empty,
-    /// Cached `(c0, inverse(c1))` for a JointInstance, valid while `c01_version` and `direct_version` match
+    /// Cached `(c0, inverse(c1))` for a JointInstance (a Weld's kind taken from its Part1: `(c1, inverse(c0))`), valid while `c01_version` and `direct_version` match
     Joint {
         c0: Affine3A,
         inv_c1: Affine3A,
@@ -2139,7 +2139,11 @@ fn hung(state: &State, setup: &Setup, attachment: InstanceId) -> Affine3A {
 /// Whether an attached joint is kinematic: an AnimationConstraint with IsKinematic on, a RigidConstraint always; one that is not
 /// has separate assembly roots and can drive them through the enabled physics solver.
 fn kinematic(state: &State, setup: &Setup, joint: InstanceId) -> bool {
-    setup.rigid_constraint.is_some_and(|class| state.dom.at(joint).class == class) || setup.is_kinematic.is_some_and(|name| state.dom.boolean(joint, name) == Some(true))
+    is_rigid_constraint(state, setup, joint) || setup.is_kinematic.is_some_and(|name| state.dom.boolean(joint, name) == Some(true))
+}
+
+fn is_rigid_constraint(state: &State, setup: &Setup, joint: InstanceId) -> bool {
+    setup.rigid_constraint.is_some_and(|class| state.dom.at(joint).class == class)
 }
 
 /// [`across`] for an attached joint: its attachments' CFrames its C0 and C1, its Transform (the identity while it places its parts
@@ -2147,8 +2151,13 @@ fn kinematic(state: &State, setup: &Setup, joint: InstanceId) -> bool {
 fn attached_across(state: &State, setup: &Setup, joint: InstanceId, from: InstanceId) -> Affine3A {
     let [c0, c1] = attachments(state, setup, joint).map(|attachment| attachment.map_or(Affine3A::IDENTITY, |attachment| hung(state, setup, attachment)));
     let transform = if state.joints.resting == Some(joint) { Affine3A::IDENTITY } else { frame::affine_of(state.dom.raw_get(joint, setup.transform)) };
-    let forward = c0 * transform * inverse(&c1);
-    if attached_parts(state, setup, joint)[0] == Some(from) { forward } else { inverse(&forward) }
+    if attached_parts(state, setup, joint)[0] == Some(from) {
+        c0 * transform * inverse(&c1)
+    } else if is_rigid_constraint(state, setup, joint) {
+        backward(&c0, &c1)
+    } else {
+        inverse(&(c0 * transform * inverse(&c1)))
+    }
 }
 
 /// Whether a joint of `class` has a Transform that poses it: a Motor6D, an AnimationConstraint.
@@ -4204,6 +4213,20 @@ fn derive_weld(state: &mut State, reflection: &Reflection, setup: &Setup, weld: 
     core::raw_set_silent(state, reflection, weld, setup.weld_state, Value::Number(if enabled { 3.0 } else { 2.0 }));
 }
 
+/// Part0's frame in Part1's across a joint with no Transform (a Weld's kind, a RigidConstraint): C1 * C0:Inverse(), composed so and
+/// not as the inverse of C0 * C1:Inverse(), whose last float32 digit differs. Studio 0.751, a play test's server and client: each
+/// AccessoryWeld's Handle beside the Head or Torso it is welded to, and a RigidConstraint's two attachments, which meet exactly
+/// (tools/parity/probes/humanoid_accessory_welds.luau).
+#[inline]
+fn backward(c0: &Affine3A, c1: &Affine3A) -> Affine3A {
+    *c1 * inverse(c0)
+}
+
+/// Whether a JointInstance of `class` turns or is posed (a Motor, a Motor6D)
+fn moves(setup: &Setup, reflection: &Reflection, class: ClassId) -> bool {
+    [setup.motor, setup.motor6d].into_iter().flatten().any(|motor| reflection.class(class).is_a(motor))
+}
+
 /// The CFrame of the part across `joint` from `from`, relative to `from`.
 fn across(state: &State, reflection: &Reflection, setup: &Setup, joint: InstanceId, from: InstanceId) -> Affine3A {
     let class = state.dom.at(joint).class;
@@ -4223,6 +4246,10 @@ fn across(state: &State, reflection: &Reflection, setup: &Setup, joint: Instance
                     return inverse(&(c0 * turn_z(-angle) * transform * inverse(&c1)));
                 }
                 Some(angle) => c0 * turn_z(angle) * transform * inverse(&c1),
+                // (a Motor6D's reverse is its forward's inverse: only the joints without a Transform were measured)
+                None if transform == Affine3A::IDENTITY && reference(state, joint, setup.part0) != Some(from) && !moves(setup, reflection, class) => {
+                    return backward(&c0, &c1);
+                }
                 None => c0 * transform * inverse(&c1),
             }
         }
@@ -4242,6 +4269,8 @@ fn across_edge(state: &State, setup: &Setup, edge: &Edge) -> Affine3A {
         EdgeKind::Attached => {
             let c01_ver = state.joints.c01_version;
             let direct_ver = state.dom.direct_version;
+            // (a RigidConstraint from its Part1's side: [`backward`], its two frames swapped in the cache)
+            let swapped = !edge.forward && is_rigid_constraint(state, setup, edge.joint);
             let (c0, inv_c1) = match edge.cache.get() {
                 // (kept only while each attachment hangs straight from its part: a Bone's frame, or one under a Bone, moves with
                 // writes to the chain above it, which no version here sees)
@@ -4257,6 +4286,7 @@ fn across_edge(state: &State, setup: &Setup, edge: &Edge) -> Affine3A {
                     let atts = attachments(state, setup, edge.joint);
                     let c0 = atts[0].map_or(Affine3A::IDENTITY, |a| hung(state, setup, a));
                     let c1 = atts[1].map_or(Affine3A::IDENTITY, |a| hung(state, setup, a));
+                    let (c0, c1) = if swapped { (c1, c0) } else { (c0, c1) };
                     let inv_c1 = inverse(&c1);
                     let stamp = |a: Option<InstanceId>| a.map(|id| (id, state.dom.at(id).version));
                     if atts.iter().flatten().all(|&a| hangs_straight(state, setup, a)) {
@@ -4272,6 +4302,9 @@ fn across_edge(state: &State, setup: &Setup, edge: &Edge) -> Affine3A {
                     (c0, inv_c1)
                 }
             };
+            if swapped {
+                return c0 * inv_c1;
+            }
             let transform = if state.joints.resting == Some(edge.joint) {
                 Affine3A::IDENTITY
             } else {
@@ -4283,6 +4316,8 @@ fn across_edge(state: &State, setup: &Setup, edge: &Edge) -> Affine3A {
         EdgeKind::Motor6D | EdgeKind::LegacyMotor | EdgeKind::RigidJoint => {
             let c01_ver = state.joints.c01_version;
             let direct_ver = state.dom.direct_version;
+            // (a Weld's kind from its Part1's side: [`backward`], C0 and C1 swapped in the cache)
+            let swapped = !edge.forward && edge.kind == EdgeKind::RigidJoint;
             let (c0, inv_c1) = match edge.cache.get() {
                 EdgeCache::Joint { c0, inv_c1, c01_ver: cv, direct_ver: dv }
                     if cv == c01_ver && dv == direct_ver =>
@@ -4293,6 +4328,7 @@ fn across_edge(state: &State, setup: &Setup, edge: &Edge) -> Affine3A {
                     let joint = state.dom.at(edge.joint);
                     let c0 = frame::affine_of(state.dom.raw_get_of(joint, setup.c0));
                     let c1 = frame::affine_of(state.dom.raw_get_of(joint, setup.c1));
+                    let (c0, c1) = if swapped { (c1, c0) } else { (c0, c1) };
                     let inv_c1 = inverse(&c1);
                     edge.cache.set(EdgeCache::Joint { c0, inv_c1, c01_ver, direct_ver });
                     (c0, inv_c1)
@@ -4334,10 +4370,7 @@ fn across_edge(state: &State, setup: &Setup, edge: &Edge) -> Affine3A {
                         }
                     }
                 }
-                EdgeKind::RigidJoint => {
-                    let forward = c0 * Affine3A::IDENTITY * inv_c1;
-                    if edge.forward { forward } else { inverse(&forward) }
-                }
+                EdgeKind::RigidJoint => c0 * Affine3A::IDENTITY * inv_c1,
                 _ => unreachable!(),
             }
         }

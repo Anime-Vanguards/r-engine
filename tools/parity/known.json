@@ -301,14 +301,6 @@
 	],
 	"humanoid_accessory_welds": [
 		{
-			"line": "entering now handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "entering later handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
 			"line": "R15-rescaled has Vector3Value OriginalSize in Workspace.RigR15.Cap.Handle 1 0.5 1.5",
 			"why": "a running client joins an R15 character's accessories at a scale write, which r-engine does not emulate (its server's joints reach a loopback client)"
 		},

@@ -255,24 +255,8 @@
 	],
 	"humanoid_accessories": [
 		{
-			"line": "placed now handle -0.233253181 10.654006 1.01958202e-08 anchored false collide false query true touch true massless false locked false",
-			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
-		},
-		{
-			"line": "placed later handle -0.233253181 10.654006 1.01958202e-08 anchored false collide false query true touch true massless false locked false",
-			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
-		},
-		{
 			"line": "placed added Accessory:Hat Part:Handle Attachment:HatAttachment Vector3Value:OriginalSize Weld:AccessoryWeld TouchTransmitter:TouchInterest Weld:AccessoryWeld",
 			"why": "a running server gives a Handle that comes into a character in the Workspace a TouchInterest and makes and replaces an AccessoryWeld on the way (DescendantAdded hears both); r-engine makes the one that stays"
-		},
-		{
-			"line": "parented-placed now handle -0.233253181 10.654006 1.01958202e-08 anchored false collide false query true touch true massless false locked false",
-			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
-		},
-		{
-			"line": "parented-placed later handle -0.233253181 10.654006 1.01958202e-08 anchored false collide false query true touch true massless false locked false",
-			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
 		},
 		{
 			"line": "parented-placed added Accessory:Hat Part:Handle Attachment:HatAttachment Vector3Value:OriginalSize Weld:AccessoryWeld TouchTransmitter:TouchInterest Weld:AccessoryWeld",
@@ -283,24 +267,12 @@
 			"why": "a running server gives a Handle that comes into a character in the Workspace a TouchInterest and makes and replaces an AccessoryWeld on the way (DescendantAdded hears both); r-engine makes the one that stays"
 		},
 		{
-			"line": "no-root-placed now handle -0.233253181 10.654006 1.01958202e-08 anchored false collide false query true touch true massless false locked false",
-			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
-		},
-		{
-			"line": "no-root-placed later handle -0.233253181 10.654006 1.01958202e-08 anchored false collide false query true touch true massless false locked false",
-			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
-		},
-		{
 			"line": "R15-placed now handle 3.96605628e-07 22.4161301 -0.227710351 anchored false collide false query true touch true massless false locked false",
 			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
 		},
 		{
 			"line": "R15-placed added Accessory:Cap Part:Handle Attachment:HatAttachment Vector3Value:OriginalSize RigidConstraint:AccessoryRigidConstraint TouchTransmitter:TouchInterest",
 			"why": "a running server gives a Handle that comes into a character in the Workspace a TouchInterest and makes and replaces an AccessoryWeld on the way (DescendantAdded hears both); r-engine makes the one that stays"
-		},
-		{
-			"line": "R6-placed now handle 0 20.7540054 -0.233253181 anchored false collide false query true touch true massless false locked false",
-			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
 		},
 		{
 			"line": "R6-placed added Accessory:Cap Part:Handle Attachment:HatAttachment Vector3Value:OriginalSize Weld:AccessoryWeld TouchTransmitter:TouchInterest Weld:AccessoryWeld",
@@ -322,126 +294,6 @@
 		}
 	],
 	"humanoid_accessory_welds": [
-		{
-			"line": "basic now handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "basic later handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "parented now handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "parented later handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "no-head now handle at 0 -0.845993519 0.266746819 1 0 0 0 0.866025388 0.5 0 -0.5 0.866025388",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "no-head later handle at 0 -0.845993519 0.266746819 1 0 0 0 0.866025388 0.5 0 -0.5 0.866025388",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "no-root now handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "no-root later handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "r15-type now handle at 0 0 0 1 0 0 0 1 0 0 0 1",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "r15-type later handle at 0 0 0 1 0 0 0 1 0 0 0 1",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "both now handle at 0.25 0.954006195 -0.233253181 1 0 0 0 0.866025388 0.5 0 -0.5 0.866025388",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "both later handle at 0.25 0.954006195 -0.233253181 1 0 0 0 0.866025388 0.5 0 -0.5 0.866025388",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "two-first now handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "two-first later handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "two-second now handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "two-second later handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "twice-first now handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "twice-first later handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "move-first now handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "move-first later handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "move-parent now handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "move-parent later handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "from-folder now handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "from-folder later handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "from-storage now handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "from-storage later handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "entering now handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "entering later handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "accoutrement now handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "accoutrement later handle at -0.233253181 0.954006195 1.01958202e-08 -4.37113883e-08 -0.5 0.866025388 0 0.866025388 0.5 -1 2.18556941e-08 -3.78551732e-08",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
 		{
 			"line": "R15-hat now handle at 0 0 6.02767614e-09 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
 			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
@@ -476,30 +328,6 @@
 		},
 		{
 			"line": "R15-rescaled handle at 0 0 6.02767614e-09 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "R6-hat now handle at 0 0.754005432 -0.233253181 1 0 0 0 0.866025388 0.5 0 -0.5 0.866025388",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "R6-hat later handle at 0 0.754005432 -0.233253181 1 0 0 0 0.866025388 0.5 0 -0.5 0.866025388",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "R6-waist now handle at 0 -0.845993042 0.266746819 1 0 0 0 0.866025388 0.5 0 -0.5 0.866025388",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "R6-waist later handle at 0 -0.845993042 0.266746819 1 0 0 0 0.866025388 0.5 0 -0.5 0.866025388",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "R6-hand now handle at 0 -0.845993042 -0.233253181 1 0 0 0 0.866025388 0.5 0 -0.5 0.866025388",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
-		},
-		{
-			"line": "R6-hand later handle at 0 -0.845993042 -0.233253181 1 0 0 0 0.866025388 0.5 0 -0.5 0.866025388",
 			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
 		},
 		{
