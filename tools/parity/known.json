@@ -3292,5 +3292,43 @@
 			"line": "eased late any -2.0026249885559082 -0.26932919025421143 -2.5490190982818604 -0.51065254211425781 -0.18072786927223206 0.84057819843292236 -0.83891046047210693 0.31886756420135498 -0.44108134508132935 -0.18831744790077209 -0.9304090142250061 -0.3144451379776001",
 			"why": "the last digits only (under 1e-6): one pair of keys whose later turn is taken the other way round; the same form gives all 72 such lines of studio_anim_limits"
 		}
+	],
+	"studio_anim_sequence_edges": [
+		{
+			"line": "first even-eased alone at 0.2 50 0.77609556913375854 -0.40676778554916382 -0.48188751935958862 -0.1474251002073288 -0.86001121997833252 0.48851433396339417 -0.61314064264297485 -0.30809149146080017 -0.72741866111755371",
+			"why": "the last digits only (under 1e-6): a time before the first key, where Studio's turn isn't quite the one it has at 0, 0.45 and 0.5 s; mixing the first key with itself by any share tried doesn't give it"
+		},
+		{
+			"line": "first even-eased alone at 0.75 51.25 0.79756808280944824 -0.35074391961097717 -0.49077877402305603 -0.27634170651435852 -0.93563735485076904 0.2195853590965271 -0.53620922565460205 -0.039511628448963165 -0.84315967559814453",
+			"why": "the last digits only (under 1e-6): one CubicV2 pose half way between its keys; the same form gives every other eased pose of this probe and the recorded shares of studio_anim_easings"
+		},
+		{
+			"line": "first even-eased over at 0.2 50 0.77609556913375854 -0.40676778554916382 -0.48188751935958862 -0.1474251002073288 -0.86001121997833252 0.48851433396339417 -0.61314064264297485 -0.30809149146080017 -0.72741866111755371",
+			"why": "the last digits only (under 1e-6): a time before the first key, where Studio's turn isn't quite the one it has at 0, 0.45 and 0.5 s; mixing the first key with itself by any share tried doesn't give it"
+		},
+		{
+			"line": "first even-eased over at 0.75 51.25 0.79756808280944824 -0.35074391961097717 -0.49077877402305603 -0.27634170651435852 -0.93563735485076904 0.2195853590965271 -0.53620922565460205 -0.039511628448963165 -0.84315967559814453",
+			"why": "the last digits only (under 1e-6): one CubicV2 pose half way between its keys; the same form gives every other eased pose of this probe and the recorded shares of studio_anim_easings"
+		},
+		{
+			"line": "first uneven alone at 0.2 50 0.77609562873840332 -0.40676778554916382 -0.48188751935958862 -0.14742507040500641 -0.86001121997833252 0.48851433396339417 -0.61314064264297485 -0.30809149146080017 -0.72741866111755371",
+			"why": "the last digits only (under 1e-6): a time before the first key, where Studio's turn isn't quite the one it has at 0, 0.45 and 0.5 s; mixing the first key with itself by any share tried doesn't give it"
+		},
+		{
+			"line": "first uneven over at 0.2 50 0.77609562873840332 -0.40676778554916382 -0.48188751935958862 -0.14742507040500641 -0.86001121997833252 0.48851433396339417 -0.61314064264297485 -0.30809149146080017 -0.72741866111755371",
+			"why": "the last digits only (under 1e-6): a time before the first key, where Studio's turn isn't quite the one it has at 0, 0.45 and 0.5 s; mixing the first key with itself by any share tried doesn't give it"
+		},
+		{
+			"line": "constraint packed constraint-15 at 0 15 0.22069853544235229 0.1556738018989563 0.96283847093582153 -0.73650240898132324 -0.62058013677597046 0.26915520429611206 0.63941890001296997 -0.76853495836257935 -0.022306919097900391",
+			"why": "the last digits only (under 1e-6): one of 40 packed poses; the same form gives the other 39"
+		},
+		{
+			"line": "constraint uneven motor-05 at 0.4 5 -0.99949812889099121 -0 -0.031675912439823151 0 1 -0 0.031675912439823151 0 -0.99949812889099121",
+			"why": "the last digits only (under 1e-6): a mix towards a key half a turn away, whose axis Studio takes the other way round"
+		},
+		{
+			"line": "constraint uneven constraint-05 at 0.4 5 -0.9994962215423584 -0 -0.031738344579935074 0 0.9999997615814209 -0 0.031738344579935074 0 -0.9994962215423584",
+			"why": "the last digits only (under 1e-6): a mix towards a key half a turn away, whose axis Studio takes the other way round"
+		}
 	]
 }
