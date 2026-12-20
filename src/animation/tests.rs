@@ -48,9 +48,10 @@ fn sampling_holds_and_interpolates() {
     assert_eq!(sample(&constant, 1.0, false, false).1.x, 5.0);
     let early = [key(0.0, 0.0, 1, 0), key(1.0, 5.0, 0, 0)];
     assert_eq!((sample(&early, 0.0, false, false).1.x, sample(&early, 0.01, false, false).1.x), (0.0, 5.0));
+    // (a key that is not packed holds its axis times its angle)
     let rotated = [
-        Key { rotation: Quat::IDENTITY, ..key(0.0, 0.0, 0, 0) },
-        Key { rotation: Quat::from_rotation_x(1.0), ..key(1.0, 0.0, 0, 0) },
+        Key { rotation: Quat::from_xyzw(0.0, 0.0, 0.0, 0.0), ..key(0.0, 0.0, 0, 0) },
+        Key { rotation: Quat::from_xyzw(1.0, 0.0, 0.0, 0.0), ..key(1.0, 0.0, 0, 0) },
     ];
     // (the short way round at an even rate; Animator:StepAnimations then takes it through Studio's angle, 1 rad reading
     // 1.0000431 rad, where a running game's step leaves it as it is)
