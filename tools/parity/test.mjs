@@ -8,8 +8,16 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { aloneTimeoutMs, batchWorkers, diffLines, probeNames, probeOptions, rEngineRun, rEngineRunLoopback, runBatch, longestFirst, runInREngine, SOURCES_PROJECT, STUDIO_PLAY_FPS, STUDIO_PLAY_PROFILE, TOPBAR_GAMEPAD_PROFILE, workerCap } from "./run.mjs";
+import { aloneTimeoutMs, asRecorded, batchWorkers, diffLines, probeNames, probeOptions, rEngineRun, rEngineRunLoopback, runBatch, longestFirst, runInREngine, SOURCES_PROJECT, STUDIO_PLAY_FPS, STUDIO_PLAY_PROFILE, TOPBAR_GAMEPAD_PROFILE, workerCap } from "./run.mjs";
 import { sourcesProbes, sourcesProject } from "./sources.mjs";
+
+// (tests/parity.rs a_probes_own_frames_are_named_as_its_capture_names_them: the same lines)
+test("only r-engine's frames of the probe itself take the capture's script and line", () => {
+	const own = line => `Script 'ReplicatedStorage.RInterfaceFixtures.p', Line ${line}`;
+	const lines = [`a ${own(130)} - function try|${own(262)}|Script 'Workspace.S', Line 262`, "Script 'ReplicatedStorage.RInterfaceFixtures.pq', Line 12"];
+	assert.deepEqual(asRecorded(lines, "p", "X.P001"), ["a Script 'X.P001', Line 121 - function try|Script 'X.P001', Line 253|Script 'Workspace.S', Line 262", lines[1]]);
+	assert.equal(asRecorded(lines, "p", null), lines);
+});
 
 // The diff as it was: the table over all the lines of both
 function tableDiff(expected, actual) {

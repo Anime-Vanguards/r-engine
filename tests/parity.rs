@@ -200,6 +200,43 @@ fn expected_lines(text: &str) -> Vec<String> {
     text.lines().filter(|line| !line.starts_with("# ") && !skip.iter().any(|start| line.starts_with(start))).map(str::to_owned).collect()
 }
 
+/// r-engine's lines with its frames of the probe `name` named as the script the capture ran it as, which an expected file's header
+/// `# probe script: <path>` names (run.mjs `asRecorded`): that path, and the line less those [`probe_job`] writes before the body.
+/// Everything else in a line is compared as printed.
+fn as_recorded(lines: Vec<String>, name: &str, script: Option<&str>) -> Vec<String> {
+    let Some(script) = script else { return lines };
+    let own = format!("Script 'ReplicatedStorage.RInterfaceFixtures.{name}', Line ");
+    let before = 2 + HARNESS_PRINT.matches('\n').count();
+    let named = |line: String| {
+        let mut parts = line.split(own.as_str());
+        let mut out = parts.next().unwrap_or_default().to_owned();
+        for part in parts {
+            let digits = part.bytes().take_while(u8::is_ascii_digit).count();
+            let at: usize = part[..digits].parse().expect("a frame's line");
+            out.push_str(&format!("Script '{script}', Line {}{}", at - before, &part[digits..]));
+        }
+        out
+    };
+    lines.into_iter().map(named).collect()
+}
+
+/// The script an expected file's header says the capture ran its probe as ([`as_recorded`])
+fn probe_script(text: &str) -> Option<String> {
+    text.lines().find_map(|line| line.strip_prefix("# probe script: ")).map(|path| path.trim_end().to_owned())
+}
+
+/// Only r-engine's frames of the probe itself take the capture's script and line; another script's, another probe's and the rest of
+/// the line stay as printed, so a wrong line, function or order is still a difference
+#[test]
+fn a_probes_own_frames_are_named_as_its_capture_names_them() {
+    let own = |line: usize| format!("Script 'ReplicatedStorage.RInterfaceFixtures.p', Line {line}");
+    let lines = vec![format!("a {} - function try|{}|Script 'Workspace.S', Line 262", own(130), own(262)), "Script 'ReplicatedStorage.RInterfaceFixtures.pq', Line 12".to_owned()];
+    let named = as_recorded(lines.clone(), "p", Some("X.P001"));
+    assert_eq!(named, ["a Script 'X.P001', Line 121 - function try|Script 'X.P001', Line 253|Script 'Workspace.S', Line 262", lines[1].as_str()]);
+    assert_eq!(as_recorded(lines.clone(), "p", None), lines);
+    assert_eq!(probe_script("# engine: e\r\n# probe script: X.P001\r\na\r\n").as_deref(), Some("X.P001"));
+}
+
 /// Expected lines missing from `actual`, in order (the lines a longest common subsequence leaves out).
 fn missing(expected: &[String], actual: &[String]) -> Vec<String> {
     differences(expected, actual).into_iter().map(|(index, _)| expected[index].clone()).collect()
@@ -631,6 +668,15 @@ fn probes_print_with_the_real_animation_assets_what_they_print_with_the_stand_in
     check(true, true);
 }
 
+/// A probe whose run [`check`] waits for: its expected lines, the script its capture ran it as ([`probe_script`]) and the animation
+/// assets it loads that have stand-ins
+struct Queued<'a> {
+    name: &'a str,
+    expected: Vec<String>,
+    script: Option<String>,
+    assets: Vec<&'a str>,
+}
+
 /// Runs the probes with a captured output and fails on any expected line r-engine does not print that the known list does not
 /// allow: with the stand-in animation clips, or (`real_assets`) only the probes that name a stand-in's id, without them.
 fn check(server: bool, real_assets: bool) {
@@ -649,10 +695,11 @@ fn check(server: bool, real_assets: bool) {
         .collect();
     names.sort();
     let stand_ins = stand_in_ids();
-    let mut queued: Vec<(&str, Vec<String>, Vec<&str>)> = Vec::new();
+    let mut queued: Vec<Queued> = Vec::new();
     let mut jobs = Vec::new();
     for name in &names {
         let Ok(expected) = std::fs::read_to_string(expected_dir.join(format!("{name}.txt"))) else { continue };
+        let script = probe_script(&expected);
         let expected = expected_lines(&expected);
         let probe = std::fs::read_to_string(dir.join("probes").join(format!("{name}.luau"))).unwrap();
         let assets: Vec<&str> = stand_ins.iter().map(String::as_str).filter(|id| probe.contains(id)).collect();
@@ -660,7 +707,7 @@ fn check(server: bool, real_assets: bool) {
             continue;
         }
         jobs.push(probe_job(&scratch, &empty, name, &body(&prelude, &probe), server, !real_assets));
-        queued.push((name.as_str(), expected, assets));
+        queued.push(Queued { name, expected, script, assets });
     }
     let results = run_batch(&scratch, &jobs);
     assert_eq!(results.len(), queued.len());
@@ -670,7 +717,7 @@ fn check(server: bool, real_assets: bool) {
     // (the download cache of the batch's state dir: animation/source.rs)
     let fetched = |id: &str| scratch.join("state").join("animations").join(format!("{id}.rbxm")).is_file();
     let mut rows = Vec::new();
-    for ((name, expected, assets), result) in queued.into_iter().zip(results.iter()) {
+    for (Queued { name, expected, script, assets }, result) in queued.into_iter().zip(results.iter()) {
         assert_eq!(result["id"].as_str(), Some(name));
         assert_ne!(result["code"].as_i64(), Some(124), "{name}: probe hit its wall-clock cap: {result}");
         let summary = &result["summary"];
@@ -679,7 +726,7 @@ fn check(server: bool, real_assets: bool) {
             unfetched.push(format!("{name} ({})", assets.join(", ")));
             continue;
         }
-        let actual = printed_lines(summary);
+        let actual = as_recorded(printed_lines(summary), name, script.as_deref());
         let allowed: HashSet<&str> =
             known[name].as_array().map(|list| list.iter().filter_map(|entry| entry["line"].as_str()).collect()).unwrap_or_default();
         let differ = differences(&expected, &actual);

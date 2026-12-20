@@ -1,0 +1,4 @@
+# engine: Roblox Studio 0.752.400.7521760 (--headless), a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale null), two sessions agree; frame time 240.4 fps (mean 4.16 ms, sd 0.94 ms, 2.00-6.00 ms over 60 Heartbeats) / 237.9 fps (mean 4.20 ms, sd 0.99 ms, 2.44-6.49 ms over 60 Heartbeats); recording parity/studio_close_version/2026-12-19-224847-6adee4
+# captured: 2026-12-19
+version ok string Luau
+version again ok true 4

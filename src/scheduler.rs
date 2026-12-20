@@ -517,6 +517,10 @@ pub struct Scheduler {
     phase_clock_calls: u32,
     /// How many scheduler resumptions are running, nested (scheduler::resume)
     resume_depth: u32,
+    /// The outermost resumptions so far, and the profiler labels a script opened and did not close yet with the one it opened them
+    /// in ([`Scheduler::open_profile_label`])
+    resumptions: u64,
+    profile_labels: (u64, u32),
     /// The threads those resumptions run, outermost first (a script's stop leaves the ones of its run going: scripts.rs retire)
     resuming: Vec<usize>,
     /// What those reads past the allowance added (this phase) and the last clock they saw, without it
@@ -799,6 +803,8 @@ impl Scheduler {
             clock_call_quantum: 1e-5,
             phase_clock_calls: 0,
             resume_depth: 0,
+            resumptions: 0,
+            profile_labels: (0, 0),
             resuming: Vec::new(),
             clock_drift: 0.0,
             last_clock: f64::NEG_INFINITY,
@@ -1772,6 +1778,23 @@ impl Scheduler {
         }
     }
 
+    /// debug.profilebegin opened a label. Labels belong to the resumption that opened them, not to a thread: a coroutine closes its
+    /// resumer's, and none is open any more once the scheduler has resumed a thread again (after a task.wait). Recorded in a Studio
+    /// 0.752 play test's client and server (tools/parity/probes/studio_close_profile.luau).
+    pub(crate) fn open_profile_label(&mut self) {
+        let open = if self.profile_labels.0 == self.resumptions { self.profile_labels.1 } else { 0 };
+        self.profile_labels = (self.resumptions, open.saturating_add(1));
+    }
+
+    /// debug.profileend closes the latest label [`Scheduler::open_profile_label`] opened: false when none is open
+    pub(crate) fn close_profile_label(&mut self) -> bool {
+        let closes = self.profile_labels.0 == self.resumptions && self.profile_labels.1 > 0;
+        if closes {
+            self.profile_labels.1 -= 1;
+        }
+        closes
+    }
+
     /// `thread` (suspended) ends later: hand its outcome to `end` when [`resume`] sees it return or raise
     /// The threads the scheduler's resumptions are running now, outermost first (their states)
     pub(crate) fn visit_resuming(&self, visit: &mut dyn FnMut(*mut mlua::ffi::lua_State)) {
@@ -2430,6 +2453,9 @@ fn resume_core(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMult
         // (a frozen clock counts the reads in a row of one outermost resumption: Scheduler::frozen_clock)
         if sched.frozen_clock && sched.resume_depth == 0 {
             sched.phase_clock_calls = 0;
+        }
+        if sched.resume_depth == 0 {
+            sched.resumptions += 1;
         }
         sched.resume_depth += 1;
         sched.resuming.push(thread.state() as usize);

@@ -1,0 +1,18 @@
+# engine: Roblox Studio 0.752.400.7521760 (--headless), a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale null), two sessions agree; frame time 239.8 fps (mean 4.17 ms, sd 0.80 ms, 2.98-5.22 ms over 60 Heartbeats) / 239.8 fps (mean 4.17 ms, sd 0.73 ms, 3.00-6.01 ms over 60 Heartbeats); recording parity/studio_close_profile/2026-12-19-224846-dfe3f5
+# captured: 2026-12-19
+# probe script: Players.Player.PlayerScripts.HarnessProbes.P001
+results ok 0
+nothing open ok 0
+nested ok closed both
+one more ok closed
+arguments ok 0
+wrong types ok 0 0
+after a yield ok 0
+another thread ok 0
+coroutine ok true ended
+logged 5
+log MessageWarning debug.profileEnd() - No active profile annotation. At: Stack Begin\x0AScript 'Players.Player.PlayerScripts.HarnessProbes.P001', Line 253\x0AScript 'Players.Player.PlayerScripts.HarnessProbes.P001', Line 121 - function try\x0AScript 'Players.Player.PlayerScripts.HarnessProbes.P001', Line 252\x0AScript 'Players.Player.PlayerScripts.HarnessProbes.P001', Line 235\x0AStack End
+log MessageWarning debug.profileEnd() - No active profile annotation. At: Stack Begin\x0AScript 'Players.Player.PlayerScripts.HarnessProbes.P001', Line 265\x0AScript 'Players.Player.PlayerScripts.HarnessProbes.P001', Line 121 - function try\x0AScript 'Players.Player.PlayerScripts.HarnessProbes.P001', Line 262\x0AScript 'Players.Player.PlayerScripts.HarnessProbes.P001', Line 235\x0AStack End
+log MessageWarning debug.profileEnd() - No active profile annotation. At: Stack Begin\x0AScript 'Players.Player.PlayerScripts.HarnessProbes.P001', Line 282\x0AScript 'Players.Player.PlayerScripts.HarnessProbes.P001', Line 121 - function try\x0AScript 'Players.Player.PlayerScripts.HarnessProbes.P001', Line 279\x0AScript 'Players.Player.PlayerScripts.HarnessProbes.P001', Line 235\x0AStack End
+log MessageWarning debug.profileEnd() - No active profile annotation. At: Stack Begin\x0AScript 'Players.Player.PlayerScripts.HarnessProbes.P001', Line 287\x0AScript 'Players.Player.PlayerScripts.HarnessProbes.P001', Line 121 - function try\x0AScript 'Players.Player.PlayerScripts.HarnessProbes.P001', Line 286\x0AStack End
+log MessageWarning debug.profileEnd() - No active profile annotation. At: Stack Begin\x0AScript 'Players.Player.PlayerScripts.HarnessProbes.P001', Line 297\x0AScript 'Players.Player.PlayerScripts.HarnessProbes.P001', Line 121 - function try\x0AScript 'Players.Player.PlayerScripts.HarnessProbes.P001', Line 291\x0AScript 'Players.Player.PlayerScripts.HarnessProbes.P001', Line 235\x0AStack End

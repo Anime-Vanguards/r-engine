@@ -115,6 +115,14 @@ A header `# not compared: <start of a line>` in an expected file leaves every li
 r-engine print differently from run to run, with a comment line saying why; the rest of the file is compared as before. Once a
 re-recorded probe prints the line alike every time, the header goes.
 
+## A probe's own place in a stack
+
+A stack in an Output message names the script that ran the probe and its lines (`Script '<path>', Line <n>`): a capture's script is
+the capture tool's, and r-engine's has a few lines more before the probe. A header `# probe script: <path>` in an expected file names
+the capture's, and the runners (run.mjs `asRecorded`, tests/parity.rs `as_recorded`) then write r-engine's frames of the probe itself
+with that path and the capture's line. The recorded lines stay as captured, and every frame, line, function name and the text around
+them is compared (`studio_close_profile`).
+
 ## Capture harness contract
 
 `expected/*.txt` headers record the Roblox engine version and date. `--capture` executes `<R_ENGINE_PARITY_CAPTURE> <bodies.json> <outputs.json>`:

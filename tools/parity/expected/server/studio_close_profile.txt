@@ -1,0 +1,18 @@
+# engine: Roblox Studio 0.752.400.7521760 (--headless), a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; frame time 237.2 fps (mean 4.22 ms, sd 0.79 ms, 2.00-6.02 ms over 60 Heartbeats) / 240.3 fps (mean 4.16 ms, sd 0.85 ms, 2.99-6.97 ms over 60 Heartbeats); recording parity-server/studio_close_profile/2026-12-19-224940-8cde29
+# captured: 2026-12-19
+# probe script: ServerScriptService.HarnessProbes.P001
+results ok 0
+nothing open ok 0
+nested ok closed both
+one more ok closed
+arguments ok 0
+wrong types ok 0 0
+after a yield ok 0
+another thread ok 0
+coroutine ok true ended
+logged 5
+log MessageWarning debug.profileEnd() - No active profile annotation. At: Stack Begin\x0AScript 'ServerScriptService.HarnessProbes.P001', Line 253\x0AScript 'ServerScriptService.HarnessProbes.P001', Line 121 - function try\x0AScript 'ServerScriptService.HarnessProbes.P001', Line 252\x0AScript 'ServerScriptService.HarnessProbes.P001', Line 235\x0AStack End
+log MessageWarning debug.profileEnd() - No active profile annotation. At: Stack Begin\x0AScript 'ServerScriptService.HarnessProbes.P001', Line 265\x0AScript 'ServerScriptService.HarnessProbes.P001', Line 121 - function try\x0AScript 'ServerScriptService.HarnessProbes.P001', Line 262\x0AScript 'ServerScriptService.HarnessProbes.P001', Line 235\x0AStack End
+log MessageWarning debug.profileEnd() - No active profile annotation. At: Stack Begin\x0AScript 'ServerScriptService.HarnessProbes.P001', Line 282\x0AScript 'ServerScriptService.HarnessProbes.P001', Line 121 - function try\x0AScript 'ServerScriptService.HarnessProbes.P001', Line 279\x0AScript 'ServerScriptService.HarnessProbes.P001', Line 235\x0AStack End
+log MessageWarning debug.profileEnd() - No active profile annotation. At: Stack Begin\x0AScript 'ServerScriptService.HarnessProbes.P001', Line 287\x0AScript 'ServerScriptService.HarnessProbes.P001', Line 121 - function try\x0AScript 'ServerScriptService.HarnessProbes.P001', Line 286\x0AStack End
+log MessageWarning debug.profileEnd() - No active profile annotation. At: Stack Begin\x0AScript 'ServerScriptService.HarnessProbes.P001', Line 297\x0AScript 'ServerScriptService.HarnessProbes.P001', Line 121 - function try\x0AScript 'ServerScriptService.HarnessProbes.P001', Line 291\x0AScript 'ServerScriptService.HarnessProbes.P001', Line 235\x0AStack End

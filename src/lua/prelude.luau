@@ -584,8 +584,8 @@ Utf8Table.nfcnormalize = EngineFunction("nfcnormalize", false, false, R.NfcNorma
 Utf8Table.nfdnormalize = EngineFunction("nfdnormalize", false, false, R.NfdNormalize)
 
 local DebugTable = table.clone(debug)
-DebugTable.profilebegin = EngineFunction("profilebegin", false, false, function(Label) if type(Label) ~= "string" and type(Label) ~= "number" then error("debug.profilebegin(string) parameter must be string, got an unexpected type. Not opening profile block.", 0) end end) -- (nil: a Studio 0.751 play test's client, recording eng-api-2/studio-untested)
-DebugTable.profileend = EngineFunction("profileend", false, false, R.Nothing)
+DebugTable.profilebegin = EngineFunction("profilebegin", false, false, function(Label) if type(Label) ~= "string" and type(Label) ~= "number" then error("debug.profilebegin(string) parameter must be string, got an unexpected type. Not opening profile block.", 0) end R.ProfileBegin() end) -- (nil: a Studio 0.751 play test's client, recording eng-api-2/studio-untested)
+DebugTable.profileend = EngineFunction("profileend", false, false, R.ProfileEnd) -- (lua/globals.rs)
 DebugTable.setmemorycategory = EngineFunction("setmemorycategory", false, false, R.SetMemoryCategory) -- (lua/globals.rs memory_categories)
 DebugTable.resetmemorycategory = EngineFunction("resetmemorycategory", false, false, R.ResetMemoryCategory)
 DebugTable.dumpcodesize = EngineFunction("dumpcodesize", false, false, function() error("dumpcodesize can only be called from CommandBar", 0) end) -- (a Studio 0.751 play test's client's words, and our own automation tool's server's: tools/parity/probes/studio_lib_b_errors.luau)

@@ -498,6 +498,32 @@ fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     )?;
     r.set("Nothing", super::create_boxed_void(lua, Box::new(|_| Ok(())))?)?;
     memory_categories(lua, engine, &r)?;
+    // debug.profilebegin's label opened (its argument checked in prelude.luau), and debug.profileend, which takes any arguments,
+    // returns nothing and never raises: with no label open it warns, the script's stack in the warning's own text (a Studio 0.752 play
+    // test's client and server, tools/parity/probes/studio_close_profile.luau)
+    r.set(
+        "ProfileBegin",
+        primitive(lua, engine, |lua, engine, _| {
+            engine.state.borrow_mut().sched.open_profile_label();
+            super::encode(lua, Ok(none()))
+        })?,
+    )?;
+    r.set(
+        "ProfileEnd",
+        primitive(lua, engine, |lua, engine, _| {
+            let closed = engine.state.borrow_mut().sched.close_profile_label();
+            if !closed {
+                let mut text = "debug.profileEnd() - No active profile annotation. At: Stack Begin".to_string();
+                for frame in crate::stack_frames(&super::script_traceback(lua)) {
+                    text.push('\n');
+                    text.push_str(&frame);
+                }
+                text.push_str("\nStack End");
+                engine.output("warn", text, None);
+            }
+            super::encode(lua, Ok(none()))
+        })?,
+    )?;
     // utf8.nfcnormalize and utf8.nfdnormalize (lua/normalize.rs)
     r.set("NfcNormalize", primitive(lua, engine, |lua, engine, args| super::encode(lua, super::normalize::normalize(lua, engine, args, true)))?)?;
     r.set("NfdNormalize", primitive(lua, engine, |lua, engine, args| super::encode(lua, super::normalize::normalize(lua, engine, args, false)))?)?;

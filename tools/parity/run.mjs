@@ -202,7 +202,22 @@ export function readExpected(name, server = false, loopback = false) {
 	if (lines.at(-1) === "") lines.pop();
 	const header = lines.filter(line => line.startsWith("# "));
 	const skip = header.filter(line => line.startsWith(NOT_COMPARED)).map(line => line.slice(NOT_COMPARED.length));
-	return { header, skip, lines: notCompared(lines.filter(line => !line.startsWith("# ")), skip) };
+	const script = header.find(line => line.startsWith(PROBE_SCRIPT))?.slice(PROBE_SCRIPT.length) ?? null;
+	return { header, skip, script, lines: notCompared(lines.filter(line => !line.startsWith("# ")), skip) };
+}
+
+// A header "# probe script: <path>" names the script the capture ran the probe as, for a probe that prints a stack's
+// `Script '<path>', Line <n>` (README.md "A probe's own place in a stack")
+const PROBE_SCRIPT = "# probe script: ";
+
+// r-engine's lines with its frames of the probe `name` named as the capture's script, `script`, names them: that path, and the line
+// less those rEngineRun writes before the body (a capture's body starts at its script's line 1). Everything else in a line is
+// compared as printed.
+export function asRecorded(lines, name, script) {
+	if (!script) return lines;
+	const own = `Script 'ReplicatedStorage.RInterfaceFixtures.${name}', Line `;
+	const named = part => `Script '${script}', Line ${part.replace(/^\d+/, at => String(Number(at) - HARNESS_LINES))}`;
+	return lines.map(line => line.split(own).map((part, index) => (index === 0 ? part : named(part))).join(""));
 }
 
 const NOT_COMPARED = "# not compared: ";
@@ -294,6 +309,9 @@ export const HARNESS_FLUSH = `for _, Line in __ParityLines do
 	__ParityRealPrint(Line)
 end
 __ParityRealPrint("@done")`;
+
+// The lines rEngineRun writes before a probe's body
+const HARNESS_LINES = 1 + HARNESS_PRINT.split("\n").length;
 
 // A probe's `r-engine run`: the harness's text, the name of the file it is (the harness's module is named by it, so it is the
 // same whether the file is written or the text given with a batch's job), and the run's other arguments.
@@ -751,6 +769,7 @@ function main() {
 			rows.push({ name, status: "no expected output", ran });
 			continue;
 		}
+		ran.lines = asRecorded(ran.lines, name, expected.script);
 		// (the lines left out of the comparison are left out of what is saved too: a byte comparison of two runs ignores them)
 		if (expected.skip.length) ran.lines = notCompared(ran.lines, expected.skip);
 		const result = compare(name, expected.lines, ran.lines, known);
