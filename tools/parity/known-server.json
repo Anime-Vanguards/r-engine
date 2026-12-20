@@ -256,119 +256,91 @@
 	"humanoid_accessories": [
 		{
 			"line": "R15-placed now handle 3.96605628e-07 22.4161301 -0.227710351 anchored false collide false query true touch true massless false locked false",
-			"why": "a loose Handle falls under gravity, or a placed character's unanchored body moves, in a running engine; the probe runs without r-engine's physics"
+			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
 		}
 	],
 	"humanoid_accessory_welds": [
 		{
 			"line": "R15-hat now handle at 0 0 6.02767614e-09 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
+			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
 		},
 		{
 			"line": "R15-hat later handle at 0 0 6.02767614e-09 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
+			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
 		},
 		{
 			"line": "R15-waist now handle at 0 1.90734863e-06 0 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
+			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
 		},
 		{
 			"line": "R15-waist later handle at 0 1.90734863e-06 0 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
+			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
 		},
 		{
 			"line": "R15-hand now handle at 0 -4.94082997e-10 0 1 2.84217094e-14 2.23616698e-19 0 1 5.54223334e-13 4.87890978e-19 -4.97379915e-13 1",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
+			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
 		},
 		{
 			"line": "R15-hand later handle at 0 -4.94082997e-10 0 1 2.84217094e-14 2.23616698e-19 0 1 5.54223334e-13 4.87890978e-19 -4.97379915e-13 1",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
+			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
 		},
 		{
 			"line": "R15-nomatch now handle at -2.27373675e-13 0.5 0 1 4.87890978e-19 0 4.87890978e-19 1 0 0 0 1",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
+			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
 		},
 		{
 			"line": "R15-nomatch later handle at -2.27373675e-13 0.5 0 1 4.87890978e-19 0 4.87890978e-19 1 0 0 0 1",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
+			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
 		},
 		{
 			"line": "R15-rescaled handle at 0 0 6.02767614e-09 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
+			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
 		},
 		{
 			"line": "R15-scaled-hat now handle at 0 0 -4.78007678e-09 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
+			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
 		},
 		{
 			"line": "R15-scaled-hat later handle at 0 0 -4.78007678e-09 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
+			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
 		},
 		{
 			"line": "R15-scaled-waist now handle at 2.27373675e-13 -1.90734863e-06 2.98023224e-08 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
+			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
 		},
 		{
 			"line": "R15-scaled-waist later handle at 2.27373675e-13 -1.90734863e-06 2.98023224e-08 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
+			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
 		},
 		{
 			"line": "R15-scaled-hand now handle at -1.1920929e-07 -3.48802587e-08 0 1 2.84217094e-14 2.23616698e-19 0 1 5.54223334e-13 4.87890978e-19 -4.97379915e-13 1",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
+			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
 		},
 		{
 			"line": "R15-scaled-hand later handle at -1.1920929e-07 -3.48802587e-08 0 1 2.84217094e-14 2.23616698e-19 0 1 5.54223334e-13 4.87890978e-19 -4.97379915e-13 1",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
+			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
 		},
 		{
 			"line": "R15-scaled-nomatch now handle at -2.27373675e-13 0.5 0 1 4.87890978e-19 0 4.87890978e-19 1 0 0 0 1",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
+			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
 		},
 		{
 			"line": "R15-scaled-nomatch later handle at -2.27373675e-13 0.5 0 1 4.87890978e-19 0 4.87890978e-19 1 0 0 0 1",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
+			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
 		},
 		{
 			"line": "R15-scaled-rescaled handle at 0 0 -4.78007678e-09 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
-			"why": "where a joint places the Handle: r-engine's joint composition differs from a running engine's in the last float32 digit (1e-8), and a running engine's RigidConstraint leaves 1e-13 of solver noise in the rotation"
+			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
 		}
 	],
 	"humanoid_descriptions": [
 		{
-			"line": "r15 placed changes -HumanoidDescription:HumanoidDescription +HumanoidDescription:HumanoidDescription +BodyPartDescription:BodyPartDescription +BodyPartDescription:BodyPartDescription +BodyPartDescription:BodyPartDescription +BodyPartDescription:BodyPartDescription +BodyPartDescription:BodyPartDescription +BodyPartDescription:BodyPartDescription",
-			"why": "a running engine's DescendantAdded and DescendantRemoving during the apply: a description's colour writes give it BodyPartDescription children r-engine does not make, and ApplyDescriptionReset builds every body part and Animate's values again (r-engine reports that as not emulated)"
-		},
-		{
 			"line": "r15 placed hip 2.92451453 auto true",
-			"why": "the HipHeight of an R15 rig a description scales: r-engine takes the right leg's length from the root part's bottom to the foot's, a float step from a client's own computation (CHAR-DESCRIPTION-FRICTION); the default description's is as measured"
-		},
-		{
-			"line": "r15 default changes -HumanoidDescription:HumanoidDescription -BodyPartDescription:BodyPartDescription -BodyPartDescription:BodyPartDescription -BodyPartDescription:BodyPartDescription -BodyPartDescription:BodyPartDescription -BodyPartDescription:BodyPartDescription -BodyPartDescription:BodyPartDescription +HumanoidDescription:HumanoidDescription",
-			"why": "a running engine's DescendantAdded and DescendantRemoving during the apply: a description's colour writes give it BodyPartDescription children r-engine does not make, and ApplyDescriptionReset builds every body part and Animate's values again (r-engine reports that as not emulated)"
-		},
-		{
-			"line": "r15 async changes -HumanoidDescription:HumanoidDescription +HumanoidDescription:HumanoidDescription +BodyPartDescription:BodyPartDescription",
-			"why": "a running engine's DescendantAdded and DescendantRemoving during the apply: a description's colour writes give it BodyPartDescription children r-engine does not make, and ApplyDescriptionReset builds every body part and Animate's values again (r-engine reports that as not emulated)"
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		},
 		{
 			"line": "r15 async hip 1.97318089 auto true",
-			"why": "the HipHeight of an R15 rig a description scales: r-engine takes the right leg's length from the root part's bottom to the foot's, a float step from a client's own computation (CHAR-DESCRIPTION-FRICTION); the default description's is as measured"
-		},
-		{
-			"line": "r15 reset changes -MeshPart:Head -Attachment:FaceCenterAttachment -Vector3Value:OriginalPosition -Attachment:FaceFrontAttachment -Vector3Value:OriginalPosition -Attachment:HairAttachment -Vector3Value:OriginalPosition -Attachment:HatAttachment -Vector3Value:OriginalPosition -Attachment:NeckRigAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -WrapTarget:Head -FaceControls:FaceControls -NoCollisionConstraint:HumanoidRootPartNoCollision -NoCollisionConstraint:LeftUpperArmNoCollision -NoCollisionConstraint:RightUpperArmNoCollision -AnimationConstraint:Neck -BallSocketConstraint:NeckBallSocket +MeshPart:Head +Attachment:FaceCenterAttachment +Vector3Value:OriginalPosition +Attachment:FaceFrontAttachment +Vector3Value:OriginalPosition +Attachment:HairAttachment +Vector3Value:OriginalPosition +Attachment:HatAttachment +Vector3Value:OriginalPosition +Attachment:NeckRigAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +WrapTarget:Head +FaceControls:FaceControls +NoCollisionConstraint:HumanoidRootPartNoCollision +NoCollisionConstraint:LeftUpperArmNoCollision +NoCollisionConstraint:RightUpperArmNoCollision +AnimationConstraint:Neck +BallSocketConstraint:NeckBallSocket -MeshPart:LowerTorso -WrapTarget:LowerTorso -Attachment:RootRigAttachment -Vector3Value:OriginalPosition -Attachment:WaistRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftHipRigAttachment -Vector3Value:OriginalPosition -Attachment:RightHipRigAttachment -Vector3Value:OriginalPosition -Attachment:WaistBackAttachment -Vector3Value:OriginalPosition -Attachment:WaistCenterAttachment -Vector3Value:OriginalPosition -Attachment:WaistFrontAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -NoCollisionConstraint:LeftUpperArmNoCollision -NoCollisionConstraint:RightUpperArmNoCollision -NoCollisionConstraint:LeftLowerLegNoCollision -NoCollisionConstraint:RightLowerLegNoCollision -AnimationConstraint:Root +MeshPart:LowerTorso +WrapTarget:LowerTorso +Attachment:RootRigAttachment +Vector3Value:OriginalPosition +Attachment:WaistRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftHipRigAttachment +Vector3Value:OriginalPosition +Attachment:RightHipRigAttachment +Vector3Value:OriginalPosition +Attachment:WaistBackAttachment +Vector3Value:OriginalPosition +Attachment:WaistCenterAttachment +Vector3Value:OriginalPosition +Attachment:WaistFrontAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +NoCollisionConstraint:LeftUpperArmNoCollision +NoCollisionConstraint:RightUpperArmNoCollision +NoCollisionConstraint:LeftLowerLegNoCollision +NoCollisionConstraint:RightLowerLegNoCollision +AnimationConstraint:Root -MeshPart:UpperTorso -WrapTarget:UpperTorso -Attachment:WaistRigAttachment -Vector3Value:OriginalPosition -Attachment:NeckRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftShoulderRigAttachment -Vector3Value:OriginalPosition -Attachment:JointRotation -Vector3Value:OriginalPosition -Attachment:RightShoulderRigAttachment -Vector3Value:OriginalPosition -Attachment:JointRotation -Vector3Value:OriginalPosition -Attachment:BodyFrontAttachment -Vector3Value:OriginalPosition -Attachment:BodyBackAttachment -Vector3Value:OriginalPosition -Attachment:LeftCollarAttachment -Vector3Value:OriginalPosition -Attachment:NeckAttachment -Vector3Value:OriginalPosition -Attachment:RightCollarAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -NoCollisionConstraint:HumanoidRootPartNoCollision -NoCollisionConstraint:RightUpperLegNoCollision -NoCollisionConstraint:LeftUpperLegNoCollision -NoCollisionConstraint:LeftLowerLegNoCollision -NoCollisionConstraint:RightLowerLegNoCollision -NoCollisionConstraint:LeftLowerArmNoCollision -NoCollisionConstraint:RightLowerArmNoCollision -AnimationConstraint:Waist -BallSocketConstraint:WaistBallSocket +MeshPart:UpperTorso +WrapTarget:UpperTorso +Attachment:WaistRigAttachment +Vector3Value:OriginalPosition +Attachment:NeckRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftShoulderRigAttachment +Vector3Value:OriginalPosition +Attachment:JointRotation +Attachment:RightShoulderRigAttachment +Vector3Value:OriginalPosition +Attachment:JointRotation +Attachment:BodyFrontAttachment +Vector3Value:OriginalPosition +Attachment:BodyBackAttachment +Vector3Value:OriginalPosition +Attachment:LeftCollarAttachment +Vector3Value:OriginalPosition +Attachment:NeckAttachment +Vector3Value:OriginalPosition +Attachment:RightCollarAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +NoCollisionConstraint:HumanoidRootPartNoCollision +NoCollisionConstraint:RightUpperLegNoCollision +NoCollisionConstraint:LeftUpperLegNoCollision +NoCollisionConstraint:LeftLowerLegNoCollision +NoCollisionConstraint:RightLowerLegNoCollision +NoCollisionConstraint:LeftLowerArmNoCollision +NoCollisionConstraint:RightLowerArmNoCollision +AnimationConstraint:Waist +BallSocketConstraint:WaistBallSocket -MeshPart:LeftUpperArm -WrapTarget:LeftUpperArm -Attachment:LeftShoulderRigAttachment -Vector3Value:OriginalPosition -Attachment:JointRotation -Vector3Value:OriginalPosition -Attachment:LeftElbowRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftShoulderAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -NoCollisionConstraint:LeftHandNoCollision -AnimationConstraint:LeftShoulder -BallSocketConstraint:LeftShoulderBallSocket +MeshPart:LeftUpperArm +WrapTarget:LeftUpperArm +Attachment:LeftShoulderRigAttachment +Vector3Value:OriginalPosition +Attachment:JointRotation +Attachment:LeftElbowRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftShoulderAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +NoCollisionConstraint:LeftHandNoCollision +AnimationConstraint:LeftShoulder +BallSocketConstraint:LeftShoulderBallSocket -MeshPart:LeftLowerArm -WrapTarget:LeftLowerArm -Attachment:LeftElbowRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftWristRigAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:LeftElbow -BallSocketConstraint:LeftElbowBallSocket +MeshPart:LeftLowerArm +WrapTarget:LeftLowerArm +Attachment:LeftElbowRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftWristRigAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:LeftElbow +BallSocketConstraint:LeftElbowBallSocket -MeshPart:LeftHand -WrapTarget:LeftHand -Attachment:LeftWristRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftGripAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:LeftWrist -BallSocketConstraint:LeftWristBallSocket +MeshPart:LeftHand +WrapTarget:LeftHand +Attachment:LeftWristRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftGripAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:LeftWrist +BallSocketConstraint:LeftWristBallSocket -MeshPart:RightUpperArm -WrapTarget:RightUpperArm -Attachment:RightShoulderRigAttachment -Vector3Value:OriginalPosition -Attachment:JointRotation -Vector3Value:OriginalPosition -Attachment:RightElbowRigAttachment -Vector3Value:OriginalPosition -Attachment:RightShoulderAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -NoCollisionConstraint:RightHandNoCollision -AnimationConstraint:RightShoulder -BallSocketConstraint:RightShoulderBallSocket +MeshPart:RightUpperArm +WrapTarget:RightUpperArm +Attachment:RightShoulderRigAttachment +Vector3Value:OriginalPosition +Attachment:JointRotation +Attachment:RightElbowRigAttachment +Vector3Value:OriginalPosition +Attachment:RightShoulderAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +NoCollisionConstraint:RightHandNoCollision +AnimationConstraint:RightShoulder +BallSocketConstraint:RightShoulderBallSocket -MeshPart:RightLowerArm -WrapTarget:RightLowerArm -Attachment:RightElbowRigAttachment -Vector3Value:OriginalPosition -Attachment:RightWristRigAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:RightElbow -BallSocketConstraint:RightElbowBallSocket +MeshPart:RightLowerArm +WrapTarget:RightLowerArm +Attachment:RightElbowRigAttachment +Vector3Value:OriginalPosition +Attachment:RightWristRigAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:RightElbow +BallSocketConstraint:RightElbowBallSocket -MeshPart:RightHand -WrapTarget:RightHand -Attachment:RightWristRigAttachment -Vector3Value:OriginalPosition -Attachment:RightGripAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:RightWrist -BallSocketConstraint:RightWristBallSocket +MeshPart:RightHand +WrapTarget:RightHand +Attachment:RightWristRigAttachment +Vector3Value:OriginalPosition +Attachment:RightGripAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:RightWrist +BallSocketConstraint:RightWristBallSocket -MeshPart:LeftUpperLeg -WrapTarget:LeftUpperLeg -Attachment:LeftHipRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftKneeRigAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -NoCollisionConstraint:RightUpperLegNoCollision -NoCollisionConstraint:LeftFootNoCollision -AnimationConstraint:LeftHip -BallSocketConstraint:LeftHipBallSocket +MeshPart:LeftUpperLeg +WrapTarget:LeftUpperLeg +Attachment:LeftHipRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftKneeRigAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +NoCollisionConstraint:RightUpperLegNoCollision +NoCollisionConstraint:LeftFootNoCollision +AnimationConstraint:LeftHip +BallSocketConstraint:LeftHipBallSocket -MeshPart:LeftLowerLeg -WrapTarget:LeftLowerLeg -Attachment:LeftKneeRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftAnkleRigAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:LeftKnee -BallSocketConstraint:LeftKneeBallSocket +MeshPart:LeftLowerLeg +WrapTarget:LeftLowerLeg +Attachment:LeftKneeRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftAnkleRigAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:LeftKnee +BallSocketConstraint:LeftKneeBallSocket -MeshPart:LeftFoot -WrapTarget:LeftFoot -Attachment:LeftAnkleRigAttachment -Vector3Value:OriginalPosition -Attachment:LeftFootAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:LeftAnkle -BallSocketConstraint:LeftAnkleBallSocket +MeshPart:LeftFoot +WrapTarget:LeftFoot +Attachment:LeftAnkleRigAttachment +Vector3Value:OriginalPosition +Attachment:LeftFootAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:LeftAnkle +BallSocketConstraint:LeftAnkleBallSocket -MeshPart:RightUpperLeg -WrapTarget:RightUpperLeg -Attachment:RightHipRigAttachment -Vector3Value:OriginalPosition -Attachment:RightKneeRigAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -NoCollisionConstraint:RightFootNoCollision -AnimationConstraint:RightHip -BallSocketConstraint:RightHipBallSocket +MeshPart:RightUpperLeg +WrapTarget:RightUpperLeg +Attachment:RightHipRigAttachment +Vector3Value:OriginalPosition +Attachment:RightKneeRigAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +NoCollisionConstraint:RightFootNoCollision +AnimationConstraint:RightHip +BallSocketConstraint:RightHipBallSocket -MeshPart:RightLowerLeg -WrapTarget:RightLowerLeg -Attachment:RightKneeRigAttachment -Vector3Value:OriginalPosition -Attachment:RightAnkleRigAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:RightKnee -BallSocketConstraint:RightKneeBallSocket +MeshPart:RightLowerLeg +WrapTarget:RightLowerLeg +Attachment:RightKneeRigAttachment +Vector3Value:OriginalPosition +Attachment:RightAnkleRigAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:RightKnee +BallSocketConstraint:RightKneeBallSocket -MeshPart:RightFoot -WrapTarget:RightFoot -Attachment:RightAnkleRigAttachment -Vector3Value:OriginalPosition -Attachment:RightFootAttachment -Vector3Value:OriginalPosition -Vector3Value:OriginalSize -AnimationConstraint:RightAnkle -BallSocketConstraint:RightAnkleBallSocket +MeshPart:RightFoot +WrapTarget:RightFoot +Attachment:RightAnkleRigAttachment +Vector3Value:OriginalPosition +Attachment:RightFootAttachment +Vector3Value:OriginalPosition +Vector3Value:OriginalSize +AnimationConstraint:RightAnkle +BallSocketConstraint:RightAnkleBallSocket -StringValue:climb -Animation:ClimbAnim +StringValue:climb +Animation:ClimbAnim -StringValue:fall -Animation:FallAnim +StringValue:fall +Animation:FallAnim -StringValue:idle -Animation:Animation1 -NumberValue:Weight -Animation:Animation2 -NumberValue:Weight +StringValue:idle +Animation:Animation1 +NumberValue:Weight +Animation:Animation2 +NumberValue:Weight -StringValue:jump -Animation:JumpAnim +StringValue:jump +Animation:JumpAnim -StringValue:run -Animation:RunAnim +StringValue:run +Animation:RunAnim -StringValue:swim -Animation:Swim +StringValue:swim +Animation:Swim -StringValue:swimidle -Animation:SwimIdle +StringValue:swimidle +Animation:SwimIdle -StringValue:walk -Animation:WalkAnim +StringValue:walk +Animation:WalkAnim -StringValue:mood -Animation:Animation1 +StringValue:mood +Animation:Animation1 +Vector3Value:OriginalPosition +Vector3Value:OriginalPosition +Vector3Value:OriginalPosition +Vector3Value:OriginalPosition -HumanoidDescription:HumanoidDescription -BodyPartDescription:BodyPartDescription +HumanoidDescription:HumanoidDescription",
-			"why": "a running engine's DescendantAdded and DescendantRemoving during the apply: a description's colour writes give it BodyPartDescription children r-engine does not make, and ApplyDescriptionReset builds every body part and Animate's values again (r-engine reports that as not emulated)"
-		},
-		{
-			"line": "r15 stripped changes +NumberValue:BodyWidthScale +BodyColors:Body Colors -HumanoidDescription:HumanoidDescription +HumanoidDescription:HumanoidDescription +BodyPartDescription:BodyPartDescription",
-			"why": "a running engine's DescendantAdded and DescendantRemoving during the apply: a description's colour writes give it BodyPartDescription children r-engine does not make, and ApplyDescriptionReset builds every body part and Animate's values again (r-engine reports that as not emulated)"
-		},
-		{
-			"line": "r6 placed changes -HumanoidDescription:HumanoidDescription +HumanoidDescription:HumanoidDescription +BodyPartDescription:BodyPartDescription +BodyPartDescription:BodyPartDescription",
-			"why": "a running engine's DescendantAdded and DescendantRemoving during the apply: a description's colour writes give it BodyPartDescription children r-engine does not make, and ApplyDescriptionReset builds every body part and Animate's values again (r-engine reports that as not emulated)"
-		},
-		{
-			"line": "plain changes +BodyColors:Body Colors -HumanoidDescription:HumanoidDescription +HumanoidDescription:HumanoidDescription +BodyPartDescription:BodyPartDescription",
-			"why": "a running engine's DescendantAdded and DescendantRemoving during the apply: a description's colour writes give it BodyPartDescription children r-engine does not make, and ApplyDescriptionReset builds every body part and Animate's values again (r-engine reports that as not emulated)"
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		}
 	],
 	"part_rules": [
@@ -998,35 +970,35 @@
 	"description_scales": [
 		{
 			"line": "type1-prop0 hip ",
-			"why": "the HipHeight of an R15 rig a description scales: r-engine takes the right leg's length from the root part's bottom to the foot's, a float step from a client's own computation (CHAR-DESCRIPTION-FRICTION); the default description's is as measured"
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		},
 		{
 			"line": "type1-prop0 friction ",
-			"why": "a ball socket's MaxFrictionTorque on an R15 rig a description scales: r-engine scales the unscaled body's torque by the volume of the socket's part, which matches a client's own computation (from the part's mass, not measured further) to two float steps (CHAR-DESCRIPTION-FRICTION); the default description's torques are as measured (rigs.luau DEFAULT_FRICTION)"
+			"why": "a ball socket's MaxFrictionTorque on a scaled R15 body, one or two float32 steps off: r-engine scales the unscaled torque by the volume of the socket's part; no float32 order of that product gives the recorded torques, and no single factor of the box volume can give them all for any part"
 		},
 		{
 			"line": "type1 friction ",
-			"why": "a ball socket's MaxFrictionTorque on an R15 rig a description scales: r-engine scales the unscaled body's torque by the volume of the socket's part, which matches a client's own computation (from the part's mass, not measured further) to two float steps (CHAR-DESCRIPTION-FRICTION); the default description's torques are as measured (rigs.luau DEFAULT_FRICTION)"
+			"why": "a ball socket's MaxFrictionTorque on a scaled R15 body, one or two float32 steps off: r-engine scales the unscaled torque by the volume of the socket's part; no float32 order of that product gives the recorded torques, and no single factor of the box volume can give them all for any part"
 		},
 		{
 			"line": "type0.5-prop0.5 friction ",
-			"why": "a ball socket's MaxFrictionTorque on an R15 rig a description scales: r-engine scales the unscaled body's torque by the volume of the socket's part, which matches a client's own computation (from the part's mass, not measured further) to two float steps (CHAR-DESCRIPTION-FRICTION); the default description's torques are as measured (rigs.luau DEFAULT_FRICTION)"
+			"why": "a ball socket's MaxFrictionTorque on a scaled R15 body, one or two float32 steps off: r-engine scales the unscaled torque by the volume of the socket's part; no float32 order of that product gives the recorded torques, and no single factor of the box volume can give them all for any part"
 		},
 		{
 			"line": "type0-sized friction ",
-			"why": "a ball socket's MaxFrictionTorque on an R15 rig a description scales: r-engine scales the unscaled body's torque by the volume of the socket's part, which matches a client's own computation (from the part's mass, not measured further) to two float steps (CHAR-DESCRIPTION-FRICTION); the default description's torques are as measured (rigs.luau DEFAULT_FRICTION)"
+			"why": "a ball socket's MaxFrictionTorque on a scaled R15 body, one or two float32 steps off: r-engine scales the unscaled torque by the volume of the socket's part; no float32 order of that product gives the recorded torques, and no single factor of the box volume can give them all for any part"
 		},
 		{
 			"line": "sized friction ",
-			"why": "a ball socket's MaxFrictionTorque on an R15 rig a description scales: r-engine scales the unscaled body's torque by the volume of the socket's part, which matches a client's own computation (from the part's mass, not measured further) to two float steps (CHAR-DESCRIPTION-FRICTION); the default description's torques are as measured (rigs.luau DEFAULT_FRICTION)"
+			"why": "a ball socket's MaxFrictionTorque on a scaled R15 body, one or two float32 steps off: r-engine scales the unscaled torque by the volume of the socket's part; no float32 order of that product gives the recorded torques, and no single factor of the box volume can give them all for any part"
 		},
 		{
 			"line": "large hip ",
-			"why": "the HipHeight of an R15 rig a description scales: r-engine takes the right leg's length from the root part's bottom to the foot's, a float step from a client's own computation (CHAR-DESCRIPTION-FRICTION); the default description's is as measured"
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		},
 		{
 			"line": "large friction ",
-			"why": "a ball socket's MaxFrictionTorque on an R15 rig a description scales: r-engine scales the unscaled body's torque by the volume of the socket's part, which matches a client's own computation (from the part's mass, not measured further) to two float steps (CHAR-DESCRIPTION-FRICTION); the default description's torques are as measured (rigs.luau DEFAULT_FRICTION)"
+			"why": "a ball socket's MaxFrictionTorque on a scaled R15 body, one or two float32 steps off: r-engine scales the unscaled torque by the volume of the socket's part; no float32 order of that product gives the recorded torques, and no single factor of the box volume can give them all for any part"
 		}
 	],
 	"text_family_faces": [
@@ -1440,115 +1412,115 @@
 	"humanoid_jump": [
 		{
 			"line": "  f2/PreAnim: Jumping (false)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: Jumping (false)\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  f2/PreAnim: FreeFalling (true)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: FreeFalling (true)\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  f2/PreAnim: StateChanged (Jumping,Freefall)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: StateChanged (Jumping,Freefall)\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  f2/Stepped: ~Freefall jump false",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/Stepped: ~Freefall jump false\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  f2/PreAnim: Changed Jump false",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: Changed Jump false\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  f2/PreAnim: Jumping (false)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: Jumping (false)\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  f2/PreAnim: FreeFalling (true)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: FreeFalling (true)\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  f2/PreAnim: StateChanged (Jumping,Freefall)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: StateChanged (Jumping,Freefall)\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  f2/Stepped: ~Freefall jump false",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/Stepped: ~Freefall jump false\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  f2/PreAnim: Jumping (false)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: Jumping (false)\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  f2/PreAnim: FreeFalling (true)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: FreeFalling (true)\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  f2/PreAnim: StateChanged (Jumping,Freefall)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: StateChanged (Jumping,Freefall)\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  f2/Stepped: ~Freefall jump false",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/Stepped: ~Freefall jump false\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  f4/PreAnim: Jumping (false)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f3/PreAnim: Jumping (false)\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  f4/PreAnim: FreeFalling (true)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f3/PreAnim: FreeFalling (true)\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  f4/PreAnim: StateChanged (Jumping,Freefall)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f3/PreAnim: StateChanged (Jumping,Freefall)\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  f4/Stepped: ~Freefall jump false",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f3/Stepped: ~Freefall jump false\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  f4/PreAnim: Jumping (false)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f3/PreAnim: Jumping (false)\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  f4/PreAnim: FreeFalling (true)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f3/PreAnim: FreeFalling (true)\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  f4/PreAnim: StateChanged (Jumping,Freefall)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f3/PreAnim: StateChanged (Jumping,Freefall)\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  f4/Stepped: ~Freefall jump false",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f3/Stepped: ~Freefall jump false\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  end Jumping jump false sit false",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: Jumping (false)\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  end Jumping jump false sit false",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: Jumping (false)\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  end Jumping jump false sit false",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: Jumping (false)\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  end Jumping jump false sit false",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f1/PreAnim: Jumping (false)\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "how long a jump stays Jumping before Freefall is simulated motion and frame time: in the recording's own sessions it lasts one frame, two or more than three for the same case (parity/humanoid_jump/2026-12-18-054006-6cdd86, parity-server/humanoid_jump/2026-12-18-054359-782e14); r-engine without physics leaves Jumping at the next step"
 		},
 		{
 			"line": "  f2/PreAnim: Running (0.02)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f2/PreSim: now jump true PlatformStanding sit false\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "the speed Running reports as a body standing on a floor settles (0.02, 0.01 studs a second) is simulated motion; r-engine's probe run reports 0.00"
 		},
 		{
 			"line": "  f2/PreAnim: Running (0.02)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f2/PreSim: now jump true PlatformStanding sit false\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "the speed Running reports as a body standing on a floor settles (0.02, 0.01 studs a second) is simulated motion; r-engine's probe run reports 0.00"
 		},
 		{
 			"line": "  f3/PreAnim: Running (0.01)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  f3/PreAnim: Running (0.00)\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "the speed Running reports as a body standing on a floor settles (0.02, 0.01 studs a second) is simulated motion; r-engine's probe run reports 0.00"
 		}
 	],
 	"reflection": [
@@ -1914,59 +1886,59 @@
 	"studio_scaling_joint_owner": [
 		{
 			"line": "motor-all-attached-BodyHeightScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		},
 		{
 			"line": "motor-all-attached-BodyWidthScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		},
 		{
 			"line": "motor-all-attached-BodyDepthScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		},
 		{
 			"line": "motor-all-attached-HeadScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		},
 		{
 			"line": "constraint-all-attached-BodyHeightScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		},
 		{
 			"line": "constraint-all-attached-BodyWidthScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		},
 		{
 			"line": "constraint-all-attached-BodyDepthScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		},
 		{
 			"line": "constraint-all-attached-HeadScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		},
 		{
 			"line": "motor-all-before 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		},
 		{
 			"line": "constraint-all-before 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		},
 		{
 			"line": "motor-all-inline 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		},
 		{
 			"line": "constraint-all-inline 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		},
 		{
 			"line": "motor-all-next 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		},
 		{
 			"line": "constraint-all-next 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "scaled part sizes and attachment positions: r-engine's differ from Studio 0.751's in the last float digits (2.40000129 against 2.40000081), its scaling arithmetic order is not the client's"
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		}
 	],
 	"method_capabilities": [

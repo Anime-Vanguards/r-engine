@@ -1252,6 +1252,92 @@ end
 
 Rigs.Rescale = Rescale
 
+-- ApplyDescriptionReset(Async)'s body: each R15 part but the HumanoidRootPart is destroyed and a default one put in its place, one
+-- after the other in this order, then each of these values of its Animate (Studio 0.751, a play test's client and server alike:
+-- humanoid_descriptions.luau "r15 reset", what DescendantAdded and DescendantRemoving hear). The scales come after it.
+local RESET_PARTS = {
+	"Head", "LowerTorso", "UpperTorso", "LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand",
+	"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot",
+}
+local RESET_ANIMATIONS = { "climb", "fall", "idle", "jump", "run", "swim", "swimidle", "walk", "mood" }
+local function ResetBody(Model)
+	local Root = Model:FindFirstChild("HumanoidRootPart")
+	if not Root then
+		return
+	end
+	Mute(true)
+	local Fresh, Animations = R15Body(Rigs.Upgraded()), Rigs.Animate(false)
+	Mute(false)
+	-- What stands for what now: an old part and its attachments, and the new one's
+	local Now = {}
+	local function Stands(Old, New)
+		Now[Old] = New
+		for _, X in Old:GetChildren() do
+			local Other = X:IsA("Attachment") and New:FindFirstChild(X.Name)
+			if Other then
+				Stands(X, Other)
+			end
+		end
+	end
+	Stands(Fresh.HumanoidRootPart, Root)
+	for _, Name in RESET_PARTS do
+		local Old, New = Model:FindFirstChild(Name), Fresh:FindFirstChild(Name)
+		if Old and Old:IsA("BasePart") then
+			Stands(Old, New)
+			New.CFrame = Old.CFrame
+			Old:Destroy()
+		end
+		New.Parent = Model
+	end
+	-- (the joints between a new part and the root, and what else held an old part, an accessory's joint say)
+	for _, X in Model:GetDescendants() do
+		local Ends = if X:IsA("Constraint") then { "Attachment0", "Attachment1" }
+			elseif X:IsA("JointInstance") or X:IsA("WeldConstraint") or X:IsA("NoCollisionConstraint") then { "Part0", "Part1" }
+			else {}
+		for _, End in Ends do
+			local At = X[End]
+			if At and Now[At] then
+				X[End] = Now[At]
+			end
+		end
+	end
+	local Animate = Model:FindFirstChild("Animate")
+	if Animate then
+		for _, Name in RESET_ANIMATIONS do
+			local Old = Animate:FindFirstChild(Name)
+			if Old then
+				Old:Destroy()
+			end
+			Animations:FindFirstChild(Name).Parent = Animate
+		end
+	end
+end
+
+-- The BodyPartDescription children a Humanoid's kept description holds, one for each colour that is not the blank description's black
+-- (Studio 0.751, client and server: humanoid_descriptions.luau, the "changes" lines)
+local BODY_PARTS = {
+	{ "Head", "HeadColor" }, { "Torso", "TorsoColor" }, { "LeftArm", "LeftArmColor" }, { "RightArm", "RightArmColor" },
+	{ "LeftLeg", "LeftLegColor" }, { "RightLeg", "RightLegColor" },
+}
+local function DescribeParts(Description)
+	local Had = {}
+	for _, X in Description:GetChildren() do
+		if X:IsA("BodyPartDescription") then
+			Had[X.BodyPart] = X
+		end
+	end
+	for _, Entry in BODY_PARTS do
+		local Part, Color = (Enum.BodyPart :: any)[Entry[1]], Description[Entry[2]]
+		if Had[Part] then
+			Had[Part].Color = Color
+		elseif Color ~= BLACK then
+			local Made = Create("BodyPartDescription")
+			Made.BodyPart, Made.Color = Part, Color
+			R.SetParent(Made, Description)
+		end
+	end
+end
+
 -- Humanoid:ApplyDescription, ApplyDescriptionAsync, ApplyDescriptionReset and ApplyDescriptionResetAsync with what a description
 -- holds that needs no asset. Measured in a 0.747 server and a playing client, alike, two takes of each
 -- (tools/parity/probes/humanoid_descriptions.luau): the call does not yield; a Humanoid out of the DataModel raises
@@ -1260,8 +1346,9 @@ Rigs.Rescale = Rescale
 -- there and new ones when not, and its automatic scaling sizes the body from them (none when AutomaticScalingEnabled is off; an R6
 -- Humanoid has no scale values). The model's BodyColors (a new "Body Colors" when it has none) and each body part take the
 -- description's six colours, black too. The Humanoid's HumanoidDescription is replaced by a copy of the description named
--- HumanoidDescription. What needs an asset (body parts, accessories, clothes, animations, the face) is reported, not loaded; so is
--- the body ApplyDescriptionReset builds again.
+-- HumanoidDescription, with a BodyPartDescription for each colour (DescribeParts). ApplyDescriptionReset builds an R15 body's default
+-- parts again first (ResetBody). What needs an asset (body parts, accessories, clothes, animations, the face) is reported, not
+-- loaded; so is the R6 body ApplyDescriptionReset builds again, which was not measured.
 function Rigs.ApplyDescription(Humanoid, Description, Method)
 	if not Humanoid:IsDescendantOf(game) then
 		error("Humanoid::ApplyDescription() DataModel was not available", 0)
@@ -1270,10 +1357,14 @@ function Rigs.ApplyDescription(Humanoid, Description, Method)
 	if Named then
 		Missing("Humanoid", `{Method} (the description's assets: {Named})`)
 	end
-	if Method == "ApplyDescriptionReset" or Method == "ApplyDescriptionResetAsync" then
-		Missing("Humanoid", `{Method} (the default body parts and Animate built again)`)
-	end
 	local Model = Humanoid.Parent
+	if Method == "ApplyDescriptionReset" or Method == "ApplyDescriptionResetAsync" then
+		if Model and Humanoid.RigType == Enum.HumanoidRigType.R15 then
+			ResetBody(Model)
+		else
+			Missing("Humanoid", `{Method} (the default body parts and Animate built again)`)
+		end
+	end
 	if Humanoid.RigType == Enum.HumanoidRigType.R15 then
 		local Values = {}
 		for Index, Scale in SCALES do
@@ -1316,6 +1407,7 @@ function Rigs.ApplyDescription(Humanoid, Description, Method)
 	end
 	local Copy = Description:Clone()
 	Copy.Name = "HumanoidDescription"
+	DescribeParts(Copy)
 	Copy.Parent = Humanoid
 	-- "Fires when the Humanoid finishes applying a HumanoidDescription to the character, at the end of
 	-- Humanoid:ApplyDescriptionAsync() or Humanoid:ApplyDescriptionResetAsync()" (Roblox's reference)
@@ -1325,9 +1417,14 @@ function Rigs.ApplyDescription(Humanoid, Description, Method)
 end
 
 -- Humanoid:GetAppliedDescription (measured as above): a new copy of the Humanoid's HumanoidDescription each call, out of the
--- DataModel and named HumanoidDescription, or a new blank description when it has none
+-- DataModel and named HumanoidDescription. A Humanoid in the DataModel that has none gets a blank one first, which the next
+-- ApplyDescription takes away (Studio 0.751, client and server: "r15 stripped" and "plain"); one out of it answers a blank one.
 function Rigs.AppliedDescription(Humanoid)
 	local Kept = Humanoid:FindFirstChildOfClass("HumanoidDescription")
+	if not Kept and Humanoid:IsDescendantOf(game) then
+		Kept = Create("HumanoidDescription")
+		R.SetParent(Kept, Humanoid)
+	end
 	local Copy = if Kept then Kept:Clone() else nil
 	if not Copy then
 		return Create("HumanoidDescription")

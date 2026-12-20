@@ -2646,6 +2646,27 @@ fn apply_description_sets_scales_colours_and_the_applied_description() {
         Humanoid:ApplyDescription(Instance.new("HumanoidDescription"))
         print("default", Rig.UpperTorso.Size, Rig.HumanoidRootPart.Size, Humanoid.HipHeight, Rig.Head.Color)
         print("loose", Instance.new("Humanoid"):GetAppliedDescription().BodyTypeScale)
+        local function Parts()
+            local Found = {}
+            for _, X in Humanoid.HumanoidDescription:GetChildren() do
+                table.insert(Found, `{X.ClassName} {X.BodyPart.Name} {X.Color}`)
+            end
+            return table.concat(Found, ", ")
+        end
+        print("blank", Parts())
+        Humanoid:ApplyDescription(Given)
+        print("parts", Parts())
+        Humanoid.HumanoidDescription:Destroy()
+        local Blank = Humanoid:GetAppliedDescription()
+        print("made", Humanoid.HumanoidDescription ~= Blank, Humanoid.HumanoidDescription.HeightScale)
+        local Head, Root = Rig.Head, Rig.HumanoidRootPart
+        Head.Transparency = 0.5
+        Humanoid:ApplyDescriptionReset(Given)
+        print("reset", Rig.Head ~= Head, Head.Parent, Rig.Head.Transparency, Rig.HumanoidRootPart == Root, #Rig:GetChildren())
+        -- (the joints place the sized parts at the next step, as after any apply)
+        task.wait()
+        print("joined", Rig.Head.Neck.Attachment0 == Rig.UpperTorso.NeckRigAttachment, Rig.LowerTorso.Root.Attachment0 == Root.RootRigAttachment,
+            Rig.Head.AssemblyRootPart == Root, (Rig.Head.NeckRigAttachment.WorldPosition - Rig.UpperTorso.NeckRigAttachment.WorldPosition).Magnitude < 1e-3, Rig.Head.Size)
         "#,
         0.5,
     );
@@ -2659,6 +2680,11 @@ fn apply_description_sets_scales_colours_and_the_applied_description() {
         "print: applied true true nil 0.800000011920929",
         "print: default 1.9432077407836914, 1.6980316638946533, 1.003999948501587 2, 2, 1 2.192423105239868 0, 0, 0",
         "print: loose 0.30000001192092896",
+        "print: blank ",
+        "print: parts BodyPartDescription Head 1, 0, 0, BodyPartDescription Torso 0.0392157, 0.784314, 0.117647",
+        "print: made true 1",
+        "print: reset true nil 0 true 19",
+        "print: joined true true true true 1.2701376676559448, 1.2848643064498901, 1.2719576358795166",
     ] {
         assert!(has(&lines, wanted), "{wanted}: {lines:?}");
     }
