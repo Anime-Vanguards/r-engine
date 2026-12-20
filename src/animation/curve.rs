@@ -41,6 +41,8 @@
 
 use glam::{Mat3, Quat};
 
+use super::turns;
+
 pub const TICKS_PER_SECOND: f32 = 2400.0;
 
 // Enum.KeyInterpolationMode
@@ -316,20 +318,6 @@ fn rotation_left_tangent(keys: &[RotationKey], index: usize) -> f32 {
     }
 }
 
-/// The rotation `fraction` of the way from `a` to `b` along the shortest arc; not clamped (a Cubic
-/// segment's fraction can leave 0 to 1).
-fn turn(a: Quat, b: Quat, fraction: f32) -> Quat {
-    let b = if a.dot(b) < 0.0 { -b } else { b };
-    let cosine = a.dot(b).clamp(-1.0, 1.0);
-    let angle = cosine.acos();
-    let sine = angle.sin();
-    if sine < 1e-6 {
-        return (a * (1.0 - fraction) + b * fraction).normalize();
-    }
-    (a * (((1.0 - fraction) * angle).sin() / sine) + b * ((fraction * angle).sin() / sine)).normalize()
-}
-
-/// RotationCurve:GetValueAtTime; None without keys.
 pub fn rotation_at(keys: &[RotationKey], time: f32) -> Option<Quat> {
     if keys.is_empty() {
         return None;
@@ -340,11 +328,11 @@ pub fn rotation_at(keys: &[RotationKey], time: f32) -> Option<Quat> {
     };
     let (a, b) = (&keys[index], &keys[index + 1]);
     Some(match a.mode {
-        LINEAR => turn(a.rotation, b.rotation, s),
+        LINEAR => turns::between(a.rotation, b.rotation, s),
         CUBIC => {
             let (_, h10, h01, h11) = hermite(s);
             let fraction = h10 * (span * rotation_right_tangent(keys, index)) + h01 + h11 * (span * rotation_left_tangent(keys, index + 1));
-            turn(a.rotation, b.rotation, fraction)
+            turns::between(a.rotation, b.rotation, fraction)
         }
         _ => a.rotation,
     })
@@ -447,7 +435,16 @@ pub fn encode_floats(keys: &[FloatKey]) -> Vec<u8> {
     out
 }
 
-/// A RotationCurve's keys; none when `bytes` is not the stored form.
+/// A key's rotation as kept: a quaternion worked out from a CFrame stays to the digit, though its length is a step or two off 1
+/// (studio_anim_rotation_curves: on a key); one that is no rotation at all is the identity.
+pub fn kept_rotation(rotation: Quat) -> Quat {
+    let squared = rotation.length_squared();
+    if !rotation.is_finite() || squared <= 1e-12 {
+        return Quat::IDENTITY;
+    }
+    if (squared - 1.0).abs() < 1e-3 { rotation } else { rotation.normalize() }
+}
+
 pub fn decode_rotations(bytes: &[u8]) -> Vec<RotationKey> {
     let mut reader = Reader(bytes);
     let read = |reader: &mut Reader| {
@@ -460,7 +457,7 @@ pub fn decode_rotations(bytes: &[u8]) -> Vec<RotationKey> {
             let rotation = Quat::from_xyzw(x, y, z, w);
             keys.push(RotationKey {
                 tick: 0,
-                rotation: if rotation.length_squared() > 1e-12 && rotation.is_finite() { rotation.normalize() } else { Quat::IDENTITY },
+                rotation: kept_rotation(rotation),
                 mode: (head & 3).min(CUBIC),
                 left: (head & 4 != 0).then_some(left),
                 right: (head & 8 != 0).then_some(right),

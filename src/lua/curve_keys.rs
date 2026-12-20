@@ -136,14 +136,13 @@ fn optional_digits(value: Option<f32>) -> String {
     value.map_or_else(|| "nil".into(), digits)
 }
 
-/// A CFrame's rotation as a unit quaternion; the identity for anything else.
+/// A CFrame's rotation as a quaternion; the identity for anything else.
 pub fn rotation_of(value: &LuaValue) -> Quat {
     let stored = convert::from_lua(value);
     if !matches!(&stored, Value::Dom(variant) if matches!(&**variant, rbx_dom_weak::types::Variant::CFrame(_))) {
         return Quat::IDENTITY;
     }
-    let rotation = Quat::from_mat3a(&frame::affine_of(Some(&stored)).matrix3);
-    if rotation.is_finite() && rotation.length_squared() > 1e-12 { rotation.normalize() } else { Quat::IDENTITY }
+    crate::animation::curve::kept_rotation(crate::animation::turns::from_matrix(&frame::affine_of(Some(&stored)).matrix3))
 }
 
 pub fn rotation_value(lua: &Lua, engine: &Engine, rotation: Quat) -> LuaResult<LuaValue> {

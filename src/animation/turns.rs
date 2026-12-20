@@ -3,6 +3,19 @@
 
 use glam::{Mat3A, Quat, Vec3A};
 
+/// A float32 sine, cosine and arccosine rounded from double precision, so every platform gives the same digits.
+pub fn sine(angle: f32) -> f32 {
+    (angle as f64).sin() as f32
+}
+
+pub fn cosine(angle: f32) -> f32 {
+    (angle as f64).cos() as f32
+}
+
+pub fn arc_cosine(cosine: f32) -> f32 {
+    (cosine.clamp(-1.0, 1.0) as f64).acos() as f32
+}
+
 /// The sum of the products, two by two.
 pub fn dot(a: Quat, b: Quat) -> f32 {
     (a.x * b.x + a.y * b.y) + (a.z * b.z + a.w * b.w)
@@ -39,6 +52,27 @@ pub fn from_matrix(matrix: &Mat3A) -> Quat {
     q[k] = (at(k, i) + at(i, k)) * scale;
     q[3] = (at(k, j) - at(j, k)) * scale;
     Quat::from_array(q)
+}
+
+/// Above this cosine two rotations are mixed in a straight line. studio_anim_rotation_curves has a pair at 0.99961 that turns
+/// and one at 0.99998 that is mixed. Where between them the change lies is not recorded: 0.9999 is our choice.
+const STRAIGHT: f32 = 0.9999;
+
+/// A RotationCurve's turn from `a` to `b` (studio_anim_rotation_curves: every linear, later and cubic line). The sine is worked
+/// out as √(1 - cos²), which loses digits where the two are close, so the result isn't of length 1 there; Studio's isn't either.
+pub fn between(a: Quat, b: Quat, fraction: f32) -> Quat {
+    if fraction == 0.0 {
+        return a;
+    }
+    let cosine = dot(a, b);
+    let (cosine, b) = if cosine < 0.0 { (-cosine, -b) } else { (cosine, b) };
+    let rest = 1.0 - fraction;
+    if cosine > STRAIGHT {
+        return unit(a * rest + b * fraction);
+    }
+    let scale = 1.0 / (1.0 - cosine * cosine).sqrt();
+    let angle = arc_cosine(cosine);
+    a * (sine(rest * angle) * scale) + b * (sine(fraction * angle) * scale)
 }
 
 /// Two kept rotations mixed in a straight line, the near way round (studio_anim_rotations, studio_anim_sequence_keys,
