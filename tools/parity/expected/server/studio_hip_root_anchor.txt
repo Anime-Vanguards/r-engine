@@ -1,0 +1,543 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 541 of 576 lines all 3 sessions print alike; frame time 241 fps (mean 4.15 ms, sd 1.21 ms, 0.00-9.02 ms over 60 Heartbeats) / 238.2 fps (mean 4.20 ms, sd 0.81 ms, 2.00-6.02 ms over 60 Heartbeats) / 238.4 fps (mean 4.19 ms, sd 1.00 ms, 1.99-6.04 ms over 60 Heartbeats); recording parity-server/studio_hip_root_anchor/2026-12-20-085624-7b3545
+# captured: 2026-12-20
+level-created-height 0 2 2 0.600000024 -0.299999237 -0.299999237
+level-created-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / none
+level-created-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / none
+level-created-transform 0 0 0 1 0 0 0 1 0 0 0 1
+level-created-C1 0 0 0 1 0 0 0 1 0 0 0 1
+level-created-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+level-created-rootWorld 0 35 0 1 0 0 0 1 0 0 0 1
+level-created-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+short-left-low-created-height 0 2 2 0.600000024 -0.599998474 -0.299999237
+short-left-low-created-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / none
+short-left-low-created-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / none
+short-left-low-created-transform 0 0 0 1 0 0 0 1 0 0 0 1
+short-left-low-created-C1 0 0 0 1 0 0 0 1 0 0 0 1
+short-left-low-created-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+short-left-low-created-rootWorld 24 35 0 1 0 0 0 1 0 0 0 1
+short-left-low-created-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+short-right-low-created-height 0 2 2 0.600000024 -0.299999237 -0.599998474
+short-right-low-created-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / none
+short-right-low-created-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / none
+short-right-low-created-transform 0 0 0 1 0 0 0 1 0 0 0 1
+short-right-low-created-C1 0 0 0 1 0 0 0 1 0 0 0 1
+short-right-low-created-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+short-right-low-created-rootWorld 48 35 0 1 0 0 0 1 0 0 0 1
+short-right-low-created-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+both-low-created-height 0 2 2 0.600000024 -0.599998474 -0.599998474
+both-low-created-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / none
+both-low-created-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / none
+both-low-created-transform 0 0 0 1 0 0 0 1 0 0 0 1
+both-low-created-C1 0 0 0 1 0 0 0 1 0 0 0 1
+both-low-created-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+both-low-created-rootWorld 72 35 0 1 0 0 0 1 0 0 0 1
+both-low-created-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+both-high-created-height 0 2 2 0.600000024 0 0
+both-high-created-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / none
+both-high-created-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / none
+both-high-created-transform 0 0 0 1 0 0 0 1 0 0 0 1
+both-high-created-C1 0 0 0 1 0 0 0 1 0 0 0 1
+both-high-created-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+both-high-created-rootWorld 96 35 0 1 0 0 0 1 0 0 0 1
+both-high-created-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+long-right-high-created-height 0 2 2 0.600000024 -0.299999237 0.299999237
+long-right-high-created-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / none
+long-right-high-created-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / none
+long-right-high-created-transform 0 0 0 1 0 0 0 1 0 0 0 1
+long-right-high-created-C1 0 0 0 1 0 0 0 1 0 0 0 1
+long-right-high-created-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+long-right-high-created-rootWorld 120 35 0 1 0 0 0 1 0 0 0 1
+long-right-high-created-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-created-height 0 2 2 0.600000024 -0.599998474 -0.299999237
+left-only-left-low-created-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / none
+left-only-left-low-created-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / none
+left-only-left-low-created-transform 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-created-C1 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-created-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-created-rootWorld 144 35 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-created-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-created-height 0 2 2 0.600000024 -0.299999237 -0.599998474
+left-only-right-low-created-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / none
+left-only-right-low-created-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / none
+left-only-right-low-created-transform 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-created-C1 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-created-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-created-rootWorld 168 35 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-created-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-created-height 0 2 2 0.600000024 -0.599998474 -0.299999237
+right-only-left-low-created-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / none
+right-only-left-low-created-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / none
+right-only-left-low-created-transform 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-created-C1 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-created-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-created-rootWorld 192 35 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-created-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-created-height 0 2 2 0.600000024 -0.299999237 -0.599998474
+right-only-right-low-created-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / none
+right-only-right-low-created-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / none
+right-only-right-low-created-transform 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-created-C1 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-created-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-created-rootWorld 216 35 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-created-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+shifted-level-created-height 0 2 2 0.600000024 -0.299999237 -0.299999237
+shifted-level-created-torsoAttachment 0.109999999 0.230000004 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / none
+shifted-level-created-rootAttachment 0.109999999 -0.470000744 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / none
+shifted-level-created-transform 0 0 0 1 0 0 0 1 0 0 0 1
+shifted-level-created-C1 0.109999999 0.230000004 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-level-created-C0 0.109999999 -0.470000744 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-level-created-rootWorld 240 35 0 1 0 0 0 1 0 0 0 1
+shifted-level-created-torsoInRoot 0 -0.700000763 0 0.99999994 -5.21540642e-08 -2.98023224e-08 -5.21540642e-08 1.00000012 1.49011612e-08 -2.98023224e-08 1.49011612e-08 1
+shifted-low-created-height 0 2 2 0.600000024 -0.599998474 -0.299999237
+shifted-low-created-torsoAttachment 0.109999999 0.230000004 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / none
+shifted-low-created-rootAttachment 0.109999999 -0.470000744 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / none
+shifted-low-created-transform 0 0 0 1 0 0 0 1 0 0 0 1
+shifted-low-created-C1 0.109999999 0.230000004 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-low-created-C0 0.109999999 -0.470000744 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-low-created-rootWorld 264 35 0 1 0 0 0 1 0 0 0 1
+shifted-low-created-torsoInRoot 0 -0.700000763 0 0.99999994 -5.21540642e-08 -2.98023224e-08 -5.21540642e-08 1.00000012 1.49011612e-08 -2.98023224e-08 1.49011612e-08 1
+level-before-height 1 2 2 0.600000024 -0.299999237 -0.299999237
+level-before-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / none
+level-before-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / none
+level-before-transform 0 0 0 1 0 0 0 1 0 0 0 1
+level-before-C1 0 0 0 1 0 0 0 1 0 0 0 1
+level-before-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+level-before-rootWorld 0 35 0 1 0 0 0 1 0 0 0 1
+level-before-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+level-height-height 1 2.40000081 2 0.600000024 -0.299999237 -0.299999237
+level-height-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+level-height-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+level-height-transform 0 0 0 1 0 0 0 1 0 0 0 1
+level-height-C1 0 0 0 1 0 0 0 1 0 0 0 1
+level-height-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+level-height-rootWorld 0 35 0 1 0 0 0 1 0 0 0 1
+level-height-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+short-left-low-before-height 1 2 2 0.600000024 -0.599998474 -0.299999237
+short-left-low-before-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / none
+short-left-low-before-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / none
+short-left-low-before-transform 0 0 0 1 0 0 0 1 0 0 0 1
+short-left-low-before-C1 0 0 0 1 0 0 0 1 0 0 0 1
+short-left-low-before-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+short-left-low-before-rootWorld 24 35 0 1 0 0 0 1 0 0 0 1
+short-left-low-before-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+short-left-low-height-height 1 2.40000105 2 0.600000024 -0.599998474 -0.299999237
+short-left-low-height-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+short-left-low-height-rootAttachment 0 -0.400001526 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+short-left-low-height-transform 0 0 0 1 0 0 0 1 0 0 0 1
+short-left-low-height-C1 0 0 0 1 0 0 0 1 0 0 0 1
+short-left-low-height-C0 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+short-left-low-height-rootWorld 24 35 0 1 0 0 0 1 0 0 0 1
+short-left-low-height-torsoInRoot 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+short-right-low-before-height 1 2 2 0.600000024 -0.299999237 -0.599998474
+short-right-low-before-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / none
+short-right-low-before-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / none
+short-right-low-before-transform 0 0 0 1 0 0 0 1 0 0 0 1
+short-right-low-before-C1 0 0 0 1 0 0 0 1 0 0 0 1
+short-right-low-before-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+short-right-low-before-rootWorld 48 35 0 1 0 0 0 1 0 0 0 1
+short-right-low-before-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+short-right-low-height-height 1 2.40000105 2 0.600000024 -0.299999237 -0.599998474
+short-right-low-height-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+short-right-low-height-rootAttachment 0 -0.400001526 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+short-right-low-height-transform 0 0 0 1 0 0 0 1 0 0 0 1
+short-right-low-height-C1 0 0 0 1 0 0 0 1 0 0 0 1
+short-right-low-height-C0 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+short-right-low-height-rootWorld 48 35 0 1 0 0 0 1 0 0 0 1
+short-right-low-height-torsoInRoot 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+both-low-before-height 1 2 2 0.600000024 -0.599998474 -0.599998474
+both-low-before-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / none
+both-low-before-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / none
+both-low-before-transform 0 0 0 1 0 0 0 1 0 0 0 1
+both-low-before-C1 0 0 0 1 0 0 0 1 0 0 0 1
+both-low-before-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+both-low-before-rootWorld 72 35 0 1 0 0 0 1 0 0 0 1
+both-low-before-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+both-low-height-height 1 2.40000105 2 0.600000024 -0.599998474 -0.599998474
+both-low-height-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+both-low-height-rootAttachment 0 -0.400001526 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+both-low-height-transform 0 0 0 1 0 0 0 1 0 0 0 1
+both-low-height-C1 0 0 0 1 0 0 0 1 0 0 0 1
+both-low-height-C0 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+both-low-height-rootWorld 72 35 0 1 0 0 0 1 0 0 0 1
+both-low-height-torsoInRoot 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+both-high-before-height 1 2 2 0.600000024 0 0
+both-high-before-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / none
+both-high-before-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / none
+both-high-before-transform 0 0 0 1 0 0 0 1 0 0 0 1
+both-high-before-C1 0 0 0 1 0 0 0 1 0 0 0 1
+both-high-before-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+both-high-before-rootWorld 96 35 0 1 0 0 0 1 0 0 0 1
+both-high-before-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+both-high-height-height 1 2.39999914 2 0.600000024 0 0
+both-high-height-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+both-high-height-rootAttachment 0 -1 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+both-high-height-transform 0 0 0 1 0 0 0 1 0 0 0 1
+both-high-height-C1 0 0 0 1 0 0 0 1 0 0 0 1
+both-high-height-C0 0 -1 0 1 0 0 0 1 0 0 0 1
+both-high-height-rootWorld 96 35 0 1 0 0 0 1 0 0 0 1
+both-high-height-torsoInRoot 0 -1 0 1 0 0 0 1 0 0 0 1
+long-right-high-before-height 1 2 2 0.600000024 -0.299999237 0.299999237
+long-right-high-before-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / none
+long-right-high-before-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / none
+long-right-high-before-transform 0 0 0 1 0 0 0 1 0 0 0 1
+long-right-high-before-C1 0 0 0 1 0 0 0 1 0 0 0 1
+long-right-high-before-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+long-right-high-before-rootWorld 120 35 0 1 0 0 0 1 0 0 0 1
+long-right-high-before-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+long-right-high-height-height 1 2.3999989 2 0.600000024 -0.299999237 0.299999237
+long-right-high-height-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+long-right-high-height-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+long-right-high-height-transform 0 0 0 1 0 0 0 1 0 0 0 1
+long-right-high-height-C1 0 0 0 1 0 0 0 1 0 0 0 1
+long-right-high-height-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+long-right-high-height-rootWorld 120 35 0 1 0 0 0 1 0 0 0 1
+long-right-high-height-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-before-height 1 2 2 0.600000024 -0.599998474 -0.299999237
+left-only-left-low-before-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / none
+left-only-left-low-before-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / none
+left-only-left-low-before-transform 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-before-C1 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-before-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-before-rootWorld 144 35 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-before-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-height-height 1 2 2 0.600000024 -0.599998474 -0.299999237
+left-only-left-low-height-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+left-only-left-low-height-rootAttachment 0 -0.400001526 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+left-only-left-low-height-transform 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-height-C1 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-height-C0 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-height-rootWorld 144 35 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-height-torsoInRoot 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-before-height 1 2 2 0.600000024 -0.299999237 -0.599998474
+left-only-right-low-before-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / none
+left-only-right-low-before-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / none
+left-only-right-low-before-transform 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-before-C1 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-before-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-before-rootWorld 168 35 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-before-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-height-height 1 1.69999933 2 0.600000024 -0.299999237 -0.599998474
+left-only-right-low-height-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+left-only-right-low-height-rootAttachment 0 -0.400001526 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+left-only-right-low-height-transform 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-height-C1 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-height-C0 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-height-rootWorld 168 35 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-height-torsoInRoot 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-before-height 1 2 2 0.600000024 -0.599998474 -0.299999237
+right-only-left-low-before-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / none
+right-only-left-low-before-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / none
+right-only-left-low-before-transform 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-before-C1 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-before-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-before-rootWorld 192 35 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-before-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-height-height 1 1.69999933 2 0.600000024 -0.599998474 -0.299999237
+right-only-left-low-height-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+right-only-left-low-height-rootAttachment 0 -0.400001526 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+right-only-left-low-height-transform 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-height-C1 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-height-C0 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-height-rootWorld 192 35 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-height-torsoInRoot 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-before-height 1 2 2 0.600000024 -0.299999237 -0.599998474
+right-only-right-low-before-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / none
+right-only-right-low-before-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / none
+right-only-right-low-before-transform 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-before-C1 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-before-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-before-rootWorld 216 35 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-before-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-height-height 1 2 2 0.600000024 -0.299999237 -0.599998474
+right-only-right-low-height-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+right-only-right-low-height-rootAttachment 0 -0.400001526 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+right-only-right-low-height-transform 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-height-C1 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-height-C0 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-height-rootWorld 216 35 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-height-torsoInRoot 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+shifted-level-before-height 1 2 2 0.600000024 -0.299999237 -0.299999237
+shifted-level-before-torsoAttachment 0.109999999 0.230000004 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / none
+shifted-level-before-rootAttachment 0.109999999 -0.470000744 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / none
+shifted-level-before-transform 0 0 0 1 0 0 0 1 0 0 0 1
+shifted-level-before-C1 0.109999999 0.230000004 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-level-before-C0 0.109999999 -0.470000744 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-level-before-rootWorld 240 35 0 1 0 0 0 1 0 0 0 1
+shifted-level-before-torsoInRoot 0 -0.700000763 0 0.99999994 -5.21540642e-08 -2.98023224e-08 -5.21540642e-08 1.00000012 1.49011612e-08 -2.98023224e-08 1.49011612e-08 1
+shifted-level-height-height 1 2.40000081 2 0.600000024 -0.299999237 -0.299999237
+shifted-level-height-torsoAttachment 0.109999999 0.230000004 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / 0.109999999 0.230000004 -0.170000002
+shifted-level-height-rootAttachment 0.109999999 -0.470000744 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / 0.109999999 -0.470000744 -0.170000002
+shifted-level-height-transform 0 0 0 1 0 0 0 1 0 0 0 1
+shifted-level-height-C1 0.109999999 0.230000004 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-level-height-C0 0.109999999 -0.470000744 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-level-height-rootWorld 240 35 0 1 0 0 0 1 0 0 0 1
+shifted-level-height-torsoInRoot 0 -0.700000763 0 0.99999994 -5.21540642e-08 -2.98023224e-08 -5.21540642e-08 1.00000012 1.49011612e-08 -2.98023224e-08 1.49011612e-08 1
+shifted-low-before-height 1 2 2 0.600000024 -0.599998474 -0.299999237
+shifted-low-before-torsoAttachment 0.109999999 0.230000004 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / none
+shifted-low-before-rootAttachment 0.109999999 -0.470000744 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / none
+shifted-low-before-transform 0 0 0 1 0 0 0 1 0 0 0 1
+shifted-low-before-C1 0.109999999 0.230000004 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-low-before-C0 0.109999999 -0.470000744 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-low-before-rootWorld 264 35 0 1 0 0 0 1 0 0 0 1
+shifted-low-before-torsoInRoot 0 -0.700000763 0 0.99999994 -5.21540642e-08 -2.98023224e-08 -5.21540642e-08 1.00000012 1.49011612e-08 -2.98023224e-08 1.49011612e-08 1
+shifted-low-height-height 1 2.40000105 2 0.600000024 -0.599998474 -0.299999237
+shifted-low-height-torsoAttachment 0.109999999 0.230000004 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / 0.109999999 0.230000004 -0.170000002
+shifted-low-height-rootAttachment 0.109999999 -0.170001507 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / 0.109999999 -0.470000744 -0.170000002
+shifted-low-height-transform 0 0 0 1 0 0 0 1 0 0 0 1
+shifted-low-height-C1 0.109999999 0.230000004 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-low-height-C0 0.109999999 -0.170001507 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-low-height-rootWorld 264 35 0 1 0 0 0 1 0 0 0 1
+shifted-low-height-torsoInRoot 0 -0.400001526 0 0.99999994 -5.21540642e-08 -2.98023224e-08 -5.21540642e-08 1.00000012 1.49011612e-08 -2.98023224e-08 1.49011612e-08 1
+level-short-height 0.75 1.80000091 1.5 0.450000018 -0.224999428 -0.224999428
+level-short-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+level-short-rootAttachment 0 -0.525000572 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+level-short-transform 0 0 0 1 0 0 0 1 0 0 0 1
+level-short-C1 0 0 0 1 0 0 0 1 0 0 0 1
+level-short-C0 0 -0.525000572 0 1 0 0 0 1 0 0 0 1
+level-short-torsoInRoot 0 -0.525001526 0 1 0 0 0 1 0 0 0 1
+short-left-low-short-height 0.75 1.80000114 1.5 0.450000018 -0.449998856 -0.224999428
+short-left-low-short-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+short-left-low-short-rootAttachment 0 -0.300001144 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+short-left-low-short-transform 0 0 0 1 0 0 0 1 0 0 0 1
+short-left-low-short-C1 0 0 0 1 0 0 0 1 0 0 0 1
+short-left-low-short-C0 0 -0.300001144 0 1 0 0 0 1 0 0 0 1
+short-left-low-short-torsoInRoot 0 -0.300003052 0 1 0 0 0 1 0 0 0 1
+short-right-low-short-height 0.75 1.80000114 1.5 0.450000018 -0.224999428 -0.449998856
+short-right-low-short-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+short-right-low-short-rootAttachment 0 -0.300001144 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+short-right-low-short-transform 0 0 0 1 0 0 0 1 0 0 0 1
+short-right-low-short-C1 0 0 0 1 0 0 0 1 0 0 0 1
+short-right-low-short-C0 0 -0.300001144 0 1 0 0 0 1 0 0 0 1
+short-right-low-short-torsoInRoot 0 -0.300003052 0 1 0 0 0 1 0 0 0 1
+both-low-short-height 0.75 1.80000091 1.5 0.450000018 -0.449998856 -0.449998856
+both-low-short-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+both-low-short-rootAttachment 0 -0.300001144 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+both-low-short-transform 0 0 0 1 0 0 0 1 0 0 0 1
+both-low-short-C1 0 0 0 1 0 0 0 1 0 0 0 1
+both-low-short-C0 0 -0.300001144 0 1 0 0 0 1 0 0 0 1
+both-low-short-torsoInRoot 0 -0.300003052 0 1 0 0 0 1 0 0 0 1
+both-high-short-height 0.75 1.79999948 1.5 0.450000018 0 0
+both-high-short-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+both-high-short-rootAttachment 0 -0.75 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+both-high-short-transform 0 0 0 1 0 0 0 1 0 0 0 1
+both-high-short-C1 0 0 0 1 0 0 0 1 0 0 0 1
+both-high-short-C0 0 -0.75 0 1 0 0 0 1 0 0 0 1
+both-high-short-torsoInRoot 0 -0.75 0 1 0 0 0 1 0 0 0 1
+long-right-high-short-height 0.75 1.79999948 1.5 0.450000018 -0.224999428 0.224999428
+long-right-high-short-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+long-right-high-short-rootAttachment 0 -0.525000572 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+long-right-high-short-transform 0 0 0 1 0 0 0 1 0 0 0 1
+long-right-high-short-C1 0 0 0 1 0 0 0 1 0 0 0 1
+long-right-high-short-C0 0 -0.525000572 0 1 0 0 0 1 0 0 0 1
+long-right-high-short-torsoInRoot 0 -0.525001526 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-short-height 0.75 1.50000191 1.5 0.450000018 -0.449998856 -0.224999428
+left-only-left-low-short-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+left-only-left-low-short-rootAttachment 0 -0.300001144 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+left-only-left-low-short-transform 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-short-C1 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-short-C0 0 -0.300001144 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-short-rootWorld 144 35 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-short-torsoInRoot 0 -0.300003052 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-short-height 0.75 1.27499962 1.5 0.450000018 -0.224999428 -0.449998856
+left-only-right-low-short-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+left-only-right-low-short-rootAttachment 0 -0.300001144 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+left-only-right-low-short-transform 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-short-C1 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-short-C0 0 -0.300001144 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-short-height 0.75 1.27499962 1.5 0.450000018 -0.449998856 -0.224999428
+right-only-left-low-short-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+right-only-left-low-short-rootAttachment 0 -0.300001144 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+right-only-left-low-short-transform 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-short-C1 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-short-C0 0 -0.300001144 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-short-height 0.75 1.50000191 1.5 0.450000018 -0.224999428 -0.449998856
+right-only-right-low-short-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+right-only-right-low-short-rootAttachment 0 -0.300001144 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+right-only-right-low-short-transform 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-short-C1 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-short-C0 0 -0.300001144 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-short-rootWorld 216 35 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-short-torsoInRoot 0 -0.300003052 0 1 0 0 0 1 0 0 0 1
+shifted-level-short-height 0.75 1.80000067 1.5 0.450000018 -0.224999428 -0.224999428
+shifted-level-short-torsoAttachment 0.109999999 0.172499999 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / 0.109999999 0.230000004 -0.170000002
+shifted-level-short-rootAttachment 0.109999999 -0.352500558 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / 0.109999999 -0.470000744 -0.170000002
+shifted-level-short-transform 0 0 0 1 0 0 0 1 0 0 0 1
+shifted-level-short-C1 0.109999999 0.172499999 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-level-short-C0 0.109999999 -0.352500558 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-level-short-torsoInRoot 0 -0.525001526 0 0.99999994 -5.21540642e-08 -2.98023224e-08 -5.21540642e-08 1.00000012 1.49011612e-08 -2.98023224e-08 1.49011612e-08 1
+shifted-low-short-height 0.75 1.80000114 1.5 0.450000018 -0.449998856 -0.224999428
+shifted-low-short-torsoAttachment 0.109999999 0.172499999 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / 0.109999999 0.230000004 -0.170000002
+shifted-low-short-rootAttachment 0.109999999 -0.12750113 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / 0.109999999 -0.470000744 -0.170000002
+shifted-low-short-transform 0 0 0 1 0 0 0 1 0 0 0 1
+shifted-low-short-C1 0.109999999 0.172499999 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-low-short-C0 0.109999999 -0.12750113 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-low-short-torsoInRoot 0 -0.300003052 0 0.99999994 -5.21540642e-08 -2.98023224e-08 -5.21540642e-08 1.00000012 1.49011612e-08 -2.98023224e-08 1.49011612e-08 1
+level-tall-height 1.5 3.60000181 3 0.900000036 -0.449998856 -0.449998856
+level-tall-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+level-tall-rootAttachment 0 -1.05000114 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+level-tall-transform 0 0 0 1 0 0 0 1 0 0 0 1
+level-tall-C1 0 0 0 1 0 0 0 1 0 0 0 1
+level-tall-C0 0 -1.05000114 0 1 0 0 0 1 0 0 0 1
+short-left-low-tall-height 1.5 3.60000229 3 0.900000036 -0.899997711 -0.449998856
+short-left-low-tall-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+short-left-low-tall-rootAttachment 0 -0.600002289 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+short-left-low-tall-transform 0 0 0 1 0 0 0 1 0 0 0 1
+short-left-low-tall-C1 0 0 0 1 0 0 0 1 0 0 0 1
+short-left-low-tall-C0 0 -0.600002289 0 1 0 0 0 1 0 0 0 1
+short-left-low-tall-torsoInRoot 0 -0.600002289 0 1 0 0 0 1 0 0 0 1
+short-right-low-tall-height 1.5 3.60000229 3 0.900000036 -0.449998856 -0.899997711
+short-right-low-tall-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+short-right-low-tall-rootAttachment 0 -0.600002289 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+short-right-low-tall-transform 0 0 0 1 0 0 0 1 0 0 0 1
+short-right-low-tall-C1 0 0 0 1 0 0 0 1 0 0 0 1
+short-right-low-tall-C0 0 -0.600002289 0 1 0 0 0 1 0 0 0 1
+short-right-low-tall-torsoInRoot 0 -0.600002289 0 1 0 0 0 1 0 0 0 1
+both-low-tall-height 1.5 3.60000181 3 0.900000036 -0.899997711 -0.899997711
+both-low-tall-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+both-low-tall-rootAttachment 0 -0.600002289 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+both-low-tall-transform 0 0 0 1 0 0 0 1 0 0 0 1
+both-low-tall-C1 0 0 0 1 0 0 0 1 0 0 0 1
+both-low-tall-C0 0 -0.600002289 0 1 0 0 0 1 0 0 0 1
+both-low-tall-torsoInRoot 0 -0.600002289 0 1 0 0 0 1 0 0 0 1
+both-high-tall-height 1.5 3.59999895 3 0.900000036 0 0
+both-high-tall-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+both-high-tall-rootAttachment 0 -1.5 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+both-high-tall-transform 0 0 0 1 0 0 0 1 0 0 0 1
+both-high-tall-C1 0 0 0 1 0 0 0 1 0 0 0 1
+both-high-tall-C0 0 -1.5 0 1 0 0 0 1 0 0 0 1
+both-high-tall-torsoInRoot 0 -1.5 0 1 0 0 0 1 0 0 0 1
+long-right-high-tall-height 1.5 3.59999895 3 0.900000036 -0.449998856 0.449998856
+long-right-high-tall-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+long-right-high-tall-rootAttachment 0 -1.05000114 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+long-right-high-tall-transform 0 0 0 1 0 0 0 1 0 0 0 1
+long-right-high-tall-C1 0 0 0 1 0 0 0 1 0 0 0 1
+long-right-high-tall-C0 0 -1.05000114 0 1 0 0 0 1 0 0 0 1
+long-right-high-tall-torsoInRoot 0 -1.05000305 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-tall-height 1.5 3.00000381 3 0.900000036 -0.899997711 -0.449998856
+left-only-left-low-tall-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+left-only-left-low-tall-rootAttachment 0 -0.600002289 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+left-only-left-low-tall-transform 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-tall-C1 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-tall-C0 0 -0.600002289 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-tall-torsoInRoot 0 -0.600002289 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-tall-height 1.5 2.54999924 3 0.900000036 -0.449998856 -0.899997711
+left-only-right-low-tall-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+left-only-right-low-tall-rootAttachment 0 -0.600002289 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+left-only-right-low-tall-transform 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-tall-C1 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-tall-C0 0 -0.600002289 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-tall-torsoInRoot 0 -0.600002289 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-tall-height 1.5 2.54999924 3 0.900000036 -0.899997711 -0.449998856
+right-only-left-low-tall-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+right-only-left-low-tall-rootAttachment 0 -0.600002289 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+right-only-left-low-tall-transform 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-tall-C1 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-tall-C0 0 -0.600002289 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-tall-torsoInRoot 0 -0.600002289 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-tall-height 1.5 3.00000381 3 0.900000036 -0.449998856 -0.899997711
+right-only-right-low-tall-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+right-only-right-low-tall-rootAttachment 0 -0.600002289 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+right-only-right-low-tall-transform 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-tall-C1 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-tall-C0 0 -0.600002289 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-tall-torsoInRoot 0 -0.600002289 0 1 0 0 0 1 0 0 0 1
+shifted-level-tall-height 1.5 3.60000134 3 0.900000036 -0.449998856 -0.449998856
+shifted-level-tall-torsoAttachment 0.109999999 0.344999999 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / 0.109999999 0.230000004 -0.170000002
+shifted-level-tall-rootAttachment 0.109999999 -0.705001116 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / 0.109999999 -0.470000744 -0.170000002
+shifted-level-tall-transform 0 0 0 1 0 0 0 1 0 0 0 1
+shifted-level-tall-C1 0.109999999 0.344999999 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-level-tall-C0 0.109999999 -0.705001116 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-level-tall-torsoInRoot 0 -1.04999924 1.49011612e-08 0.99999994 -5.21540642e-08 -2.98023224e-08 -5.21540642e-08 1.00000012 1.49011612e-08 -2.98023224e-08 1.49011612e-08 1
+shifted-low-tall-height 1.5 3.60000229 3 0.900000036 -0.899997711 -0.449998856
+shifted-low-tall-torsoAttachment 0.109999999 0.344999999 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / 0.109999999 0.230000004 -0.170000002
+shifted-low-tall-rootAttachment 0.109999999 -0.25500226 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / 0.109999999 -0.470000744 -0.170000002
+shifted-low-tall-transform 0 0 0 1 0 0 0 1 0 0 0 1
+shifted-low-tall-C1 0.109999999 0.344999999 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-low-tall-C0 0.109999999 -0.25500226 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-low-tall-torsoInRoot 0 -0.600002289 1.49011612e-08 0.99999994 -5.21540642e-08 -2.98023224e-08 -5.21540642e-08 1.00000012 1.49011612e-08 -2.98023224e-08 1.49011612e-08 1
+level-restored-height 1 2.40000081 2 0.600000024 -0.299999237 -0.299999237
+level-restored-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+level-restored-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+level-restored-transform 0 0 0 1 0 0 0 1 0 0 0 1
+level-restored-C1 0 0 0 1 0 0 0 1 0 0 0 1
+level-restored-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+level-restored-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+short-left-low-restored-height 1 2.40000105 2 0.600000024 -0.599998474 -0.299999237
+short-left-low-restored-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+short-left-low-restored-rootAttachment 0 -0.400001526 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+short-left-low-restored-transform 0 0 0 1 0 0 0 1 0 0 0 1
+short-left-low-restored-C1 0 0 0 1 0 0 0 1 0 0 0 1
+short-left-low-restored-C0 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+short-left-low-restored-torsoInRoot 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+short-right-low-restored-height 1 2.40000105 2 0.600000024 -0.299999237 -0.599998474
+short-right-low-restored-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+short-right-low-restored-rootAttachment 0 -0.400001526 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+short-right-low-restored-transform 0 0 0 1 0 0 0 1 0 0 0 1
+short-right-low-restored-C1 0 0 0 1 0 0 0 1 0 0 0 1
+short-right-low-restored-C0 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+short-right-low-restored-rootWorld 48 37.0404968 0 1 0 0 0 1 0 0 0 1
+short-right-low-restored-torsoInRoot 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+both-low-restored-height 1 2.40000105 2 0.600000024 -0.599998474 -0.599998474
+both-low-restored-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+both-low-restored-rootAttachment 0 -0.400001526 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+both-low-restored-transform 0 0 0 1 0 0 0 1 0 0 0 1
+both-low-restored-C1 0 0 0 1 0 0 0 1 0 0 0 1
+both-low-restored-C0 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+both-low-restored-rootWorld 72 37.0404968 0 1 0 0 0 1 0 0 0 1
+both-low-restored-torsoInRoot 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+both-high-restored-height 1 2.39999914 2 0.600000024 0 0
+both-high-restored-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+both-high-restored-rootAttachment 0 -1 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+both-high-restored-transform 0 0 0 1 0 0 0 1 0 0 0 1
+both-high-restored-C1 0 0 0 1 0 0 0 1 0 0 0 1
+both-high-restored-C0 0 -1 0 1 0 0 0 1 0 0 0 1
+both-high-restored-torsoInRoot 0 -1 0 1 0 0 0 1 0 0 0 1
+long-right-high-restored-height 1 2.3999989 2 0.600000024 -0.299999237 0.299999237
+long-right-high-restored-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+long-right-high-restored-rootAttachment 0 -0.700000763 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+long-right-high-restored-transform 0 0 0 1 0 0 0 1 0 0 0 1
+long-right-high-restored-C1 0 0 0 1 0 0 0 1 0 0 0 1
+long-right-high-restored-C0 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+long-right-high-restored-torsoInRoot 0 -0.700000763 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-restored-height 1 2.00000238 2 0.600000024 -0.599998474 -0.299999237
+left-only-left-low-restored-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+left-only-left-low-restored-rootAttachment 0 -0.400001526 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+left-only-left-low-restored-transform 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-restored-C1 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-restored-C0 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+left-only-left-low-restored-torsoInRoot 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-restored-height 1 1.69999933 2 0.600000024 -0.299999237 -0.599998474
+left-only-right-low-restored-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+left-only-right-low-restored-rootAttachment 0 -0.400001526 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+left-only-right-low-restored-transform 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-restored-C1 0 0 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-restored-C0 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+left-only-right-low-restored-torsoInRoot 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-restored-height 1 1.69999933 2 0.600000024 -0.599998474 -0.299999237
+right-only-left-low-restored-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+right-only-left-low-restored-rootAttachment 0 -0.400001526 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+right-only-left-low-restored-transform 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-restored-C1 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-restored-C0 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+right-only-left-low-restored-torsoInRoot 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-restored-height 1 2.00000238 2 0.600000024 -0.299999237 -0.599998474
+right-only-right-low-restored-torsoAttachment 0 0 0 1 0 0 0 1 0 0 0 1 / 0 0 0
+right-only-right-low-restored-rootAttachment 0 -0.400001526 0 1 0 0 0 1 0 0 0 1 / 0 -0.700000763 0
+right-only-right-low-restored-transform 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-restored-C1 0 0 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-restored-C0 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+right-only-right-low-restored-torsoInRoot 0 -0.400001526 0 1 0 0 0 1 0 0 0 1
+shifted-level-restored-height 1 2.40000081 2 0.600000024 -0.299999237 -0.299999237
+shifted-level-restored-torsoAttachment 0.109999999 0.230000004 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / 0.109999999 0.230000004 -0.170000002
+shifted-level-restored-rootAttachment 0.109999999 -0.470000744 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / 0.109999999 -0.470000744 -0.170000002
+shifted-level-restored-transform 0 0 0 1 0 0 0 1 0 0 0 1
+shifted-level-restored-C1 0.109999999 0.230000004 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-level-restored-C0 0.109999999 -0.470000744 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-level-restored-torsoInRoot 0 -0.700000763 0 0.99999994 -5.21540642e-08 -2.98023224e-08 -5.21540642e-08 1.00000012 1.49011612e-08 -2.98023224e-08 1.49011612e-08 1
+shifted-low-restored-height 1 2.40000105 2 0.600000024 -0.599998474 -0.299999237
+shifted-low-restored-torsoAttachment 0.109999999 0.230000004 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / 0.109999999 0.230000004 -0.170000002
+shifted-low-restored-rootAttachment 0.109999999 -0.170001507 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018 / 0.109999999 -0.470000744 -0.170000002
+shifted-low-restored-transform 0 0 0 1 0 0 0 1 0 0 0 1
+shifted-low-restored-C1 0.109999999 0.230000004 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-low-restored-C0 0.109999999 -0.170001507 -0.170000002 0.925037742 -0.296315044 -0.237702638 0.256816447 0.948890448 -0.183445841 0.279911488 0.10864839 0.953858018
+shifted-low-restored-torsoInRoot 0 -0.400001526 0 0.99999994 -5.21540642e-08 -2.98023224e-08 -5.21540642e-08 1.00000012 1.49011612e-08 -2.98023224e-08 1.49011612e-08 1

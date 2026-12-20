@@ -1,0 +1,1430 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 1428 of 1470 lines all 3 sessions print alike; frame time 240.9 fps (mean 4.15 ms, sd 0.85 ms, 2.00-5.99 ms over 60 Heartbeats) / 240.1 fps (mean 4.17 ms, sd 1.09 ms, 1.99-6.46 ms over 60 Heartbeats) / 239.1 fps (mean 4.18 ms, sd 0.86 ms, 2.00-6.01 ms over 60 Heartbeats); recording parity/studio_leg_correction/2026-12-20-085402-fe31d7
+# captured: 2026-12-20
+motor-all-created-summary 0 2 2 2.99999851 3.40000117 100
+motor-all-created-HumanoidRootPart 2 2 1 / none / 0 0 0
+motor-all-created-LowerTorso 2 0.600000024 1 / none / 0 -0.700000763 0
+motor-all-created-LeftUpperLeg 1 0.850000024 1 / none / -0.5 -1.42499924 0
+motor-all-created-LeftLowerLeg 1 0.850000024 1 / none / -0.5 -2.27500153 0
+motor-all-created-LeftFoot 1 0.300000012 1 / none / -0.5 -2.84999847 0
+motor-all-created-RightUpperLeg 1 0.850000024 1 / none / 0.5 -1.42499924 0
+motor-all-created-RightLowerLeg 1 1.25 1 / none / 0.5 -2.47499847 0
+motor-all-created-RightFoot 1 0.300000012 1 / none / 0.5 -3.25 0
+motor-all-created-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / none
+motor-all-created-LowerTorso.RootRigAttachment 0 0 0 / none
+motor-all-created-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / none
+motor-all-created-LeftUpperLeg.LeftHipRigAttachment 0 0.425000012 0 / none
+motor-all-created-LeftUpperLeg.LeftKneeRigAttachment 0 -0.425003052 0 / none
+motor-all-created-LeftLowerLeg.LeftKneeRigAttachment 0 0.425000012 0 / none
+motor-all-created-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.424995422 0 / none
+motor-all-created-LeftFoot.LeftAnkleRigAttachment 0 0.150000006 0 / none
+motor-all-created-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / none
+motor-all-created-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / none
+motor-all-created-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / none
+motor-all-created-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / none
+motor-all-created-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / none
+motor-all-created-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / none
+motor-all-created-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-all-created-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-all-created-joint.LeftKnee LeftLowerLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-all-created-joint.LeftAnkle LeftFoot / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-all-created-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-all-created-joint.RightKnee RightLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-all-created-joint.RightAnkle RightFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-root-right-created-summary 0 2 2 2.99999851 3.40000117 100
+motor-root-right-created-HumanoidRootPart 2 2 1 / none / 0 0 0
+motor-root-right-created-LowerTorso 2 0.600000024 1 / none / 0 -0.700000763 0
+motor-root-right-created-LeftUpperLeg 1 0.850000024 1 / none / -0.5 -1.42499924 0
+motor-root-right-created-LeftLowerLeg 1 0.850000024 1 / none / -0.5 -2.27500153 0
+motor-root-right-created-LeftFoot 1 0.300000012 1 / none / -0.5 -2.84999847 0
+motor-root-right-created-RightUpperLeg 1 0.850000024 1 / none / 0.5 -1.42499924 0
+motor-root-right-created-RightLowerLeg 1 1.25 1 / none / 0.5 -2.47499847 0
+motor-root-right-created-RightFoot 1 0.300000012 1 / none / 0.5 -3.25 0
+motor-root-right-created-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / none
+motor-root-right-created-LowerTorso.RootRigAttachment 0 0 0 / none
+motor-root-right-created-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / none
+motor-root-right-created-LeftUpperLeg.LeftHipRigAttachment 0 0.425000012 0 / none
+motor-root-right-created-LeftUpperLeg.LeftKneeRigAttachment 0 -0.425003052 0 / none
+motor-root-right-created-LeftLowerLeg.LeftKneeRigAttachment 0 0.425000012 0 / none
+motor-root-right-created-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.424995422 0 / none
+motor-root-right-created-LeftFoot.LeftAnkleRigAttachment 0 0.150000006 0 / none
+motor-root-right-created-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / none
+motor-root-right-created-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / none
+motor-root-right-created-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / none
+motor-root-right-created-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / none
+motor-root-right-created-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / none
+motor-root-right-created-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / none
+motor-root-right-created-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-root-right-created-joint.LeftHip LowerTorso / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-root-right-created-joint.LeftKnee LeftUpperLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-root-right-created-joint.LeftAnkle LeftLowerLeg / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-root-right-created-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-root-right-created-joint.RightKnee RightLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-root-right-created-joint.RightAnkle RightFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-none-created-summary 0 2 2 2.99999851 3.40000117 100
+motor-none-created-HumanoidRootPart 2 2 1 / none / 0 0 0
+motor-none-created-LowerTorso 2 0.600000024 1 / none / 0 -0.700000763 0
+motor-none-created-LeftUpperLeg 1 0.850000024 1 / none / -0.5 -1.42499924 0
+motor-none-created-LeftLowerLeg 1 0.850000024 1 / none / -0.5 -2.27500153 0
+motor-none-created-LeftFoot 1 0.300000012 1 / none / -0.5 -2.84999847 0
+motor-none-created-RightUpperLeg 1 0.850000024 1 / none / 0.5 -1.42499924 0
+motor-none-created-RightLowerLeg 1 1.25 1 / none / 0.5 -2.47499847 0
+motor-none-created-RightFoot 1 0.300000012 1 / none / 0.5 -3.25 0
+motor-none-created-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / none
+motor-none-created-LowerTorso.RootRigAttachment 0 0 0 / none
+motor-none-created-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / none
+motor-none-created-LeftUpperLeg.LeftHipRigAttachment 0 0.425000012 0 / none
+motor-none-created-LeftUpperLeg.LeftKneeRigAttachment 0 -0.425003052 0 / none
+motor-none-created-LeftLowerLeg.LeftKneeRigAttachment 0 0.425000012 0 / none
+motor-none-created-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.424995422 0 / none
+motor-none-created-LeftFoot.LeftAnkleRigAttachment 0 0.150000006 0 / none
+motor-none-created-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / none
+motor-none-created-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / none
+motor-none-created-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / none
+motor-none-created-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / none
+motor-none-created-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / none
+motor-none-created-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / none
+motor-none-created-joint.Root HumanoidRootPart / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-none-created-joint.LeftHip LowerTorso / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-none-created-joint.RightHip LowerTorso / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-none-created-joint.LeftKnee LeftUpperLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-none-created-joint.LeftAnkle LeftLowerLeg / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-none-created-joint.RightKnee RightUpperLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-none-created-joint.RightAnkle RightLowerLeg / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+constraint-all-created-summary 0 2 2 2.99999851 3.40000117 100
+constraint-all-created-HumanoidRootPart 2 2 1 / none / 0 0 0
+constraint-all-created-LowerTorso 2 0.600000024 1 / none / 0 -0.700000763 0
+constraint-all-created-LeftUpperLeg 1 0.850000024 1 / none / -0.5 -1.42499924 0
+constraint-all-created-LeftLowerLeg 1 0.850000024 1 / none / -0.5 -2.27500153 0
+constraint-all-created-LeftFoot 1 0.300000012 1 / none / -0.5 -2.84999847 0
+constraint-all-created-RightUpperLeg 1 0.850000024 1 / none / 0.5 -1.42499924 0
+constraint-all-created-RightLowerLeg 1 1.25 1 / none / 0.5 -2.47499847 0
+constraint-all-created-RightFoot 1 0.300000012 1 / none / 0.5 -3.25 0
+constraint-all-created-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / none
+constraint-all-created-LowerTorso.RootRigAttachment 0 0 0 / none
+constraint-all-created-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / none
+constraint-all-created-LeftUpperLeg.LeftHipRigAttachment 0 0.425000012 0 / none
+constraint-all-created-LeftUpperLeg.LeftKneeRigAttachment 0 -0.425003052 0 / none
+constraint-all-created-LeftLowerLeg.LeftKneeRigAttachment 0 0.425000012 0 / none
+constraint-all-created-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.424995422 0 / none
+constraint-all-created-LeftFoot.LeftAnkleRigAttachment 0 0.150000006 0 / none
+constraint-all-created-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / none
+constraint-all-created-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / none
+constraint-all-created-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / none
+constraint-all-created-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / none
+constraint-all-created-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / none
+constraint-all-created-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / none
+constraint-all-created-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+constraint-all-created-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+constraint-all-created-joint.LeftKnee LeftLowerLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+constraint-all-created-joint.LeftAnkle LeftFoot / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+constraint-all-created-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+constraint-all-created-joint.RightKnee RightLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+constraint-all-created-joint.RightAnkle RightFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-left-long-created-summary 0 2 2 3.40000117 2.99999851 100
+motor-left-long-created-HumanoidRootPart 2 2 1 / none / 0 0 0
+motor-left-long-created-LowerTorso 2 0.600000024 1 / none / 0 -0.700000763 0
+motor-left-long-created-LeftUpperLeg 1 0.850000024 1 / none / -0.5 -1.42499924 0
+motor-left-long-created-LeftLowerLeg 1 1.25 1 / none / -0.5 -2.47499847 0
+motor-left-long-created-LeftFoot 1 0.300000012 1 / none / -0.5 -3.25 0
+motor-left-long-created-RightUpperLeg 1 0.850000024 1 / none / 0.5 -1.42499924 0
+motor-left-long-created-RightLowerLeg 1 0.850000024 1 / none / 0.5 -2.27500153 0
+motor-left-long-created-RightFoot 1 0.300000012 1 / none / 0.5 -2.84999847 0
+motor-left-long-created-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / none
+motor-left-long-created-LowerTorso.RootRigAttachment 0 0 0 / none
+motor-left-long-created-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / none
+motor-left-long-created-LeftUpperLeg.LeftHipRigAttachment 0 0.425000012 0 / none
+motor-left-long-created-LeftUpperLeg.LeftKneeRigAttachment 0 -0.424999237 0 / none
+motor-left-long-created-LeftLowerLeg.LeftKneeRigAttachment 0 0.625 0 / none
+motor-left-long-created-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.625001907 0 / none
+motor-left-long-created-LeftFoot.LeftAnkleRigAttachment 0 0.150000006 0 / none
+motor-left-long-created-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / none
+motor-left-long-created-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / none
+motor-left-long-created-RightUpperLeg.RightKneeRigAttachment 0 -0.425003052 0 / none
+motor-left-long-created-RightLowerLeg.RightKneeRigAttachment 0 0.425000012 0 / none
+motor-left-long-created-RightLowerLeg.RightAnkleRigAttachment 0 -0.424995422 0 / none
+motor-left-long-created-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / none
+motor-left-long-created-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-left-long-created-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-left-long-created-joint.LeftKnee LeftLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-left-long-created-joint.LeftAnkle LeftFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-left-long-created-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-left-long-created-joint.RightKnee RightLowerLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-left-long-created-joint.RightAnkle RightFoot / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-equal-created-summary 0 2 2 2.99999851 2.99999851 100
+motor-equal-created-HumanoidRootPart 2 2 1 / none / 0 0 0
+motor-equal-created-LowerTorso 2 0.600000024 1 / none / 0 -0.700000763 0
+motor-equal-created-LeftUpperLeg 1 0.850000024 1 / none / -0.5 -1.42499924 0
+motor-equal-created-LeftLowerLeg 1 0.850000024 1 / none / -0.5 -2.27500153 0
+motor-equal-created-LeftFoot 1 0.300000012 1 / none / -0.5 -2.84999847 0
+motor-equal-created-RightUpperLeg 1 0.850000024 1 / none / 0.5 -1.42499924 0
+motor-equal-created-RightLowerLeg 1 0.850000024 1 / none / 0.5 -2.27500153 0
+motor-equal-created-RightFoot 1 0.300000012 1 / none / 0.5 -2.84999847 0
+motor-equal-created-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / none
+motor-equal-created-LowerTorso.RootRigAttachment 0 0 0 / none
+motor-equal-created-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / none
+motor-equal-created-LeftUpperLeg.LeftHipRigAttachment 0 0.425000012 0 / none
+motor-equal-created-LeftUpperLeg.LeftKneeRigAttachment 0 -0.425003052 0 / none
+motor-equal-created-LeftLowerLeg.LeftKneeRigAttachment 0 0.425000012 0 / none
+motor-equal-created-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.424995422 0 / none
+motor-equal-created-LeftFoot.LeftAnkleRigAttachment 0 0.150000006 0 / none
+motor-equal-created-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / none
+motor-equal-created-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / none
+motor-equal-created-RightUpperLeg.RightKneeRigAttachment 0 -0.425003052 0 / none
+motor-equal-created-RightLowerLeg.RightKneeRigAttachment 0 0.425000012 0 / none
+motor-equal-created-RightLowerLeg.RightAnkleRigAttachment 0 -0.424995422 0 / none
+motor-equal-created-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / none
+motor-equal-created-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-equal-created-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-equal-created-joint.LeftKnee LeftLowerLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-equal-created-joint.LeftAnkle LeftFoot / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-equal-created-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-equal-created-joint.RightKnee RightLowerLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-equal-created-joint.RightAnkle RightFoot / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-stored-created-summary 0 2 2 2.99999851 3.40000117 100
+motor-stored-created-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-stored-created-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-stored-created-LeftUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -1.42499924 0
+motor-stored-created-LeftLowerLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -2.27500153 0
+motor-stored-created-LeftFoot 1 0.300000012 1 / 1 0.300000012 1 / -0.5 -2.84999847 0
+motor-stored-created-RightUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+motor-stored-created-RightLowerLeg 1 1.25 1 / 1 1.25 1 / 0.5 -2.47499847 0
+motor-stored-created-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -3.25 0
+motor-stored-created-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-stored-created-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-stored-created-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-stored-created-LeftUpperLeg.LeftHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-stored-created-LeftUpperLeg.LeftKneeRigAttachment 0 -0.425003052 0 / 0 -0.425003052 0
+motor-stored-created-LeftLowerLeg.LeftKneeRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-stored-created-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.424995422 0 / 0 -0.424995422 0
+motor-stored-created-LeftFoot.LeftAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-stored-created-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-stored-created-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-stored-created-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+motor-stored-created-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / 0 0.625 0
+motor-stored-created-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+motor-stored-created-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-stored-created-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-stored-created-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-stored-created-joint.LeftKnee LeftLowerLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-stored-created-joint.LeftAnkle LeftFoot / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-stored-created-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-stored-created-joint.RightKnee RightLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-stored-created-joint.RightAnkle RightFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-all-height-summary 1 2.40000081 2 3.40000093 3.40000117 100
+motor-all-height-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-all-height-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-all-height-LeftUpperLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -1.51000214 0
+motor-all-height-LeftLowerLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -2.53000641 0
+motor-all-height-LeftFoot 1 0.360000432 1 / 1 0.300000012 1 / -0.5 -3.22000122 0
+motor-all-height-RightUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+motor-all-height-RightLowerLeg 1 1.25 1 / 1 1.25 1 / 0.5 -2.47499847 0
+motor-all-height-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -3.25 0
+motor-all-height-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-all-height-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-all-height-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-all-height-LeftUpperLeg.LeftHipRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-all-height-LeftUpperLeg.LeftKneeRigAttachment 0 -0.510004222 0 / 0 -0.425003052 0
+motor-all-height-LeftLowerLeg.LeftKneeRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-all-height-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.509995103 0 / 0 -0.424995422 0
+motor-all-height-LeftFoot.LeftAnkleRigAttachment 0 0.180000216 0 / 0 0.150000006 0
+motor-all-height-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-all-height-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-all-height-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+motor-all-height-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / 0 0.625 0
+motor-all-height-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+motor-all-height-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-all-height-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-all-height-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.510000587 0 / 0 0 0
+motor-all-height-joint.LeftKnee LeftLowerLeg / 0 -0.510004222 0 / 0 0.510000587 0 / 0 0 0
+motor-all-height-joint.LeftAnkle LeftFoot / 0 -0.509995103 0 / 0 0.180000216 0 / 0 0 0
+motor-all-height-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-all-height-joint.RightKnee RightLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-all-height-joint.RightAnkle RightFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-all-all-scales-summary 1 2.40000081 2 3.40000093 3.40000117 100
+motor-all-all-scales-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-all-all-scales-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-all-all-scales-LeftUpperLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -1.51000214 0
+motor-all-all-scales-LeftLowerLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -2.53000641 0
+motor-all-all-scales-LeftFoot 1 0.360000432 1 / 1 0.300000012 1 / -0.5 -3.22000122 0
+motor-all-all-scales-RightUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+motor-all-all-scales-RightLowerLeg 1 1.25 1 / 1 1.25 1 / 0.5 -2.47499847 0
+motor-all-all-scales-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -3.25 0
+motor-all-all-scales-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-all-all-scales-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-all-all-scales-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-all-all-scales-LeftUpperLeg.LeftHipRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-all-all-scales-LeftUpperLeg.LeftKneeRigAttachment 0 -0.510004222 0 / 0 -0.425003052 0
+motor-all-all-scales-LeftLowerLeg.LeftKneeRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-all-all-scales-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.509995103 0 / 0 -0.424995422 0
+motor-all-all-scales-LeftFoot.LeftAnkleRigAttachment 0 0.180000216 0 / 0 0.150000006 0
+motor-all-all-scales-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-all-all-scales-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-all-all-scales-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+motor-all-all-scales-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / 0 0.625 0
+motor-all-all-scales-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+motor-all-all-scales-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-all-all-scales-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-all-all-scales-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.510000587 0 / 0 0 0
+motor-all-all-scales-joint.LeftKnee LeftLowerLeg / 0 -0.510004222 0 / 0 0.510000587 0 / 0 0 0
+motor-all-all-scales-joint.LeftAnkle LeftFoot / 0 -0.509995103 0 / 0 0.180000216 0 / 0 0 0
+motor-all-all-scales-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-all-all-scales-joint.RightKnee RightLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-all-all-scales-joint.RightAnkle RightFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-root-right-height-summary 1 2.40000105 2 2.99999851 3.40000117 100
+motor-root-right-height-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-root-right-height-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-root-right-height-LeftUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -1.42499924 0
+motor-root-right-height-LeftLowerLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -2.27500153 0
+motor-root-right-height-LeftFoot 1 0.300000012 1 / 1 0.300000012 1 / -0.5 -2.84999847 0
+motor-root-right-height-RightUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+motor-root-right-height-RightLowerLeg 1 1.25 1 / 1 1.25 1 / 0.5 -2.47499847 0
+motor-root-right-height-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -3.25 0
+motor-root-right-height-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-root-right-height-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-root-right-height-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-root-right-height-LeftUpperLeg.LeftHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-root-right-height-LeftUpperLeg.LeftKneeRigAttachment 0 -0.425003052 0 / 0 -0.425003052 0
+motor-root-right-height-LeftLowerLeg.LeftKneeRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-root-right-height-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.424995422 0 / 0 -0.424995422 0
+motor-root-right-height-LeftFoot.LeftAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-root-right-height-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-root-right-height-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-root-right-height-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+motor-root-right-height-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / 0 0.625 0
+motor-root-right-height-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+motor-root-right-height-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-root-right-height-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-root-right-height-joint.LeftHip LowerTorso / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-root-right-height-joint.LeftKnee LeftUpperLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-root-right-height-joint.LeftAnkle LeftLowerLeg / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-root-right-height-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-root-right-height-joint.RightKnee RightLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-root-right-height-joint.RightAnkle RightFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-root-right-all-scales-summary 1 2.40000105 2 2.99999851 3.40000117 100
+motor-root-right-all-scales-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-root-right-all-scales-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-root-right-all-scales-LeftUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -1.42499924 0
+motor-root-right-all-scales-LeftLowerLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -2.27500153 0
+motor-root-right-all-scales-LeftFoot 1 0.300000012 1 / 1 0.300000012 1 / -0.5 -2.84999847 0
+motor-root-right-all-scales-RightUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+motor-root-right-all-scales-RightLowerLeg 1 1.25 1 / 1 1.25 1 / 0.5 -2.47499847 0
+motor-root-right-all-scales-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -3.25 0
+motor-root-right-all-scales-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-root-right-all-scales-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-root-right-all-scales-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-root-right-all-scales-LeftUpperLeg.LeftHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-root-right-all-scales-LeftUpperLeg.LeftKneeRigAttachment 0 -0.425003052 0 / 0 -0.425003052 0
+motor-root-right-all-scales-LeftLowerLeg.LeftKneeRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-root-right-all-scales-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.424995422 0 / 0 -0.424995422 0
+motor-root-right-all-scales-LeftFoot.LeftAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-root-right-all-scales-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-root-right-all-scales-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-root-right-all-scales-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+motor-root-right-all-scales-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / 0 0.625 0
+motor-root-right-all-scales-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+motor-root-right-all-scales-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-root-right-all-scales-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-root-right-all-scales-joint.LeftHip LowerTorso / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-root-right-all-scales-joint.LeftKnee LeftUpperLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-root-right-all-scales-joint.LeftAnkle LeftLowerLeg / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-root-right-all-scales-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-root-right-all-scales-joint.RightKnee RightLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-root-right-all-scales-joint.RightAnkle RightFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-none-height-summary 1 -0.299999237 2 2.99999851 3.40000117 100
+motor-none-height-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-none-height-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-none-height-LeftUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -1.42499924 0
+motor-none-height-LeftLowerLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -2.27500153 0
+motor-none-height-LeftFoot 1 0.300000012 1 / 1 0.300000012 1 / -0.5 -2.84999847 0
+motor-none-height-RightUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+motor-none-height-RightLowerLeg 1 1.25 1 / 1 1.25 1 / 0.5 -2.47499847 0
+motor-none-height-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -3.25 0
+motor-none-height-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-none-height-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-none-height-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-none-height-LeftUpperLeg.LeftHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-none-height-LeftUpperLeg.LeftKneeRigAttachment 0 -0.425003052 0 / 0 -0.425003052 0
+motor-none-height-LeftLowerLeg.LeftKneeRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-none-height-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.424995422 0 / 0 -0.424995422 0
+motor-none-height-LeftFoot.LeftAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-none-height-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-none-height-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-none-height-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+motor-none-height-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / 0 0.625 0
+motor-none-height-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+motor-none-height-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-none-height-joint.Root HumanoidRootPart / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-none-height-joint.LeftHip LowerTorso / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-none-height-joint.RightHip LowerTorso / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-none-height-joint.LeftKnee LeftUpperLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-none-height-joint.LeftAnkle LeftLowerLeg / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-none-height-joint.RightKnee RightUpperLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-none-height-joint.RightAnkle RightLowerLeg / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-none-all-scales-summary 1 -0.299999237 2 2.99999851 3.40000117 100
+motor-none-all-scales-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-none-all-scales-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-none-all-scales-LeftUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -1.42499924 0
+motor-none-all-scales-LeftLowerLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -2.27500153 0
+motor-none-all-scales-LeftFoot 1 0.300000012 1 / 1 0.300000012 1 / -0.5 -2.84999847 0
+motor-none-all-scales-RightUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+motor-none-all-scales-RightLowerLeg 1 1.25 1 / 1 1.25 1 / 0.5 -2.47499847 0
+motor-none-all-scales-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -3.25 0
+motor-none-all-scales-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-none-all-scales-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-none-all-scales-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-none-all-scales-LeftUpperLeg.LeftHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-none-all-scales-LeftUpperLeg.LeftKneeRigAttachment 0 -0.425003052 0 / 0 -0.425003052 0
+motor-none-all-scales-LeftLowerLeg.LeftKneeRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-none-all-scales-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.424995422 0 / 0 -0.424995422 0
+motor-none-all-scales-LeftFoot.LeftAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-none-all-scales-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-none-all-scales-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-none-all-scales-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+motor-none-all-scales-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / 0 0.625 0
+motor-none-all-scales-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+motor-none-all-scales-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-none-all-scales-joint.Root HumanoidRootPart / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-none-all-scales-joint.LeftHip LowerTorso / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-none-all-scales-joint.RightHip LowerTorso / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-none-all-scales-joint.LeftKnee LeftUpperLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-none-all-scales-joint.LeftAnkle LeftLowerLeg / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-none-all-scales-joint.RightKnee RightUpperLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-none-all-scales-joint.RightAnkle RightLowerLeg / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+constraint-all-height-summary 1 2.40000081 2 3.40000093 3.40000117 100
+constraint-all-height-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+constraint-all-height-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+constraint-all-height-LeftUpperLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -1.42499924 0
+constraint-all-height-LeftLowerLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -2.27500153 0
+constraint-all-height-LeftFoot 1 0.360000432 1 / 1 0.300000012 1 / -0.5 -2.84999847 0
+constraint-all-height-RightUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+constraint-all-height-RightLowerLeg 1 1.25 1 / 1 1.25 1 / 0.5 -2.47499847 0
+constraint-all-height-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -3.25 0
+constraint-all-height-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+constraint-all-height-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+constraint-all-height-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+constraint-all-height-LeftUpperLeg.LeftHipRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+constraint-all-height-LeftUpperLeg.LeftKneeRigAttachment 0 -0.510004222 0 / 0 -0.425003052 0
+constraint-all-height-LeftLowerLeg.LeftKneeRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+constraint-all-height-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.509995103 0 / 0 -0.424995422 0
+constraint-all-height-LeftFoot.LeftAnkleRigAttachment 0 0.180000216 0 / 0 0.150000006 0
+constraint-all-height-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+constraint-all-height-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+constraint-all-height-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+constraint-all-height-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / 0 0.625 0
+constraint-all-height-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+constraint-all-height-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+constraint-all-height-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+constraint-all-height-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.510000587 0 / 0 0 0
+constraint-all-height-joint.LeftKnee LeftLowerLeg / 0 -0.510004222 0 / 0 0.510000587 0 / 0 0 0
+constraint-all-height-joint.LeftAnkle LeftFoot / 0 -0.509995103 0 / 0 0.180000216 0 / 0 0 0
+constraint-all-height-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+constraint-all-height-joint.RightKnee RightLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+constraint-all-height-joint.RightAnkle RightFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+constraint-all-all-scales-summary 1 2.40000081 2 3.40000093 3.40000117 100
+constraint-all-all-scales-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+constraint-all-all-scales-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+constraint-all-all-scales-LeftUpperLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -1.42499924 0
+constraint-all-all-scales-LeftLowerLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -2.27500153 0
+constraint-all-all-scales-LeftFoot 1 0.360000432 1 / 1 0.300000012 1 / -0.5 -2.84999847 0
+constraint-all-all-scales-RightUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+constraint-all-all-scales-RightLowerLeg 1 1.25 1 / 1 1.25 1 / 0.5 -2.47499847 0
+constraint-all-all-scales-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -3.25 0
+constraint-all-all-scales-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+constraint-all-all-scales-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+constraint-all-all-scales-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+constraint-all-all-scales-LeftUpperLeg.LeftHipRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+constraint-all-all-scales-LeftUpperLeg.LeftKneeRigAttachment 0 -0.510004222 0 / 0 -0.425003052 0
+constraint-all-all-scales-LeftLowerLeg.LeftKneeRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+constraint-all-all-scales-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.509995103 0 / 0 -0.424995422 0
+constraint-all-all-scales-LeftFoot.LeftAnkleRigAttachment 0 0.180000216 0 / 0 0.150000006 0
+constraint-all-all-scales-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+constraint-all-all-scales-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+constraint-all-all-scales-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+constraint-all-all-scales-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / 0 0.625 0
+constraint-all-all-scales-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+constraint-all-all-scales-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+constraint-all-all-scales-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+constraint-all-all-scales-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.510000587 0 / 0 0 0
+constraint-all-all-scales-joint.LeftKnee LeftLowerLeg / 0 -0.510004222 0 / 0 0.510000587 0 / 0 0 0
+constraint-all-all-scales-joint.LeftAnkle LeftFoot / 0 -0.509995103 0 / 0 0.180000216 0 / 0 0 0
+constraint-all-all-scales-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+constraint-all-all-scales-joint.RightKnee RightLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+constraint-all-all-scales-joint.RightAnkle RightFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-left-long-height-summary 1 2.40000081 2 3.40000117 3.40000093 100
+motor-left-long-height-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-left-long-height-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-left-long-height-LeftUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -1.42499924 0
+motor-left-long-height-LeftLowerLeg 1 1.25 1 / 1 1.25 1 / -0.5 -2.47499847 0
+motor-left-long-height-LeftFoot 1 0.300000012 1 / 1 0.300000012 1 / -0.5 -3.25 0
+motor-left-long-height-RightUpperLeg 1 1.02000117 1 / 1 0.850000024 1 / 0.5 -1.51000214 0
+motor-left-long-height-RightLowerLeg 1 1.02000117 1 / 1 0.850000024 1 / 0.5 -2.53000641 0
+motor-left-long-height-RightFoot 1 0.360000432 1 / 1 0.300000012 1 / 0.5 -3.22000122 0
+motor-left-long-height-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-left-long-height-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-left-long-height-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-left-long-height-LeftUpperLeg.LeftHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-left-long-height-LeftUpperLeg.LeftKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+motor-left-long-height-LeftLowerLeg.LeftKneeRigAttachment 0 0.625 0 / 0 0.625 0
+motor-left-long-height-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+motor-left-long-height-LeftFoot.LeftAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-left-long-height-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-left-long-height-RightUpperLeg.RightHipRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-left-long-height-RightUpperLeg.RightKneeRigAttachment 0 -0.510004222 0 / 0 -0.425003052 0
+motor-left-long-height-RightLowerLeg.RightKneeRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-left-long-height-RightLowerLeg.RightAnkleRigAttachment 0 -0.509995103 0 / 0 -0.424995422 0
+motor-left-long-height-RightFoot.RightAnkleRigAttachment 0 0.180000216 0 / 0 0.150000006 0
+motor-left-long-height-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-left-long-height-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-left-long-height-joint.LeftKnee LeftLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-left-long-height-joint.LeftAnkle LeftFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-left-long-height-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.510000587 0 / 0 0 0
+motor-left-long-height-joint.RightKnee RightLowerLeg / 0 -0.510004222 0 / 0 0.510000587 0 / 0 0 0
+motor-left-long-height-joint.RightAnkle RightFoot / 0 -0.509995103 0 / 0 0.180000216 0 / 0 0 0
+motor-left-long-all-scales-summary 1 2.40000081 2 3.40000117 3.40000093 100
+motor-left-long-all-scales-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-left-long-all-scales-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-left-long-all-scales-LeftUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -1.42499924 0
+motor-left-long-all-scales-LeftLowerLeg 1 1.25 1 / 1 1.25 1 / -0.5 -2.47499847 0
+motor-left-long-all-scales-LeftFoot 1 0.300000012 1 / 1 0.300000012 1 / -0.5 -3.25 0
+motor-left-long-all-scales-RightUpperLeg 1 1.02000117 1 / 1 0.850000024 1 / 0.5 -1.51000214 0
+motor-left-long-all-scales-RightLowerLeg 1 1.02000117 1 / 1 0.850000024 1 / 0.5 -2.53000641 0
+motor-left-long-all-scales-RightFoot 1 0.360000432 1 / 1 0.300000012 1 / 0.5 -3.22000122 0
+motor-left-long-all-scales-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-left-long-all-scales-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-left-long-all-scales-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-left-long-all-scales-LeftUpperLeg.LeftHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-left-long-all-scales-LeftUpperLeg.LeftKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+motor-left-long-all-scales-LeftLowerLeg.LeftKneeRigAttachment 0 0.625 0 / 0 0.625 0
+motor-left-long-all-scales-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+motor-left-long-all-scales-LeftFoot.LeftAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-left-long-all-scales-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-left-long-all-scales-RightUpperLeg.RightHipRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-left-long-all-scales-RightUpperLeg.RightKneeRigAttachment 0 -0.510004222 0 / 0 -0.425003052 0
+motor-left-long-all-scales-RightLowerLeg.RightKneeRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-left-long-all-scales-RightLowerLeg.RightAnkleRigAttachment 0 -0.509995103 0 / 0 -0.424995422 0
+motor-left-long-all-scales-RightFoot.RightAnkleRigAttachment 0 0.180000216 0 / 0 0.150000006 0
+motor-left-long-all-scales-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-left-long-all-scales-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-left-long-all-scales-joint.LeftKnee LeftLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-left-long-all-scales-joint.LeftAnkle LeftFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-left-long-all-scales-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.510000587 0 / 0 0 0
+motor-left-long-all-scales-joint.RightKnee RightLowerLeg / 0 -0.510004222 0 / 0 0.510000587 0 / 0 0 0
+motor-left-long-all-scales-joint.RightAnkle RightFoot / 0 -0.509995103 0 / 0 0.180000216 0 / 0 0 0
+motor-equal-height-summary 1 2 2 2.99999851 2.99999851 100
+motor-equal-height-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-equal-height-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-equal-height-LeftUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -1.42499924 0
+motor-equal-height-LeftLowerLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -2.27500153 0
+motor-equal-height-LeftFoot 1 0.300000012 1 / 1 0.300000012 1 / -0.5 -2.84999847 0
+motor-equal-height-RightUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+motor-equal-height-RightLowerLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -2.27500153 0
+motor-equal-height-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -2.84999847 0
+motor-equal-height-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-equal-height-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-equal-height-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-equal-height-LeftUpperLeg.LeftHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-equal-height-LeftUpperLeg.LeftKneeRigAttachment 0 -0.425003052 0 / 0 -0.425003052 0
+motor-equal-height-LeftLowerLeg.LeftKneeRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-equal-height-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.424995422 0 / 0 -0.424995422 0
+motor-equal-height-LeftFoot.LeftAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-equal-height-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-equal-height-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-equal-height-RightUpperLeg.RightKneeRigAttachment 0 -0.425003052 0 / 0 -0.425003052 0
+motor-equal-height-RightLowerLeg.RightKneeRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-equal-height-RightLowerLeg.RightAnkleRigAttachment 0 -0.424995422 0 / 0 -0.424995422 0
+motor-equal-height-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-equal-height-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-equal-height-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-equal-height-joint.LeftKnee LeftLowerLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-equal-height-joint.LeftAnkle LeftFoot / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-equal-height-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-equal-height-joint.RightKnee RightLowerLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-equal-height-joint.RightAnkle RightFoot / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-equal-all-scales-summary 1 2 2 2.99999851 2.99999851 100
+motor-equal-all-scales-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-equal-all-scales-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-equal-all-scales-LeftUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -1.42499924 0
+motor-equal-all-scales-LeftLowerLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -2.27500153 0
+motor-equal-all-scales-LeftFoot 1 0.300000012 1 / 1 0.300000012 1 / -0.5 -2.84999847 0
+motor-equal-all-scales-RightUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+motor-equal-all-scales-RightLowerLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -2.27500153 0
+motor-equal-all-scales-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -2.84999847 0
+motor-equal-all-scales-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-equal-all-scales-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-equal-all-scales-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-equal-all-scales-LeftUpperLeg.LeftHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-equal-all-scales-LeftUpperLeg.LeftKneeRigAttachment 0 -0.425003052 0 / 0 -0.425003052 0
+motor-equal-all-scales-LeftLowerLeg.LeftKneeRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-equal-all-scales-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.424995422 0 / 0 -0.424995422 0
+motor-equal-all-scales-LeftFoot.LeftAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-equal-all-scales-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-equal-all-scales-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-equal-all-scales-RightUpperLeg.RightKneeRigAttachment 0 -0.425003052 0 / 0 -0.425003052 0
+motor-equal-all-scales-RightLowerLeg.RightKneeRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-equal-all-scales-RightLowerLeg.RightAnkleRigAttachment 0 -0.424995422 0 / 0 -0.424995422 0
+motor-equal-all-scales-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-equal-all-scales-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-equal-all-scales-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-equal-all-scales-joint.LeftKnee LeftLowerLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-equal-all-scales-joint.LeftAnkle LeftFoot / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-equal-all-scales-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-equal-all-scales-joint.RightKnee RightLowerLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-equal-all-scales-joint.RightAnkle RightFoot / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-all-short-summary 0.75 1.80000091 1.5 2.55000097 2.55000089 100
+motor-all-short-HumanoidRootPart 2 1.5 1 / 2 2 1 / 0 0 0
+motor-all-short-LowerTorso 2 0.450000018 1 / 2 0.600000024 1 / 0 -0.525001526 0
+motor-all-short-LeftUpperLeg 1 0.765000999 1 / 1 0.850000024 1 / -0.5 -1.13249969 0
+motor-all-short-LeftLowerLeg 1 0.765000999 1 / 1 0.850000024 1 / -0.5 -1.8975029 0
+motor-all-short-LeftFoot 1 0.270000339 1 / 1 0.300000012 1 / -0.5 -2.41500092 0
+motor-all-short-RightUpperLeg 1 0.637500048 1 / 1 0.850000024 1 / 0.5 -1.06875229 0
+motor-all-short-RightLowerLeg 1 0.9375 1 / 1 1.25 1 / 0.5 -1.85625076 0
+motor-all-short-RightFoot 1 0.225000009 1 / 1 0.300000012 1 / 0.5 -2.43750381 0
+motor-all-short-HumanoidRootPart.RootRigAttachment 0 -0.525000572 0 / 0 -0.700000763 0
+motor-all-short-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-all-short-LowerTorso.LeftHipRigAttachment -0.5 -0.224999428 0 / -0.5 -0.299999237 0
+motor-all-short-LeftUpperLeg.LeftHipRigAttachment 0 0.382500499 0 / 0 0.425000012 0
+motor-all-short-LeftUpperLeg.LeftKneeRigAttachment 0 -0.382503241 0 / 0 -0.425003052 0
+motor-all-short-LeftLowerLeg.LeftKneeRigAttachment 0 0.382500499 0 / 0 0.425000012 0
+motor-all-short-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.382496387 0 / 0 -0.424995422 0
+motor-all-short-LeftFoot.LeftAnkleRigAttachment 0 0.135000169 0 / 0 0.150000006 0
+motor-all-short-LowerTorso.RightHipRigAttachment 0.5 -0.224999428 0 / 0.5 -0.299999237 0
+motor-all-short-RightUpperLeg.RightHipRigAttachment 0 0.318750024 0 / 0 0.425000012 0
+motor-all-short-RightUpperLeg.RightKneeRigAttachment 0 -0.318749428 0 / 0 -0.424999237 0
+motor-all-short-RightLowerLeg.RightKneeRigAttachment 0 0.46875 0 / 0 0.625 0
+motor-all-short-RightLowerLeg.RightAnkleRigAttachment 0 -0.468751431 0 / 0 -0.625001907 0
+motor-all-short-RightFoot.RightAnkleRigAttachment 0 0.112500004 0 / 0 0.150000006 0
+motor-all-short-joint.Root LowerTorso / 0 -0.525000572 0 / 0 0 0 / 0 0 0
+motor-all-short-joint.LeftHip LeftUpperLeg / -0.5 -0.224999428 0 / 0 0.382500499 0 / 0 0 0
+motor-all-short-joint.LeftKnee LeftLowerLeg / 0 -0.382503241 0 / 0 0.382500499 0 / 0 0 0
+motor-all-short-joint.LeftAnkle LeftFoot / 0 -0.382496387 0 / 0 0.135000169 0 / 0 0 0
+motor-all-short-joint.RightHip RightUpperLeg / 0.5 -0.224999428 0 / 0 0.318750024 0 / 0 0 0
+motor-all-short-joint.RightKnee RightLowerLeg / 0 -0.318749428 0 / 0 0.46875 0 / 0 0 0
+motor-all-short-joint.RightAnkle RightFoot / 0 -0.468751431 0 / 0 0.112500004 0 / 0 0 0
+motor-stored-height-summary 1 2.40000081 2 3.40000093 3.40000117 100
+motor-stored-height-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-stored-height-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-stored-height-LeftUpperLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -1.51000214 0
+motor-stored-height-LeftLowerLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -2.53000641 0
+motor-stored-height-LeftFoot 1 0.360000432 1 / 1 0.300000012 1 / -0.5 -3.22000122 0
+motor-stored-height-RightUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+motor-stored-height-RightLowerLeg 1 1.25 1 / 1 1.25 1 / 0.5 -2.47499847 0
+motor-stored-height-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -3.25 0
+motor-stored-height-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-stored-height-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-stored-height-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-stored-height-LeftUpperLeg.LeftHipRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-stored-height-LeftUpperLeg.LeftKneeRigAttachment 0 -0.510004222 0 / 0 -0.425003052 0
+motor-stored-height-LeftLowerLeg.LeftKneeRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-stored-height-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.509995103 0 / 0 -0.424995422 0
+motor-stored-height-LeftFoot.LeftAnkleRigAttachment 0 0.180000216 0 / 0 0.150000006 0
+motor-stored-height-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-stored-height-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-stored-height-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+motor-stored-height-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / 0 0.625 0
+motor-stored-height-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+motor-stored-height-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-stored-height-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-stored-height-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.510000587 0 / 0 0 0
+motor-stored-height-joint.LeftKnee LeftLowerLeg / 0 -0.510004222 0 / 0 0.510000587 0 / 0 0 0
+motor-stored-height-joint.LeftAnkle LeftFoot / 0 -0.509995103 0 / 0 0.180000216 0 / 0 0 0
+motor-stored-height-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-stored-height-joint.RightKnee RightLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-stored-height-joint.RightAnkle RightFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-stored-all-scales-summary 1 2.40000081 2 3.40000093 3.40000117 100
+motor-stored-all-scales-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-stored-all-scales-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-stored-all-scales-LeftUpperLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -1.51000214 0
+motor-stored-all-scales-LeftLowerLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -2.53000641 0
+motor-stored-all-scales-LeftFoot 1 0.360000432 1 / 1 0.300000012 1 / -0.5 -3.22000122 0
+motor-stored-all-scales-RightUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+motor-stored-all-scales-RightLowerLeg 1 1.25 1 / 1 1.25 1 / 0.5 -2.47499847 0
+motor-stored-all-scales-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -3.25 0
+motor-stored-all-scales-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-stored-all-scales-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-stored-all-scales-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-stored-all-scales-LeftUpperLeg.LeftHipRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-stored-all-scales-LeftUpperLeg.LeftKneeRigAttachment 0 -0.510004222 0 / 0 -0.425003052 0
+motor-stored-all-scales-LeftLowerLeg.LeftKneeRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-stored-all-scales-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.509995103 0 / 0 -0.424995422 0
+motor-stored-all-scales-LeftFoot.LeftAnkleRigAttachment 0 0.180000216 0 / 0 0.150000006 0
+motor-stored-all-scales-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-stored-all-scales-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-stored-all-scales-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+motor-stored-all-scales-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / 0 0.625 0
+motor-stored-all-scales-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+motor-stored-all-scales-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-stored-all-scales-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-stored-all-scales-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.510000587 0 / 0 0 0
+motor-stored-all-scales-joint.LeftKnee LeftLowerLeg / 0 -0.510004222 0 / 0 0.510000587 0 / 0 0 0
+motor-stored-all-scales-joint.LeftAnkle LeftFoot / 0 -0.509995103 0 / 0 0.180000216 0 / 0 0 0
+motor-stored-all-scales-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-stored-all-scales-joint.RightKnee RightLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-stored-all-scales-joint.RightAnkle RightFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-root-right-short-summary 0.75 1.80000091 1.5 2.24999891 2.55000089 100
+motor-root-right-short-HumanoidRootPart 2 1.5 1 / 2 2 1 / 0 0 0
+motor-root-right-short-LowerTorso 2 0.450000018 1 / 2 0.600000024 1 / 0 -0.525001526 0
+motor-root-right-short-LeftUpperLeg 1 0.637500048 1 / 1 0.850000024 1 / -0.5 -1.25 0
+motor-root-right-short-LeftLowerLeg 1 0.637500048 1 / 1 0.850000024 1 / -0.5 -2.10000229 0
+motor-root-right-short-LeftFoot 1 0.225000009 1 / 1 0.300000012 1 / -0.5 -2.67499924 0
+motor-root-right-short-RightUpperLeg 1 0.637500048 1 / 1 0.850000024 1 / 0.5 -1.06875229 0
+motor-root-right-short-RightLowerLeg 1 0.9375 1 / 1 1.25 1 / 0.5 -1.85625076 0
+motor-root-right-short-RightFoot 1 0.225000009 1 / 1 0.300000012 1 / 0.5 -2.43750381 0
+motor-root-right-short-HumanoidRootPart.RootRigAttachment 0 -0.525000572 0 / 0 -0.700000763 0
+motor-root-right-short-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-root-right-short-LowerTorso.LeftHipRigAttachment -0.5 -0.224999428 0 / -0.5 -0.299999237 0
+motor-root-right-short-LeftUpperLeg.LeftHipRigAttachment 0 0.318750024 0 / 0 0.425000012 0
+motor-root-right-short-LeftUpperLeg.LeftKneeRigAttachment 0 -0.318752289 0 / 0 -0.425003052 0
+motor-root-right-short-LeftLowerLeg.LeftKneeRigAttachment 0 0.318750024 0 / 0 0.425000012 0
+motor-root-right-short-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.318746567 0 / 0 -0.424995422 0
+motor-root-right-short-LeftFoot.LeftAnkleRigAttachment 0 0.112500004 0 / 0 0.150000006 0
+motor-root-right-short-LowerTorso.RightHipRigAttachment 0.5 -0.224999428 0 / 0.5 -0.299999237 0
+motor-root-right-short-RightUpperLeg.RightHipRigAttachment 0 0.318750024 0 / 0 0.425000012 0
+motor-root-right-short-RightUpperLeg.RightKneeRigAttachment 0 -0.318749428 0 / 0 -0.424999237 0
+motor-root-right-short-RightLowerLeg.RightKneeRigAttachment 0 0.46875 0 / 0 0.625 0
+motor-root-right-short-RightLowerLeg.RightAnkleRigAttachment 0 -0.468751431 0 / 0 -0.625001907 0
+motor-root-right-short-RightFoot.RightAnkleRigAttachment 0 0.112500004 0 / 0 0.150000006 0
+motor-root-right-short-joint.Root LowerTorso / 0 -0.525000572 0 / 0 0 0 / 0 0 0
+motor-root-right-short-joint.LeftHip LowerTorso / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-root-right-short-joint.LeftKnee LeftUpperLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-root-right-short-joint.LeftAnkle LeftLowerLeg / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-root-right-short-joint.RightHip RightUpperLeg / 0.5 -0.224999428 0 / 0 0.318750024 0 / 0 0 0
+motor-root-right-short-joint.RightKnee RightLowerLeg / 0 -0.318749428 0 / 0 0.46875 0 / 0 0 0
+motor-root-right-short-joint.RightAnkle RightFoot / 0 -0.468751431 0 / 0 0.112500004 0 / 0 0 0
+motor-none-short-summary 0.75 -0.0499992371 1.5 2.4249991 2.72500108 100
+motor-none-short-HumanoidRootPart 2 1.5 1 / 2 2 1 / 0 0 0
+motor-none-short-LowerTorso 2 0.450000018 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-none-short-LeftUpperLeg 1 0.637500048 1 / 1 0.850000024 1 / -0.5 -1.42499924 0
+motor-none-short-LeftLowerLeg 1 0.637500048 1 / 1 0.850000024 1 / -0.5 -2.27500153 0
+motor-none-short-LeftFoot 1 0.225000009 1 / 1 0.300000012 1 / -0.5 -2.84999657 0
+motor-none-short-RightUpperLeg 1 0.637500048 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+motor-none-short-RightLowerLeg 1 0.9375 1 / 1 1.25 1 / 0.5 -2.47499847 0
+motor-none-short-RightFoot 1 0.225000009 1 / 1 0.300000012 1 / 0.5 -3.25 0
+motor-none-short-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-none-short-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-none-short-LowerTorso.LeftHipRigAttachment -0.5 -0.224999428 0 / -0.5 -0.299999237 0
+motor-none-short-LeftUpperLeg.LeftHipRigAttachment 0 0.318750024 0 / 0 0.425000012 0
+motor-none-short-LeftUpperLeg.LeftKneeRigAttachment 0 -0.318752289 0 / 0 -0.425003052 0
+motor-none-short-LeftLowerLeg.LeftKneeRigAttachment 0 0.318750024 0 / 0 0.425000012 0
+motor-none-short-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.318746567 0 / 0 -0.424995422 0
+motor-none-short-LeftFoot.LeftAnkleRigAttachment 0 0.112500004 0 / 0 0.150000006 0
+motor-none-short-LowerTorso.RightHipRigAttachment 0.5 -0.224999428 0 / 0.5 -0.299999237 0
+motor-none-short-RightUpperLeg.RightHipRigAttachment 0 0.318750024 0 / 0 0.425000012 0
+motor-none-short-RightUpperLeg.RightKneeRigAttachment 0 -0.318749428 0 / 0 -0.424999237 0
+motor-none-short-RightLowerLeg.RightKneeRigAttachment 0 0.46875 0 / 0 0.625 0
+motor-none-short-RightLowerLeg.RightAnkleRigAttachment 0 -0.468751431 0 / 0 -0.625001907 0
+motor-none-short-RightFoot.RightAnkleRigAttachment 0 0.112500004 0 / 0 0.150000006 0
+motor-none-short-joint.Root HumanoidRootPart / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-none-short-joint.LeftHip LowerTorso / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-none-short-joint.RightHip LowerTorso / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-none-short-joint.LeftKnee LeftUpperLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-none-short-joint.LeftAnkle LeftLowerLeg / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-none-short-joint.RightKnee RightUpperLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-none-short-joint.RightAnkle RightLowerLeg / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+constraint-all-short-summary 0.75 1.80000091 1.5 2.55000097 2.55000089 100
+constraint-all-short-HumanoidRootPart 2 1.5 1 / 2 2 1 / 0 0 0
+constraint-all-short-LowerTorso 2 0.450000018 1 / 2 0.600000024 1 / 0 -0.700000763 0
+constraint-all-short-LeftUpperLeg 1 0.765000999 1 / 1 0.850000024 1 / -0.5 -1.51000214 0
+constraint-all-short-LeftLowerLeg 1 0.765000999 1 / 1 0.850000024 1 / -0.5 -2.53000641 0
+constraint-all-short-LeftFoot 1 0.270000339 1 / 1 0.300000012 1 / -0.5 -3.22000122 0
+constraint-all-short-RightUpperLeg 1 0.637500048 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+constraint-all-short-RightLowerLeg 1 0.9375 1 / 1 1.25 1 / 0.5 -2.47499847 0
+constraint-all-short-RightFoot 1 0.225000009 1 / 1 0.300000012 1 / 0.5 -3.25 0
+constraint-all-short-HumanoidRootPart.RootRigAttachment 0 -0.525000572 0 / 0 -0.700000763 0
+constraint-all-short-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+constraint-all-short-LowerTorso.LeftHipRigAttachment -0.5 -0.224999428 0 / -0.5 -0.299999237 0
+constraint-all-short-LeftUpperLeg.LeftHipRigAttachment 0 0.382500499 0 / 0 0.425000012 0
+constraint-all-short-LeftUpperLeg.LeftKneeRigAttachment 0 -0.382503241 0 / 0 -0.425003052 0
+constraint-all-short-LeftLowerLeg.LeftKneeRigAttachment 0 0.382500499 0 / 0 0.425000012 0
+constraint-all-short-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.382496387 0 / 0 -0.424995422 0
+constraint-all-short-LeftFoot.LeftAnkleRigAttachment 0 0.135000169 0 / 0 0.150000006 0
+constraint-all-short-LowerTorso.RightHipRigAttachment 0.5 -0.224999428 0 / 0.5 -0.299999237 0
+constraint-all-short-RightUpperLeg.RightHipRigAttachment 0 0.318750024 0 / 0 0.425000012 0
+constraint-all-short-RightUpperLeg.RightKneeRigAttachment 0 -0.318749428 0 / 0 -0.424999237 0
+constraint-all-short-RightLowerLeg.RightKneeRigAttachment 0 0.46875 0 / 0 0.625 0
+constraint-all-short-RightLowerLeg.RightAnkleRigAttachment 0 -0.468751431 0 / 0 -0.625001907 0
+constraint-all-short-RightFoot.RightAnkleRigAttachment 0 0.112500004 0 / 0 0.150000006 0
+constraint-all-short-joint.Root LowerTorso / 0 -0.525000572 0 / 0 0 0 / 0 0 0
+constraint-all-short-joint.LeftHip LeftUpperLeg / -0.5 -0.224999428 0 / 0 0.382500499 0 / 0 0 0
+constraint-all-short-joint.LeftKnee LeftLowerLeg / 0 -0.382503241 0 / 0 0.382500499 0 / 0 0 0
+constraint-all-short-joint.LeftAnkle LeftFoot / 0 -0.382496387 0 / 0 0.135000169 0 / 0 0 0
+constraint-all-short-joint.RightHip RightUpperLeg / 0.5 -0.224999428 0 / 0 0.318750024 0 / 0 0 0
+constraint-all-short-joint.RightKnee RightLowerLeg / 0 -0.318749428 0 / 0 0.46875 0 / 0 0 0
+constraint-all-short-joint.RightAnkle RightFoot / 0 -0.468751431 0 / 0 0.112500004 0 / 0 0 0
+motor-left-long-short-summary 0.75 1.80000091 1.5 2.55000089 2.55000097 100
+motor-left-long-short-HumanoidRootPart 2 1.5 1 / 2 2 1 / 0 0 0
+motor-left-long-short-LowerTorso 2 0.450000018 1 / 2 0.600000024 1 / 0 -0.525001526 0
+motor-left-long-short-LeftUpperLeg 1 0.637500048 1 / 1 0.850000024 1 / -0.5 -1.06875229 0
+motor-left-long-short-LeftLowerLeg 1 0.9375 1 / 1 1.25 1 / -0.5 -1.85625076 0
+motor-left-long-short-LeftFoot 1 0.225000009 1 / 1 0.300000012 1 / -0.5 -2.43750381 0
+motor-left-long-short-RightUpperLeg 1 0.765000999 1 / 1 0.850000024 1 / 0.5 -1.13249969 0
+motor-left-long-short-RightLowerLeg 1 0.765000999 1 / 1 0.850000024 1 / 0.5 -1.8975029 0
+motor-left-long-short-RightFoot 1 0.270000339 1 / 1 0.300000012 1 / 0.5 -2.41500092 0
+motor-left-long-short-HumanoidRootPart.RootRigAttachment 0 -0.525000572 0 / 0 -0.700000763 0
+motor-left-long-short-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-left-long-short-LowerTorso.LeftHipRigAttachment -0.5 -0.224999428 0 / -0.5 -0.299999237 0
+motor-left-long-short-LeftUpperLeg.LeftHipRigAttachment 0 0.318750024 0 / 0 0.425000012 0
+motor-left-long-short-LeftUpperLeg.LeftKneeRigAttachment 0 -0.318749428 0 / 0 -0.424999237 0
+motor-left-long-short-LeftLowerLeg.LeftKneeRigAttachment 0 0.46875 0 / 0 0.625 0
+motor-left-long-short-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.468751431 0 / 0 -0.625001907 0
+motor-left-long-short-LeftFoot.LeftAnkleRigAttachment 0 0.112500004 0 / 0 0.150000006 0
+motor-left-long-short-LowerTorso.RightHipRigAttachment 0.5 -0.224999428 0 / 0.5 -0.299999237 0
+motor-left-long-short-RightUpperLeg.RightHipRigAttachment 0 0.382500499 0 / 0 0.425000012 0
+motor-left-long-short-RightUpperLeg.RightKneeRigAttachment 0 -0.382503241 0 / 0 -0.425003052 0
+motor-left-long-short-RightLowerLeg.RightKneeRigAttachment 0 0.382500499 0 / 0 0.425000012 0
+motor-left-long-short-RightLowerLeg.RightAnkleRigAttachment 0 -0.382496387 0 / 0 -0.424995422 0
+motor-left-long-short-RightFoot.RightAnkleRigAttachment 0 0.135000169 0 / 0 0.150000006 0
+motor-left-long-short-joint.Root LowerTorso / 0 -0.525000572 0 / 0 0 0 / 0 0 0
+motor-left-long-short-joint.LeftHip LeftUpperLeg / -0.5 -0.224999428 0 / 0 0.318750024 0 / 0 0 0
+motor-left-long-short-joint.LeftKnee LeftLowerLeg / 0 -0.318749428 0 / 0 0.46875 0 / 0 0 0
+motor-left-long-short-joint.LeftAnkle LeftFoot / 0 -0.468751431 0 / 0 0.112500004 0 / 0 0 0
+motor-left-long-short-joint.RightHip RightUpperLeg / 0.5 -0.224999428 0 / 0 0.382500499 0 / 0 0 0
+motor-left-long-short-joint.RightKnee RightLowerLeg / 0 -0.382503241 0 / 0 0.382500499 0 / 0 0 0
+motor-left-long-short-joint.RightAnkle RightFoot / 0 -0.382496387 0 / 0 0.135000169 0 / 0 0 0
+motor-equal-short-summary 0.75 1.49999905 1.5 2.24999891 2.24999891 100
+motor-equal-short-HumanoidRootPart 2 1.5 1 / 2 2 1 / 0 0 0
+motor-equal-short-LowerTorso 2 0.450000018 1 / 2 0.600000024 1 / 0 -0.525001526 0
+motor-equal-short-LeftUpperLeg 1 0.637500048 1 / 1 0.850000024 1 / -0.5 -1.06875229 0
+motor-equal-short-LeftLowerLeg 1 0.637500048 1 / 1 0.850000024 1 / -0.5 -1.70625305 0
+motor-equal-short-LeftFoot 1 0.225000009 1 / 1 0.300000012 1 / -0.5 -2.13750076 0
+motor-equal-short-RightUpperLeg 1 0.637500048 1 / 1 0.850000024 1 / 0.5 -1.06875229 0
+motor-equal-short-RightLowerLeg 1 0.637500048 1 / 1 0.850000024 1 / 0.5 -1.70625305 0
+motor-equal-short-RightFoot 1 0.225000009 1 / 1 0.300000012 1 / 0.5 -2.13750076 0
+motor-equal-short-HumanoidRootPart.RootRigAttachment 0 -0.525000572 0 / 0 -0.700000763 0
+motor-equal-short-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-equal-short-LowerTorso.LeftHipRigAttachment -0.5 -0.224999428 0 / -0.5 -0.299999237 0
+motor-equal-short-LeftUpperLeg.LeftHipRigAttachment 0 0.318750024 0 / 0 0.425000012 0
+motor-equal-short-LeftUpperLeg.LeftKneeRigAttachment 0 -0.318752289 0 / 0 -0.425003052 0
+motor-equal-short-LeftLowerLeg.LeftKneeRigAttachment 0 0.318750024 0 / 0 0.425000012 0
+motor-equal-short-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.318746567 0 / 0 -0.424995422 0
+motor-equal-short-LeftFoot.LeftAnkleRigAttachment 0 0.112500004 0 / 0 0.150000006 0
+motor-equal-short-LowerTorso.RightHipRigAttachment 0.5 -0.224999428 0 / 0.5 -0.299999237 0
+motor-equal-short-RightUpperLeg.RightHipRigAttachment 0 0.318750024 0 / 0 0.425000012 0
+motor-equal-short-RightUpperLeg.RightKneeRigAttachment 0 -0.318752289 0 / 0 -0.425003052 0
+motor-equal-short-RightLowerLeg.RightKneeRigAttachment 0 0.318750024 0 / 0 0.425000012 0
+motor-equal-short-RightLowerLeg.RightAnkleRigAttachment 0 -0.318746567 0 / 0 -0.424995422 0
+motor-equal-short-RightFoot.RightAnkleRigAttachment 0 0.112500004 0 / 0 0.150000006 0
+motor-equal-short-joint.Root LowerTorso / 0 -0.525000572 0 / 0 0 0 / 0 0 0
+motor-equal-short-joint.LeftHip LeftUpperLeg / -0.5 -0.224999428 0 / 0 0.318750024 0 / 0 0 0
+motor-equal-short-joint.LeftKnee LeftLowerLeg / 0 -0.318752289 0 / 0 0.318750024 0 / 0 0 0
+motor-equal-short-joint.LeftAnkle LeftFoot / 0 -0.318746567 0 / 0 0.112500004 0 / 0 0 0
+motor-equal-short-joint.RightHip RightUpperLeg / 0.5 -0.224999428 0 / 0 0.318750024 0 / 0 0 0
+motor-equal-short-joint.RightKnee RightLowerLeg / 0 -0.318752289 0 / 0 0.318750024 0 / 0 0 0
+motor-equal-short-joint.RightAnkle RightFoot / 0 -0.318746567 0 / 0 0.112500004 0 / 0 0 0
+motor-all-tall-summary 1.5 3.60000181 3 5.10000193 5.10000178 100
+motor-all-tall-HumanoidRootPart 2 3 1 / 2 2 1 / 0 0 0
+motor-all-tall-LowerTorso 2 0.900000036 1 / 2 0.600000024 1 / 0 -1.05000305 0
+motor-all-tall-LeftUpperLeg 1 1.530002 1 / 1 0.850000024 1 / -0.5 -2.2650032 0
+motor-all-tall-LeftLowerLeg 1 1.530002 1 / 1 0.850000024 1 / -0.5 -3.79501152 0
+motor-all-tall-LeftFoot 1 0.540000677 1 / 1 0.300000012 1 / -0.5 -4.83000565 0
+motor-all-tall-RightUpperLeg 1 1.2750001 1 / 1 0.850000024 1 / 0.5 -2.13750076 0
+motor-all-tall-RightLowerLeg 1 1.875 1 / 1 1.25 1 / 0.5 -3.71249962 0
+motor-all-tall-RightFoot 1 0.450000018 1 / 1 0.300000012 1 / 0.5 -4.87500191 0
+motor-all-tall-HumanoidRootPart.RootRigAttachment 0 -1.05000114 0 / 0 -0.700000763 0
+motor-all-tall-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-all-tall-LowerTorso.LeftHipRigAttachment -0.5 -0.449998856 0 / -0.5 -0.299999237 0
+motor-all-tall-LeftUpperLeg.LeftHipRigAttachment 0 0.765000999 0 / 0 0.425000012 0
+motor-all-tall-LeftUpperLeg.LeftKneeRigAttachment 0 -0.765006483 0 / 0 -0.425003052 0
+motor-all-tall-LeftLowerLeg.LeftKneeRigAttachment 0 0.765000999 0 / 0 0.425000012 0
+motor-all-tall-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.764992774 0 / 0 -0.424995422 0
+motor-all-tall-LeftFoot.LeftAnkleRigAttachment 0 0.270000339 0 / 0 0.150000006 0
+motor-all-tall-LowerTorso.RightHipRigAttachment 0.5 -0.449998856 0 / 0.5 -0.299999237 0
+motor-all-tall-RightUpperLeg.RightHipRigAttachment 0 0.637500048 0 / 0 0.425000012 0
+motor-all-tall-RightUpperLeg.RightKneeRigAttachment 0 -0.637498856 0 / 0 -0.424999237 0
+motor-all-tall-RightLowerLeg.RightKneeRigAttachment 0 0.9375 0 / 0 0.625 0
+motor-all-tall-RightLowerLeg.RightAnkleRigAttachment 0 -0.937502861 0 / 0 -0.625001907 0
+motor-all-tall-RightFoot.RightAnkleRigAttachment 0 0.225000009 0 / 0 0.150000006 0
+motor-all-tall-joint.Root LowerTorso / 0 -1.05000114 0 / 0 0 0 / 0 0 0
+motor-all-tall-joint.LeftHip LeftUpperLeg / -0.5 -0.449998856 0 / 0 0.765000999 0 / 0 0 0
+motor-all-tall-joint.LeftKnee LeftLowerLeg / 0 -0.765006483 0 / 0 0.765000999 0 / 0 0 0
+motor-all-tall-joint.LeftAnkle LeftFoot / 0 -0.764992774 0 / 0 0.270000339 0 / 0 0 0
+motor-all-tall-joint.RightHip RightUpperLeg / 0.5 -0.449998856 0 / 0 0.637500048 0 / 0 0 0
+motor-all-tall-joint.RightKnee RightLowerLeg / 0 -0.637498856 0 / 0 0.9375 0 / 0 0 0
+motor-all-tall-joint.RightAnkle RightFoot / 0 -0.937502861 0 / 0 0.225000009 0 / 0 0 0
+motor-stored-short-summary 0.75 1.80000091 1.5 2.55000097 2.55000089 100
+motor-stored-short-HumanoidRootPart 2 1.5 1 / 2 2 1 / 0 0 0
+motor-stored-short-LowerTorso 2 0.450000018 1 / 2 0.600000024 1 / 0 -0.525001526 0
+motor-stored-short-LeftUpperLeg 1 0.765000999 1 / 1 0.850000024 1 / -0.5 -1.13249969 0
+motor-stored-short-LeftLowerLeg 1 0.765000999 1 / 1 0.850000024 1 / -0.5 -1.8975029 0
+motor-stored-short-LeftFoot 1 0.270000339 1 / 1 0.300000012 1 / -0.5 -2.41500092 0
+motor-stored-short-RightUpperLeg 1 0.637500048 1 / 1 0.850000024 1 / 0.5 -1.06875229 0
+motor-stored-short-RightLowerLeg 1 0.9375 1 / 1 1.25 1 / 0.5 -1.85625076 0
+motor-stored-short-RightFoot 1 0.225000009 1 / 1 0.300000012 1 / 0.5 -2.43750381 0
+motor-stored-short-HumanoidRootPart.RootRigAttachment 0 -0.525000572 0 / 0 -0.700000763 0
+motor-stored-short-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-stored-short-LowerTorso.LeftHipRigAttachment -0.5 -0.224999428 0 / -0.5 -0.299999237 0
+motor-stored-short-LeftUpperLeg.LeftHipRigAttachment 0 0.382500499 0 / 0 0.425000012 0
+motor-stored-short-LeftUpperLeg.LeftKneeRigAttachment 0 -0.382503241 0 / 0 -0.425003052 0
+motor-stored-short-LeftLowerLeg.LeftKneeRigAttachment 0 0.382500499 0 / 0 0.425000012 0
+motor-stored-short-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.382496387 0 / 0 -0.424995422 0
+motor-stored-short-LeftFoot.LeftAnkleRigAttachment 0 0.135000169 0 / 0 0.150000006 0
+motor-stored-short-LowerTorso.RightHipRigAttachment 0.5 -0.224999428 0 / 0.5 -0.299999237 0
+motor-stored-short-RightUpperLeg.RightHipRigAttachment 0 0.318750024 0 / 0 0.425000012 0
+motor-stored-short-RightUpperLeg.RightKneeRigAttachment 0 -0.318749428 0 / 0 -0.424999237 0
+motor-stored-short-RightLowerLeg.RightKneeRigAttachment 0 0.46875 0 / 0 0.625 0
+motor-stored-short-RightLowerLeg.RightAnkleRigAttachment 0 -0.468751431 0 / 0 -0.625001907 0
+motor-stored-short-RightFoot.RightAnkleRigAttachment 0 0.112500004 0 / 0 0.150000006 0
+motor-stored-short-joint.Root LowerTorso / 0 -0.525000572 0 / 0 0 0 / 0 0 0
+motor-stored-short-joint.LeftHip LeftUpperLeg / -0.5 -0.224999428 0 / 0 0.382500499 0 / 0 0 0
+motor-stored-short-joint.LeftKnee LeftLowerLeg / 0 -0.382503241 0 / 0 0.382500499 0 / 0 0 0
+motor-stored-short-joint.LeftAnkle LeftFoot / 0 -0.382496387 0 / 0 0.135000169 0 / 0 0 0
+motor-stored-short-joint.RightHip RightUpperLeg / 0.5 -0.224999428 0 / 0 0.318750024 0 / 0 0 0
+motor-stored-short-joint.RightKnee RightLowerLeg / 0 -0.318749428 0 / 0 0.46875 0 / 0 0 0
+motor-stored-short-joint.RightAnkle RightFoot / 0 -0.468751431 0 / 0 0.112500004 0 / 0 0 0
+motor-root-right-tall-summary 1.5 3.60000181 3 4.49999782 5.10000178 100
+motor-root-right-tall-HumanoidRootPart 2 3 1 / 2 2 1 / 0 0 0
+motor-root-right-tall-HumanoidRootPart.RootRigAttachment 0 -1.05000114 0 / 0 -0.700000763 0
+motor-root-right-tall-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-root-right-tall-LowerTorso.LeftHipRigAttachment -0.5 -0.449998856 0 / -0.5 -0.299999237 0
+motor-root-right-tall-LeftUpperLeg.LeftHipRigAttachment 0 0.637500048 0 / 0 0.425000012 0
+motor-root-right-tall-LeftUpperLeg.LeftKneeRigAttachment 0 -0.637504578 0 / 0 -0.425003052 0
+motor-root-right-tall-LeftLowerLeg.LeftKneeRigAttachment 0 0.637500048 0 / 0 0.425000012 0
+motor-root-right-tall-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.637493134 0 / 0 -0.424995422 0
+motor-root-right-tall-LeftFoot.LeftAnkleRigAttachment 0 0.225000009 0 / 0 0.150000006 0
+motor-root-right-tall-LowerTorso.RightHipRigAttachment 0.5 -0.449998856 0 / 0.5 -0.299999237 0
+motor-root-right-tall-RightUpperLeg.RightHipRigAttachment 0 0.637500048 0 / 0 0.425000012 0
+motor-root-right-tall-RightUpperLeg.RightKneeRigAttachment 0 -0.637498856 0 / 0 -0.424999237 0
+motor-root-right-tall-RightLowerLeg.RightKneeRigAttachment 0 0.9375 0 / 0 0.625 0
+motor-root-right-tall-RightLowerLeg.RightAnkleRigAttachment 0 -0.937502861 0 / 0 -0.625001907 0
+motor-root-right-tall-RightFoot.RightAnkleRigAttachment 0 0.225000009 0 / 0 0.150000006 0
+motor-root-right-tall-joint.Root LowerTorso / 0 -1.05000114 0 / 0 0 0 / 0 0 0
+motor-root-right-tall-joint.LeftHip LowerTorso / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-root-right-tall-joint.LeftKnee LeftUpperLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-root-right-tall-joint.LeftAnkle LeftLowerLeg / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-root-right-tall-joint.RightHip RightUpperLeg / 0.5 -0.449998856 0 / 0 0.637500048 0 / 0 0 0
+motor-root-right-tall-joint.RightKnee RightLowerLeg / 0 -0.637498856 0 / 0 0.9375 0 / 0 0 0
+motor-root-right-tall-joint.RightAnkle RightFoot / 0 -0.937502861 0 / 0 0.225000009 0 / 0 0 0
+motor-none-tall-summary 1.5 -0.799999237 3 4.14999744 4.7500014 100
+motor-none-tall-HumanoidRootPart 2 3 1 / 2 2 1 / 0 0 0
+motor-none-tall-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-none-tall-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-none-tall-LowerTorso.LeftHipRigAttachment -0.5 -0.449998856 0 / -0.5 -0.299999237 0
+motor-none-tall-LeftUpperLeg.LeftHipRigAttachment 0 0.637500048 0 / 0 0.425000012 0
+motor-none-tall-LeftUpperLeg.LeftKneeRigAttachment 0 -0.637504578 0 / 0 -0.425003052 0
+motor-none-tall-LeftLowerLeg.LeftKneeRigAttachment 0 0.637500048 0 / 0 0.425000012 0
+motor-none-tall-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.637493134 0 / 0 -0.424995422 0
+motor-none-tall-LeftFoot.LeftAnkleRigAttachment 0 0.225000009 0 / 0 0.150000006 0
+motor-none-tall-LowerTorso.RightHipRigAttachment 0.5 -0.449998856 0 / 0.5 -0.299999237 0
+motor-none-tall-RightUpperLeg.RightHipRigAttachment 0 0.637500048 0 / 0 0.425000012 0
+motor-none-tall-RightUpperLeg.RightKneeRigAttachment 0 -0.637498856 0 / 0 -0.424999237 0
+motor-none-tall-RightLowerLeg.RightKneeRigAttachment 0 0.9375 0 / 0 0.625 0
+motor-none-tall-RightLowerLeg.RightAnkleRigAttachment 0 -0.937502861 0 / 0 -0.625001907 0
+motor-none-tall-RightFoot.RightAnkleRigAttachment 0 0.225000009 0 / 0 0.150000006 0
+motor-none-tall-joint.Root HumanoidRootPart / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-none-tall-joint.LeftHip LowerTorso / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-none-tall-joint.RightHip LowerTorso / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-none-tall-joint.LeftKnee LeftUpperLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-none-tall-joint.LeftAnkle LeftLowerLeg / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-none-tall-joint.RightKnee RightUpperLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-none-tall-joint.RightAnkle RightLowerLeg / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+constraint-all-tall-summary 1.5 3.60000181 3 5.10000193 5.10000178 100
+constraint-all-tall-HumanoidRootPart 2 3 1 / 2 2 1 / 0 0 0
+constraint-all-tall-LowerTorso 2 0.900000036 1 / 2 0.600000024 1 / 0 -0.525001526 0
+constraint-all-tall-LeftUpperLeg 1 1.530002 1 / 1 0.850000024 1 / -0.5 -1.13249969 0
+constraint-all-tall-LeftLowerLeg 1 1.530002 1 / 1 0.850000024 1 / -0.5 -1.8975029 0
+constraint-all-tall-LeftFoot 1 0.540000677 1 / 1 0.300000012 1 / -0.5 -2.41500092 0
+constraint-all-tall-RightUpperLeg 1 1.2750001 1 / 1 0.850000024 1 / 0.5 -1.06875229 0
+constraint-all-tall-RightLowerLeg 1 1.875 1 / 1 1.25 1 / 0.5 -1.85625076 0
+constraint-all-tall-RightFoot 1 0.450000018 1 / 1 0.300000012 1 / 0.5 -2.43750381 0
+constraint-all-tall-HumanoidRootPart.RootRigAttachment 0 -1.05000114 0 / 0 -0.700000763 0
+constraint-all-tall-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+constraint-all-tall-LowerTorso.LeftHipRigAttachment -0.5 -0.449998856 0 / -0.5 -0.299999237 0
+constraint-all-tall-LeftUpperLeg.LeftHipRigAttachment 0 0.765000999 0 / 0 0.425000012 0
+constraint-all-tall-LeftUpperLeg.LeftKneeRigAttachment 0 -0.765006483 0 / 0 -0.425003052 0
+constraint-all-tall-LeftLowerLeg.LeftKneeRigAttachment 0 0.765000999 0 / 0 0.425000012 0
+constraint-all-tall-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.764992774 0 / 0 -0.424995422 0
+constraint-all-tall-LeftFoot.LeftAnkleRigAttachment 0 0.270000339 0 / 0 0.150000006 0
+constraint-all-tall-LowerTorso.RightHipRigAttachment 0.5 -0.449998856 0 / 0.5 -0.299999237 0
+constraint-all-tall-RightUpperLeg.RightHipRigAttachment 0 0.637500048 0 / 0 0.425000012 0
+constraint-all-tall-RightUpperLeg.RightKneeRigAttachment 0 -0.637498856 0 / 0 -0.424999237 0
+constraint-all-tall-RightLowerLeg.RightKneeRigAttachment 0 0.9375 0 / 0 0.625 0
+constraint-all-tall-RightLowerLeg.RightAnkleRigAttachment 0 -0.937502861 0 / 0 -0.625001907 0
+constraint-all-tall-RightFoot.RightAnkleRigAttachment 0 0.225000009 0 / 0 0.150000006 0
+constraint-all-tall-joint.Root LowerTorso / 0 -1.05000114 0 / 0 0 0 / 0 0 0
+constraint-all-tall-joint.LeftHip LeftUpperLeg / -0.5 -0.449998856 0 / 0 0.765000999 0 / 0 0 0
+constraint-all-tall-joint.LeftKnee LeftLowerLeg / 0 -0.765006483 0 / 0 0.765000999 0 / 0 0 0
+constraint-all-tall-joint.LeftAnkle LeftFoot / 0 -0.764992774 0 / 0 0.270000339 0 / 0 0 0
+constraint-all-tall-joint.RightHip RightUpperLeg / 0.5 -0.449998856 0 / 0 0.637500048 0 / 0 0 0
+constraint-all-tall-joint.RightKnee RightLowerLeg / 0 -0.637498856 0 / 0 0.9375 0 / 0 0 0
+constraint-all-tall-joint.RightAnkle RightFoot / 0 -0.937502861 0 / 0 0.225000009 0 / 0 0 0
+motor-left-long-tall-summary 1.5 3.60000181 3 5.10000178 5.10000193 100
+motor-left-long-tall-HumanoidRootPart 2 3 1 / 2 2 1 / 0 0 0
+motor-left-long-tall-HumanoidRootPart.RootRigAttachment 0 -1.05000114 0 / 0 -0.700000763 0
+motor-left-long-tall-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-left-long-tall-LowerTorso.LeftHipRigAttachment -0.5 -0.449998856 0 / -0.5 -0.299999237 0
+motor-left-long-tall-LeftUpperLeg.LeftHipRigAttachment 0 0.637500048 0 / 0 0.425000012 0
+motor-left-long-tall-LeftUpperLeg.LeftKneeRigAttachment 0 -0.637498856 0 / 0 -0.424999237 0
+motor-left-long-tall-LeftLowerLeg.LeftKneeRigAttachment 0 0.9375 0 / 0 0.625 0
+motor-left-long-tall-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.937502861 0 / 0 -0.625001907 0
+motor-left-long-tall-LeftFoot.LeftAnkleRigAttachment 0 0.225000009 0 / 0 0.150000006 0
+motor-left-long-tall-LowerTorso.RightHipRigAttachment 0.5 -0.449998856 0 / 0.5 -0.299999237 0
+motor-left-long-tall-RightUpperLeg.RightHipRigAttachment 0 0.765000999 0 / 0 0.425000012 0
+motor-left-long-tall-RightUpperLeg.RightKneeRigAttachment 0 -0.765006483 0 / 0 -0.425003052 0
+motor-left-long-tall-RightLowerLeg.RightKneeRigAttachment 0 0.765000999 0 / 0 0.425000012 0
+motor-left-long-tall-RightLowerLeg.RightAnkleRigAttachment 0 -0.764992774 0 / 0 -0.424995422 0
+motor-left-long-tall-RightFoot.RightAnkleRigAttachment 0 0.270000339 0 / 0 0.150000006 0
+motor-left-long-tall-joint.Root LowerTorso / 0 -1.05000114 0 / 0 0 0 / 0 0 0
+motor-left-long-tall-joint.LeftHip LeftUpperLeg / -0.5 -0.449998856 0 / 0 0.637500048 0 / 0 0 0
+motor-left-long-tall-joint.LeftKnee LeftLowerLeg / 0 -0.637498856 0 / 0 0.9375 0 / 0 0 0
+motor-left-long-tall-joint.LeftAnkle LeftFoot / 0 -0.937502861 0 / 0 0.225000009 0 / 0 0 0
+motor-left-long-tall-joint.RightHip RightUpperLeg / 0.5 -0.449998856 0 / 0 0.765000999 0 / 0 0 0
+motor-left-long-tall-joint.RightKnee RightLowerLeg / 0 -0.765006483 0 / 0 0.765000999 0 / 0 0 0
+motor-left-long-tall-joint.RightAnkle RightFoot / 0 -0.764992774 0 / 0 0.270000339 0 / 0 0 0
+motor-equal-tall-summary 1.5 2.99999809 3 4.49999782 4.49999782 100
+motor-equal-tall-HumanoidRootPart 2 3 1 / 2 2 1 / 0 0 0
+motor-equal-tall-LowerTorso 2 0.900000036 1 / 2 0.600000024 1 / 0 -1.04999924 0
+motor-equal-tall-LeftUpperLeg 1 1.2750001 1 / 1 0.850000024 1 / -0.5 -2.13749695 0
+motor-equal-tall-LeftLowerLeg 1 1.2750001 1 / 1 0.850000024 1 / -0.5 -3.41250229 0
+motor-equal-tall-LeftFoot 1 0.450000018 1 / 1 0.300000012 1 / -0.5 -4.2749958 0
+motor-equal-tall-RightUpperLeg 1 1.2750001 1 / 1 0.850000024 1 / 0.5 -2.13749695 0
+motor-equal-tall-RightLowerLeg 1 1.2750001 1 / 1 0.850000024 1 / 0.5 -3.41250229 0
+motor-equal-tall-RightFoot 1 0.450000018 1 / 1 0.300000012 1 / 0.5 -4.2749958 0
+motor-equal-tall-HumanoidRootPart.RootRigAttachment 0 -1.05000114 0 / 0 -0.700000763 0
+motor-equal-tall-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-equal-tall-LowerTorso.LeftHipRigAttachment -0.5 -0.449998856 0 / -0.5 -0.299999237 0
+motor-equal-tall-LeftUpperLeg.LeftHipRigAttachment 0 0.637500048 0 / 0 0.425000012 0
+motor-equal-tall-LeftUpperLeg.LeftKneeRigAttachment 0 -0.637504578 0 / 0 -0.425003052 0
+motor-equal-tall-LeftLowerLeg.LeftKneeRigAttachment 0 0.637500048 0 / 0 0.425000012 0
+motor-equal-tall-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.637493134 0 / 0 -0.424995422 0
+motor-equal-tall-LeftFoot.LeftAnkleRigAttachment 0 0.225000009 0 / 0 0.150000006 0
+motor-equal-tall-LowerTorso.RightHipRigAttachment 0.5 -0.449998856 0 / 0.5 -0.299999237 0
+motor-equal-tall-RightUpperLeg.RightHipRigAttachment 0 0.637500048 0 / 0 0.425000012 0
+motor-equal-tall-RightUpperLeg.RightKneeRigAttachment 0 -0.637504578 0 / 0 -0.425003052 0
+motor-equal-tall-RightLowerLeg.RightKneeRigAttachment 0 0.637500048 0 / 0 0.425000012 0
+motor-equal-tall-RightLowerLeg.RightAnkleRigAttachment 0 -0.637493134 0 / 0 -0.424995422 0
+motor-equal-tall-RightFoot.RightAnkleRigAttachment 0 0.225000009 0 / 0 0.150000006 0
+motor-equal-tall-joint.Root LowerTorso / 0 -1.05000114 0 / 0 0 0 / 0 0 0
+motor-equal-tall-joint.LeftHip LeftUpperLeg / -0.5 -0.449998856 0 / 0 0.637500048 0 / 0 0 0
+motor-equal-tall-joint.LeftKnee LeftLowerLeg / 0 -0.637504578 0 / 0 0.637500048 0 / 0 0 0
+motor-equal-tall-joint.LeftAnkle LeftFoot / 0 -0.637493134 0 / 0 0.225000009 0 / 0 0 0
+motor-equal-tall-joint.RightHip RightUpperLeg / 0.5 -0.449998856 0 / 0 0.637500048 0 / 0 0 0
+motor-equal-tall-joint.RightKnee RightLowerLeg / 0 -0.637504578 0 / 0 0.637500048 0 / 0 0 0
+motor-equal-tall-joint.RightAnkle RightFoot / 0 -0.637493134 0 / 0 0.225000009 0 / 0 0 0
+motor-all-restored-summary 1 2.40000081 2 3.40000093 3.40000117 100
+motor-all-restored-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-all-restored-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-all-restored-LeftUpperLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -1.51000214 0
+motor-all-restored-LeftLowerLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -2.53000641 0
+motor-all-restored-LeftFoot 1 0.360000432 1 / 1 0.300000012 1 / -0.5 -3.22000122 0
+motor-all-restored-RightUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+motor-all-restored-RightLowerLeg 1 1.25 1 / 1 1.25 1 / 0.5 -2.47499847 0
+motor-all-restored-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -3.25 0
+motor-all-restored-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-all-restored-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-all-restored-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-all-restored-LeftUpperLeg.LeftHipRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-all-restored-LeftUpperLeg.LeftKneeRigAttachment 0 -0.510004222 0 / 0 -0.425003052 0
+motor-all-restored-LeftLowerLeg.LeftKneeRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-all-restored-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.509995103 0 / 0 -0.424995422 0
+motor-all-restored-LeftFoot.LeftAnkleRigAttachment 0 0.180000216 0 / 0 0.150000006 0
+motor-all-restored-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-all-restored-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-all-restored-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+motor-all-restored-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / 0 0.625 0
+motor-all-restored-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+motor-all-restored-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-all-restored-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-all-restored-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.510000587 0 / 0 0 0
+motor-all-restored-joint.LeftKnee LeftLowerLeg / 0 -0.510004222 0 / 0 0.510000587 0 / 0 0 0
+motor-all-restored-joint.LeftAnkle LeftFoot / 0 -0.509995103 0 / 0 0.180000216 0 / 0 0 0
+motor-all-restored-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-all-restored-joint.RightKnee RightLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-all-restored-joint.RightAnkle RightFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-stored-tall-summary 1.5 3.60000181 3 5.10000193 5.10000178 100
+motor-stored-tall-HumanoidRootPart 2 3 1 / 2 2 1 / 0 0 0
+motor-stored-tall-HumanoidRootPart.RootRigAttachment 0 -1.05000114 0 / 0 -0.700000763 0
+motor-stored-tall-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-stored-tall-LowerTorso.LeftHipRigAttachment -0.5 -0.449998856 0 / -0.5 -0.299999237 0
+motor-stored-tall-LeftUpperLeg.LeftHipRigAttachment 0 0.765000999 0 / 0 0.425000012 0
+motor-stored-tall-LeftUpperLeg.LeftKneeRigAttachment 0 -0.765006483 0 / 0 -0.425003052 0
+motor-stored-tall-LeftLowerLeg.LeftKneeRigAttachment 0 0.765000999 0 / 0 0.425000012 0
+motor-stored-tall-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.764992774 0 / 0 -0.424995422 0
+motor-stored-tall-LeftFoot.LeftAnkleRigAttachment 0 0.270000339 0 / 0 0.150000006 0
+motor-stored-tall-LowerTorso.RightHipRigAttachment 0.5 -0.449998856 0 / 0.5 -0.299999237 0
+motor-stored-tall-RightUpperLeg.RightHipRigAttachment 0 0.637500048 0 / 0 0.425000012 0
+motor-stored-tall-RightUpperLeg.RightKneeRigAttachment 0 -0.637498856 0 / 0 -0.424999237 0
+motor-stored-tall-RightLowerLeg.RightKneeRigAttachment 0 0.9375 0 / 0 0.625 0
+motor-stored-tall-RightLowerLeg.RightAnkleRigAttachment 0 -0.937502861 0 / 0 -0.625001907 0
+motor-stored-tall-RightFoot.RightAnkleRigAttachment 0 0.225000009 0 / 0 0.150000006 0
+motor-stored-tall-joint.Root LowerTorso / 0 -1.05000114 0 / 0 0 0 / 0 0 0
+motor-stored-tall-joint.LeftHip LeftUpperLeg / -0.5 -0.449998856 0 / 0 0.765000999 0 / 0 0 0
+motor-stored-tall-joint.LeftKnee LeftLowerLeg / 0 -0.765006483 0 / 0 0.765000999 0 / 0 0 0
+motor-stored-tall-joint.LeftAnkle LeftFoot / 0 -0.764992774 0 / 0 0.270000339 0 / 0 0 0
+motor-stored-tall-joint.RightHip RightUpperLeg / 0.5 -0.449998856 0 / 0 0.637500048 0 / 0 0 0
+motor-stored-tall-joint.RightKnee RightLowerLeg / 0 -0.637498856 0 / 0 0.9375 0 / 0 0 0
+motor-stored-tall-joint.RightAnkle RightFoot / 0 -0.937502861 0 / 0 0.225000009 0 / 0 0 0
+motor-root-right-restored-summary 1 2.40000105 2 2.99999851 3.40000117 100
+motor-root-right-restored-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-root-right-restored-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-root-right-restored-LeftUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -1.42499924 0
+motor-root-right-restored-LeftLowerLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -2.27500153 0
+motor-root-right-restored-LeftFoot 1 0.300000012 1 / 1 0.300000012 1 / -0.5 -2.84999847 0
+motor-root-right-restored-RightUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+motor-root-right-restored-RightLowerLeg 1 1.25 1 / 1 1.25 1 / 0.5 -2.47499847 0
+motor-root-right-restored-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -3.25 0
+motor-root-right-restored-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-root-right-restored-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-root-right-restored-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-root-right-restored-LeftUpperLeg.LeftHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-root-right-restored-LeftUpperLeg.LeftKneeRigAttachment 0 -0.425003052 0 / 0 -0.425003052 0
+motor-root-right-restored-LeftLowerLeg.LeftKneeRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-root-right-restored-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.424995422 0 / 0 -0.424995422 0
+motor-root-right-restored-LeftFoot.LeftAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-root-right-restored-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-root-right-restored-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-root-right-restored-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+motor-root-right-restored-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / 0 0.625 0
+motor-root-right-restored-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+motor-root-right-restored-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-root-right-restored-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-root-right-restored-joint.LeftHip LowerTorso / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-root-right-restored-joint.LeftKnee LeftUpperLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-root-right-restored-joint.LeftAnkle LeftLowerLeg / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-root-right-restored-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-root-right-restored-joint.RightKnee RightLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-root-right-restored-joint.RightAnkle RightFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-all-settled-summary 1 2.40000081 2 3.40000093 3.40000117 100
+motor-all-settled-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-all-settled-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-all-settled-LeftUpperLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -1.51000214 0
+motor-all-settled-LeftLowerLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -2.53000641 0
+motor-all-settled-LeftFoot 1 0.360000432 1 / 1 0.300000012 1 / -0.5 -3.22000122 0
+motor-all-settled-RightUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+motor-all-settled-RightLowerLeg 1 1.25 1 / 1 1.25 1 / 0.5 -2.47499847 0
+motor-all-settled-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -3.25 0
+motor-all-settled-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-all-settled-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-all-settled-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-all-settled-LeftUpperLeg.LeftHipRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-all-settled-LeftUpperLeg.LeftKneeRigAttachment 0 -0.510004222 0 / 0 -0.425003052 0
+motor-all-settled-LeftLowerLeg.LeftKneeRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-all-settled-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.509995103 0 / 0 -0.424995422 0
+motor-all-settled-LeftFoot.LeftAnkleRigAttachment 0 0.180000216 0 / 0 0.150000006 0
+motor-all-settled-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-all-settled-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-all-settled-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+motor-all-settled-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / 0 0.625 0
+motor-all-settled-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+motor-all-settled-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-all-settled-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-all-settled-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.510000587 0 / 0 0 0
+motor-all-settled-joint.LeftKnee LeftLowerLeg / 0 -0.510004222 0 / 0 0.510000587 0 / 0 0 0
+motor-all-settled-joint.LeftAnkle LeftFoot / 0 -0.509995103 0 / 0 0.180000216 0 / 0 0 0
+motor-all-settled-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-all-settled-joint.RightKnee RightLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-all-settled-joint.RightAnkle RightFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-none-restored-summary 1 -0.299999237 2 2.99999851 3.40000117 100
+motor-none-restored-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-none-restored-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-none-restored-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-none-restored-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-none-restored-LeftUpperLeg.LeftHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-none-restored-LeftUpperLeg.LeftKneeRigAttachment 0 -0.425003052 0 / 0 -0.425003052 0
+motor-none-restored-LeftLowerLeg.LeftKneeRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-none-restored-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.424995422 0 / 0 -0.424995422 0
+motor-none-restored-LeftFoot.LeftAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-none-restored-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-none-restored-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-none-restored-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+motor-none-restored-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / 0 0.625 0
+motor-none-restored-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+motor-none-restored-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-none-restored-joint.Root HumanoidRootPart / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-none-restored-joint.LeftHip LowerTorso / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-none-restored-joint.RightHip LowerTorso / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-none-restored-joint.LeftKnee LeftUpperLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-none-restored-joint.LeftAnkle LeftLowerLeg / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-none-restored-joint.RightKnee RightUpperLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-none-restored-joint.RightAnkle RightLowerLeg / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-root-right-settled-summary 1 2.40000105 2 2.99999851 3.40000117 100
+motor-root-right-settled-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-root-right-settled-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-root-right-settled-LeftUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -1.42499924 0
+motor-root-right-settled-LeftLowerLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -2.27500153 0
+motor-root-right-settled-LeftFoot 1 0.300000012 1 / 1 0.300000012 1 / -0.5 -2.84999847 0
+motor-root-right-settled-RightUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+motor-root-right-settled-RightLowerLeg 1 1.25 1 / 1 1.25 1 / 0.5 -2.47499847 0
+motor-root-right-settled-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -3.25 0
+motor-root-right-settled-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-root-right-settled-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-root-right-settled-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-root-right-settled-LeftUpperLeg.LeftHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-root-right-settled-LeftUpperLeg.LeftKneeRigAttachment 0 -0.425003052 0 / 0 -0.425003052 0
+motor-root-right-settled-LeftLowerLeg.LeftKneeRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-root-right-settled-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.424995422 0 / 0 -0.424995422 0
+motor-root-right-settled-LeftFoot.LeftAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-root-right-settled-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-root-right-settled-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-root-right-settled-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+motor-root-right-settled-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / 0 0.625 0
+motor-root-right-settled-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+motor-root-right-settled-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-root-right-settled-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-root-right-settled-joint.LeftHip LowerTorso / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-root-right-settled-joint.LeftKnee LeftUpperLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-root-right-settled-joint.LeftAnkle LeftLowerLeg / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-root-right-settled-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-root-right-settled-joint.RightKnee RightLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-root-right-settled-joint.RightAnkle RightFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+constraint-all-restored-summary 1 2.40000081 2 3.40000093 3.40000117 100
+constraint-all-restored-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+constraint-all-restored-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -1.05000305 0
+constraint-all-restored-LeftUpperLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -2.2650032 0
+constraint-all-restored-LeftLowerLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -3.79500961 0
+constraint-all-restored-LeftFoot 1 0.360000432 1 / 1 0.300000012 1 / -0.5 -4.83000183 0
+constraint-all-restored-RightUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -2.13750076 0
+constraint-all-restored-RightLowerLeg 1 1.25 1 / 1 1.25 1 / 0.5 -3.71250153 0
+constraint-all-restored-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -4.87500381 0
+constraint-all-restored-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+constraint-all-restored-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+constraint-all-restored-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+constraint-all-restored-LeftUpperLeg.LeftHipRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+constraint-all-restored-LeftUpperLeg.LeftKneeRigAttachment 0 -0.510004222 0 / 0 -0.425003052 0
+constraint-all-restored-LeftLowerLeg.LeftKneeRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+constraint-all-restored-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.509995103 0 / 0 -0.424995422 0
+constraint-all-restored-LeftFoot.LeftAnkleRigAttachment 0 0.180000216 0 / 0 0.150000006 0
+constraint-all-restored-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+constraint-all-restored-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+constraint-all-restored-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+constraint-all-restored-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / 0 0.625 0
+constraint-all-restored-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+constraint-all-restored-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+constraint-all-restored-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+constraint-all-restored-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.510000587 0 / 0 0 0
+constraint-all-restored-joint.LeftKnee LeftLowerLeg / 0 -0.510004222 0 / 0 0.510000587 0 / 0 0 0
+constraint-all-restored-joint.LeftAnkle LeftFoot / 0 -0.509995103 0 / 0 0.180000216 0 / 0 0 0
+constraint-all-restored-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+constraint-all-restored-joint.RightKnee RightLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+constraint-all-restored-joint.RightAnkle RightFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-none-settled-summary 1 -0.299999237 2 2.99999851 3.40000117 100
+motor-none-settled-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-none-settled-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-none-settled-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-none-settled-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-none-settled-LeftUpperLeg.LeftHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-none-settled-LeftUpperLeg.LeftKneeRigAttachment 0 -0.425003052 0 / 0 -0.425003052 0
+motor-none-settled-LeftLowerLeg.LeftKneeRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-none-settled-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.424995422 0 / 0 -0.424995422 0
+motor-none-settled-LeftFoot.LeftAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-none-settled-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-none-settled-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-none-settled-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+motor-none-settled-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / 0 0.625 0
+motor-none-settled-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+motor-none-settled-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-none-settled-joint.Root HumanoidRootPart / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-none-settled-joint.LeftHip LowerTorso / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-none-settled-joint.RightHip LowerTorso / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-none-settled-joint.LeftKnee LeftUpperLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-none-settled-joint.LeftAnkle LeftLowerLeg / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-none-settled-joint.RightKnee RightUpperLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-none-settled-joint.RightAnkle RightLowerLeg / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-left-long-restored-summary 1 2.40000081 2 3.40000117 3.40000093 100
+motor-left-long-restored-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-left-long-restored-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-left-long-restored-LeftUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -1.42499924 0
+motor-left-long-restored-LeftLowerLeg 1 1.25 1 / 1 1.25 1 / -0.5 -2.47499847 0
+motor-left-long-restored-LeftFoot 1 0.300000012 1 / 1 0.300000012 1 / -0.5 -3.25 0
+motor-left-long-restored-RightUpperLeg 1 1.02000117 1 / 1 0.850000024 1 / 0.5 -1.51000214 0
+motor-left-long-restored-RightLowerLeg 1 1.02000117 1 / 1 0.850000024 1 / 0.5 -2.53000641 0
+motor-left-long-restored-RightFoot 1 0.360000432 1 / 1 0.300000012 1 / 0.5 -3.22000122 0
+motor-left-long-restored-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-left-long-restored-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-left-long-restored-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-left-long-restored-LeftUpperLeg.LeftHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-left-long-restored-LeftUpperLeg.LeftKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+motor-left-long-restored-LeftLowerLeg.LeftKneeRigAttachment 0 0.625 0 / 0 0.625 0
+motor-left-long-restored-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+motor-left-long-restored-LeftFoot.LeftAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-left-long-restored-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-left-long-restored-RightUpperLeg.RightHipRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-left-long-restored-RightUpperLeg.RightKneeRigAttachment 0 -0.510004222 0 / 0 -0.425003052 0
+motor-left-long-restored-RightLowerLeg.RightKneeRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-left-long-restored-RightLowerLeg.RightAnkleRigAttachment 0 -0.509995103 0 / 0 -0.424995422 0
+motor-left-long-restored-RightFoot.RightAnkleRigAttachment 0 0.180000216 0 / 0 0.150000006 0
+motor-left-long-restored-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-left-long-restored-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-left-long-restored-joint.LeftKnee LeftLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-left-long-restored-joint.LeftAnkle LeftFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-left-long-restored-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.510000587 0 / 0 0 0
+motor-left-long-restored-joint.RightKnee RightLowerLeg / 0 -0.510004222 0 / 0 0.510000587 0 / 0 0 0
+motor-left-long-restored-joint.RightAnkle RightFoot / 0 -0.509995103 0 / 0 0.180000216 0 / 0 0 0
+constraint-all-settled-summary 1 2.40000081 2 3.40000093 3.40000117 100
+constraint-all-settled-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+constraint-all-settled-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+constraint-all-settled-LeftUpperLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -1.51000214 0
+constraint-all-settled-LeftLowerLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -2.53000641 0
+constraint-all-settled-LeftFoot 1 0.360000432 1 / 1 0.300000012 1 / -0.5 -3.22000122 0
+constraint-all-settled-RightUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+constraint-all-settled-RightLowerLeg 1 1.25 1 / 1 1.25 1 / 0.5 -2.47499847 0
+constraint-all-settled-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -3.25 0
+constraint-all-settled-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+constraint-all-settled-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+constraint-all-settled-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+constraint-all-settled-LeftUpperLeg.LeftHipRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+constraint-all-settled-LeftUpperLeg.LeftKneeRigAttachment 0 -0.510004222 0 / 0 -0.425003052 0
+constraint-all-settled-LeftLowerLeg.LeftKneeRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+constraint-all-settled-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.509995103 0 / 0 -0.424995422 0
+constraint-all-settled-LeftFoot.LeftAnkleRigAttachment 0 0.180000216 0 / 0 0.150000006 0
+constraint-all-settled-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+constraint-all-settled-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+constraint-all-settled-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+constraint-all-settled-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / 0 0.625 0
+constraint-all-settled-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+constraint-all-settled-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+constraint-all-settled-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+constraint-all-settled-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.510000587 0 / 0 0 0
+constraint-all-settled-joint.LeftKnee LeftLowerLeg / 0 -0.510004222 0 / 0 0.510000587 0 / 0 0 0
+constraint-all-settled-joint.LeftAnkle LeftFoot / 0 -0.509995103 0 / 0 0.180000216 0 / 0 0 0
+constraint-all-settled-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+constraint-all-settled-joint.RightKnee RightLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+constraint-all-settled-joint.RightAnkle RightFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-equal-restored-summary 1 1.99999857 2 2.99999851 2.99999851 100
+motor-equal-restored-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-equal-restored-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-equal-restored-LeftUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -1.42499924 0
+motor-equal-restored-LeftLowerLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -2.27500153 0
+motor-equal-restored-LeftFoot 1 0.300000012 1 / 1 0.300000012 1 / -0.5 -2.84999847 0
+motor-equal-restored-RightUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+motor-equal-restored-RightLowerLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -2.27500153 0
+motor-equal-restored-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -2.84999847 0
+motor-equal-restored-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-equal-restored-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-equal-restored-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-equal-restored-LeftUpperLeg.LeftHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-equal-restored-LeftUpperLeg.LeftKneeRigAttachment 0 -0.425003052 0 / 0 -0.425003052 0
+motor-equal-restored-LeftLowerLeg.LeftKneeRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-equal-restored-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.424995422 0 / 0 -0.424995422 0
+motor-equal-restored-LeftFoot.LeftAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-equal-restored-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-equal-restored-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-equal-restored-RightUpperLeg.RightKneeRigAttachment 0 -0.425003052 0 / 0 -0.425003052 0
+motor-equal-restored-RightLowerLeg.RightKneeRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-equal-restored-RightLowerLeg.RightAnkleRigAttachment 0 -0.424995422 0 / 0 -0.424995422 0
+motor-equal-restored-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-equal-restored-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-equal-restored-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-equal-restored-joint.LeftKnee LeftLowerLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-equal-restored-joint.LeftAnkle LeftFoot / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-equal-restored-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-equal-restored-joint.RightKnee RightLowerLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-equal-restored-joint.RightAnkle RightFoot / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-left-long-settled-summary 1 2.40000081 2 3.40000117 3.40000093 100
+motor-left-long-settled-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-left-long-settled-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-left-long-settled-LeftUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -1.42499924 0
+motor-left-long-settled-LeftLowerLeg 1 1.25 1 / 1 1.25 1 / -0.5 -2.47499847 0
+motor-left-long-settled-LeftFoot 1 0.300000012 1 / 1 0.300000012 1 / -0.5 -3.25 0
+motor-left-long-settled-RightUpperLeg 1 1.02000117 1 / 1 0.850000024 1 / 0.5 -1.51000214 0
+motor-left-long-settled-RightLowerLeg 1 1.02000117 1 / 1 0.850000024 1 / 0.5 -2.53000641 0
+motor-left-long-settled-RightFoot 1 0.360000432 1 / 1 0.300000012 1 / 0.5 -3.22000122 0
+motor-left-long-settled-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-left-long-settled-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-left-long-settled-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-left-long-settled-LeftUpperLeg.LeftHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-left-long-settled-LeftUpperLeg.LeftKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+motor-left-long-settled-LeftLowerLeg.LeftKneeRigAttachment 0 0.625 0 / 0 0.625 0
+motor-left-long-settled-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+motor-left-long-settled-LeftFoot.LeftAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-left-long-settled-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-left-long-settled-RightUpperLeg.RightHipRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-left-long-settled-RightUpperLeg.RightKneeRigAttachment 0 -0.510004222 0 / 0 -0.425003052 0
+motor-left-long-settled-RightLowerLeg.RightKneeRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-left-long-settled-RightLowerLeg.RightAnkleRigAttachment 0 -0.509995103 0 / 0 -0.424995422 0
+motor-left-long-settled-RightFoot.RightAnkleRigAttachment 0 0.180000216 0 / 0 0.150000006 0
+motor-left-long-settled-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-left-long-settled-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-left-long-settled-joint.LeftKnee LeftLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-left-long-settled-joint.LeftAnkle LeftFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-left-long-settled-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.510000587 0 / 0 0 0
+motor-left-long-settled-joint.RightKnee RightLowerLeg / 0 -0.510004222 0 / 0 0.510000587 0 / 0 0 0
+motor-left-long-settled-joint.RightAnkle RightFoot / 0 -0.509995103 0 / 0 0.180000216 0 / 0 0 0
+motor-stored-restored-summary 1 2.40000081 2 3.40000093 3.40000117 100
+motor-stored-restored-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-stored-restored-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-stored-restored-LeftUpperLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -1.51000214 0
+motor-stored-restored-LeftLowerLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -2.53000641 0
+motor-stored-restored-LeftFoot 1 0.360000432 1 / 1 0.300000012 1 / -0.5 -3.22000122 0
+motor-stored-restored-RightUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+motor-stored-restored-RightLowerLeg 1 1.25 1 / 1 1.25 1 / 0.5 -2.47499847 0
+motor-stored-restored-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -3.25 0
+motor-stored-restored-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-stored-restored-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-stored-restored-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-stored-restored-LeftUpperLeg.LeftHipRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-stored-restored-LeftUpperLeg.LeftKneeRigAttachment 0 -0.510004222 0 / 0 -0.425003052 0
+motor-stored-restored-LeftLowerLeg.LeftKneeRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-stored-restored-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.509995103 0 / 0 -0.424995422 0
+motor-stored-restored-LeftFoot.LeftAnkleRigAttachment 0 0.180000216 0 / 0 0.150000006 0
+motor-stored-restored-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-stored-restored-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-stored-restored-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+motor-stored-restored-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / 0 0.625 0
+motor-stored-restored-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+motor-stored-restored-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-stored-restored-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-stored-restored-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.510000587 0 / 0 0 0
+motor-stored-restored-joint.LeftKnee LeftLowerLeg / 0 -0.510004222 0 / 0 0.510000587 0 / 0 0 0
+motor-stored-restored-joint.LeftAnkle LeftFoot / 0 -0.509995103 0 / 0 0.180000216 0 / 0 0 0
+motor-stored-restored-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-stored-restored-joint.RightKnee RightLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-stored-restored-joint.RightAnkle RightFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0
+motor-equal-settled-summary 1 1.99999857 2 2.99999851 2.99999851 100
+motor-equal-settled-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-equal-settled-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-equal-settled-LeftUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -1.42499924 0
+motor-equal-settled-LeftLowerLeg 1 0.850000024 1 / 1 0.850000024 1 / -0.5 -2.27500153 0
+motor-equal-settled-LeftFoot 1 0.300000012 1 / 1 0.300000012 1 / -0.5 -2.84999847 0
+motor-equal-settled-RightUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+motor-equal-settled-RightLowerLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -2.27500153 0
+motor-equal-settled-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -2.84999847 0
+motor-equal-settled-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-equal-settled-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-equal-settled-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-equal-settled-LeftUpperLeg.LeftHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-equal-settled-LeftUpperLeg.LeftKneeRigAttachment 0 -0.425003052 0 / 0 -0.425003052 0
+motor-equal-settled-LeftLowerLeg.LeftKneeRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-equal-settled-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.424995422 0 / 0 -0.424995422 0
+motor-equal-settled-LeftFoot.LeftAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-equal-settled-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-equal-settled-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-equal-settled-RightUpperLeg.RightKneeRigAttachment 0 -0.425003052 0 / 0 -0.425003052 0
+motor-equal-settled-RightLowerLeg.RightKneeRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-equal-settled-RightLowerLeg.RightAnkleRigAttachment 0 -0.424995422 0 / 0 -0.424995422 0
+motor-equal-settled-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-equal-settled-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-equal-settled-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-equal-settled-joint.LeftKnee LeftLowerLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-equal-settled-joint.LeftAnkle LeftFoot / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-equal-settled-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-equal-settled-joint.RightKnee RightLowerLeg / 0 -0.425003052 0 / 0 0.425000012 0 / 0 0 0
+motor-equal-settled-joint.RightAnkle RightFoot / 0 -0.424995422 0 / 0 0.150000006 0 / 0 0 0
+motor-stored-settled-summary 1 2.40000081 2 3.40000093 3.40000117 100
+motor-stored-settled-HumanoidRootPart 2 2 1 / 2 2 1 / 0 0 0
+motor-stored-settled-LowerTorso 2 0.600000024 1 / 2 0.600000024 1 / 0 -0.700000763 0
+motor-stored-settled-LeftUpperLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -1.51000214 0
+motor-stored-settled-LeftLowerLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -2.53000641 0
+motor-stored-settled-LeftFoot 1 0.360000432 1 / 1 0.300000012 1 / -0.5 -3.22000122 0
+motor-stored-settled-RightUpperLeg 1 0.850000024 1 / 1 0.850000024 1 / 0.5 -1.42499924 0
+motor-stored-settled-RightLowerLeg 1 1.25 1 / 1 1.25 1 / 0.5 -2.47499847 0
+motor-stored-settled-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -3.25 0
+motor-stored-settled-HumanoidRootPart.RootRigAttachment 0 -0.700000763 0 / 0 -0.700000763 0
+motor-stored-settled-LowerTorso.RootRigAttachment 0 0 0 / 0 0 0
+motor-stored-settled-LowerTorso.LeftHipRigAttachment -0.5 -0.299999237 0 / -0.5 -0.299999237 0
+motor-stored-settled-LeftUpperLeg.LeftHipRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-stored-settled-LeftUpperLeg.LeftKneeRigAttachment 0 -0.510004222 0 / 0 -0.425003052 0
+motor-stored-settled-LeftLowerLeg.LeftKneeRigAttachment 0 0.510000587 0 / 0 0.425000012 0
+motor-stored-settled-LeftLowerLeg.LeftAnkleRigAttachment 0 -0.509995103 0 / 0 -0.424995422 0
+motor-stored-settled-LeftFoot.LeftAnkleRigAttachment 0 0.180000216 0 / 0 0.150000006 0
+motor-stored-settled-LowerTorso.RightHipRigAttachment 0.5 -0.299999237 0 / 0.5 -0.299999237 0
+motor-stored-settled-RightUpperLeg.RightHipRigAttachment 0 0.425000012 0 / 0 0.425000012 0
+motor-stored-settled-RightUpperLeg.RightKneeRigAttachment 0 -0.424999237 0 / 0 -0.424999237 0
+motor-stored-settled-RightLowerLeg.RightKneeRigAttachment 0 0.625 0 / 0 0.625 0
+motor-stored-settled-RightLowerLeg.RightAnkleRigAttachment 0 -0.625001907 0 / 0 -0.625001907 0
+motor-stored-settled-RightFoot.RightAnkleRigAttachment 0 0.150000006 0 / 0 0.150000006 0
+motor-stored-settled-joint.Root LowerTorso / 0 -0.700000763 0 / 0 0 0 / 0 0 0
+motor-stored-settled-joint.LeftHip LeftUpperLeg / -0.5 -0.299999237 0 / 0 0.510000587 0 / 0 0 0
+motor-stored-settled-joint.LeftKnee LeftLowerLeg / 0 -0.510004222 0 / 0 0.510000587 0 / 0 0 0
+motor-stored-settled-joint.LeftAnkle LeftFoot / 0 -0.509995103 0 / 0 0.180000216 0 / 0 0 0
+motor-stored-settled-joint.RightHip RightUpperLeg / 0.5 -0.299999237 0 / 0 0.425000012 0 / 0 0 0
+motor-stored-settled-joint.RightKnee RightLowerLeg / 0 -0.424999237 0 / 0 0.625 0 / 0 0 0
+motor-stored-settled-joint.RightAnkle RightFoot / 0 -0.625001907 0 / 0 0.150000006 0 / 0 0 0

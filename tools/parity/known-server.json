@@ -1567,6 +1567,254 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"FilterStringForPlayerAsync bytes: passes\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
+	"studio_hip_root_anchor": [
+		{
+			"line": "level-height-height 1 2.40000081 2 0.600000024 -0.299999237 -0.299999237",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "short-left-low-short-height 0.75 1.80000114 1.5 0.450000018 -0.449998856 -0.224999428",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "short-right-low-short-height 0.75 1.80000114 1.5 0.450000018 -0.224999428 -0.449998856",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "both-low-short-height 0.75 1.80000091 1.5 0.450000018 -0.449998856 -0.449998856",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "both-high-short-height 0.75 1.79999948 1.5 0.450000018 0 0",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "left-only-left-low-short-height 0.75 1.50000191 1.5 0.450000018 -0.449998856 -0.224999428",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "left-only-right-low-short-height 0.75 1.27499962 1.5 0.450000018 -0.224999428 -0.449998856",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "right-only-left-low-short-height 0.75 1.27499962 1.5 0.450000018 -0.449998856 -0.224999428",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "right-only-right-low-short-height 0.75 1.50000191 1.5 0.450000018 -0.224999428 -0.449998856",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "shifted-level-short-height 0.75 1.80000067 1.5 0.450000018 -0.224999428 -0.224999428",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "shifted-low-short-height 0.75 1.80000114 1.5 0.450000018 -0.449998856 -0.224999428",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "short-left-low-tall-height 1.5 3.60000229 3 0.900000036 -0.899997711 -0.449998856",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "short-right-low-tall-height 1.5 3.60000229 3 0.900000036 -0.449998856 -0.899997711",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "both-low-tall-height 1.5 3.60000181 3 0.900000036 -0.899997711 -0.899997711",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "both-high-tall-height 1.5 3.59999895 3 0.900000036 0 0",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "long-right-high-tall-torsoInRoot 0 -1.05000305 0 1 0 0 0 1 0 0 0 1",
+			"why": "a part's place relative to the root, read back through the world, one float32 step off: which way it rounds goes with the height the standing body settles at, and that is simulated motion (r-engine's own runs at 60 and at 240 frames a second differ on such lines)"
+		},
+		{
+			"line": "left-only-left-low-tall-height 1.5 3.00000381 3 0.900000036 -0.899997711 -0.449998856",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "left-only-right-low-tall-height 1.5 2.54999924 3 0.900000036 -0.449998856 -0.899997711",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "right-only-left-low-tall-height 1.5 2.54999924 3 0.900000036 -0.899997711 -0.449998856",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "right-only-right-low-tall-height 1.5 3.00000381 3 0.900000036 -0.449998856 -0.899997711",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "shifted-level-tall-height 1.5 3.60000134 3 0.900000036 -0.449998856 -0.449998856",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "shifted-level-tall-torsoInRoot 0 -1.04999924 1.49011612e-08 0.99999994 -5.21540642e-08 -2.98023224e-08 -5.21540642e-08 1.00000012 1.49011612e-08 -2.98023224e-08 1.49011612e-08 1",
+			"why": "a part's place relative to the root, read back through the world, one float32 step off: which way it rounds goes with the height the standing body settles at, and that is simulated motion (r-engine's own runs at 60 and at 240 frames a second differ on such lines)"
+		},
+		{
+			"line": "shifted-low-tall-height 1.5 3.60000229 3 0.900000036 -0.899997711 -0.449998856",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "level-restored-height 1 2.40000081 2 0.600000024 -0.299999237 -0.299999237",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "short-right-low-restored-rootWorld 48 37.0404968 0 1 0 0 0 1 0 0 0 1",
+			"why": "the height a standing body settles at is simulated motion: Studio's own sessions give 37.0401535 and 37.0404968 for it (parity-server/studio_hip_root_anchor/2026-12-20-085624-7b3545)"
+		},
+		{
+			"line": "both-low-restored-rootWorld 72 37.0404968 0 1 0 0 0 1 0 0 0 1",
+			"why": "the height a standing body settles at is simulated motion: Studio's own sessions give 37.0401535 and 37.0404968 for it (parity-server/studio_hip_root_anchor/2026-12-20-085624-7b3545)"
+		}
+	],
+	"studio_leg_correction": [
+		{
+			"line": "motor-all-height-summary 1 2.40000081 2 3.40000093 3.40000117 100",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "motor-all-all-scales-summary 1 2.40000081 2 3.40000093 3.40000117 100",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "constraint-all-height-summary 1 2.40000081 2 3.40000093 3.40000117 100",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "constraint-all-all-scales-summary 1 2.40000081 2 3.40000093 3.40000117 100",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "motor-left-long-height-summary 1 2.40000081 2 3.40000117 3.40000093 100",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "motor-left-long-all-scales-summary 1 2.40000081 2 3.40000117 3.40000093 100",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "motor-all-short-RightUpperLeg 1 0.637500048 1 / 1 0.850000024 1 / 0.5 -1.06875229 0",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "motor-all-short-RightFoot 1 0.225000009 1 / 1 0.300000012 1 / 0.5 -2.43750381 0",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "motor-stored-height-summary 1 2.40000081 2 3.40000093 3.40000117 100",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "motor-stored-all-scales-summary 1 2.40000081 2 3.40000093 3.40000117 100",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "motor-root-right-short-RightUpperLeg 1 0.637500048 1 / 1 0.850000024 1 / 0.5 -1.06875229 0",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "motor-root-right-short-RightFoot 1 0.225000009 1 / 1 0.300000012 1 / 0.5 -2.43750381 0",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "motor-none-short-LeftFoot 1 0.225000009 1 / 1 0.300000012 1 / -0.5 -2.84999657 0",
+			"why": "a part's place relative to the root, read back through the world, one float32 step off: which way it rounds goes with the height the standing body settles at, and that is simulated motion (r-engine's own runs at 60 and at 240 frames a second differ on such lines)"
+		},
+		{
+			"line": "motor-left-long-short-LeftUpperLeg 1 0.637500048 1 / 1 0.850000024 1 / -0.5 -1.06875229 0",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "motor-left-long-short-LeftFoot 1 0.225000009 1 / 1 0.300000012 1 / -0.5 -2.43750381 0",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "motor-equal-short-summary 0.75 1.49999905 1.5 2.24999891 2.24999891 100",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "motor-equal-short-LeftUpperLeg 1 0.637500048 1 / 1 0.850000024 1 / -0.5 -1.06875229 0",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "motor-equal-short-LeftFoot 1 0.225000009 1 / 1 0.300000012 1 / -0.5 -2.13750076 0",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "motor-equal-short-RightUpperLeg 1 0.637500048 1 / 1 0.850000024 1 / 0.5 -1.06875229 0",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "motor-equal-short-RightFoot 1 0.225000009 1 / 1 0.300000012 1 / 0.5 -2.13750076 0",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "motor-stored-short-RightUpperLeg 1 0.637500048 1 / 1 0.850000024 1 / 0.5 -1.06875229 0",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "motor-stored-short-RightFoot 1 0.225000009 1 / 1 0.300000012 1 / 0.5 -2.43750381 0",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "constraint-all-tall-RightUpperLeg 1 1.2750001 1 / 1 0.850000024 1 / 0.5 -1.06875229 0",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "motor-equal-tall-summary 1.5 2.99999809 3 4.49999782 4.49999782 100",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "motor-all-restored-summary 1 2.40000081 2 3.40000093 3.40000117 100",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "motor-all-settled-summary 1 2.40000081 2 3.40000093 3.40000117 100",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "constraint-all-restored-summary 1 2.40000081 2 3.40000093 3.40000117 100",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "constraint-all-restored-LeftUpperLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -2.2650032 0",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "constraint-all-restored-RightLowerLeg 1 1.25 1 / 1 1.25 1 / 0.5 -3.71250153 0",
+			"why": "a part's place relative to the root, read back through the world, one float32 step off: which way it rounds goes with the height the standing body settles at, and that is simulated motion (r-engine's own runs at 60 and at 240 frames a second differ on such lines)"
+		},
+		{
+			"line": "constraint-all-restored-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -4.87500381 0",
+			"why": "a part's place relative to the root, read back through the world, one float32 step off: which way it rounds goes with the height the standing body settles at, and that is simulated motion (r-engine's own runs at 60 and at 240 frames a second differ on such lines)"
+		},
+		{
+			"line": "motor-left-long-restored-summary 1 2.40000081 2 3.40000117 3.40000093 100",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "constraint-all-settled-summary 1 2.40000081 2 3.40000093 3.40000117 100",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "motor-left-long-settled-summary 1 2.40000081 2 3.40000117 3.40000093 100",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "motor-stored-restored-summary 1 2.40000081 2 3.40000093 3.40000117 100",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		},
+		{
+			"line": "motor-stored-settled-summary 1 2.40000081 2 3.40000093 3.40000117 100",
+			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		}
+	],
 	"service_answers": [
 		{
 			"line": "GetAssetFetchStatus empty ok Enum.AssetFetchStatus.Failure ",
@@ -1825,6 +2073,40 @@
 		{
 			"line": "constraint-all-next 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
 			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+		}
+	],
+	"studio_scaling_metadata": [
+		{
+			"line": "rebuilt-summary sample 16 30 -0.299999237 2 0.700000763 0.973278046",
+			"why": "the last number is the root part's height above the floor while the body falls and settles, which is simulated motion: one line (rebuilt-summary sample 0) reads 1.804, 1.712 and 1.893 in the three sessions of parity-server/studio_scaling_metadata/2026-12-20-085624-1cda39"
+		},
+		{
+			"line": "rebuilt-summary sample 16 30 -0.299999237 2 0.700000763 0.996520996",
+			"why": "the last number is the root part's height above the floor while the body falls and settles, which is simulated motion: one line (rebuilt-summary sample 0) reads 1.804, 1.712 and 1.893 in the three sessions of parity-server/studio_scaling_metadata/2026-12-20-085624-1cda39"
+		},
+		{
+			"line": "bare-summary sample 16 0 -1.5 3 0 1.14699554",
+			"why": "the last number is the root part's height above the floor while the body falls and settles, which is simulated motion: one line (rebuilt-summary sample 0) reads 1.804, 1.712 and 1.893 in the three sessions of parity-server/studio_scaling_metadata/2026-12-20-085624-1cda39"
+		},
+		{
+			"line": "authored-summary sample 16 30 -0.799999237 3 0.700000763 1.14699554",
+			"why": "the last number is the root part's height above the floor while the body falls and settles, which is simulated motion: one line (rebuilt-summary sample 0) reads 1.804, 1.712 and 1.893 in the three sessions of parity-server/studio_scaling_metadata/2026-12-20-085624-1cda39"
+		},
+		{
+			"line": "feet-summary sample 16 32 -0.799999237 3 0.700000763 1.14699554",
+			"why": "the last number is the root part's height above the floor while the body falls and settles, which is simulated motion: one line (rebuilt-summary sample 0) reads 1.804, 1.712 and 1.893 in the three sessions of parity-server/studio_scaling_metadata/2026-12-20-085624-1cda39"
+		},
+		{
+			"line": "prepopulated-summary sample 16 30 -0.799999237 3 0.700000763 1.14699554",
+			"why": "the last number is the root part's height above the floor while the body falls and settles, which is simulated motion: one line (rebuilt-summary sample 0) reads 1.804, 1.712 and 1.893 in the three sessions of parity-server/studio_scaling_metadata/2026-12-20-085624-1cda39"
+		},
+		{
+			"line": "perturbed-originals-summary sample 16 30 -0.799999237 3 0.700000763 1.14704132",
+			"why": "the last number is the root part's height above the floor while the body falls and settles, which is simulated motion: one line (rebuilt-summary sample 0) reads 1.804, 1.712 and 1.893 in the three sessions of parity-server/studio_scaling_metadata/2026-12-20-085624-1cda39"
+		},
+		{
+			"line": "anatomical-summary sample 16 30 -0.799999237 3 0.700000763 1.14718628",
+			"why": "the last number is the root part's height above the floor while the body falls and settles, which is simulated motion: one line (rebuilt-summary sample 0) reads 1.804, 1.712 and 1.893 in the three sessions of parity-server/studio_scaling_metadata/2026-12-20-085624-1cda39"
 		}
 	],
 	"method_capabilities": [
