@@ -1,0 +1,15 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 13 of 13 lines all 2 sessions print alike; frame time 241.5 fps (mean 4.14 ms, sd 0.98 ms, 1.99-6.02 ms over 60 Heartbeats) / 239.5 fps (mean 4.18 ms, sd 0.95 ms, 1.99-6.02 ms over 60 Heartbeats); recording parity/studio_text_chat_legacy/2026-12-20-103651-c2dcd0
+# captured: 2026-12-20
+version LegacyChatService
+set-service-callback ok 
+set-channel-callback ok 
+set-should-deliver ok 
+connect-channel-received ok 
+connect-service-received ok 
+display-system-message error TextChatService is not enabled. Check TextChatService.ChatVersion and make sure it is not set as ChatVersion.LegacyChatService.
+display-system-message-no-metadata error TextChatService is not enabled. Check TextChatService.ChatVersion and make sure it is not set as ChatVersion.LegacyChatService.
+display-system-message-nothing error Argument 1 missing or nil
+send-async error TextChatService is not enabled. Check TextChatService.ChatVersion and make sure it is not set as ChatVersion.LegacyChatService.
+display-bubble ok 
+events 
+clear-service-callback ok 

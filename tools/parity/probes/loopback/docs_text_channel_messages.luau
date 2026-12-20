@@ -1,4 +1,4 @@
--- parity: loopback
+-- parity: loopback project=text-chat
 -- A player's chat message as Roblox's reference states it (expected/loopback/docs_text_channel_messages.txt names the pages):
 -- SendAsync fires SendingMessage on the sender, runs OnIncomingMessage "twice; first when the message is initially sent and received
 -- locally, and again when the client receives the result", its Status Sending and then Success; MessageReceived gets it with its

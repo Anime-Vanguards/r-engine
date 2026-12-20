@@ -1,4 +1,4 @@
--- parity: loopback clients=2
+-- parity: loopback clients=2 project=text-chat
 -- Who gets a channel's message, as Roblox's reference states it (expected/loopback/docs_text_channel_delivery.txt names the page), on
 -- two clients of which the first sends: a TextChannel's ShouldDeliverCallback is "Called for each client", "needs to return a truthy
 -- value such as true, 1, or "hello" to deliver the message to said client", and with "anything else (including nil), the message

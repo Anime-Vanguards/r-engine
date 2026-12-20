@@ -9231,6 +9231,41 @@ fn script_callbacks_are_assignable() {
     );
 }
 
+/// A place with no ChatVersion has legacy chat, where DisplaySystemMessage and SendAsync raise on a client and a server alike, once their
+/// arguments are cast; a server refuses OnIncomingMessage, nil too, on TextChatService and a TextChannel, and takes ShouldDeliverCallback
+/// (Studio 0.751: tools/parity/probes/studio_text_chat_legacy.luau). The enabled service's calls are the docs_text_channel probes'.
+#[test]
+fn legacy_chat_refuses_the_text_chat_services_calls() {
+    use super::RunContext;
+    for run_context in [RunContext::Client, RunContext::Server] {
+        let (lua, engine) = start_with(Options { mode: "play".into(), run_context, ..Options::default() });
+        run(
+            &lua,
+            &engine,
+            r#"
+            local Chat = game:GetService("TextChatService")
+            local Channel = Instance.new("TextChannel", Chat)
+            local Server = game:GetService("RunService"):IsServer()
+            local function Fails(Text, Call)
+                local Ok, Message = pcall(Call)
+                assert(not Ok and string.find(tostring(Message), Text, 1, true), `{Text}: {Ok} {Message}`)
+            end
+            local Off = "TextChatService is not enabled. Check TextChatService.ChatVersion"
+            Fails(Off, function() Channel:DisplaySystemMessage("hello", "Probe") end)
+            Fails(Off, function() Channel:SendAsync("hello") end)
+            Fails("Argument 1 missing or nil", function() Channel:DisplaySystemMessage() end)
+            for _, Holder in { Chat, Channel } do
+                for _, Value in { function() end, false } do
+                    local Write = function() Holder.OnIncomingMessage = Value or nil end
+                    if Server then Fails(Holder.ClassName .. ".OnIncomingMessage can only be implemented on the client", Write) else Write() end
+                end
+            end
+            Channel.ShouldDeliverCallback = function() return true end
+            "#,
+        );
+    }
+}
+
 /// Actors (every expectation measured in a Studio client with an actor probe, 2026-10-23). A Script under an
 /// Actor starts inside the assignment that
 /// puts it in the DataModel (before the line after `Actor.Parent = ...`), or when it is enabled there; its `_G`

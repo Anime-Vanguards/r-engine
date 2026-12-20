@@ -1,0 +1,15 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 13 of 13 lines all 2 sessions print alike; frame time 241.8 fps (mean 4.14 ms, sd 0.87 ms, 1.01-6.07 ms over 60 Heartbeats) / 240.2 fps (mean 4.16 ms, sd 0.92 ms, 2.01-6.02 ms over 60 Heartbeats); recording parity-server/studio_text_chat_legacy/2026-12-20-103832-1c9f2f
+# captured: 2026-12-20
+version LegacyChatService
+set-service-callback error TextChatService.OnIncomingMessage can only be implemented on the client
+set-channel-callback error TextChannel.OnIncomingMessage can only be implemented on the client
+set-should-deliver ok 
+connect-channel-received ok 
+connect-service-received ok 
+display-system-message error TextChatService is not enabled. Check TextChatService.ChatVersion and make sure it is not set as ChatVersion.LegacyChatService.
+display-system-message-no-metadata error TextChatService is not enabled. Check TextChatService.ChatVersion and make sure it is not set as ChatVersion.LegacyChatService.
+display-system-message-nothing error Argument 1 missing or nil
+send-async error TextChatService is not enabled. Check TextChatService.ChatVersion and make sure it is not set as ChatVersion.LegacyChatService.
+display-bubble ok 
+events 
+clear-service-callback error TextChatService.OnIncomingMessage can only be implemented on the client

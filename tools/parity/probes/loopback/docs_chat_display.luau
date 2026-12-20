@@ -1,4 +1,4 @@
--- parity: loopback
+-- parity: loopback project=text-chat
 -- TextChatService's display callbacks as Roblox's reference states them (expected/loopback/docs_chat_display.txt names the page):
 -- OnChatWindowAdded is "Called when a new message is about to be displayed in the chat window", OnBubbleAdded "when a bubble chat is about
 -- to be displayed"; for the client sending a message each "is run twice: first when the message is initially sent and received

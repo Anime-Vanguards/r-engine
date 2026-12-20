@@ -679,15 +679,15 @@ fn assign_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue,
     match member {
         Member::Refused { capability } | Member::Property { write: WriteGate::Refused(capability), .. } => refused(engine, "write", name, capability),
         Member::Callback => {
-            // (TextChatService.OnIncomingMessage "Can only be implemented on the client" (TextChatService.yaml): a server's function
-            // raises "TextChatService.OnIncomingMessage can only be implemented on the client", our own automation tool's server
-            // measured, tools/parity/probes/studio_text_chat_messages.luau and docs_text_channel.luau)
-            if matches!(value, LuaValue::Function(_))
+            // (TextChatService.OnIncomingMessage "Can only be implemented on the client" (TextChatService.yaml): a server's write of
+            // it, or of a TextChannel's, raises "TextChatService.OnIncomingMessage can only be implemented on the client", nil too.
+            // Measured, a Studio 0.751 play test's server: tools/parity/probes/studio_text_chat_legacy.luau)
+            if matches!(value, LuaValue::Function(_) | LuaValue::Nil)
                 && super::sides::side(engine) == Some(super::sides::Side::Server)
                 && engine.reflection.name(name) == "OnIncomingMessage"
-                && &*engine.reflection.class(class).name == "TextChatService"
+                && let class @ ("TextChatService" | "TextChannel") = &*engine.reflection.class(class).name
             {
-                return raise("TextChatService.OnIncomingMessage can only be implemented on the client");
+                return raise(format!("{class}.OnIncomingMessage can only be implemented on the client"));
             }
             // (a loopback run refuses the other side's callback, and runs the invokes that waited for this one)
             crate::loopback::remotes::setting_callback(engine, name)?;

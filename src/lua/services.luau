@@ -4143,7 +4143,7 @@ do
 			end
 		end
 	end
-	local function ClientOnly(Member)
+	--[[ (a legacy-chat place refuses these calls on a client and a server, after their arguments' cast and before the side's check: Studio 0.751, studio_text_chat_legacy) ]] local function Enabled() if game:GetService("TextChatService").ChatVersion == Enum.ChatVersion.LegacyChatService then error("TextChatService is not enabled. Check TextChatService.ChatVersion and make sure it is not set as ChatVersion.LegacyChatService.", 0) end end local function ClientOnly(Member)
 		if game:GetService("RunService"):IsServer() then
 			error(`{Member} can only be called from the client`, 0)
 		end
@@ -4154,7 +4154,7 @@ do
 	end
 	Method("TextChannel", "DisplaySystemMessage", function(Self, ...)
 		local Text, Metadata = CastAll({ { "string" }, { "string", "" } }, ...)
-		ClientOnly("DisplaySystemMessage")
+		Enabled() ClientOnly("DisplaySystemMessage")
 		local TextChatService = game:GetService("TextChatService")
 		local Message = NewMessage(Text, Metadata, Self)
 		Decorate(TextChatService, Message)
@@ -4249,7 +4249,7 @@ do
 	end
 	Method("TextChannel", "SendAsync", function(Self, ...)
 		local Text, Metadata = CastAll({ { "string" }, { "string", "" } }, ...)
-		ClientOnly("SendAsync")
+		Enabled() ClientOnly("SendAsync")
 		if not coroutine.isyieldable() then
 			error("thread is not yieldable", 0)
 		end

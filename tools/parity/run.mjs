@@ -373,7 +373,8 @@ export function rEngineRun(name, scratch, server = false, realAssets = false) {
 	// (a Studio play test server's too: studioPlayServer)
 	if (server && studioPlayServer(name)) context.push("--fps", String(STUDIO_PLAY_FPS));
 	// ("sources": the probe's scripts are clones of the templates places/sources.project.json holds, P.script)
-	const place = options.sources ? ["--rojo", SOURCES_PROJECT] : ["--roots", emptyRoot(scratch)];
+	// ("project=<name>": the place of places/<name>.project.json, as a paired probe's)
+	const place = options.sources ? ["--rojo", SOURCES_PROJECT] : options.project ? ["--rojo", path.join(HERE, "places", `${options.project}.project.json`)] : ["--roots", emptyRoot(scratch)];
 	// (a Studio play test's place: BARE_PLACE)
 	if (server ? studioPlayServer(name) : studioPlayClient(name)) place.push("--snapshot", BARE_PLACE);
 	// (300 s of the run's clock, the capture's cap on one job: a probe may wait on the engine, ten seconds a translator)

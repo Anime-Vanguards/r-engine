@@ -349,6 +349,9 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: boo
     // ("sources": the probe's scripts are clones of the templates places/sources.project.json holds: run.mjs SOURCES_PROJECT)
     let (place_flag, place) = if directive("sources") {
         ("--rojo", parity_dir().join("places").join("sources.project.json"))
+    } else if let Some(project) = source.lines().filter(|line| line.starts_with("-- parity:")).flat_map(str::split_whitespace).find_map(|word| word.strip_prefix("project=")) {
+        // ("project=<name>": the place of places/<name>.project.json: run.mjs rEngineRun)
+        ("--rojo", parity_dir().join("places").join(format!("{project}.project.json")))
     } else {
         ("--roots", empty.to_path_buf())
     };

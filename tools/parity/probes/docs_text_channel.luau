@@ -1,3 +1,4 @@
+-- parity: project=text-chat
 -- TextChannel and the TextChatMessage it makes, as Roblox's reference states them (expected/docs_text_channel.txt names the
 -- pages): DisplaySystemMessage on a client returning a TextChatMessage whose Metadata is its second argument and whose
 -- TextChannel is the channel, the message's documented types and nil defaults, unique MessageIds, MessageReceived firing

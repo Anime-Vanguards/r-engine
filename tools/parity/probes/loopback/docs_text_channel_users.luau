@@ -1,4 +1,4 @@
--- parity: loopback
+-- parity: loopback project=text-chat
 -- A TextChannel's users and messages as Roblox's reference states them (expected/loopback/docs_text_channel_users.txt names the
 -- pages): AddUserAsync returns a new TextSource and true, the existing one and false for a user there already, nil and false for
 -- one who "isn't in the server"; SetDirectChatRequester sets DirectChatRequester and adds them to a channel with no TextSource;
