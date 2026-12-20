@@ -6152,6 +6152,17 @@ fn scene(inner: &Inner) -> Result<Vec<u8>, String> {
 /// The scene file's own roots after the records: the core GUI switches as the first sample found them, the materials of a
 /// loopback client's place ([`joined_materials`]), and the run's Lighting as it started, when the recording states it (the playback's Lighting sets play on it).
 fn file_roots(inner: &Inner) -> Vec<InstanceBuilder> {
+    let mut roots = file_roots_without_terrain(inner);
+    if let Some((_, first)) = inner.terrain.takes.first()
+        && inner.terrain.states_any()
+    {
+        let stated = first.iter().filter(|(name, _)| inner.terrain.states(*name)).cloned();
+        roots.push(InstanceBuilder::new("Terrain").with_name(TERRAIN).with_properties(stated));
+    }
+    roots
+}
+
+fn file_roots_without_terrain(inner: &Inner) -> Vec<InstanceBuilder> {
     let mut roots = Vec::new();
     if let Some((_, enabled, topbar)) = inner.core_gui.first() {
         let switches = inner.core_gui_items.iter().zip(enabled).map(|((_, name), &on)| (ustr(name), Variant::Bool(on))).chain([(ustr("TopbarEnabled"), Variant::Bool(*topbar))]);
@@ -6163,11 +6174,6 @@ fn file_roots(inner: &Inner) -> Vec<InstanceBuilder> {
     if let Some(materials) = &inner.starting_materials {
         let variants = materials.variants.iter().map(|(name, values)| InstanceBuilder::new("MaterialVariant").with_name(name.as_str()).with_properties(values.iter().cloned()));
         roots.push(InstanceBuilder::new("MaterialService").with_name(MATERIALS).with_properties(materials.values.iter().cloned()).with_children(variants));
-    }
-    if inner.terrain.drawn
-        && let Some((_, first)) = inner.terrain.takes.first()
-    {
-        roots.push(InstanceBuilder::new("Terrain").with_name(TERRAIN).with_properties(first.iter().cloned()));
     }
     roots
 }
@@ -6191,46 +6197,124 @@ struct TerrainTrack {
     last: Vec<(Ustr, Variant)>,
     /// What changed, by frame: the first take is the scene's Terrain, the rest are playback actions
     takes: Vec<(u32, Vec<(Ustr, Variant)>)>,
-    /// Some take held cells; a run whose Terrain never held any records no Terrain
+    /// Some take held cells; a run whose Terrain never held any records no Terrain, but for the wind
     drawn: bool,
+    /// The wind blew at some take: it carries particles whether or not there is terrain
+    windy: bool,
+    /// For a streaming recorder's typed takes ([`TerrainTrack::hand_over`]): the root Terrain was handed over, with its look or
+    /// with the wind alone
+    handed_root: bool,
+    handed_look: bool,
+    /// The voxels' version at the last take handed over
+    handed_version: u64,
+    /// The properties that changed since then, and the voxels
+    changed: Vec<Ustr>,
+    changed_voxels: Option<Vec<u8>>,
+    /// The moment of the last sample that changed one
+    changed_at: f64,
 }
 
+impl TerrainTrack {
+    /// Whether the recording states the Terrain's property `name`: all of them once it held cells, the wind once it blew
+    fn states(&self, name: Ustr) -> bool {
+        self.drawn || (self.windy && name.as_str() == GLOBAL_WIND)
+    }
+
+    fn states_any(&self) -> bool {
+        self.drawn || self.windy
+    }
+
+    /// Puts what changed since the last typed take into `take`: the root Terrain when there is first a use for it, then its
+    /// properties as actions on it, and the voxels that changed. A run without terrain and wind hands over nothing.
+    fn hand_over(&mut self, take: &mut stream::LiveDeltaFrame) {
+        take.terrain = self.changed_voxels.take();
+        if take.terrain.is_some() {
+            self.handed_version = self.version.unwrap_or(0);
+        }
+        if !self.states_any() {
+            self.changed.clear();
+            return;
+        }
+        if !self.handed_root {
+            self.handed_root = true;
+            self.handed_look = self.drawn;
+            let stated = self.last.iter().filter(|(name, _)| self.states(*name)).cloned();
+            take.file_roots.push(InstanceBuilder::new("Terrain").with_name(TERRAIN).with_properties(stated));
+            self.changed.clear();
+            return;
+        }
+        if self.drawn && !self.handed_look {
+            self.handed_look = true;
+            self.changed = self.last.iter().map(|(name, _)| *name).collect();
+        }
+        for property in std::mem::take(&mut self.changed) {
+            if !self.states(property) {
+                continue;
+            }
+            let value = self.last.iter().find(|(name, _)| *name == property).and_then(|(_, value)| terrain_json(value));
+            if let Some(value) = value {
+                take.actions.push(DeltaAction::Set { at: self.changed_at, target: DeltaTarget::Terrain, property, value: DeltaValue::from_json(&value) });
+            }
+        }
+    }
+}
+
+/// The Workspace's property a recording's root Terrain holds beside its own
+const GLOBAL_WIND: &str = "GlobalWind";
+
 /// Takes the Terrain again when its voxels or look changed since the last sample. Its GlobalWind rides along: a recording has
-/// no Workspace, and the wind sways the Terrain's grass.
+/// no Workspace, and the wind sways the Terrain's grass and carries particles. A streaming recorder's typed takes are given the
+/// chunks that changed alone; the whole voxels are taken for a recording that will be written.
 fn sample_terrain(inner: &mut Inner, state: &State, engine: &Engine) {
     let world = engine.world();
     let Some(terrain) = state.dom.children_of(world.workspace).iter().copied().find(|&child| is_drawn_terrain(state, engine, child)) else { return };
     let version = state.terrain.version();
-    let mut now: Vec<(Ustr, Variant)> = Vec::new();
-    for (property, data_type) in encode::serialized_properties("Terrain") {
-        if !TERRAIN_LOOK.contains(&property) {
-            continue;
-        }
-        let Some(name) = engine.reflection.name_id(property) else { continue };
-        if let Some(variant) = state.dom.raw_get(terrain, name).and_then(|value| encode::to_variant(engine, value, data_type, &|_| None)) {
-            now.push((ustr(property), variant));
-        }
-    }
-    if let Some(Value::Vector3(wind)) = engine.reflection.name_id("GlobalWind").and_then(|name| state.dom.raw_get(world.workspace, name)) {
-        now.push((ustr("GlobalWind"), Variant::Vector3(*wind)));
-    }
+    let (frame, at) = (inner.frame, time_of(inner, inner.frame));
+    let (typed, keeps) = (inner.stream.is_some() && inner.fast_paths, !inner.keep_none);
     let track = &mut inner.terrain;
+    track.drawn |= state.terrain.count() > 0;
+    let mut now: Vec<(Ustr, Variant)> = Vec::new();
+    // (nothing reads the look of a Terrain without cells but a recording that may yet hold some)
+    if track.drawn || keeps {
+        for (property, data_type) in encode::serialized_properties("Terrain") {
+            if !TERRAIN_LOOK.contains(&property) {
+                continue;
+            }
+            let Some(name) = engine.reflection.name_id(property) else { continue };
+            if let Some(variant) = state.dom.raw_get(terrain, name).and_then(|value| encode::to_variant(engine, value, data_type, &|_| None)) {
+                now.push((ustr(property), variant));
+            }
+        }
+    }
+    if let Some(Value::Vector3(wind)) = engine.reflection.name_id(GLOBAL_WIND).and_then(|name| state.dom.raw_get(world.workspace, name)) {
+        track.windy |= (wind.x, wind.y, wind.z) != (0.0, 0.0, 0.0);
+        now.push((ustr(GLOBAL_WIND), Variant::Vector3(*wind)));
+    }
     let mut take: Vec<(Ustr, Variant)> = now.into_iter().filter(|(name, value)| !track.last.iter().any(|(kept, held)| kept == name && held == value)).collect();
-    if track.version != Some(version) {
-        track.version = Some(version);
-        track.drawn |= state.terrain.count() > 0;
-        take.push((ustr(TERRAIN_VOXELS), Variant::BinaryString(state.terrain.encode().into())));
-    }
-    if take.is_empty() {
-        return;
-    }
     for (name, value) in &take {
         match track.last.iter_mut().find(|(kept, _)| kept == name) {
             Some((_, held)) => *held = value.clone(),
             None => track.last.push((*name, value.clone())),
         }
+        if typed {
+            track.changed_at = at;
+            if !track.changed.contains(name) {
+                track.changed.push(*name);
+            }
+        }
     }
-    track.takes.push((inner.frame, take));
+    if track.version != Some(version) {
+        track.version = Some(version);
+        if typed && track.drawn {
+            track.changed_voxels = Some(state.terrain.encode_since(track.handed_version));
+        }
+        if keeps {
+            take.push((ustr(TERRAIN_VOXELS), Variant::BinaryString(state.terrain.encode().into())));
+        }
+    }
+    if keeps && !take.is_empty() {
+        track.takes.push((frame, take));
+    }
 }
 
 /// A Terrain property as a playback action sets it: binary data (the voxels, MaterialColors) as base64 text
@@ -6249,12 +6333,16 @@ fn terrain_json(value: &Variant) -> Option<Json> {
 
 /// The Terrain's later takes as playback actions on the root Terrain, in time order with the rest
 fn terrain_actions(inner: &Inner, playback: &mut Playback) {
-    if !inner.terrain.drawn || inner.terrain.takes.len() < 2 {
+    if !inner.terrain.states_any() || inner.terrain.takes.len() < 2 {
         return;
     }
     for (frame, take) in &inner.terrain.takes[1..] {
         let at = time_of(inner, *frame);
-        let set: Map<String, Json> = take.iter().filter_map(|(name, value)| Some((name.to_string(), terrain_json(value)?))).collect();
+        let stated = take.iter().filter(|(name, _)| inner.terrain.states(*name));
+        let set: Map<String, Json> = stated.filter_map(|(name, value)| Some((name.to_string(), terrain_json(value)?))).collect();
+        if set.is_empty() {
+            continue;
+        }
         playback.actions.push((at, serialize_element(&json!({ "at": at, "set": set, "target": TERRAIN }))));
     }
     playback.actions.sort_by(|a, b| a.0.total_cmp(&b.0));

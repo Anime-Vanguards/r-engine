@@ -72,8 +72,8 @@ impl Inner {
         }));
         let light = if take.file_roots.is_empty() { 0 } else { self.light_hash() };
         self.takes_hash = Some(of(format_args!(
-            "{so_far:x} {} {} {instances:x} {} {light:x} {refs:x} {actions:x} {motion:x} {:?} {:?}",
-            take.frame, take.time, take.file_roots.len(), take.camera, take.frames
+            "{so_far:x} {} {} {instances:x} {} {light:x} {refs:x} {actions:x} {motion:x} {:?} {:?} {:?}",
+            take.frame, take.time, take.file_roots.len(), take.camera, take.frames, take.terrain
         )));
     }
 }

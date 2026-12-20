@@ -124,6 +124,8 @@ pub enum DeltaTarget {
     Record(u32),
     Lighting,
     Clouds,
+    /// The scene's root `Terrain`, which a take's `file_roots` brought
+    Terrain,
     StarterGui,
 }
 
@@ -269,6 +271,10 @@ pub struct LiveDeltaFrame {
     pub motion_keys: Vec<DeltaMotionKey>,
     pub camera: Vec<DeltaCameraKey>,
     pub frames: Vec<f64>,
+    /// The Terrain's voxels that changed since the last take, in the recording's `RVoxels` format with the changed chunks alone
+    /// (an emptied one with no filled cell) and every slot entry: None while no voxel changed, and before the first was filled.
+    /// The root Terrain the voxels are drawn with came with an earlier take's `file_roots` or comes with this one's.
+    pub terrain: Option<Vec<u8>>,
 }
 
 /// Compact reference to an emitted action so [`Recorder::write`] can serialize exact `playback.json`
@@ -437,7 +443,9 @@ impl Recorder {
             for &index in &touched {
                 inner.records[index].touched = false;
             }
-            Some(take_typed(&inner, &mut stream, touched))
+            let mut take = take_typed(&inner, &mut stream, touched);
+            inner.terrain.hand_over(&mut take);
+            Some(take)
         } else {
             None
         };
@@ -1313,7 +1321,8 @@ fn typed_fragment(inner: &Inner, stream: &mut Stream, from: usize, to: usize, de
         }
     }
     if stream.first_take.is_none() {
-        delta.file_roots = super::file_roots(inner);
+        // (the Terrain comes of its own, at the take that first has a use for it: TerrainTrack::hand_over)
+        delta.file_roots = super::file_roots_without_terrain(inner);
     }
 }
 

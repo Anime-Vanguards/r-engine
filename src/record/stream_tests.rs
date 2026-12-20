@@ -1807,3 +1807,113 @@ end)
     assert!(!cells.is_empty());
     assert!(later.last().is_some_and(Vec::is_empty), "the clear's voxels: {later:?}");
 }
+
+/// How many chunks an `RVoxels` value names, the emptied ones among them
+fn voxel_chunks(bytes: &[u8]) -> u32 {
+    let mut at = 5;
+    for _ in 0..bytes[4] {
+        at += 7;
+        at += 1 + usize::from(bytes[at]);
+    }
+    u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap())
+}
+
+/// The properties of the root Terrain a take brings
+fn root_terrain(take: &mut LiveDeltaFrame) -> Option<rbx_dom_weak::UstrMap<rbx_dom_weak::types::Variant>> {
+    let dom = rbx_dom_weak::WeakDom::new(rbx_dom_weak::InstanceBuilder::new("DataModel").with_children(take.file_roots.drain(..)));
+    dom.root().children().iter().filter_map(|&child| dom.get_by_ref(child)).find(|instance| instance.class == "Terrain").map(|instance| instance.properties.clone())
+}
+
+/// The sets a take has for the root Terrain
+fn terrain_sets(take: &LiveDeltaFrame) -> Vec<(String, Json)> {
+    take.actions
+        .iter()
+        .filter_map(|action| match action {
+            DeltaAction::Set { target: DeltaTarget::Terrain, property, value, .. } => Some((property.to_string(), value.to_json())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A host that draws each take is given the Terrain as the run changes it: nothing while there is none, its root and every filled
+/// chunk in the take that first holds a cell, then the changed chunks alone, an emptied one with no cell in it, and its properties
+/// as they change. A frame that changes nothing of it hands over nothing.
+#[test]
+fn typed_takes_hand_over_the_chunks_that_changed() {
+    if !super::typed_delta_enabled() {
+        return;
+    }
+    const SCRIPT: &str = r#"
+local Terrain = workspace.Terrain
+local frame = 0
+game:GetService("RunService").Heartbeat:Connect(function()
+    frame += 1
+    if frame == 2 then
+        -- three chunks of 64 studs, one cell of each
+        for index = 0, 2 do
+            Terrain:FillBlock(CFrame.new(index * 64 + 2, 2, 2), Vector3.new(4, 4, 4), Enum.Material.Grass)
+        end
+    elseif frame == 4 then
+        Terrain:FillBlock(CFrame.new(66, 6, 2), Vector3.new(4, 4, 4), Enum.Material.Rock)
+        Terrain.WaterTransparency = 0.5
+    elseif frame == 6 then
+        Terrain:FillBlock(CFrame.new(130, 2, 2), Vector3.new(8, 8, 8), Enum.Material.Air)
+    elseif frame == 7 then
+        Terrain:Clear()
+    end
+end)
+"#;
+    let (mut takes, ..) = run_script_typed(SCRIPT, 8, StreamOptions::default());
+    for quiet in [0, 1, 3, 5, 8] {
+        assert!(takes[quiet].terrain.is_none() && terrain_sets(&takes[quiet]).is_empty(), "frame {quiet}: {:?}", takes[quiet].terrain);
+        assert!(root_terrain(&mut takes[quiet]).is_none(), "frame {quiet}");
+    }
+    let root = root_terrain(&mut takes[2]).expect("the root Terrain with the first cells");
+    assert!(root.contains_key(&rbx_dom_weak::ustr("WaterColor")) && !root.contains_key(&rbx_dom_weak::ustr("RVoxels")), "{root:?}");
+    let voxels = |frame: usize| takes[frame].terrain.as_deref();
+    let first = voxels(2).expect("the first cells");
+    assert_eq!((voxel_chunks(first), voxel_cells(first).len()), (3, 3));
+    let edit = voxels(4).expect("the edited chunk");
+    let mut cells = voxel_cells(edit);
+    cells.sort_unstable();
+    assert_eq!((voxel_chunks(edit), cells.iter().map(|&(cell, ..)| cell).collect::<Vec<_>>()), (1, vec![(16, 0, 0), (16, 1, 0)]));
+    assert_eq!(terrain_sets(&takes[4]), vec![("WaterTransparency".to_string(), serde_json::json!(0.5))]);
+    let emptied = voxels(6).expect("the emptied chunk");
+    assert_eq!((voxel_chunks(emptied), voxel_cells(emptied).len()), (1, 0));
+    let cleared = voxels(7).expect("the cleared chunks");
+    assert_eq!((voxel_chunks(cleared), voxel_cells(cleared).len()), (2, 0));
+}
+
+/// GlobalWind carries particles whether or not a place has terrain: a run whose wind blows records it on a root Terrain that holds
+/// nothing else, and a host that draws each take is given it and its changes.
+#[test]
+fn the_wind_is_recorded_without_terrain() {
+    const SCRIPT: &str = r#"
+workspace.Terrain.WaterTransparency = 0.5
+local frame = 0
+game:GetService("RunService").Heartbeat:Connect(function()
+    frame += 1
+    if frame == 2 then
+        workspace.GlobalWind = Vector3.new(4, 0, 2)
+    elseif frame == 4 then
+        workspace.GlobalWind = Vector3.zero
+    end
+end)
+"#;
+    let wind = rbx_dom_weak::ustr("GlobalWind");
+    let blows = |x: f32, z: f32| Some(rbx_dom_weak::types::Variant::Vector3(rbx_dom_weak::types::Vector3::new(x, 0.0, z)));
+    let (terrain, sets) = recorded_terrain(SCRIPT);
+    let terrain = terrain.expect("a root Terrain for the wind");
+    assert_eq!((terrain.len(), terrain.get(&wind).cloned()), (1, blows(0.0, 0.0)), "{terrain:?}");
+    let sets: Vec<Json> = sets.iter().map(|action| action["set"].clone()).collect();
+    assert_eq!(sets, vec![serde_json::json!({"GlobalWind": [4.0, 0.0, 2.0]}), serde_json::json!({"GlobalWind": [0.0, 0.0, 0.0]})]);
+    if !super::typed_delta_enabled() {
+        return;
+    }
+    let (mut takes, ..) = run_script_typed(SCRIPT, 5, StreamOptions::default());
+    let root = root_terrain(&mut takes[2]).expect("the root Terrain once the wind blows");
+    assert_eq!((root.len(), root.get(&wind).cloned()), (1, blows(4.0, 2.0)), "{root:?}");
+    assert_eq!(terrain_sets(&takes[4]), vec![("GlobalWind".to_string(), serde_json::json!([0.0, 0.0, 0.0]))]);
+    assert!(takes.iter().all(|take| take.terrain.is_none()));
+    assert!([0, 1, 3, 5].iter().all(|&frame: &usize| root_terrain(&mut takes[frame]).is_none() && terrain_sets(&takes[frame]).is_empty()));
+}

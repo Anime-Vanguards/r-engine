@@ -98,6 +98,8 @@ struct Chunk {
     cells: Box<[Cell; CHUNK_CELLS]>,
     /// Its non-empty cells
     filled: u32,
+    /// [`Voxels::version`] at its last change
+    version: u64,
 }
 
 /// The Terrain's cells, in chunks of 16³ made when a cell in one is first filled
@@ -108,6 +110,8 @@ pub struct Voxels {
     filled: u64,
     /// Bumped by every change to a cell or a slot: the recorder takes the voxels again when it moves
     version: u64,
+    /// The chunks that were emptied, each with the version it was emptied at ([`Voxels::encode_since`]); one filled again leaves
+    gone: FxHashMap<IVec3, u64>,
     /// The material slots SetMaterialSlot set and ResetMaterialSlot cleared, by slot index (None: cleared)
     slots: Vec<(u8, Option<Slot>)>,
     /// The cells each TerrainRegion CopyRegion made holds, by the region's instance
@@ -158,12 +162,16 @@ impl Voxels {
         let chunk = match self.chunks.get_mut(&key) {
             Some(chunk) => chunk,
             None if value == Cell::EMPTY => return,
-            None => self.chunks.entry(key).or_insert_with(|| Chunk { cells: Box::new([Cell::EMPTY; CHUNK_CELLS]), filled: 0 }),
+            None => {
+                self.gone.remove(&key);
+                self.chunks.entry(key).or_insert_with(|| Chunk { cells: Box::new([Cell::EMPTY; CHUNK_CELLS]), filled: 0, version: 0 })
+            }
         };
         let was = chunk.cells[at].occupancy != 0;
         let is = value.occupancy != 0;
         if chunk.cells[at] != value {
             self.version += 1;
+            chunk.version = self.version;
         }
         chunk.cells[at] = value;
         if was != is {
@@ -177,6 +185,7 @@ impl Voxels {
         }
         if chunk.filled == 0 {
             self.chunks.remove(&key);
+            self.gone.insert(key, self.version);
         }
     }
 
@@ -223,7 +232,8 @@ impl Voxels {
         if self.filled > 0 {
             self.version += 1;
         }
-        self.chunks.clear();
+        let version = self.version;
+        self.gone.extend(self.chunks.drain().map(|(key, _)| (key, version)));
         self.filled = 0;
     }
 
@@ -255,6 +265,18 @@ impl Voxels {
     /// coordinates and runs of a u16 length, the u8 slot (a cell's material index here is its slot: Air 0, Water 1, then the
     /// default materials), the u8 solid occupancy and the u8 liquid occupancy, all little-endian
     pub fn encode(&self) -> Vec<u8> {
+        self.encode_chunks(self.chunks.keys().copied().collect())
+    }
+
+    /// What changed after [`Voxels::version`] was `version`, in [`Voxels::encode`]'s format: every slot entry, and the chunks with a
+    /// cell changed since, each whole (one emptied since is there with no filled cell). From version 0, all of it.
+    pub fn encode_since(&self, version: u64) -> Vec<u8> {
+        let changed = self.chunks.iter().filter(|(_, chunk)| chunk.version > version).map(|(&key, _)| key);
+        let gone = self.gone.iter().filter(|&(_, &at)| version > 0 && at > version).map(|(&key, _)| key);
+        self.encode_chunks(changed.chain(gone).collect())
+    }
+
+    fn encode_chunks(&self, mut keys: Vec<IVec3>) -> Vec<u8> {
         let mut out = b"RTV1".to_vec();
         out.push(self.slots.len() as u8);
         for (index, slot) in &self.slots {
@@ -270,14 +292,17 @@ impl Voxels {
             out.push(name.len() as u8);
             out.extend_from_slice(name);
         }
-        let mut keys: Vec<IVec3> = self.chunks.keys().copied().collect();
         keys.sort_unstable_by_key(|key| (key.x, key.y, key.z));
         out.extend_from_slice(&(keys.len() as u32).to_le_bytes());
         for key in keys {
             for coordinate in [key.x, key.y, key.z] {
                 out.extend_from_slice(&coordinate.to_le_bytes());
             }
-            let cells = &self.chunks[&key].cells;
+            let Some(Chunk { cells, .. }) = self.chunks.get(&key) else {
+                out.extend_from_slice(&(CHUNK_CELLS as u16).to_le_bytes());
+                out.extend_from_slice(&[AIR, 0, 0]);
+                continue;
+            };
             let mut at = 0;
             while at < CHUNK_CELLS {
                 let cell = cells[at];
@@ -1502,6 +1527,39 @@ mod tests {
             assert(After[1][1][1] == Enum.Material.Air)
             "#,
         );
+    }
+
+    /// The chunks changed after a version: one edited is there whole, one emptied with no cell, one emptied and filled again with
+    /// its cells, one untouched not at all; a write that changes nothing changes no chunk.
+    #[test]
+    fn the_chunks_changed_since_a_version() {
+        let rock = Cell { material: 8, occupancy: 255 };
+        let chunk = |x: i32| IVec3::new(x * CHUNK, 0, 0);
+        // (magic, no slots, the count, then per chunk its coordinates)
+        let chunks = |bytes: &[u8]| u32::from_le_bytes(bytes[5..9].try_into().unwrap());
+        let mut voxels = Voxels::default();
+        for x in 0..4 {
+            voxels.set(chunk(x), rock);
+        }
+        assert_eq!(voxels.encode_since(0), voxels.encode());
+        let before = voxels.version();
+        voxels.set(chunk(0), rock);
+        assert_eq!(chunks(&voxels.encode_since(before)), 0);
+        voxels.set(chunk(0) + IVec3::Y, rock);
+        voxels.set(chunk(1), Cell::EMPTY);
+        voxels.set(chunk(2), Cell::EMPTY);
+        voxels.set(chunk(2) + IVec3::Z, rock);
+        let mut expected = Voxels::default();
+        expected.set(chunk(0), rock);
+        expected.set(chunk(0) + IVec3::Y, rock);
+        expected.set(chunk(2) + IVec3::Z, rock);
+        // (the emptied chunk 1 stands between them: one run of 4096 empty cells)
+        let (changed, filled) = (voxels.encode_since(before), expected.encode());
+        assert_eq!((chunks(&changed), changed.len()), (3, filled.len() + 12 + 5));
+        let after = voxels.version();
+        voxels.clear();
+        assert_eq!(chunks(&voxels.encode_since(after)), 3);
+        assert_eq!(chunks(&voxels.encode()), 0);
     }
 
     /// Terrain:SetMaterialSlot "Configures material slot `slotIndex` to use `baseMaterial` ... and `color` as a tint", throwing
