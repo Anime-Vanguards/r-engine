@@ -1407,13 +1407,15 @@ fn walk_input(direction: Vec3, physics: bool) -> WalkInput {
     }
     let length = squared.sqrt();
     let unit = held * (1.0 / length);
-    if !physics { return WalkInput { direction: unit, strength: 1.0 }; }
     // Both the gait endpoints and the earlier MoveDirection recordings resolve the
     // last bit of the bounded unit, including (1,1,0) and the 26.565-degree input.
-    let (heading, strength) = if length > 1.0 {
-        (unit.normalize(), (held / length).length())
-    } else { (unit, length) };
-    WalkInput { direction: heading.clamp_length_max(1.0), strength }
+    // (with physics off too: the unit made a unit again gives all 86 units a Studio 0.751 play test's client and server read,
+    // 0.707106829 for (1, 1, 0) and 0.999999583, 0, 0.000999999582 for (1000, 0, 1) among them; humanoid_move.luau)
+    let heading = if length > 1.0 { unit.normalize() } else { unit };
+    let direction = heading.clamp_length_max(1.0);
+    if !physics { return WalkInput { direction, strength: 1.0 }; }
+    let strength = if length > 1.0 { (held / length).length() } else { length };
+    WalkInput { direction, strength }
 }
 
 /// A direction relative to a camera that looks along `look`: x to the right of the look flattened to the ground, -z along it, y

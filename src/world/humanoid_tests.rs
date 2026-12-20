@@ -356,6 +356,9 @@ fn a_move_direction_is_the_unit_a_client_makes() {
     // (the sim: 0.707106829 each, a bit above 1/sqrt 2)
     let above = f32::from_bits(std::f32::consts::FRAC_1_SQRT_2.to_bits() + 1);
     assert_eq!(super::walk_input(Vec3::new(1.0, 1.0, 0.0), true).direction, Vec3::new(above, above, 0.0));
+    assert_eq!(unit(Vec3::new(1.0, 1.0, 0.0)), Vec3::new(above, above, 0.0));
+    assert_eq!(unit(Vec3::new(1000.0, 0.0, 1.0)), Vec3::new(0.999_999_6, 0.0, 0.000_999_999_6));
+    assert_eq!(unit(Vec3::new(3.0, 5.0, 4.0)), Vec3::new(0.424_264_07, above, 0.565_685_45));
     assert_eq!(unit(Vec3::new(4e6, 4e6 / 3.0, 0.0)), Vec3::new(above, above, 0.0));
     assert_eq!(unit(Vec3::new(1e30, 0.001, 0.0)).y.to_bits(), 1.000_000_1e-9_f32.to_bits());
     let turned = super::camera_turned;
