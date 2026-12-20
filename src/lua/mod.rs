@@ -223,9 +223,6 @@ pub struct LuaRefs {
     /// Reusable Studio-context thread for cross-VM `Context.OnRequest` handlers, keyed by its registrar thread pointer
     /// (lua/stubs.rs R.RunAs)
     pub(crate) request_thread: Option<(usize, LuaThread)>,
-    /// The first chunk compiled from each source text that its VM still has, by slot (modules.rs ChunkNames): a table with weak
-    /// values, so a chunk no longer referenced is gone from it at the next collection, as from a client's
-    pub chunk_firsts: Option<LuaTable>,
     /// Signal / connection member functions
     pub signal_members: Option<LuaTable>,
     pub connection_members: Option<LuaTable>,
@@ -356,7 +353,52 @@ pub fn named(lua: &Lua, name: &str, kind: cfunction::Kind, function: LuaFunction
 pub fn traceback(lua: &Lua, thread: &LuaThread) -> Option<String> {
     let engine = lua.app_data_ref::<Rc<Engine>>()?.clone();
     let prelude = engine.lua.borrow().prelude.clone()?;
-    prelude.traceback.call::<Option<String>>(thread.clone()).ok().flatten()
+    let trace = prelude.traceback.call::<Option<String>>(thread.clone()).ok().flatten()?;
+    // SAFETY: `thread` is a live thread of `lua`'s VM, its frames still on it
+    Some(unsafe { own_names(&engine, thread.state(), trace) })
+}
+
+/// `trace`, `state`'s stack as `debug.traceback` writes it, with each frame of a chunk that took the name of an earlier one of the
+/// same source text named by the script it ran for: a Studio 0.751 play test logs a module's error as `Err1:1: ...`, its text's
+/// first chunk, over the frame `Script '...Err2', Line 1`, the module itself (tools/parity/probes/chunk_sharing.luau)
+///
+/// # Safety
+/// `state` must be a live thread of the running VM, its stack as it was when `trace` was taken.
+pub(crate) unsafe fn own_names(engine: &Engine, state: *mut mlua::ffi::lua_State, trace: String) -> String {
+    use mlua::ffi;
+    let modules = engine.modules.borrow();
+    if modules.shared_chunks.is_empty() || unsafe { ffi::lua_checkstack(state, 8) } == 0 {
+        return trace;
+    }
+    let mut named = String::with_capacity(trace.len());
+    let mut lines = trace.lines();
+    unsafe {
+        let mut debug: ffi::lua_Debug = std::mem::zeroed();
+        let mut level = 0;
+        while ffi::lua_getinfo(state, level, c"sf".as_ptr(), &mut debug) != 0 {
+            level += 1;
+            if debug.what.is_null() || std::ffi::CStr::from_ptr(debug.what).to_bytes() == b"C" {
+                ffi::lua_pop(state, 1); // func
+                continue;
+            }
+            ffi::lua_getfenv(state, -1);
+            let script = env_script(state);
+            ffi::lua_pop(state, 2); // env (or the last table of its chain), func
+            let Some(line) = lines.next() else { break };
+            let own = script.and_then(|script| modules.shared_chunks.get(&script)).and_then(|(own, first)| {
+                let source = (!debug.source.is_null()).then(|| std::ffi::CStr::from_ptr(debug.source).to_string_lossy())?;
+                let shown = std::ffi::CStr::from_ptr(debug.short_src).to_string_lossy();
+                (source.strip_prefix('=') == Some(&**first)).then(|| line.strip_prefix(&*shown).map(|rest| format!("{own}{rest}")))?
+            });
+            named.push_str(own.as_deref().unwrap_or(line));
+            named.push('\n');
+        }
+    }
+    for line in lines {
+        named.push_str(line);
+        named.push('\n');
+    }
+    named
 }
 
 /// Where the running script is: the innermost frame of a script's Luau on `lua`'s running thread (the thread of the callback

@@ -1,8 +1,8 @@
 -- parity: sources
 -- What scripts see of a module's chunk name: debug.info, error positions and tracebacks. A real client lets a script
 -- write Source only at identity 4: its modules are clones of the place's templates (P.script).
--- Each module keeps its own chunk (debug.info's "f"): the engine holds a source text's first chunk only weakly, so without it
--- the later modules' names would turn on whether a collection ran between two of them.
+-- Each module keeps its own chunk (debug.info's "f"), so that no collection between two of them can matter to the later modules'
+-- names (chunk_sharing covers a chunk that was dropped).
 local Folder = Instance.new("Folder")
 Folder.Name = "ParityProbes"
 Folder.Parent = game:GetService("ReplicatedStorage")

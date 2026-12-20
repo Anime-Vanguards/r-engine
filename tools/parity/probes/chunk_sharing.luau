@@ -1,6 +1,6 @@
 -- parity: sources
--- Which name a chunk carries when several scripts have the same source: a client keeps the first chunk it compiled from each
--- text, held weakly, and names a later compile of that text by it, until a collection finds that first chunk unreferenced.
+-- Which name a chunk carries when several scripts have the same source: the first one compiled from that text gives it, also after
+-- a collection that nothing held that first chunk through; an uncaught error's logged stack names the script itself.
 -- A game script may not write Source: its modules are clones of the place's templates (P.script).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local LogService = game:GetService("LogService")
@@ -51,7 +51,7 @@ Renamed.Name = "AfterRename"
 print("renamed " .. RenamedValue.f() .. " | twin " .. require(Make("Twin", "return { f = function() return debug.info(1, 's') end } -- share-rename")).f())
 -- the first's chunk held: a collection keeps it
 print("held " .. Req(Make("Held1", Held("share-held"))) .. " | cycle " .. tostring(Cycle()) .. " twin " .. Req(Make("Held2", Held("share-held"))))
--- the first's chunk dropped, the twin's held: a collection ends it, and the third names a chunk of its own
+-- the first's chunk dropped, the twin's held, then a collection
 local Pair1 = Make("Pair1", Held("share-pair"))
 local Pair2 = Make("Pair2", Held("share-pair"))
 print("pair " .. Req(Pair1) .. " | " .. Req(Pair2))

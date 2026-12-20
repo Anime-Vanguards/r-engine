@@ -2281,7 +2281,7 @@ pub fn report_callback_error(lua: &Lua, engine: &Engine, problem: &LuaValue) {
 /// # Safety
 /// `state` must be a live thread of the running VM.
 unsafe fn report_callback_error_on(state: *mut mlua::ffi::lua_State, engine: &Engine, problem: &LuaValue) {
-    let (trace, script) = unsafe { (super::lua::script_traceback_on(state), super::lua::script_of_thread(state)) };
+    let (trace, script) = unsafe { (super::lua::own_names(engine, state, super::lua::script_traceback_on(state)), super::lua::script_of_thread(state)) };
     let message = match problem {
         LuaValue::String(text) => text.to_string_lossy(),
         _ => NO_OUTPUT.into(),

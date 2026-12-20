@@ -1839,68 +1839,6 @@
 			"why": "Studio 0.751's play test has the animation's length (4.3 s) when LoadAnimation returns, on a client and a server, so the reads before it arrives see a loaded track; r-engine's arrives a frame or more later (recording 2026-12-17; an older capture arrived later too, so this may follow Studio's asset cache)"
 		}
 	],
-	"query_params": [
-		{
-			"line": "query exclude {{A}} ok Wall #1 1=A",
-			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
-		},
-		{
-			"line": "query-exclude-list exclude {{A}} Wall #1 1=A",
-			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
-		},
-		{
-			"line": "query exclude {B,{A}} ok Wall #2 1=B,2=A",
-			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
-		},
-		{
-			"line": "query-exclude-list exclude {B,{A}} Wall #2 1=B,2=A",
-			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
-		},
-		{
-			"line": "query exclude {A,nil,B} ok Wall #2 1=A,2=B",
-			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
-		},
-		{
-			"line": "query-exclude-list exclude {A,nil,B} Wall #2 1=A,2=B",
-			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
-		},
-		{
-			"line": "query exclude {[2]=A} ok Wall #0 ",
-			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
-		},
-		{
-			"line": "query-exclude-list exclude {[2]=A} Wall #0 ",
-			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
-		},
-		{
-			"line": "query-exclude-list include {{B}} Wall #1 1=B",
-			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
-		},
-		{
-			"line": "query-exclude-list include {{{B}}} Wall #1 1=B",
-			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
-		},
-		{
-			"line": "new hit Wall",
-			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
-		},
-		{
-			"line": "MaxParts -1 4",
-			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
-		},
-		{
-			"line": "MaxParts 0 4",
-			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
-		},
-		{
-			"line": "FilterType Enum.RaycastFilterType.Exclude Wall",
-			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
-		},
-		{
-			"line": "include nil nil:nil Wall",
-			"why": "Studio 0.751's raycast here hits the probe's Wall where r-engine's hits a part the filter should leave out, and its GetPartBoundsInBox with MaxParts -1 or 0 finds 4 parts to r-engine's 3 (recording 2026-12-18)"
-		}
-	],
 	"starting_tree": [
 		{
 			"line": "Stats {PerformanceStats, RenderBreakdown, Workspace, Sound, Luau, ChangeHistory, Network}",
@@ -1951,20 +1889,6 @@
 		{
 			"line": "probe-error You must publish this place to the web to access DataStore.",
 			"why": "Studio 0.751 prints this line; r-engine prints \"datastore-set deepest 300; one more: error Max lua stack size reached\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"chunk_sharing": [
-		{
-			"line": "pair cycle true third ReplicatedStorage.ParityShare.Pair1 | fourth ReplicatedStorage.ParityShare.Pair1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"pair cycle true third ReplicatedStorage.ParityShare.Pair3 | fourth ReplicatedStorage.ParityShare.Pair3\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "none cycle true twin ReplicatedStorage.ParityShare.None1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"none cycle true twin ReplicatedStorage.ParityShare.None2\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "log MessageError:ReplicatedStorage.ParityShare.Bad1:1: Expected identifier when parsing variable name, got '=' | MessageError:ReplicatedStorage.ParityShare.Bad2:1: Expected identifier when parsing variable name, got '=' | MessageError:ReplicatedStorage.ParityShare.Err1:1: share-err | MessageInfo:Script 'ReplicatedStorage.ParityShare.Err1', Line 1 | MessageError:ReplicatedStorage.ParityShare.Err1:1: share-err | MessageInfo:Script 'ReplicatedStorage.ParityShare.Err2', Line 1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"log MessageError:ReplicatedStorage.ParityShare.Bad1:1: Expected identifier when parsing variable name, got '=' | MessageError:ReplicatedStorage.ParityShare.Bad2...\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"humanoid_jump": [

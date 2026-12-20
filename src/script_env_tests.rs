@@ -325,11 +325,11 @@ fn a_module_that_does_not_compile_logs_its_message_and_fails_every_require() {
     );
 }
 
-/// A module compiled from a source text that an earlier chunk of the VM was compiled from carries that chunk's name while it
-/// lives, however its own module is named; a collection that finds the first chunk unreferenced ends it, and a source that does
-/// not compile names no chunk.
+/// A module compiled from a source text that an earlier chunk of the VM was compiled from carries that chunk's name, however its own
+/// module is named and whether or not a collection could take the first chunk; the stack logged for its error names the module
+/// itself, and a source that does not compile names no chunk.
 #[test]
-fn a_chunk_carries_the_name_of_the_first_chunk_of_its_text_while_that_lives() {
+fn a_chunk_carries_the_name_of_the_first_chunk_of_its_text() {
     let source = format!(
         "{HELPERS}{}",
         r##"
@@ -377,6 +377,13 @@ fn a_chunk_carries_the_name_of_the_first_chunk_of_its_text_while_that_lives() {
         print("other text " .. Req(Make("Spaced", Held("share-held") .. " ")))
         print("syntax " .. Req(Make("Bad1", "local = 1 -- share-syntax")) .. " | " .. Req(Make("Bad2", "local = 1 -- share-syntax")))
         print("runtime " .. Req(Make("Err1", "error('share-err') -- share-err")) .. " | " .. Req(Make("Err2", "error('share-err') -- share-err")))
+        local Frames = {}
+        for _, Entry in game:GetService("LogService"):GetLogHistory() do
+            if string.find(Entry.message, "^Script '.*%.Err%d', Line 1$") then
+                table.insert(Frames, string.match(Entry.message, "Err%d"))
+            end
+        end
+        print("frames " .. table.concat(Frames, " "))
         "##
     );
     let ran = run(play(), &source);
@@ -386,12 +393,13 @@ fn a_chunk_carries_the_name_of_the_first_chunk_of_its_text_while_that_lives() {
             "renamed ReplicatedStorage.ParityEnv.BeforeRename | twin ReplicatedStorage.ParityEnv.BeforeRename",
             "held ReplicatedStorage.ParityEnv.Held1 | cycle true twin ReplicatedStorage.ParityEnv.Held1",
             "pair ReplicatedStorage.ParityEnv.Pair1 | ReplicatedStorage.ParityEnv.Pair1",
-            "pair cycle true third ReplicatedStorage.ParityEnv.Pair3 | fourth ReplicatedStorage.ParityEnv.Pair3",
+            "pair cycle true third ReplicatedStorage.ParityEnv.Pair1 | fourth ReplicatedStorage.ParityEnv.Pair1",
             "none ReplicatedStorage.ParityEnv.None1",
-            "none cycle true twin ReplicatedStorage.ParityEnv.None2",
+            "none cycle true twin ReplicatedStorage.ParityEnv.None1",
             "other text ReplicatedStorage.ParityEnv.Spaced",
             "syntax error Requested module experienced an error while loading | error Requested module experienced an error while loading",
             "runtime error Requested module experienced an error while loading | error Requested module experienced an error while loading",
+            "frames Err1 Err2",
         ],
     );
     let first_lines: Vec<String> = ran.errors.iter().map(|error| error.lines().next().unwrap_or("").to_string()).collect();

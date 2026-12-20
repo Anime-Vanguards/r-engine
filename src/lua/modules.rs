@@ -127,8 +127,10 @@ pub struct ModuleRecords {
     /// Module chunks this engine compiled from their text (not loaded from bytecode compiled ahead: [`Prefetch`],
     /// [`reuse_compiled_modules`]); a loopback run's second side compiles none of the modules both sides require
     pub text_compiles: u32,
-    /// The chunk names a source text's later compiles take ([`ChunkKey`] -> its slot in the VM's table of first chunks, the name)
-    chunk_names: FxHashMap<ChunkKey, (i64, Rc<str>)>,
+    /// The chunk name a source text's later compiles take: its first compile's
+    chunk_names: FxHashMap<ChunkKey, Rc<str>>,
+    /// The scripts whose chunk took another's name that way: their own full name as they compiled, and the name their chunk has
+    pub(crate) shared_chunks: FxHashMap<InstanceId, (Rc<str>, Rc<str>)>,
     /// What each `.config` source text defined when it ran (None: nothing, a config of a wrong shape or that raised), by the text:
     /// a text runs once, whichever instance holds it (aliases.rs table_of)
     alias_configs: FxHashMap<Rc<[u8]>, Option<Rc<aliases::AliasTable>>>,
@@ -2154,45 +2156,13 @@ impl ChunkText<'_> {
     }
 }
 
-/// The name of the first chunk the VM compiled from this source text, while that chunk lives (see [`compile_in_with`])
-fn first_chunk_name(engine: &Engine, key: &ChunkKey) -> Option<Rc<str>> {
-    let (slot, name) = engine.modules.borrow().chunk_names.get(key).cloned()?;
-    let firsts = engine.lua.borrow().chunk_firsts.clone()?;
-    matches!(firsts.raw_get::<LuaValue>(slot), Ok(LuaValue::Function(_))).then_some(name)
-}
-
-/// Keeps `chunk`, named `name`, as the first chunk of its source text (held weakly: [`super::LuaRefs::chunk_firsts`])
-fn remember_first_chunk(lua: &Lua, engine: &Engine, key: ChunkKey, chunk: &LuaFunction, name: &str) -> LuaResult<()> {
-    let firsts = engine.lua.borrow().chunk_firsts.clone();
-    let firsts = match firsts {
-        Some(firsts) => firsts,
-        None => {
-            let firsts = lua.create_table()?;
-            let meta = lua.create_table()?;
-            meta.raw_set("__mode", "v")?;
-            firsts.set_metatable(Some(meta))?;
-            engine.lua.borrow_mut().chunk_firsts = Some(firsts.clone());
-            firsts
-        }
-    };
-    let mut modules = engine.modules.borrow_mut();
-    let slot = match modules.chunk_names.get(&key) {
-        Some(&(slot, _)) => slot,
-        None => modules.chunk_names.len() as i64 + 1,
-    };
-    modules.chunk_names.insert(key, (slot, Rc::from(name)));
-    drop(modules);
-    firsts.raw_set(slot, chunk)
-}
-
 /// A script's chunk (`share`: a script's or a module's, not `debug.loadmodule`'s), named by the script's full name as Roblox names
-/// it, unless the VM compiled the same source text before and that first chunk still lives: then it carries that chunk's name
-/// (its errors, tracebacks and `debug.info(f, "s")` read it). A client keeps the first chunk it compiles from each text, holding
-/// it only weakly, and compiles a later script of that text from it: so a module or a script (LocalScript, Script) whose source
-/// equals an earlier one's is named as the earlier one was when it compiled, until a collection finds that chunk unreferenced
-/// (a chunk the earlier script's code still holds, or that is still running, keeps it), however many other texts compile between.
-/// A source that does not compile names no chunk; `loadstring`'s and `debug.loadmodule`'s chunks are their own, and an Actor's VM
-/// keeps its own. Measured, a 0.747 playing client and a server: tools/parity/probes/chunknames.luau, require_errors.luau.
+/// it, unless the VM compiled the same source text before: then it carries that first chunk's name (its errors, tracebacks and
+/// `debug.info(f, "s")` read it). So a module or a script (LocalScript, Script) whose source equals an earlier one's is named as the
+/// earlier one was when it compiled, however many other texts compile between, and still after a whole collection that nothing held
+/// the first chunk through (a Studio 0.751 play test's client and server: tools/parity/probes/chunk_sharing.luau). An uncaught
+/// error's logged stack names the script itself ([`super::own_names`]). A source that does not compile names no chunk;
+/// `loadstring`'s and `debug.loadmodule`'s chunks are their own, and an Actor's VM keeps its own.
 #[allow(clippy::too_many_arguments)]
 fn compile_in_with(
     lua: &Lua,
@@ -2210,15 +2180,21 @@ fn compile_in_with(
         // (a file's text is matched by its length and the hash its read took, or its digest's: nothing is read)
         ChunkText::File(file) => (vm, file.len(), hash.unwrap_or_else(|| digest_hash(file.digest()))),
     });
-    let first = key.as_ref().and_then(|key| first_chunk_name(engine, key));
+    let first = key.as_ref().and_then(|key| engine.modules.borrow().chunk_names.get(key).cloned());
     let (name, source_path) = {
         let state = engine.state.borrow();
         (state.dom.full_name(&engine.reflection, script), state.dom.at(script).source_path().cloned())
     };
     let chunk_name = format!("={}", first.as_deref().unwrap_or(&name));
     let compiled = compile_named(lua, engine, script, raw_source, precompiled, vm, private, &name, source_path, &chunk_name);
-    if let (Some(key), None, Ok(chunk)) = (key, &first, &compiled) {
-        remember_first_chunk(lua, engine, key, chunk, &name)?;
+    if let (Some(key), Ok(_)) = (key, &compiled) {
+        let mut modules = engine.modules.borrow_mut();
+        let name: Rc<str> = Rc::from(&*name);
+        match first {
+            None => drop(modules.chunk_names.insert(key, name)),
+            Some(first) if first != name => drop(modules.shared_chunks.insert(script, (name, first))),
+            Some(_) => {}
+        }
     }
     compiled
 }
