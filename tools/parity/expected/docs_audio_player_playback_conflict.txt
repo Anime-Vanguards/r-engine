@@ -1,3 +1,8 @@
-# source: docs https://create.roblox.com/docs/reference/engine/classes/AudioPlayer
-# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
-play-at not yet true, then true
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 5 of 5 lines all 3 sessions print alike; frame time 122.4 fps (mean 8.17 ms, sd 2.10 ms, 4.01-14.82 ms over 60 Heartbeats) / 176.4 fps (mean 5.67 ms, sd 1.09 ms, 2.99-9.52 ms over 60 Heartbeats) / 165.9 fps (mean 6.03 ms, sd 1.93 ms, 3.00-16.81 ms over 60 Heartbeats); recording parity/docs_audio_player_playback_conflict/2026-12-20-125428-3e3483
+# captured: 2026-12-20
+# docs conflict: play-at: https://create.roblox.com/docs/reference/engine/classes/AudioPlayer says of Play's atTime that it is the time "that this AudioPlayer should begin playing at", so the page's value is "play-at not yet true, then true"; Studio 0.751 plays from the call: a quarter second later, still before that time, the playhead is a quarter second in (recording parity/docs_audio_player_playback_conflict/2026-12-20-125428-3e3483, three sessions alike)
+ready true, 10 seconds long
+play-at answers a number, playing at the call true
+half way there: playing true, at the start false, a quarter second in true
+play-at not yet false, then false
+a quarter second past it: playing true, three quarters in
