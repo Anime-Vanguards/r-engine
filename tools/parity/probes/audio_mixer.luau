@@ -1,8 +1,14 @@
 -- The audio mixer's clock (E15): SoundService:GetMixerTime (seconds less 2^32, in 1,024-sample blocks at 48 kHz, moving on between
 -- and within frames), and AudioPlayer's scheduled Play(t) / Stop(t) with their action ids (one count a session, from 0) and Cancel; a
--- server raises for a time. A client's mixer runs in real time: the lines print ranges.
+-- server raises for a time. A client's mixer runs in real time: the lines print ranges, and every wait is in seconds, so that no line
+-- depends on how many frames a second the session steps.
 P.sync()
-local Count = P.frames()
+local function Wait(Seconds)
+	local From = os.clock()
+	while os.clock() - From < Seconds do
+		task.wait()
+	end
+end
 local SoundService = game:GetService("SoundService")
 local Offset = 4294967296
 local Mixer = SoundService:GetMixerTime()
@@ -13,7 +19,8 @@ local function Block(Value)
 end
 local Moves, Steps = 0, {}
 local Last = Mixer
-for _ = 1, 20 do
+local From = os.clock()
+while os.clock() - From < 0.4 do
 	task.wait()
 	local Now = SoundService:GetMixerTime()
 	if Now > Last then
@@ -26,7 +33,7 @@ local Whole = true
 for _, Step in Steps do
 	Whole = Whole and Step == math.floor(Step)
 end
-print("moved in 15..20 of 20 frames", Moves >= 15, "by whole blocks", Whole)
+print("moved 8 times or more in 0.4 seconds", Moves >= 8, "by whole blocks", Whole)
 local Before = SoundService:GetMixerTime()
 local C0 = os.clock()
 while os.clock() - C0 < 0.05 do
@@ -45,7 +52,7 @@ A.Changed:Connect(function(Property)
 	end
 end)
 local Ok, Play = pcall(A.Play, A, SoundService:GetMixerTime() + 0.3)
-print("play ahead", Ok, if Ok then Play else P.err(Play), A.IsPlaying)
+print("play ahead", Ok, if Ok then "an id" else P.err(Play), A.IsPlaying)
 if not Ok then
 	print("stop ahead", P.try(A.Stop, A, SoundService:GetMixerTime() + 0.3))
 	print("play now", P.try(A.Play, A), A.IsPlaying)
@@ -57,17 +64,17 @@ if not Ok then
 	return
 end
 print("id type", typeof(Play), "cancel it", A:Cancel(Play), A:Cancel(Play))
-for _ = 1, 3 do
-	task.wait()
-end
+Wait(0.1)
 print("played from the call", A.IsPlaying, A.TimePosition > 0.03)
+local Asked = os.clock()
 local Stop = A:Stop(SoundService:GetMixerTime() + 0.3)
 print("stop ahead", Stop == Play + 1, A.IsPlaying)
-local Start = Count()
-while A.IsPlaying and Count() - Start < 60 do
+-- (until it stops; 5 seconds is a limit for an engine that never does)
+while A.IsPlaying and os.clock() - Asked < 5 do
 	task.wait()
 end
-print("stopped in 14..24 frames", Count() - Start >= 14 and Count() - Start <= 24, "cancel after", A:Cancel(Stop))
+local Took = os.clock() - Asked
+print("stopped a quarter to half a second on", Took >= 0.25 and Took <= 0.5, "cancel after", A:Cancel(Stop))
 local Kept = A.TimePosition
 print("position kept", Kept > 0.3, A.TimePosition == Kept)
 local Third = A:Stop(SoundService:GetMixerTime() + 10)

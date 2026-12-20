@@ -1,7 +1,7 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/audio_mixer/2026-12-17-204256-091c2b
-# captured: 2026-12-17
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 9 of 9 lines all 3 sessions print alike; frame time 238.8 fps (mean 4.19 ms, sd 0.74 ms, 2.00-6.00 ms over 60 Heartbeats) / 243.4 fps (mean 4.11 ms, sd 0.91 ms, 2.00-6.01 ms over 60 Heartbeats) / 240.3 fps (mean 4.16 ms, sd 1.06 ms, 1.00-7.03 ms over 60 Heartbeats); recording parity-server/audio_mixer/2026-12-20-132926-9e7365
+# captured: 2026-12-20
 type number seconds in 0..1e6 true
-moved in 15..20 of 20 frames false by whole blocks true
+moved 8 times or more in 0.4 seconds true by whole blocks true
 moves within a frame true
 play ahead false AudioPlayer:Play(atTime) cannot be used on the server false
 stop ahead error AudioPlayer:Stop(atTime) cannot be used on the server

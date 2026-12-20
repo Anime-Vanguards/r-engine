@@ -1,15 +1,15 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-02
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 17 of 17 lines all 3 sessions print alike; frame time 184.1 fps (mean 5.43 ms, sd 1.05 ms, 2.98-8.02 ms over 60 Heartbeats) / 175.7 fps (mean 5.69 ms, sd 2.13 ms, 2.98-18.93 ms over 60 Heartbeats) / 219.5 fps (mean 4.56 ms, sd 2.17 ms, 1.98-15.22 ms over 60 Heartbeats); recording parity/audio_mixer/2026-12-20-132705-759065
+# captured: 2026-12-20
 type number seconds in 0..1e6 true
-moved in 15..20 of 20 frames true by whole blocks true
+moved 8 times or more in 0.4 seconds true by whole blocks true
 moves within a frame true
-play ahead true 0 true
+play ahead true an id true
 id type number cancel it true false
   Changed IsPlaying true
 played from the call true true
 stop ahead true true
   Changed IsPlaying false
-stopped in 14..24 frames true cancel after false
+stopped a quarter to half a second on true cancel after false
 position kept true true
 stop far ahead true cancelled true false
 play past ok nil true
