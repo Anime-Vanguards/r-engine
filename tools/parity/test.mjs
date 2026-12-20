@@ -4,10 +4,12 @@
 //   R_ENGINE_TEST_BINARY=<r-engine> node --test tools/parity/test.mjs     (tests/standalone.rs runs it with the build's r-engine)
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { aloneTimeoutMs, asRecorded, batchWorkers, diffLines, probeNames, probeOptions, rEngineRun, rEngineRunLoopback, runBatch, longestFirst, runInREngine, SOURCES_PROJECT, STUDIO_PLAY_FPS, STUDIO_PLAY_PROFILE, TOPBAR_GAMEPAD_PROFILE, workerCap } from "./run.mjs";
 import { sourcesProbes, sourcesProject } from "./sources.mjs";
 
@@ -154,6 +156,41 @@ function scriptKey(className, source, runContext) {
 	for (const byte of text) hash = Math.imul(hash ^ byte, 16777619) >>> 0;
 	return `${className}${runContext ? `.${runContext}` : ""}-${hash.toString(16).padStart(8, "0")}-${text.length}`;
 }
+
+test("a paired probe with no expected file fails the run, which names the file; a client probe waits for its recording", () => {
+	// (run.mjs in a folder of its own, with a paired and a client probe nothing was recorded for. What runs them does not matter:
+	// with no r-engine built, node stands in for it and prints nothing a probe would)
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "r-engine-parity-missing-"));
+	const here = path.join(root, "tools", "parity");
+	const source = path.dirname(fileURLToPath(import.meta.url));
+	try {
+		for (const folder of ["animations", "clips", "expected/loopback", "probes/loopback"]) fs.mkdirSync(path.join(here, folder), { recursive: true });
+		for (const file of ["run.mjs", "capture-command.mjs", "prelude.luau", "loopback.luau"]) fs.copyFileSync(path.join(source, file), path.join(here, file));
+		// (and what run.mjs reads a recording's source with)
+		fs.mkdirSync(path.join(root, "tools", "parity-page"));
+		fs.copyFileSync(path.join(source, "..", "parity-page", "collect.mjs"), path.join(root, "tools", "parity-page", "collect.mjs"));
+		for (const file of ["known.json", "known-loopback.json"]) fs.writeFileSync(path.join(here, file), "{}\n");
+		fs.writeFileSync(path.join(here, "probes", "waits.luau"), 'print("a client")\n');
+		fs.writeFileSync(path.join(here, "probes", "loopback", "waits.luau"), '-- parity: loopback seconds=5\n--- server\nP.player()\nprint("a server")\n--- client\nprint("a client")\n');
+		const run = (...args) => spawnSync(process.execPath, [path.join(here, "run.mjs"), "--r-engine", rEngine || process.execPath, ...args, "waits"], { encoding: "utf8", env: { ...process.env, R_INTERFACE_STATE_DIR: path.join(root, "state") } });
+		const paired = run("--loopback");
+		assert.match(paired.stdout, /^waits +no expected output/m, paired.stderr);
+		assert.match(paired.stdout, /^ +no expected file: tools\/parity\/expected\/loopback\/waits\.txt\b/m);
+		assert.match(paired.stdout, /^total +FAIL/m);
+		assert.equal(paired.status, 1, "tests/parity.rs fails it too");
+		const client = run();
+		assert.match(client.stdout, /^waits +no expected output/m, client.stderr);
+		assert.doesNotMatch(client.stdout, /no expected file/);
+		assert.equal(client.status, 0);
+		// (recorded, the paired probe is compared as any other)
+		fs.writeFileSync(path.join(here, "expected", "loopback", "waits.txt"), "server: a server\nclient: a client\n");
+		const recorded = run("--loopback");
+		assert.doesNotMatch(recorded.stdout, /no expected/);
+		if (rEngine) assert.equal(recorded.status, 0, recorded.stdout);
+	} finally {
+		fs.rmSync(root, { recursive: true, force: true });
+	}
+});
 
 test("a sources probe runs at a game script's identity in the templates' place, whose templates are disabled and named by their text", () => {
 	const names = sourcesProbes();

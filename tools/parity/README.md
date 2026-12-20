@@ -108,6 +108,8 @@ kept) and every client or paired probe with no expected file is shown as unmeasu
 gate (`cargo test --test parity`) still runs them as regression checks. Their lines are no evidence of what Roblox does, so
 `run.mjs` says so under each one that differs: don't change r-engine to match them, record the probe in Studio first. A
 recording by our own automation tool counts only when its `# captured:` line is 2026-12-17 or later.
+A paired probe with no expected file fails that gate, and
+`run.mjs --loopback` too, naming the file: it lands with its recording, not before it.
 
 ## Lines not compared
 

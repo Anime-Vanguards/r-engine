@@ -779,7 +779,10 @@ function main() {
 		const expected = readExpected(name, options.server, options.loopback);
 		const ran = options.rInterface ? runInRInterface(name, options.rInterface, scratch) : batched ? batched[index] : options.loopback ? runInREngineLoopback(name, options.rEngine, scratch) : runInREngine(name, options.rEngine, scratch, options.server, options.realAssets);
 		if (!expected) {
-			rows.push({ name, status: "no expected output", ran });
+			// (a client or server probe may wait for its recording; a paired one may not: tests/parity.rs fails it, so this does)
+			const missing = options.loopback ? `tools/parity/expected/loopback/${name}.txt` : null;
+			if (missing) failed++;
+			rows.push({ name, status: "no expected output", missing, ran });
 			continue;
 		}
 		ran.lines = asRecorded(ran.lines, name, expected.script);
@@ -795,6 +798,7 @@ function main() {
 	for (const row of rows) {
 		const r = row.result;
 		console.log(`${pad(row.name, 22)} ${pad(row.status, 8)} ${pad(r ? r.total : "-", 6)} ${pad(r ? r.same : "-", 6)} ${pad(r ? r.known.length : "-", 6)} ${pad(r ? r.unknown.length : "-", 6)}`);
+		if (row.missing) console.log(`    no expected file: ${row.missing} (record it: run.mjs --loopback --capture ${row.name}); a paired probe lands only with one`);
 		for (const error of row.ran.errors) console.log(`    error: ${error}`);
 		if (r && r.stale.length) console.log(`    known.json entries that now match (remove them): ${r.stale.join(" | ")}`);
 		if (r && (r.known.length || r.unknown.length) && !headerSource(row.header)) console.log(`    ${NO_SOURCE}`);
