@@ -831,7 +831,10 @@ pub(crate) fn network_step(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     // (a client's character sounds, after what came in: world/character_sounds.rs)
     crate::world::character_sounds::network_step(lua, engine)?;
     // (and its own character's mood track: world/character_mood.rs)
-    crate::world::character_mood::network_step(lua, engine)
+    crate::world::character_mood::network_step(lua, engine)?;
+    // (and a joined client's default AudioListener: world/default_listener.rs)
+    crate::world::default_listener::network_step(engine);
+    Ok(())
 }
 
 /// Seconds without an input before a client's Player.Idled fires, and between its calls from then on, as its page states them

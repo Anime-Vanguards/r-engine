@@ -23,6 +23,7 @@ mod box_cast;
 pub mod broadphase;
 pub mod camera;
 pub(crate) mod character_mood;
+pub(crate) mod default_listener;
 pub(crate) mod character_sounds;
 pub(crate) mod csg;
 mod convex;

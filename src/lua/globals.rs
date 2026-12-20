@@ -1310,6 +1310,8 @@ pub fn join_local_player(engine: &Rc<Engine>) {
     // no server to give one)
     if !engine.options.edit_mode() {
         services::teams::settle_local_player(engine, player, engine.loopback().is_some());
+        // (its place's default AudioListener comes at its next network step)
+        crate::world::default_listener::joined(&mut engine.state.borrow_mut());
     }
 }
 

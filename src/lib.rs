@@ -1008,6 +1008,8 @@ pub struct State {
     pub wireframes: world::wireframe::Wireframes,
     /// A client's own character's mood track (world/character_mood.rs; none until its Character changes)
     pub(crate) mood: Option<Box<world::character_mood::Mood>>,
+    /// A client's AudioListener for its place's SoundService.DefaultListenerLocation (world/default_listener.rs)
+    pub(crate) default_listener: world::default_listener::DefaultListener,
     /// The Terrain's voxels (world::terrain)
     pub terrain: world::terrain::Voxels,
     /// The spatial queries' indexes: each world's parts in a grid of its own (world::broadphase)
@@ -1503,6 +1505,7 @@ impl Engine {
                 interact: Default::default(),
                 wireframes: Default::default(),
                 mood: None,
+                default_listener: Default::default(),
                 terrain: Default::default(),
                 spatial: Default::default(),
                 localization: Default::default(),

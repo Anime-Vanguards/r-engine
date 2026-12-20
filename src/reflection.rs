@@ -858,7 +858,7 @@ const DOCUMENTED_DEFAULTS: &[(&str, &str, DocumentedDefault)] = &[
     ("PlayerGui", "ScreenOrientation", DocumentedDefault::Item("ScreenOrientation", "LandscapeSensor")),
 ];
 
-fn default_supplement() -> [(&'static str, &'static str, Variant); 48] {
+fn default_supplement() -> [(&'static str, &'static str, Variant); 49] {
     use rbx_dom_weak::types::{Content, NumberRange, NumberSequence, NumberSequenceKeypoint};
     let first = || Variant::Enum(rbx_dom_weak::types::Enum::from_u32(0));
     let constant = |value| Variant::NumberSequence(NumberSequence { keypoints: vec![NumberSequenceKeypoint::new(0.0, value, 0.0), NumberSequenceKeypoint::new(1.0, value, 0.0)] });
@@ -901,6 +901,8 @@ fn default_supplement() -> [(&'static str, &'static str, Variant); 48] {
         ("ParticleEmitter", "AlphaErosion", constant(0.0)),
         // (Roblox's API reference: "The default value is Enum.VirtualCursorMode.Default", "It defaults to false")
         ("StarterGui", "VirtualCursorMode", first()),
+        // (Enum.ListenerLocation.Default)
+        ("SoundService", "DefaultListenerLocation", first()),
         ("TeleportOptions", "ForcePublicServer", Variant::Bool(false)),
         // (a Studio 0.751.630 play test's server reads both true on the baseplate: the recording docs_input_play_4)
         ("StarterPlayer", "ClassicDeath", Variant::Bool(true)),
@@ -1006,6 +1008,9 @@ const PROPERTY_SUPPLEMENT: &[(&str, &str, &str, &str, bool, bool)] = &[
     ("Players", "UseStrafingAnimations", "boolean", "bool", true, true),
     ("StarterPlayer", "CreateDefaultPlayerModule", "boolean", "bool", true, true),
     ("Model", "LevelOfDetail", "EnumItem", "ModelLevelOfDetail", true, true),
+    // (SoundService.yaml, its serialization can_load and can_save: what a place file holds of it decides the client's listener,
+    // world/default_listener.rs; a game script's read and write stay refused, [`CAPABILITY_PROPERTIES`])
+    ("SoundService", "DefaultListenerLocation", "EnumItem", "ListenerLocation", false, true),
     // (the reference's "Internal-only" VideoFrame.MaximumResolution, tagged Hidden: [`CAPABILITY_ONLY`])
     ("VideoFrame", "MaximumResolution", "EnumItem", "VideoSampleSize", true, false),
     // Player members rbx-dom 700 lacks that a game script reads (data/reflection-security.json's types and permits; values and writes
