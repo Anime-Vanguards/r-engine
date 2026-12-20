@@ -3496,9 +3496,6 @@ fn heartbeat_timers(lua: &Lua, engine: &Rc<Engine>, at: f64, delta: f64, limit: 
         // one's, measured)
         let beat = {
             let mut state = engine.state.borrow_mut();
-            if state.collection.tools.has_outgoing() {
-                crate::services::tools::send_grips(&mut state);
-            }
             let beat = state.sched.step_delta(1, delta).map(f32r);
             state.sched.beat = beat;
             beat
@@ -4437,7 +4434,7 @@ pub(crate) fn frame_idle(engine: &Rc<Engine>) -> Option<u32> {
         if waiting || !sched.steady() {
             return None;
         }
-        if !crate::services::players::idle(&state) || state.collection.tools.has_outgoing() || state.sounds.characters.is_some() || !crate::styles::pass_idle(&state) {
+        if !crate::services::players::idle(&state) || state.sounds.characters.is_some() || !crate::styles::pass_idle(&state) {
             return None;
         }
         sched.idle_hooks.clone()

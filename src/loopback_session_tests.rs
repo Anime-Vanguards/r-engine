@@ -1137,6 +1137,77 @@ return {
     assert!(has(&lines, "server print: waited 1"), "{lines:?}");
 }
 
+/// A client's grip of its own tool arrives at its server in the frame an event the client fires from Equipped does
+/// (services/tools.rs "Who makes it"), each time
+#[test]
+fn a_clients_grip_arrives_beside_what_it_fires_from_equipped() {
+    let summary = run_pair(
+        "grip-beside",
+        r##"
+local Players = game:GetService("Players")
+local function Character()
+	local Player = Players.LocalPlayer or Players:GetPlayers()[1]
+	while not (Player and Player.Character and Player.Character:FindFirstChild("RightHand") and Player.Character:FindFirstChildOfClass("Humanoid")) do
+		task.wait()
+		Player = Players.LocalPlayer or Players:GetPlayers()[1]
+	end
+	return Player.Character, Player
+end
+return {
+	Server = function()
+		local Heard = Instance.new("RemoteEvent")
+		Heard.Name = "Heard"
+		Heard.Parent = game:GetService("ReplicatedStorage")
+		local C, Player = Character()
+		local T = Instance.new("Tool")
+		T.Name = "T"
+		local Handle = Instance.new("Part")
+		Handle.Name = "Handle"
+		Handle.Parent = T
+		T.Parent = Player:FindFirstChildOfClass("Backpack")
+		local Frame, GripAt, EventAt = 0, nil, nil
+		game:GetService("RunService").Heartbeat:Connect(function()
+			Frame += 1
+		end)
+		C.DescendantAdded:Connect(function(X)
+			if X.Name == "RightGrip" then
+				GripAt = Frame
+			end
+		end)
+		Heard.OnServerEvent:Connect(function()
+			EventAt = Frame
+		end)
+		task.wait(0.2)
+		for Trial = 1, 3 do
+			GripAt, EventAt = nil, nil
+			C.Humanoid:EquipTool(T)
+			print("at the call", Trial, GripAt, EventAt)
+			task.wait(0.2)
+			print("apart", Trial, GripAt and EventAt and GripAt - EventAt)
+			C.Humanoid:UnequipTools()
+			task.wait(0.1)
+		end
+	end,
+	Client = function()
+		local C, Player = Character()
+		local Heard = game:GetService("ReplicatedStorage"):WaitForChild("Heard")
+		local T = Player:FindFirstChildOfClass("Backpack"):WaitForChild("T")
+		T.Equipped:Connect(function()
+			Heard:FireServer()
+		end)
+	end,
+}
+"##,
+        None,
+        &["--seconds", "4"],
+    );
+    let lines = lines(&summary);
+    for trial in 1..=3 {
+        assert!(has(&lines, &format!("server print: at the call {trial} nil nil")), "{lines:?}");
+        assert!(has(&lines, &format!("server print: apart {trial} 0")), "{lines:?}");
+    }
+}
+
 /// A client's own moves of its tools (services/tools.rs "A client's own tools"): its equip reaches its server and the session's
 /// other client, its unequip the frame after comes after it and is not undone by its own move sent back, and the server's Activated
 /// fires for its Activate

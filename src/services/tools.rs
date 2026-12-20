@@ -32,9 +32,9 @@
 //!   0,-1,0 whatever attachments its arm holds, R15's 0,-0.2,0), C1 the tool's Grip. It is made after Equipped fires.
 //! - **Who makes it.** A player's own tool that comes into its character from its Backpack (a new one made there and moved in the
 //!   same frame too) its client grips, in the client's own form (the matrix's last zero -0), and the server takes the client's grip
-//!   2 to 3 frames later, as it crossed the network (+0 there): a frame later than a remote event the client fired as the tool
-//!   arrived. r-engine's loopback client sends its grip to the server in the frame after it made it ([`send_grips`], [`grip_arrived`]):
-//!   two frames after the server's call at the bridge's latency of one. A server with no client for the player makes the client's
+//!   as it crossed the network (+0 there), in the frame a remote event the client fires from Equipped arrives in (a Studio 0.751
+//!   play test, 24 equips of 24 over three sessions: recording parity-loopback/link_delay/2026-12-20-092434-08b253). r-engine's
+//!   loopback client sends its grip as it makes it ([`entered`], [`grip_arrived`]). A server with no client for the player makes the client's
 //!   form at once, and a client run with no server grips every tool itself, its own player's in its own form, any other as the
 //!   server's copy would read. Every other tool the server grips at once (one from the Workspace, ReplicatedStorage or
 //!   ServerStorage, one made with no parent, a model that is no character), -0, and each client takes its copy (+0). The client's
@@ -65,7 +65,8 @@
 //!   tools. Its EquipTool of a tool in the Workspace moves nothing itself: its server equips a dropped one (in the Workspace itself;
 //!   one an NPC holds stays), and the client takes that move; one from elsewhere (ReplicatedStorage) it moves itself. Its own grip
 //!   it takes away after the tool's AncestryChanged when the tool goes elsewhere in the DataModel than the Workspace (its Backpack,
-//!   ReplicatedStorage); for a drop, and a grip of the server's, the server's removal reaches it 2 frames on; one whose tool went to
+//!   ReplicatedStorage); for a drop, the server's removal reaches it in the frame an event fired before the drop and echoed by the
+//!   server does (the same link_delay recording, 24 drops of 24), and so does a grip of the server's; one whose tool went to
 //!   nil or was destroyed stays. r-engine's loopback client sends these on its bridge (Msg::Tool); its server sends the client's own move
 //!   back to no client but the others (replicate.rs).
 //!
@@ -144,9 +145,6 @@ pub(crate) struct Tools {
     clients: Vec<InstanceId>,
     /// A client's grips of tools that left their model, removed as the move ends ([`moved`])
     leaving: Vec<InstanceId>,
-    /// A loopback client's own grips for its server, by the frame each was made in: (frame, tool, holder, grip), sent the frame
-    /// after ([`send_grips`])
-    outgoing: Vec<(u64, InstanceId, InstanceId, InstanceId)>,
     /// A loopback server taking a client's move of its tool ([`from_client`]): (the tool, the client's player). replicate.rs sends
     /// that move to every client but that one, which made it
     pub(crate) from_client: Option<(InstanceId, InstanceId)>,
@@ -166,11 +164,6 @@ impl Tools {
     #[inline]
     pub(crate) fn has_held(&self) -> bool {
         !self.held.is_empty()
-    }
-
-    #[inline]
-    pub(crate) fn has_outgoing(&self) -> bool {
-        !self.outgoing.is_empty()
     }
 
     /// Whether a loopback client is taking its server's changes now (what arrives so comes as the server made it: accessories.rs)
@@ -245,24 +238,6 @@ pub(crate) fn install(state: &mut State, reflection: &Reflection, server: bool) 
 /// A loopback run's client (loopback::connect): the grips of its own tools go to its server on `link`, the server's arrive as copies
 pub(crate) fn set_loopback_client(state: &mut State, link: Rc<crate::loopback::Bridge>) {
     state.collection.tools.link = Some(link);
-}
-
-/// A loopback client's Simulation step (scheduler::heartbeat_timers): the grips it made in an earlier frame go to its server.
-/// Measured: the server has a client's grip 2 to 3 frames after its call that put the tool in, a frame later than a remote event
-/// the client fires as the tool arrives (1 frame at the bridge's latency of one), so the grip goes in the frame after the one it
-/// was made in. None waiting: one check.
-#[inline(never)]
-pub(crate) fn send_grips(state: &mut State) {
-    let now = state.sched.heartbeat_count;
-    let tools = &mut state.collection.tools;
-    let Some(link) = tools.link.clone() else { return };
-    tools.outgoing.retain(|&(made, tool, holder, grip)| {
-        if made >= now {
-            return true;
-        }
-        link.send(crate::loopback::Side::Client, Msg::Tool { tool, act: ToolAct::Grip { holder, grip } });
-        false
-    });
 }
 
 /// A loopback server's player that has a client (loopback::connect): its own tools' grips are its client's to make
@@ -458,7 +433,7 @@ fn entered_data_model_with(state: &mut State, reflection: &Reflection, hooks: &H
     }
     for (tool, holder) in found {
         if in_workspace(state, holder) && !state.collection.tools.held.iter().any(|held| held.tool == tool) {
-            entered(state, reflection, hooks, tool, Some(holder), holder, false, None);
+            entered(state, reflection, hooks, tool, Some(holder), holder, None);
         }
     }
 }
@@ -549,46 +524,40 @@ pub(crate) fn moved(state: &mut State, reflection: &Reflection, hooks: &Hooks, i
         }
         drop(muted);
     }
-    let (sent, known_character) = if state.collection.tools.link.is_some() {
-        client_move(state, id, old, parent)
-    } else {
-        (false, None)
-    };
+    let known_character = if state.collection.tools.link.is_some() { client_move(state, id, old, parent) } else { None };
     if let Some(parent) = parent {
-        entered(state, reflection, hooks, id, old, parent, sent, known_character);
+        entered(state, reflection, hooks, id, old, parent, known_character);
     }
 }
 
 /// A loopback client's own move of its player's tool, which reaches its server (the module's "A client's own tools"): out of its
 /// Backpack or character into its character or Backpack, or out of its character into the Workspace, of a tool its server has.
-/// A move made at its receive point is its server's. Returns whether it went, plus the local character when already read.
-fn client_move(state: &State, id: InstanceId, old: Option<InstanceId>, parent: Option<InstanceId>) -> (bool, Option<Option<InstanceId>>) {
+/// A move made at its receive point is its server's. Returns the local character when it read it.
+fn client_move(state: &State, id: InstanceId, old: Option<InstanceId>, parent: Option<InstanceId>) -> Option<Option<InstanceId>> {
     let tools = &state.collection.tools;
     let (Some(link), Some(names), Some(old), Some(parent)) = (tools.link.as_ref(), tools.names, old, parent) else {
-        return (false, None);
+        return None;
     };
     if link.receiving.get() {
-        return (false, None);
+        return None;
     }
     let (backpack, character) = own_places(state, &names);
     let ours = |at: InstanceId| Some(at) == backpack || Some(at) == character;
     if !(ours(old) && (ours(parent) || (Some(old) == character && Some(parent) == state.collection.departures.workspace()))) {
-        return (false, Some(character));
+        return Some(character);
     }
     {
         let ids = link.ids.borrow();
         if ids.to_server.get(id).is_none() || ids.to_server.get(old).is_none() || ids.to_server.get(parent).is_none() {
-            return (false, Some(character));
+            return Some(character);
         }
     }
     link.send(crate::loopback::Side::Client, Msg::Tool { tool: id, act: ToolAct::Move { from: old, to: parent } });
-    (true, Some(character))
+    Some(character)
 }
 
 /// A Tool's move into `parent` ([`moved`]): one coming into a model in the Workspace that holds a Humanoid is equipped when it can be
-/// (the module's rules): Equipped with the Mouse, then its grip where this side makes it. `sent`: a loopback client's own move that
-/// went to its server, its grip going right after it.
-#[allow(clippy::too_many_arguments)]
+/// (the module's rules): Equipped with the Mouse, then its grip where this side makes it.
 fn entered(
     state: &mut State,
     reflection: &Reflection,
@@ -596,7 +565,6 @@ fn entered(
     id: InstanceId,
     old: Option<InstanceId>,
     parent: InstanceId,
-    sent: bool,
     known_character: Option<Option<InstanceId>>,
 ) {
     let Some(names) = state.collection.tools.names else { return };
@@ -651,13 +619,8 @@ fn entered(
                 (false, Some(player)) if Some(player) == state.collection.departures.local() => {
                     let grip = make_grip(state, reflection, hooks, &names, id, handle, arm, r15, Form { network: copied, plus_zero: false });
                     if let Some(link) = state.collection.tools.link.as_ref() {
-                        if sent {
-                            // (its own move: the grip reaches the server with it, measured)
-                            link.send(crate::loopback::Side::Client, Msg::Tool { tool: id, act: ToolAct::Grip { holder: parent, grip } });
-                        } else {
-                            let frame = state.sched.heartbeat_count;
-                            state.collection.tools.outgoing.push((frame, id, parent, grip));
-                        }
+                        // (it arrives with the client's own move, or with what it fires as it hears its server's, measured)
+                        link.send(crate::loopback::Side::Client, Msg::Tool { tool: id, act: ToolAct::Grip { holder: parent, grip } });
                     }
                     Some(grip)
                 }
@@ -698,7 +661,7 @@ pub(crate) fn received(engine: &Engine) {
     let state = &mut *state;
     for (tool, holder) in std::mem::take(&mut state.collection.tools.arrived) {
         if state.dom.get(tool).is_some_and(|instance| instance.parent == Some(holder)) && !state.collection.tools.held.iter().any(|held| held.tool == tool) {
-            entered(state, reflection, &hooks, tool, None, holder, false, None);
+            entered(state, reflection, &hooks, tool, None, holder, None);
         }
     }
 }
