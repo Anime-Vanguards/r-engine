@@ -1,0 +1,9 @@
+# engine: Roblox Studio 0.752.400.7521760 (--headless), a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 1920x1080 at device scale 1); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, its input through Studio's user_mouse_input and user_keyboard_input, only the 7 of 7 lines all 3 sessions print alike; frame time 199.6 fps (mean 5.01 ms, sd 3.60 ms, 0.00-22.80 ms over 60 Heartbeats) / 120 fps (mean 8.33 ms, sd 11.07 ms, 0.00-74.09 ms over 60 Heartbeats) / 180.4 fps (mean 5.54 ms, sd 4.01 ms, 0.00-21.97 ms over 60 Heartbeats); recording parity-loopback/click_detector_mouse/2026-12-20-005335-470bd7
+# captured: 2026-12-20
+server: in reach of the part at the start true, at the end true
+client: aim on the part true, off it false
+client: 1 onto: MouseHoverEnter
+client: 2 left click: MouseClick
+client: 3 right click: RightMouseClick
+client: 4 off: MouseHoverLeave
+client: 5 out of reach: none

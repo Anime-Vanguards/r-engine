@@ -510,6 +510,14 @@ fn loopback_text(prelude: &str, helpers: &str, probe: &str, side: &str) -> Strin
     )
 }
 
+/// Whether a paired probe moves the player's mouse (tools/parity/run.mjs `loopbackMouse`): its parity line's `mouse`
+fn loopback_mouse(probe: &str) -> bool {
+    probe
+        .lines()
+        .find_map(|line| line.trim_start().strip_prefix("--").map(str::trim_start).and_then(|rest| rest.strip_prefix("parity:")))
+        .is_some_and(|options| options.split_whitespace().any(|word| word == "mouse"))
+}
+
 /// Whether a paired probe runs with r-engine's physics (tools/parity/run.mjs `loopbackPhysics`): its parity line's `physics=on`
 fn loopback_physics(probe: &str) -> bool {
     probe
@@ -541,6 +549,9 @@ fn loopback_probe_job(scratch: &Path, empty: &Path, name: &str, probe: &str, ser
     }
     if loopback_physics(probe) {
         args.extend(["--physics".to_string(), "on".to_string()]);
+    }
+    if loopback_mouse(probe) {
+        args.push("--mouse".to_string());
     }
     // ("joints=off": the place's StarterPlayer.AvatarJointUpgrade Disabled, a project of its own in place of the empty roots)
     if loopback_joints_off(probe) {

@@ -98,6 +98,8 @@ pub struct RecordArgs {
     pub receive_buffer: bool,
     /// `--host-clock` (`run`): the harness's Context has HostElapsedSeconds, the machine's own clock
     pub host_clock: bool,
+    /// `--mouse`: the harness's Context has Pointer and Button, the player's mouse over the 3D world (world/interact.rs)
+    pub mouse: bool,
 }
 
 impl RecordArgs {
@@ -688,6 +690,7 @@ pub fn parse(args: &[String], record: bool) -> Result<RecordArgs, String> {
         return Err("--receive-buffer is a loopback run's (--run-context loopback)".into());
     }
     let host_clock = args.iter().any(|a| a == "--host-clock");
+    let mouse = args.iter().any(|a| a == "--mouse");
     if host_clock && record {
         return Err("--host-clock is r-engine run's: a recording is the same each time, and what reads the machine's clock is not".into());
     }
@@ -755,7 +758,7 @@ pub fn parse(args: &[String], record: bool) -> Result<RecordArgs, String> {
         .map(|text| text.parse::<usize>().ok().filter(|&n| n > 0).ok_or("--max-output-bytes: not a positive byte count"))
         .transpose()?;
     let timing_check = record && (args.iter().any(|arg| arg == "--timing-check") || crate::env_track::var(crate::env_track::Key::R_ENGINE_TIMING_CHECK).as_deref() == Some("1"));
-    Ok(RecordArgs { engine, harness, harness_text: None, out, seconds, fps, context, model_assets, animations, frame_times, script_timeout, script_timeouts, max_wall_seconds, max_output_bytes, timing_check, clock_probe: None, latency, record_server, record_client, receive_buffer, host_clock })
+    Ok(RecordArgs { engine, harness, harness_text: None, out, seconds, fps, context, model_assets, animations, frame_times, script_timeout, script_timeouts, max_wall_seconds, max_output_bytes, timing_check, clock_probe: None, latency, record_server, record_client, receive_buffer, host_clock, mouse })
 }
 
 /// The exit code of a run whose status is `error` (its harness or a frame failed), with its summary printed and
@@ -1348,6 +1351,8 @@ pub(crate) struct Checkpoint {
     split: std::cell::Cell<bool>,
     /// The harness's Context has HostElapsedSeconds ([`RecordArgs::host_clock`])
     host_clock: std::cell::Cell<bool>,
+    /// The harness's Context has Pointer and Button ([`RecordArgs::mouse`])
+    mouse: std::cell::Cell<bool>,
     /// The command's fields, Seconds and Fps, as the harness's Context gets them
     late: std::cell::RefCell<Late>,
     /// The harness waits at Context.FrameCheckpoint for the run to resume it before the next frame
@@ -1781,6 +1786,7 @@ fn begin_run_as(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, park: bool, s
     let checkpoint = Rc::new(Checkpoint::default());
     checkpoint.park.set(park);
     checkpoint.host_clock.set(args.host_clock);
+    checkpoint.mouse.set(args.mouse);
     *checkpoint.late.borrow_mut() = Late::of(args);
     let shared = engine.lua.borrow().shared.clone().ok_or("no shared globals")?;
     // (one line, as it was: error positions name its line 1; Arm notes the harness's thread. The
@@ -1827,7 +1833,7 @@ fn begin_run_as(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, park: bool, s
     };
     let fill = {
         let checkpoint = checkpoint.clone();
-        crate::lua::lua_fn(lua, move |lua, context: LuaTable| fill_context(lua, &context, &checkpoint.late.borrow(), checkpoint.host_clock.get())).map_err(lua_error)?
+        crate::lua::lua_fn(lua, move |lua, context: LuaTable| fill_context(lua, &context, &checkpoint.late.borrow(), checkpoint.host_clock.get(), checkpoint.mouse.get())).map_err(lua_error)?
     };
     let require: LuaFunction = engine.prelude().exports.get("Require").map_err(lua_error)?;
     let module_value = instance_value(lua, engine, module).map_err(lua_error)?;
@@ -2528,6 +2534,33 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
             })?,
         )?;
     }
+    // Context.Pointer(X, Y) and Context.Button(Name, Down), in a run with `--mouse` alone (a parity probe whose line says `mouse`): the
+    // player's mouse moves to (X, Y) of the viewport, GetMouseLocation's pixels (nil: off the world), and MouseButton1 or MouseButton2
+    // goes down or up there, as a host replaying a person's input gives them (world/interact.rs `pointer`, `button`): ClickDetectors
+    // hear them. Nothing takes the press first. Without the flag nothing is made for them, as for HostElapsedSeconds.
+    if checkpoint.mouse.get() {
+        let e = engine.clone();
+        context.set(
+            "Pointer",
+            crate::lua::lua_fn(lua, move |_, (x, y): (Option<f32>, Option<f32>)| {
+                crate::world::interact::pointer(&e, x.zip(y));
+                Ok(())
+            })?,
+        )?;
+        let e = engine.clone();
+        context.set(
+            "Button",
+            crate::lua::lua_fn(lua, move |_, (name, down): (String, bool)| {
+                let right = match name.as_str() {
+                    "MouseButton1" => false,
+                    "MouseButton2" => true,
+                    _ => return Err(LuaError::runtime(format!("Context.Button: MouseButton1 or MouseButton2 expected, got {name}"))),
+                };
+                crate::world::interact::button(&e, right, down, false);
+                Ok(())
+            })?,
+        )?;
+    }
     // Context.ClientProfile(): the run's client profile as it is now (client_profile.rs), its set fields as tables in the
     // profile's JSON format, a new copy each call. Context.SetClientProfile(Patch): Patch (a table, or JSON text) merged over
     // it as a JSON Merge Patch for what this side's engine reads at call time from then on: policy, ownership, social and
@@ -2887,9 +2920,9 @@ fn host_seconds() -> f64 {
 
 /// What a harness's Run gets that its Prepare did not: the command's `--context` fields, Seconds and Fps. Fields named
 /// ReadSource or HostCall stay r-engine's, as in a Context made with the fields ([`context_table`]), and so does one named
-/// HostElapsedSeconds in a run that has it (`host_clock`).
-fn fill_context(lua: &Lua, context: &LuaTable, late: &Late, host_clock: bool) -> LuaResult<()> {
-    let kept = |key: &str| matches!(key, "ReadSource" | "HostCall") || (host_clock && key == "HostElapsedSeconds");
+/// HostElapsedSeconds in a run that has it (`host_clock`), and Pointer and Button in one with `mouse`.
+fn fill_context(lua: &Lua, context: &LuaTable, late: &Late, host_clock: bool, mouse: bool) -> LuaResult<()> {
+    let kept = |key: &str| matches!(key, "ReadSource" | "HostCall") || (host_clock && key == "HostElapsedSeconds") || (mouse && matches!(key, "Pointer" | "Button"));
     if let Some(Json::Object(fields)) = &late.context {
         for (key, value) in fields.iter().filter(|(key, _)| !kept(key)) {
             context.set(key.as_str(), lua.to_value_with(value, context_options())?)?;

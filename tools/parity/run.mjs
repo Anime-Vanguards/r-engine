@@ -163,6 +163,13 @@ export function loopbackSeconds(name) {
 	return Number(probe.match(/--\s*parity:[^\r\n]*\bseconds=(\d+)/)?.[1] ?? 120);
 }
 
+// Whether a paired probe moves the player's mouse ("-- parity: loopback mouse"): r-engine gives its harness Context.Pointer and
+// Context.Button (--mouse), where a recording carries out the probe's mouse requests as a person's input
+export function loopbackMouse(name) {
+	const probe = fs.readFileSync(path.join(PROBES_LOOPBACK, `${name}.luau`), "utf8");
+	return /--\s*parity:[^\r\n]*\bmouse\b/.test(probe);
+}
+
 // Whether a paired probe runs with r-engine's physics (a real session always has it): "-- parity: loopback physics=on"
 export function loopbackPhysics(name) {
 	const probe = fs.readFileSync(path.join(PROBES_LOOPBACK, `${name}.luau`), "utf8");
@@ -365,6 +372,7 @@ export function rEngineRunLoopback(name, scratch) {
 	const text = `return {\n\tServer = function(Context)\n${loopbackText(name, "server")}\nend,\n\tClient = function(Context)\n${loopbackText(name, "client")}\n${done}\nend,\n}\n`;
 	const roster = clients > 1 ? ["--client-profile", loopbackRoster(clients)] : loopbackWeb(name) ? ["--client-profile", WEB_PROFILE] : [];
 	const physics = loopbackPhysics(name) ? ["--physics", "on"] : [];
+	const mouse = loopbackMouse(name) ? ["--mouse"] : [];
 	// The tools and spawn captures have a supporting floor with its top at Y = 0.
 	let place;
 	if (loopbackJointsOff(name)) place = ["--rojo", JOINTS_OFF];
@@ -374,7 +382,7 @@ export function rEngineRunLoopback(name, scratch) {
 	else if (loopbackProject(name)) place = ["--rojo", path.join(HERE, "places", `${loopbackProject(name)}.project.json`)];
 	else if (name === "character_tools" || name === "character_spawn") place = ["--rojo", BASEPLATE];
 	else place = ["--roots", emptyRoot(scratch)];
-	return { harness, text, seconds: loopbackSeconds(name), args: [...place, "--seconds", String(loopbackSeconds(name)), "--run-context", "loopback", ...roster, ...physics, "--animations", `${ANIMATIONS};${CLIPS}`] };
+	return { harness, text, seconds: loopbackSeconds(name), args: [...place, "--seconds", String(loopbackSeconds(name)), "--run-context", "loopback", ...roster, ...physics, ...mouse, "--animations", `${ANIMATIONS};${CLIPS}`] };
 }
 
 // The probes' project: a folder with nothing in it
