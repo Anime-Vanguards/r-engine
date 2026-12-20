@@ -1,0 +1,22 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_editable_mesh_errors/20261220T145522
+# captured: 2026-12-20
+add-face-2 error AddFace called with 2 vertices, currently only supports 3 or 4 vertices
+vertex-limit error Vertex count above limit
+bone-name-in-use error EditableMesh Error: Bone name already exists in the mesh
+bone-by-name-missing error No bone named "missing"
+bone-name-101 error EditableMesh Error: Bone name too long
+set-bone-name-in-use error EditableMesh Error: Bone name already exists in the mesh
+vertex-five-bones error Too many bone ids provided
+batch-get-mixed error Unexpected EditableMesh id type. Expected Vertex id, received Normal id
+batch-remove-invalid error Invalid faceId
+fixed-clear error EditableMesh is fixed-size, adding or removing elements is not allowed in-experience
+fixed-add-vertex error EditableMesh is fixed-size, adding or removing elements is not allowed in-experience
+new-corner-alpha ok 1
+id-debug-strings ok v1 f1 n1 u1 c1 b1
+shared-vertex-lists ok 2 2 2 2
+merge-map ok 0 0 6
+corrective-JawDrop-Funneler ok 1 1 1
+corrective-LeftCheekPuff-LeftEyeClosed ok 1 1 1
+corrective-LeftEyeClosed-RightEyeClosed error Unable to use actions together in a corrective
+corrective-JawDrop-JawDrop error Unable to use actions together in a corrective

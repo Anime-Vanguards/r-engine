@@ -55,14 +55,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"analytics LogCustomEvent 8 ok  [AnalyticsService: Invalid status.]\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "analytics LogCustomEvent 9 ok  [AnalyticsService: instance must be a Player object.]",
-			"why": "Studio 0.751 prints this line; r-engine prints \"analytics LogCustomEvent 9 ok  [AnalyticsService: Invalid status.]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "analytics LogCustomEvent 11 ok  [AnalyticsService: instance must be a Player object.]",
-			"why": "Studio 0.751 prints this line; r-engine prints \"analytics LogCustomEvent 11 ok  [AnalyticsService: Invalid status.]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
 			"line": "analytics LogCustomEvent 12 ok  [AnalyticsService: Event field eventName is invalid. Because the field is empty.]",
 			"why": "Studio 0.751 prints this line; r-engine prints \"analytics LogCustomEvent 12 ok  [AnalyticsService: Invalid status.]\" (recording 2026-12-18; cause not worked out yet)"
 		},
@@ -111,10 +103,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"analytics LogOnboardingFunnelStepEvent 5 ok  [AnalyticsService: Invalid status.]\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "analytics LogOnboardingFunnelStepEvent 6 ok  [AnalyticsService: instance must be a Player object.]",
-			"why": "Studio 0.751 prints this line; r-engine prints \"analytics LogOnboardingFunnelStepEvent 6 ok  [AnalyticsService: Invalid status.]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
 			"line": "subscription 8 error Invalid SubscriptionId [argument #2 expects a string, but table was passed]",
 			"why": "Studio 0.751 prints this line; r-engine prints \"subscription 8 error First argument to PromptSubscriptionPurchase must be a player [argument #2 expects a string, but table was passed]\" (recording 2026-12-18; cause not worked out yet)"
 		},
@@ -156,11 +144,7 @@
 	"engine_data_methods": [
 		{
 			"line": "GetAssetFetchStatus(): ok EnumItem(Enum.AssetFetchStatus.Failure)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"GetAssetFetchStatus(): ok EnumItem(Enum.AssetFetchStatus.None)\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "step bindings PreSimulation | PreSimulation's defer",
-			"why": "which frame holds a step: a binding runs on one of a 240 fps server's frames in four, and the probe looks at one frame; the recorded sessions' held none, r-engine's does"
+			"why": "an empty id's status is the session's: a Studio 0.751 play test's server reads Failure (both sessions), its clients Failure in one session and None in the next with nothing a script did changing it, and a server our own automation tool ran reads None (two sessions); r-engine, where nothing has asked for an empty id, reads None"
 		}
 	],
 	"events_fired": [
@@ -745,32 +729,6 @@
 		{
 			"line": "plain changes +BodyColors:Body Colors -HumanoidDescription:HumanoidDescription +HumanoidDescription:HumanoidDescription +BodyPartDescription:BodyPartDescription",
 			"why": "a running engine's DescendantAdded and DescendantRemoving during the apply: a description's colour writes give it BodyPartDescription children r-engine does not make, and ApplyDescriptionReset builds every body part and Animate's values again (r-engine reports that as not emulated)"
-		}
-	],
-	"logservice_text": [
-		{
-			"line": "nested-functions out MessageError[@41: parity-text named] trace [ServerScriptService.HarnessProbes.P005, line 276 - function Named / ServerScriptService.HarnessProbes.P005, line 279 - function Outer / ]",
-			"why": "Studio 0.751 prints this line; r-engine prints \"parity-text print\twith tab\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "level0 out MessageError[parity-text level0] trace [ServerScriptService.HarnessProbes.P005, line 286 / ]",
-			"why": "Studio 0.751 prints this line; r-engine prints \"level0 out MessageError[parity-text level0] trace [ReplicatedStorage.RInterfaceFixtures.logservice_text, line 295 / ]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "level2 out MessageError[@58: parity-text level2] trace [ServerScriptService.HarnessProbes.P005, line 291 - function Inner / ServerScriptService.HarnessProbes.P005, line 293 / ]",
-			"why": "Studio 0.751 prints this line; r-engine prints \"level2 out MessageError[@58: parity-text level2] trace [ReplicatedStorage.RInterfaceFixtures.logservice_text, line 300 - function Inner / ReplicatedStorage.RInt...\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "index out MessageError[@63: attempt to index nil with 'parity-text field'] trace [ServerScriptService.HarnessProbes.P005, line 298 / ]",
-			"why": "Studio 0.751 prints this line; r-engine prints \"index out MessageError[@63: attempt to index nil with 'parity-text field'] trace [ReplicatedStorage.RInterfaceFixtures.logservice_text, line 307 / ]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "handler out MessageError[@68: parity-text handler] trace [ServerScriptService.HarnessProbes.P005, line 303 / ]",
-			"why": "Studio 0.751 prints this line; r-engine prints \"handler out MessageError[@68: parity-text handler] trace [ReplicatedStorage.RInterfaceFixtures.logservice_text, line 312 / ]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "deferred out MessageError[@73: parity-text deferred] trace [ServerScriptService.HarnessProbes.P005, line 308 / ]",
-			"why": "Studio 0.751 prints this line; r-engine prints \"deferred out MessageError[@73: parity-text deferred] trace [ReplicatedStorage.RInterfaceFixtures.logservice_text, line 317 / ]\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"part_rules": [
@@ -1919,16 +1877,6 @@
 		{
 			"line": "ctx game ok \"workspace\" \"yo zzz\" \"ka plain\"",
 			"why": "the context a server's translation gets for the DataModel: Studio 0.751 picks the entry with context \"workspace\", r-engine another; not worked out (recording 2026-12-17)"
-		}
-	],
-	"task_states": [
-		{
-			"line": "errored defer [ScriptContext.Error: cannot resume non-suspended coroutine {@57} | MessageError: cannot resume non-suspended coroutine {} | MessageInfo: Stack Begin {} | MessageInfo: Script 'ServerScriptService.HarnessProbes.P036', Line 292 {@57} | MessageInfo: Stack End {}] after defer ok thread,deferred mark",
-			"why": "a Studio 0.751 play test logs a thread's uncaught error as a MessageError with the message alone, then its stack as MessageInfo lines between Stack Begin and Stack End; r-engine puts the stack in the error's text (ENG-NET-2's change to the log form follows) (recording 2026-12-18)"
-		},
-		{
-			"line": "errored delay ok thread [ScriptContext.Error: cannot resume non-suspended coroutine {@57} | MessageError: cannot resume non-suspended coroutine {} | MessageInfo: Stack Begin {} | MessageInfo: Script 'ServerScriptService.HarnessProbes.P036', Line 292 {@57} | MessageInfo: Stack End {}]",
-			"why": "a Studio 0.751 play test logs a thread's uncaught error as a MessageError with the message alone, then its stack as MessageInfo lines between Stack Begin and Stack End; r-engine puts the stack in the error's text (ENG-NET-2's change to the log form follows) (recording 2026-12-18)"
 		}
 	],
 	"query_params": [

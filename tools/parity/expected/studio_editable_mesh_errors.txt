@@ -1,5 +1,6 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/studio_editable_mesh_errors/2026-12-18-041926-4b1f13
-# captured: 2026-12-18
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/studio_editable_mesh_errors/20261220T145513
+# captured: 2026-12-20
 add-face-2 error AddFace called with 2 vertices, currently only supports 3 or 4 vertices
 vertex-limit error Vertex count above limit
 bone-name-in-use error EditableMesh Error: Bone name already exists in the mesh
@@ -8,14 +9,14 @@ bone-name-101 error EditableMesh Error: Bone name too long
 set-bone-name-in-use error EditableMesh Error: Bone name already exists in the mesh
 vertex-five-bones error Too many bone ids provided
 batch-get-mixed error Unexpected EditableMesh id type. Expected Vertex id, received Normal id
-batch-remove-invalid error @28: attempt to index nil with 'AddVertex'
-fixed-clear error @28: attempt to index nil with 'AddVertex'
-fixed-add-vertex error @28: attempt to index nil with 'AddVertex'
-new-corner-alpha error @28: attempt to index nil with 'AddVertex'
-id-debug-strings error @28: attempt to index nil with 'AddVertex'
-shared-vertex-lists error @28: attempt to index nil with 'AddVertex'
-merge-map error @115: attempt to index nil with 'AddVertex'
-corrective-JawDrop-Funneler error @133: attempt to index nil with 'AddBone'
-corrective-LeftCheekPuff-LeftEyeClosed error @133: attempt to index nil with 'AddBone'
-corrective-LeftEyeClosed-RightEyeClosed error @133: attempt to index nil with 'AddBone'
-corrective-JawDrop-JawDrop error @133: attempt to index nil with 'AddBone'
+batch-remove-invalid error Invalid faceId
+fixed-clear error EditableMesh is fixed-size, adding or removing elements is not allowed in-experience
+fixed-add-vertex error EditableMesh is fixed-size, adding or removing elements is not allowed in-experience
+new-corner-alpha ok 1
+id-debug-strings ok v1 f1 n1 u1 c1 b1
+shared-vertex-lists ok 2 2 2 2
+merge-map ok 0 0 6
+corrective-JawDrop-Funneler ok 1 1 1
+corrective-LeftCheekPuff-LeftEyeClosed ok 1 1 1
+corrective-LeftEyeClosed-RightEyeClosed error Unable to use actions together in a corrective
+corrective-JawDrop-JawDrop error Unable to use actions together in a corrective

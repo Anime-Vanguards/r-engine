@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 195 of 197 lines all 3 sessions print alike; frame time 206.2 fps (mean 4.85 ms, sd 2.02 ms, 3.00-17.05 ms over 60 Heartbeats) / 193.5 fps (mean 5.17 ms, sd 2.02 ms, 2.00-15.04 ms over 60 Heartbeats) / 238.1 fps (mean 4.20 ms, sd 1.00 ms, 2.02-7.06 ms over 60 Heartbeats); recording parity-server/engine_data_methods/2026-12-18-200104-736d9c
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 195 of 197 lines all 2 sessions print alike; frame time 193.2 fps (mean 5.18 ms, sd 2.50 ms, 2.97-14.97 ms over 60 Heartbeats) / 189.2 fps (mean 5.29 ms, sd 2.95 ms, 1.99-21.99 ms over 60 Heartbeats); recording parity-server/engine_data_methods/2026-12-20-182356-9e383e
+# captured: 2026-12-20
 ListEncryptedAssets: ok {}
 UnregisterDefaultEncryptionKey: ok 
 Preload(): error Argument 1 missing or nil
@@ -193,5 +193,5 @@ BindToSimulation(5): error Unable to cast double to Function
 BindToSimulation(f, x): error Unable to cast string to StepFrequency
 BindToAnimation(): error Argument 1 missing or nil
 IsResimulating: ok boolean(false)
-step bindings PreSimulation | PreSimulation's defer
+step bindings PreSimulation | PreSimulation's defer | animation 0.0167 0 | animation's defer | simulation first 0.0167 0 | simulation 0.0167 0 | simulation last 0.0167 0 | simulation first's defer | simulation's defer | simulation last's defer
 logged MessageInfo PARITYLOG info | MessageWarning PARITYLOG warn | MessageError PARITYLOG error | MessageWarning PARITYLOG log warning | MessageInfo PARITYLOG a

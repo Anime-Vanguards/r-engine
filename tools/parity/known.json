@@ -221,12 +221,6 @@
 			"why": "a smoothed DrawLine of one point plots its pixel twice at half: the client's colour comes out a level lower (254), r-engine's 255"
 		}
 	],
-	"engine_data_methods": [
-		{
-			"line": "GetAssetFetchStatus(): ok EnumItem(Enum.AssetFetchStatus.Failure)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"GetAssetFetchStatus(): ok EnumItem(Enum.AssetFetchStatus.None)\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"events_fired": [
 		{
 			"line": "step item-changed game.ItemChanged(Folder(Renamed) \"Name\"),game.ItemChanged(Workspace(Workspace) \"Gravity\"),game.ItemChanged(Workspace(Workspace) \"Gravity\")",
@@ -563,32 +557,6 @@
 		{
 			"line": "plain changes +BodyColors:Body Colors -HumanoidDescription:HumanoidDescription +HumanoidDescription:HumanoidDescription +BodyPartDescription:BodyPartDescription",
 			"why": "a running engine's DescendantAdded and DescendantRemoving during the apply: a description's colour writes give it BodyPartDescription children r-engine does not make, and ApplyDescriptionReset builds every body part and Animate's values again (r-engine reports that as not emulated)"
-		}
-	],
-	"logservice_text": [
-		{
-			"line": "nested-functions out MessageError[@41: parity-text named] trace [Players.Player.PlayerScripts.HarnessProbes.P005, line 276 - function Named / Players.Player.PlayerScripts.HarnessProbes.P005, line 279 - function Outer / ]",
-			"why": "Studio 0.751 prints this line; r-engine prints \"parity-text print\twith tab\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "level0 out MessageError[parity-text level0] trace [Players.Player.PlayerScripts.HarnessProbes.P005, line 286 / ]",
-			"why": "Studio 0.751 prints this line; r-engine prints \"level0 out MessageError[parity-text level0] trace [ReplicatedStorage.RInterfaceFixtures.logservice_text, line 295 / ]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "level2 out MessageError[@58: parity-text level2] trace [Players.Player.PlayerScripts.HarnessProbes.P005, line 291 - function Inner / Players.Player.PlayerScripts.HarnessProbes.P005, line 293 / ]",
-			"why": "Studio 0.751 prints this line; r-engine prints \"level2 out MessageError[@58: parity-text level2] trace [ReplicatedStorage.RInterfaceFixtures.logservice_text, line 300 - function Inner / ReplicatedStorage.RInt...\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "index out MessageError[@63: attempt to index nil with 'parity-text field'] trace [Players.Player.PlayerScripts.HarnessProbes.P005, line 298 / ]",
-			"why": "Studio 0.751 prints this line; r-engine prints \"index out MessageError[@63: attempt to index nil with 'parity-text field'] trace [ReplicatedStorage.RInterfaceFixtures.logservice_text, line 307 / ]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "handler out MessageError[@68: parity-text handler] trace [Players.Player.PlayerScripts.HarnessProbes.P005, line 303 / ]",
-			"why": "Studio 0.751 prints this line; r-engine prints \"handler out MessageError[@68: parity-text handler] trace [ReplicatedStorage.RInterfaceFixtures.logservice_text, line 312 / ]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "deferred out MessageError[@73: parity-text deferred] trace [Players.Player.PlayerScripts.HarnessProbes.P005, line 308 / ]",
-			"why": "Studio 0.751 prints this line; r-engine prints \"deferred out MessageError[@73: parity-text deferred] trace [ReplicatedStorage.RInterfaceFixtures.logservice_text, line 317 / ]\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"part_rules": [
@@ -1215,16 +1183,6 @@
 			"why": "Studio 0.751 lists 292 KeyCodes (268 the keyboard's and 24 the gamepad's here) and r-engine's API data, a 0.747 dump, 283 (259 and 24): the nine newer ones are in no public list yet"
 		}
 	],
-	"task_states": [
-		{
-			"line": "errored defer [ScriptContext.Error: cannot resume non-suspended coroutine {@57} | MessageError: cannot resume non-suspended coroutine {} | MessageInfo: Stack Begin {} | MessageInfo: Script 'Players.Player.PlayerScripts.HarnessProbes.P039', Line 292 {@57} | MessageInfo: Stack End {}] after defer ok thread,deferred mark",
-			"why": "a Studio 0.751 play test logs a thread's uncaught error as a MessageError with the message alone, then its stack as MessageInfo lines between Stack Begin and Stack End; r-engine puts the stack in the error's text (ENG-NET-2's change to the log form follows) (recording 2026-12-18)"
-		},
-		{
-			"line": "errored delay ok thread [ScriptContext.Error: cannot resume non-suspended coroutine {@57} | MessageError: cannot resume non-suspended coroutine {} | MessageInfo: Stack Begin {} | MessageInfo: Script 'Players.Player.PlayerScripts.HarnessProbes.P039', Line 292 {@57} | MessageInfo: Stack End {}]",
-			"why": "a Studio 0.751 play test logs a thread's uncaught error as a MessageError with the message alone, then its stack as MessageInfo lines between Stack Begin and Stack End; r-engine puts the stack in the error's text (ENG-NET-2's change to the log form follows) (recording 2026-12-18)"
-		}
-	],
 	"query_params": [
 		{
 			"line": "query exclude {{A}} ok Wall #1 1=A",
@@ -1335,52 +1293,6 @@
 		{
 			"line": "clone DataModel sh-parity-174535-cc5434.rbxlx cannot be cloned",
 			"why": "Studio 0.751 prints this line; r-engine prints \"clone DataModel <game> cannot be cloned\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"studio_editable_mesh_errors": [
-		{
-			"line": "batch-remove-invalid error @28: attempt to index nil with 'AddVertex'",
-			"why": "the probe keeps every mesh it makes, the 60,000-vertex one with them, so Studio's client has used up its editable memory by this case and CreateEditableMesh answers nil, as Roblox's reference says it does then; r-engine keeps no such budget, which differs by device"
-		},
-		{
-			"line": "fixed-clear error @28: attempt to index nil with 'AddVertex'",
-			"why": "the probe keeps every mesh it makes, the 60,000-vertex one with them, so Studio's client has used up its editable memory by this case and CreateEditableMesh answers nil, as Roblox's reference says it does then; r-engine keeps no such budget, which differs by device"
-		},
-		{
-			"line": "fixed-add-vertex error @28: attempt to index nil with 'AddVertex'",
-			"why": "the probe keeps every mesh it makes, the 60,000-vertex one with them, so Studio's client has used up its editable memory by this case and CreateEditableMesh answers nil, as Roblox's reference says it does then; r-engine keeps no such budget, which differs by device"
-		},
-		{
-			"line": "new-corner-alpha error @28: attempt to index nil with 'AddVertex'",
-			"why": "the probe keeps every mesh it makes, the 60,000-vertex one with them, so Studio's client has used up its editable memory by this case and CreateEditableMesh answers nil, as Roblox's reference says it does then; r-engine keeps no such budget, which differs by device"
-		},
-		{
-			"line": "id-debug-strings error @28: attempt to index nil with 'AddVertex'",
-			"why": "the probe keeps every mesh it makes, the 60,000-vertex one with them, so Studio's client has used up its editable memory by this case and CreateEditableMesh answers nil, as Roblox's reference says it does then; r-engine keeps no such budget, which differs by device"
-		},
-		{
-			"line": "shared-vertex-lists error @28: attempt to index nil with 'AddVertex'",
-			"why": "the probe keeps every mesh it makes, the 60,000-vertex one with them, so Studio's client has used up its editable memory by this case and CreateEditableMesh answers nil, as Roblox's reference says it does then; r-engine keeps no such budget, which differs by device"
-		},
-		{
-			"line": "merge-map error @115: attempt to index nil with 'AddVertex'",
-			"why": "the probe keeps every mesh it makes, the 60,000-vertex one with them, so Studio's client has used up its editable memory by this case and CreateEditableMesh answers nil, as Roblox's reference says it does then; r-engine keeps no such budget, which differs by device"
-		},
-		{
-			"line": "corrective-JawDrop-Funneler error @133: attempt to index nil with 'AddBone'",
-			"why": "the probe keeps every mesh it makes, the 60,000-vertex one with them, so Studio's client has used up its editable memory by this case and CreateEditableMesh answers nil, as Roblox's reference says it does then; r-engine keeps no such budget, which differs by device"
-		},
-		{
-			"line": "corrective-LeftCheekPuff-LeftEyeClosed error @133: attempt to index nil with 'AddBone'",
-			"why": "the probe keeps every mesh it makes, the 60,000-vertex one with them, so Studio's client has used up its editable memory by this case and CreateEditableMesh answers nil, as Roblox's reference says it does then; r-engine keeps no such budget, which differs by device"
-		},
-		{
-			"line": "corrective-LeftEyeClosed-RightEyeClosed error @133: attempt to index nil with 'AddBone'",
-			"why": "the probe keeps every mesh it makes, the 60,000-vertex one with them, so Studio's client has used up its editable memory by this case and CreateEditableMesh answers nil, as Roblox's reference says it does then; r-engine keeps no such budget, which differs by device"
-		},
-		{
-			"line": "corrective-JawDrop-JawDrop error @133: attempt to index nil with 'AddBone'",
-			"why": "the probe keeps every mesh it makes, the 60,000-vertex one with them, so Studio's client has used up its editable memory by this case and CreateEditableMesh answers nil, as Roblox's reference says it does then; r-engine keeps no such budget, which differs by device"
 		}
 	],
 	"studio_tween_service_curves": [

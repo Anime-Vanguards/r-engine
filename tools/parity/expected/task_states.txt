@@ -1,9 +1,9 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/task_states/2026-12-18-053143-10bda7
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 29 of 29 lines all 2 sessions print alike; frame time 121.8 fps (mean 8.21 ms, sd 5.46 ms, 2.02-37.15 ms over 60 Heartbeats) / 154.8 fps (mean 6.46 ms, sd 3.91 ms, 3.03-23.91 ms over 60 Heartbeats); recording parity/task_states/2026-12-20-155157-9df6c5
+# captured: 2026-12-20
 errored spawn before,after error cannot spawn non-suspended coroutine with arguments []
 errored three deep spawn []error cannot spawn non-suspended coroutine with arguments []
-errored defer [ScriptContext.Error: cannot resume non-suspended coroutine {@57} | MessageError: cannot resume non-suspended coroutine {} | MessageInfo: Stack Begin {} | MessageInfo: Script 'Players.Player.PlayerScripts.HarnessProbes.P039', Line 292 {@57} | MessageInfo: Stack End {}] after defer ok thread,deferred mark
-errored delay ok thread [ScriptContext.Error: cannot resume non-suspended coroutine {@57} | MessageError: cannot resume non-suspended coroutine {} | MessageInfo: Stack Begin {} | MessageInfo: Script 'Players.Player.PlayerScripts.HarnessProbes.P039', Line 292 {@57} | MessageInfo: Stack End {}]
+errored defer [ScriptContext.Error: cannot resume non-suspended coroutine {@63} | MessageError: cannot resume non-suspended coroutine {} | MessageInfo: Stack Begin {} | MessageInfo: Script '<probe>', Line @63 {@63} | MessageInfo: Stack End {}] after defer ok thread,deferred mark
+errored delay ok thread [ScriptContext.Error: cannot resume non-suspended coroutine {@63} | MessageError: cannot resume non-suspended coroutine {} | MessageInfo: Stack Begin {} | MessageInfo: Script '<probe>', Line @63 {@63} | MessageInfo: Stack End {}]
 running spawn error cannot spawn non-suspended coroutine with arguments []
 running defer then wait ok true / error Cannot call task.wait on a thread that is already 'deferred' in the task library []
 running defer twice error Cannot call task.defer on a thread that is already 'deferred' in the task library []

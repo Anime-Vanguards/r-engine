@@ -7,7 +7,7 @@ local ScriptContext = game:GetService("ScriptContext")
 P.sync()
 local Chunk = P.chunk()
 -- (the probe's own lines: a frame past them is whatever runs the probe)
-local ProbeLines = 190
+local ProbeLines = 196
 -- a logged stack's frames of the probe itself, as "@<line>[ - function <name>]"; the frames of whatever runs the probe are left out
 local function Frames(Text)
 	local Out = {}
@@ -36,9 +36,15 @@ local function TraceFrames(Trace)
 	return table.concat(Out, ",")
 end
 local Seen = {}
+-- (a logged stack's frame, a message of its own, names the script that runs the probe, as each harness calls it, and counts its
+-- lines from that script's first: <probe> and the probe's own line instead)
+local Frame = "Script '" .. string.gsub(Chunk, "%p", "%%%0") .. "', Line (%d+)"
 local Listener = LogService.MessageOut:Connect(function(Message, Kind)
 	if Kind ~= Enum.MessageType.MessageOutput then
-		table.insert(Seen, Kind.Name .. ": " .. string.split(Message, "\n")[1] .. " {" .. Frames(Message) .. "}")
+		local First = string.gsub(string.split(Message, "\n")[1], Frame, function(Line)
+			return "Script '<probe>', Line @" .. (tonumber(Line) - P.base)
+		end)
+		table.insert(Seen, Kind.Name .. ": " .. First .. " {" .. Frames(Message) .. "}")
 	end
 end)
 local ErrorListener = ScriptContext.Error:Connect(function(Message, Trace)

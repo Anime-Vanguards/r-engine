@@ -7,10 +7,19 @@
 -- members: EditableMesh:BatchGetValues, EditableMesh:BatchRemove, EditableMesh:Clear, EditableMesh:GetColorAlpha
 -- members: EditableMesh:IdDebugString, EditableMesh:GetVertexUVs, EditableMesh:GetVerticesWithUV, EditableMesh:MergeVertices
 -- members: EditableMesh:SetBoneName, EditableMesh:SetVertexBones, EditableMesh:SetFacsCorrectivePose
--- members: EditableMesh:GetFacsCorrectivePose, EditableMesh:GetFacsCorrectivePoses
+-- members: EditableMesh:GetFacsCorrectivePose, EditableMesh:GetFacsCorrectivePoses, EditableMesh:Destroy
 local AssetService = game:GetService("AssetService")
 local Facs = Enum.FacsActionUnit
 
+-- (each case's meshes are destroyed after it: a client that has used up its editable memory creates no more, and answers nil)
+local Made = {}
+local function keep(Mesh)
+	table.insert(Made, Mesh)
+	return Mesh
+end
+local function create()
+	return keep(AssetService:CreateEditableMesh())
+end
 local function check(Label, Call)
 	local Results = table.pack(pcall(Call))
 	if Results[1] then
@@ -22,9 +31,13 @@ local function check(Label, Call)
 	else
 		print(Label .. " error " .. P.err(Results[2]))
 	end
+	for _, Mesh in Made do
+		Mesh:Destroy()
+	end
+	table.clear(Made)
 end
 local function triangle()
-	local Mesh = AssetService:CreateEditableMesh()
+	local Mesh = create()
 	local A, B, C = Mesh:AddVertex(Vector3.new(0, 0, 0)), Mesh:AddVertex(Vector3.new(1, 0, 0)), Mesh:AddVertex(Vector3.new(0, 1, 0))
 	return Mesh, A, B, C, Mesh:AddTriangle(A, B, C)
 end
@@ -34,27 +47,27 @@ check("add-face-2", function()
 	return Mesh:AddFace(A, B) ~= nil
 end)
 check("vertex-limit", function()
-	local Mesh = AssetService:CreateEditableMesh()
+	local Mesh = create()
 	for Index = 1, 60000 do
 		Mesh:AddVertex(Vector3.new(Index, 0, 0))
 	end
 	return Mesh:AddVertex(Vector3.zero) ~= nil
 end)
 check("bone-name-in-use", function()
-	local Mesh = AssetService:CreateEditableMesh()
+	local Mesh = create()
 	Mesh:AddBone({ Name = "x", CFrame = CFrame.new(), Virtual = false })
 	return Mesh:AddBone({ Name = "x", CFrame = CFrame.new(), Virtual = false }) ~= nil
 end)
 check("bone-by-name-missing", function()
-	return AssetService:CreateEditableMesh():GetBoneByName("missing")
+	return create():GetBoneByName("missing")
 end)
 check("bone-name-101", function()
-	local Mesh = AssetService:CreateEditableMesh()
+	local Mesh = create()
 	local Bone = Mesh:AddBone({ Name = string.rep("y", 101), CFrame = CFrame.new(), Virtual = false })
 	return #Mesh:GetBoneName(Bone)
 end)
 check("set-bone-name-in-use", function()
-	local Mesh = AssetService:CreateEditableMesh()
+	local Mesh = create()
 	Mesh:AddBone({ Name = "a", CFrame = CFrame.new(), Virtual = false })
 	local B = Mesh:AddBone({ Name = "b", CFrame = CFrame.new(), Virtual = false })
 	Mesh:SetBoneName(B, "a")
@@ -81,13 +94,13 @@ check("batch-remove-invalid", function()
 end)
 check("fixed-clear", function()
 	local Mesh = triangle()
-	local Fixed = AssetService:CreateEditableMeshAsync(Content.fromObject(Mesh))
+	local Fixed = keep(AssetService:CreateEditableMeshAsync(Content.fromObject(Mesh)))
 	Fixed:Clear()
 	return #Fixed:GetVertices()
 end)
 check("fixed-add-vertex", function()
 	local Mesh = triangle()
-	local Fixed = AssetService:CreateEditableMeshAsync(Content.fromObject(Mesh))
+	local Fixed = keep(AssetService:CreateEditableMeshAsync(Content.fromObject(Mesh)))
 	return Fixed:AddVertex(Vector3.zero) ~= nil, #Fixed:GetVertices()
 end)
 -- a new corner's alpha, IdDebugString's text
@@ -109,7 +122,7 @@ check("shared-vertex-lists", function()
 end)
 -- MergeVertices' map
 check("merge-map", function()
-	local Mesh = AssetService:CreateEditableMesh()
+	local Mesh = create()
 	local V = {}
 	for Index, Position in { Vector3.new(0, 0, 0), Vector3.new(1, 0, 0), Vector3.new(0, 1, 0), Vector3.new(1, 0, 0), Vector3.new(1, 1, 0), Vector3.new(0, 1, 0) } do
 		V[Index] = Mesh:AddVertex(Position)
@@ -129,7 +142,7 @@ end)
 -- corrective poses: which pairs are valid, and what GetFacsCorrectivePose returns
 for _, Pair in { { Facs.JawDrop, Facs.Funneler }, { Facs.LeftCheekPuff, Facs.LeftEyeClosed }, { Facs.LeftEyeClosed, Facs.RightEyeClosed }, { Facs.JawDrop, Facs.JawDrop } } do
 	check("corrective-" .. Pair[1].Name .. "-" .. Pair[2].Name, function()
-		local Mesh = AssetService:CreateEditableMesh()
+		local Mesh = create()
 		local Bone = Mesh:AddBone({ Name = "v", CFrame = CFrame.new(), Virtual = true })
 		Mesh:SetFacsCorrectivePose({ Pair[1], Pair[2] }, { Bone }, { CFrame.new(0, 1, 0) })
 		local Bones, Frames = Mesh:GetFacsCorrectivePose({ Pair[1], Pair[2] })

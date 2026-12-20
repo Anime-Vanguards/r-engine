@@ -440,10 +440,15 @@ Try("BindToSimulation(5)", M(RunService, "BindToSimulation", 5))
 Try("BindToSimulation(f, x)", M(RunService, "BindToSimulation", function() end, "x"))
 Try("BindToAnimation()", M(RunService, "BindToAnimation"))
 Try("IsResimulating", M(RunService, "IsResimulating"))
+-- (one frame's order, that of the first frame a binding runs in: the bindings run on the 60 steps a second of the simulation, so most
+-- frames of a 240 fps session hold none)
 local Steps = {}
-local Watch = false
+local Watch, Ran = false, false
 local Pre = RunService.PreSimulation:Connect(function()
-	if Watch then
+	if Ran then
+		Watch = false
+	elseif Watch then
+		table.clear(Steps)
 		table.insert(Steps, "PreSimulation")
 		task.defer(function() table.insert(Steps, "PreSimulation's defer") end)
 	end
@@ -452,6 +457,7 @@ local Bound = {}
 local function Bind(Method, Label, Priority)
 	table.insert(Bound, RunService[Method](RunService, function(Delta, ...)
 		if Watch then
+			Ran = true
 			table.insert(Steps, `{Label} {string.format("%.4f", Delta)} {select("#", ...)}`)
 			task.defer(function() table.insert(Steps, Label .. "'s defer") end)
 		end
@@ -463,8 +469,12 @@ Bind("BindToSimulation", "simulation last", 3000)
 Bind("BindToAnimation", "animation", nil)
 task.wait()
 Watch = true
-task.wait()
-Watch = false
+for _ = 1, 60 do
+	task.wait()
+	if not Watch then
+		break
+	end
+end
 Pre:Disconnect()
 for _, Connection in Bound do
 	Connection:Disconnect()
