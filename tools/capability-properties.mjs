@@ -76,10 +76,15 @@ const CALLABLE = new Set([
 	"AudioEmitter.GetWorldCFrame",
 	"AudioListener.GetWorldCFrame",
 ]);
+// Methods Studio 0.751 answers otherwise than the 0.747 data: one that is no member any more, and one that needs another capability (a
+// client and a server our own automation tool ran: tools/parity/probes/method_capabilities_internal.luau; a Studio play test's:
+// method_capabilities.luau)
+const REMOVED = new Set(["HttpRbxApiService.GetDocumentationUrl"]);
+const NEEDS = new Map([["HttpService.RequestAccessTokenScopesAsync", "PluginOrOpenCloud"], ["InstanceRegistryService.GetIdentity", "PluginOrOpenCloud"]]);
 const methods = new Map();
 for (const c of [...security.classes, ...security.extend]) {
 	const permits = [...(c.methods || []).map((m) => [m.name, m.permits]), ...Object.entries(c.permits?.methods || {})];
-	for (const [name, { Call: call }] of permits) if (refusable(call) && !CALLABLE.has(`${c.name}.${name}`)) methods.set(`${c.name}.${name}`, [c.name, name, lacked(call).join(" | ")]);
+	for (const [name, { Call: call }] of permits) if (refusable(call) && !CALLABLE.has(`${c.name}.${name}`) && !REMOVED.has(`${c.name}.${name}`)) methods.set(`${c.name}.${name}`, [c.name, name, NEEDS.get(`${c.name}.${name}`) ?? lacked(call).join(" | ")]);
 }
 const calls = [...methods.values()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
 const callsText = [

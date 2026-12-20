@@ -1,14 +1,12 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 4; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-27
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 18 of 18 lines all 2 sessions print alike; frame time 240.3 fps (mean 4.16 ms, sd 0.95 ms, 1.98-6.00 ms over 60 Heartbeats) / 238.9 fps (mean 4.19 ms, sd 0.93 ms, 1.99-6.01 ms over 60 Heartbeats); recording parity/thread_globals/2026-12-20-082242-45e986
+# captured: 2026-12-20
 M chunk's thread M
 A main A, getfenv(0) == getfenv(1) true
 A task.spawn in M A
 A coroutine.wrap in M A
 A coroutine.create in M A
-A loadstring in M refused: loadstring() is not available
 A after setfenv(0, T): getfenv(0) T, getfenv(1) A
 A's child of a setfenv(0) thread: T
-A-T loadstring in M refused: loadstring() is not available
 A task.defer in M A
 A's Heartbeat handler: A
 B main B

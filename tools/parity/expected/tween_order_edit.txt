@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.748.0.7481526, an edit session's plugin code (script identity 5; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-01
+# engine: Roblox Studio 0.751.0.7511587, a Studio edit session's plugin code (run by Studio's MCP server, nothing playing; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-edit/tween_order_edit/2026-12-20-074400-788210
+# captured: 2026-12-20
 play-order debfac
 two-steps cba fedcba
 cancel-b fedcba xbfedca edcfa
@@ -9,13 +9,13 @@ cancel-then-play fedcba xbfedca edcfa bedcfa
 cancel-play-same fedcba xcrcedfba rcedfba
 pause-c fedcba fedba cedfba
 pause-play-same fedcba cedfba
-complete-b-e fedcba fe+edcb+ba dcfa
+complete-b-e fedcba
 zero-all f+fe+ed+dc+cb+ba+a
 zero-mixed fed+dcb+ba fcea
 complete-and-cancel fdcba xbe+efdca dcfa
-completed-handler-cancels fedcba fedcb+ba xdecf ecf
-completed-plays edcba edcb+ba fdcea
-delay-b fedca fedcba
+completed-handler-cancels fedcba
+completed-plays edcba
+delay-b fedca
 cancel-delayed fedca xbfedca edcfa
 override-c fedcba xccedfba cedfba
 override-after-new fedcba xccfedgba cfedgba
@@ -27,8 +27,8 @@ pause-override-resume-same fedcba xc xcedfba edfbasCaCa edfba
 replay-old-owner fedcba xccedfba cedfba xccedfba cedfba
 override-completed-owner fedc+cba edfba cedfba
 override-partial fedcba qfedcba xccfedqba cfedqba
-many ABCDEFGHIJKLMNOPQRST ABC+CDEF+FGHI+IJKL+LMNO+OPQR+RST GHAJKDMNEPQBST xDGHAJMNEPQBST HAJGMNEPQBST KHAJGMNEPQBST K+F+CHAJ+IGMNEPQBST HAJKGMNEPQBST
+many ABCDEFGHIJKLMNOPQRST xDABCEFGHIJLMNOPQRST BCAEFGHIJLMNOPQRST KCAEFGHIJBLMNOPQRST KC+CAEF+FGHI+IJBL+LMNO+OPQR+RST HAJBEMNKPQGST
 speeds cancel-play-same=1.0 pause-play-same=1.0
-cframe Linear rot=lerp half=lerp move=lerp tiny=lerp near-half=lerp far=lerp
-cframe Quad rot=lerp half=lerp move=lerp tiny=lerp near-half=lerp far=lerp
-cframe Back rot=lerp half=lerp move=lerp tiny=lerp near-half=lerp far=lerp
+cframe Linear rot=lerp/end-off half=lerp/end-off move=lerp/end-off tiny=lerp/end-off near-half=lerp/end-off far=lerp/end-off
+cframe Quad rot=lerp/end-off half=lerp/end-off move=lerp/end-off tiny=lerp/end-off near-half=lerp/end-off far=lerp/end-off
+cframe Back rot=none/end-off half=none/end-off move=none/end-off tiny=none/end-off near-half=none/end-off far=none/end-off

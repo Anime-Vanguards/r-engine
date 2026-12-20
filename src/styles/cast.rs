@@ -143,11 +143,70 @@ fn type_name(value: &Value) -> &'static str {
         Value::Dom(variant) => match **variant {
             Variant::BrickColor(_) => "BrickColor",
             Variant::CFrame(_) => "CFrame",
+            // (how a buffer a rule holds reaches a cast: resolve.rs)
+            Variant::BinaryString(_) => "buffer",
+            Variant::Ray(_) => "Ray",
+            Variant::Region3(_) => "Region3",
+            Variant::Region3int16(_) => "Region3int16",
+            Variant::Vector2int16(_) => "Vector2int16",
+            Variant::Vector3int16(_) => "Vector3int16",
+            Variant::PhysicalProperties(_) => "PhysicalProperties",
+            Variant::Faces(_) => "Faces",
+            Variant::Axes(_) => "Axes",
             _ => "Variant",
         },
-        Value::TweenInfo(_) => "Variant",
+        Value::TweenInfo(_) => "TweenInfo",
         Value::Lua(_) => "Variant",
     }
+}
+
+/// A datatype a rule holds as a string property takes it: its text as `tostring` writes it, with no warning (Studio 0.751, a play test's
+/// client and server: tools/parity/probes/studio_style_text_values.luau). None for a value that is none of these.
+fn datatype_text(reflection: &Reflection, value: &Value) -> Option<String> {
+    use lune_roblox::datatypes::types as lune;
+    let nine = |component: f32| lune::format_g(f64::from(component), 9);
+    let six = |number: f64| lune::format_g(number, 6);
+    let item = |id| &*reflection.enum_item_info(id).name;
+    Some(match value {
+        Value::UDim(udim) => lune::UDim::from(*udim).to_string(),
+        Value::UDim2(udim2) => lune::UDim2::from(*udim2).to_string(),
+        Value::Vector2(vector) => lune::Vector2::from(*vector).to_string(),
+        Value::Vector3(vector) => format!("{}, {}, {}", nine(vector.x), nine(vector.y), nine(vector.z)),
+        Value::Rect(rect) => lune::Rect::from(*rect).to_string(),
+        Value::NumberRange(range) => lune::NumberRange::from(*range).to_string(),
+        Value::NumberSequence(sequence) => lune::NumberSequence::from((**sequence).clone()).to_string(),
+        Value::ColorSequence(sequence) => lune::ColorSequence::from((**sequence).clone()).to_string(),
+        Value::Font(font) => format!("Font {{ Family = {}, Weight = {}, Style = {} }}", font.family, item(font.weight), item(font.style)),
+        Value::TweenInfo(info) => format!(
+            "Time:{} DelayTime:{} RepeatCount:{} Reverses:{} EasingDirection:{} EasingStyle:{}",
+            six(info.time),
+            six(info.delay_time),
+            info.repeat_count,
+            if info.reverses { "True" } else { "False" },
+            item(info.easing_direction),
+            item(info.easing_style),
+        ),
+        Value::Dom(variant) => match &**variant {
+            Variant::BrickColor(color) => lune::BrickColor::from(*color).to_string(),
+            Variant::CFrame(cframe) => lune::CFrame::from(*cframe).to_string(),
+            Variant::Ray(ray) => lune::Ray::from(*ray).to_string(),
+            Variant::Region3(region) => lune::Region3::from(*region).to_string(),
+            Variant::Region3int16(region) => lune::Region3int16::from(*region).to_string(),
+            Variant::Vector2int16(vector) => lune::Vector2int16::from(*vector).to_string(),
+            Variant::Vector3int16(vector) => lune::Vector3int16::from(*vector).to_string(),
+            Variant::PhysicalProperties(dom::PhysicalProperties::Custom(physical)) => lune::PhysicalProperties::from(*physical).to_string(),
+            Variant::Faces(faces) => held(&["Right", "Top", "Back", "Left", "Bottom", "Front"], faces.bits()),
+            Variant::Axes(axes) => held(&["X", "Y", "Z"], axes.bits()),
+            Variant::BinaryString(bytes) => format!("buffer {{ Size = {} }}", AsRef::<[u8]>::as_ref(bytes).len()),
+            _ => return None,
+        },
+        _ => return None,
+    })
+}
+
+/// The names of the bits set, the first name the lowest
+fn held(names: &[&str], bits: u8) -> String {
+    names.iter().enumerate().filter(|(bit, _)| (bits >> bit) & 1 == 1).map(|(_, name)| *name).collect::<Vec<_>>().join(", ")
 }
 
 fn failed(from: &Value, to: &str) -> String {
@@ -238,7 +297,10 @@ pub(crate) fn cast(engine: &Engine, info: &PropertyInfo, value: &Value) -> Cast 
                     Str::from(format!("{}, {}, {}", g(color.r), g(color.g), g(color.b)))
                 }
                 Value::EnumItem(item) => Str::from(&*reflection.enum_item_info(*item).name),
-                _ => return Cast::Failed(failed(value, "string")),
+                _ => match datatype_text(reflection, value) {
+                    Some(text) => Str::from(text),
+                    None => return Cast::Failed(failed(value, "string")),
+                },
             };
             Cast::Value(Value::String(text))
         }

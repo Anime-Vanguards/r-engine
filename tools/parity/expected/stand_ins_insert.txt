@@ -1,0 +1,11 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/stand_ins_insert/20261220T060128Z-1b74
+# captured: 2026-12-20
+InsertService.GetFreeDecals held: raises thread is not yieldable
+InsertService.GetFreeDecalsAsync held: raises thread is not yieldable
+InsertService.GetFreeModels held: raises thread is not yieldable
+InsertService.GetFreeModelsAsync held: raises thread is not yieldable
+InsertService.GetLatestAssetVersionAsync held: raises thread is not yieldable
+InsertService.LoadAsset: InsertService cannot be used to load assets from the client
+InsertService.LoadAssetVersion: InsertService cannot be used to load assets from the client
+InsertService.loadAsset: InsertService cannot be used to load assets from the client

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 206 of 206 lines all 2 sessions print alike; frame time 218.6 fps (mean 4.58 ms, sd 2.48 ms, 2.00-18.04 ms over 60 Heartbeats) / 234.2 fps (mean 4.27 ms, sd 1.19 ms, 3.00-12.03 ms over 60 Heartbeats); recording parity/stand_ins/2026-12-20-082243-16115e
+# captured: 2026-12-20
 AudioAnalyzer.GetConnectedWires: 1 table
 AudioAnalyzer.GetInputPins: 1 table
 AudioAnalyzer.GetOutputPins: 1 table
@@ -94,7 +94,7 @@ AudioWindSynthesizer.GetInputPins: 1 table
 AudioWindSynthesizer.GetOutputPins: 1 table
 AvatarCreationService.GetValidationRules: 1 table
 AvatarEditorService.GetAccessoryType: 1 AccessoryType
-BadgeService.GetUserBadgesAsync: 1 table
+BadgeService.GetUserBadgesAsync: raises GetUserBadgesAsync: Can only query local player from client.
 BadgeService.IsDisabled: 1 boolean
 BadgeService.IsLegal: 1 boolean
 BasePart.GetTouchingParts: 1 table
@@ -191,17 +191,12 @@ AvatarEditorService.GetRecommendedBundles held: raises thread is not yieldable
 AvatarEditorService.GetRecommendedBundlesAsync held: raises thread is not yieldable
 AvatarEditorService.SearchCatalog held: raises thread is not yieldable
 AvatarEditorService.SearchCatalogAsync held: raises thread is not yieldable
-BadgeService.CheckUserBadgesAsync held: raises thread is not yieldable
-BadgeService.UserHasBadge held: raises thread is not yieldable
+BadgeService.CheckUserBadgesAsync held: raises CheckUserBadgesAsync: Can only query local player from client.
+BadgeService.UserHasBadge held: raises UserHasBadgeAsync: can only query local player
 CaptureService.CheckUploadCaptureStatusAsync held: raises thread is not yieldable
 CaptureService.StartVideoCaptureAsync held: raises thread is not yieldable
 GroupService.GetAlliesAsync held: raises thread is not yieldable
 GroupService.GetEnemiesAsync held: raises thread is not yieldable
-InsertService.GetFreeDecals held: raises thread is not yieldable
-InsertService.GetFreeDecalsAsync held: raises thread is not yieldable
-InsertService.GetFreeModels held: raises thread is not yieldable
-InsertService.GetFreeModelsAsync held: raises thread is not yieldable
-InsertService.GetLatestAssetVersionAsync held: raises thread is not yieldable
 MarketplaceService.PlayerOwnsAssetAsync held: raises thread is not yieldable
 RecommendationService.RemoveItemAsync held: raises thread is not yieldable
 SceneAnalysisService.GetScriptMemoryAsync held: raises thread is not yieldable

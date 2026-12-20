@@ -1,0 +1,74 @@
+# engine: Roblox Studio 0.752.400.7521760 (--headless), a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 72 of 72 lines all 3 sessions print alike; frame time 238.3 fps (mean 4.20 ms, sd 1.03 ms, 2.00-10.08 ms over 60 Heartbeats) / 238.9 fps (mean 4.19 ms, sd 0.84 ms, 2.99-6.07 ms over 60 Heartbeats) / 228.1 fps (mean 4.38 ms, sd 2.10 ms, 0.00-16.00 ms over 60 Heartbeats); recording parity-server/studio_style_value_types/2026-12-20-072136-60d4ff
+# captured: 2026-12-20
+Ray Size {1, 2, 3}, {0, 1, 0} | 1 Failed to apply StyleRule property 'Size' from 'TypesRule': Unable to cast Ray to UDim2
+Ray Rotation {1, 2, 3}, {0, 1, 0} | 1 Failed to apply StyleRule property 'Rotation' from 'TypesRule': Unable to cast Ray to float
+Ray Visible {1, 2, 3}, {0, 1, 0} | 1 Failed to apply StyleRule property 'Visible' from 'TypesRule': Unable to cast Ray to bool
+Ray Text {1, 2, 3}, {0, 1, 0} | 0 
+Ray BackgroundColor3 {1, 2, 3}, {0, 1, 0} | 1 Failed to apply StyleRule property 'BackgroundColor3' from 'TypesRule': Unable to cast Ray to Color3
+Ray TextXAlignment {1, 2, 3}, {0, 1, 0} | 1 Failed to apply StyleRule property 'TextXAlignment' from 'TypesRule': Variant cast failed
+Region3 Size 3, 5, 8, 1, 0, 0, 0, 1, 0, 0, 0, 1; 4, 6, 10 | 1 Failed to apply StyleRule property 'Size' from 'TypesRule': Unable to cast Region3 to UDim2
+Region3 Rotation 3, 5, 8, 1, 0, 0, 0, 1, 0, 0, 0, 1; 4, 6, 10 | 1 Failed to apply StyleRule property 'Rotation' from 'TypesRule': Unable to cast Region3 to float
+Region3 Visible 3, 5, 8, 1, 0, 0, 0, 1, 0, 0, 0, 1; 4, 6, 10 | 1 Failed to apply StyleRule property 'Visible' from 'TypesRule': Unable to cast Region3 to bool
+Region3 Text 3, 5, 8, 1, 0, 0, 0, 1, 0, 0, 0, 1; 4, 6, 10 | 0 
+Region3 BackgroundColor3 3, 5, 8, 1, 0, 0, 0, 1, 0, 0, 0, 1; 4, 6, 10 | 1 Failed to apply StyleRule property 'BackgroundColor3' from 'TypesRule': Unable to cast Region3 to Color3
+Region3 TextXAlignment 3, 5, 8, 1, 0, 0, 0, 1, 0, 0, 0, 1; 4, 6, 10 | 1 Failed to apply StyleRule property 'TextXAlignment' from 'TypesRule': Variant cast failed
+Region3int16 Size 1, -2, 3; 4, 5, 6 | 1 Failed to apply StyleRule property 'Size' from 'TypesRule': Unable to cast Region3int16 to UDim2
+Region3int16 Rotation 1, -2, 3; 4, 5, 6 | 1 Failed to apply StyleRule property 'Rotation' from 'TypesRule': Unable to cast Region3int16 to float
+Region3int16 Visible 1, -2, 3; 4, 5, 6 | 1 Failed to apply StyleRule property 'Visible' from 'TypesRule': Unable to cast Region3int16 to bool
+Region3int16 Text 1, -2, 3; 4, 5, 6 | 0 
+Region3int16 BackgroundColor3 1, -2, 3; 4, 5, 6 | 1 Failed to apply StyleRule property 'BackgroundColor3' from 'TypesRule': Unable to cast Region3int16 to Color3
+Region3int16 TextXAlignment 1, -2, 3; 4, 5, 6 | 1 Failed to apply StyleRule property 'TextXAlignment' from 'TypesRule': Variant cast failed
+Vector2int16 Size 1, -2 | 1 Failed to apply StyleRule property 'Size' from 'TypesRule': Unable to cast Vector2int16 to UDim2
+Vector2int16 Rotation 1, -2 | 1 Failed to apply StyleRule property 'Rotation' from 'TypesRule': Unable to cast Vector2int16 to float
+Vector2int16 Visible 1, -2 | 1 Failed to apply StyleRule property 'Visible' from 'TypesRule': Unable to cast Vector2int16 to bool
+Vector2int16 Text 1, -2 | 0 
+Vector2int16 BackgroundColor3 1, -2 | 1 Failed to apply StyleRule property 'BackgroundColor3' from 'TypesRule': Unable to cast Vector2int16 to Color3
+Vector2int16 TextXAlignment 1, -2 | 1 Failed to apply StyleRule property 'TextXAlignment' from 'TypesRule': Variant cast failed
+Vector3int16 Size 1, -2, 3 | 1 Failed to apply StyleRule property 'Size' from 'TypesRule': Unable to cast Vector3int16 to UDim2
+Vector3int16 Rotation 1, -2, 3 | 1 Failed to apply StyleRule property 'Rotation' from 'TypesRule': Unable to cast Vector3int16 to float
+Vector3int16 Visible 1, -2, 3 | 1 Failed to apply StyleRule property 'Visible' from 'TypesRule': Unable to cast Vector3int16 to bool
+Vector3int16 Text 1, -2, 3 | 0 
+Vector3int16 BackgroundColor3 1, -2, 3 | 1 Failed to apply StyleRule property 'BackgroundColor3' from 'TypesRule': Unable to cast Vector3int16 to Color3
+Vector3int16 TextXAlignment 1, -2, 3 | 1 Failed to apply StyleRule property 'TextXAlignment' from 'TypesRule': Variant cast failed
+PhysicalProperties Size 2, 0.25, 0.5, 3, 4, 1 | 1 Failed to apply StyleRule property 'Size' from 'TypesRule': Unable to cast PhysicalProperties to UDim2
+PhysicalProperties Rotation 2, 0.25, 0.5, 3, 4, 1 | 1 Failed to apply StyleRule property 'Rotation' from 'TypesRule': Unable to cast PhysicalProperties to float
+PhysicalProperties Visible 2, 0.25, 0.5, 3, 4, 1 | 1 Failed to apply StyleRule property 'Visible' from 'TypesRule': Unable to cast PhysicalProperties to bool
+PhysicalProperties Text 2, 0.25, 0.5, 3, 4, 1 | 0 
+PhysicalProperties BackgroundColor3 2, 0.25, 0.5, 3, 4, 1 | 1 Failed to apply StyleRule property 'BackgroundColor3' from 'TypesRule': Unable to cast PhysicalProperties to Color3
+PhysicalProperties TextXAlignment 2, 0.25, 0.5, 3, 4, 1 | 1 Failed to apply StyleRule property 'TextXAlignment' from 'TypesRule': Variant cast failed
+Faces Size Right, Front | 1 Failed to apply StyleRule property 'Size' from 'TypesRule': Unable to cast Faces to UDim2
+Faces Rotation Right, Front | 1 Failed to apply StyleRule property 'Rotation' from 'TypesRule': Unable to cast Faces to float
+Faces Visible Right, Front | 1 Failed to apply StyleRule property 'Visible' from 'TypesRule': Unable to cast Faces to bool
+Faces Text Right, Front | 0 
+Faces BackgroundColor3 Right, Front | 1 Failed to apply StyleRule property 'BackgroundColor3' from 'TypesRule': Unable to cast Faces to Color3
+Faces TextXAlignment Right, Front | 1 Failed to apply StyleRule property 'TextXAlignment' from 'TypesRule': Variant cast failed
+Axes Size Z | 1 Failed to apply StyleRule property 'Size' from 'TypesRule': Unable to cast Axes to UDim2
+Axes Rotation Z | 1 Failed to apply StyleRule property 'Rotation' from 'TypesRule': Unable to cast Axes to float
+Axes Visible Z | 1 Failed to apply StyleRule property 'Visible' from 'TypesRule': Unable to cast Axes to bool
+Axes Text Z | 0 
+Axes BackgroundColor3 Z | 1 Failed to apply StyleRule property 'BackgroundColor3' from 'TypesRule': Unable to cast Axes to Color3
+Axes TextXAlignment Z | 1 Failed to apply StyleRule property 'TextXAlignment' from 'TypesRule': Variant cast failed
+buffer Size 'abc' | 1 Failed to apply StyleRule property 'Size' from 'TypesRule': Unable to cast buffer to UDim2
+buffer Rotation 'abc' | 1 Failed to apply StyleRule property 'Rotation' from 'TypesRule': Unable to cast buffer to float
+buffer Visible 'abc' | 1 Failed to apply StyleRule property 'Visible' from 'TypesRule': Unable to cast buffer to bool
+buffer Text 'abc' | 0 
+buffer BackgroundColor3 'abc' | 1 Failed to apply StyleRule property 'BackgroundColor3' from 'TypesRule': Unable to cast buffer to Color3
+buffer TextXAlignment 'abc' | 1 Failed to apply StyleRule property 'TextXAlignment' from 'TypesRule': Variant cast failed
+TweenInfo Size Time:1.5 DelayTime:0.25 RepeatCount:3 Reverses:True EasingDirection:InOut EasingStyle:Bounce | 1 Failed to apply StyleRule property 'Size' from 'TypesRule': Unable to cast TweenInfo to UDim2
+TweenInfo Rotation Time:1.5 DelayTime:0.25 RepeatCount:3 Reverses:True EasingDirection:InOut EasingStyle:Bounce | 1 Failed to apply StyleRule property 'Rotation' from 'TypesRule': Unable to cast TweenInfo to float
+TweenInfo Visible Time:1.5 DelayTime:0.25 RepeatCount:3 Reverses:True EasingDirection:InOut EasingStyle:Bounce | 1 Failed to apply StyleRule property 'Visible' from 'TypesRule': Unable to cast TweenInfo to bool
+TweenInfo Text Time:1.5 DelayTime:0.25 RepeatCount:3 Reverses:True EasingDirection:InOut EasingStyle:Bounce | 0 
+TweenInfo BackgroundColor3 Time:1.5 DelayTime:0.25 RepeatCount:3 Reverses:True EasingDirection:InOut EasingStyle:Bounce | 1 Failed to apply StyleRule property 'BackgroundColor3' from 'TypesRule': Unable to cast TweenInfo to Color3
+TweenInfo TextXAlignment Time:1.5 DelayTime:0.25 RepeatCount:3 Reverses:True EasingDirection:InOut EasingStyle:Bounce | 1 Failed to apply StyleRule property 'TextXAlignment' from 'TypesRule': Variant cast failed
+query in true false false | changed Open=true
+query gui out true false false | changed 
+query conditions changed out true false false | changed 
+query frame out of its gui true false false | changed 
+query frame back in its gui true false false | changed 
+query gui back true false false | changed 
+query frame out true false false | changed 
+query frame back true false false | changed 
+query itself out true false false | changed 
+query itself back true false false | changed 
+query in a Folder true false false | changed 
+query gui destroyed true false false | changed 

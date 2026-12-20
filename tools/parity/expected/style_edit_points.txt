@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, an edit session's plugin code (script identity 5; Workspace.SignalBehavior Deferred); 0.749.0.7491426 alike
-# captured: 2026-12-01
+# engine: Roblox Studio 0.751.0.7511587, a Studio edit session's plugin code (run by Studio's MCP server, nothing playing; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-edit/style_edit_points/2026-12-20-064227-925ab3
+# captured: 2026-12-20
 styled at the start f0.1 q- g0.0
 rule B1 B1 f0.1 q- g0.0,act,BL,dB1 f0.6,dBL,RS,PR,S,SG,dRS,dPR
 rule dB1 B1 f0.1 q- g0.0,BL,dB1,act,dBL,RS,PR,dRS,dPR | B1,BL,dB1 f0.6,dBL,RS,PR,S,SG,dRS,dPR

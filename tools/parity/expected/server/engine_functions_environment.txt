@@ -1,0 +1,6 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/engine_functions_environment/20261220T060255Z-31d8
+# captured: 2026-12-20
+info getfenv [C] -1 getfenv a 0 true
+info setfenv [C] -1 setfenv a 0 true
+info loadstring [C] -1 loadstring a 0 true

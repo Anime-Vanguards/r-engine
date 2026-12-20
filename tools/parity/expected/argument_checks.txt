@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 704 of 704 lines all 2 sessions print alike; frame time 238.3 fps (mean 4.20 ms, sd 0.93 ms, 2.00-7.01 ms over 60 Heartbeats) / 239 fps (mean 4.18 ms, sd 1.05 ms, 1.98-6.01 ms over 60 Heartbeats); recording parity/argument_checks/2026-12-20-074814-5a8eb2
+# captured: 2026-12-20
 int64: Argument 2 missing or nil <- nil
 int64: Unable to cast value to Object <- true  5  0  -2.5  nan  inf  2^40  '5'  ' 5 '
 int64: Unable to cast string to int64 <- 'x'  ''  '5.5'  '1e2'  '0x10'  'true'  'False'
@@ -99,39 +99,6 @@ int: Unable to cast Random to int <- Random
 int: Unable to cast buffer to int <- buffer
 int: Unable to cast InstanceRef to int <- handle
 int: Unable to cast EventInstance to int <- signal
-int yields: Argument 2 missing or nil <- nil
-int yields: Argument 1 missing or nil <- true  5  0  -2.5  nan  inf  2^40  '5'  ' 5 '
-int yields: Unable to cast string to int <- 'x'  ''  '5.5'  '1e2'  '0x10'  'true'  'False'
-int yields: Unable to cast Array to int <- {}  {1}  {1,a=1}  {nil,1}  {Instance}  {print}
-int yields: Unable to cast Dictionary to int <- {a=1}  {[2]=1}  {a=print}
-int yields: Invalid table key type used <- {[true]=1}
-int yields: Unable to cast Function to int <- function  lfunction
-int yields: Unable to cast Instance to int <- Instance
-int yields: Unable to cast Vector3 to int <- Vector3
-int yields: Unable to cast Vector2 to int <- Vector2
-int yields: Unable to cast CoordinateFrame to int <- CFrame
-int yields: Unable to cast Material to int <- EnumItem
-int yields: Unable to cast null to int <- Enum  Enums  thread  newproxy
-int yields: Unable to cast Color3 to int <- Color3
-int yields: Unable to cast BrickColor to int <- BrickColor
-int yields: Unable to cast UDim2 to int <- UDim2
-int yields: Unable to cast UDim to int <- UDim
-int yields: Unable to cast NumberRange to int <- NumberRange
-int yields: Unable to cast NumberSequence to int <- NumberSequence
-int yields: Unable to cast Rect2D to int <- Rect
-int yields: Unable to cast Ray to int <- Ray
-int yields: Unable to cast Region3 to int <- Region3
-int yields: Unable to cast Vector3int16 to int <- Vector3int16
-int yields: Unable to cast Font to int <- Font
-int yields: Unable to cast TweenInfo to int <- TweenInfo
-int yields: Unable to cast Content to int <- Content
-int yields: Unable to cast RaycastParams to int <- RaycastParams
-int yields: Unable to cast DateTime to int <- DateTime
-int yields: Unable to cast SharedTable to int <- SharedTable
-int yields: Unable to cast Random to int <- Random
-int yields: Unable to cast buffer to int <- buffer
-int yields: Unable to cast InstanceRef to int <- handle
-int yields: Unable to cast EventInstance to int <- signal
 float: Argument 1 missing or nil <- nil
 float: ran <- true  5  0  -2.5  2^40  '5'  '5.5'  ' 5 '  '1e2'  '0x10'
 float: Unable to cast string to float <- 'x'  ''  'true'  'False'
@@ -736,110 +703,4 @@ Variant: Invalid table key type used <- {[true]=1}
 Tuple: Unable to cast double to ChatCallbackType <- nil  true  5  0  -2.5  nan  inf  2^40  'x'  ''  '5'  '5.5'  ' 5 '  '1e2'  '0x10'  'true'  'False'  {}  {1}  {a=1}  {1,a=1}  {nil,1}  {[2]=1}  {Instance}  {print}  {a=print}  function  lfunction  Instance  Vector3  Vector2  CFrame  EnumItem  Enum  Enums  Color3  BrickColor  UDim2  UDim  NumberRange  NumberSequence  Rect  Ray  Region3  Vector3int16  Font  TweenInfo  Content  RaycastParams  DateTime  SharedTable  Random  buffer  thread  newproxy  handle  signal
 Tuple: Invalid table key type used <- {[true]=1}
 more than it takes: Argument 1 missing or nil <- nil  true  5  0  -2.5  nan  inf  2^40  'x'  ''  '5'  '5.5'  ' 5 '  '1e2'  '0x10'  'true'  'False'  {}  {1}  {a=1}  {1,a=1}  {nil,1}  {[2]=1}  {[true]=1}  {Instance}  {print}  {a=print}  function  lfunction  Instance  Vector3  Vector2  CFrame  EnumItem  Enum  Enums  Color3  BrickColor  UDim2  UDim  NumberRange  NumberSequence  Rect  Ray  Region3  Vector3int16  Font  TweenInfo  Content  RaycastParams  DateTime  SharedTable  Random  buffer  thread  newproxy  handle  signal
-text -5: int Argument 4 missing or nil | float ran | int yields Argument 1 missing or nil | int64 Unable to cast value to Object
-text +5: int Argument 4 missing or nil | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text 5.: int Argument 4 missing or nil | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text .5: int Argument 4 missing or nil | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text .: int Unable to cast string to int | float Unable to cast string to float | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text -: int Unable to cast string to int | float Unable to cast string to float | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text +: int Unable to cast string to int | float Unable to cast string to float | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text e5: int Unable to cast string to int | float Unable to cast string to float | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text 5e: int Unable to cast string to int | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text 5e+: int Unable to cast string to int | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text inf: int Argument 4 missing or nil | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text infx: int Unable to cast string to int | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text Infinity: int Argument 4 missing or nil | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text nanx: int Unable to cast string to int | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text 1e400: int Argument 4 missing or nil | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text 0x: int Unable to cast string to int | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text 0xg: int Unable to cast string to int | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text 0x.8: int Argument 4 missing or nil | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text 0b1: int Unable to cast string to int | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text 5 5: int Unable to cast string to int | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text 5x: int Unable to cast string to int | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text x5: int Unable to cast string to int | float Unable to cast string to float | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text ?5: int Argument 4 missing or nil | float ran | int yields Argument 1 missing or nil | int64 Unable to cast value to Object
-text 5?: int Argument 4 missing or nil | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text 5?x: int Argument 4 missing or nil | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text ?: int Unable to cast string to int | float Unable to cast string to float | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text  : int Unable to cast string to int | float Unable to cast string to float | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text 1_000: int Unable to cast string to int | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text -0x10: int Argument 4 missing or nil | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text 0x1p4: int Argument 4 missing or nil | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text 0x1p: int Unable to cast string to int | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text 0x1P-2z: int Unable to cast string to int | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text - 5: int Unable to cast string to int | float Unable to cast string to float | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text --5: int Unable to cast string to int | float Unable to cast string to float | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text 1,5: int Unable to cast string to int | float ran | int yields Unable to cast string to int | int64 Unable to cast string to int64
-text 1: Vector3 Unable to cast string to Vector3 | Vector3int16 Unable to cast string to Vector3int16 | Color3 Unable to cast string to Color3 | Color3 yields Unable to cast string to Color3 | UDim2 Unable to cast string to UDim2 | CFrame Unable to cast string to CoordinateFrame
-text 1,2: Vector3 Unable to cast string to Vector3 | Vector3int16 Unable to cast string to Vector3int16 | Color3 Unable to cast string to Color3 | Color3 yields Unable to cast string to Color3 | UDim2 Unable to cast string to UDim2 | CFrame Unable to cast string to CoordinateFrame
-text 1;2: Vector3 Unable to cast string to Vector3 | Vector3int16 Unable to cast string to Vector3int16 | Color3 Unable to cast string to Color3 | Color3 yields Unable to cast string to Color3 | UDim2 Unable to cast string to UDim2 | CFrame Unable to cast string to CoordinateFrame
-text 1 2: Vector3 Unable to cast string to Vector3 | Vector3int16 Unable to cast string to Vector3int16 | Color3 Unable to cast string to Color3 | Color3 yields Unable to cast string to Color3 | UDim2 Unable to cast string to UDim2 | CFrame Unable to cast string to CoordinateFrame
-text ,: Vector3 Unable to cast string to Vector3 | Vector3int16 Unable to cast string to Vector3int16 | Color3 Unable to cast string to Color3 | Color3 yields Unable to cast string to Color3 | UDim2 Unable to cast string to UDim2 | CFrame Unable to cast string to CoordinateFrame
-text 1,2,3: Vector3 Unable to cast value to Object | Vector3int16 Unable to cast value to Object | Color3 Unable to cast string to Material | Color3 yields Unable to cast double to Array | UDim2 Unable to cast string to UDim2 | CFrame Unable to cast string to CoordinateFrame
-text 1,2;3: Vector3 Unable to cast value to Object | Vector3int16 Unable to cast value to Object | Color3 Unable to cast string to Material | Color3 yields Unable to cast double to Array | UDim2 Unable to cast string to UDim2 | CFrame Unable to cast string to CoordinateFrame
-text a,b,c: Vector3 Unable to cast value to Object | Vector3int16 Unable to cast value to Object | Color3 Unable to cast string to Material | Color3 yields Unable to cast double to Array | UDim2 Unable to cast string to UDim2 | CFrame Unable to cast string to CoordinateFrame
-text ,,: Vector3 Unable to cast value to Object | Vector3int16 Unable to cast value to Object | Color3 Unable to cast string to Material | Color3 yields Unable to cast double to Array | UDim2 Unable to cast string to UDim2 | CFrame Unable to cast string to CoordinateFrame
-text 1|2|3: Vector3 Unable to cast string to Vector3 | Vector3int16 Unable to cast string to Vector3int16 | Color3 Unable to cast string to Color3 | Color3 yields Unable to cast string to Color3 | UDim2 Unable to cast string to UDim2 | CFrame Unable to cast string to CoordinateFrame
-text 0,0,0: Vector3 Unable to cast value to Object | Vector3int16 Unable to cast value to Object | Color3 Unable to cast string to Material | Color3 yields Unable to cast double to Array | UDim2 Unable to cast string to UDim2 | CFrame Unable to cast string to CoordinateFrame
-text 0,0,0,0: Vector3 Unable to cast value to Object | Vector3int16 Unable to cast value to Object | Color3 Unable to cast string to Material | Color3 yields Unable to cast double to Array | UDim2 Argument 1 missing or nil | CFrame Unable to cast string to CoordinateFrame
-text {0, 0}, {0, 0}: Vector3 Unable to cast value to Object | Vector3int16 Unable to cast value to Object | Color3 Unable to cast string to Material | Color3 yields Unable to cast double to Array | UDim2 Argument 1 missing or nil | CFrame Unable to cast string to CoordinateFrame
-text 0;0;0;0: Vector3 Unable to cast value to Object | Vector3int16 Unable to cast value to Object | Color3 Unable to cast string to Material | Color3 yields Unable to cast double to Array | UDim2 Argument 1 missing or nil | CFrame Unable to cast string to CoordinateFrame
-text #ff0000: Vector3 Unable to cast string to Vector3 | Vector3int16 Unable to cast string to Vector3int16 | Color3 Unable to cast string to Material | Color3 yields Unable to cast double to Array | UDim2 Unable to cast string to UDim2 | CFrame Unable to cast string to CoordinateFrame
-text #gg0000: Vector3 Unable to cast string to Vector3 | Vector3int16 Unable to cast string to Vector3int16 | Color3 Unable to cast string to Material | Color3 yields Unable to cast double to Array | UDim2 Unable to cast string to UDim2 | CFrame Unable to cast string to CoordinateFrame
-text # ff000: Vector3 Unable to cast string to Vector3 | Vector3int16 Unable to cast string to Vector3int16 | Color3 Unable to cast string to Material | Color3 yields Unable to cast double to Array | UDim2 Unable to cast string to UDim2 | CFrame Unable to cast string to CoordinateFrame
-text #fff: Vector3 Unable to cast string to Vector3 | Vector3int16 Unable to cast string to Vector3int16 | Color3 Unable to cast string to Color3 | Color3 yields Unable to cast string to Color3 | UDim2 Unable to cast string to UDim2 | CFrame Unable to cast string to CoordinateFrame
-text #ff00000: Vector3 Unable to cast string to Vector3 | Vector3int16 Unable to cast string to Vector3int16 | Color3 Unable to cast string to Color3 | Color3 yields Unable to cast string to Color3 | UDim2 Unable to cast string to UDim2 | CFrame Unable to cast string to CoordinateFrame
-text ff0000: Vector3 Unable to cast string to Vector3 | Vector3int16 Unable to cast string to Vector3int16 | Color3 Unable to cast string to Color3 | Color3 yields Unable to cast string to Color3 | UDim2 Unable to cast string to UDim2 | CFrame Unable to cast string to CoordinateFrame
-text 0xff0000: Vector3 Unable to cast string to Vector3 | Vector3int16 Unable to cast string to Vector3int16 | Color3 Unable to cast string to Material | Color3 yields Unable to cast double to Array | UDim2 Unable to cast string to UDim2 | CFrame Unable to cast string to CoordinateFrame
-text Really red: Vector3 Unable to cast string to Vector3 | Vector3int16 Unable to cast string to Vector3int16 | Color3 Unable to cast string to Color3 | Color3 yields Unable to cast string to Color3 | UDim2 Unable to cast string to UDim2 | CFrame Unable to cast string to CoordinateFrame
-text Arial: Vector3 Unable to cast string to Vector3 | Vector3int16 Unable to cast string to Vector3int16 | Color3 Unable to cast string to Color3 | Color3 yields Unable to cast string to Color3 | UDim2 Unable to cast string to UDim2 | CFrame Unable to cast string to CoordinateFrame
-text : Vector3 Unable to cast string to Vector3 | Vector3int16 Unable to cast string to Vector3int16 | Color3 Unable to cast string to Color3 | Color3 yields Unable to cast string to Color3 | UDim2 Unable to cast string to UDim2 | CFrame Unable to cast string to CoordinateFrame
-copy key within: Variant Invalid table key type used | Dictionary Invalid table key type used | Object Invalid table key type used | string Invalid table key type used | Tuple Invalid table key type used | Objects Unable to cast double to Vector3
-copy key in a list: Variant Invalid table key type used | Dictionary Invalid table key type used | Object Invalid table key type used | string Invalid table key type used | Tuple Invalid table key type used | Objects Invalid table key type used
-copy key beside a list: Variant Argument 2 missing or nil | Dictionary Unable to cast Array to Dictionary | Object Unable to cast value to Object | string Argument 1 missing or nil | Tuple Unable to cast double to ChatCallbackType | Objects Unable to cast value to Object
-copy thread key: Variant Invalid table key type used | Dictionary Invalid table key type used | Object Invalid table key type used | string Invalid table key type used | Tuple Invalid table key type used | Objects Unable to cast double to Vector3
-copy function key: Variant Argument 2 missing or nil | Dictionary Unable to cast Array to HumanoidRigType | Object Unable to cast value to Object | string Argument 1 missing or nil | Tuple Unable to cast double to ChatCallbackType | Objects Unable to cast double to Vector3
-copy Instance key: Variant Argument 2 missing or nil | Dictionary Unable to cast Array to HumanoidRigType | Object Unable to cast value to Object | string Argument 1 missing or nil | Tuple Unable to cast double to ChatCallbackType | Objects Unable to cast double to Vector3
-copy vector key: Variant Argument 2 missing or nil | Dictionary Unable to cast Array to HumanoidRigType | Object Unable to cast value to Object | string Argument 1 missing or nil | Tuple Unable to cast double to ChatCallbackType | Objects Unable to cast double to Vector3
-copy number keys: Variant Argument 2 missing or nil | Dictionary Unable to cast Array to HumanoidRigType | Object Unable to cast value to Object | string Argument 1 missing or nil | Tuple Unable to cast double to ChatCallbackType | Objects Unable to cast double to Vector3
-copy key whose tostring raises: Variant no | Dictionary no | Object no | string no | Tuple no | Objects Unable to cast double to Vector3
-copy cycle: Variant tables cannot be cyclic | Dictionary tables cannot be cyclic | Object tables cannot be cyclic | string tables cannot be cyclic | Tuple tables cannot be cyclic | Objects Unable to cast double to Vector3
-copy metatable: Variant Argument 2 missing or nil | Dictionary Unable to cast Array to HumanoidRigType | Object Unable to cast value to Object | string Argument 1 missing or nil | Tuple Unable to cast double to ChatCallbackType | Objects Unable to cast double to Vector3
-copy frozen: Variant Argument 2 missing or nil | Dictionary Unable to cast Array to HumanoidRigType | Object Unable to cast value to Object | string Argument 1 missing or nil | Tuple Unable to cast double to ChatCallbackType | Objects Unable to cast double to Vector3
-copy userdata within: Variant Argument 2 missing or nil | Dictionary Unable to cast Array to HumanoidRigType | Object Unable to cast value to Object | string Argument 1 missing or nil | Tuple Unable to cast double to ChatCallbackType | Objects Unable to cast double to Vector3
-deep 294: Argument 2 missing or nil | Unable to cast value to Object
-deep 295: Argument 2 missing or nil | Unable to cast value to Object
-deep 296: Argument 2 missing or nil | Unable to cast value to Object
-deep 297: Argument 2 missing or nil | Unable to cast value to Object
-deep 298: Max lua stack size reached | Unable to cast value to Object
-deep 299: Max lua stack size reached | Unable to cast value to Object
-deep 300: Max lua stack size reached | Max lua stack size reached
-deep dictionary 147: Argument 2 missing or nil | Unable to cast value to Object
-deep dictionary 148: Argument 2 missing or nil | Unable to cast value to Object
-deep dictionary 149: Argument 2 missing or nil | Unable to cast value to Object
-deep dictionary 150: Max lua stack size reached | Unable to cast value to Object
-order two strings: Unable to cast string to AnalyticsProgressionStatus []
-order warned then cast: Unable to cast value to Object [argument #2 expects a string, but table was passed]
-order none past the error: Unable to cast string to int [argument #6 expects a string, but table was passed]
-order all strings: Unable to cast value to Object [argument #6 expects a string, but Instance was passed / argument #4 expects a string, but Vector3 was passed / argument #2 expects a string, but table was passed]
-order missing after a warning: Argument 4 missing or nil [argument #6 expects a string, but Instance was passed]
-order optional ones left out: Unable to cast value to Object []
-order optional ones nil: Unable to cast value to Object []
-order past the last: Unable to cast value to Object []
-order a tuple's last first: tables cannot be cyclic []
-object EquipTool: none Argument 1 missing or nil | nil ran | number Unable to cast value to Object
-object OpenShop: none Argument 1 missing or nil | nil ran | number Unable to cast value to Object
-object GetAudibilityFor: none Argument 1 missing or nil | nil ran | number Unable to cast value to Object
-object yields: none Argument 1 missing or nil | nil Argument 1 missing or nil | Part Argument 1 is invalid: expected 'Model' instance type
-self EquipTool: none Expected ':' not '.' calling member function EquipTool | nil Expected ':' not '.' calling member function EquipTool | number Expected ':' not '.' calling member function EquipTool | another class Expected ':' not '.' calling member function EquipTool
-self AwardBadgeAsync: none Expected ':' not '.' calling member function AwardBadgeAsync | nil Expected ':' not '.' calling member function AwardBadgeAsync | number Expected ':' not '.' calling member function AwardBadgeAsync | another class Expected ':' not '.' calling member function AwardBadgeAsync
-self UnequipTools: none Expected ':' not '.' calling member function UnequipTools | nil Expected ':' not '.' calling member function UnequipTools | number Expected ':' not '.' calling member function UnequipTools | another class Expected ':' not '.' calling member function UnequipTools
-self GetBodyPartR15: none Expected ':' not '.' calling member function GetBodyPartR15 | nil Expected ':' not '.' calling member function GetBodyPartR15 | number Expected ':' not '.' calling member function GetBodyPartR15 | another class Expected ':' not '.' calling member function GetBodyPartR15
-call none: Argument 1 missing or nil
-call number: Unable to cast value to Object
-call lower: Unable to cast value to Object
-call yields: Unable to cast Array to User
-still none: Argument 2 missing or nil
-still cast: Unable to cast Array to User
-still list: Argument 2 missing or nil
+probe-error @144: attempt to index nil with 'GetFreeDecals'

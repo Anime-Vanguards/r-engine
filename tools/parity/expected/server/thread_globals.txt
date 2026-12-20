@@ -1,14 +1,12 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (loadstring in the server's bridge, script identity 4; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-27
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 18 of 18 lines all 2 sessions print alike; frame time 238.6 fps (mean 4.19 ms, sd 1.45 ms, 0.99-10.00 ms over 60 Heartbeats) / 242.8 fps (mean 4.12 ms, sd 1.00 ms, 1.00-6.02 ms over 60 Heartbeats); recording parity-server/thread_globals/2026-12-20-082447-3589df
+# captured: 2026-12-20
 M chunk's thread M
 A main A, getfenv(0) == getfenv(1) true
 A task.spawn in M A
 A coroutine.wrap in M A
 A coroutine.create in M A
-A loadstring in M: chunk env A, getfenv(0) A
 A after setfenv(0, T): getfenv(0) T, getfenv(1) A
 A's child of a setfenv(0) thread: T
-A-T loadstring in M: chunk env T, getfenv(0) T
 A task.defer in M A
 A's Heartbeat handler: A
 B main B

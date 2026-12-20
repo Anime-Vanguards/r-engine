@@ -94,7 +94,8 @@ const CLIENT_READS: &str = include_str!("client_profile_tests/reads.luau");
 /// What the base commit (main 056dc98, before client profiles) printed for CLIENT_READS, but for GuiService.PreferredTransparency
 /// (1, not 0) and the policy table (all twelve keys, no external links), which follow a 0.747 client since (measured 2026-11-26), and the
 /// three unemulated ownership methods, which answer a value of their type since (lua/stand_ins.rs), and Player.LocaleId, the
-/// client's locale and never an empty string (a Studio 0.751.630 play test, the recording docs_input_play_2)
+/// client's locale and never an empty string (a Studio 0.751.630 play test, the recording docs_input_play_2), and
+/// GetCore("GetBlockedUserIds"), an empty list where nobody is blocked (a 0.751 play test's client, service_answers.luau)
 const DEFAULT_LINES: [&str; 30] = [
     r#"print player Player Player 1 0 Enum.MembershipType.None false en-us 0"#,
     r#"print inputs true true false false false false false"#,
@@ -124,7 +125,7 @@ const DEFAULT_LINES: [&str; 30] = [
     "missing Players.GetUserIdFromNameAsync is not emulated",
     r#"print names Player John Doe 1 1"#,
     r#"print infos [{"Id":1,"Username":"Player","HasVerifiedBadge":false,"DisplayName":"Player"},{"Id":2,"Username":"John Doe","HasVerifiedBadge":false,"DisplayName":"John Doe"}]"#,
-    r#"print blocked null"#,
+    r#"print blocked []"#,
     r#"print player calls !isVerified() can only be called by the backend server 0.05"#,
     r#"print @done"#,
 ];

@@ -1428,7 +1428,9 @@ fn the_current_camera_takes_a_write_and_the_simulation_step_settles_it() {
         task.wait()
         local Made = workspace.CurrentCamera
         assert(Made ~= Loose and Made.Name == "Camera" and Made.Parent == workspace and Loose.ViewportSize == Window, tostring(Made))
-        assert(Made.ViewportSize == Window and Made.NearPlaneZ == -0.5 and Made.FieldOfView == 70 and Made.CFrame == Instance.new("Camera").CFrame)
+        assert(Made.ViewportSize == Window and Made.NearPlaneZ == -0.5 and Made.FieldOfView == 70)
+        -- (a nil was written above: a client's new cameras look at (0, 4, 0) from then on)
+        assert(Made.CFrame.Position == Vector3.new(0, 20, 20) and Made.CFrame.LookVector:FuzzyEq(Vector3.new(0, -16, -20).Unit, 1e-6), tostring(Made.CFrame))
         task.wait()
         assert(Made.NearPlaneZ == Near)
         -- a camera in a Folder in the Workspace stays current
@@ -1441,6 +1443,41 @@ fn the_current_camera_takes_a_write_and_the_simulation_step_settles_it() {
         assert(workspace.CurrentCamera == Nested)
         "##,
     );
+}
+
+/// The view of the camera the engine makes for a CurrentCamera that left the Workspace: a new Camera's, 45 degrees down from (0, 20, 20),
+/// until a client's script writes CurrentCamera nil, and down at (0, 4, 0) from there for the rest of the run; a server's stays as it was
+/// (Studio 0.751 and 0.752, a play test's client and server: tools/parity/probes/camera_current.luau)
+#[test]
+fn a_clients_new_cameras_look_lower_once_a_script_wrote_nil() {
+    for (run_context, lowered) in [(crate::RunContext::Client, true), (crate::RunContext::Server, false)] {
+        let engine = Engine::new(Options { mode: "play".into(), run_context, ..Options::default() }).expect("engine");
+        let lua = Lua::new();
+        engine_lua::start(&lua, &engine).expect("start");
+        run(
+            &lua,
+            &engine,
+            &r##"
+            local Default, Low = Instance.new("Camera").CFrame, Vector3.new(0, -16, -20).Unit
+            local function Made()
+                workspace.CurrentCamera:Destroy()
+                task.wait()
+                task.wait()
+                return workspace.CurrentCamera.CFrame
+            end
+            assert(Made() == Default and Made() == Default)
+            workspace.CurrentCamera = nil
+            task.wait()
+            task.wait()
+            for _ = 1, 2 do
+                local View = Made()
+                assert(View.Position == Vector3.new(0, 20, 20), tostring(View))
+                assert(View.LookVector:FuzzyEq(Low, 1e-6) == LOWERED and (View == Default) ~= LOWERED, tostring(View))
+            end
+            "##
+            .replace("LOWERED", if lowered { "true" } else { "false" }),
+        );
+    }
 }
 
 /// A Camera refuses a CFrame write that is not finite or has a rotation entry of 1.2 or more (Studio 0.747, a client and a server:

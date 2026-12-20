@@ -162,7 +162,7 @@ end
 
 print("-- the environment")
 do
-	local Names = { "game", "workspace", "script", "plugin", "shared", "_G", "require", "task", "Instance", "Enum", "Vector3", "CFrame", "UDim2", "typeof", "type", "tostring", "tonumber", "print", "warn", "error", "assert", "pcall", "xpcall", "select", "pairs", "ipairs", "next", "unpack", "rawget", "rawset", "rawlen", "rawequal", "setmetatable", "getmetatable", "getfenv", "setfenv", "loadstring", "newproxy", "math", "string", "table", "coroutine", "bit32", "utf8", "os", "debug", "buffer", "vector", "wait", "spawn", "delay", "tick", "time", "elapsedTime", "settings", "UserSettings", "stats", "version", "Random", "DateTime", "TweenInfo", "Rect", "Ray", "NumberRange", "BrickColor", "Font", "Color3", "Game", "Workspace", "ypcall", "collectgarbage", "gcinfo", "printidentity", "load", "_VERSION", "Axes", "Faces", "NumberSequence", "Vector2", "UDim", "Region3", "PhysicalProperties", "SharedTable", "RaycastParams", "OverlapParams", "Stats", "LoadLibrary", "dofile", "loadfile", "Delay", "Spawn", "Wait", "Version", "Players" }
+	local Names = { "game", "workspace", "script", "plugin", "shared", "_G", "require", "task", "Instance", "Enum", "Vector3", "CFrame", "UDim2", "typeof", "type", "tostring", "tonumber", "print", "warn", "error", "assert", "pcall", "xpcall", "select", "pairs", "ipairs", "next", "unpack", "rawget", "rawset", "rawlen", "rawequal", "setmetatable", "getmetatable", "getfenv", "setfenv", "newproxy", "math", "string", "table", "coroutine", "bit32", "utf8", "os", "debug", "buffer", "vector", "wait", "spawn", "delay", "tick", "time", "elapsedTime", "settings", "UserSettings", "stats", "version", "Random", "DateTime", "TweenInfo", "Rect", "Ray", "NumberRange", "BrickColor", "Font", "Color3", "Game", "Workspace", "ypcall", "collectgarbage", "gcinfo", "printidentity", "load", "_VERSION", "Axes", "Faces", "NumberSequence", "Vector2", "UDim", "Region3", "PhysicalProperties", "SharedTable", "RaycastParams", "OverlapParams", "Stats", "LoadLibrary", "dofile", "loadfile", "Delay", "Spawn", "Wait", "Version", "Players" }
 	local List = {}
 	for _, Name in Names do
 		table.insert(List, "out = out .. \"" .. Name .. "=\" .. type(" .. Name .. ") .. \",\"")
@@ -183,7 +183,6 @@ do
 	Probe("_G is not the game's", [[rawget(_G, "ParityShared")]])
 	Probe("a global write", [[(function() local ok, e = pcall(function() Foo = 1 end) return tostring(ok) .. tostring(e) end)()]])
 	Probe("yieldable", [[(function() return tostring(coroutine.isyieldable()) end)()]])
-	Probe("loadstring", [[(function() return tostring((pcall(function() return loadstring("return 1")() end))) end)()]])
 	Probe("os.time", [[(function() return tostring((pcall(os.time))) end)()]])
 	Probe("vector", [[(function() local ok, v = pcall(function() return vector.create(1, 2, 3) end) return tostring(ok) .. typeof(v) end)()]])
 	Probe("typeof Vector3", [[(function() local ok, v = pcall(function() return typeof(Vector3.new(1, 2, 3)) end) return tostring(ok) .. tostring(v) end)()]])

@@ -301,6 +301,75 @@ fn rule_lists_follow_priority_entry_and_folders() {
     );
 }
 
+/// The types a 0.747 rule dropped and Studio 0.751 keeps: each entry's bytes are those SerializationService wrote for the same value in
+/// an edit session (recording parity-edit/style_value_bytes/2026-12-20-064227-4a021c), and each reads back as it was set
+#[test]
+fn a_rule_and_a_condition_keep_the_datatypes_studio_keeps() {
+    let (lua, engine) = start();
+    let output = run_in(
+        &lua,
+        &engine,
+        r#"
+        local V16, V = Vector3int16.new, Vector3.new
+        for _, Case in {
+            { "Ray", Ray.new(V(1, 2, 3), V(4, 5, 6)) },
+            { "RayExact", Ray.new(V(0.1, 0.2, 0.3), V(1e-6, 5, 6)) },
+            { "Region3", Region3.new(V(1, 2, 3), V(5, 8, 13)) },
+            { "Region3int16", Region3int16.new(V16(1, -2, 3), V16(4, 5, 6)) },
+            { "Vector2int16", Vector2int16.new(1, -2) },
+            { "Vector3int16", V16(1, -2, 3) },
+            { "Physical", PhysicalProperties.new(2, 0.25, 0.5, 3, 4) },
+            { "FacesRightFront", Faces.new(Enum.NormalId.Right, Enum.NormalId.Front) },
+            { "AxesZ", Axes.new(Enum.Axis.Z) },
+            { "FacesNone", Faces.new() },
+            { "Buffer", buffer.fromstring("abc") },
+            { "TweenInfo", TweenInfo.new(1.5, Enum.EasingStyle.Bounce, Enum.EasingDirection.InOut, 3, true, 0.25) },
+        } do
+            local Rule, Query = Instance.new("StyleRule"), Instance.new("StyleQuery")
+            Rule.Name, Query.Name = Case[1], Case[1] .. "Query"
+            Rule:SetProperty("X", Case[2])
+            Query:SetConditions({ MinSize = Case[2] })
+            local Back, Held, All = Rule:GetProperty("X"), Query:GetCondition("MinSize"), Rule:GetProperties().X
+            if type(Back) == "buffer" then
+                print(Case[1], buffer.tostring(Back), buffer.tostring(Held), buffer.tostring(All), rawequal(Back, All))
+            else
+                local Flags = string.find(Case[1], "^Faces") or string.find(Case[1], "^Axes")
+                print(Case[1], tostring(Back) == tostring(Case[2]), tostring(Held) == tostring(Case[2]), typeof(All) == typeof(Case[2]) and (not Flags or Back == Case[2]))
+            end
+            Rule.Parent, Query.Parent = workspace, workspace
+        end
+        "#,
+        0.1,
+    );
+    let mut want: Vec<String> = ["Ray", "RayExact", "Region3", "Region3int16", "Vector2int16", "Vector3int16", "Physical", "FacesRightFront", "AxesZ", "FacesNone"].map(|name| format!("print: {name} true true true")).into();
+    want.push("print: Buffer abc abc abc false".into());
+    want.push("print: TweenInfo true true true".into());
+    assert_eq!(output, want);
+    let state = engine.state.borrow();
+    let names = state.styles.names.unwrap();
+    let blob = |name: &str, property| {
+        let node = state.dom.descendants(engine.world().game).into_iter().find(|&node| &*state.dom.at(node).name.to_str_lossy() == name).unwrap();
+        let Some(Value::String(bytes)) = state.dom.raw_get(node, property) else { panic!("{name}: no blob") };
+        bytes.as_bytes().iter().map(|byte| format!("{byte:02x}")).collect::<String>()
+    };
+    for (name, value) in [
+        ("Ray", "0b0000803f0000004000004040000080400000a0400000c040"),
+        ("Region3", "1f0000803f00000040000040400000a0400000004100005041"),
+        ("Region3int16", "200100feff0300040005000600"),
+        ("Vector2int16", "120100feff"),
+        ("Vector3int16", "130100feff0300"),
+        ("Physical", "1d01000000400000803e0000003f00004040000080400000803f"),
+        ("FacesRightFront", "0c21000000"),
+        ("AxesZ", "0d04000000"),
+        ("FacesNone", "0c00000000"),
+        ("Buffer", "2803000000616263"),
+        ("TweenInfo", "240000c03f0000803e03000000060000000200000001"),
+    ] {
+        assert_eq!(blob(name, names.properties), format!("010000000100000058{value}"), "{name}");
+        assert_eq!(blob(&format!("{name}Query"), names.conditions), format!("01000000070000004d696e53697a65{value}"), "{name}");
+    }
+}
+
 /// SetProperty keeps names and values as given and drops what a blob cannot hold with a warning; the transitions and the
 /// conditions keep what they can; each blob is the instance's own stored value.
 #[test]
@@ -315,7 +384,7 @@ fn rule_values_transitions_and_conditions_are_kept_as_given() {
         Rule:SetProperty(5, "$Token")
         Rule:SetProperty("Parent", workspace)
         Rule:SetProperty("Size", {})
-        Rule:SetProperty("Position", Ray.new(Vector3.zero, Vector3.one))
+        Rule:SetProperty("Position", DateTime.now())
         print(Rule:GetProperty("BackgroundColor3"), Rule:GetProperty("5"), Rule:GetProperty("Parent"), Rule:GetProperty("Size"))
         Rule:SetProperty("5", nil)
         local N = 0
@@ -343,7 +412,7 @@ fn rule_values_transitions_and_conditions_are_kept_as_given() {
         [
             "warn: Type `Instance` is not supported as a StyleRule property value",
             "warn: Type `Array` is not supported as a StyleRule property value",
-            "warn: Type `Ray` is not supported as a StyleRule property value",
+            "warn: Type `DateTime` is not supported as a StyleRule property value",
             "print: Bright red $Token nil nil",
             "print: 1",
             "print: Rotation nil",
@@ -1363,7 +1432,7 @@ fn query_ancestor_index_tracks_moves_clones_and_frees() {
         "##,
         0.4,
     );
-    assert_eq!(output2, ["print: init true false", "print: out false", "print: back true", "print: clone true"]);
+    assert_eq!(output2, ["print: init true false", "print: out true", "print: back true", "print: clone true"]);
     lua.gc_collect().unwrap();
     crate::lua::raw::collect(&lua, &engine).unwrap();
     frames(&lua, &engine, 1);

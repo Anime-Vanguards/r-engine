@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 419 of 419 lines all 2 sessions print alike; frame time 239.9 fps (mean 4.17 ms, sd 0.87 ms, 1.00-6.02 ms over 60 Heartbeats) / 241.1 fps (mean 4.15 ms, sd 0.80 ms, 1.99-5.97 ms over 60 Heartbeats); recording parity/argument_checks_members/2026-12-20-074814-41dc6a
+# captured: 2026-12-20
 AdService.CreateAdRewardFromDevProductId: Argument 1 missing or nil | Unable to cast Array to int64
 AdService.RegisterDisclosureButton: Argument 2 missing or nil
 AdService.RegisterImpressionSource: Argument 2 missing or nil
@@ -77,8 +77,8 @@ AvatarCreationService.PromptCreateAvatarAsync: Argument 3 missing or nil | Unabl
 AvatarCreationService.PromptCreateMakeupAsync: Argument 2 missing or nil | Unable to cast Array to Color3
 AvatarCreationService.PromptSelectAvatarGenerationImageAsync: Argument 1 missing or nil | Unable to cast value to Object
 AvatarCreationService.RequestAvatarGenerationSessionAsync: Argument 2 missing or nil | Unable to cast double to Function
-AvatarCreationService.ValidateUGCAccessoryAsync: Argument 3 missing or nil | Unable to cast string to AccessoryType
-AvatarCreationService.ValidateUGCBodyPartAsync: Argument 3 missing or nil | Unable to cast string to BodyPart
+AvatarCreationService.ValidateUGCAccessoryAsync: Argument 2 missing or nil | Unable to cast string to AccessoryType
+AvatarCreationService.ValidateUGCBodyPartAsync: Argument 2 missing or nil | Unable to cast string to BodyPart
 AvatarCreationService.ValidateUGCFullBodyAsync: Argument 2 missing or nil | Unable to cast value to Object
 AvatarEditorService.GetAccessoryType: Argument 1 missing or nil | Unable to cast string to AvatarAssetType
 AvatarEditorService.PromptCreateOutfit: Argument 2 missing or nil
@@ -225,20 +225,6 @@ Humanoid.ApplyDescriptionReset: Argument 1 missing or nil | Unable to cast strin
 Humanoid.ApplyDescriptionResetAsync: Argument 1 missing or nil | Unable to cast string to AssetTypeVerification
 Humanoid.PlayEmote: Argument 1 missing or nil
 Humanoid.PlayEmoteAsync: Argument 1 missing or nil
-InsertService.ApproveAssetId: Argument 1 missing or nil | Unable to cast Array to int64
-InsertService.ApproveAssetVersionId: Argument 1 missing or nil | Unable to cast Array to int64
-InsertService.Insert: Argument 1 missing or nil | Unable to cast value to Object
-InsertService.GetCollection: Argument 1 missing or nil | Unable to cast Array to int64
-InsertService.GetFreeDecals: Argument 2 missing or nil | Unable to cast Array to int
-InsertService.GetFreeDecalsAsync: Argument 2 missing or nil | Unable to cast Array to int
-InsertService.GetFreeModels: Argument 2 missing or nil | Unable to cast Array to int
-InsertService.GetFreeModelsAsync: Argument 2 missing or nil | Unable to cast Array to int
-InsertService.GetLatestAssetVersionAsync: Argument 1 missing or nil | Unable to cast Array to int64
-InsertService.GetUserCategories: Argument 1 missing or nil | Unable to cast Array to User
-InsertService.GetUserSets: Argument 1 missing or nil | Unable to cast Array to User
-InsertService.LoadAsset: Argument 1 missing or nil | Unable to cast Array to int64
-InsertService.LoadAssetVersion: Argument 1 missing or nil | Unable to cast Array to int64
-InsertService.loadAsset: Argument 1 missing or nil | Unable to cast Array to int64
 JointsService.SetJoinAfterMoveInstance: Argument 1 missing or nil | Unable to cast value to Object
 JointsService.SetJoinAfterMoveTarget: Argument 1 missing or nil | Unable to cast value to Object
 AdGui.GetGuiObjectsAtPosition: Argument 2 missing or nil | Unable to cast Array to int

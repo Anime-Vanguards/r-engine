@@ -223,6 +223,7 @@ test('only a Studio play test recording or the docs are a source: earlier captur
 		// (our own automation tool's recordings are a source of their own: the marker and the header's recording both name it)
 		const engine = '# engine: Roblox Studio 0.751.0.1, a client our own automation tool ran (script identity 2), two sessions agree; recording automation/client/x/2026-12-17-180000-a1b2c3';
 		const play = "# engine: Roblox Studio 0.751.0.1, a Studio play test's client; recording parity/x/2026-12-17-180000-a1b2c3";
+		const edit = "# engine: Roblox Studio 0.751.0.1, a Studio edit session's plugin code (nothing playing), two sessions agree; recording parity-edit/x/2026-12-20-180000-a1b2c3";
 		for (const [lines, source] of [
 			[['# recorded-with: studio-automation', engine, '# captured: 2026-12-17'], 'automation'],
 			// (one from before the sources rules allowed the tool, or with no date, is none)
@@ -233,6 +234,10 @@ test('only a Studio play test recording or the docs are a source: earlier captur
 			[['# recorded-with: something-else', engine], null],
 			[['# recorded-with: something-else', play], null],
 			[[play], 'studio'],
+			[[edit], 'studio'],
+			[[edit.replace('; recording parity-edit/x/2026-12-20-180000-a1b2c3', '')], null],
+			[["# engine: Roblox Studio 0.748.0.1, an edit session's plugin code (script identity 5)"], null],
+			[['# recorded-with: something-else', edit], null],
 		]) {
 			writeFileSync(join(dir, 'tool.txt'), `${lines.join('\n')}\na\n`);
 			assert.equal(recording(rel('tool.txt')), source, lines.join(' | '));

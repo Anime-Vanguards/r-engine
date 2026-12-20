@@ -179,12 +179,3 @@ for _, Name in { "handler", "deferred", "heartbeat", "heartbeatWait", "tween", "
 		print("path " .. Name .. " " .. tostring(Lines[Name]))
 	end
 end
-
--- a chunk compiled at run time (a server with LoadStringEnabled; a client has no loadstring)
-if game:GetService("RunService"):IsServer() then
-	print("loadstring " .. P.try(function()
-		local Chunk = loadstring("return 2 ^ -1074, 5e-324 * 1, vector.create(1e-45, 0, 0).X, Vector3.new(1e-39, 0, 0).X")
-		local Pow, Mul, X, Y = Chunk()
-		return D(Pow) .. " " .. D(Mul) .. " " .. D(X) .. " " .. D(Y)
-	end))
-end

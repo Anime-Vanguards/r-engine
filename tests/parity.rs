@@ -328,6 +328,12 @@ fn studio_play_server(name: &str) -> bool {
         .is_ok_and(|text| text.lines().any(|line| line.starts_with("# engine:") && line.contains("a Studio play test's server")))
 }
 
+/// Whether a plugin's code probe was recorded in a Studio edit session, which steps at [`STUDIO_PLAY_FPS`] too (run.mjs `studioEdit`)
+fn studio_edit(name: &str) -> bool {
+    std::fs::read_to_string(parity_dir().join("expected").join(format!("{name}.txt")))
+        .is_ok_and(|text| text.lines().any(|line| line.starts_with("# engine:") && line.contains("a Studio edit session's")))
+}
+
 fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: bool, stand_ins: bool) -> serde_json::Value {
     let harness = scratch.join(format!("{name}.luau"));
     std::fs::write(&harness, format!("return function(Context)\n{HARNESS_PRINT}\n{source}\n{HARNESS_FLUSH}\nend\n")).unwrap();
@@ -401,8 +407,8 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: boo
         // (recorded in a Studio play test's client, whose GUI sits below its top bar's 58 px inset: run.mjs STUDIO_PLAY_PROFILE)
         args.extend(["--client-profile", r#"{"device":{"topbarInset":58}}"#].map(str::to_owned));
     }
-    // (and that client's frame step, whatever else its profile: STUDIO_PLAY_FPS; a Studio play test server's too)
-    if (!server && studio_play_client(name)) || (server && studio_play_server(name)) {
+    // (and that client's frame step, whatever else its profile: STUDIO_PLAY_FPS; a Studio play test server's and an edit session's too)
+    if (!server && (studio_play_client(name) || studio_edit(name))) || (server && studio_play_server(name)) {
         args.extend(["--fps", STUDIO_PLAY_FPS].map(str::to_owned));
     }
     serde_json::json!({ "id": name, "args": args })

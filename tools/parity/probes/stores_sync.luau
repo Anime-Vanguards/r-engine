@@ -67,18 +67,18 @@ if Server then
 		return #Names, table.concat(Names, ",")
 	end)
 end
-for _, Case in { { "nil", nil }, { "number", 0 }, { "string", "GetAsync" }, { "enum", Enum.DataStoreRequestType.GetAsync }, { "other enum", Enum.KeyCode.A } } do
+for _, Case in { { "nil", nil }, { "number", 0 }, { "string", "SetIncrementAsync" }, { "enum", Enum.DataStoreRequestType.SetIncrementAsync }, { "other enum", Enum.KeyCode.A } } do
 	Try("budget " .. Case[1], function()
 		local B = DSS:GetRequestBudgetForRequestType(Case[2])
 		return type(B)
 	end)
 end
-for _, Case in { { "none", {} }, { "one", { Enum.DataStoreRequestType.GetAsync } }, { "two", { Enum.DataStoreRequestType.GetAsync, 10 } },
-	{ "three", { Enum.DataStoreRequestType.GetAsync, 10, 2 } }, { "three nil type", { nil, 10, 2 } }, { "three number type", { 0, 10, 2 } },
-	{ "three string type", { "GetAsync", 10, 2 } }, { "three bad base", { Enum.DataStoreRequestType.GetAsync, "x", 2 } },
-	{ "three bad per", { Enum.DataStoreRequestType.GetAsync, 10, "x" } }, { "updateasync", { Enum.DataStoreRequestType.UpdateAsync, 10, 2 } },
-	{ "onupdate", { Enum.DataStoreRequestType.OnUpdate, 10, 2 } }, { "over", { Enum.DataStoreRequestType.GetAsync, 61, 2 } },
-	{ "negative", { Enum.DataStoreRequestType.GetAsync, -1, 2 } }, { "fraction", { Enum.DataStoreRequestType.GetAsync, 10.5, 2 } } } do
+for _, Case in { { "none", {} }, { "one", { Enum.DataStoreRequestType.SetIncrementAsync } }, { "two", { Enum.DataStoreRequestType.SetIncrementAsync, 10 } },
+	{ "three", { Enum.DataStoreRequestType.SetIncrementAsync, 10, 2 } }, { "three nil type", { nil, 10, 2 } }, { "three number type", { 0, 10, 2 } },
+	{ "three string type", { "SetIncrementAsync", 10, 2 } }, { "three bad base", { Enum.DataStoreRequestType.SetIncrementAsync, "x", 2 } },
+	{ "three bad per", { Enum.DataStoreRequestType.SetIncrementAsync, 10, "x" } }, { "updateasync", { Enum.DataStoreRequestType.UpdateAsync, 10, 2 } },
+	{ "onupdate", { Enum.DataStoreRequestType.OnUpdate, 10, 2 } }, { "over", { Enum.DataStoreRequestType.SetIncrementAsync, 61, 2 } },
+	{ "negative", { Enum.DataStoreRequestType.SetIncrementAsync, -1, 2 } }, { "fraction", { Enum.DataStoreRequestType.SetIncrementAsync, 10.5, 2 } } } do
 	Try("ratelimit " .. Case[1], function()
 		local A = Case[2]
 		return DSS:SetRateLimitForRequestType(A[1], A[2], A[3])

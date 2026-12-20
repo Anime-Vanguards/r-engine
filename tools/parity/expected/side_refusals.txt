@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 95 of 95 lines all 2 sessions print alike; frame time 220.5 fps (mean 4.54 ms, sd 1.24 ms, 3.00-11.23 ms over 60 Heartbeats) / 206.3 fps (mean 4.85 ms, sd 2.84 ms, 2.00-20.29 ms over 60 Heartbeats); recording parity/side_refusals/2026-12-20-075422-69db8f
+# captured: 2026-12-20
 AdService.GetCampaignEligibilityAsync: Campaign ID should not be longer than 36 characters
 AnalyticsService.GetPlayerSegmentsAsync: AnalyticsService:GetPlayerSegmentsAsync can only be called on the server
 AssetService.CreatePlaceAsync: CreatePlaceAsync can only be called from a server script, aborting create function
@@ -10,9 +10,9 @@ AvatarCreationService.PromptCreateAvatarAssetAsync: AvatarCreationService::Promp
 AvatarCreationService.PromptCreateAvatarAsync: AvatarCreationService::PromptCreateAvatarAsync - Can Only be Called on the Server.
 AvatarCreationService.PromptCreateMakeupAsync: AvatarCreationService::PromptCreateMakeupAsync - Can Only be Called on the Server.
 AvatarCreationService.PromptSelectAvatarGenerationImageAsync: ServerOnly: Method can only be called on the server
-AvatarCreationService.ValidateUGCAccessoryAsync: AvatarCreationService::ValidateUGCAccessoryAsync - Can Only be Called on the Server.
-AvatarCreationService.ValidateUGCBodyPartAsync: AvatarCreationService::ValidateUGCBodyPartAsync - Can Only be Called on the Server.
-AvatarCreationService.ValidateUGCFullBodyAsync: AvatarCreationService::ValidateUGCFullBodyAsync - Can Only be Called on the Server.
+AvatarCreationService.ValidateUGCAccessoryAsync: waits
+AvatarCreationService.ValidateUGCBodyPartAsync: AvatarCreationService:validateUGCBodyPartAsync request limit of 1 events per 2 seconds reached. Please wait and try again.
+AvatarCreationService.ValidateUGCFullBodyAsync: AvatarCreationService:validateUGCBodyPartAsync request limit of 1 events per 2 seconds reached. Please wait and try again.
 BadgeService.AwardBadge: ok false [MessageWarning: Sorry, badges can only be awarded by Roblox game servers]
 BadgeService.AwardBadgeAsync: ok false [MessageWarning: Sorry, badges can only be awarded by Roblox game servers / MessageWarning: Sorry, badges can only be awarded by Roblox game servers / MessageWarning: Sorry, badges can only be awarded by Roblox game servers]
 BadgeService.IsDisabled: ok true [MessageWarning: Sorry, badges can only be awarded by Roblox game servers / MessageWarning: Sorry, badges can only be awarded by Roblox game servers / MessageWarning: Sorry, badges can only be tested if they are disabled on Roblox game servers]
@@ -26,9 +26,6 @@ ConfigService.SetTestingValue: ok nil [MessageError: ConfigService: Set testing 
 DataModel.BindToClose: BindToClose can only be called on the server. [MessageError: ConfigService: Set testing value can only be called from the server. / MessageError: ConfigService: Set testing value can only be called from the server.]
 GenerationService.GenerateMeshAsync: Mesh generation should only be called from the server.
 GenerationService.GenerateModelAsync: Model generation should only be called from the server.
-InsertService.LoadAsset: InsertService cannot be used to load assets from the client
-InsertService.LoadAssetVersion: InsertService cannot be used to load assets from the client
-InsertService.loadAsset: InsertService cannot be used to load assets from the client
 MarketplaceService.BindReceiptHandler: BindReceiptHandler can only be called from the server
 MarketplaceService.GetRobloxSubscriptionDetailsAsync: Can only call GetRobloxSubscriptionDetailsAsync from Script with RunContext = Server
 MarketplaceService.PromptRobuxTransferAsync: Can only call PromptRobuxTransferAsync from Script with RunContext = Server

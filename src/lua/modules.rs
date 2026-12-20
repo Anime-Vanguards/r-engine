@@ -3224,12 +3224,12 @@ pub(crate) fn require_begin_in(lua: &Lua, engine: &Rc<Engine>, target: LuaValue,
         }
         LuaValue::Number(_) | LuaValue::Integer(_) => {
             let text = lua.coerce_string(target.clone())?.map(|s| s.to_string_lossy()).unwrap_or_default();
-            // (a playing client's text, measured, Studio 0.744: tools/parity/probes/errors.luau; a server downloads the asset,
-            // which r-engine cannot offline)
+            // (a playing client's text, measured, Studio 0.744: tools/parity/probes/errors.luau; a server downloads the asset, which
+            // fails here as it does in a Studio 0.751 play test for an id that names no module)
             if !engine.options.server() {
                 return error_result(lua, format!("require(assetId) cannot be called from a client.  assetId = {text}"), 0);
             }
-            return error_result(lua, format!("require(assetId) is not supported offline (asset {text})"), 0);
+            return error_result(lua, format!("Downloading asset failed for asset id {text}.  Is the asset id correct and is the asset type \"Model\"?"), 0);
         }
         LuaValue::UserData(ud) if instance_of_ud(ud).is_some() => instance_of_ud(ud).unwrap(),
         _ => return error_result(lua, "Attempted to call require with invalid argument(s).".into(), 0),

@@ -1,0 +1,5 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/parent_locks_internal/20261220T060256Z-31d8
+# captured: 2026-12-20
+InsertService | same error Cannot change Parent of type InsertService | other error Cannot change Parent of type InsertService | self error Cannot change Parent of type InsertService
+VoiceChatInternal | same error Cannot change Parent of type VoiceChatInternal | other error Cannot change Parent of type VoiceChatInternal | self error Cannot change Parent of type VoiceChatInternal

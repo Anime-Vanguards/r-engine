@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-21
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 152 of 152 lines all 2 sessions print alike; frame time 238.3 fps (mean 4.20 ms, sd 0.94 ms, 2.00-8.00 ms over 60 Heartbeats) / 239.2 fps (mean 4.18 ms, sd 0.86 ms, 2.01-6.04 ms over 60 Heartbeats); recording parity/parent_locks/2026-12-20-074814-494fae
+# captured: 2026-12-20
 AdService | same error Cannot change Parent of type AdService | other error Cannot change Parent of type AdService | self error Cannot change Parent of type AdService
 AnalyticsService | same error Cannot change Parent of type AnalyticsService | other error Cannot change Parent of type AnalyticsService | self error Cannot change Parent of type AnalyticsService
 AnimationClipProvider | same ok  | other error The Parent property of AnimationClipProvider is locked, current parent: <game>, new parent NULL | self error The Parent property of AnimationClipProvider is locked, current parent: <game>, new parent AnimationClipProvider
@@ -43,7 +43,6 @@ HeightmapImporterService | same ok  | other error The Parent property of Heightm
 HttpRbxApiService | same error Cannot change Parent of type HttpRbxApiService | other error Cannot change Parent of type HttpRbxApiService | self error Cannot change Parent of type HttpRbxApiService
 HttpService | same error Cannot change Parent of type HttpService | other error Cannot change Parent of type HttpService | self error Cannot change Parent of type HttpService
 IncrementalPatchBuilder | same error Cannot change Parent of type IncrementalPatchBuilder | other error Cannot change Parent of type IncrementalPatchBuilder | self error Cannot change Parent of type IncrementalPatchBuilder
-InsertService | same error Cannot change Parent of type InsertService | other error Cannot change Parent of type InsertService | self error Cannot change Parent of type InsertService
 InstanceExtensionsService | same error Cannot change Parent of type InstanceExtensionsService | other error Cannot change Parent of type InstanceExtensionsService | self error Cannot change Parent of type InstanceExtensionsService
 InstanceRegistryService | same error Cannot change Parent of type InstanceRegistryService | other error Cannot change Parent of type InstanceRegistryService | self error Cannot change Parent of type InstanceRegistryService
 IntegrityService | same error Cannot change Parent of type IntegrityService | other error Cannot change Parent of type IntegrityService | self error Cannot change Parent of type IntegrityService
@@ -135,7 +134,6 @@ VirtualUser | same error Cannot change Parent of type VirtualUser | other error 
 VisibilityCheckDispatcher | same error Cannot change Parent of type VisibilityCheckDispatcher | other error Cannot change Parent of type VisibilityCheckDispatcher | self error Cannot change Parent of type VisibilityCheckDispatcher
 Visit | same error Cannot change Parent of type Visit | other error Cannot change Parent of type Visit | self error Cannot change Parent of type Visit
 VisualizationModeService | same error Cannot change Parent of type VisualizationModeService | other error Cannot change Parent of type VisualizationModeService | self error Cannot change Parent of type VisualizationModeService
-VoiceChatInternal | same error Cannot change Parent of type VoiceChatInternal | other error Cannot change Parent of type VoiceChatInternal | self error Cannot change Parent of type VoiceChatInternal
 VoiceChatService | same error Cannot change Parent of type VoiceChatService | other error Cannot change Parent of type VoiceChatService | self error Cannot change Parent of type VoiceChatService
 Workspace | same ok  | other error The Parent property of Workspace is locked, current parent: <game>, new parent NULL | self error The Parent property of Workspace is locked, current parent: <game>, new parent Workspace
 named workspace error The Parent property of Workspace is locked, current parent: <game>, new parent Deep | datamodel error The Parent property of <game> is locked, current parent: NULL, new parent Deep | lighting error Cannot change Parent of type Lighting

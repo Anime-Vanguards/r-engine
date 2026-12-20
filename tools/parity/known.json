@@ -209,12 +209,6 @@
 			"why": "a turned wall: r-engine's box ray meets it a float step or more from where a client's does (world/query.rs inverts the box's frame where a client turns the ray by the frame's transpose, RAY-BOX-FLOAT), and the cutoff is measured from that hit"
 		}
 	],
-	"camera_units": [
-		{
-			"line": "PanUnits 28 5 0 nil 58.502 -4.399",
-			"why": "PanUnits' float steps are not all a client's (its angles within about 1e-6): this position falls on the other side of a third decimal"
-		}
-	],
 	"collection_tags": [
 		{
 			"line": "all-tags ",
@@ -231,28 +225,6 @@
 		{
 			"line": "GetAssetFetchStatus(): ok EnumItem(Enum.AssetFetchStatus.Failure)",
 			"why": "Studio 0.751 prints this line; r-engine prints \"GetAssetFetchStatus(): ok EnumItem(Enum.AssetFetchStatus.None)\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"errors": [
-		{
-			"line": "xpcall-traceback @119: deep error / @123 / @119 function Deep / @121 / @117 / @0 / @-192 function __run / @253 / @253",
-			"why": "the frames below the probe are each harness's own (the sim job's runner, r-engine's harness)"
-		},
-		{
-			"line": "traceback-plain msg / @126 / @0 / @-192 function __run / @253 / @253",
-			"why": "the frames below the probe are each harness's own (the sim job's runner, r-engine's harness)"
-		},
-		{
-			"line": "traceback-level msg / @0 / @-192 function __run / @253 / @253",
-			"why": "the frames below the probe are each harness's own (the sim job's runner, r-engine's harness)"
-		},
-		{
-			"line": "getfenv ok table table script false",
-			"why": "the capture's job environment has no script global (a LocalScript's has one); r-engine's harness has one"
-		},
-		{
-			"line": "globals shared=table _G=table _VERSION=string workspace=userdata Workspace=userdata game=userdata Game=userdata script=nil plugin=nil settings=function UserSettings=function tick=function time=function elapsedTime=function wait=function delay=function spawn=function ypcall=function printidentity=function stats=function version=function PluginManager=function LoadLibrary=nil collectgarbage=function gcinfo=function require=function unpack=function Stats=function warn=function DebuggerManager=nil utf8=table buffer=table vector=table task=table bit32=table",
-			"why": "the capture's job environment has no script global (a LocalScript's has one); r-engine's harness has one; the harness's session, the engine without Studio's editor, has no DebuggerManager; a playtest in Studio 0.748 has it, client and server, and refuses a game script as r-engine does (docs/engine.md, PluginManager)"
 		}
 	],
 	"events_fired": [
@@ -967,144 +939,8 @@
 	],
 	"service_answers": [
 		{
-			"line": "GetCore ChatActive error GetCore: ChatActive has not been registered by the CoreScripts ",
-			"why": "the capture harness's clients run no core scripts, so every GetCore raises \"has not been registered by the CoreScripts\" there; r-engine answers the names Roblox's StarterGui documentation lists as a client with its core scripts does (services/mod.rs GET_CORE)"
-		},
-		{
-			"line": "GetCore PointsNotificationsActive error GetCore: PointsNotificationsActive has not been registered by the CoreScripts ",
-			"why": "the capture harness's clients run no core scripts, so every GetCore raises \"has not been registered by the CoreScripts\" there; r-engine answers the names Roblox's StarterGui documentation lists as a client with its core scripts does (services/mod.rs GET_CORE)"
-		},
-		{
-			"line": "GetCore BadgesNotificationsActive error GetCore: BadgesNotificationsActive has not been registered by the CoreScripts ",
-			"why": "the capture harness's clients run no core scripts, so every GetCore raises \"has not been registered by the CoreScripts\" there; r-engine answers the names Roblox's StarterGui documentation lists as a client with its core scripts does (services/mod.rs GET_CORE)"
-		},
-		{
-			"line": "GetCore GetBlockedUserIds error GetCore: GetBlockedUserIds has not been registered by the CoreScripts ",
-			"why": "the capture harness's clients run no core scripts, so every GetCore raises \"has not been registered by the CoreScripts\" there; r-engine answers the names Roblox's StarterGui documentation lists as a client with its core scripts does (services/mod.rs GET_CORE)"
-		},
-		{
-			"line": "GetCore PlayerBlockedEvent error GetCore: PlayerBlockedEvent has not been registered by the CoreScripts ",
-			"why": "the capture harness's clients run no core scripts, so every GetCore raises \"has not been registered by the CoreScripts\" there; r-engine answers the names Roblox's StarterGui documentation lists as a client with its core scripts does (services/mod.rs GET_CORE)"
-		},
-		{
-			"line": "GetCore PlayerUnblockedEvent error GetCore: PlayerUnblockedEvent has not been registered by the CoreScripts ",
-			"why": "the capture harness's clients run no core scripts, so every GetCore raises \"has not been registered by the CoreScripts\" there; r-engine answers the names Roblox's StarterGui documentation lists as a client with its core scripts does (services/mod.rs GET_CORE)"
-		},
-		{
-			"line": "GetCore PlayerMutedEvent error GetCore: PlayerMutedEvent has not been registered by the CoreScripts ",
-			"why": "the capture harness's clients run no core scripts, so every GetCore raises \"has not been registered by the CoreScripts\" there; r-engine answers the names Roblox's StarterGui documentation lists as a client with its core scripts does (services/mod.rs GET_CORE)"
-		},
-		{
-			"line": "GetCore PlayerUnmutedEvent error GetCore: PlayerUnmutedEvent has not been registered by the CoreScripts ",
-			"why": "the capture harness's clients run no core scripts, so every GetCore raises \"has not been registered by the CoreScripts\" there; r-engine answers the names Roblox's StarterGui documentation lists as a client with its core scripts does (services/mod.rs GET_CORE)"
-		},
-		{
-			"line": "GetCore PlayerFriendedEvent error GetCore: PlayerFriendedEvent has not been registered by the CoreScripts ",
-			"why": "the capture harness's clients run no core scripts, so every GetCore raises \"has not been registered by the CoreScripts\" there; r-engine answers the names Roblox's StarterGui documentation lists as a client with its core scripts does (services/mod.rs GET_CORE)"
-		},
-		{
-			"line": "GetCore PlayerUnfriendedEvent error GetCore: PlayerUnfriendedEvent has not been registered by the CoreScripts ",
-			"why": "the capture harness's clients run no core scripts, so every GetCore raises \"has not been registered by the CoreScripts\" there; r-engine answers the names Roblox's StarterGui documentation lists as a client with its core scripts does (services/mod.rs GET_CORE)"
-		},
-		{
-			"line": "GetCore DevConsoleVisible error GetCore: DevConsoleVisible has not been registered by the CoreScripts ",
-			"why": "the capture harness's clients run no core scripts, so every GetCore raises \"has not been registered by the CoreScripts\" there; r-engine answers the names Roblox's StarterGui documentation lists as a client with its core scripts does (services/mod.rs GET_CORE)"
-		},
-		{
-			"line": "GetCore ChatWindowPosition error GetCore: ChatWindowPosition has not been registered by the CoreScripts ",
-			"why": "the capture harness's clients run no core scripts, so every GetCore raises \"has not been registered by the CoreScripts\" there; r-engine answers the names Roblox's StarterGui documentation lists as a client with its core scripts does (services/mod.rs GET_CORE)"
-		},
-		{
-			"line": "GetCore ChatWindowSize error GetCore: ChatWindowSize has not been registered by the CoreScripts ",
-			"why": "the capture harness's clients run no core scripts, so every GetCore raises \"has not been registered by the CoreScripts\" there; r-engine answers the names Roblox's StarterGui documentation lists as a client with its core scripts does (services/mod.rs GET_CORE)"
-		},
-		{
-			"line": "GetCore ChatBarDisabled error GetCore: ChatBarDisabled has not been registered by the CoreScripts ",
-			"why": "the capture harness's clients run no core scripts, so every GetCore raises \"has not been registered by the CoreScripts\" there; r-engine answers the names Roblox's StarterGui documentation lists as a client with its core scripts does (services/mod.rs GET_CORE)"
-		},
-		{
-			"line": "GetCore AvatarContextMenuEnabled error GetCore: AvatarContextMenuEnabled has not been registered by the CoreScripts ",
-			"why": "the capture harness's clients run no core scripts, so every GetCore raises \"has not been registered by the CoreScripts\" there; r-engine answers the names Roblox's StarterGui documentation lists as a client with its core scripts does (services/mod.rs GET_CORE)"
-		},
-		{
-			"line": "GetCore TopbarEnabled error GetCore: TopbarEnabled has not been registered by the CoreScripts ",
-			"why": "the capture harness's clients run no core scripts, so every GetCore raises \"has not been registered by the CoreScripts\" there; a client running its core scripts answers TopbarEnabled, a boolean that SetCore(\"TopbarEnabled\", true or false) sets (measured in a client running its core scripts (StarterScript), package R1), as r-engine does (services/mod.rs GET_CORE)"
-		},
-		{
-			"line": "GetCore ResetButtonCallback error GetCore: ResetButtonCallback has not been registered by the CoreScripts ",
-			"why": "the capture harness's clients run no core scripts, so every GetCore raises \"has not been registered by the CoreScripts\" there; a client running its core scripts answers it (core_settings.luau, captured in a client running its core scripts: StarterScript), as r-engine does (services/mod.rs GET_CORE)"
-		},
-		{
-			"line": "GetCore AvatarContextMenuTarget error GetCore: AvatarContextMenuTarget has not been registered by the CoreScripts ",
-			"why": "the capture harness's clients run no core scripts, so every GetCore raises \"has not been registered by the CoreScripts\" there; a client running its core scripts answers it (core_settings.luau, captured in a client running its core scripts: StarterScript), as r-engine does (services/mod.rs GET_CORE)"
-		},
-		{
-			"line": "SetCore ChatActive error SetCore: ChatActive has not been registered by the CoreScripts ",
-			"why": "the capture harness's clients run no core scripts, so every SetCore raises \"has not been registered by the CoreScripts\" there; a client running its core scripts keeps it (core_settings.luau), as r-engine does (services/mod.rs CORE_SWITCHES)"
-		},
-		{
-			"line": "SetCore PointsNotificationsActive error SetCore: PointsNotificationsActive has not been registered by the CoreScripts ",
-			"why": "the capture harness's clients run no core scripts, so every SetCore raises \"has not been registered by the CoreScripts\" there; a client running its core scripts keeps it (core_settings.luau), as r-engine does (services/mod.rs CORE_SWITCHES)"
-		},
-		{
-			"line": "CS.AddTag table ok  [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {{}}",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.AddTag vector ok  [argument #1 expects a string, but Vector3 was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0}",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.AddTag enumitem ok  [argument #1 expects a string, but EnumItem was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {Plastic}",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.RemoveTag table ok  [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0,5,Plastic,nil,t,x}",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.RemoveTag vector ok  [argument #1 expects a string, but Vector3 was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {5,Plastic,nil,t,x,{}}",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.RemoveTag enumitem ok  [argument #1 expects a string, but EnumItem was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0,5,nil,t,x,{}}",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.HasTag table ok true [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0,5,Plastic,nil,t,x,{}}",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.HasTag vector ok true [argument #1 expects a string, but Vector3 was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0,5,Plastic,nil,t,x,{}}",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.HasTag enumitem ok true [argument #1 expects a string, but EnumItem was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0,5,Plastic,nil,t,x,{}}",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.HasTag instance-only 1 ok false ok false [argument #1 expects a string, but Instance was passed / Stack Begin / Script '<probe>', Line @171 / Script '<probe>', Line @66 / Stack End]",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.HasTag instance-only 2 ok false ok false [argument #1 expects a string, but Instance was passed / Stack Begin / Script '<probe>', Line @171 / Script '<probe>', Line @66 / Stack End]",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.HasTag instance-only 3 ok false ok false [argument #1 expects a string, but Instance was passed / Stack Begin / Script '<probe>', Line @171 / Script '<probe>', Line @66 / Stack End]",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.GetInstanceAddedSignal table ok 'Signal {}InstanceAdded' true [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @178 / Script '<probe>', Line @68 / Stack End] [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @179 / Script '<probe>', Line @68 / Stack End]",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.GetInstanceRemovedSignal table ok 'Signal {}InstanceRemoved' true [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @178 / Script '<probe>', Line @68 / Stack End] [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @179 / Script '<probe>', Line @68 / Stack End]",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "UrlEncode true ok 'true' [argument #1 expects a string, but boolean was passed / Stack Begin / Script '<probe>', Line @230 / Script '<probe>', Line @68 / Stack End]",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
+			"line": "GetAssetFetchStatus empty ok Enum.AssetFetchStatus.Failure ",
+			"why": "Studio 0.751 reads Failure for an empty id, r-engine None: the content services are being worked on apart"
 		}
 	],
 	"set_core": [
@@ -1161,12 +997,6 @@
 			"why": "Studio's own code (identity 4) gets six Studio services r-engine has no class of (InstanceFileSyncService, PlaceSettings, PluginConnectionService, ScriptDebuggerService, StudioCaptureService, StudioDeviceSimulatorService: neither the dump nor rbx-dom describes them), so GetService answers nil for them in r-engine"
 		}
 	],
-	"style_edit_places": [
-		{
-			"line": "moved out of the DataModel color 163,162,165 size 0,0,0,0 corner error GetStyled: Instance has no active styles, cannot resolve selector '::UICorner' rotation 0 query true signals 3",
-			"why": "a StyleQuery moved out of the DataModel keeps the IsActive it had in the client, where r-engine sets it false"
-		}
-	],
 	"description_scales": [
 		{
 			"line": "type1-prop0 hip ",
@@ -1199,48 +1029,6 @@
 		{
 			"line": "large friction ",
 			"why": "a ball socket's MaxFrictionTorque on an R15 rig a description scales: r-engine scales the unscaled body's torque by the volume of the socket's part, which matches a client's own computation (from the part's mass, not measured further) to two float steps (CHAR-DESCRIPTION-FRICTION); the default description's torques are as measured (rigs.luau DEFAULT_FRICTION)"
-		}
-	],
-	"style_api_edges": [
-		{
-			"line": "value Ray | SetProperty true  keeps Ray warned [] | SetProperties true  keys Y,Z Y Ray warned []",
-			"why": "a client keeps a Ray, a Region3, a Vector2int16, a Vector3int16, PhysicalProperties, Faces, Axes, a buffer and a TweenInfo in a rule (and a Ray in a condition) with no warning, where r-engine drops them with its warning: their bytes in the blob (styles/codec.rs) are not measured (STYLE-VALUE-TYPES)"
-		},
-		{
-			"line": "value Vector2int16 | SetProperty true  keeps Vector2int16 warned [] | SetProperties true  keys Y,Z Y Vector2int16 warned []",
-			"why": "a client keeps a Ray, a Region3, a Vector2int16, a Vector3int16, PhysicalProperties, Faces, Axes, a buffer and a TweenInfo in a rule (and a Ray in a condition) with no warning, where r-engine drops them with its warning: their bytes in the blob (styles/codec.rs) are not measured (STYLE-VALUE-TYPES)"
-		},
-		{
-			"line": "value Vector3int16 | SetProperty true  keeps Vector3int16 warned [] | SetProperties true  keys Y,Z Y Vector3int16 warned []",
-			"why": "a client keeps a Ray, a Region3, a Vector2int16, a Vector3int16, PhysicalProperties, Faces, Axes, a buffer and a TweenInfo in a rule (and a Ray in a condition) with no warning, where r-engine drops them with its warning: their bytes in the blob (styles/codec.rs) are not measured (STYLE-VALUE-TYPES)"
-		},
-		{
-			"line": "value Region3 | SetProperty true  keeps Region3 warned [] | SetProperties true  keys Y,Z Y Region3 warned []",
-			"why": "a client keeps a Ray, a Region3, a Vector2int16, a Vector3int16, PhysicalProperties, Faces, Axes, a buffer and a TweenInfo in a rule (and a Ray in a condition) with no warning, where r-engine drops them with its warning: their bytes in the blob (styles/codec.rs) are not measured (STYLE-VALUE-TYPES)"
-		},
-		{
-			"line": "value PhysicalProperties | SetProperty true  keeps PhysicalProperties warned [] | SetProperties true  keys Y,Z Y PhysicalProperties warned []",
-			"why": "a client keeps a Ray, a Region3, a Vector2int16, a Vector3int16, PhysicalProperties, Faces, Axes, a buffer and a TweenInfo in a rule (and a Ray in a condition) with no warning, where r-engine drops them with its warning: their bytes in the blob (styles/codec.rs) are not measured (STYLE-VALUE-TYPES)"
-		},
-		{
-			"line": "value buffer | SetProperty true  keeps buffer warned [] | SetProperties true  keys Y,Z Y buffer warned []",
-			"why": "a client keeps a Ray, a Region3, a Vector2int16, a Vector3int16, PhysicalProperties, Faces, Axes, a buffer and a TweenInfo in a rule (and a Ray in a condition) with no warning, where r-engine drops them with its warning: their bytes in the blob (styles/codec.rs) are not measured (STYLE-VALUE-TYPES)"
-		},
-		{
-			"line": "value TweenInfo | SetProperty true  keeps TweenInfo warned [] | SetProperties true  keys Y,Z Y TweenInfo warned []",
-			"why": "a client keeps a Ray, a Region3, a Vector2int16, a Vector3int16, PhysicalProperties, Faces, Axes, a buffer and a TweenInfo in a rule (and a Ray in a condition) with no warning, where r-engine drops them with its warning: their bytes in the blob (styles/codec.rs) are not measured (STYLE-VALUE-TYPES)"
-		},
-		{
-			"line": "value Faces | SetProperty true  keeps Faces warned [] | SetProperties true  keys Y,Z Y Faces warned []",
-			"why": "a client keeps a Ray, a Region3, a Vector2int16, a Vector3int16, PhysicalProperties, Faces, Axes, a buffer and a TweenInfo in a rule (and a Ray in a condition) with no warning, where r-engine drops them with its warning: their bytes in the blob (styles/codec.rs) are not measured (STYLE-VALUE-TYPES)"
-		},
-		{
-			"line": "value Axes | SetProperty true  keeps Axes warned [] | SetProperties true  keys Y,Z Y Axes warned []",
-			"why": "a client keeps a Ray, a Region3, a Vector2int16, a Vector3int16, PhysicalProperties, Faces, Axes, a buffer and a TweenInfo in a rule (and a Ray in a condition) with no warning, where r-engine drops them with its warning: their bytes in the blob (styles/codec.rs) are not measured (STYLE-VALUE-TYPES)"
-		},
-		{
-			"line": "condition Ray true  | MinSize Ray warned []",
-			"why": "a client keeps a Ray, a Region3, a Vector2int16, a Vector3int16, PhysicalProperties, Faces, Axes, a buffer and a TweenInfo in a rule (and a Ray in a condition) with no warning, where r-engine drops them with its warning: their bytes in the blob (styles/codec.rs) are not measured (STYLE-VALUE-TYPES)"
 		}
 	],
 	"content_text": [
@@ -1307,6 +1095,78 @@
 			"why": "the capture session, not a rule: the Studio play test (recording parity gui_objects_at_position) ran its batch one probe after another in one session, and gui_detached (13) and gui_grid_constraints (1), run before this probe, left 14 frames covering (110, 110) in ScreenGuis of the StarterGui; r-engine lists the StarterGui's own ScreenGuis for its call on a client too (src/gui/hit/tests.rs), but runs each probe alone, where the StarterGui holds none. For STUDIO-HARNESS: a probe that puts its own ScreenGui in the StarterGui, or a session that clears it between probes (GUI-AT-POSITION-STARTERGUI)"
 		}
 	],
+	"side_refusals": [
+		{
+			"line": "AvatarCreationService.ValidateUGCAccessoryAsync: waits",
+			"why": "a Studio 0.751 client may call AvatarCreationService's ValidateUGC methods: the first waits on the web and the three share one call per 2 seconds; what they answer in the end is not recorded, so r-engine refuses them on a client as 0.747 did"
+		},
+		{
+			"line": "AvatarCreationService.ValidateUGCBodyPartAsync: AvatarCreationService:validateUGCBodyPartAsync request limit of 1 events per 2 seconds reached. Please wait and try again.",
+			"why": "a Studio 0.751 client may call AvatarCreationService's ValidateUGC methods: the first waits on the web and the three share one call per 2 seconds; what they answer in the end is not recorded, so r-engine refuses them on a client as 0.747 did"
+		},
+		{
+			"line": "AvatarCreationService.ValidateUGCFullBodyAsync: AvatarCreationService:validateUGCBodyPartAsync request limit of 1 events per 2 seconds reached. Please wait and try again.",
+			"why": "a Studio 0.751 client may call AvatarCreationService's ValidateUGC methods: the first waits on the web and the three share one call per 2 seconds; what they answer in the end is not recorded, so r-engine refuses them on a client as 0.747 did"
+		}
+	],
+	"stores_sync": [
+		{
+			"line": "GetSortedMap string error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetSortedMap number error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetSortedMap fraction error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetSortedMap bool error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetSortedMap table error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetSortedMap array error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetSortedMap vector error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetSortedMap instance error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetSortedMap enum error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetSortedMap empty error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetSortedMap long error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetSortedMap 50 error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetQueue name error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetHashMap name error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		}
+	],
 	"gui_write_place": [
 		{
 			"line": "Frame BackgroundTransparency in the DataModel dearer than out of it by two quiet writes true",
@@ -1355,56 +1215,10 @@
 			"why": "Studio 0.751's play test has the animation's length (4.3 s) when LoadAnimation returns, on a client and a server, so the reads before it arrives see a loaded track; r-engine's arrives a frame or more later (recording 2026-12-17; an older capture arrived later too, so this may follow Studio's asset cache)"
 		}
 	],
-	"camera_current": [
-		{
-			"line": "nil beside cameras in a Folder only script: wrote ok: current nil start Start<nil> | heartbeat: current nil | heartbeat: Workspace Changed CurrentCamera nil | heartbeat: Workspace CurrentCamera signal nil | heartbeat: Workspace ChildRemoved A | heartbeat: A Parent ReplicatedStorage | postSimulation: made Camera Camera 0 20 20 1 0 -0 -0 0.780868828 0.624695063 0 -0.624695063 0.780868828 focus 0 0 -5 1 0 0 0 1 0 0 0 1 fov 70 | postSimulation: Workspace ChildAdded Made3 | postSimulation: Workspace Changed CurrentCamera Made3 | postSimulation: Workspace CurrentCamera signal Made3 | heartbeat: current Made3<Workspace>",
-			"why": "the camera Studio 0.751 makes when the Workspace has no current camera looks from 0, 20, 20 with a turn of 0.780868828 / 0.624695063; r-engine's has 0.707106829 / 0.707106829 (recording 2026-12-17)"
-		},
-		{
-			"line": "the current camera destroyed script: wrote ok: current Made3<nil> start Start<nil> | heartbeat: current Made3<nil> | heartbeat: Made3 Destroying | heartbeat: Workspace ChildRemoved Made3 | heartbeat: Made3 Parent nil | postSimulation: made Camera Camera 0 20 20 1 0 -0 -0 0.780868828 0.624695063 0 -0.624695063 0.780868828 focus 0 0 -5 1 0 0 0 1 0 0 0 1 fov 70 | postSimulation: Workspace ChildAdded Made4 | postSimulation: Workspace Changed CurrentCamera Made4 | postSimulation: Workspace CurrentCamera signal Made4 | heartbeat: current Made4<Workspace>",
-			"why": "the camera Studio 0.751 makes when the Workspace has no current camera looks from 0, 20, 20 with a turn of 0.780868828 / 0.624695063; r-engine's has 0.707106829 / 0.707106829 (recording 2026-12-17)"
-		},
-		{
-			"line": "the current camera into ReplicatedStorage script: wrote ok: current Made4<ReplicatedStorage> start Start<nil> | heartbeat: current Made4<ReplicatedStorage> | heartbeat: Workspace ChildRemoved Made4 | heartbeat: Made4 Parent ReplicatedStorage | postSimulation: made Camera Camera 0 20 20 1 0 -0 -0 0.780868828 0.624695063 0 -0.624695063 0.780868828 focus 0 0 -5 1 0 0 0 1 0 0 0 1 fov 70 | postSimulation: Workspace ChildAdded Made5 | postSimulation: Workspace Changed CurrentCamera Made5 | postSimulation: Workspace CurrentCamera signal Made5 | heartbeat: current Made5<Workspace>",
-			"why": "the camera Studio 0.751 makes when the Workspace has no current camera looks from 0, 20, 20 with a turn of 0.780868828 / 0.624695063; r-engine's has 0.707106829 / 0.707106829 (recording 2026-12-17)"
-		},
-		{
-			"line": "the current camera to nil script: wrote ok: current Made5<nil> start Start<nil> | heartbeat: current Made5<nil> | heartbeat: Workspace ChildRemoved Made5 | heartbeat: Made5 Parent nil | postSimulation: made Camera Camera 0 20 20 1 0 -0 -0 0.780868828 0.624695063 0 -0.624695063 0.780868828 focus 0 0 -5 1 0 0 0 1 0 0 0 1 fov 70 | postSimulation: Workspace ChildAdded Made6 | postSimulation: Workspace Changed CurrentCamera Made6 | postSimulation: Workspace CurrentCamera signal Made6 | heartbeat: current Made6<Workspace>",
-			"why": "the camera Studio 0.751 makes when the Workspace has no current camera looks from 0, 20, 20 with a turn of 0.780868828 / 0.624695063; r-engine's has 0.707106829 / 0.707106829 (recording 2026-12-17)"
-		},
-		{
-			"line": "a destroyed camera script: wrote ok: current Gone<nil> start Start<nil> | heartbeat: current Gone<nil> | heartbeat: Workspace Changed CurrentCamera Gone | heartbeat: Workspace CurrentCamera signal Gone | heartbeat: Workspace ChildRemoved Made6 | heartbeat: Made6 Parent nil | postSimulation: made Camera Camera 0 20 20 1 0 -0 -0 0.780868828 0.624695063 0 -0.624695063 0.780868828 focus 0 0 -5 1 0 0 0 1 0 0 0 1 fov 70 | postSimulation: Workspace ChildAdded Made7 | postSimulation: Workspace Changed CurrentCamera Made7 | postSimulation: Workspace CurrentCamera signal Made7 | heartbeat: current Made7<Workspace>",
-			"why": "the camera Studio 0.751 makes when the Workspace has no current camera looks from 0, 20, 20 with a turn of 0.780868828 / 0.624695063; r-engine's has 0.707106829 / 0.707106829 (recording 2026-12-17)"
-		}
-	],
-	"camera_cutoff": [
-		{
-			"line": "cut random 3 true 25.851 2",
-			"why": "Studio 0.751 gives another largest cutoff distance for two of the random scenes (25.851 for 13.304, 14.109 for 7.711); which part its rays stop at there is not worked out (recording 2026-12-17)"
-		},
-		{
-			"line": "cut random 6 true 14.109 2",
-			"why": "Studio 0.751 gives another largest cutoff distance for two of the random scenes (25.851 for 13.304, 14.109 for 7.711); which part its rays stop at there is not worked out (recording 2026-12-17)"
-		}
-	],
 	"context_action_covers": [
 		{
 			"line": "Enum.UserInputType.Keyboard 268 | ",
 			"why": "Studio 0.751 lists 292 KeyCodes (268 the keyboard's and 24 the gamepad's here) and r-engine's API data, a 0.747 dump, 283 (259 and 24): the nine newer ones are in no public list yet"
-		}
-	],
-	"core_settings": [
-		{
-			"line": "ChatWindowPosition start | UDim2 {0, 0}, {0, 0}",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ChatActive start | boolean true\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ChatWindowSize start | UDim2 {0.400000006, 0}, {0.340000004, 0}",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ChatWindowPosition start | nil nil\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ChatBarDisabled start | boolean false",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ChatWindowSize start | nil nil\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"task_states": [
@@ -2513,12 +2327,8 @@
 	],
 	"topbar_inset": [
 		{
-			"line": "all off, chat on ok same frame 163,0,1920,58 moves  Changed 0",
-			"why": "Studio 0.751 prints this line; r-engine prints \"chat off ok same frame 164,0,1920,58 moves +2=138,0,1920,58 +3=135,0,1920,58 +4=128,0,1920,58 +5=125,0,1920,58 +6=123,0,1920,58 +7=122,0,1920,58 +8=121,0,1920,5...\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "all on again ok same frame 163,0,1920,58 moves +3=164,0,1920,58 Changed 1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"chat on ok same frame 120,0,1920,58 moves +2=145,0,1920,58 +3=148,0,1920,58 +4=155,0,1920,58 +5=158,0,1920,58 +6=160,0,1920,58 +7=161,0,1920,58 +8=162,0,1920,58...\" (recording 2026-12-18; cause not worked out yet)"
+			"line": "Health off ok same frame 164,0,1920,58 moves  Changed 0",
+			"why": "the top bar rests by time in r-engine (0.344 s after its first step); in this recording one move rests within 82 frames at 240 a second and another at frame 85, which no one time gives"
 		}
 	],
 	"humanoid_jump": [
@@ -2707,154 +2517,10 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"view all classes 941 f92740aa properties 954 cd75f847 methods 954 20737742 events 954 082d05a0\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"engine_functions": [
-		{
-			"line": "uncaught SharedTable.size @444: invalid argument #1 to 'size' (SharedTable expected, got number) /     Stack Begin /     Script '<probe>', Line @444 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
-		},
-		{
-			"line": "uncaught task.spawn @447: invalid argument #1 to 'spawn' (function or thread expected) /     Stack Begin /     Script '<probe>', Line @447 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
-		},
-		{
-			"line": "uncaught game:GetService 'NotAService' is not a valid Service name /     Stack Begin /     Script '<probe>', Line @450 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
-		},
-		{
-			"line": "uncaught game.GetService 'NotAService' is not a valid Service name /     Stack Begin /     Script '<probe>', Line @453 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
-		},
-		{
-			"line": "uncaught SharedTableRegistry:GetSharedTable Argument 1 missing or nil /     Stack Begin /     Script '<probe>', Line @456 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
-		},
-		{
-			"line": "uncaught print @314: from __tostring /     Stack Begin /     Script '<probe>', Line @314 - function __tostring /     Script '<probe>', Line @462 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
-		},
-		{
-			"line": "uncaught Random.new @465: invalid argument #1 to 'new' (number expected, got string) /     Stack Begin /     Script '<probe>', Line @465 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
-		},
-		{
-			"line": "uncaught SharedTable.update @469: parity uncaught update /     Stack Begin /     Script '<probe>', Line @469 /     Script '<probe>', Line @468 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
-		}
-	],
 	"script_starts": [
 		{
 			"line": "no container CharacterPart",
 			"why": "in an unmodified Studio 0.751 play test the player's character has not spawned yet when the probe starts (three sessions alike), so a script it parents into the character has no container; r-engine's client has its character from the start"
-		}
-	],
-	"docs_base_part_csg": [
-		{
-			"line": "union-ok true",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "union-class UnionOperation true",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "union-name Union",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "union-parent nil",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "union-color 1 0 0",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "union-look 0.25 0.5 Mossy",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "union-flags true false",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "union-originals true true",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "intersect-ok true",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "intersect-class IntersectOperation true",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "intersect-name Intersect",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "intersect-parent nil",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "intersect-color 1 0 0",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "intersect-look 0.25 0.5 Mossy",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "intersect-flags true false",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "intersect-originals true true",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "subtract-ok true",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "subtract-class UnionOperation true",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "subtract-name Union",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "subtract-parent nil",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "subtract-color 1 0 0",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "subtract-look 0.25 0.5 Mossy",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "subtract-flags true false",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "subtract-originals true true",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "subtract-hole false true true",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "union-corner true true false",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
-		},
-		{
-			"line": "intersect-turned true true false",
-			"why": "the docs state this value (expected file names the page), but a Studio 0.751 play test's client refuses UnionAsync, IntersectAsync and SubtractAsync (CSG API can only be called from the Server., recording of studio_base_part_edges), as r-engine now does; the server side is a recording, which r-engine matches"
 		}
 	],
 	"service_access": [
@@ -3003,24 +2669,6 @@
 			"why": "positions and GetVelocityAtPosition on a turned assembly: r-engine's differ from Studio 0.751's in the last float digits (a position 2 against 1.99999988)"
 		}
 	],
-	"method_capabilities": [
-		{
-			"line": "AudioEmitter RobloxScript: GetWorldCFrame",
-			"why": "a game script calls AudioEmitter's and AudioListener's GetWorldCFrame in Studio 0.751 (audio_attenuation's recordings of 2026-12-18 read nil for a parentless one, a client and a server), where this 0.747 headless capture refused it for RobloxScript; r-engine lists it as open; needs a 0.751 recording"
-		},
-		{
-			"line": "AudioEmitter open: GetAngleAttenuation GetAudibilityFor GetConnectedWires GetDistanceAttenuation GetInputPins GetInteractingListeners GetOutputPins SetAngleAttenuation SetDistanceAttenuation",
-			"why": "a game script calls AudioEmitter's and AudioListener's GetWorldCFrame in Studio 0.751 (audio_attenuation's recordings of 2026-12-18 read nil for a parentless one, a client and a server), where this 0.747 headless capture refused it for RobloxScript; r-engine lists it as open; needs a 0.751 recording"
-		},
-		{
-			"line": "AudioListener RobloxScript: GetWorldCFrame Reset",
-			"why": "a game script calls AudioEmitter's and AudioListener's GetWorldCFrame in Studio 0.751 (audio_attenuation's recordings of 2026-12-18 read nil for a parentless one, a client and a server), where this 0.747 headless capture refused it for RobloxScript; r-engine lists it as open; needs a 0.751 recording"
-		},
-		{
-			"line": "AudioListener open: GetAngleAttenuation GetAudibilityFor GetConnectedWires GetDistanceAttenuation GetInputPins GetInteractingEmitters GetOutputPins SetAngleAttenuation SetDistanceAttenuation",
-			"why": "a game script calls AudioEmitter's and AudioListener's GetWorldCFrame in Studio 0.751 (audio_attenuation's recordings of 2026-12-18 read nil for a parentless one, a client and a server), where this 0.747 headless capture refused it for RobloxScript; r-engine lists it as open; needs a 0.751 recording"
-		}
-	],
 	"path2d_layout": [
 		{
 			"line": "on screen: set then insert 4 -> error Spline inserting control point at index 3 access out of bounds",
@@ -3053,104 +2701,6 @@
 		{
 			"line": "under the gui: set then insert 4 -> error Spline inserting control point at index 3 access out of bounds",
 			"why": "a Studio 0.747 rendered client's capture: 0.747 raised \"Spline inserting control point at index 3 access out of bounds\" for an edit past a spline that trailed the list; a Studio 0.751 play test's client and server raise nothing there (tools/parity/probes/path2d.luau, recordings parity/path2d and parity-server/path2d of 2026-12-18), and r-engine follows 0.751"
-		}
-	],
-	"float_flush": [
-		{
-			"line": "format 0 0 0 0.000e+00 | 0",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		},
-		{
-			"line": "mul 0000000000000000 0000000000000000 0000000000000000 | 0000000000000000 0000000000000000",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		},
-		{
-			"line": "add 0000000000000000 0000000000000000 0000000000000000 | 0000000000000000 0000000000000000",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		},
-		{
-			"line": "sub 0000000000000000 0000000000000000 | 0000000000000000",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		},
-		{
-			"line": "div 0000000000000000 0000000000000000 | 0000000000000000 0000000000000000",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		},
-		{
-			"line": "pow 0000000000000000 0000000000000000 | 0000000000000000 0000000000000000",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		},
-		{
-			"line": "mod 0000000000000000 | 0000000000000000",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		},
-		{
-			"line": "writef32 00000000 00000000 00000080 00008000 | 00000000 00000000",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		},
-		{
-			"line": "pack-f 00000000 00000000 | 00000000 00000000",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		},
-		{
-			"line": "vector-create 0000000000000000 0000000000000000 8000000000000000 | 0000000000000000 0000000000000000 8000000000000000",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		},
-		{
-			"line": "vector3-new 0000000000000000 0000000000000000 8000000000000000 | 0000000000000000 0000000000000000 8000000000000000",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		},
-		{
-			"line": "vector-mul 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 | 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		},
-		{
-			"line": "vector-add 0000000000000000 0000000000000000 0000000000000000 | 0000000000000000 0000000000000000 0000000000000000",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		},
-		{
-			"line": "magnitude 0000000000000000 0000000000000000 0000000000000000 7FF0000000000000 7FF0000000000000 FFF8000000000000 | 0000000000000000 0000000000000000",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		},
-		{
-			"line": "vector-cross 0000000000000000 0000000000000000 0000000000000000 0000000000000000",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		},
-		{
-			"line": "read-vector 0000000000000000 8000000000000000 0000000000000000 0000000000000000 8000000000000000 0000000000000000 false true",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		},
-		{
-			"line": "read-scale 3CE0000000000000 00000000 00000080",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		},
-		{
-			"line": "datatypes 0000000000000000 0000000000000000 0000000000000000 0000000000000000 | 0000000000000000",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		},
-		{
-			"line": "properties 0000000000000000 0000000000000001 0000000000000000",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		},
-		{
-			"line": "cframe-mul 3BC79CA100000000 0000000000000000 0000000000000000",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		},
-		{
-			"line": "path main 0000000000000000 00000000 0000000000000000 36A0000000000000 true",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		},
-		{
-			"line": "path coroutine 0000000000000000 00000000 0000000000000000 36A0000000000000 true",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		},
-		{
-			"line": "path pcall 0000000000000000 00000000 0000000000000000 36A0000000000000 true",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
-		},
-		{
-			"line": "path spawned 0000000000000000 00000000 0000000000000000 36A0000000000000 true",
-			"why": "a 0.747 headless client's line: it flushed a subnormal result in a script's first run, where a Studio 0.751 play test's client keeps it (studio_float_flush.luau), which r-engine follows"
 		}
 	],
 	"string_parameter_casts": [

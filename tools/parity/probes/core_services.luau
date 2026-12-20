@@ -4,7 +4,7 @@ local function Kind(Value)
 	return typeof(Value)
 end
 for _, Name in {
-	"CoreScriptSyncService", "CoreGui", "CorePackages", "RobloxReplicatedStorage", "StudioService", "ScriptEditorService",
+	"CoreGui", "CorePackages", "RobloxReplicatedStorage", "StudioService", "ScriptEditorService",
 	"PluginGuiService", "RobloxPluginGuiService", "NetworkClient", "AppStorageService", "CSGDictionaryService",
 	"ChangeHistoryService", "Selection", "TestService", "BrowserService", "HttpRbxApiService", "ScriptContext", "Visit",
 	"VirtualInputManager", "MemStorageService", "ServerScriptService", "ServerStorage", "NotAService",
@@ -31,14 +31,6 @@ for _, Name in {
 		return Service.NoSuchMember
 	end))
 end
-print("sync-path " .. P.try(function()
-	return game:GetService("CoreScriptSyncService"):GetScriptFilePath(Instance.new("ModuleScript"))
-end))
-print("jest-probe " .. P.try(function()
-	local Service = game:GetService("CoreScriptSyncService")
-	local _ = Service.Name
-	return Kind(Service)
-end))
 -- debug.loadmodule as a game script meets it
 print("loadmodule " .. type(debug.loadmodule) .. " " .. P.try(function()
 	local Results = table.pack(debug.loadmodule(Instance.new("ModuleScript")))

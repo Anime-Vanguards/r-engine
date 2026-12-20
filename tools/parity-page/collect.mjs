@@ -38,7 +38,7 @@ const probesDir = (set) => set === 'loopback' ? `${PARITY}/probes/loopback` : `$
 const expectedDir = (set) => set === 'client' ? `${PARITY}/expected` : `${PARITY}/expected/${set}`;
 
 // Where an expected file's lines came from, by its header: 'studio' for a recording in an unmodified Studio play test
-// through documented APIs (its `# engine:` line names "a Studio play test's" client or server and the recording), 'automation'
+// through documented APIs (its `# engine:` line names "a Studio play test's" client or server, or "a Studio edit session's" code, and the recording), 'automation'
 // for a recording maintainers made with our own automation tool (CONTRIBUTING.md "Sources": a `# recorded-with:
 // studio-automation` line, and an `# engine:` line that names the tool and a recording under automation/), 'docs'
 // for lines written from Roblox's public documentation (a `# source: docs <url>` line), null for anything else. Null is
@@ -60,7 +60,9 @@ export function headerSource(lines) {
 		const marked = header.some((line) => /^# recorded-with: studio-automation\s*$/.test(line));
 		return marked && header.some((line) => /^# engine: Roblox Studio \d/.test(line) && line.includes('our own automation tool') && /\brecording automation\/\S+/.test(line)) && capturedOn(header) >= AUTOMATION_SINCE ? 'automation' : null;
 	}
-	if (header.some((line) => /^# engine: Roblox Studio \d/.test(line) && line.includes("a Studio play test's") && /\brecording \S+/.test(line))) return 'studio';
+	// (a play test's client or server, or an edit session, which runs what a plugin's code answers while nothing plays: "context=edit" probes)
+	const session = (line) => line.includes("a Studio play test's") || line.includes("a Studio edit session's");
+	if (header.some((line) => /^# engine: Roblox Studio \d/.test(line) && session(line) && /\brecording \S+/.test(line))) return 'studio';
 	if (header.some((line) => /^# source: docs https:\/\/create\.roblox\.com\/docs\//.test(line))) return 'docs';
 	return null;
 }

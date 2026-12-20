@@ -141,12 +141,6 @@
 			"why": "a weld joining two assemblies of two parts each: a client sums the joined centre of mass in an order of its own (the two small parts first, then the large ones), a float step off r-engine, which sums them in its walk from the root, so the centre velocity reads a float step apart (the centre-precision measure entry, ASM-WELD-PRECISION)"
 		}
 	],
-	"camera_units": [
-		{
-			"line": "PanUnits 28 5 0 nil 58.502 -4.399",
-			"why": "PanUnits' float steps are not all a client's (its angles within about 1e-6): this position falls on the other side of a third decimal"
-		}
-	],
 	"collection_tags": [
 		{
 			"line": "all-tags ",
@@ -167,16 +161,6 @@
 		{
 			"line": "step bindings PreSimulation | PreSimulation's defer",
 			"why": "which frame holds a step: a binding runs on one of a 240 fps server's frames in four, and the probe looks at one frame; the recorded sessions' held none, r-engine's does"
-		}
-	],
-	"errors": [
-		{
-			"line": "error require-number | Downloading asset failed for asset id 5.  Is the asset id correct and is the asset type \"Model\"?",
-			"why": "require(assetId) on a server downloads the asset and names it when that fails (Downloading asset failed for asset id 5 ...); r-engine runs offline and refuses with its own message"
-		},
-		{
-			"line": "globals shared=table _G=table _VERSION=string workspace=userdata Workspace=userdata game=userdata Game=userdata script=userdata plugin=nil settings=function UserSettings=function tick=function time=function elapsedTime=function wait=function delay=function spawn=function ypcall=function printidentity=function stats=function version=function PluginManager=function LoadLibrary=nil collectgarbage=function gcinfo=function require=function unpack=function Stats=function warn=function DebuggerManager=nil utf8=table buffer=table vector=table task=table bit32=table",
-			"why": "the harness's session, the engine without Studio's editor, has no DebuggerManager; a playtest in Studio 0.748 has it, client and server, and refuses a game script as r-engine does (docs/engine.md, PluginManager)"
 		}
 	],
 	"events_fired": [
@@ -1185,6 +1169,210 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"datastore-set fan 2100x1000 then ring: error tables cannot be cyclic\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
+	"stand_ins": [
+		{
+			"line": "BadgeService.IsDisabled: raises badgeId is invalid or does not exist. later",
+			"why": "Roblox's web answers that badge 1 does not exist; r-engine is offline and cannot tell a real badge from a missing one"
+		}
+	],
+	"stores_sync": [
+		{
+			"line": "GetDataStore string error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetDataStore number error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetDataStore fraction error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetDataStore bool error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetDataStore table error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetDataStore array error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetDataStore vector error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetDataStore instance error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetDataStore enum error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetDataStore 50 error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetDataStore scope nil error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetDataStore scope string error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetDataStore scope number error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetDataStore scope fraction error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetDataStore scope bool error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetDataStore scope table error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetDataStore scope array error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetDataStore scope vector error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetDataStore scope instance error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetDataStore scope enum error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetDataStore scope 50 error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetOrderedDataStore string error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetOrderedDataStore number error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetOrderedDataStore fraction error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetOrderedDataStore bool error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetOrderedDataStore table error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetOrderedDataStore array error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetOrderedDataStore vector error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetOrderedDataStore instance error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetOrderedDataStore enum error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetOrderedDataStore 50 error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetGlobalDataStore error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "same store error You must publish this place to the web to access DataStore.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "children ok number 0, string ",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetSortedMap string error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetSortedMap number error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetSortedMap fraction error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetSortedMap bool error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetSortedMap table error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetSortedMap array error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetSortedMap vector error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetSortedMap instance error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetSortedMap enum error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetSortedMap empty error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetSortedMap long error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetSortedMap 50 error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetQueue name error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "GetHashMap name error You must publish this place to use MemoryStoreService.",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		},
+		{
+			"line": "memory children ok number 0",
+			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
+		}
+	],
 	"text_source_sans_italic": [
 		{
 			"line": "size 14 \"The quick brown fox jumps over the lazy dog\": upright 221 14 italic 213 14",
@@ -1323,48 +1511,6 @@
 		{
 			"line": "large friction ",
 			"why": "a ball socket's MaxFrictionTorque on an R15 rig a description scales: r-engine scales the unscaled body's torque by the volume of the socket's part, which matches a client's own computation (from the part's mass, not measured further) to two float steps (CHAR-DESCRIPTION-FRICTION); the default description's torques are as measured (rigs.luau DEFAULT_FRICTION)"
-		}
-	],
-	"style_api_edges": [
-		{
-			"line": "value Ray | SetProperty true  keeps Ray warned [] | SetProperties true  keys Y,Z Y Ray warned []",
-			"why": "a client keeps a Ray, a Region3, a Vector2int16, a Vector3int16, PhysicalProperties, Faces, Axes, a buffer and a TweenInfo in a rule (and a Ray in a condition) with no warning, where r-engine drops them with its warning: their bytes in the blob (styles/codec.rs) are not measured (STYLE-VALUE-TYPES)"
-		},
-		{
-			"line": "value Vector2int16 | SetProperty true  keeps Vector2int16 warned [] | SetProperties true  keys Y,Z Y Vector2int16 warned []",
-			"why": "a client keeps a Ray, a Region3, a Vector2int16, a Vector3int16, PhysicalProperties, Faces, Axes, a buffer and a TweenInfo in a rule (and a Ray in a condition) with no warning, where r-engine drops them with its warning: their bytes in the blob (styles/codec.rs) are not measured (STYLE-VALUE-TYPES)"
-		},
-		{
-			"line": "value Vector3int16 | SetProperty true  keeps Vector3int16 warned [] | SetProperties true  keys Y,Z Y Vector3int16 warned []",
-			"why": "a client keeps a Ray, a Region3, a Vector2int16, a Vector3int16, PhysicalProperties, Faces, Axes, a buffer and a TweenInfo in a rule (and a Ray in a condition) with no warning, where r-engine drops them with its warning: their bytes in the blob (styles/codec.rs) are not measured (STYLE-VALUE-TYPES)"
-		},
-		{
-			"line": "value Region3 | SetProperty true  keeps Region3 warned [] | SetProperties true  keys Y,Z Y Region3 warned []",
-			"why": "a client keeps a Ray, a Region3, a Vector2int16, a Vector3int16, PhysicalProperties, Faces, Axes, a buffer and a TweenInfo in a rule (and a Ray in a condition) with no warning, where r-engine drops them with its warning: their bytes in the blob (styles/codec.rs) are not measured (STYLE-VALUE-TYPES)"
-		},
-		{
-			"line": "value PhysicalProperties | SetProperty true  keeps PhysicalProperties warned [] | SetProperties true  keys Y,Z Y PhysicalProperties warned []",
-			"why": "a client keeps a Ray, a Region3, a Vector2int16, a Vector3int16, PhysicalProperties, Faces, Axes, a buffer and a TweenInfo in a rule (and a Ray in a condition) with no warning, where r-engine drops them with its warning: their bytes in the blob (styles/codec.rs) are not measured (STYLE-VALUE-TYPES)"
-		},
-		{
-			"line": "value buffer | SetProperty true  keeps buffer warned [] | SetProperties true  keys Y,Z Y buffer warned []",
-			"why": "a client keeps a Ray, a Region3, a Vector2int16, a Vector3int16, PhysicalProperties, Faces, Axes, a buffer and a TweenInfo in a rule (and a Ray in a condition) with no warning, where r-engine drops them with its warning: their bytes in the blob (styles/codec.rs) are not measured (STYLE-VALUE-TYPES)"
-		},
-		{
-			"line": "value TweenInfo | SetProperty true  keeps TweenInfo warned [] | SetProperties true  keys Y,Z Y TweenInfo warned []",
-			"why": "a client keeps a Ray, a Region3, a Vector2int16, a Vector3int16, PhysicalProperties, Faces, Axes, a buffer and a TweenInfo in a rule (and a Ray in a condition) with no warning, where r-engine drops them with its warning: their bytes in the blob (styles/codec.rs) are not measured (STYLE-VALUE-TYPES)"
-		},
-		{
-			"line": "value Faces | SetProperty true  keeps Faces warned [] | SetProperties true  keys Y,Z Y Faces warned []",
-			"why": "a client keeps a Ray, a Region3, a Vector2int16, a Vector3int16, PhysicalProperties, Faces, Axes, a buffer and a TweenInfo in a rule (and a Ray in a condition) with no warning, where r-engine drops them with its warning: their bytes in the blob (styles/codec.rs) are not measured (STYLE-VALUE-TYPES)"
-		},
-		{
-			"line": "value Axes | SetProperty true  keeps Axes warned [] | SetProperties true  keys Y,Z Y Axes warned []",
-			"why": "a client keeps a Ray, a Region3, a Vector2int16, a Vector3int16, PhysicalProperties, Faces, Axes, a buffer and a TweenInfo in a rule (and a Ray in a condition) with no warning, where r-engine drops them with its warning: their bytes in the blob (styles/codec.rs) are not measured (STYLE-VALUE-TYPES)"
-		},
-		{
-			"line": "condition Ray true  | MinSize Ray warned []",
-			"why": "a client keeps a Ray, a Region3, a Vector2int16, a Vector3int16, PhysicalProperties, Faces, Axes, a buffer and a TweenInfo in a rule (and a Ray in a condition) with no warning, where r-engine drops them with its warning: their bytes in the blob (styles/codec.rs) are not measured (STYLE-VALUE-TYPES)"
 		}
 	],
 	"content_text": [
@@ -1775,16 +1921,6 @@
 			"why": "Studio 0.751's play test has the animation's length (4.3 s) when LoadAnimation returns, on a client and a server, so the reads before it arrives see a loaded track; r-engine's arrives a frame or more later (recording 2026-12-17; an older capture arrived later too, so this may follow Studio's asset cache)"
 		}
 	],
-	"camera_cutoff": [
-		{
-			"line": "cut random 3 true 25.851 2",
-			"why": "Studio 0.751 gives another largest cutoff distance for two of the random scenes (25.851 for 13.304, 14.109 for 7.711); which part its rays stop at there is not worked out (recording 2026-12-17)"
-		},
-		{
-			"line": "cut random 6 true 14.109 2",
-			"why": "Studio 0.751 gives another largest cutoff distance for two of the random scenes (25.851 for 13.304, 14.109 for 7.711); which part its rays stop at there is not worked out (recording 2026-12-17)"
-		}
-	],
 	"localization_lookup": [
 		{
 			"line": "ctx game ok \"workspace\" \"yo zzz\" \"ka plain\"",
@@ -1925,7 +2061,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"log MessageError:ReplicatedStorage.ParityShare.Bad1:1: Expected identifier when parsing variable name, got '=' | MessageError:ReplicatedStorage.ParityShare.Bad2...\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"audio_player": [],
 	"humanoid_jump": [
 		{
 			"line": "  f2/PreAnim: Jumping (false)",
@@ -2204,100 +2339,10 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"smooth-cframe ok 0.492493 -0.096550 -0.995328\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"engine_functions": [
-		{
-			"line": "uncaught SharedTable.size @444: invalid argument #1 to 'size' (SharedTable expected, got number) /     Stack Begin /     Script '<probe>', Line @444 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
-		},
-		{
-			"line": "uncaught task.spawn @447: invalid argument #1 to 'spawn' (function or thread expected) /     Stack Begin /     Script '<probe>', Line @447 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
-		},
-		{
-			"line": "uncaught game:GetService 'NotAService' is not a valid Service name /     Stack Begin /     Script '<probe>', Line @450 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
-		},
-		{
-			"line": "uncaught game.GetService 'NotAService' is not a valid Service name /     Stack Begin /     Script '<probe>', Line @453 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
-		},
-		{
-			"line": "uncaught SharedTableRegistry:GetSharedTable Argument 1 missing or nil /     Stack Begin /     Script '<probe>', Line @456 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
-		},
-		{
-			"line": "uncaught print @314: from __tostring /     Stack Begin /     Script '<probe>', Line @314 - function __tostring /     Script '<probe>', Line @462 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
-		},
-		{
-			"line": "uncaught Random.new @465: invalid argument #1 to 'new' (number expected, got string) /     Stack Begin /     Script '<probe>', Line @465 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
-		},
-		{
-			"line": "uncaught SharedTable.update @469: parity uncaught update /     Stack Begin /     Script '<probe>', Line @469 /     Script '<probe>', Line @468 /     Stack End",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (loadstring)"
-		}
-	],
 	"service_answers": [
 		{
-			"line": "CS.AddTag table ok  [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {{}}",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.AddTag vector ok  [argument #1 expects a string, but Vector3 was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0}",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.AddTag enumitem ok  [argument #1 expects a string, but EnumItem was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {Plastic}",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.RemoveTag table ok  [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0,5,Plastic,nil,t,x}",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.RemoveTag vector ok  [argument #1 expects a string, but Vector3 was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {5,Plastic,nil,t,x,{}}",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.RemoveTag enumitem ok  [argument #1 expects a string, but EnumItem was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0,5,nil,t,x,{}}",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.HasTag table ok true [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0,5,Plastic,nil,t,x,{}}",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.HasTag vector ok true [argument #1 expects a string, but Vector3 was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0,5,Plastic,nil,t,x,{}}",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.HasTag enumitem ok true [argument #1 expects a string, but EnumItem was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0,5,Plastic,nil,t,x,{}}",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.HasTag instance-only 1 ok false ok false [argument #1 expects a string, but Instance was passed / Stack Begin / Script '<probe>', Line @171 / Script '<probe>', Line @66 / Stack End]",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.HasTag instance-only 2 ok false ok false [argument #1 expects a string, but Instance was passed / Stack Begin / Script '<probe>', Line @171 / Script '<probe>', Line @66 / Stack End]",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.HasTag instance-only 3 ok false ok false [argument #1 expects a string, but Instance was passed / Stack Begin / Script '<probe>', Line @171 / Script '<probe>', Line @66 / Stack End]",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.GetInstanceAddedSignal table ok 'Signal {}InstanceAdded' true [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @178 / Script '<probe>', Line @68 / Stack End] [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @179 / Script '<probe>', Line @68 / Stack End]",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "CS.GetInstanceRemovedSignal table ok 'Signal {}InstanceRemoved' true [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @178 / Script '<probe>', Line @68 / Stack End] [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @179 / Script '<probe>', Line @68 / Stack End]",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
-		},
-		{
-			"line": "UrlEncode true ok 'true' [argument #1 expects a string, but boolean was passed / Stack Begin / Script '<probe>', Line @230 / Script '<probe>', Line @68 / Stack End]",
-			"why": "a 0.747 headless capture, whose client and server logged an error's or an argument warning's stack inside the message's own text; r-engine logs as an unmodified Studio 0.751 play test does, the message alone and then MessageInfo lines Stack Begin, one a frame, Stack End (recordings parity-loopback/remote_callback_errors, parity-loopback/remote_keys, parity/logservice_methods). This probe has no Studio recording yet: the Studio harness refuses its body (InsertService)"
+			"line": "GetAssetFetchStatus empty ok Enum.AssetFetchStatus.Failure ",
+			"why": "Studio 0.751 reads Failure for an empty id, r-engine None: the content services are being worked on apart"
 		}
 	],
 	"text_bounds": [
@@ -2603,18 +2648,6 @@
 		}
 	],
 	"method_capabilities": [
-		{
-			"line": "AudioEmitter RobloxScript: GetWorldCFrame",
-			"why": "a game script calls AudioEmitter's and AudioListener's GetWorldCFrame in Studio 0.751 (audio_attenuation's recordings of 2026-12-18 read nil for a parentless one, a client and a server), where this 0.747 headless capture refused it for RobloxScript; r-engine lists it as open; needs a 0.751 recording"
-		},
-		{
-			"line": "AudioEmitter open: GetAngleAttenuation GetAudibilityFor GetConnectedWires GetDistanceAttenuation GetInputPins GetInteractingListeners GetOutputPins SetAngleAttenuation SetDistanceAttenuation",
-			"why": "a game script calls AudioEmitter's and AudioListener's GetWorldCFrame in Studio 0.751 (audio_attenuation's recordings of 2026-12-18 read nil for a parentless one, a client and a server), where this 0.747 headless capture refused it for RobloxScript; r-engine lists it as open; needs a 0.751 recording"
-		},
-		{
-			"line": "AudioListener RobloxScript: GetWorldCFrame Reset",
-			"why": "a game script calls AudioEmitter's and AudioListener's GetWorldCFrame in Studio 0.751 (audio_attenuation's recordings of 2026-12-18 read nil for a parentless one, a client and a server), where this 0.747 headless capture refused it for RobloxScript; r-engine lists it as open; needs a 0.751 recording"
-		},
 		{
 			"line": "AudioListener open: GetAngleAttenuation GetAudibilityFor GetConnectedWires GetDistanceAttenuation GetInputPins GetInteractingEmitters GetOutputPins SetAngleAttenuation SetDistanceAttenuation",
 			"why": "a game script calls AudioEmitter's and AudioListener's GetWorldCFrame in Studio 0.751 (audio_attenuation's recordings of 2026-12-18 read nil for a parentless one, a client and a server), where this 0.747 headless capture refused it for RobloxScript; r-engine lists it as open; needs a 0.751 recording"

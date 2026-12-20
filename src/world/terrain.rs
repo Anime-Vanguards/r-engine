@@ -152,7 +152,8 @@ impl Voxels {
     }
 
     pub fn set(&mut self, cell: IVec3, value: Cell) {
-        let value = if value.occupancy == 0 { Cell::EMPTY } else { value };
+        // (a cell made Air is empty, whatever it held: ReplaceMaterial to Air takes it out of CountCells, Studio 0.752)
+        let value = if value.occupancy == 0 || value.material == AIR { Cell::EMPTY } else { value };
         let (key, at) = split(cell);
         let chunk = match self.chunks.get_mut(&key) {
             Some(chunk) => chunk,
@@ -1240,6 +1241,17 @@ pub fn install(engine: &Rc<Engine>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// ReplaceMaterial to Air takes the cells out: none of them reads an occupancy, counts as filled or keeps its chunk
+    #[test]
+    fn a_cell_replaced_with_air_is_empty() {
+        let mut voxels = Voxels::default();
+        voxels.fill_cells(IVec3::ZERO, IVec3::splat(2), 5);
+        voxels.replace(IVec3::ZERO, IVec3::new(0, 1, 1), 5, AIR);
+        assert_eq!((voxels.count(), voxels.get(IVec3::ZERO) == Cell::EMPTY), (4, true));
+        voxels.replace(IVec3::ZERO, IVec3::splat(1), 5, AIR);
+        assert_eq!((voxels.count(), voxels.chunks.len()), (0, 0));
+    }
 
     fn sum(voxels: &Voxels, lo: IVec3, hi: IVec3) -> f64 {
         let mut total = 0.0;

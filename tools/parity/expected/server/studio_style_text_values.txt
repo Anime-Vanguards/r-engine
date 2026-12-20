@@ -1,0 +1,29 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 27 of 27 lines all 2 sessions print alike; frame time 240 fps (mean 4.17 ms, sd 0.92 ms, 2.00-6.01 ms over 60 Heartbeats) / 241.4 fps (mean 4.14 ms, sd 1.02 ms, 0.99-6.92 ms over 60 Heartbeats); recording parity-server/studio_style_text_values/2026-12-20-093240-1b67f0
+# captured: 2026-12-20
+unstyled 'Label'
+string 'abc' | 
+number '1.1000000000000000888' | 
+boolean 'true' | 
+Color3 '0.1, 0.5, 1' | 
+EnumItem 'Wood' | 
+Vector2 '0.100000001, 2' | 
+Vector3 '0.100000001, 2, 3' | 
+UDim '0.100000001, 2' | 
+UDim2 '{0.100000001, 2}, {0.300000012, 4}' | 
+Rect '0.100000001, 2, 3, 4' | 
+NumberRange '0.1 2 ' | 
+NumberSequence '0 0.1 0 1 1 0 ' | 
+ColorSequence '0 0.1 0 0 0 1 0 1 0 0 ' | 
+Font 'Font { Family = rbxasset://fonts/families/Arial.json, Weight = Regular, Style = Normal }' | 
+BrickColor 'Bright red' | 
+CFrame '0.100000001, 2, 3, 1, 0, 0, 0, 1, 0, 0, 0, 1' | 
+Ray '{0.100000001, 2, 3}, {0, 1, 0}' | 
+Region3 '3, 5, 8, 1, 0, 0, 0, 1, 0, 0, 0, 1; 4, 6, 10' | 
+Region3int16 '1, -2, 3; 4, 5, 6' | 
+Vector2int16 '1, -2' | 
+Vector3int16 '1, -2, 3' | 
+PhysicalProperties '2, 0.25, 0.100000001, 3, 4, 1' | 
+Faces 'Right, Front' | 
+Axes 'Z' | 
+buffer 'buffer { Size = 3 }' | 
+TweenInfo 'Time:1.5 DelayTime:0.25 RepeatCount:3 Reverses:True EasingDirection:InOut EasingStyle:Bounce' | 

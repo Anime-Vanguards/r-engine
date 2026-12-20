@@ -283,9 +283,6 @@ end)
 Run("AnimationClipProvider.GetAnimationClipAsync", NotStrings, function(...)
 	return game:GetService("AnimationClipProvider"):GetAnimationClipAsync(...)
 end)
-Run("InsertService.CreateMeshPartAsync", NotStrings, function(...)
-	return game:GetService("InsertService"):CreateMeshPartAsync(..., Enum.CollisionFidelity.Box, Enum.RenderFidelity.Automatic)
-end)
 
 -- StarterGui's core GUI switches
 local Types = Enum.CoreGuiType:GetEnumItems()

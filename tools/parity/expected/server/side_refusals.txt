@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 83 of 83 lines all 2 sessions print alike; frame time 226 fps (mean 4.42 ms, sd 1.13 ms, 1.00-8.95 ms over 60 Heartbeats) / 192 fps (mean 5.21 ms, sd 4.10 ms, 2.00-29.91 ms over 60 Heartbeats); recording parity-server/side_refusals/2026-12-20-075721-ca9fbd
+# captured: 2026-12-20
 AdService.GetAdAvailabilityNowAsync: Local player is not available
 AdService.GetCampaignEligibilityAsync: GetCampaignEligibilityAsync must be called with a valid player on the server
 AdService.GetCampaignEligibilityAsync: Campaign ID should not be longer than 36 characters
@@ -26,7 +26,7 @@ CaptureService.CaptureScreenshot: CaptureScreenshot can only be called on the cl
 CaptureService.PromptCaptureGalleryPermissionAsync: PromptCaptureGalleryPermissionAsync can only be called on the client
 CaptureService.PromptSaveCapturesToGallery: PromptSaveCapturesToGallery can only be called on the client
 CaptureService.PromptShareCapture: PromptShareCapture can only be called on the client
-CaptureService.TakeScreenshotCaptureAsync: TakeScreenshotCaptureAsync can only be called on the client
+CaptureService.TakeScreenshotCaptureAsync: ok nil
 Chat.CanUserChatAsync: The user must be connected to the current server
 Chat.CanUsersChatAsync: Both users must be connected to the current server
 Chat.RegisterChatCallback: Chat client callbacks can only be set from a local script.

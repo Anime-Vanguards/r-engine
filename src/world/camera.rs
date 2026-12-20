@@ -18,7 +18,9 @@
 //!   order, after the Workspace's Changed (one in a Folder stays); writing the current camera again does nothing. nil reads
 //!   nil. After the PostSimulation handlers, a CurrentCamera that is nil or not in the Workspace (a descendant) is replaced
 //!   by the Workspace's first Camera child (as a write: the other children go), or else by a new Camera named "Camera" put
-//!   in the Workspace, which has the window's viewport from the start and its near plane 0.1 out from the next render step.
+//!   in the Workspace, which has the window's viewport from the start and its near plane 0.1 out from the next render step. It is at
+//!   (0, 20, 20) looking 45 degrees down; on a client, once a script has written nil, each looks at (0, 4, 0) from there instead, for the
+//!   rest of the run (Studio 0.751 and 0.752, a play test's client; a server's never does).
 //!   A wrong class raises "Expected Camera got Part for Workspace.CurrentCamera.", any other value "Unable to assign
 //!   property CurrentCamera. Camera expected, got string". Edit mode (not measured: the sim has no edit DataModel) keeps
 //!   the write as it was: it stores the camera, and nil reads the start camera.
@@ -68,6 +70,8 @@ pub struct Cameras {
     screened: FxHashSet<InstanceId>,
     /// The cameras besides the start camera whose near plane is 0.1 studs out: each one a render step found current
     near: FxHashSet<InstanceId>,
+    /// A script of a client wrote CurrentCamera nil: the cameras the engine makes from then on look at [`AFTER_NIL`]
+    nil_written: bool,
     /// A client keeps the field of view in radians: what a DiagonalFieldOfView / MaxAxisFieldOfView write stored, with the
     /// FieldOfView it reads as (float32 bits), while FieldOfView still holds that
     pub(super) radians: FxHashMap<InstanceId, (u32, f32)>,
@@ -399,6 +403,10 @@ fn make_current(engine: &Engine, camera: Option<InstanceId>) {
 }
 
 
+/// The rotation, from (0, 20, 20), of a camera a client's engine makes after a nil CurrentCamera: the sine and cosine of its look down at
+/// (0, 4, 0), as Studio prints them (tools/parity/probes/camera_current.luau)
+const AFTER_NIL: (f32, f32) = (0.62469506, 0.7808688);
+
 /// Whether the CurrentCamera is in the Workspace: [`settle_current`] has nothing to do
 fn settled(engine: &Engine) -> bool {
     let workspace = engine.world().workspace;
@@ -422,9 +430,16 @@ fn settle_current(engine: &Engine) {
         Some(camera) => camera,
         None => {
             let Some(class) = engine.reflection.class_id("Camera") else { return };
+            let cframe = cframe_name(engine);
             let hooks = engine.hooks.borrow();
             let mut state = engine.state.borrow_mut();
             let camera = core::create_named(&mut state, &engine.reflection, class, "Camera");
+            if state.cameras.nil_written {
+                let (sine, cosine) = AFTER_NIL;
+                let rows = dom::Matrix3::new(dom::Vector3::new(1.0, 0.0, -0.0), dom::Vector3::new(-0.0, cosine, sine), dom::Vector3::new(0.0, -sine, cosine));
+                let look = Value::Dom(Rc::new(dom::Variant::CFrame(dom::CFrame::new(dom::Vector3::new(0.0, 20.0, 20.0), rows))));
+                core::raw_set_silent(&mut state, &engine.reflection, camera, cframe, look);
+            }
             if replaced || !engine.options.server() {
                 state.cameras.screened.insert(camera);
             }
@@ -707,7 +722,11 @@ pub fn install(engine: &Rc<Engine>) {
     if let Some(workspace) = engine.reflection.class_id("Workspace") {
         // (a script's write: nil or a Camera, anywhere, destroyed too; the cast is before this, convert.rs cast_instance)
         behaviors.add_setter(workspace, K::CurrentCamera as NameId, Rc::new(|_, engine, _, value| {
-            make_current(engine, instance_id(&value));
+            let camera = instance_id(&value);
+            if camera.is_none() && !engine.options.server() && !engine.options.edit_mode() {
+                engine.state.borrow_mut().cameras.nil_written = true;
+            }
+            make_current(engine, camera);
             Ok(())
         }));
     }

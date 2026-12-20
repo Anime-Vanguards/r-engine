@@ -159,7 +159,10 @@ fn orbit(engine: &Engine, names: &Names, camera: InstanceId, tilting: bool, turn
     if tilting && pitch == pitch_before {
         return false;
     }
-    let aimed = f32m::look_g3d([-yaw.sin() * pitch.cos(), pitch.sin(), -yaw.cos() * pitch.cos()]);
+    // (aimed from where the camera is at the point a stud along the new look, then backed off from Focus: Studio 0.752's rotation and
+    // position to the bit on 160 of 180 recorded calls, the rest within 3e-6)
+    let direction = [-yaw.sin() * pitch.cos(), pitch.sin(), -yaw.cos() * pitch.cos()];
+    let aimed = f32m::look_g3d(sub(add(position, direction), position));
     let position = add(focus, scale(f32m::column(&aimed, 2), distance));
     write(engine, camera, names.cframe, &affine(&aimed, position));
     pitch != pitch_before
@@ -167,7 +170,7 @@ fn orbit(engine: &Engine, names: &Names, camera: InstanceId, tilting: bool, turn
 
 fn pan(engine: &Engine, names: &Names, camera: InstanceId, units: i32) {
     let step = PI / 4.0;
-    orbit(engine, names, camera, false, |yaw, pitch| ((yaw / step).round() * step - units as f32 * step, pitch));
+    orbit(engine, names, camera, false, |yaw, pitch| (((yaw / step).round() - units as f32) * step, pitch));
 }
 
 /// TiltUnits: whether the pitch changed; when it did not, the camera is left as it is (measured: TiltUnits(0) on a camera
@@ -177,7 +180,7 @@ fn pan(engine: &Engine, names: &Names, camera: InstanceId, units: i32) {
 fn tilt(engine: &Engine, names: &Names, camera: InstanceId, units: i32) -> bool {
     let step = PI / 18.0;
     let limit = 81.0 * PI / 180.0;
-    orbit(engine, names, camera, true, |yaw, pitch| (yaw, ((pitch / step).round() * step + units as f32 * step).clamp(-limit, limit)))
+    orbit(engine, names, camera, true, |yaw, pitch| (yaw, (((pitch / step).round() + units as f32) * step).clamp(-limit, limit)))
 }
 
 // ZoomToExtents

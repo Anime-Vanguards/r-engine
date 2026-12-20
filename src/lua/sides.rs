@@ -171,12 +171,16 @@ const REFUSALS: &[Refusal] = &[
     ]),
     ("BadgeService", "AwardBadge", client!(Answers(48.0, "warn", "Sorry, badges can only be awarded by Roblox game servers", Some(false)))),
     ("BadgeService", "AwardBadgeAsync", client!(Answers(48.0, "warn", "Sorry, badges can only be awarded by Roblox game servers", Some(false)))),
+    // (the badges of another user, asked by a client: Studio 0.751, a play test's client, tools/parity/probes/stand_ins.luau)
+    ("BadgeService", "CheckUserBadgesAsync", &[(On::Client, When::NotLocalUser(1), Raises("CheckUserBadgesAsync: Can only query local player from client."))]),
+    ("BadgeService", "GetUserBadgesAsync", &[(On::Client, When::NotLocalUser(1), Raises("GetUserBadgesAsync: Can only query local player from client."))]),
     ("BadgeService", "IsDisabled", client!(Answers(1.3, "warn", "Sorry, badges can only be tested if they are disabled on Roblox game servers", Some(true)))),
+    ("BadgeService", "UserHasBadge", &[(On::Client, When::NotLocalUser(1), Raises("UserHasBadgeAsync: can only query local player"))]),
+    ("BadgeService", "UserHasBadgeAsync", &[(On::Client, When::NotLocalUser(1), Raises("UserHasBadgeAsync: can only query local player"))]),
     ("CaptureService", "CaptureScreenshot", server!(Raises("CaptureScreenshot can only be called on the client"))),
     ("CaptureService", "PromptCaptureGalleryPermissionAsync", server!(Throws(15.0, "PromptCaptureGalleryPermissionAsync can only be called on the client"))),
     ("CaptureService", "PromptSaveCapturesToGallery", server!(Raises("PromptSaveCapturesToGallery can only be called on the client"))),
     ("CaptureService", "PromptShareCapture", server!(Raises("PromptShareCapture can only be called on the client"))),
-    ("CaptureService", "TakeScreenshotCaptureAsync", server!(Raises("TakeScreenshotCaptureAsync can only be called on the client"))),
     ("Chat", "CanUserChatAsync", &[
         (On::Client, When::NotLocalUser(1), Raises("Must only be called for the local user from local scripts")),
         (On::Server, When::NoneOfThem(&[1]), Raises("The user must be connected to the current server")),
@@ -277,6 +281,7 @@ const REFUSALS: &[Refusal] = &[
     ("UserInputService", "GetDeviceGravity", server!(Raises("GetDeviceGravity data can only be used from local scripts"))),
     ("UserInputService", "GetDeviceRotation", server!(Raises("GetDeviceRotation data can only be used from local scripts"))),
     ("UserService", "GetUserFromGlobalUserIdAsync", client!(Raises("UserService: GetUserFromGlobalUserIdAsync can only be called from the server"))),
+    ("VideoService", "CreateVideoSamplerAsync", server!(Raises("VideoSampler can only be created on the Client"))),
 ];
 
 /// What the run's side does with calls of method `name` of `class` (the class that declares it); none where it takes them all

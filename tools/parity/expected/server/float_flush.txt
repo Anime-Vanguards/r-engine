@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-20
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 44 of 44 lines all 2 sessions print alike; frame time 212.6 fps (mean 4.70 ms, sd 2.18 ms, 2.00-15.06 ms over 60 Heartbeats) / 238.2 fps (mean 4.20 ms, sd 0.85 ms, 1.99-7.24 ms over 60 Heartbeats); recording parity-server/float_flush/2026-12-20-075108-a06767
+# captured: 2026-12-20
 literal 0000000000000001 000012688B70E62B 0010000000000000 | 0000000000000001 000012688B70E62B 8000000000000001
 tonumber 0000000000000001 0000000000000001 | 0000000000000001
 tostring 5e-324 1e-310 -5e-324 | 5e-324
@@ -44,4 +44,3 @@ path deferred 0000000000000000 00000000 0000000000000000 36A0000000000000 true
 path heartbeat 0000000000000000 00000000 0000000000000000 36A0000000000000 true
 path heartbeatWait 0000000000000000 00000000 0000000000000000 36A0000000000000 true
 path tween 0000000000000000 00000000 0000000000000000 36A0000000000000 true
-loadstring ok 0000000000000000 0000000000000000 0000000000000000 0000000000000000

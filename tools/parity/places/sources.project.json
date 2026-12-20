@@ -187,10 +187,10 @@
 						"Disabled": true
 					}
 				},
-				"LocalScript-f47ed5e7-1223": {
+				"LocalScript-f4a743c9-1196": {
 					"$className": "LocalScript",
 					"$properties": {
-						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\n_G.E3envs = _G.E3envs or {}\n_G.E3envs.A = getfenv(1)\nlocal M = require(game:GetService(\"ReplicatedStorage\"):WaitForChild(\"E3M\"))\nlocal RS = game:GetService(\"ReplicatedStorage\")\nL(\"A main \" .. M.who() .. \", getfenv(0) == getfenv(1) \" .. tostring(getfenv(0) == getfenv(1)))\nM.spawned(\"A\")\nM.load(\"A\")\nRS.E3Event.Event:Connect(function(from) L(\"A's handler of E3Event fired by \" .. from .. \": \" .. M.who()) end)\nRS.E3Value.Changed:Connect(function() L(\"A's handler of Changed: \" .. M.who()) end)\nRS.E3Function.OnInvoke = function(from) L(\"A's OnInvoke invoked by \" .. from .. \": \" .. M.who()) return true end\ngame:GetService(\"RunService\").Heartbeat:Once(function() L(\"A's Heartbeat handler: \" .. M.who()) end)\ntask.spawn(function()\n\tlocal T = setmetatable({}, { __index = getfenv(0) })\n\t_G.E3envs.T = T\n\tsetfenv(0, T)\n\tL(\"A after setfenv(0, T): getfenv(0) \" .. M.who() .. \", getfenv(1) \" .. M.who(getfenv(1)))\n\ttask.spawn(function() L(\"A's child of a setfenv(0) thread: \" .. M.who()) end)\n\tM.load(\"A-T\")\nend)\nRS:SetAttribute(\"E3Aready\", true)\n",
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\n_G.E3envs = _G.E3envs or {}\n_G.E3envs.A = getfenv(1)\nlocal M = require(game:GetService(\"ReplicatedStorage\"):WaitForChild(\"E3M\"))\nlocal RS = game:GetService(\"ReplicatedStorage\")\nL(\"A main \" .. M.who() .. \", getfenv(0) == getfenv(1) \" .. tostring(getfenv(0) == getfenv(1)))\nM.spawned(\"A\")\nRS.E3Event.Event:Connect(function(from) L(\"A's handler of E3Event fired by \" .. from .. \": \" .. M.who()) end)\nRS.E3Value.Changed:Connect(function() L(\"A's handler of Changed: \" .. M.who()) end)\nRS.E3Function.OnInvoke = function(from) L(\"A's OnInvoke invoked by \" .. from .. \": \" .. M.who()) return true end\ngame:GetService(\"RunService\").Heartbeat:Once(function() L(\"A's Heartbeat handler: \" .. M.who()) end)\ntask.spawn(function()\n\tlocal T = setmetatable({}, { __index = getfenv(0) })\n\t_G.E3envs.T = T\n\tsetfenv(0, T)\n\tL(\"A after setfenv(0, T): getfenv(0) \" .. M.who() .. \", getfenv(1) \" .. M.who(getfenv(1)))\n\ttask.spawn(function() L(\"A's child of a setfenv(0) thread: \" .. M.who()) end)\nend)\nRS:SetAttribute(\"E3Aready\", true)\n",
 						"Disabled": true
 					}
 				},
@@ -591,12 +591,6 @@
 						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"GAME\"] = './SecondLib' } } }"
 					}
 				},
-				"ModuleScript-21d4e044-4550": {
-					"$className": "ModuleScript",
-					"$properties": {
-						"Source": "local out = \"\" out = out .. \"game=\" .. type(game) .. \",\" out = out .. \"workspace=\" .. type(workspace) .. \",\" out = out .. \"script=\" .. type(script) .. \",\" out = out .. \"plugin=\" .. type(plugin) .. \",\" out = out .. \"shared=\" .. type(shared) .. \",\" out = out .. \"_G=\" .. type(_G) .. \",\" out = out .. \"require=\" .. type(require) .. \",\" out = out .. \"task=\" .. type(task) .. \",\" out = out .. \"Instance=\" .. type(Instance) .. \",\" out = out .. \"Enum=\" .. type(Enum) .. \",\" out = out .. \"Vector3=\" .. type(Vector3) .. \",\" out = out .. \"CFrame=\" .. type(CFrame) .. \",\" out = out .. \"UDim2=\" .. type(UDim2) .. \",\" out = out .. \"typeof=\" .. type(typeof) .. \",\" out = out .. \"type=\" .. type(type) .. \",\" out = out .. \"tostring=\" .. type(tostring) .. \",\" out = out .. \"tonumber=\" .. type(tonumber) .. \",\" out = out .. \"print=\" .. type(print) .. \",\" out = out .. \"warn=\" .. type(warn) .. \",\" out = out .. \"error=\" .. type(error) .. \",\" out = out .. \"assert=\" .. type(assert) .. \",\" out = out .. \"pcall=\" .. type(pcall) .. \",\" out = out .. \"xpcall=\" .. type(xpcall) .. \",\" out = out .. \"select=\" .. type(select) .. \",\" out = out .. \"pairs=\" .. type(pairs) .. \",\" out = out .. \"ipairs=\" .. type(ipairs) .. \",\" out = out .. \"next=\" .. type(next) .. \",\" out = out .. \"unpack=\" .. type(unpack) .. \",\" out = out .. \"rawget=\" .. type(rawget) .. \",\" out = out .. \"rawset=\" .. type(rawset) .. \",\" out = out .. \"rawlen=\" .. type(rawlen) .. \",\" out = out .. \"rawequal=\" .. type(rawequal) .. \",\" out = out .. \"setmetatable=\" .. type(setmetatable) .. \",\" out = out .. \"getmetatable=\" .. type(getmetatable) .. \",\" out = out .. \"getfenv=\" .. type(getfenv) .. \",\" out = out .. \"setfenv=\" .. type(setfenv) .. \",\" out = out .. \"loadstring=\" .. type(loadstring) .. \",\" out = out .. \"newproxy=\" .. type(newproxy) .. \",\" out = out .. \"math=\" .. type(math) .. \",\" out = out .. \"string=\" .. type(string) .. \",\" out = out .. \"table=\" .. type(table) .. \",\" out = out .. \"coroutine=\" .. type(coroutine) .. \",\" out = out .. \"bit32=\" .. type(bit32) .. \",\" out = out .. \"utf8=\" .. type(utf8) .. \",\" out = out .. \"os=\" .. type(os) .. \",\" out = out .. \"debug=\" .. type(debug) .. \",\" out = out .. \"buffer=\" .. type(buffer) .. \",\" out = out .. \"vector=\" .. type(vector) .. \",\" out = out .. \"wait=\" .. type(wait) .. \",\" out = out .. \"spawn=\" .. type(spawn) .. \",\" out = out .. \"delay=\" .. type(delay) .. \",\" out = out .. \"tick=\" .. type(tick) .. \",\" out = out .. \"time=\" .. type(time) .. \",\" out = out .. \"elapsedTime=\" .. type(elapsedTime) .. \",\" out = out .. \"settings=\" .. type(settings) .. \",\" out = out .. \"UserSettings=\" .. type(UserSettings) .. \",\" out = out .. \"stats=\" .. type(stats) .. \",\" out = out .. \"version=\" .. type(version) .. \",\" out = out .. \"Random=\" .. type(Random) .. \",\" out = out .. \"DateTime=\" .. type(DateTime) .. \",\" out = out .. \"TweenInfo=\" .. type(TweenInfo) .. \",\" out = out .. \"Rect=\" .. type(Rect) .. \",\" out = out .. \"Ray=\" .. type(Ray) .. \",\" out = out .. \"NumberRange=\" .. type(NumberRange) .. \",\" out = out .. \"BrickColor=\" .. type(BrickColor) .. \",\" out = out .. \"Font=\" .. type(Font) .. \",\" out = out .. \"Color3=\" .. type(Color3) .. \",\" out = out .. \"Game=\" .. type(Game) .. \",\" out = out .. \"Workspace=\" .. type(Workspace) .. \",\" out = out .. \"ypcall=\" .. type(ypcall) .. \",\" out = out .. \"collectgarbage=\" .. type(collectgarbage) .. \",\" out = out .. \"gcinfo=\" .. type(gcinfo) .. \",\" out = out .. \"printidentity=\" .. type(printidentity) .. \",\" out = out .. \"load=\" .. type(load) .. \",\" out = out .. \"_VERSION=\" .. type(_VERSION) .. \",\" out = out .. \"Axes=\" .. type(Axes) .. \",\" out = out .. \"Faces=\" .. type(Faces) .. \",\" out = out .. \"NumberSequence=\" .. type(NumberSequence) .. \",\" out = out .. \"Vector2=\" .. type(Vector2) .. \",\" out = out .. \"UDim=\" .. type(UDim) .. \",\" out = out .. \"Region3=\" .. type(Region3) .. \",\" out = out .. \"PhysicalProperties=\" .. type(PhysicalProperties) .. \",\" out = out .. \"SharedTable=\" .. type(SharedTable) .. \",\" out = out .. \"RaycastParams=\" .. type(RaycastParams) .. \",\" out = out .. \"OverlapParams=\" .. type(OverlapParams) .. \",\" out = out .. \"Stats=\" .. type(Stats) .. \",\" out = out .. \"LoadLibrary=\" .. type(LoadLibrary) .. \",\" out = out .. \"dofile=\" .. type(dofile) .. \",\" out = out .. \"loadfile=\" .. type(loadfile) .. \",\" out = out .. \"Delay=\" .. type(Delay) .. \",\" out = out .. \"Spawn=\" .. type(Spawn) .. \",\" out = out .. \"Wait=\" .. type(Wait) .. \",\" out = out .. \"Version=\" .. type(Version) .. \",\" out = out .. \"Players=\" .. type(Players) .. \",\" return { luau = { aliases = { Lib = \"./\" .. out } } }"
-					}
-				},
 				"ModuleScript-221470cc-47": {
 					"$className": "ModuleScript",
 					"$properties": {
@@ -895,6 +889,12 @@
 					"$className": "ModuleScript",
 					"$properties": {
 						"Source": "return { luau = { lint = { ImplicitReturn = true }, aliases = { Lib = './InnerLib' } } }"
+					}
+				},
+				"ModuleScript-4535571b-830": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\n_G.E3envs = _G.E3envs or {}\n_G.E3envs.M = getfenv(1)\nlocal M = {}\nfunction M.who(e)\n\te = e or getfenv(0)\n\tfor k, v in _G.E3envs do\n\t\tif v == e then\n\t\t\treturn k\n\t\tend\n\tend\n\treturn if e == nil then \"nil\" else \"other\"\nend\nL(\"M chunk's thread \" .. M.who())\nfunction M.spawned(tag)\n\ttask.spawn(function() L(tag .. \" task.spawn in M \" .. M.who()) end)\n\ttask.defer(function() L(tag .. \" task.defer in M \" .. M.who()) end)\n\tL(tag .. \" coroutine.wrap in M \" .. coroutine.wrap(function() return M.who() end)())\n\tlocal co = coroutine.create(function() return M.who() end)\n\tL(tag .. \" coroutine.create in M \" .. select(2, coroutine.resume(co)))\nend\nreturn M\n"
 					}
 				},
 				"ModuleScript-45475c50-280": {
@@ -1875,12 +1875,6 @@
 						"Source": "return { luau = { foo = { [true] = 1 }, aliases = { Lib = './InnerLib' } } }"
 					}
 				},
-				"ModuleScript-ab4f6316-1145": {
-					"$className": "ModuleScript",
-					"$properties": {
-						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\n_G.E3envs = _G.E3envs or {}\n_G.E3envs.M = getfenv(1)\nlocal M = {}\nfunction M.who(e)\n\te = e or getfenv(0)\n\tfor k, v in _G.E3envs do\n\t\tif v == e then\n\t\t\treturn k\n\t\tend\n\tend\n\treturn if e == nil then \"nil\" else \"other\"\nend\nL(\"M chunk's thread \" .. M.who())\nfunction M.spawned(tag)\n\ttask.spawn(function() L(tag .. \" task.spawn in M \" .. M.who()) end)\n\ttask.defer(function() L(tag .. \" task.defer in M \" .. M.who()) end)\n\tL(tag .. \" coroutine.wrap in M \" .. coroutine.wrap(function() return M.who() end)())\n\tlocal co = coroutine.create(function() return M.who() end)\n\tL(tag .. \" coroutine.create in M \" .. select(2, coroutine.resume(co)))\nend\nfunction M.load(tag)\n\tlocal ok, chunk = pcall(loadstring, \"return getfenv(1), getfenv(0)\")\n\tif not ok or not chunk then\n\t\tL(tag .. \" loadstring in M refused: \" .. tostring(chunk))\n\t\treturn\n\tend\n\tlocal one, zero = chunk()\n\tL(tag .. \" loadstring in M: chunk env \" .. M.who(one) .. \", getfenv(0) \" .. M.who(zero))\nend\nreturn M\n"
-					}
-				},
 				"ModuleScript-abcb06c7-96": {
 					"$className": "ModuleScript",
 					"$properties": {
@@ -2281,12 +2275,6 @@
 					"$className": "ModuleScript",
 					"$properties": {
 						"Source": "coroutine.yield() return { luau = { aliases = { Lib = './InnerLib' } } }"
-					}
-				},
-				"ModuleScript-c9ff9d20-165": {
-					"$className": "ModuleScript",
-					"$properties": {
-						"Source": "return { luau = { aliases = { Lib = './' .. tostring((function() return tostring((pcall(function() return loadstring(\"return 1\")() end))) end)()) } } }"
 					}
 				},
 				"ModuleScript-ca021e87-93": {
@@ -2691,6 +2679,12 @@
 						"Source": "return { luau = { aliases = { Lib = \"@Game\" } } }"
 					}
 				},
+				"ModuleScript-ec54d977-4496": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "local out = \"\" out = out .. \"game=\" .. type(game) .. \",\" out = out .. \"workspace=\" .. type(workspace) .. \",\" out = out .. \"script=\" .. type(script) .. \",\" out = out .. \"plugin=\" .. type(plugin) .. \",\" out = out .. \"shared=\" .. type(shared) .. \",\" out = out .. \"_G=\" .. type(_G) .. \",\" out = out .. \"require=\" .. type(require) .. \",\" out = out .. \"task=\" .. type(task) .. \",\" out = out .. \"Instance=\" .. type(Instance) .. \",\" out = out .. \"Enum=\" .. type(Enum) .. \",\" out = out .. \"Vector3=\" .. type(Vector3) .. \",\" out = out .. \"CFrame=\" .. type(CFrame) .. \",\" out = out .. \"UDim2=\" .. type(UDim2) .. \",\" out = out .. \"typeof=\" .. type(typeof) .. \",\" out = out .. \"type=\" .. type(type) .. \",\" out = out .. \"tostring=\" .. type(tostring) .. \",\" out = out .. \"tonumber=\" .. type(tonumber) .. \",\" out = out .. \"print=\" .. type(print) .. \",\" out = out .. \"warn=\" .. type(warn) .. \",\" out = out .. \"error=\" .. type(error) .. \",\" out = out .. \"assert=\" .. type(assert) .. \",\" out = out .. \"pcall=\" .. type(pcall) .. \",\" out = out .. \"xpcall=\" .. type(xpcall) .. \",\" out = out .. \"select=\" .. type(select) .. \",\" out = out .. \"pairs=\" .. type(pairs) .. \",\" out = out .. \"ipairs=\" .. type(ipairs) .. \",\" out = out .. \"next=\" .. type(next) .. \",\" out = out .. \"unpack=\" .. type(unpack) .. \",\" out = out .. \"rawget=\" .. type(rawget) .. \",\" out = out .. \"rawset=\" .. type(rawset) .. \",\" out = out .. \"rawlen=\" .. type(rawlen) .. \",\" out = out .. \"rawequal=\" .. type(rawequal) .. \",\" out = out .. \"setmetatable=\" .. type(setmetatable) .. \",\" out = out .. \"getmetatable=\" .. type(getmetatable) .. \",\" out = out .. \"getfenv=\" .. type(getfenv) .. \",\" out = out .. \"setfenv=\" .. type(setfenv) .. \",\" out = out .. \"newproxy=\" .. type(newproxy) .. \",\" out = out .. \"math=\" .. type(math) .. \",\" out = out .. \"string=\" .. type(string) .. \",\" out = out .. \"table=\" .. type(table) .. \",\" out = out .. \"coroutine=\" .. type(coroutine) .. \",\" out = out .. \"bit32=\" .. type(bit32) .. \",\" out = out .. \"utf8=\" .. type(utf8) .. \",\" out = out .. \"os=\" .. type(os) .. \",\" out = out .. \"debug=\" .. type(debug) .. \",\" out = out .. \"buffer=\" .. type(buffer) .. \",\" out = out .. \"vector=\" .. type(vector) .. \",\" out = out .. \"wait=\" .. type(wait) .. \",\" out = out .. \"spawn=\" .. type(spawn) .. \",\" out = out .. \"delay=\" .. type(delay) .. \",\" out = out .. \"tick=\" .. type(tick) .. \",\" out = out .. \"time=\" .. type(time) .. \",\" out = out .. \"elapsedTime=\" .. type(elapsedTime) .. \",\" out = out .. \"settings=\" .. type(settings) .. \",\" out = out .. \"UserSettings=\" .. type(UserSettings) .. \",\" out = out .. \"stats=\" .. type(stats) .. \",\" out = out .. \"version=\" .. type(version) .. \",\" out = out .. \"Random=\" .. type(Random) .. \",\" out = out .. \"DateTime=\" .. type(DateTime) .. \",\" out = out .. \"TweenInfo=\" .. type(TweenInfo) .. \",\" out = out .. \"Rect=\" .. type(Rect) .. \",\" out = out .. \"Ray=\" .. type(Ray) .. \",\" out = out .. \"NumberRange=\" .. type(NumberRange) .. \",\" out = out .. \"BrickColor=\" .. type(BrickColor) .. \",\" out = out .. \"Font=\" .. type(Font) .. \",\" out = out .. \"Color3=\" .. type(Color3) .. \",\" out = out .. \"Game=\" .. type(Game) .. \",\" out = out .. \"Workspace=\" .. type(Workspace) .. \",\" out = out .. \"ypcall=\" .. type(ypcall) .. \",\" out = out .. \"collectgarbage=\" .. type(collectgarbage) .. \",\" out = out .. \"gcinfo=\" .. type(gcinfo) .. \",\" out = out .. \"printidentity=\" .. type(printidentity) .. \",\" out = out .. \"load=\" .. type(load) .. \",\" out = out .. \"_VERSION=\" .. type(_VERSION) .. \",\" out = out .. \"Axes=\" .. type(Axes) .. \",\" out = out .. \"Faces=\" .. type(Faces) .. \",\" out = out .. \"NumberSequence=\" .. type(NumberSequence) .. \",\" out = out .. \"Vector2=\" .. type(Vector2) .. \",\" out = out .. \"UDim=\" .. type(UDim) .. \",\" out = out .. \"Region3=\" .. type(Region3) .. \",\" out = out .. \"PhysicalProperties=\" .. type(PhysicalProperties) .. \",\" out = out .. \"SharedTable=\" .. type(SharedTable) .. \",\" out = out .. \"RaycastParams=\" .. type(RaycastParams) .. \",\" out = out .. \"OverlapParams=\" .. type(OverlapParams) .. \",\" out = out .. \"Stats=\" .. type(Stats) .. \",\" out = out .. \"LoadLibrary=\" .. type(LoadLibrary) .. \",\" out = out .. \"dofile=\" .. type(dofile) .. \",\" out = out .. \"loadfile=\" .. type(loadfile) .. \",\" out = out .. \"Delay=\" .. type(Delay) .. \",\" out = out .. \"Spawn=\" .. type(Spawn) .. \",\" out = out .. \"Wait=\" .. type(Wait) .. \",\" out = out .. \"Version=\" .. type(Version) .. \",\" out = out .. \"Players=\" .. type(Players) .. \",\" return { luau = { aliases = { Lib = \"./\" .. out } } }"
+					}
+				},
 				"ModuleScript-ecafacaf-31": {
 					"$className": "ModuleScript",
 					"$properties": {
@@ -2947,13 +2941,6 @@
 						"Disabled": true
 					}
 				},
-				"Script-6307e672-1218": {
-					"$className": "Script",
-					"$properties": {
-						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\n_G.E3envs = _G.E3envs or {}\n_G.E3envs.A = getfenv(1)\nlocal M = require(game:GetService(\"ReplicatedStorage\"):WaitForChild(\"E3M\"))\nlocal RS = game:GetService(\"ReplicatedStorage\")\nL(\"A main \" .. M.who() .. \", getfenv(0) == getfenv(1) \" .. tostring(getfenv(0) == getfenv(1)))\nM.spawned(\"A\")\nM.load(\"A\")\nRS.E3Event.Event:Connect(function(from) L(\"A's handler of E3Event fired by \" .. from .. \": \" .. M.who()) end)\nRS.E3Value.Changed:Connect(function() L(\"A's handler of Changed: \" .. M.who()) end)\nRS.E3Function.OnInvoke = function(from) L(\"A's OnInvoke invoked by \" .. from .. \": \" .. M.who()) return true end\ngame:GetService(\"RunService\").Heartbeat:Once(function() L(\"A's Heartbeat handler: \" .. M.who()) end)\ntask.spawn(function()\n\tlocal T = setmetatable({}, { __index = getfenv(0) })\n\t_G.E3envs.T = T\n\tsetfenv(0, T)\n\tL(\"A after setfenv(0, T): getfenv(0) \" .. M.who() .. \", getfenv(1) \" .. M.who(getfenv(1)))\n\ttask.spawn(function() L(\"A's child of a setfenv(0) thread: \" .. M.who()) end)\n\tM.load(\"A-T\")\nend)\nRS:SetAttribute(\"E3Aready\", true)\n",
-						"Disabled": true
-					}
-				},
 				"Script-732d0774-522": {
 					"$className": "Script",
 					"$properties": {
@@ -2979,6 +2966,13 @@
 					"$className": "Script",
 					"$properties": {
 						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\nL(\"ClOff start\")",
+						"Disabled": true
+					}
+				},
+				"Script-8c0a7352-1191": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\n_G.E3envs = _G.E3envs or {}\n_G.E3envs.A = getfenv(1)\nlocal M = require(game:GetService(\"ReplicatedStorage\"):WaitForChild(\"E3M\"))\nlocal RS = game:GetService(\"ReplicatedStorage\")\nL(\"A main \" .. M.who() .. \", getfenv(0) == getfenv(1) \" .. tostring(getfenv(0) == getfenv(1)))\nM.spawned(\"A\")\nRS.E3Event.Event:Connect(function(from) L(\"A's handler of E3Event fired by \" .. from .. \": \" .. M.who()) end)\nRS.E3Value.Changed:Connect(function() L(\"A's handler of Changed: \" .. M.who()) end)\nRS.E3Function.OnInvoke = function(from) L(\"A's OnInvoke invoked by \" .. from .. \": \" .. M.who()) return true end\ngame:GetService(\"RunService\").Heartbeat:Once(function() L(\"A's Heartbeat handler: \" .. M.who()) end)\ntask.spawn(function()\n\tlocal T = setmetatable({}, { __index = getfenv(0) })\n\t_G.E3envs.T = T\n\tsetfenv(0, T)\n\tL(\"A after setfenv(0, T): getfenv(0) \" .. M.who() .. \", getfenv(1) \" .. M.who(getfenv(1)))\n\ttask.spawn(function() L(\"A's child of a setfenv(0) thread: \" .. M.who()) end)\nend)\nRS:SetAttribute(\"E3Aready\", true)\n",
 						"Disabled": true
 					}
 				},

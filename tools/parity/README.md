@@ -83,7 +83,8 @@ A probe that plays an animation names a real asset, which the real engine fetche
 The parity page (`tools/parity-page/collect.mjs`, `recording()`) counts a probe as matching only when its expected file has
 an allowed source, named in its header:
 
-- **A Studio recording:** an `# engine:` line naming "a Studio play test's" client or server and the `recording` it came from.
+- **A Studio recording:** an `# engine:` line naming "a Studio play test's" client or server, or "a Studio edit session's" plugin code
+  (a `context=edit` probe, recorded while nothing plays), and the `recording` it came from.
 - **Roblox's documentation:** a `# source: docs https://create.roblox.com/docs/...` line for each page the lines come from, written
   by hand from the values the page states exactly (an example's output, a default, a limit, an error the page quotes). Such a probe
   prints only lines the page decides; anything it cannot decide waits for a Studio recording.

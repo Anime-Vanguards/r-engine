@@ -1,6 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-17
-CoreScriptSyncService get nil | name error @21: attempt to index nil with 'Name' | class error @23: attempt to index nil with 'ClassName' | tostring ok nil | parent error @25: attempt to index nil with 'Parent' | child error @27: attempt to index nil with 'FindFirstChild' | isa error @29: attempt to index nil with 'IsA' | missing error @31: attempt to index nil with 'NoSuchMember'
+# engine: Roblox Studio 0.752.400.7521760 (--headless), a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1), only the 24 of 24 lines all 3 sessions print alike; frame time 239.8 fps (mean 4.17 ms, sd 0.87 ms, 1.65-5.95 ms over 60 Heartbeats) / 237.1 fps (mean 4.22 ms, sd 1.21 ms, 2.01-9.06 ms over 60 Heartbeats) / 240.2 fps (mean 4.16 ms, sd 0.84 ms, 3.00-6.00 ms over 60 Heartbeats); recording parity/core_services/2026-12-20-072030-f695eb
+# captured: 2026-12-20
 CoreGui get nil | name error @21: attempt to index nil with 'Name' | class error @23: attempt to index nil with 'ClassName' | tostring ok nil | parent error @25: attempt to index nil with 'Parent' | child error @27: attempt to index nil with 'FindFirstChild' | isa error @29: attempt to index nil with 'IsA' | missing error @31: attempt to index nil with 'NoSuchMember'
 CorePackages get nil | name error @21: attempt to index nil with 'Name' | class error @23: attempt to index nil with 'ClassName' | tostring ok nil | parent error @25: attempt to index nil with 'Parent' | child error @27: attempt to index nil with 'FindFirstChild' | isa error @29: attempt to index nil with 'IsA' | missing error @31: attempt to index nil with 'NoSuchMember'
 RobloxReplicatedStorage get nil | name error @21: attempt to index nil with 'Name' | class error @23: attempt to index nil with 'ClassName' | tostring ok nil | parent error @25: attempt to index nil with 'Parent' | child error @27: attempt to index nil with 'FindFirstChild' | isa error @29: attempt to index nil with 'IsA' | missing error @31: attempt to index nil with 'NoSuchMember'
@@ -24,6 +23,4 @@ ServerScriptService get Instance | name ok ServerScriptService | class ok Server
 ServerStorage get Instance | name ok ServerStorage | class ok ServerStorage | tostring ok ServerStorage | parent ok true | child ok nil | isa ok true | missing error NoSuchMember is not a valid member of ServerStorage "ServerStorage"
 NotAService get-error 'NotAService' is not a valid Service name
 NotAService find error 'NotAService' is not a valid Service name
-sync-path error @35: attempt to index nil with 'GetScriptFilePath'
-jest-probe error @39: attempt to index nil with 'Name'
 loadmodule function error debug.loadmodule is not enabled.

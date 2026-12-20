@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.748.0.7481526, an edit session's plugin code (script identity 5; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-30
+# engine: Roblox Studio 0.751.0.7511587, a Studio edit session's plugin code (run by Studio's MCP server, nothing playing; Workspace.SignalBehavior Deferred), only the 25 of 26 lines all 2 sessions print alike; recording parity-edit/edit_points/2026-12-20-064226-fe13be
+# captured: 2026-12-20
 fires PreRender=true,RenderStepped=true,PreAnimation=false,Stepped=false,PreSimulation=false,PostSimulation=false,Heartbeat=true
 from-resumption c0 c1 | c2 c3 c4 c5 c6
 from-wait c0 c1 | c2 c3 c4 c5 c6
@@ -21,7 +21,6 @@ mixed start d f1 | f1 f1-defer f2 f1-defer f2
 property start changed1 | defer-from-changed changed2
 spawn-and-wait start d spawned d-end | handler waiter waiter-defer
 task-due-together wait-a delay-a wait-b delay-b wait-a-d1 delay-a-d1 wait-b-d1 | wait-a-d2
-legacy-due-together lwait-a ldelay-a lwait-b lwait-a-d1 ldelay-a-d1 lwait-b-d1 lwait-a-d2
 handler-error fired handler | error
 deferred-error deferred | error
 connected-in-pass pass-handler+1 pass-wait+1 resumption-handler+0 resumption-wait+0

@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.752.400.7521760 (--headless), a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1), only the 93 of 93 lines all 3 sessions print alike; frame time 239.8 fps (mean 4.17 ms, sd 0.87 ms, 1.65-5.95 ms over 60 Heartbeats) / 237.1 fps (mean 4.22 ms, sd 1.21 ms, 2.01-9.06 ms over 60 Heartbeats) / 240.2 fps (mean 4.16 ms, sd 0.84 ms, 3.00-6.00 ms over 60 Heartbeats); recording parity/stores_sync/2026-12-20-072030-038084
+# captured: 2026-12-20
 GetDataStore nil error Argument 1 missing or nil
 GetDataStore string passes
 GetDataStore number passes
@@ -58,22 +58,22 @@ ratelimit three bad base error Unable to cast string to int
 ratelimit three bad per error Unable to cast string to int
 ratelimit updateasync error SetRateLimitForRequestType: Does not apply to DataStoreRequestType.UpdateAsync.
 ratelimit onupdate error SetRateLimitForRequestType: Does not apply to DataStoreRequestType.OnUpdate.
-ratelimit over error SetRateLimitForRequestType: proposed base limit 61 for DataStoreRequestType.GetAsync is out of range [0, 60].
-ratelimit negative error SetRateLimitForRequestType: proposed base limit -1 for DataStoreRequestType.GetAsync is out of range [0, 60].
+ratelimit over error SetRateLimitForRequestType: proposed base limit 61 for DataStoreRequestType.SetIncrementAsync is out of range [0, 60].
+ratelimit negative error SetRateLimitForRequestType: proposed base limit -1 for DataStoreRequestType.SetIncrementAsync is out of range [0, 60].
 ratelimit fraction ok 
 GetSortedMap nil error Argument 1 missing or nil
-GetSortedMap string error MemoryStoreService must be called from a Server.
-GetSortedMap number error MemoryStoreService must be called from a Server.
-GetSortedMap fraction error MemoryStoreService must be called from a Server.
-GetSortedMap bool error MemoryStoreService must be called from a Server.
-GetSortedMap table error MemoryStoreService must be called from a Server.
-GetSortedMap array error MemoryStoreService must be called from a Server.
-GetSortedMap vector error MemoryStoreService must be called from a Server.
-GetSortedMap instance error MemoryStoreService must be called from a Server.
-GetSortedMap enum error MemoryStoreService must be called from a Server.
-GetSortedMap empty error MemoryStoreService must be called from a Server.
-GetSortedMap long error MemoryStoreService must be called from a Server.
-GetSortedMap 50 error MemoryStoreService must be called from a Server.
+GetSortedMap string error You must publish this place to use MemoryStoreService.
+GetSortedMap number error You must publish this place to use MemoryStoreService.
+GetSortedMap fraction error You must publish this place to use MemoryStoreService.
+GetSortedMap bool error You must publish this place to use MemoryStoreService.
+GetSortedMap table error You must publish this place to use MemoryStoreService.
+GetSortedMap array error You must publish this place to use MemoryStoreService.
+GetSortedMap vector error You must publish this place to use MemoryStoreService.
+GetSortedMap instance error You must publish this place to use MemoryStoreService.
+GetSortedMap enum error You must publish this place to use MemoryStoreService.
+GetSortedMap empty error You must publish this place to use MemoryStoreService.
+GetSortedMap long error You must publish this place to use MemoryStoreService.
+GetSortedMap 50 error You must publish this place to use MemoryStoreService.
 GetDistributedCounter nil error Argument 1 missing or nil
 GetDistributedCounter string error MemoryStoreDistributedCounter is not enabled.
 GetDistributedCounter number error MemoryStoreDistributedCounter is not enabled.
@@ -90,6 +90,6 @@ GetDistributedCounter 50 error MemoryStoreDistributedCounter is not enabled.
 GetQueue timeout string error Unable to cast string to int
 GetQueue no name error Argument 1 missing or nil
 GetHashMap no name error Argument 1 missing or nil
-GetQueue name error MemoryStoreService must be called from a Server.
-GetHashMap name error MemoryStoreService must be called from a Server.
+GetQueue name error You must publish this place to use MemoryStoreService.
+GetHashMap name error You must publish this place to use MemoryStoreService.
 memory children ok number 0

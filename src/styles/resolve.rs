@@ -39,6 +39,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use rbx_dom_weak::types::Variant;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{
@@ -1079,7 +1080,8 @@ impl Cx<'_> {
             .into_iter()
             .filter_map(|(name, held)| match held {
                 Held::Value(value) => Some((name, value)),
-                Held::Raw(..) => None,
+                // (a buffer casts to no property, and its reason names it: studio_style_value_types.luau)
+                held => held.buffer_bytes().map(|bytes| (name, Value::Dom(Rc::new(Variant::BinaryString(bytes.to_vec().into()))))),
             })
             .collect();
         const CORNERS: [&[u8]; 4] = [b"TopLeftRadius", b"TopRightRadius", b"BottomLeftRadius", b"BottomRightRadius"];

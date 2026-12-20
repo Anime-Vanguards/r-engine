@@ -28,6 +28,8 @@ const OPTIONAL = {
 	"AnalyticsService.FirePlayerProgressionEvent": [4, 5, 6], "AssetService.CreateEditableImage": [1], "AssetService.CreateEditableMesh": [1],
 	"AssetService.CreateDataModelContentAsync": [2], "AssetService.CreateEditableImageAsync": [2], "AssetService.CreateEditableMeshAsync": [2],
 	"AssetService.SavePlaceAsync": [1], "AudioPlayer.Cancel": [1], "AudioPlayer.Play": [1], "AudioPlayer.Stop": [1],
+	// (Studio 0.751, a play test's client and server: tools/parity/probes/argument_checks_members.luau)
+	"AvatarCreationService.ValidateUGCAccessoryAsync": [3], "AvatarCreationService.ValidateUGCBodyPartAsync": [3],
 	"AvatarEditorService.PromptCreateOutfit": [4], "BasePart.SetNetworkOwner": [1], "CollectionService.CreateCollection": [2],
 	"ContentProvider.PreloadAsync": [2], "DataStoreService.GetDataStore": [3], "EditableImage.DrawImageTransformed": [5],
 	"FeatureMatchingService.CreateTable": [3, 4], "GamepadService.EnableGamepadCursor": [1], "GenerationService.GenerateModelAsync": [3],

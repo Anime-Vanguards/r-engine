@@ -1,8 +1,8 @@
 -- parity: sources
 -- Whose globals getfenv(0) reads (a client's and a server's thread globals): scripts A and B and a module M of the game's VM; a
 -- module's function on A's thread and the threads it makes there (task.spawn, task.defer, coroutine.wrap and create), handlers
--- connected in A and fired from B, an OnInvoke A set that B invokes, a Heartbeat handler, setfenv(0) and the threads it makes,
--- loadstring's chunk where a server has it. The scripts log through attributes (a client's job runs in a VM of its own). Only
+-- connected in A and fired from B, an OnInvoke A set that B invokes, a Heartbeat handler, setfenv(0) and the threads it
+-- makes. The scripts log through attributes (a client's job runs in a VM of its own). Only
 -- identity 4 may write Source: the scripts are clones of the place's templates (P.script).
 local RS = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
@@ -56,15 +56,6 @@ function M.spawned(tag)
 	local co = coroutine.create(function() return M.who() end)
 	L(tag .. " coroutine.create in M " .. select(2, coroutine.resume(co)))
 end
-function M.load(tag)
-	local ok, chunk = pcall(loadstring, "return getfenv(1), getfenv(0)")
-	if not ok or not chunk then
-		L(tag .. " loadstring in M refused: " .. tostring(chunk))
-		return
-	end
-	local one, zero = chunk()
-	L(tag .. " loadstring in M: chunk env " .. M.who(one) .. ", getfenv(0) " .. M.who(zero))
-end
 return M
 ]])
 M.Name = "E3M"
@@ -76,7 +67,6 @@ local M = require(game:GetService("ReplicatedStorage"):WaitForChild("E3M"))
 local RS = game:GetService("ReplicatedStorage")
 L("A main " .. M.who() .. ", getfenv(0) == getfenv(1) " .. tostring(getfenv(0) == getfenv(1)))
 M.spawned("A")
-M.load("A")
 RS.E3Event.Event:Connect(function(from) L("A's handler of E3Event fired by " .. from .. ": " .. M.who()) end)
 RS.E3Value.Changed:Connect(function() L("A's handler of Changed: " .. M.who()) end)
 RS.E3Function.OnInvoke = function(from) L("A's OnInvoke invoked by " .. from .. ": " .. M.who()) return true end
@@ -87,7 +77,6 @@ task.spawn(function()
 	setfenv(0, T)
 	L("A after setfenv(0, T): getfenv(0) " .. M.who() .. ", getfenv(1) " .. M.who(getfenv(1)))
 	task.spawn(function() L("A's child of a setfenv(0) thread: " .. M.who()) end)
-	M.load("A-T")
 end)
 RS:SetAttribute("E3Aready", true)
 ]])

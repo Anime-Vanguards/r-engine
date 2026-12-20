@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 206 of 206 lines all 2 sessions print alike; frame time 240.3 fps (mean 4.16 ms, sd 0.98 ms, 0.99-7.01 ms over 60 Heartbeats) / 243 fps (mean 4.11 ms, sd 1.33 ms, 0.00-8.01 ms over 60 Heartbeats); recording parity-server/stand_ins/2026-12-20-082448-1242af
+# captured: 2026-12-20
 AudioAnalyzer.GetConnectedWires: 1 table
 AudioAnalyzer.GetInputPins: 1 table
 AudioAnalyzer.GetOutputPins: 1 table
@@ -95,7 +95,7 @@ AudioWindSynthesizer.GetOutputPins: 1 table
 AvatarCreationService.GetValidationRules: 1 table
 AvatarEditorService.GetAccessoryType: 1 AccessoryType
 BadgeService.GetUserBadgesAsync: 1 table
-BadgeService.IsDisabled: 1 boolean
+BadgeService.IsDisabled: raises badgeId is invalid or does not exist. later
 BadgeService.IsLegal: 1 boolean
 BasePart.GetTouchingParts: 1 table
 BodyPosition.GetLastForce: 1 Vector3
@@ -197,16 +197,11 @@ CaptureService.CheckUploadCaptureStatusAsync held: raises thread is not yieldabl
 CaptureService.StartVideoCaptureAsync held: raises thread is not yieldable
 GroupService.GetAlliesAsync held: raises thread is not yieldable
 GroupService.GetEnemiesAsync held: raises thread is not yieldable
-InsertService.GetFreeDecals held: raises thread is not yieldable
-InsertService.GetFreeDecalsAsync held: raises thread is not yieldable
-InsertService.GetFreeModels held: raises thread is not yieldable
-InsertService.GetFreeModelsAsync held: raises thread is not yieldable
-InsertService.GetLatestAssetVersionAsync held: raises thread is not yieldable
 MarketplaceService.PlayerOwnsAssetAsync held: raises thread is not yieldable
 RecommendationService.RemoveItemAsync held: raises thread is not yieldable
 SceneAnalysisService.GetScriptMemoryAsync held: raises thread is not yieldable
 SocialService.PromptFeedbackSubmissionAsync held: raises thread is not yieldable
-VideoService.CreateVideoSamplerAsync held: raises thread is not yieldable
+VideoService.CreateVideoSamplerAsync held: raises VideoSampler can only be created on the Client
 connections false true true
 disconnected false true
 tables false 0

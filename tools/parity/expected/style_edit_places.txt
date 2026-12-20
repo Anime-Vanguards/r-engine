@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, an edit session's plugin code (script identity 5; Workspace.SignalBehavior Deferred); 0.749.0.7491426 alike, and a 0.747 headless playing client at identity 8 (PlayerGui for StarterGui)
-# captured: 2026-12-01
+# engine: Roblox Studio 0.751.0.7511587, a Studio edit session's plugin code (run by Studio's MCP server, nothing playing; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-edit/style_edit_places/2026-12-20-064227-a6bed4
+# captured: 2026-12-20
 StarterGui color 10,20,30 size 0,40,0,30 corner ok 0,6 rotation 7 query true signals 2
 CoreGui color 10,20,30 size 0,40,0,30 corner ok 0,6 rotation 7 query true signals 2
 CoreGui, sheet in ReplicatedStorage color 10,20,30 size 0,40,0,30 corner ok 0,6 rotation 7 query true signals 2

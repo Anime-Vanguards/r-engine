@@ -60,7 +60,7 @@ for _, Name in {
 	"FeatureRestrictionManager", "FriendService", "GamePassService", "GamepadService", "GenerationService",
 	"GenericChallengeService", "Geometry", "GeometryService", "GroupService", "GuiService", "GuidRegistryService",
 	"HapticService", "HeapProfilerService", "HeightmapImporterService", "HttpRbxApiService", "HttpService",
-	"IncrementalPatchBuilder", "InsertService", "InstanceExtensionsService", "InstanceRegistryService",
+	"IncrementalPatchBuilder", "InstanceExtensionsService", "InstanceRegistryService",
 	"IntegrityService", "JointsService", "KeyboardService", "KeyframeSequenceProvider", "Lighting",
 	"LocalizationService", "LogService", "MLService", "MarketplaceService", "MatchmakingService", "MaterialService",
 	"MemStorageService", "MemoryStoreService", "MessagingService", "MicroProfilerService", "ModerationService",
@@ -77,7 +77,7 @@ for _, Name in {
 	"TouchInputService", "TraceRouteService", "TweenService", "UGCValidationService", "UIDragDetectorService",
 	"UniqueIdLookupService", "UserInputService", "UserService", "VRService", "VRStatusService", "VideoCaptureService",
 	"VideoScreenCaptureService", "VideoService", "VirtualInputManager", "VirtualUser", "VisibilityCheckDispatcher",
-	"Visit", "VisualizationModeService", "VoiceChatInternal", "VoiceChatService", "Workspace",
+	"Visit", "VisualizationModeService", "VoiceChatService", "Workspace",
 } do
 	local Ok, Service = pcall(game.GetService, game, Name)
 	if not Ok or Service == nil then

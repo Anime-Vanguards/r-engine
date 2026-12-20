@@ -8,7 +8,12 @@
 //!   the value. An empty table is four zero bytes. The types a client writes: 0x02 string (a Content's URI and a token are strings),
 //!   0x03 bool, 0x06 double (every number, a whole one too), 0x09 UDim, 0x0A UDim2, 0x0E BrickColor, 0x0F Color3, 0x10 Vector2,
 //!   0x11 Vector3, 0x14 CFrame, 0x15 EnumItem (the enum's name, then the item's value as a u32), 0x17 NumberSequence,
-//!   0x19 ColorSequence, 0x1B NumberRange, 0x1C Rect, 0x21 Font; 0x04 int32 and 0x05 float32 read as numbers.
+//!   0x19 ColorSequence, 0x1B NumberRange, 0x1C Rect, 0x21 Font; 0x04 int32 and 0x05 float32 read as numbers. And (Studio 0.751, an
+//!   edit session's SerializationService: recording parity-edit/style_value_bytes/2026-12-20-064227-4a021c) 0x0B Ray (origin, then
+//!   direction), 0x0C Faces and 0x0D Axes (their bits as a u32: Right 1, Top 2, Back 4, Left 8, Bottom 16, Front 32; X 1, Y 2, Z 4),
+//!   0x12 Vector2int16, 0x13 Vector3int16, 0x1D PhysicalProperties (a byte 1, then density, friction, elasticity, their two weights and
+//!   the acoustic absorption as f32), 0x1F Region3 and 0x20 Region3int16 (the low corner, then the high one), 0x24 TweenInfo (as a
+//!   transition's) and 0x28 buffer (a u32 length, then its bytes), in a query's conditions as in a rule.
 //! - The transitions ([`encode_transitions`]): a u16 version 2, a u32 count, then entries of type 0x24, a TweenInfo of 21 bytes
 //!   ([`Transition`]). The rule's default transition is the entry named `*`. No transitions: `02 00 00 00 00 00`.
 //!
@@ -19,7 +24,7 @@ use rbx_dom_weak::types::{self as dom, Variant};
 
 use crate::{
     Reflection,
-    value::{ContentValue, FontValue, Str, Value},
+    value::{ContentValue, FontValue, Str, TweenInfoValue, Value},
 };
 
 /// The name of a rule's default transition in [`encode_transitions`]
@@ -32,18 +37,27 @@ const FLOAT32: u8 = 0x05;
 const DOUBLE: u8 = 0x06;
 const UDIM: u8 = 0x09;
 const UDIM2: u8 = 0x0A;
+const RAY: u8 = 0x0B;
+const FACES: u8 = 0x0C;
+const AXES: u8 = 0x0D;
 const BRICK_COLOR: u8 = 0x0E;
 const COLOR3: u8 = 0x0F;
 const VECTOR2: u8 = 0x10;
 const VECTOR3: u8 = 0x11;
+const VECTOR2INT16: u8 = 0x12;
+const VECTOR3INT16: u8 = 0x13;
 const CFRAME: u8 = 0x14;
 const ENUM_ITEM: u8 = 0x15;
 const NUMBER_SEQUENCE: u8 = 0x17;
 const COLOR_SEQUENCE: u8 = 0x19;
 const NUMBER_RANGE: u8 = 0x1B;
 const RECT: u8 = 0x1C;
+const PHYSICAL_PROPERTIES: u8 = 0x1D;
+const REGION3: u8 = 0x1F;
+const REGION3INT16: u8 = 0x20;
 const FONT: u8 = 0x21;
 const TWEEN_INFO: u8 = 0x24;
+const BUFFER: u8 = 0x28;
 
 /// The transitions' version
 const TRANSITIONS_VERSION: u16 = 2;
@@ -65,6 +79,23 @@ pub(crate) struct Transition {
 pub(crate) enum Held {
     Value(Value),
     Raw(u8, Box<[u8]>),
+}
+
+impl Held {
+    /// A script's buffer as a blob keeps it: its length and bytes (no [`Value`] holds a buffer outside the Lua state)
+    pub(crate) fn buffer(bytes: &[u8]) -> Held {
+        let mut out = Writer(Vec::with_capacity(4 + bytes.len()));
+        out.bytes(bytes);
+        Held::Raw(BUFFER, out.0.into())
+    }
+
+    /// The bytes of a kept buffer, None for any other entry
+    pub(crate) fn buffer_bytes(&self) -> Option<&[u8]> {
+        match self {
+            Held::Raw(BUFFER, bytes) => bytes.get(4..),
+            _ => None,
+        }
+    }
 }
 
 /// A table's entries, sorted by name's bytes
@@ -89,9 +120,22 @@ pub(crate) fn holds(value: &Value) -> bool {
         | Value::NumberRange(_)
         | Value::NumberSequence(_)
         | Value::ColorSequence(_)
-        | Value::Font(_) => true,
+        | Value::Font(_)
+        | Value::TweenInfo(_) => true,
         Value::Content(content) => matches!(**content, ContentValue::None | ContentValue::Uri(_)),
-        Value::Dom(variant) => matches!(**variant, Variant::BrickColor(_) | Variant::CFrame(_)),
+        Value::Dom(variant) => matches!(
+            **variant,
+            Variant::BrickColor(_)
+                | Variant::CFrame(_)
+                | Variant::Ray(_)
+                | Variant::Faces(_)
+                | Variant::Axes(_)
+                | Variant::Vector2int16(_)
+                | Variant::Vector3int16(_)
+                | Variant::PhysicalProperties(dom::PhysicalProperties::Custom(_))
+                | Variant::Region3(_)
+                | Variant::Region3int16(_)
+        ),
         _ => false,
     }
 }
@@ -114,6 +158,9 @@ impl Writer {
         self.0.extend_from_slice(&value.to_le_bytes());
     }
     fn i32(&mut self, value: i32) {
+        self.0.extend_from_slice(&value.to_le_bytes());
+    }
+    fn i16(&mut self, value: i16) {
         self.0.extend_from_slice(&value.to_le_bytes());
     }
     fn f32(&mut self, value: f32) {
@@ -143,6 +190,20 @@ impl Writer {
     fn udim(&mut self, value: dom::UDim) {
         self.f32(value.scale);
         self.i32(value.offset);
+    }
+
+    fn vector3int16(&mut self, value: dom::Vector3int16) {
+        self.i16(value.x);
+        self.i16(value.y);
+        self.i16(value.z);
+    }
+    fn tween_info(&mut self, info: &Transition) {
+        self.f32(info.time);
+        self.f32(info.delay);
+        self.i32(info.repeats);
+        self.u32(info.style);
+        self.u32(info.direction);
+        self.u8(info.reverses as u8);
     }
 
     /// A value's type byte and bytes; false (nothing written) for one [`holds`] refuses
@@ -234,7 +295,65 @@ impl Writer {
                 // (the cached face, which a client writes empty)
                 self.bytes(b"");
             }
+            Value::TweenInfo(info) => {
+                let item = |id| reflection.enum_item_info(id).value as u32;
+                self.u8(TWEEN_INFO);
+                self.tween_info(&Transition {
+                    time: info.time as f32,
+                    delay: info.delay_time as f32,
+                    repeats: info.repeat_count as i32,
+                    style: item(info.easing_style),
+                    direction: item(info.easing_direction),
+                    reverses: info.reverses,
+                });
+            }
             Value::Dom(variant) => match &**variant {
+                Variant::Ray(ray) => {
+                    self.u8(RAY);
+                    self.vector3(ray.origin);
+                    self.vector3(ray.direction);
+                }
+                Variant::Faces(faces) => {
+                    self.u8(FACES);
+                    self.u32(u32::from(faces.bits()));
+                }
+                Variant::Axes(axes) => {
+                    self.u8(AXES);
+                    self.u32(u32::from(axes.bits()));
+                }
+                Variant::Vector2int16(vector) => {
+                    self.u8(VECTOR2INT16);
+                    self.i16(vector.x);
+                    self.i16(vector.y);
+                }
+                Variant::Vector3int16(vector) => {
+                    self.u8(VECTOR3INT16);
+                    self.vector3int16(*vector);
+                }
+                Variant::PhysicalProperties(dom::PhysicalProperties::Custom(physical)) => {
+                    self.u8(PHYSICAL_PROPERTIES);
+                    self.u8(1);
+                    for number in [
+                        physical.density(),
+                        physical.friction(),
+                        physical.elasticity(),
+                        physical.friction_weight(),
+                        physical.elasticity_weight(),
+                        physical.acoustic_absorption(),
+                    ] {
+                        self.f32(number);
+                    }
+                }
+                Variant::Region3(region) => {
+                    self.u8(REGION3);
+                    self.vector3(region.min);
+                    self.vector3(region.max);
+                }
+                Variant::Region3int16(region) => {
+                    self.u8(REGION3INT16);
+                    self.vector3int16(region.min);
+                    self.vector3int16(region.max);
+                }
                 Variant::BrickColor(color) => {
                     self.u8(BRICK_COLOR);
                     self.u32(*color as u32);
@@ -294,14 +413,13 @@ pub(crate) fn encode_transitions(entries: &[(Str, Transition)]) -> Vec<u8> {
     for (name, transition) in entries {
         out.bytes(name.as_bytes());
         out.u8(TWEEN_INFO);
-        out.f32(transition.time);
-        out.f32(transition.delay);
-        out.i32(transition.repeats);
-        out.u32(transition.style);
-        out.u32(transition.direction);
-        out.u8(transition.reverses as u8);
+        out.tween_info(transition);
     }
     out.0
+}
+
+fn datatype(variant: Variant) -> Value {
+    Value::Dom(std::rc::Rc::new(variant))
 }
 
 struct Reader<'a> {
@@ -334,6 +452,9 @@ impl<'a> Reader<'a> {
     fn f32(&mut self) -> Option<f32> {
         self.word().map(f32::from_le_bytes)
     }
+    fn i16(&mut self) -> Option<i16> {
+        self.take(2).map(|bytes| i16::from_le_bytes([bytes[0], bytes[1]]))
+    }
     fn f64(&mut self) -> Option<f64> {
         let bytes = self.take(8)?;
         Some(f64::from_le_bytes(bytes.try_into().ok()?))
@@ -353,6 +474,20 @@ impl<'a> Reader<'a> {
     }
     fn udim(&mut self) -> Option<dom::UDim> {
         Some(dom::UDim::new(self.f32()?, self.i32()?))
+    }
+
+    fn vector3int16(&mut self) -> Option<dom::Vector3int16> {
+        Some(dom::Vector3int16::new(self.i16()?, self.i16()?, self.i16()?))
+    }
+    fn tween_info(&mut self) -> Option<Transition> {
+        Some(Transition {
+            time: self.f32()?,
+            delay: self.f32()?,
+            repeats: self.i32()?,
+            style: self.u32()?,
+            direction: self.u32()?,
+            reverses: self.u8()? != 0,
+        })
     }
 
     /// The value of type `kind` that follows; None at a type this reader does not know or a value cut short
@@ -419,6 +554,52 @@ impl<'a> Reader<'a> {
             }
             NUMBER_RANGE => Value::NumberRange(dom::NumberRange::new(self.f32()?, self.f32()?)),
             RECT => Value::Rect(dom::Rect::new(self.vector2()?, self.vector2()?)),
+            RAY => datatype(Variant::Ray(dom::Ray::new(self.vector3()?, self.vector3()?))),
+            FACES => match u8::try_from(self.u32()?).ok().and_then(dom::Faces::from_bits) {
+                Some(faces) => datatype(Variant::Faces(faces)),
+                None => return Some(self.raw(kind, start)),
+            },
+            AXES => match u8::try_from(self.u32()?).ok().and_then(dom::Axes::from_bits) {
+                Some(axes) => datatype(Variant::Axes(axes)),
+                None => return Some(self.raw(kind, start)),
+            },
+            VECTOR2INT16 => datatype(Variant::Vector2int16(dom::Vector2int16::new(self.i16()?, self.i16()?))),
+            VECTOR3INT16 => datatype(Variant::Vector3int16(self.vector3int16()?)),
+            PHYSICAL_PROPERTIES => {
+                // (a script's are always custom, the byte 1; how long any other is has not been measured)
+                if self.u8()? != 1 {
+                    return None;
+                }
+                datatype(Variant::PhysicalProperties(dom::PhysicalProperties::Custom(dom::CustomPhysicalProperties::new(
+                    self.f32()?,
+                    self.f32()?,
+                    self.f32()?,
+                    self.f32()?,
+                    self.f32()?,
+                    self.f32()?,
+                ))))
+            }
+            REGION3 => datatype(Variant::Region3(dom::Region3::new(self.vector3()?, self.vector3()?))),
+            REGION3INT16 => datatype(Variant::Region3int16(dom::Region3int16::new(self.vector3int16()?, self.vector3int16()?))),
+            TWEEN_INFO => {
+                let info = self.tween_info()?;
+                let item = |enum_name: &str, number: u32| reflection.enum_id(enum_name).and_then(|id| reflection.enums[id as usize].by_value.get(&i64::from(number)).copied());
+                match (item("EasingStyle", info.style), item("EasingDirection", info.direction)) {
+                    (Some(easing_style), Some(easing_direction)) => Value::TweenInfo(std::rc::Rc::new(TweenInfoValue {
+                        time: f64::from(info.time),
+                        easing_style,
+                        easing_direction,
+                        repeat_count: f64::from(info.repeats),
+                        reverses: info.reverses,
+                        delay_time: f64::from(info.delay),
+                    })),
+                    _ => return Some(self.raw(kind, start)),
+                }
+            }
+            BUFFER => {
+                self.bytes()?;
+                return Some(self.raw(kind, start));
+            }
             FONT => {
                 let weight = self.u16()?;
                 let style = self.u8()?;
@@ -471,16 +652,7 @@ pub(crate) fn decode_transitions(bytes: &[u8]) -> Transitions {
         if reader.u8() != Some(TWEEN_INFO) {
             break;
         }
-        let read = (|| {
-            Some(Transition {
-                time: reader.f32()?,
-                delay: reader.f32()?,
-                repeats: reader.i32()?,
-                style: reader.u32()?,
-                direction: reader.u32()?,
-                reverses: reader.u8()? != 0,
-            })
-        })();
+        let read = reader.tween_info();
         let Some(transition) = read else { break };
         let name = Str::new(name);
         match find(&entries, name.as_bytes()) {

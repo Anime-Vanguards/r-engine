@@ -66,7 +66,9 @@ fn find_exact(class: &str, name: &str) -> Option<Listed> {
         if let Some(property) = members.properties.iter().find(|property| &*property.name == name) {
             return listed(&property.name, Kind::Property, self::need(&property.permits, "Read"));
         }
-        if let Some(method) = members.methods.iter().find(|method| &*method.name == name) {
+        // (a method a newer Studio has no more is no member: reflection.rs REMOVED_METHODS)
+        let removed = crate::reflection::REMOVED_METHODS.contains(&(&*class.name, name));
+        if let Some(method) = members.methods.iter().find(|method| &*method.name == name && !removed) {
             return listed(&method.name, Kind::Method, self::need(&method.permits, "Call"));
         }
         if let Some(event) = members.events.iter().find(|event| &*event.name == name) {
@@ -190,6 +192,7 @@ mod tests {
         assert!(find("StudioService", b"GetUserID").is_none());
         assert!(find("StudioService", b"Nope").is_none());
         assert!(find("StudioService", b"").is_none());
+        assert!(find("HttpRbxApiService", b"GetDocumentationUrl").is_none() && find("HttpRbxApiService", b"GetAsyncFullUrl").is_some());
         // (a NotScriptable property permits no Read: no member to a script)
         assert!(find("Model", b"WorldPivotData").is_none());
     }

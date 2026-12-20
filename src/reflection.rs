@@ -1112,6 +1112,11 @@ const REMOVED_PROPERTIES: &[(&str, &str)] = &[
     ("WrapLayer", "ScaleOnlyDeformationMap"),
 ];
 
+/// A method the dump (0.747) lists that a newer Studio has no more: no member of its class. A client and a server our own automation
+/// tool ran on Studio 0.751 raise "GetDocumentationUrl is not a valid member of HttpRbxApiService" for a read
+/// (tools/parity/probes/method_capabilities_internal.luau).
+pub(crate) const REMOVED_METHODS: &[(&str, &str)] = &[("HttpRbxApiService", "GetDocumentationUrl")];
+
 /// The classes the Instance properties of a class only rbx-dom describes take ([`PropertyInfo::instance_type`]: rbx-dom names
 /// none), as data/reflection-security.json lists them, those a game script may write: (class, property, the class)
 const INSTANCE_TYPE_SUPPLEMENT: &[(&str, &str, &str)] = &[
@@ -1710,6 +1715,12 @@ impl Reflection {
             if let Some(defaults) = info.raw_defaults.as_mut() {
                 defaults.remove(&name);
             }
+        }
+        for &(class, name) in REMOVED_METHODS {
+            let (Some(&id), Some(name)) = (self.class_ids.get(class), self.name_id(name)) else {
+                continue;
+            };
+            self.classes[id as usize].own_methods.retain(|&own| own != name);
         }
 
         for &(class, name, instance_type) in INSTANCE_TYPE_SUPPLEMENT {

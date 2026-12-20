@@ -26,14 +26,15 @@
 //! The argument errors are the client's checks of the reflected parameters (lua/arguments.rs): `Argument 1 missing or nil`,
 //! `Unable to cast double to Dictionary`, `Unable to cast Array to Dictionary`, `Invalid table key type used`.
 //!
-//! Not matched (STYLE-VALUE-TYPES): a client keeps a Ray, a Region3, a Vector2int16, a Vector3int16, PhysicalProperties, Faces,
-//! Axes, a buffer and a TweenInfo in a rule (and a Ray in a condition) without a warning; their bytes in the blob are not
-//! measured, so here they are dropped with the warning above, named by typeof. Not measured: a condition's Content with no URI
+//! A Ray, a Region3, a Region3int16, a Vector2int16, a Vector3int16, PhysicalProperties, Faces, Axes, a buffer and a TweenInfo are kept
+//! in a rule and a condition without a warning (Studio 0.751; their bytes: codec.rs). Not measured: a condition's Content with no URI
 //! (here the rule's warning in a query's words).
 
 use std::rc::Rc;
 
+use lune_roblox::datatypes::types as lune;
 use mlua::prelude::*;
+use rbx_dom_weak::types::{self as dom, Variant};
 
 use super::{
     Names,
@@ -44,7 +45,7 @@ use crate::{
     instance as core,
     lua::{
         Args, Flow, convert, none,
-        types::{LTweenInfo, tween_info_value},
+        types::{LTweenInfo, tween_info_of, tween_info_value},
         typeof_value, values,
     },
     services::{Behaviors, method},
@@ -125,23 +126,81 @@ enum Refused {
     Nil,
 }
 
+/// A script's Ray, Region3, Region3int16, Vector2int16, Vector3int16, PhysicalProperties, Faces or Axes as a blob keeps it, which
+/// Studio 0.751 does in a rule and a condition alike (tools/parity/probes/style_api_edges.luau); None for any other value
+fn datatype(engine: &Engine, value: &LuaValue) -> Option<Value> {
+    let LuaValue::UserData(userdata) = value else { return None };
+    // (these two with the floats the script gave: lune's conversion rounds each fraction to 1/65536, for files)
+    if let Ok(ray) = userdata.borrow::<lune::Ray>() {
+        return Some(Value::Dom(Rc::new(Variant::Ray(ray.exact()))));
+    }
+    if let Ok(region) = userdata.borrow::<lune::Region3>() {
+        return Some(Value::Dom(Rc::new(Variant::Region3(region.sent()))));
+    }
+    macro_rules! of {
+        ($($kind:ident),*) => {
+            $(if let Ok(held) = userdata.borrow::<lune::$kind>() {
+                return Some(Value::Dom(Rc::new(Variant::$kind(dom::$kind::from(*held)))));
+            })*
+        };
+    }
+    of!(Region3int16, Vector2int16, Vector3int16);
+    if let Ok(physical) = userdata.borrow::<lune::PhysicalProperties>() {
+        let physical = dom::CustomPhysicalProperties::from(*physical);
+        return Some(Value::Dom(Rc::new(Variant::PhysicalProperties(dom::PhysicalProperties::Custom(physical)))));
+    }
+    flags(engine, userdata)
+}
+
+/// The faces a Faces holds, by their bit (dom::Faces); an Axes' X, Y and Z are its bits 1, 2 and 4, each with two of the faces
+const FACES: [(&str, u8, u8); 6] = [("Right", 1, 1), ("Top", 2, 2), ("Back", 4, 4), ("Left", 8, 1), ("Bottom", 16, 2), ("Front", 32, 4)];
+
+/// A Faces or an Axes, which the prelude makes (lua/prelude.luau `ProxyFields`), as its bits; None for any other value
+fn flags(engine: &Engine, userdata: &LuaAnyUserData) -> Option<Value> {
+    let fields: LuaFunction = engine.prelude().exports.get("ProxyFields").ok()?;
+    let (kind, held) = crate::lua::shared_table::engine_work(engine, || fields.call::<(Option<String>, Option<LuaTable>)>(userdata.clone())).ok()?;
+    let axes = match kind.as_deref() {
+        Some("Faces") => false,
+        Some("Axes") => true,
+        _ => return None,
+    };
+    let mut bits = 0;
+    for name in held?.sequence_values::<String>() {
+        let name = name.ok()?;
+        let &(_, face, axis) = FACES.iter().find(|(face, ..)| *face == name)?;
+        bits |= if axes { axis } else { face };
+    }
+    let variant = if axes { Variant::Axes(dom::Axes::from_bits(bits)?) } else { Variant::Faces(dom::Faces::from_bits(bits)?) };
+    Some(Value::Dom(Rc::new(variant)))
+}
+
+/// A kept Faces or Axes as a script reads it: a new one of the prelude's (`ProxyFromFields`)
+fn flags_value(lua: &Lua, engine: &Engine, kind: &str, holds: impl Fn(u8, u8) -> bool) -> LuaResult<LuaValue> {
+    let names = lua.create_sequence_from(FACES.iter().filter(|&&(_, face, axis)| holds(face, axis)).map(|&(name, ..)| name))?;
+    let make: LuaFunction = engine.prelude().exports.get("ProxyFromFields")?;
+    crate::lua::shared_table::engine_work(engine, || make.call((kind, names)))
+}
+
 /// A value as a rule or a condition keeps it, or why not
-fn kept(engine: &Engine, value: &LuaValue) -> Result<Value, Refused> {
+fn kept(engine: &Engine, value: &LuaValue) -> Result<Held, Refused> {
     match value {
+        LuaValue::Buffer(buffer) => Ok(Held::buffer(&buffer.to_vec())),
         // (Roblox names a table an Array, as SetAttribute's error does: measured for {}; a table with string keys a Dictionary)
         LuaValue::Table(table) if table.raw_len() > 0 || table.is_empty() => Err(Refused::Type("Array".into())),
         LuaValue::Table(_) => Err(Refused::Type("Dictionary".into())),
         LuaValue::Function(_) => Err(Refused::Type("Function".into())),
         LuaValue::Thread(_) | LuaValue::LightUserData(_) => Err(Refused::Nil),
         _ => {
-            let held = convert::from_lua(value);
+            let held = datatype(engine, value)
+                .or_else(|| tween_info_of(value).map(|info| Value::TweenInfo(Rc::new(info))))
+                .unwrap_or_else(|| convert::from_lua(value));
             if let Value::Content(content) = &held
                 && content.uri().is_none()
             {
                 return Err(Refused::Content);
             }
             if codec::holds(&held) {
-                return Ok(held);
+                return Ok(Held::Value(held));
             }
             match typeof_value(engine, value).as_str() {
                 "userdata" | "Enum" | "Enums" => Err(Refused::Nil),
@@ -189,17 +248,29 @@ fn name_arg(args: &Args, at: usize) -> Vec<u8> {
 fn table_value(lua: &Lua, engine: &Engine, table: &Table) -> LuaResult<LuaValue> {
     let out = lua.create_table()?;
     for (name, held) in table {
-        if let Held::Value(value) = held {
-            out.raw_set(lua.create_string(name.as_bytes())?, convert::to_lua(lua, engine, value)?)?;
+        let value = held_value(lua, engine, Some(held))?;
+        if !value.is_nil() {
+            out.raw_set(lua.create_string(name.as_bytes())?, value)?;
         }
     }
     Ok(LuaValue::Table(out))
 }
 
 fn held_value(lua: &Lua, engine: &Engine, held: Option<&Held>) -> LuaResult<LuaValue> {
+    if let Some(Held::Value(Value::Dom(variant))) = held {
+        match &**variant {
+            Variant::Faces(faces) => return flags_value(lua, engine, "Faces", |face, _| faces.bits() & face != 0),
+            Variant::Axes(axes) => return flags_value(lua, engine, "Axes", |_, axis| axes.bits() & axis != 0),
+            _ => {}
+        }
+    }
     match held {
         Some(Held::Value(value)) => convert::to_lua(lua, engine, value),
-        _ => Ok(LuaValue::Nil),
+        Some(held) => match held.buffer_bytes() {
+            Some(bytes) => lua.create_buffer(bytes).map(LuaValue::Buffer),
+            None => Ok(LuaValue::Nil),
+        },
+        None => Ok(LuaValue::Nil),
     }
 }
 
@@ -266,7 +337,7 @@ pub(super) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors, names: &Na
         let value = match args.get(2) {
             LuaValue::Nil => None,
             value => match kept(engine, value) {
-                Ok(value) => Some(Held::Value(value)),
+                Ok(held) => Some(held),
                 Err(Refused::Nil) => None,
                 Err(refused) => {
                     warn_dropped(engine, refused, RULE_VALUE);
@@ -286,8 +357,8 @@ pub(super) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors, names: &Na
         let mut table: Table = Vec::new();
         for (name, value) in pairs(lua, engine, args.get(1))? {
             match kept(engine, &value) {
-                Ok(value) => {
-                    put(&mut table, &name, Some(Held::Value(value)));
+                Ok(held) => {
+                    put(&mut table, &name, Some(held));
                 }
                 Err(refused) => warn_dropped(engine, refused, RULE_VALUE),
             }
@@ -372,7 +443,7 @@ pub(super) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors, names: &Na
         let value = match args.get(2) {
             LuaValue::Nil => None,
             value => match kept(engine, value) {
-                Ok(value) => Some(Held::Value(value)),
+                Ok(held) => Some(held),
                 Err(Refused::Nil) => None,
                 Err(refused) => {
                     warn_dropped(engine, refused, CONDITION_VALUE);
@@ -393,8 +464,8 @@ pub(super) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors, names: &Na
                 continue;
             }
             match kept(engine, &value) {
-                Ok(value) => {
-                    put(&mut table, &name, Some(Held::Value(value)));
+                Ok(held) => {
+                    put(&mut table, &name, Some(held));
                 }
                 Err(refused) => warn_dropped(engine, refused, CONDITION_VALUE),
             }

@@ -299,6 +299,12 @@ export function studioPlayServer(name) {
 	return Boolean(readExpected(name, true)?.header.some(line => line.startsWith("# engine:") && line.includes("a Studio play test's server")));
 }
 
+// Whether a plugin's code probe ("context=edit") was recorded in a Studio edit session, which steps at STUDIO_PLAY_FPS too while nothing
+// plays (236 to 241 a second in two sessions, as a tween and Heartbeat see it: recording parity-edit/edit_frames/2026-12-20-074400-030851)
+export function studioEdit(name) {
+	return Boolean(readExpected(name)?.header.some(line => line.startsWith("# engine:") && line.includes("a Studio edit session's")));
+}
+
 function defaultREngine() {
 	const exe = path.join(REPO, "target", "release", process.platform === "win32" ? "r-engine.exe" : "r-engine");
 	return fs.existsSync(exe) ? exe : null;
@@ -356,7 +362,7 @@ export function rEngineRun(name, scratch, server = false, realAssets = false) {
 	// (recorded in a Studio play test's client, whose GUI sits below its top bar's 58 px inset: STUDIO_PLAY_PROFILE)
 	else if (options.topbar !== "gamepad" && !options.device && !server && studioPlayClient(name)) context.push("--client-profile", STUDIO_PLAY_PROFILE);
 	// (a Studio play test client's frame step, whatever else its profile: STUDIO_PLAY_FPS)
-	if (!server && studioPlayClient(name)) context.push("--fps", String(STUDIO_PLAY_FPS));
+	if (!server && (studioPlayClient(name) || studioEdit(name))) context.push("--fps", String(STUDIO_PLAY_FPS));
 	// (a Studio play test server's too: studioPlayServer)
 	if (server && studioPlayServer(name)) context.push("--fps", String(STUDIO_PLAY_FPS));
 	// ("sources": the probe's scripts are clones of the templates places/sources.project.json holds, P.script)

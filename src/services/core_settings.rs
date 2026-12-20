@@ -15,7 +15,10 @@
 //!   VRLaserPointerMode take any value and say nothing (a notification without a Title or a Text too), PointsNotificationsActive and
 //!   BadgesNotificationsActive anything, of which a boolean changes them.
 //! - ChatActive reads its new value from the deferred queue's next place on: a read right after the SetCore, or in what was queued before
-//!   it, still gets the one before. The other settings read theirs at once.
+//!   it, still gets the one before. ChatBarDisabled (a boolean) and ChatWindowPosition (a UDim2) read theirs later too (a Studio 0.751
+//!   play test's client: the old value right after the SetCore, the new one ten frames on). The other settings read theirs at once.
+//!   ChatWindowSize reads `{0.4, 0}, {0.34, 0}` here whatever it was set to: a client's chat window keeps a set size within limits of its
+//!   own, not worked out (`{0, 300}, {0, 200}` read back `{0.3, 0}, {0.2495, 0}`).
 //! - A client's core scripts register ResetButtonCallback when they have built their menu, about 3 seconds after they start (until then
 //!   it raises as no name of theirs), and the others before its first frame; here every name is registered from the start.
 
@@ -48,6 +51,14 @@ const THEME: [(&str, &str); 30] = [
     ("ScrollRightImage", "string"), ("SelectedCharacterIndicator", "Instance"), ("Size", "UDim2"), ("MinSize", "Vector2"), ("MaxSize", "Vector2"),
     ("AspectRatio", "number"), ("AnchorPoint", "Vector2"), ("OnScreenPosition", "UDim2"), ("OffScreenPosition", "UDim2"),
 ];
+
+/// A chat setting whose SetCore takes in the deferred queue ([`chat_active`])
+#[derive(Clone, Copy)]
+pub(crate) enum ChatSetting {
+    Active,
+    BarDisabled,
+    WindowPosition,
+}
 
 /// The stack height the value's outermost table sits at (lua/bindable.rs)
 const HEIGHT: usize = 2;
@@ -111,8 +122,21 @@ pub(super) fn set_core(lua: &Lua, engine: &Rc<Engine>, args: &Args, server: bool
         "ChatActive" => {
             charge(engine, cost::CHAT_ACTIVE_SET);
             let mut state = engine.state.borrow_mut();
-            state.core_gui.chat_sent.push_back(sent);
+            state.core_gui.chat_sent.push_back((ChatSetting::Active, sent));
             state.sched.defer(crate::scheduler::JobTarget::ChatActive, Vec::new());
+        }
+        "ChatBarDisabled" | "ChatWindowPosition" => {
+            // (a value of another type: not measured, and changes nothing here)
+            let setting = match name.as_str() {
+                "ChatBarDisabled" if value.is_boolean() => Some(ChatSetting::BarDisabled),
+                "ChatWindowPosition" if typeof_value(engine, &value) == "UDim2" => Some(ChatSetting::WindowPosition),
+                _ => None,
+            };
+            if let Some(setting) = setting {
+                let mut state = engine.state.borrow_mut();
+                state.core_gui.chat_sent.push_back((setting, sent));
+                state.sched.defer(crate::scheduler::JobTarget::ChatActive, Vec::new());
+            }
         }
         "AvatarContextMenuTarget" => {
             charge(engine, cost::MENU_TARGET_SET);
@@ -177,11 +201,16 @@ pub(super) fn set_core(lua: &Lua, engine: &Rc<Engine>, args: &Args, server: bool
     Ok(none())
 }
 
-/// The value a SetCore("ChatActive") queued becomes what GetCore reads, in its place in the deferred queue
+/// The value a SetCore of a [`ChatSetting`] queued becomes what GetCore reads, in its place in the deferred queue
 pub(crate) fn chat_active(state: &mut State) {
-    if let Some(sent) = state.core_gui.chat_sent.pop_front() {
-        state.core_gui.chat_active = Some(sent);
-    }
+    let Some((setting, sent)) = state.core_gui.chat_sent.pop_front() else { return };
+    let gui = &mut state.core_gui;
+    let kept = match setting {
+        ChatSetting::Active => &mut gui.chat_active,
+        ChatSetting::BarDisabled => &mut gui.chat_bar_disabled,
+        ChatSetting::WindowPosition => &mut gui.chat_window_position,
+    };
+    *kept = Some(sent);
 }
 
 /// A prompt of the core scripts' for a player: one for the local player or for no Player is refused. One for another player is Roblox's

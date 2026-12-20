@@ -38,12 +38,10 @@ local function Lines(Text)
 	return table.concat(string.split(Normal(Text), "\n"), " / ")
 end
 local function Who(Script)
-	if Script == nil then
-		return "nil"
-	elseif typeof(Script) == "Instance" then
-		-- (Studio's edit session passes the Script the erring thread was started from, the plugin's own, where a harness runs
-		-- the probe from a module of its own: which instance it is is not compared)
-		return "Instance"
+	-- (the Script the erring code was started from: the plugin's own, or a harness's module; code that Studio runs outside any script
+	-- has none, nor a `script`. Which instance it is is not compared)
+	if typeof(Script) == "Instance" and script ~= nil or Script == nil and script == nil then
+		return "its script"
 	end
 	return typeof(Script)
 end

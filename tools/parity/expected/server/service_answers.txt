@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 185 of 185 lines all 2 sessions print alike; frame time 234 fps (mean 4.27 ms, sd 1.54 ms, 1.97-14.03 ms over 60 Heartbeats) / 244.7 fps (mean 4.09 ms, sd 1.06 ms, 1.99-6.02 ms over 60 Heartbeats); recording parity-server/service_answers/2026-12-20-075721-18418c
+# captured: 2026-12-20
 GetPlayerByUserId string error Unable to cast string to User 
 GetPlayerByUserId numeric ok nil 
 GetPlayerByUserId empty error Unable to cast string to User 
@@ -21,23 +21,23 @@ GetPlayerByUserId bool ok true true
 CS.AddTag nil ok   own {}
 CS.AddTag int ok   own {5}
 CS.AddTag string ok   own {x}
-CS.AddTag table ok  [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {{}}
-CS.AddTag vector ok  [argument #1 expects a string, but Vector3 was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0}
-CS.AddTag enumitem ok  [argument #1 expects a string, but EnumItem was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {Plastic}
+CS.AddTag table ok  [argument #1 expects a string, but table was passed] own {{}}
+CS.AddTag vector ok  [argument #1 expects a string, but Vector3 was passed] own {0, 0, 0}
+CS.AddTag enumitem ok  [argument #1 expects a string, but EnumItem was passed] own {Plastic}
 CS.AddTag nothing error Argument 1 missing or nil 
 CS.RemoveTag nil ok   own {0, 0, 0,5,Plastic,nil,t,x,{}}
 CS.RemoveTag int ok   own {0, 0, 0,Plastic,nil,t,x,{}}
 CS.RemoveTag string ok   own {0, 0, 0,5,Plastic,nil,t,{}}
-CS.RemoveTag table ok  [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0,5,Plastic,nil,t,x}
-CS.RemoveTag vector ok  [argument #1 expects a string, but Vector3 was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {5,Plastic,nil,t,x,{}}
-CS.RemoveTag enumitem ok  [argument #1 expects a string, but EnumItem was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0,5,nil,t,x,{}}
+CS.RemoveTag table ok  [argument #1 expects a string, but table was passed] own {0, 0, 0,5,Plastic,nil,t,x}
+CS.RemoveTag vector ok  [argument #1 expects a string, but Vector3 was passed] own {5,Plastic,nil,t,x,{}}
+CS.RemoveTag enumitem ok  [argument #1 expects a string, but EnumItem was passed] own {0, 0, 0,5,nil,t,x,{}}
 CS.RemoveTag nothing error Argument 1 missing or nil 
 CS.HasTag nil ok false  own {0, 0, 0,5,Plastic,nil,t,x,{}}
 CS.HasTag int ok true  own {0, 0, 0,5,Plastic,nil,t,x,{}}
 CS.HasTag string ok true  own {0, 0, 0,5,Plastic,nil,t,x,{}}
-CS.HasTag table ok true [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0,5,Plastic,nil,t,x,{}}
-CS.HasTag vector ok true [argument #1 expects a string, but Vector3 was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0,5,Plastic,nil,t,x,{}}
-CS.HasTag enumitem ok true [argument #1 expects a string, but EnumItem was passed / Stack Begin / Script '<probe>', Line @156 / Script '<probe>', Line @68 / Stack End] own {0, 0, 0,5,Plastic,nil,t,x,{}}
+CS.HasTag table ok true [argument #1 expects a string, but table was passed] own {0, 0, 0,5,Plastic,nil,t,x,{}}
+CS.HasTag vector ok true [argument #1 expects a string, but Vector3 was passed] own {0, 0, 0,5,Plastic,nil,t,x,{}}
+CS.HasTag enumitem ok true [argument #1 expects a string, but EnumItem was passed] own {0, 0, 0,5,Plastic,nil,t,x,{}}
 CS.HasTag nothing error Argument 1 missing or nil 
 CS.GetTags nil ok table 0  own {}
 CS.GetTags int ok table 0  own {}
@@ -46,9 +46,9 @@ CS.GetTags table ok table 0  own {}
 CS.GetTags vector ok table 0  own {}
 CS.GetTags enumitem ok table 0  own {}
 CS.GetTags nothing ok table 0 
-CS.HasTag instance-only 1 ok false ok false [argument #1 expects a string, but Instance was passed / Stack Begin / Script '<probe>', Line @171 / Script '<probe>', Line @66 / Stack End]
-CS.HasTag instance-only 2 ok false ok false [argument #1 expects a string, but Instance was passed / Stack Begin / Script '<probe>', Line @171 / Script '<probe>', Line @66 / Stack End]
-CS.HasTag instance-only 3 ok false ok false [argument #1 expects a string, but Instance was passed / Stack Begin / Script '<probe>', Line @171 / Script '<probe>', Line @66 / Stack End]
+CS.HasTag instance-only 1 ok false ok false [argument #1 expects a string, but Instance was passed]
+CS.HasTag instance-only 2 ok false ok false [argument #1 expects a string, but Instance was passed]
+CS.HasTag instance-only 3 ok false ok false [argument #1 expects a string, but Instance was passed]
 CS.GetInstanceAddedSignal x ok 'Signal xInstanceAdded' true 
 CS.GetInstanceRemovedSignal x ok 'Signal xInstanceRemoved' true 
 CS.GetInstanceAddedSignal space ok 'Signal a bInstanceAdded' true 
@@ -61,8 +61,8 @@ CS.GetInstanceAddedSignal nil error Argument 1 missing or nil
 CS.GetInstanceRemovedSignal nil error Argument 1 missing or nil 
 CS.GetInstanceAddedSignal none error Argument 1 missing or nil 
 CS.GetInstanceRemovedSignal none error Argument 1 missing or nil 
-CS.GetInstanceAddedSignal table ok 'Signal {}InstanceAdded' true [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @178 / Script '<probe>', Line @68 / Stack End] [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @179 / Script '<probe>', Line @68 / Stack End]
-CS.GetInstanceRemovedSignal table ok 'Signal {}InstanceRemoved' true [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @178 / Script '<probe>', Line @68 / Stack End] [argument #1 expects a string, but table was passed / Stack Begin / Script '<probe>', Line @179 / Script '<probe>', Line @68 / Stack End]
+CS.GetInstanceAddedSignal table ok 'Signal {}InstanceAdded' true [argument #1 expects a string, but table was passed] [argument #1 expects a string, but table was passed]
+CS.GetInstanceRemovedSignal table ok 'Signal {}InstanceRemoved' true [argument #1 expects a string, but table was passed] [argument #1 expects a string, but table was passed]
 CS.TagAdded Signal TagAdded Signal TagRemoved
 Unbind one ok  
 Unbind again one ok  
@@ -82,7 +82,7 @@ UrlEncode %C3%A9
 UrlEncode 
 UrlEncode int ok '5' 
 UrlEncode fraction ok '%2D0%2E5' 
-UrlEncode true ok 'true' [argument #1 expects a string, but boolean was passed / Stack Begin / Script '<probe>', Line @230 / Script '<probe>', Line @68 / Stack End]
+UrlEncode true ok 'true' [argument #1 expects a string, but boolean was passed]
 UrlEncode nil error Argument 1 missing or nil 
 UrlEncode none error Argument 1 missing or nil 
 QueryDescendants class ok table 1 
@@ -98,7 +98,7 @@ QueryDescendants vector error @252: invalid argument #2 (string expected, got Ve
 QueryDescendants enumitem error @252: invalid argument #2 (string expected, got EnumItem) 
 QueryDescendants method error @255: invalid argument #2 to 'QueryDescendants' (string expected, got boolean) 
 GetAssetFetchStatus string ok Enum.AssetFetchStatus.None 
-GetAssetFetchStatus empty ok Enum.AssetFetchStatus.None 
+GetAssetFetchStatus empty ok Enum.AssetFetchStatus.Failure 
 GetAssetFetchStatus int error Unable to cast double to ContentId 
 GetAssetFetchStatus true error Unable to cast bool to ContentId 
 GetAssetFetchStatus nil error Argument 1 missing or nil 
@@ -144,15 +144,6 @@ AnimationClipProvider.GetAnimationClipAsync instance error Unable to cast Instan
 AnimationClipProvider.GetAnimationClipAsync vector error Unable to cast Vector3 to ContentId 
 AnimationClipProvider.GetAnimationClipAsync enumitem error Unable to cast Material to ContentId 
 AnimationClipProvider.GetAnimationClipAsync content error Unable to cast Content to ContentId 
-InsertService.CreateMeshPartAsync int error Unable to cast double to ContentId 
-InsertService.CreateMeshPartAsync true error Unable to cast bool to ContentId 
-InsertService.CreateMeshPartAsync nil error Argument 1 missing or nil 
-InsertService.CreateMeshPartAsync none error Argument 1 missing or nil 
-InsertService.CreateMeshPartAsync table error Unable to cast Array to ContentId 
-InsertService.CreateMeshPartAsync instance error Unable to cast Instance to ContentId 
-InsertService.CreateMeshPartAsync vector error Unable to cast Vector3 to ContentId 
-InsertService.CreateMeshPartAsync enumitem error Unable to cast Material to ContentId 
-InsertService.CreateMeshPartAsync content error Unable to cast Content to ContentId 
 CoreGui start PlayerList=false Health=false Backpack=false Chat=false All=false EmotesMenu=false SelfView=false Captures=false AvatarSwitcher=false ExperienceShop=false
 SetCoreGuiEnabled Chat false ok  [StarterGui:GetCoreGuiEnabled must be called from a local script.] [StarterGui:GetCoreGuiEnabled must be called from a local script.] [StarterGui:GetCoreGuiEnabled must be called from a local script.] [StarterGui:GetCoreGuiEnabled must be called from a local script.] [StarterGui:GetCoreGuiEnabled must be called from a local script.] [StarterGui:GetCoreGuiEnabled must be called from a local script.] [StarterGui:GetCoreGuiEnabled must be called from a local script.] [StarterGui:GetCoreGuiEnabled must be called from a local script.] [StarterGui:GetCoreGuiEnabled must be called from a local script.] [StarterGui:GetCoreGuiEnabled must be called from a local script.] [StarterGui:SetCoreGuiEnabled must be called from a local script.]
 CoreGui PlayerList=false Health=false Backpack=false Chat=false All=false EmotesMenu=false SelfView=false Captures=false AvatarSwitcher=false ExperienceShop=false

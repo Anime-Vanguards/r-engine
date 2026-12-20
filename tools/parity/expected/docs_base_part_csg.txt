@@ -1,30 +1,17 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/docs_base_part_csg/20261220T060126Z-1b74
+# captured: 2026-12-20
 # source: docs https://create.roblox.com/docs/reference/engine/classes/BasePart
-# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
-union-ok true
-union-class UnionOperation true
-union-name Union
-union-parent nil
-union-color 1 0 0
-union-look 0.25 0.5 Mossy
-union-flags true false
-union-originals true true
-intersect-ok true
-intersect-class IntersectOperation true
-intersect-name Intersect
-intersect-parent nil
-intersect-color 1 0 0
-intersect-look 0.25 0.5 Mossy
-intersect-flags true false
-intersect-originals true true
-subtract-ok true
-subtract-class UnionOperation true
-subtract-name Union
-subtract-parent nil
-subtract-color 1 0 0
-subtract-look 0.25 0.5 Mossy
-subtract-flags true false
-subtract-originals true true
+# docs conflict: union-ok: the page's value is "union-ok true"; Studio 0.751 prints "union-ok false" on a client (recording automation/client/docs_base_part_csg/20261220T060126Z-1b74, made with our own automation tool, two sessions alike): a client calls none of the three methods, the server side answers as the page
+# docs conflict: intersect-ok: the page's value is "intersect-ok true"; Studio 0.751 prints "intersect-ok false" on a client (recording automation/client/docs_base_part_csg/20261220T060126Z-1b74, made with our own automation tool, two sessions alike): a client calls none of the three methods, the server side answers as the page
+# docs conflict: subtract-ok: the page's value is "subtract-ok true"; Studio 0.751 prints "subtract-ok false" on a client (recording automation/client/docs_base_part_csg/20261220T060126Z-1b74, made with our own automation tool, two sessions alike): a client calls none of the three methods, the server side answers as the page
+# docs conflict: subtract-hole: the page's value is "subtract-hole false true true"; Studio 0.751 prints "subtract-hole none" on a client (recording automation/client/docs_base_part_csg/20261220T060126Z-1b74, made with our own automation tool, two sessions alike): a client calls none of the three methods, the server side answers as the page
+# docs conflict: union-corner: the page's value is "union-corner true true false"; Studio 0.751 prints "union-corner none" on a client (recording automation/client/docs_base_part_csg/20261220T060126Z-1b74, made with our own automation tool, two sessions alike): a client calls none of the three methods, the server side answers as the page
+# docs conflict: intersect-turned: the page's value is "intersect-turned true true false"; Studio 0.751 prints "intersect-turned none" on a client (recording automation/client/docs_base_part_csg/20261220T060126Z-1b74, made with our own automation tool, two sessions alike): a client calls none of the three methods, the server side answers as the page
+union-ok false
+intersect-ok false
+subtract-ok false
 subtract-empty-fails true
-subtract-hole false true true
-union-corner true true false
-intersect-turned true true false
+subtract-hole none
+union-corner none
+intersect-turned none

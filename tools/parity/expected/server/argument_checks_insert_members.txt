@@ -1,0 +1,17 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/argument_checks_insert_members/20261220T060257Z-31d8
+# captured: 2026-12-20
+InsertService.ApproveAssetId: Argument 1 missing or nil | Unable to cast Array to int64
+InsertService.ApproveAssetVersionId: Argument 1 missing or nil | Unable to cast Array to int64
+InsertService.Insert: Argument 1 missing or nil | Unable to cast value to Object
+InsertService.GetCollection: Argument 1 missing or nil | Unable to cast Array to int64
+InsertService.GetFreeDecals: Argument 2 missing or nil | Unable to cast Array to int
+InsertService.GetFreeDecalsAsync: Argument 2 missing or nil | Unable to cast Array to int
+InsertService.GetFreeModels: Argument 2 missing or nil | Unable to cast Array to int
+InsertService.GetFreeModelsAsync: Argument 2 missing or nil | Unable to cast Array to int
+InsertService.GetLatestAssetVersionAsync: Argument 1 missing or nil | Unable to cast Array to int64
+InsertService.GetUserCategories: Argument 1 missing or nil | Unable to cast Array to User
+InsertService.GetUserSets: Argument 1 missing or nil | Unable to cast Array to User
+InsertService.LoadAsset: Argument 1 missing or nil | Unable to cast Array to int64
+InsertService.LoadAssetVersion: Argument 1 missing or nil | Unable to cast Array to int64
+InsertService.loadAsset: Argument 1 missing or nil | Unable to cast Array to int64

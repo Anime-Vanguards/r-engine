@@ -1889,7 +1889,10 @@ pub struct CoreGuiSwitches {
     /// What SetCore gave ChatActive, as a copy (each GetCore answers another), and what it gave that the deferred queue has yet to reach
     /// (core_settings.rs)
     chat_active: Option<crate::lua::bindable::Sent>,
-    chat_sent: std::collections::VecDeque<crate::lua::bindable::Sent>,
+    /// ChatBarDisabled and ChatWindowPosition as a SetCore left them
+    chat_bar_disabled: Option<crate::lua::bindable::Sent>,
+    chat_window_position: Option<crate::lua::bindable::Sent>,
+    chat_sent: std::collections::VecDeque<(core_settings::ChatSetting, crate::lua::bindable::Sent)>,
 }
 
 /// The switches of Roblox's core scripts that StarterGui:SetCore sets and GetCore reads back as a boolean, and where each starts. All
@@ -1919,7 +1922,7 @@ impl CoreGuiSwitches {
 /// band starts at 120. No other CoreGuiType moves it, nor SetCore("TopbarEnabled", false), and GetGuiInset stays (0, inset). The bar
 /// reads chat's state a frame after the calls (All off and Chat on in one go leave it as it was; off, on, off move it once) and its
 /// buttons move to their new places over the frames after the call, TopbarInset changing (with Changed and its property signal) at
-/// each step of [`CHAT_OFF_STEPS`] and [`CHAT_ON_STEPS`], one a frame (measured in Roblox 0.747 clients running their core
+/// each step of [`CHAT_OFF_STEPS`] and [`CHAT_ON_STEPS`], one a frame, and at rest by time ([`TOPBAR_REST`]) (measured in Roblox 0.747 clients running their core
 /// scripts, rendered 1280 x 720 desktop and 844 x 390 touch clients; four 1280 x 720 sessions alike, a step every frame:
 /// tools/parity/probes/topbar_inset.luau. An earlier capture saw every second step only, as a client drawing its bar every second
 /// frame does). A client whose preferred input is a gamepad (a gamepad its only input) shows neither the menu button nor the
@@ -1943,12 +1946,18 @@ pub struct TopBar {
     asked: Option<u64>,
     /// A move under way: the frame it began in and its steps
     steps: Option<(u64, &'static [(u64, f64)])>,
+    /// When a move that brought chat's button took its first step: the band rests [`TOPBAR_REST`] later
+    rests: Option<f64>,
 }
 
 /// The band's start the frames after chat was turned off (frames counted from the call's)
 const CHAT_OFF_STEPS: &[(u64, f64)] = &[(2, 138.0), (3, 135.0), (4, 128.0), (5, 125.0), (6, 123.0), (7, 122.0), (8, 121.0), (9, 120.0)];
 /// ... and after it was turned back on
-const CHAT_ON_STEPS: &[(u64, f64)] = &[(2, 145.0), (3, 148.0), (4, 155.0), (5, 158.0), (6, 160.0), (7, 161.0), (8, 162.0), (9, 163.0), (23, 164.0)];
+const CHAT_ON_STEPS: &[(u64, f64)] = &[(2, 145.0), (3, 148.0), (4, 155.0), (5, 158.0), (6, 160.0), (7, 161.0), (8, 162.0), (9, 163.0)];
+/// How long after a move's first step the band comes to rest with chat on, in seconds: its buttons' easing ends by time, whatever the
+/// frame rate. 163 until frame 23 in four 60 fps sessions (Studio 0.747), and until about frame 85 in two sessions at 240 fps (0.751,
+/// recording parity/topbar_inset/2026-12-18-210718-b68e90): between 0.342 and 0.346 s in the second, 0.333 and 0.350 in the first.
+const TOPBAR_REST: f64 = 0.344;
 const TOPBAR_START: f64 = 164.0;
 const TOPBAR_START_NO_CHAT: f64 = 120.0;
 
@@ -1967,7 +1976,7 @@ fn install_topbar(engine: &Rc<Engine>) {
     let Some(start) = topbar_band_start(&engine.options) else { return };
     let buttons = start > 0.0;
     let mut state = engine.state.borrow_mut();
-    state.topbar = TopBar { shown: true, buttons, start, chat: true, chat_enabled: true, asked: None, steps: None };
+    state.topbar = TopBar { shown: true, buttons, start, chat: true, chat_enabled: true, asked: None, steps: None, rests: None };
     state.sched.add_hook(Phase::PreRender, Rc::new(|_, engine, _| step_topbar(engine).map_err(|flow| match flow {
         Flow::Fail(error) => error,
         Flow::Error(error) => LuaError::runtime(error.message),
@@ -1988,7 +1997,7 @@ fn note_chat(engine: &Engine, enabled: bool) {
         // (before the first frame: the bar is built with it)
         bar.chat = enabled;
         bar.start = if enabled { TOPBAR_START } else { TOPBAR_START_NO_CHAT };
-        bar.steps = None;
+        (bar.steps, bar.rests) = (None, None);
         let start = bar.start;
         drop(state);
         crate::gui::layout::topbar_moved(engine, start);
@@ -2001,26 +2010,31 @@ fn note_chat(engine: &Engine, enabled: bool) {
 fn step_topbar(engine: &Rc<Engine>) -> Result<(), Flow> {
     let start = {
         let mut state = engine.state.borrow_mut();
-        let frame = state.sched.frame;
+        let (frame, now) = (state.sched.frame, state.sched.now);
         let bar = &mut state.topbar;
         if let Some(asked) = bar.asked.take()
             && bar.chat_enabled != bar.chat
         {
             bar.chat = bar.chat_enabled;
             bar.steps = Some((asked, if bar.chat { CHAT_ON_STEPS } else { CHAT_OFF_STEPS }));
+            bar.rests = None;
         }
-        let Some((began, steps)) = bar.steps else { return Ok(()) };
-        let at = frame.saturating_sub(began);
-        let last = steps.last().map_or(0, |&(n, _)| n);
-        if at >= last {
-            bar.steps = None;
-        }
-        match steps.iter().find(|&&(n, _)| n == at) {
-            Some(&(_, start)) => {
-                bar.start = start;
-                start
+        if bar.rests.is_some_and(|began| now - began >= TOPBAR_REST) {
+            (bar.steps, bar.rests) = (None, None);
+            bar.start = TOPBAR_START;
+            TOPBAR_START
+        } else {
+            let Some((began, steps)) = bar.steps else { return Ok(()) };
+            let at = frame.saturating_sub(began);
+            if at >= steps.last().map_or(0, |&(n, _)| n) {
+                bar.steps = None;
             }
-            None => return Ok(()),
+            let Some(&(first, start)) = steps.iter().find(|&&(n, _)| n == at) else { return Ok(()) };
+            if bar.chat && first == steps[0].0 {
+                bar.rests = Some(now);
+            }
+            bar.start = start;
+            start
         }
     };
     crate::gui::layout::topbar_moved(engine, start);
@@ -2567,6 +2581,31 @@ fn install_starter_debris(behaviors: &mut Behaviors, reflection: &Reflection, op
                         }
                         return Ok(values([LuaValue::Table(list)]));
                     }
+                    // (none blocked: Studio 0.751, a play test's client, tools/parity/probes/service_answers.luau)
+                    if !server {
+                        return Ok(values([LuaValue::Table(lua.create_table()?)]));
+                    }
+                }
+                // (what a 0.751 play test's client reads before any SetCore; a SetCore's value, once it took: core_settings.rs)
+                if !server && matches!(name.as_str(), "ChatBarDisabled" | "ChatWindowPosition" | "ChatWindowSize") {
+                    {
+                        let state = engine.state.borrow();
+                        let kept = match name.as_str() {
+                            "ChatBarDisabled" => state.core_gui.chat_bar_disabled.as_ref(),
+                            "ChatWindowPosition" => state.core_gui.chat_window_position.as_ref(),
+                            _ => None,
+                        };
+                        if let Some(kept) = kept {
+                            return Ok(values([crate::lua::bindable::rebuild(lua, kept)?]));
+                        }
+                    }
+                    if name == "ChatBarDisabled" {
+                        return Ok(values([LuaValue::Boolean(false)]));
+                    }
+                    let (x, y) = if name == "ChatWindowSize" { (0.4, 0.34) } else { (0.0, 0.0) };
+                    let udim = |scale| rbx_dom_weak::types::UDim::new(scale, 0);
+                    let place = crate::value::Value::UDim2(rbx_dom_weak::types::UDim2::new(udim(x), udim(y)));
+                    return Ok(values([crate::lua::convert::to_lua(lua, engine, &place)?]));
                 }
                 if !server && name == "TopbarEnabled" {
                     return Ok(values([LuaValue::Boolean(engine.state.borrow().core_gui.topbar_enabled())]));

@@ -119,6 +119,40 @@ fn chat_active_reads_its_value_from_the_next_place_in_the_queue() {
     assert_eq!(lines, ["print: at once true", "print: deferred before true", "print: deferred after table 1", "print: later table 1", "print: nil nil"]);
 }
 
+/// The chat window's settings as a 0.751 play test's client reads them: before a SetCore, right after it and once it took
+#[test]
+fn the_chat_windows_settings_read_as_a_client_reads_them() {
+    let (lines, missing) = run(
+        r#"
+        local StarterGui = game:GetService("StarterGui")
+        local function Show(Label)
+            print(Label, StarterGui:GetCore("ChatBarDisabled"), StarterGui:GetCore("ChatWindowPosition"), #StarterGui:GetCore("GetBlockedUserIds"))
+        end
+        Show("start")
+        print("size", StarterGui:GetCore("ChatWindowSize"))
+        StarterGui:SetCore("ChatBarDisabled", true)
+        StarterGui:SetCore("ChatWindowPosition", UDim2.new(0, 10, 0, 20))
+        Show("at once")
+        task.wait()
+        Show("later")
+        StarterGui:SetCore("ChatBarDisabled", "x")
+        task.wait()
+        Show("another type")
+        "#,
+    );
+    assert_eq!(
+        lines,
+        [
+            "print: start false {0, 0}, {0, 0} 0",
+            "print: size {0.400000006, 0}, {0.340000004, 0}",
+            "print: at once false {0, 0}, {0, 0} 0",
+            "print: later true {0, 10}, {0, 20} 0",
+            "print: another type true {0, 10}, {0, 20} 0",
+        ]
+    );
+    assert!(missing.is_empty(), "{missing:?}");
+}
+
 /// A prompt for another player is Roblox's dialog, which r-engine has none of: it reports itself
 #[test]
 fn a_prompt_of_another_player_reports_itself() {

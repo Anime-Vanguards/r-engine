@@ -1,5 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-28
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/gui_members/20261220T060127Z-1b74
+# captured: 2026-12-20
 nav read ok boolean true
 nav signal ok RBXScriptSignal
 nav write false ok  ok boolean true

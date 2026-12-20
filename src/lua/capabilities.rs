@@ -83,7 +83,9 @@ mod tests {
 
     /// The table is sorted by its lookup's key, and it is what data/reflection-security.json makes (tools/capability-properties.mjs, which
     /// tools/reflection-security.mjs runs): every method whose Call permit needs a capability a game script lacks, but the fifteen of
-    /// VoiceChatInternal's it calls and AudioEmitter's and AudioListener's GetWorldCFrame (Studio 0.751)
+    /// VoiceChatInternal's it calls, AudioEmitter's and AudioListener's GetWorldCFrame, HttpRbxApiService's GetDocumentationUrl, which is
+    /// no member any more, and HttpService's RequestAccessTokenScopesAsync and InstanceRegistryService's GetIdentity, which need another
+    /// capability (Studio 0.751)
     #[test]
     fn refused_methods_are_what_the_security_data_makes() {
         use reflection_data::{SCRIPT_CAPS, caps_of, holds};
@@ -99,6 +101,10 @@ mod tests {
                     made.insert((name, method), need);
                 }
             }
+        }
+        assert!(made.remove(&("HttpRbxApiService", "GetDocumentationUrl")).is_some(), "HttpRbxApiService.GetDocumentationUrl");
+        for (class, method) in [("HttpService", "RequestAccessTokenScopesAsync"), ("InstanceRegistryService", "GetIdentity")] {
+            assert!(made.insert((class, method), caps_of("PluginOrOpenCloud")).is_some(), "{class}.{method}");
         }
         let listed: Vec<_> = METHOD_CAPABILITIES.iter().map(|&(class, method, need)| ((class, method), caps_of(need))).collect();
         assert!(listed.windows(2).all(|pair| pair[0].0 < pair[1].0));

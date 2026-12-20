@@ -1,49 +1,49 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-27
+# engine: Roblox Studio 0.752.400.7521760 (--headless), a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 95 of 95 lines all 3 sessions print alike; frame time 238.3 fps (mean 4.20 ms, sd 1.03 ms, 2.00-10.08 ms over 60 Heartbeats) / 238.9 fps (mean 4.19 ms, sd 0.84 ms, 2.99-6.07 ms over 60 Heartbeats) / 228.1 fps (mean 4.38 ms, sd 2.10 ms, 0.00-16.00 ms over 60 Heartbeats); recording parity-server/stores_sync/2026-12-20-072136-1f116e
+# captured: 2026-12-20
 GetDataStore nil error Argument 1 missing or nil
-GetDataStore string ok Instance DataStore 's1' parent DataStoreService
-GetDataStore number ok Instance DataStore '5' parent DataStoreService
-GetDataStore fraction ok Instance DataStore '1.5' parent DataStoreService
-GetDataStore bool ok Instance DataStore 'true' parent DataStoreService
-GetDataStore table ok Instance DataStore '{}' parent DataStoreService
-GetDataStore array ok Instance DataStore '{}' parent DataStoreService
-GetDataStore vector ok Instance DataStore '1, 2, 3' parent DataStoreService
-GetDataStore instance ok Instance DataStore 'Instance' parent DataStoreService
-GetDataStore enum ok Instance DataStore 'A' parent DataStoreService
+GetDataStore string error You must publish this place to the web to access DataStore.
+GetDataStore number error You must publish this place to the web to access DataStore.
+GetDataStore fraction error You must publish this place to the web to access DataStore.
+GetDataStore bool error You must publish this place to the web to access DataStore.
+GetDataStore table error You must publish this place to the web to access DataStore.
+GetDataStore array error You must publish this place to the web to access DataStore.
+GetDataStore vector error You must publish this place to the web to access DataStore.
+GetDataStore instance error You must publish this place to the web to access DataStore.
+GetDataStore enum error You must publish this place to the web to access DataStore.
 GetDataStore empty error DataStore name can't be empty string
 GetDataStore long error DataStore name is too long
-GetDataStore 50 ok Instance DataStore 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' parent DataStoreService
-GetDataStore scope nil ok Instance DataStore 'scoped' parent DataStoreService
-GetDataStore scope string ok Instance DataStore 'scoped' parent DataStoreService
-GetDataStore scope number ok Instance DataStore 'scoped' parent DataStoreService
-GetDataStore scope fraction ok Instance DataStore 'scoped' parent DataStoreService
-GetDataStore scope bool ok Instance DataStore 'scoped' parent DataStoreService
-GetDataStore scope table ok Instance DataStore 'scoped' parent DataStoreService
-GetDataStore scope array ok Instance DataStore 'scoped' parent DataStoreService
-GetDataStore scope vector ok Instance DataStore 'scoped' parent DataStoreService
-GetDataStore scope instance ok Instance DataStore 'scoped' parent DataStoreService
-GetDataStore scope enum ok Instance DataStore 'scoped' parent DataStoreService
+GetDataStore 50 error You must publish this place to the web to access DataStore.
+GetDataStore scope nil error You must publish this place to the web to access DataStore.
+GetDataStore scope string error You must publish this place to the web to access DataStore.
+GetDataStore scope number error You must publish this place to the web to access DataStore.
+GetDataStore scope fraction error You must publish this place to the web to access DataStore.
+GetDataStore scope bool error You must publish this place to the web to access DataStore.
+GetDataStore scope table error You must publish this place to the web to access DataStore.
+GetDataStore scope array error You must publish this place to the web to access DataStore.
+GetDataStore scope vector error You must publish this place to the web to access DataStore.
+GetDataStore scope instance error You must publish this place to the web to access DataStore.
+GetDataStore scope enum error You must publish this place to the web to access DataStore.
 GetDataStore scope empty error DataStore scope can't be empty string
 GetDataStore scope long error DataStore scope is too long
-GetDataStore scope 50 ok Instance DataStore 'scoped' parent DataStoreService
+GetDataStore scope 50 error You must publish this place to the web to access DataStore.
 GetOrderedDataStore nil error Argument 1 missing or nil
-GetOrderedDataStore string ok Instance OrderedDataStore 's1' parent DataStoreService
-GetOrderedDataStore number ok Instance OrderedDataStore '5' parent DataStoreService
-GetOrderedDataStore fraction ok Instance OrderedDataStore '1.5' parent DataStoreService
-GetOrderedDataStore bool ok Instance OrderedDataStore 'true' parent DataStoreService
-GetOrderedDataStore table ok Instance OrderedDataStore '{}' parent DataStoreService
-GetOrderedDataStore array ok Instance OrderedDataStore '{}' parent DataStoreService
-GetOrderedDataStore vector ok Instance OrderedDataStore '1, 2, 3' parent DataStoreService
-GetOrderedDataStore instance ok Instance OrderedDataStore 'Instance' parent DataStoreService
-GetOrderedDataStore enum ok Instance OrderedDataStore 'A' parent DataStoreService
+GetOrderedDataStore string error You must publish this place to the web to access DataStore.
+GetOrderedDataStore number error You must publish this place to the web to access DataStore.
+GetOrderedDataStore fraction error You must publish this place to the web to access DataStore.
+GetOrderedDataStore bool error You must publish this place to the web to access DataStore.
+GetOrderedDataStore table error You must publish this place to the web to access DataStore.
+GetOrderedDataStore array error You must publish this place to the web to access DataStore.
+GetOrderedDataStore vector error You must publish this place to the web to access DataStore.
+GetOrderedDataStore instance error You must publish this place to the web to access DataStore.
+GetOrderedDataStore enum error You must publish this place to the web to access DataStore.
 GetOrderedDataStore empty error DataStore name can't be empty string
 GetOrderedDataStore long error DataStore name is too long
-GetOrderedDataStore 50 ok Instance OrderedDataStore 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' parent DataStoreService
+GetOrderedDataStore 50 error You must publish this place to the web to access DataStore.
 GetDataStore options number error Unable to cast value to Object
 GetDataStore options instance error 510: Options instance not of type DataStoreOptions
-GetGlobalDataStore ok Instance DataStore '' parent DataStoreService
-same store ok boolean true, boolean true
-children ok number 29, string DataStore:,DataStore:1, 2, 3,DataStore:1.5,DataStore:5,DataStore:A,DataStore:Instance,DataStore:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,DataStore:s1,DataStore:scoped,DataStore:scoped,DataStore:scoped,DataStore:scoped,DataStore:scoped,DataStore:scoped,DataStore:scoped,DataStore:scoped,DataStore:scoped,DataStore:scoped,DataStore:true,DataStore:{},OrderedDataStore:1, 2, 3,OrderedDataStore:1.5,OrderedDataStore:5,OrderedDataStore:A,OrderedDataStore:Instance,OrderedDataStore:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,OrderedDataStore:s1,OrderedDataStore:true,OrderedDataStore:{}
+GetGlobalDataStore error You must publish this place to the web to access DataStore.
+same store error You must publish this place to the web to access DataStore.
+children ok number 0, string 
 budget nil error Argument 1 missing or nil
 budget number ok string number
 budget string ok string number
@@ -60,22 +60,22 @@ ratelimit three bad base error Unable to cast string to int
 ratelimit three bad per error Unable to cast string to int
 ratelimit updateasync error SetRateLimitForRequestType: Does not apply to DataStoreRequestType.UpdateAsync.
 ratelimit onupdate error SetRateLimitForRequestType: Does not apply to DataStoreRequestType.OnUpdate.
-ratelimit over error SetRateLimitForRequestType: proposed base limit 61 for DataStoreRequestType.GetAsync is out of range [0, 60].
-ratelimit negative error SetRateLimitForRequestType: proposed base limit -1 for DataStoreRequestType.GetAsync is out of range [0, 60].
+ratelimit over error SetRateLimitForRequestType: proposed base limit 61 for DataStoreRequestType.SetIncrementAsync is out of range [0, 60].
+ratelimit negative error SetRateLimitForRequestType: proposed base limit -1 for DataStoreRequestType.SetIncrementAsync is out of range [0, 60].
 ratelimit fraction ok 
 GetSortedMap nil error Argument 1 missing or nil
-GetSortedMap string ok Instance MemoryStoreSortedMap 'Instance' parent MemoryStoreService
-GetSortedMap number ok Instance MemoryStoreSortedMap 'Instance' parent MemoryStoreService
-GetSortedMap fraction ok Instance MemoryStoreSortedMap 'Instance' parent MemoryStoreService
-GetSortedMap bool ok Instance MemoryStoreSortedMap 'Instance' parent MemoryStoreService
-GetSortedMap table ok Instance MemoryStoreSortedMap 'Instance' parent MemoryStoreService
-GetSortedMap array ok Instance MemoryStoreSortedMap 'Instance' parent MemoryStoreService
-GetSortedMap vector ok Instance MemoryStoreSortedMap 'Instance' parent MemoryStoreService
-GetSortedMap instance ok Instance MemoryStoreSortedMap 'Instance' parent MemoryStoreService
-GetSortedMap enum ok Instance MemoryStoreSortedMap 'Instance' parent MemoryStoreService
-GetSortedMap empty ok Instance MemoryStoreSortedMap 'Instance' parent MemoryStoreService
-GetSortedMap long ok Instance MemoryStoreSortedMap 'Instance' parent MemoryStoreService
-GetSortedMap 50 ok Instance MemoryStoreSortedMap 'Instance' parent MemoryStoreService
+GetSortedMap string error You must publish this place to use MemoryStoreService.
+GetSortedMap number error You must publish this place to use MemoryStoreService.
+GetSortedMap fraction error You must publish this place to use MemoryStoreService.
+GetSortedMap bool error You must publish this place to use MemoryStoreService.
+GetSortedMap table error You must publish this place to use MemoryStoreService.
+GetSortedMap array error You must publish this place to use MemoryStoreService.
+GetSortedMap vector error You must publish this place to use MemoryStoreService.
+GetSortedMap instance error You must publish this place to use MemoryStoreService.
+GetSortedMap enum error You must publish this place to use MemoryStoreService.
+GetSortedMap empty error You must publish this place to use MemoryStoreService.
+GetSortedMap long error You must publish this place to use MemoryStoreService.
+GetSortedMap 50 error You must publish this place to use MemoryStoreService.
 GetDistributedCounter nil error Argument 1 missing or nil
 GetDistributedCounter string error MemoryStoreDistributedCounter is not enabled.
 GetDistributedCounter number error MemoryStoreDistributedCounter is not enabled.
@@ -92,6 +92,6 @@ GetDistributedCounter 50 error MemoryStoreDistributedCounter is not enabled.
 GetQueue timeout string error Unable to cast string to int
 GetQueue no name error Argument 1 missing or nil
 GetHashMap no name error Argument 1 missing or nil
-GetQueue name ok Instance MemoryStoreQueue 'Instance' parent MemoryStoreService, boolean true
-GetHashMap name ok Instance MemoryStoreHashMap 'Instance' parent MemoryStoreService, boolean true
-memory children ok number 13
+GetQueue name error You must publish this place to use MemoryStoreService.
+GetHashMap name error You must publish this place to use MemoryStoreService.
+memory children ok number 0

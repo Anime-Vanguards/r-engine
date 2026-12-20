@@ -1,0 +1,8 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/stand_ins_insert/20261220T060256Z-31d8
+# captured: 2026-12-20
+InsertService.GetFreeDecals held: raises thread is not yieldable
+InsertService.GetFreeDecalsAsync held: raises thread is not yieldable
+InsertService.GetFreeModels held: raises thread is not yieldable
+InsertService.GetFreeModelsAsync held: raises thread is not yieldable
+InsertService.GetLatestAssetVersionAsync held: raises thread is not yieldable

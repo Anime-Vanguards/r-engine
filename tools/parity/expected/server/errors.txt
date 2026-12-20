@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-14
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 117 of 117 lines all 2 sessions print alike; frame time 238.3 fps (mean 4.20 ms, sd 0.74 ms, 2.00-5.16 ms over 60 Heartbeats) / 242.2 fps (mean 4.13 ms, sd 1.22 ms, 1.01-8.93 ms over 60 Heartbeats); recording parity-server/errors/2026-12-20-075108-42478e
+# captured: 2026-12-20
 error error-string | @14: plain
 error error-level0 | plain
 error error-level2 | @16: up
@@ -109,9 +109,8 @@ error-in-tostring @168: tostring failed
 debug-info ok Named 0 false true | ok [C] tostring -1 | error @178: missing argument #1
 debug-other nil nil function function function function
 getfenv ok table table script true
-loadstring ok function ok function: ADDR
 newproxy ok userdata proxy!
-globals shared=table _G=table _VERSION=string workspace=userdata Workspace=userdata game=userdata Game=userdata script=userdata plugin=nil settings=function UserSettings=function tick=function time=function elapsedTime=function wait=function delay=function spawn=function ypcall=function printidentity=function stats=function version=function PluginManager=function LoadLibrary=nil collectgarbage=function gcinfo=function require=function unpack=function Stats=function warn=function DebuggerManager=nil utf8=table buffer=table vector=table task=table bit32=table
+globals shared=table _G=table _VERSION=string workspace=userdata Workspace=userdata game=userdata Game=userdata script=userdata plugin=nil settings=function UserSettings=function tick=function time=function elapsedTime=function wait=function delay=function spawn=function ypcall=function printidentity=function stats=function version=function PluginManager=function LoadLibrary=nil collectgarbage=function gcinfo=function require=function unpack=function Stats=function warn=function DebuggerManager=function utf8=table buffer=table vector=table task=table bit32=table
 _VERSION Luau
 collectgarbage ok number | error missing argument #1 to 'collectgarbage' (string expected) | error collectgarbage must be called with 'count'; use gcinfo() instead | error collectgarbage must be called with 'count'; use gcinfo() instead
 gcinfo-type number

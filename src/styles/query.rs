@@ -5,7 +5,10 @@
 //!
 //! - A StyleQuery is active while its parent is a GuiBase2d (a Frame, a TextLabel, a ScreenGui) in the DataModel (under any
 //!   service: ReplicatedStorage too) and every condition it knows holds; a query in a sheet, a rule, a link or out of the
-//!   DataModel never is. A StyleLink need not exist anywhere.
+//!   DataModel never becomes active. A StyleLink need not exist anywhere.
+//! - One that leaves keeps the IsActive it had, without a Changed, whatever its conditions do there: with its gui, with the Frame it is
+//!   in, on its own, into a Folder, or destroyed. Back under a GuiBase2d in the DataModel it is checked again (Studio 0.752, a play
+//!   test's client and server: tools/parity/probes/studio_style_value_types.luau; 0.751's edit session: style_edit_places.luau).
 //! - Conditions, compared in float: MinSize <= the parent's AbsoluteSize on each axis, AbsoluteSize < MaxSize on each axis,
 //!   AspectRatioRange not (X/Y < Min or X/Y >= Max) (a 0 x 0 parent's not-a-number ratio holds any range), PreferredInput,
 //!   PreferredTextSize, ReducedMotionEnabled and ViewportDisplaySize equal to the device's (UserInputService.PreferredInput,
@@ -395,12 +398,15 @@ pub(crate) fn check(state: &mut State, reflection: &Reflection, names: &Names, g
     let mut set: Vec<(InstanceId, bool)> = Vec::new();
     let device = queries.device.unwrap_or_default();
     for id in ids {
+        let mut placed = false;
         let now = state.dom.get(id).filter(|instance| instance.class == names.query).map(|instance| {
             let parent = instance.parent;
-            let active = inside(state, reflection, names, parent, game) && parent.is_some_and(|parent| holds(state, reflection, &device, id, parent, server));
+            placed = inside(state, reflection, names, parent, game);
+            let active = placed && parent.is_some_and(|parent| holds(state, reflection, &device, id, parent, server));
             Held { parent, name: instance.name.clone(), active }
         });
         if let Some(now) = &now
+            && placed
             && now.active != (state.dom.raw_get(id, names.is_active).and_then(Value::as_bool) == Some(true))
         {
             set.push((id, now.active));

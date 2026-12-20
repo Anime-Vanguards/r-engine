@@ -1,0 +1,36 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/argument_checks_insert_int/20261220T060257Z-31d8
+# captured: 2026-12-20
+int yields: Argument 2 missing or nil <- nil
+int yields: Argument 1 missing or nil <- true  5  0  -2.5  nan  inf  2^40  '5'  ' 5 '
+int yields: Unable to cast string to int <- 'x'  ''  '5.5'  '1e2'  '0x10'  'true'  'False'
+int yields: Unable to cast Array to int <- {}  {1}  {1,a=1}  {nil,1}  {Instance}  {print}
+int yields: Unable to cast Dictionary to int <- {a=1}  {[2]=1}  {a=print}
+int yields: Invalid table key type used <- {[true]=1}
+int yields: Unable to cast Function to int <- function  lfunction
+int yields: Unable to cast Instance to int <- Instance
+int yields: Unable to cast Vector3 to int <- Vector3
+int yields: Unable to cast Vector2 to int <- Vector2
+int yields: Unable to cast CoordinateFrame to int <- CFrame
+int yields: Unable to cast Material to int <- EnumItem
+int yields: Unable to cast null to int <- Enum  Enums  thread  newproxy
+int yields: Unable to cast Color3 to int <- Color3
+int yields: Unable to cast BrickColor to int <- BrickColor
+int yields: Unable to cast UDim2 to int <- UDim2
+int yields: Unable to cast UDim to int <- UDim
+int yields: Unable to cast NumberRange to int <- NumberRange
+int yields: Unable to cast NumberSequence to int <- NumberSequence
+int yields: Unable to cast Rect2D to int <- Rect
+int yields: Unable to cast Ray to int <- Ray
+int yields: Unable to cast Region3 to int <- Region3
+int yields: Unable to cast Vector3int16 to int <- Vector3int16
+int yields: Unable to cast Font to int <- Font
+int yields: Unable to cast TweenInfo to int <- TweenInfo
+int yields: Unable to cast Content to int <- Content
+int yields: Unable to cast RaycastParams to int <- RaycastParams
+int yields: Unable to cast DateTime to int <- DateTime
+int yields: Unable to cast SharedTable to int <- SharedTable
+int yields: Unable to cast Random to int <- Random
+int yields: Unable to cast buffer to int <- buffer
+int yields: Unable to cast InstanceRef to int <- handle
+int yields: Unable to cast EventInstance to int <- signal

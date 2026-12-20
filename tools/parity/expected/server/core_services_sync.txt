@@ -1,0 +1,6 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/core_services_sync/20261220T060256Z-31d8
+# captured: 2026-12-20
+CoreScriptSyncService get nil | name error @16: attempt to index nil with 'Name' | class error @18: attempt to index nil with 'ClassName' | tostring ok nil | parent error @20: attempt to index nil with 'Parent' | child error @22: attempt to index nil with 'FindFirstChild' | isa error @24: attempt to index nil with 'IsA' | missing error @26: attempt to index nil with 'NoSuchMember'
+sync-path error @30: attempt to index nil with 'GetScriptFilePath'
+jest-probe error @34: attempt to index nil with 'Name'
