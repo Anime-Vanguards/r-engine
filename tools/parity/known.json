@@ -1921,10 +1921,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderMono Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "BuilderSans Thin Normal 20: 206 20 | 48: 483 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
 			"line": "ComicNeueAngular Thin Normal 20: 240 20 | 48: 564 48",
 			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
 		},

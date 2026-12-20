@@ -1,4 +1,4 @@
-"""Solves a BuilderSans weight exactly from Studio's recorded widths, for builder_sans.py: the weights whose characters were also
+"""Solves a BuilderSans weight exactly from Studio's recorded widths, for builder_sans.py: each weight's characters were also
 measured alone at every TextSize from 1 to 100 (builder-sans/sizes-<weight>.txt, the text_sizes_builder_sans probe).
 
 A character alone measures its advance rounded to a whole px, so 100 sizes bracket the advance to a fraction of a 26.6 unit. Read
@@ -278,7 +278,20 @@ class Weight:
             found = [k for k in range(-REACH, REACH + 1) if self.sized(text, pair + kern_26(k, SIZES))]
             if not found:
                 raise SystemExit(f'{text}: no kern between ff and {text[2]} rebuilds its sizes')
-            own['ff', x] = min(found, key=abs)
+            # (where the sizes leave several, or the letter's kern before f is one of several, the ones that rebuild its lines)
+            alone, run, spaced = self.ligatures[text]
+            ends = 9 * self.space.pen + 9 * use[F].after + 9 * use[x].before
+            backs = [KERN[k] for k in kerns_to(self.spaced_pair(x, F, use[x], use[F]), times(x, F), self.pairs[x, F])] if (x, F) in self.pairs else []
+            fits = []
+            for back in [kerns.get((x, F), 0), *sorted(backs, key=abs)]:
+                for k in sorted(found, key=abs):
+                    one = int(advance_26(ligatures['ff'][0], 100)) + int(advance_26(use[x].units, 100)) + int(kern_26(k, 100))
+                    if rounded(one) == alone and rounded(10 * one + 9 * int(kern_26(back, 100))) == run and rounded(10 * one + ends) == spaced:
+                        fits.append((k, back))
+            if fits:
+                own['ff', x], kerns[x, F] = fits[0]
+            else:
+                own['ff', x] = min(found, key=abs)
         return ligatures, own
 
     def others(self):
