@@ -2443,7 +2443,7 @@ fn level(sum: Quat) -> Quat {
 }
 
 /// The priorities' sum with no turn for the weight that is left. That and the sums begin with what is there, never with a zero
-/// turn: adding one would lose the sign of a -0, which a joint's Transform shows (studio_anim_rotations: s).
+/// turn: adding one would lose the sign of a -0, which a joint's Transform shows (studio_anim_rotations: s; studio_anim_limits: half).
 fn whole(sum: Option<Quat>, remaining: f32) -> Quat {
     let Some(mut sum) = sum else { return Quat::IDENTITY };
     sum.w += remaining.max(0.0);

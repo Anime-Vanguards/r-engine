@@ -28,7 +28,8 @@ pub fn unit(q: Quat) -> Quat {
     if squared > 0.0 { q * (1.0 / squared.sqrt()) } else { q }
 }
 
-/// The rotation's quaternion, not rescaled (studio_anim_rotation_curves and studio_anim_curve_clips: every key read back).
+/// The rotation's quaternion, not rescaled (studio_anim_rotation_curves, studio_anim_curve_clips and studio_anim_limits, sample:
+/// every key read back).
 pub fn from_matrix(matrix: &Mat3A) -> Quat {
     let m = matrix.to_cols_array_2d();
     let at = |row: usize, column: usize| m[column][row];
@@ -54,9 +55,9 @@ pub fn from_matrix(matrix: &Mat3A) -> Quat {
     Quat::from_array(q)
 }
 
-/// Above this cosine two rotations are mixed in a straight line. studio_anim_rotation_curves has a pair at 0.99961 that turns
-/// and one at 0.99998 that is mixed. Where between them the change lies is not recorded: 0.9999 is our choice.
-const STRAIGHT: f32 = 0.9999;
+/// Above this cosine two rotations are mixed in a straight line: studio_anim_limits (straight) turns up to 0.999808 and mixes from
+/// 0.999811 on. 0.99981 is our choice inside that gap.
+const STRAIGHT: f32 = 0.99981;
 
 /// A RotationCurve's turn from `a` to `b` (studio_anim_rotation_curves: every linear, later and cubic line). The sine is worked
 /// out as √(1 - cos²), which loses digits where the two are close, so the result isn't of length 1 there; Studio's isn't either.
