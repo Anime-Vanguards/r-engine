@@ -222,7 +222,8 @@ impl Clip {
 
         // The keyframe (by its place in the sequence) each named keyframe and marker is of: packing moves them with it
         let (mut named_of, mut marker_of) = (Vec::new(), Vec::new());
-        // Whether every NumberPose eases Linear, whatever its Weight: one that does not keeps the sequence from being packed
+        // Whether every NumberPose eases Linear, whatever its Weight and the name of the Folder it is in: one that does not keeps the
+        // sequence from being packed (studio_anim_sequence_edges: beside, number)
         let mut numbers_linear = true;
         for keyframe in tree.children(sequence) {
             if tree.class(keyframe) != "Keyframe" {
@@ -285,6 +286,10 @@ impl Clip {
                     match tree.class(child) {
                         "Pose" => stack.push((child, name.clone())),
                         "Folder" if tree.name(child) == "FaceControls" => number_poses(&mut clip, &mut numbers_linear, child),
+                        "Folder" => {
+                            let eased = |&number: &T::Node| tree.class(number) == "NumberPose" && tree.enumeration(number, "EasingStyle").unwrap_or(LINEAR) != LINEAR;
+                            numbers_linear &= !tree.children(child).iter().any(eased);
+                        }
                         _ => {}
                     }
                 }
@@ -406,14 +411,17 @@ impl Clip {
 /// play test, client and server (studio_anim_sequence_keys: even keys at several spacings, keys at uneven times, one key left out,
 /// joints keyed only in every third keyframe, eased Poses among them; NumberPoses beside evenly keyed Poses change nothing).
 ///
-/// Only captures of a 0.747 client and server from 2026-12-01 show the rest (animation_clips.luau), not recorded again since: that
-/// each gap may be up to a tenth of the first gap away from it; that one keyframe is packed, and keyframes all at one time; that
-/// NumberPoses count as Poses do, and one that eases otherwise keeps a sequence unpacked whatever its Weight (`numbers_linear`).
+/// studio_anim_sequence_edges, a Studio 0.751 play test's client and server, shows the rest:
+/// - Each gap after the first is less than a tenth of the first gap away from it. 224 clips step one odd gap at the start, in the middle
+///   or at the end, gaps that take turns and gaps that grow, from 0.5 to 50 %: the mean gap, the gap before and seconds don't count.
+/// - One keyframe is packed, and two at one time, which have one gap; three at one time aren't (keys).
+/// - A NumberPose counts as a Pose does: one missing from a keyframe or of Weight 0 in it keeps the sequence unpacked, and so does one
+///   that eases otherwise, whatever its Weight, its name or its Folder's name (beside).
 fn evenly_keyed(keyframes: &[(f32, String)], joints: &[JointTrack], face: &[ValueTrack], numbers_linear: bool) -> bool {
     let mut times: Vec<f32> = keyframes.iter().map(|(time, _)| *time).collect();
     crate::sort::by(&mut times, f32::total_cmp);
     let first = times.get(1).map_or(0.0, |second| second - times[0]);
-    times.windows(2).all(|pair| (pair[1] - pair[0] - first).abs() <= first * 0.1)
+    times.windows(2).skip(1).all(|pair| (pair[1] - pair[0] - first).abs() < first * 0.1)
         && joints.iter().all(|joint| joint.keys.len() == times.len() && joint.keys.iter().all(|key| key.style == LINEAR))
         && numbers_linear
         && face.iter().all(|track| track.keys.len() == times.len())
@@ -432,9 +440,9 @@ const PACKED_TRANSLATION: f32 = 32767.0;
 /// Between two keys such a clip mixes the quaternions and normalizes ([`sample`]). The steps and the mix are a Studio 0.751 play
 /// test's, client and server (studio_anim_sequence_keys, studio_anim_rotations and studio_anim_limits).
 ///
-/// What follows is only in captures of a 0.747 client and server from 2026-12-01 (animation_clips.luau), not recorded again since:
-/// where slightly uneven keyframes move to; keyframes at one time take their places in the
-/// sequence's order (two at 1 s play at 0 and 1 s). Keys before 0 s move too (-1, 0 and 1 s play at 0, 0.5 and 1 s, the
+/// What follows is a Studio 0.751 play test's too (studio_anim_sequence_edges: ladder for where slightly uneven keyframes move to, keys
+/// for the rest). Two keyframes at one time take their places in the
+/// sequence's order (two at 0.5 s play at 0 and 0.5 s). Keys before 0 s move too (-0.5, 0, 0.5 and 1 s play at 0, 1/3, 2/3 and 1 s, the
 /// Length being the last key's time), so a sequence whose keys all lie at or before 0 s has Length 0 and every keyframe
 /// at 0 s: it plays the first keyframe's pose, and its first step fires that keyframe's markers and name once, nothing
 /// of the others ([`super::advance`]). The one keyframe of a sequence of one is at `0 * Length / 0` s, no number:
