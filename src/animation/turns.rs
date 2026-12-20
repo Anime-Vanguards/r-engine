@@ -91,7 +91,8 @@ pub fn vector(matrix: &Mat3A) -> Vec3 {
     let axis = Vec3::new(at(2, 1) - at(1, 2), at(0, 2) - at(2, 0), at(1, 0) - at(0, 1));
     let length = length(axis);
     let trace = at(0, 0) + at(1, 1) + at(2, 2);
-    // At half a turn the antisymmetric part is gone and the quaternion says the axis; no recording has such a key here yet.
+    // At half a turn the antisymmetric part is gone and the quaternion says the axis (studio_anim_limits, half: with a part of
+    // 1.7e-7 it does, with one of 5.9e-4 it doesn't yet; 1e-5 is our choice between them).
     if length < 1e-5 && trace < 0.0 {
         return from_matrix(matrix).xyz() * arc_cosine((trace - 1.0) * 0.5);
     }
@@ -112,11 +113,29 @@ pub fn from_vector(vector: Vec3) -> Quat {
     Quat::from_xyzw(turned.x, turned.y, turned.z, cosine(half))
 }
 
-/// Two [`vector`]s mixed, `kept` of the earlier and the rest of the later. A later one more than half a turn away is taken the
-/// other way round its axis (studio_anim_sequence_keys: uneven, gap, some and eased, late any).
+/// Two [`vector`]s mixed, `kept` of the earlier and the rest of the later. Either may be taken the other way round its axis:
+/// what is mixed is the nearest pair of the two as they are, the later one turned and the earlier one turned. On a key its own
+/// turn is shown (studio_anim_limits: far, all 72 lines).
 pub fn mixed(a: Vec3, b: Vec3, kept: f32) -> Quat {
-    let apart = b - a;
-    let b = if length(apart) > std::f32::consts::PI { b * (1.0 - std::f32::consts::TAU / length(b)) } else { b };
+    if kept == 1.0 {
+        return from_vector(a);
+    }
+    if kept == 0.0 {
+        return from_vector(b);
+    }
+    let around = |v: Vec3| match length(v) {
+        0.0 => v,
+        angle => v * ((angle - std::f32::consts::TAU) / angle),
+    };
+    let (a_around, b_around) = (around(a), around(b));
+    let (near, later, earlier) = (length(b - a), length(b_around - a), length(b - a_around));
+    let (a, b) = if later < near && later <= earlier {
+        (a, b_around)
+    } else if earlier < near {
+        (a_around, b)
+    } else {
+        (a, b)
+    };
     from_vector(a * kept + b * (1.0 - kept))
 }
 
