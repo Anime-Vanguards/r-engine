@@ -59,8 +59,7 @@ fn fredoka_one_measures_as_a_studio_client_and_server_do() {
 
 /// BuilderSans as a Studio 0.751 server measures it with GetTextSize, from the tables of data/builder-sans.json: each weight's
 /// face at sizes 20 and 48 (recording parity-server/text_family_faces/2026-12-17-103609-ff0bdd), and Regular's ligatures, the kern
-/// into the first letter and wrapping (parity-server/text_fit_faces/2026-12-17-142426-a9f251). ExtraBold at 48 is the one miss:
-/// Studio measures 573, the tables 572.45 px, as near as the size-100 recordings let them come. `(text, size, frame, width, height)`.
+/// into the first letter and wrapping (parity-server/text_fit_faces/2026-12-17-142426-a9f251). `(text, size, frame, width, height)`.
 #[test]
 fn builder_sans_measures_as_a_studio_server_does() {
     let text = "Hamburgevons 0123, AW To.ji!";
@@ -71,7 +70,7 @@ fn builder_sans_measures_as_a_studio_server_does() {
         ("Medium", 227.0, 530.0),
         ("SemiBold", 232.0, 541.0),
         ("Bold", 237.0, 552.0),
-        ("ExtraBold", 245.0, 572.0),
+        ("ExtraBold", 245.0, 573.0),
     ];
     for (weight, at20, at48) in faces {
         let face = sized("BuilderSans", weight, "Normal");

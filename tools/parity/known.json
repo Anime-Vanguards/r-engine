@@ -1925,34 +1925,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "BuilderSans Thin Italic 20: 220 20 | 48: 516 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Thin Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "BuilderSans ExtraLight Normal 20: 220 20 | 48: 516 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans ExtraLight Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "BuilderSans ExtraLight Italic 20: 220 20 | 48: 516 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans ExtraLight Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "BuilderSans Light Italic 20: 220 20 | 48: 516 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Light Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "BuilderSans Regular Normal 20: 220 20 | 48: 516 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Regular Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "BuilderSans Regular Italic 20: 220 20 | 48: 516 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Regular Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "BuilderSans Medium Italic 20: 220 20 | 48: 516 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderSans Medium Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
 			"line": "ComicNeueAngular Thin Normal 20: 240 20 | 48: 564 48",
 			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
 		},
