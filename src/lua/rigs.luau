@@ -1047,6 +1047,35 @@ local function DescriptionR6()
 	return Model, Model:FindFirstChildOfClass("Humanoid")
 end
 
+-- Where CreateHumanoidModelFromDescription's R15 rig has its parts as it is made, its root at the origin: every part carries one turn, a
+-- few 1e-7 off the axes, and stands unscaled whatever the description's scales (Studio 0.751, a play test's client and server, the
+-- default and a scaled rig alike: tools/parity/probes/description_rig_frames.luau "made"). What PivotTo and the joints make of them
+-- follows from these. Measured with the upgraded joints alone.
+local DESCRIPTION_TURN = { 1.00000381, -5.96048721e-08, 2.38419005e-07, -5.96048721e-08, 1.00000381, -5.96047585e-08, 2.38419005e-07, -5.96047585e-08, 1 }
+local DESCRIPTION_PLACES = {
+	Head = V(-9.45333198e-08, 1.58600593, -9.45331493e-08),
+	HumanoidRootPart = V(0, 0, 0),
+	LeftFoot = V(-0.500001609, -2.85001087, -5.45382363e-07),
+	LeftHand = V(-1.50000584, -0.850048542, -3.66566439e-07),
+	LeftLowerArm = V(-1.50000548, -0.224072039, -3.44272735e-07),
+	LeftLowerLeg = V(-0.500001729, -2.20091152, -9.23333232e-08),
+	LeftUpperArm = V(-1.50000608, 0.368674815, -4.69010246e-07),
+	LeftUpperLeg = V(-0.500001848, -1.42078757, 1.29388638e-07),
+	LowerTorso = V(1.6689529e-07, -0.800030768, 4.76854893e-08),
+	RightFoot = V(0.500002146, -2.85001087, 2.89084056e-07),
+	RightHand = V(1.50000548, -0.850048721, 3.48690577e-07),
+	RightLowerArm = V(1.50000572, -0.224072218, 3.70984253e-07),
+	RightLowerLeg = V(0.500002086, -2.20091152, 4.2920874e-07),
+	RightUpperArm = V(1.50000644, 0.368674636, 2.46247055e-07),
+	RightUpperLeg = V(0.500002027, -1.42078781, 4.78131042e-05),
+	UpperTorso = V(4.76848925e-08, 0.199983656, -1.31129212e-07),
+}
+local function PlaceDescriptionBody(Body)
+	for Name, Place in DESCRIPTION_PLACES do
+		RawSet(Body[Name], "CFrame", F(Place.X, Place.Y, Place.Z, table.unpack(DESCRIPTION_TURN)), true)
+	end
+end
+
 -- (the scaled R15 body of each joint setting and set of scales, built once and cloned: default scales keyed by boolean with no
 -- string formatting, custom scales capped at 8; returns the read scales and joint flag so FromDescription avoids re-reading them)
 local DefaultScaledBodies = {}
@@ -1062,6 +1091,7 @@ local function DescriptionR15(Description)
 			local Humanoid
 			Body, Humanoid = R15Body(Upgraded)
 			Body:PivotTo(CFrame.identity)
+			if Upgraded then PlaceDescriptionBody(Body) end
 			Scale(Body, Humanoid, BodyType, Proportion, Width, Height, Depth, HeadScale)
 			PrepareDescriptionTemplate(Body)
 			DefaultScaledBodies[Upgraded] = Body
@@ -1076,6 +1106,7 @@ local function DescriptionR15(Description)
 			local Humanoid
 			Body, Humanoid = R15Body(Upgraded)
 			Body:PivotTo(CFrame.identity)
+			if Upgraded then PlaceDescriptionBody(Body) end
 			Scale(Body, Humanoid, BodyType, Proportion, Width, Height, Depth, HeadScale)
 			PrepareDescriptionTemplate(Body)
 			ScaledBodies[Key], ScaledCount = Body, ScaledCount + 1

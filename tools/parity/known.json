@@ -299,16 +299,6 @@
 			"why": "a client's Blockcast and Spherecast pick among exact ties (two coincident tops) by their time of impact's iteration error, which depends on where the cast starts (measured, Studio 0.747, a client and a server: three lone coincident cubes cast from 0.5 to 35 studs above them take the first, but a Spherecast from 6 studs up the second, a Blockcast from 35 the second, Distance 34.7499962); r-engine takes the first in its walk (backlog Q-EDGES-GJK)"
 		}
 	],
-	"humanoid_accessory_welds": [
-		{
-			"line": "R15-rescaled handle at 0 0 6.02767614e-09 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
-			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
-		},
-		{
-			"line": "R15-scaled-rescaled handle at 0 0 -4.78007678e-09 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
-			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
-		}
-	],
 	"humanoid_descriptions": [
 		{
 			"line": "r15 placed hip 2.92451453 auto true",
@@ -847,6 +837,44 @@
 		{
 			"line": "Enum.UserInputType.Keyboard 268 | ",
 			"why": "Studio 0.751 lists 292 KeyCodes (268 the keyboard's and 24 the gamepad's here) and r-engine's API data, a 0.747 dump, 283 (259 and 24): the nine newer ones are in no public list yet"
+		}
+	],
+	"description_rig_frames": [
+		{
+			"line": "free placed LeftFoot -0.497853339 16.9635696 -4.06575566e-07 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "free placed LeftHand -1.47212934 19.1346741 -6.60098237e-07 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "free placed LeftLowerLeg -0.497853309 17.6660709 -6.06401045e-08 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "free placed LeftUpperArm -1.47213745 20.4281387 -8.4257897e-07 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "free placed RightHand 1.47213686 19.1346722 7.43831777e-07 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "free placed RightLowerArm 1.47213721 19.79842 7.2599687e-07 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "free placed RightLowerLeg 0.497852772 17.6660748 9.30012902e-08 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "free placed RightUpperArm 1.47213805 20.4281387 5.61355478e-07 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "free placed UpperTorso 8.76608652e-08 20.2495499 -1.49434655e-07 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
 		}
 	],
 	"studio_hip_levels": [

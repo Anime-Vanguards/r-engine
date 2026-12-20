@@ -259,80 +259,6 @@
 			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
 		}
 	],
-	"humanoid_accessory_welds": [
-		{
-			"line": "R15-hat now handle at 0 0 6.02767614e-09 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
-			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
-		},
-		{
-			"line": "R15-hat later handle at 0 0 6.02767614e-09 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
-			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
-		},
-		{
-			"line": "R15-waist now handle at 0 1.90734863e-06 0 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
-			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
-		},
-		{
-			"line": "R15-waist later handle at 0 1.90734863e-06 0 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
-			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
-		},
-		{
-			"line": "R15-hand now handle at 0 -4.94082997e-10 0 1 2.84217094e-14 2.23616698e-19 0 1 5.54223334e-13 4.87890978e-19 -4.97379915e-13 1",
-			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
-		},
-		{
-			"line": "R15-hand later handle at 0 -4.94082997e-10 0 1 2.84217094e-14 2.23616698e-19 0 1 5.54223334e-13 4.87890978e-19 -4.97379915e-13 1",
-			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
-		},
-		{
-			"line": "R15-nomatch now handle at -2.27373675e-13 0.5 0 1 4.87890978e-19 0 4.87890978e-19 1 0 0 0 1",
-			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
-		},
-		{
-			"line": "R15-nomatch later handle at -2.27373675e-13 0.5 0 1 4.87890978e-19 0 4.87890978e-19 1 0 0 0 1",
-			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
-		},
-		{
-			"line": "R15-rescaled handle at 0 0 6.02767614e-09 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
-			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
-		},
-		{
-			"line": "R15-scaled-hat now handle at 0 0 -4.78007678e-09 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
-			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
-		},
-		{
-			"line": "R15-scaled-hat later handle at 0 0 -4.78007678e-09 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
-			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
-		},
-		{
-			"line": "R15-scaled-waist now handle at 2.27373675e-13 -1.90734863e-06 2.98023224e-08 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
-			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
-		},
-		{
-			"line": "R15-scaled-waist later handle at 2.27373675e-13 -1.90734863e-06 2.98023224e-08 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
-			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
-		},
-		{
-			"line": "R15-scaled-hand now handle at -1.1920929e-07 -3.48802587e-08 0 1 2.84217094e-14 2.23616698e-19 0 1 5.54223334e-13 4.87890978e-19 -4.97379915e-13 1",
-			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
-		},
-		{
-			"line": "R15-scaled-hand later handle at -1.1920929e-07 -3.48802587e-08 0 1 2.84217094e-14 2.23616698e-19 0 1 5.54223334e-13 4.87890978e-19 -4.97379915e-13 1",
-			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
-		},
-		{
-			"line": "R15-scaled-nomatch now handle at -2.27373675e-13 0.5 0 1 4.87890978e-19 0 4.87890978e-19 1 0 0 0 1",
-			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
-		},
-		{
-			"line": "R15-scaled-nomatch later handle at -2.27373675e-13 0.5 0 1 4.87890978e-19 0 4.87890978e-19 1 0 0 0 1",
-			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
-		},
-		{
-			"line": "R15-scaled-rescaled handle at 0 0 -4.78007678e-09 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
-			"why": "the last digits of a Handle on CreateHumanoidModelFromDescription's R15 rig: Studio makes the rig with every part turned a few 1e-7 off the axes (recorded on 2026-12-20, parity-server/description_rig_frames/2026-12-20-074054-721858), and r-engine still builds it straight"
-		}
-	],
 	"humanoid_descriptions": [
 		{
 			"line": "r15 placed hip 2.92451453 auto true",
@@ -999,6 +925,56 @@
 		{
 			"line": "large friction ",
 			"why": "a ball socket's MaxFrictionTorque on a scaled R15 body, one or two float32 steps off: r-engine scales the unscaled torque by the volume of the socket's part; no float32 order of that product gives the recorded torques, and no single factor of the box volume can give them all for any part"
+		}
+	],
+	"description_rig_frames": [
+		{
+			"line": "free placed LeftFoot -0.497853339 16.9635696 -4.06575566e-07 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "free placed LeftHand -1.47212934 19.1346741 -6.60098237e-07 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "free placed LeftLowerLeg -0.497853309 17.6660709 -6.06401045e-08 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "free placed LeftUpperArm -1.47213745 20.4281387 -8.4257897e-07 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "free placed RightHand 1.47213686 19.1346722 7.43831777e-07 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "free placed RightLowerArm 1.47213721 19.79842 7.2599687e-07 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "free placed RightLowerLeg 0.497852772 17.6660748 9.30012902e-08 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "free placed RightUpperArm 1.47213805 20.4281387 5.61355478e-07 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "free placed UpperTorso 8.76608652e-08 20.2495499 -1.49434655e-07 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "free Cap handle 3.96605628e-07 22.4161301 -0.227710351 1 3.41655976e-07 -3.53346792e-07 -1.19209304e-07 0.866025329 0.500000119 4.76835282e-07 -0.500000119 0.866025329",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "free Cap own 0 -0.245649993 0.121110849 1 0 0 0 0.866025388 -0.5 0 0.5 0.866025388 world 2.69883714e-07 22.2639465 -2.5331974e-07 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.1920929e-07 4.76835282e-07 -1.1920929e-07 1",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+		},
+		{
+			"line": "free Cap apart 0 0 1.65625806e-08 1 2.23616698e-19 -2.84217094e-14 4.87890978e-19 1 4.97379915e-13 0 -5.54223334e-13 1",
+			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
 		}
 	],
 	"text_family_faces": [
