@@ -839,44 +839,6 @@
 			"why": "Studio 0.751 lists 292 KeyCodes (268 the keyboard's and 24 the gamepad's here) and r-engine's API data, a 0.747 dump, 283 (259 and 24): the nine newer ones are in no public list yet"
 		}
 	],
-	"description_rig_frames": [
-		{
-			"line": "free placed LeftFoot -0.497853339 16.9635696 -4.06575566e-07 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "free placed LeftHand -1.47212934 19.1346741 -6.60098237e-07 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "free placed LeftLowerLeg -0.497853309 17.6660709 -6.06401045e-08 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "free placed LeftUpperArm -1.47213745 20.4281387 -8.4257897e-07 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "free placed RightHand 1.47213686 19.1346722 7.43831777e-07 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "free placed RightLowerArm 1.47213721 19.79842 7.2599687e-07 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "free placed RightLowerLeg 0.497852772 17.6660748 9.30012902e-08 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "free placed RightUpperArm 1.47213805 20.4281387 5.61355478e-07 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "free placed UpperTorso 8.76608652e-08 20.2495499 -1.49434655e-07 1 1.19209361e-07 -4.76835282e-07 -1.19209304e-07 1 1.19208792e-07 4.76835282e-07 -1.19208735e-07 1",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		}
-	],
 	"studio_hip_levels": [
 		{
 			"line": "all-level-height 1 2.40000081 2 0.700000763 -0.299999237 2.40000093 3.40000093 1.02000117 1.02000117 0.360000432 0.230000004 -0.132000148 0.310000002 0.230000004 -0.109999999 0.310000002 0.879923165 0.327579677 0.344131917 -0.372025579 0.92556417 0.0701995343 -0.299999237 2.40000117 3.40000117 0.850000024 1.25 0.300000012 0.230000004 -0.109999999 0.310000002 0.230000004 -0.109999999 0.310000002 0.879923165 0.327579677 0.344131917 -0.372025579 0.92556417 0.0701995343",
@@ -1031,14 +993,6 @@
 			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		},
 		{
-			"line": "motor-all-short-RightUpperLeg 1 0.637500048 1 / 1 0.850000024 1 / 0.5 -1.06875229 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "motor-all-short-RightFoot 1 0.225000009 1 / 1 0.300000012 1 / 0.5 -2.43750381 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
 			"line": "motor-stored-height-summary 1 2.40000081 2 3.40000093 3.40000117 100",
 			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		},
@@ -1047,100 +1001,16 @@
 			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		},
 		{
-			"line": "motor-root-right-short-RightUpperLeg 1 0.637500048 1 / 1 0.850000024 1 / 0.5 -1.06875229 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "motor-root-right-short-RightFoot 1 0.225000009 1 / 1 0.300000012 1 / 0.5 -2.43750381 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
 			"line": "motor-none-short-LeftFoot 1 0.225000009 1 / 1 0.300000012 1 / -0.5 -2.84999657 0",
 			"why": "a part's place relative to the root, read back through the world, one float32 step off: which way it rounds goes with the height the standing body settles at, and that is simulated motion (r-engine's own runs at 60 and at 240 frames a second differ on such lines)"
-		},
-		{
-			"line": "motor-left-long-short-LeftUpperLeg 1 0.637500048 1 / 1 0.850000024 1 / -0.5 -1.06875229 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "motor-left-long-short-LeftFoot 1 0.225000009 1 / 1 0.300000012 1 / -0.5 -2.43750381 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
 		},
 		{
 			"line": "motor-equal-short-summary 0.75 1.49999905 1.5 2.24999891 2.24999891 100",
 			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		},
 		{
-			"line": "motor-equal-short-LeftUpperLeg 1 0.637500048 1 / 1 0.850000024 1 / -0.5 -1.06875229 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "motor-equal-short-LeftFoot 1 0.225000009 1 / 1 0.300000012 1 / -0.5 -2.13750076 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "motor-equal-short-RightUpperLeg 1 0.637500048 1 / 1 0.850000024 1 / 0.5 -1.06875229 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "motor-equal-short-RightFoot 1 0.225000009 1 / 1 0.300000012 1 / 0.5 -2.13750076 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "motor-all-tall-LeftUpperLeg 1 1.530002 1 / 1 0.850000024 1 / -0.5 -2.2650032 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "motor-all-tall-LeftLowerLeg 1 1.530002 1 / 1 0.850000024 1 / -0.5 -3.79501152 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "motor-all-tall-LeftFoot 1 0.540000677 1 / 1 0.300000012 1 / -0.5 -4.83000565 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "motor-stored-short-RightUpperLeg 1 0.637500048 1 / 1 0.850000024 1 / 0.5 -1.06875229 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "motor-stored-short-RightFoot 1 0.225000009 1 / 1 0.300000012 1 / 0.5 -2.43750381 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "constraint-all-tall-RightUpperLeg 1 1.2750001 1 / 1 0.850000024 1 / 0.5 -1.06875229 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "constraint-all-tall-RightFoot 1 0.450000018 1 / 1 0.300000012 1 / 0.5 -2.43750381 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
 			"line": "motor-equal-tall-summary 1.5 2.99999809 3 4.49999782 4.49999782 100",
 			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "motor-equal-tall-LeftUpperLeg 1 1.2750001 1 / 1 0.850000024 1 / -0.5 -2.13749695 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "motor-equal-tall-LeftLowerLeg 1 1.2750001 1 / 1 0.850000024 1 / -0.5 -3.41250229 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "motor-equal-tall-LeftFoot 1 0.450000018 1 / 1 0.300000012 1 / -0.5 -4.2749958 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "motor-equal-tall-RightUpperLeg 1 1.2750001 1 / 1 0.850000024 1 / 0.5 -2.13749695 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "motor-equal-tall-RightLowerLeg 1 1.2750001 1 / 1 0.850000024 1 / 0.5 -3.41250229 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
-		},
-		{
-			"line": "motor-equal-tall-RightFoot 1 0.450000018 1 / 1 0.300000012 1 / 0.5 -4.2749958 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
 		},
 		{
 			"line": "motor-all-restored-summary 1 2.40000081 2 3.40000093 3.40000117 100",
@@ -1155,8 +1025,8 @@
 			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		},
 		{
-			"line": "constraint-all-restored-LeftUpperLeg 1 1.02000117 1 / 1 0.850000024 1 / -0.5 -2.2650032 0",
-			"why": "r-engine places a part of a jointed body from the root, by the joints multiplied up; Studio places it from its parent's place in the world, a float32 step away"
+			"line": "constraint-all-restored-LeftFoot 1 0.360000432 1 / 1 0.300000012 1 / -0.5 -4.83000183 0",
+			"why": "a part's place relative to the root, read back through the world, one float32 step off: which way it rounds goes with the height the standing body settles at, and that is simulated motion (r-engine's own runs at 60 and at 240 frames a second differ on such lines)"
 		},
 		{
 			"line": "constraint-all-restored-RightLowerLeg 1 1.25 1 / 1 1.25 1 / 0.5 -3.71250153 0",

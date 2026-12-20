@@ -2727,11 +2727,10 @@ pub(crate) fn check_index(state: &mut State, reflection: &Reflection) -> Result<
         }
         if found.settled.get() {
             for assembly in &tree.list {
-                let relative = relatives(state, &setup, assembly);
-                let root = cframe_of(state, &setup, assembly.nodes[0].part);
+                let places = placed_from(state, &setup, assembly, cframe_of(state, &setup, assembly.nodes[0].part));
                 for (index, node) in assembly.nodes.iter().enumerate().skip(1) {
-                    if !settled(&cframe_of(state, &setup, node.part), &(root * relative[index])) {
-                        let (current, target) = (cframe_of(state, &setup, node.part), root * relative[index]);
+                    if !settled(&cframe_of(state, &setup, node.part), &places[index]) {
+                        let (current, target) = (cframe_of(state, &setup, node.part), places[index]);
                         return Err(format!(
                             "{part:?}'s kept component is settled, but {:?} is not where its joints put it (node {index} of {}, root {:?} anchored {}, {} assemblies; at {:?} where {:?})",
                             node.part,
@@ -4453,7 +4452,6 @@ fn settle_with_skip(
     tolerant: bool,
     skip_place_memo: bool,
 ) -> (usize, usize, bool) {
-    let relative = relatives(state, setup, assembly);
     // The root is never placed through the joints: a Motor6D.Transform set since the parts were
     // last placed would swing it (an anchored root too) about the moved part. It is stored as a
     // client stores a part's CFrame: `before`'s transposed inverse squares any stretch the root
@@ -4465,6 +4463,7 @@ fn settle_with_skip(
             (index, frame::stored_transform(&(moved * cframe_of(state, setup, assembly.nodes[0].part))))
         }
     };
+    let places = placed_from(state, setup, assembly, root);
     let mut placed = 0;
     let mut changed = 0;
     let mut placing = PlacingGuard::new(state);
@@ -4473,7 +4472,7 @@ fn settle_with_skip(
         if index == fixed {
             continue;
         }
-        let target = root * relative[index];
+        let target = places[index];
         let current = cframe_of(&placing, setup, node.part);
         if tolerant && settled(&current, &target) {
             continue;
@@ -4490,48 +4489,50 @@ fn settle_with_skip(
         placed += 1;
     }
     drop(placing);
-    let whole = fixed == 0 || settled(&cframe_of(state, setup, assembly.nodes[fixed].part), &(root * relative[fixed]));
+    let whole = fixed == 0 || settled(&cframe_of(state, setup, assembly.nodes[fixed].part), &places[fixed]);
     (placed, changed, whole)
 }
 
-/// Inline buffer for [`relatives`] so typical assemblies (<= 32 parts, e.g. R15/R6 rigs) settle without heap allocations.
-enum SmallRelatives {
+/// Inline buffer for [`placed_from`] so typical assemblies (<= 32 parts, e.g. R15/R6 rigs) settle without heap allocations.
+enum SmallPlaces {
     Inline([Affine3A; 32]),
     Heap(Vec<Affine3A>),
 }
 
-impl std::ops::Index<usize> for SmallRelatives {
+impl std::ops::Index<usize> for SmallPlaces {
     type Output = Affine3A;
     #[inline]
     fn index(&self, index: usize) -> &Affine3A {
         match self {
-            SmallRelatives::Inline(buf) => &buf[index],
-            SmallRelatives::Heap(vec) => &vec[index],
+            SmallPlaces::Inline(buf) => &buf[index],
+            SmallPlaces::Heap(vec) => &vec[index],
         }
     }
 }
 
-/// Each node's CFrame relative to its assembly's root, through the joints from the root.
-fn relatives(state: &State, setup: &Setup, assembly: &Assembly) -> SmallRelatives {
+/// Where the joints put each node of an assembly whose root is at `root`: each part from its parent's place in the world, parent *
+/// (C0 * C1:Inverse()), and not the root times the joints multiplied up from it, whose last float32 digits differ (Studio 0.751, a
+/// play test's server and client: all 15 parts of an R15 rig, tools/parity/probes/description_rig_frames.luau "free placed").
+fn placed_from(state: &State, setup: &Setup, assembly: &Assembly, root: Affine3A) -> SmallPlaces {
     let len = assembly.nodes.len();
     if len <= 32 {
         let mut buf = [Affine3A::IDENTITY; 32];
         for (i, node) in assembly.nodes.iter().enumerate() {
             buf[i] = match node.parent.as_ref() {
-                None => Affine3A::IDENTITY,
+                None => root,
                 Some(edge) => buf[edge.parent] * across_edge(state, setup, edge),
             };
         }
-        return SmallRelatives::Inline(buf);
+        return SmallPlaces::Inline(buf);
     }
-    let mut relative: Vec<Affine3A> = Vec::with_capacity(len);
+    let mut places: Vec<Affine3A> = Vec::with_capacity(len);
     for node in &assembly.nodes {
-        relative.push(match node.parent.as_ref() {
-            None => Affine3A::IDENTITY,
-            Some(edge) => relative[edge.parent] * across_edge(state, setup, edge),
+        places.push(match node.parent.as_ref() {
+            None => root,
+            Some(edge) => places[edge.parent] * across_edge(state, setup, edge),
         });
     }
-    SmallRelatives::Heap(relative)
+    SmallPlaces::Heap(places)
 }
 
 /// Settles the assemblies of `seeds` from their roots, from their kept components (walked when not kept), a part already where its
@@ -5180,9 +5181,9 @@ fn repointed(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &
 
 /// How a join places the side that hangs from the other's root ([`attach`]).
 struct Attach {
-    /// The end of the joint on the side that keeps its root, and its CFrame relative to that root through the joints
+    /// The end of the joint on the side that keeps its root, and where the joints put it from that root
     from: InstanceId,
-    from_relative: Affine3A,
+    from_place: Affine3A,
     /// The end on the side that hangs from it
     to: InstanceId,
     joint: InstanceId,
@@ -5241,18 +5242,19 @@ fn attach_plan(state: &mut State, reflection: &Reflection, setup: &Setup, joint:
         }
         None => parts[root_side],
     };
-    // (the joined side's end's CFrame relative to the root: through its tree, from the root down, as the settle computes it)
-    let from_relative = if from == root {
-        Affine3A::IDENTITY
+    // (where the joined side's end is: through its tree, from the root down, as the settle computes it)
+    let root_place = cframe_of(state, setup, root);
+    let from_place = if from == root {
+        root_place
     } else {
         let found = kept[root_side].clone()?;
         let path = match found.kept_path(from) {
             Some(path) => path,
             None => tree_path(&assemblies_of(state, reflection, setup, &found, from, None, true), from)?,
         };
-        path.iter().fold(Affine3A::IDENTITY, |relative, &(link, parent)| relative * across(state, reflection, setup, link, parent))
+        path.iter().fold(root_place, |place, &(link, parent)| place * across(state, reflection, setup, link, parent))
     };
-    Some(Attach { from, from_relative, to: parts[1 - root_side], joint, root, kept: kept[root_side].clone() })
+    Some(Attach { from, from_place, to: parts[1 - root_side], joint, root, kept: kept[root_side].clone() })
 }
 
 /// A join's other side hangs from `plan`'s root ([`attach_plan`]): a walk from its end of the joint, the order a walk from the root
@@ -5290,17 +5292,16 @@ fn attach(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Set
     for weld in welds {
         derive_weld(state, reflection, setup, weld);
     }
-    let mut relative: Vec<Affine3A> = Vec::with_capacity(order.len());
+    let mut places: Vec<Affine3A> = Vec::with_capacity(order.len());
     for &(_, parent, link) in &order {
-        relative.push(if parent == usize::MAX {
-            plan.from_relative * across(state, reflection, setup, link, plan.from)
+        places.push(if parent == usize::MAX {
+            plan.from_place * across(state, reflection, setup, link, plan.from)
         } else {
-            relative[parent] * across(state, reflection, setup, link, order[parent].0)
+            places[parent] * across(state, reflection, setup, link, order[parent].0)
         });
     }
-    let root = cframe_of(state, setup, plan.root);
     for (index, &(part, ..)) in order.iter().enumerate() {
-        let target = root * relative[index];
+        let target = places[index];
         if !settled(&cframe_of(state, setup, part), &target) {
             place(state, reflection, hooks, setup, part, &target);
         }
