@@ -331,6 +331,9 @@ const LIGHTING_FOLDER: &str = "~Lighting";
 /// ([`unplaced_lighting`]) and in a loopback client's recording ([`joined_lighting`]): a Lighting service at the root, as a place file holds one, which r-object reads as the light its stage
 /// draws in and which the playback's `Lighting` path names.
 const LIGHTING: &str = "Lighting";
+/// The scene's MaterialService, which states the materials a loopback client's place draws ([`joined_materials`]): a service at the
+/// root, as a place file holds one, with the MaterialVariants in it.
+const MATERIALS: &str = "MaterialService";
 /// The playback's target for the Terrain's Clouds: their path in a place, where r-object keeps the clouds it
 /// draws (its stage's).
 const CLOUDS: &str = "Workspace.Terrain.Clouds";
@@ -1128,6 +1131,10 @@ struct Inner {
     states_lighting: bool,
     /// The run's Lighting as the first sample found it, the scene's root [`LIGHTING`] when the recording states it
     starting_lighting: Option<Vec<(Ustr, Variant)>>,
+    /// The run is a loopback client whose first sample is still to look for its place's materials ([`joined_materials`])
+    states_materials: bool,
+    /// The place's materials as the first sample found them, the scene's root [`MATERIALS`]
+    starting_materials: Option<StartingMaterials>,
     /// The records that light the scene: Lighting's skies, atmospheres and post effects, and post effects elsewhere (a camera's)
     light_records: Vec<usize>,
     /// The names of the tracked properties of what lights the scene ([`Inner::light_hash`]: an id is the process's own)
@@ -1307,6 +1314,11 @@ impl Recorder {
             } else {
                 state.ignored.extend(engine.state.borrow().dom.children_of(lighting).iter().copied());
             }
+        }
+        // (a loopback client's materials are its server's place's)
+        if engine.with_server(|_, _| ()).is_some() {
+            state.states_materials = true;
+            state.names.entry(None).or_default().used.insert(MATERIALS.to_string());
         }
         // (so is the Terrain's Clouds', whenever the place's clouds are built or the run makes its own)
         let terrain_clouds = TerrainClouds::of(engine);
@@ -4359,6 +4371,10 @@ fn sample(inner: &mut Inner, engine: &Rc<Engine>) {
     {
         inner.starting_lighting = Some(starting_lighting(inner, &state, engine, id));
     }
+    if inner.states_materials {
+        inner.states_materials = false;
+        inner.starting_materials = joined_materials(inner, &state, engine);
+    }
     if !inner.sampled_lights {
         inner.sampled_lights = true;
         for class in [&inner.lighting, &inner.clouds].into_iter().flatten().map(|record| record.class).collect::<Vec<_>>() {
@@ -5953,6 +5969,37 @@ fn starting_lighting(inner: &mut Inner, state: &State, engine: &Engine, id: Inst
     properties.into_iter().filter(|(name, _)| !matches!(name.as_str(), "UniqueId" | "HistoryId" | "Technology") && studio_serializes(name.as_str())).collect()
 }
 
+/// The scene's [`MATERIALS`] as the recording keeps it: the service's values, and each MaterialVariant's name and values
+struct StartingMaterials {
+    values: Vec<(Ustr, Variant)>,
+    variants: Vec<(String, Vec<(Ustr, Variant)>)>,
+}
+
+/// A loopback client's MaterialService as it has it from its server at the join: the generation of the built-in materials
+/// (`Use2022MaterialsXml`), the saved override of each (`GrassName` and the rest) and the MaterialVariants under it, as a place
+/// file holds them. None where nothing gives the service a generation (no script can): what draws such a run has its own.
+/// Without it r-object drew every loopback client's place with the 2022 materials and no variants, whatever the place saves.
+fn joined_materials(inner: &mut Inner, state: &State, engine: &Engine) -> Option<StartingMaterials> {
+    let service = super::services::find_service(engine, engine.world().game, "MaterialService")?;
+    state.dom.at(service).stored(engine.reflection.name_id("Use2022MaterialsXml")?)?;
+    let mut values_of = |id: InstanceId| {
+        let plan = snapshot_plan(inner, engine, state.dom.at(id).class);
+        let (properties, _) = snapshot(state, engine, id, &plan);
+        properties.into_iter().filter(|(name, _)| !matches!(name.as_str(), "UniqueId" | "HistoryId")).collect::<Vec<_>>()
+    };
+    let values = values_of(service);
+    let mut variants = Vec::new();
+    let mut stack: Vec<InstanceId> = state.dom.children_of(service).iter().rev().copied().collect();
+    while let Some(id) = stack.pop() {
+        let instance = state.dom.at(id);
+        if is_a(engine, instance.class, "MaterialVariant") {
+            variants.push((instance.name.to_str_lossy().into_owned(), values_of(id)));
+        }
+        stack.extend(instance.children.iter().rev());
+    }
+    Some(StartingMaterials { values, variants })
+}
+
 // Output
 
 /// The scene: every record's copy as it appeared, parents first; references pointed at copies.
@@ -6049,8 +6096,8 @@ fn scene(inner: &Inner) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-/// The scene file's own roots after the records: the core GUI switches as the first sample found them, and the run's Lighting
-/// as it started, when the recording states it (the playback's Lighting sets play on it).
+/// The scene file's own roots after the records: the core GUI switches as the first sample found them, the materials of a
+/// loopback client's place ([`joined_materials`]), and the run's Lighting as it started, when the recording states it (the playback's Lighting sets play on it).
 fn file_roots(inner: &Inner) -> Vec<InstanceBuilder> {
     let mut roots = Vec::new();
     if let Some((_, enabled, topbar)) = inner.core_gui.first() {
@@ -6059,6 +6106,10 @@ fn file_roots(inner: &Inner) -> Vec<InstanceBuilder> {
     }
     if let Some(properties) = &inner.starting_lighting {
         roots.push(InstanceBuilder::new("Lighting").with_name(LIGHTING).with_properties(properties.iter().cloned()));
+    }
+    if let Some(materials) = &inner.starting_materials {
+        let variants = materials.variants.iter().map(|(name, values)| InstanceBuilder::new("MaterialVariant").with_name(name.as_str()).with_properties(values.iter().cloned()));
+        roots.push(InstanceBuilder::new("MaterialService").with_name(MATERIALS).with_properties(materials.values.iter().cloned()).with_children(variants));
     }
     if inner.terrain.drawn
         && let Some((_, first)) = inner.terrain.takes.first()

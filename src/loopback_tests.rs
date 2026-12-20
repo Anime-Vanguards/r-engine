@@ -2382,6 +2382,87 @@ return {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A place file's MaterialService reaches the recording of a loopback client as the place saves it: which generation of the
+/// built-in materials it draws, the override of a material and the MaterialVariants, from .rbxl and .rbxlx alike. The recording
+/// held none, so r-object drew every played place with the 2022 materials. A service that saves no generation states none.
+/// Scripts read what they read before: neither the setting nor the overrides.
+#[test]
+fn a_place_files_materials_reach_the_clients_recording() {
+    use rbx_dom_weak::types::{Enum, Variant};
+    use rbx_dom_weak::{InstanceBuilder, WeakDom};
+    let dir = scratch("place-materials");
+    let harness = dir.join("Materials.luau");
+    std::fs::write(
+        &harness,
+        r##"
+local Service = game:GetService("MaterialService")
+local function Read(Side)
+	local Setting, Why = pcall(function() return Service.Use2022Materials end)
+	local Saved = pcall(function() return Service.Use2022MaterialsXml end)
+	local Override = pcall(function() return Service.GrassName end)
+	print(Side, Setting, string.find(Why, "lacking capability") ~= nil, Saved, Override)
+end
+return {
+	Server = function() Read("server") end,
+	Client = function() Read("client") end,
+}
+"##,
+    )
+    .unwrap();
+    let service = |generation: Option<bool>| {
+        let service = InstanceBuilder::new("MaterialService");
+        match generation {
+            Some(on) => service.with_property("Use2022MaterialsXml", on),
+            None => service,
+        }
+    };
+    let record = |name: &str, service: Option<InstanceBuilder>, xml: bool| -> WeakDom {
+        let mut dom = WeakDom::new(InstanceBuilder::new("DataModel").with_child(InstanceBuilder::new("Workspace").with_child(InstanceBuilder::new("Part"))));
+        if let Some(service) = service {
+            let root = dom.root_ref();
+            dom.insert(root, service);
+        }
+        let place = dir.join(format!("{name}.{}", if xml { "rbxlx" } else { "rbxl" }));
+        let file = std::fs::File::create(&place).unwrap();
+        if xml {
+            rbx_xml::to_writer_default(file, &dom, dom.root().children()).unwrap();
+        } else {
+            rbx_binary::to_writer(file, &dom, dom.root().children()).unwrap();
+        }
+        let out = dir.join(format!("{name}-{xml}"));
+        let mut words: Vec<String> =
+            ["--harness", &harness.to_string_lossy(), "--snapshot", &place.to_string_lossy(), "--seconds", "0.1", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
+        let read = lines(&run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap());
+        for side in ["server", "client"] {
+            assert!(has(&read, &format!("{side} print: {side} false true false false")), "{name}: {read:?}");
+        }
+        words.extend(["--out".to_string(), out.to_string_lossy().into_owned()]);
+        let summary = run::record(&run::parse(&words, true).unwrap(), &Host::default()).unwrap();
+        assert_eq!(summary["status"], "ok", "{summary}");
+        rbx_binary::from_reader(std::fs::read(out.join("scene.rbxm")).unwrap().as_slice()).unwrap()
+    };
+    let stated = |scene: &WeakDom| scene.root().children().iter().copied().find(|&root| scene.get_by_ref(root).unwrap().class == "MaterialService");
+    let value = |scene: &WeakDom, name: &str| stated(scene).and_then(|service| scene.get_by_ref(service).unwrap().properties.get(&rbx_dom_weak::ustr(name)).cloned());
+    for xml in [false, true] {
+        for on in [false, true] {
+            let scene = record(if on { "on" } else { "off" }, Some(service(Some(on))), xml);
+            assert_eq!(value(&scene, "Use2022MaterialsXml"), Some(Variant::Bool(on)), "xml {xml}");
+        }
+        assert!(stated(&record("none", None, xml)).is_none(), "a place without the service states none");
+        let variant = InstanceBuilder::new("MaterialVariant").with_name("Meadow").with_property("BaseMaterial", Enum::from_u32(1280)).with_property("StudsPerTile", 3.0f32);
+        let varied = service(Some(false)).with_property("GrassName", "Meadow").with_child(InstanceBuilder::new("Folder").with_child(variant));
+        let scene = record("varied", Some(varied), xml);
+        assert_eq!(value(&scene, "GrassName"), Some(Variant::String("Meadow".into())), "xml {xml}");
+        let service = scene.get_by_ref(stated(&scene).unwrap()).unwrap();
+        let variants: Vec<_> = service.children().iter().map(|&child| scene.get_by_ref(child).unwrap()).collect();
+        assert_eq!(variants.len(), 1);
+        assert_eq!((variants[0].class.as_str(), variants[0].name.as_str()), ("MaterialVariant", "Meadow"));
+        assert_eq!(variants[0].properties.get(&rbx_dom_weak::ustr("StudsPerTile")), Some(&Variant::Float32(3.0)));
+        assert_eq!(variants[0].properties.get(&rbx_dom_weak::ustr("BaseMaterial")), Some(&Variant::Enum(Enum::from_u32(1280))));
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A loopback client's recording states the run's Lighting (issue 88) as the client read it at its first frame: its server's
 /// values, which it took at the join (a write of the server's harness before it among them), so r-object draws the sun its
 /// scripts read. A place's are stated too, here a Rojo project's that gives Lighting a value.

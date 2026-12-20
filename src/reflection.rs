@@ -1312,8 +1312,51 @@ fn lune_script_type(datatype: &str) -> &str {
 /// Properties the engine stores that the dump gives no class and no script reaches: a MeshPart's
 /// hidden InitialSize, which a model file holds (project::plan stores it as any value, so a Clone and
 /// a loopback client's copy keep it), an EditableMesh's parts and ApplyMesh set (crate::meshes) and
-/// r-object scales a mesh by (the recorder tracks it like a class property).
-pub const ENGINE_ONLY: &[&str] = &["InitialSize"];
+/// r-object scales a mesh by (the recorder tracks it like a class property); and MaterialService's saved override of
+/// each built-in material (`GrassName`: the MaterialVariant every Grass part draws as), which a client draws by.
+pub const ENGINE_ONLY: &[&str] = &[
+    "InitialSize",
+    "AsphaltName",
+    "BasaltName",
+    "BrickName",
+    "CardboardName",
+    "CarpetName",
+    "CeramicTilesName",
+    "ClayRoofTilesName",
+    "CobblestoneName",
+    "ConcreteName",
+    "CorrodedMetalName",
+    "CrackedLavaName",
+    "DiamondPlateName",
+    "FabricName",
+    "FoilName",
+    "GlacierName",
+    "GraniteName",
+    "GrassName",
+    "GroundName",
+    "IceName",
+    "LeafyGrassName",
+    "LeatherName",
+    "LimestoneName",
+    "MarbleName",
+    "MetalName",
+    "MudName",
+    "PavementName",
+    "PebbleName",
+    "PlasterName",
+    "PlasticName",
+    "RockName",
+    "RoofShinglesName",
+    "RubberName",
+    "SaltName",
+    "SandName",
+    "SandstoneName",
+    "SlateName",
+    "SmoothPlasticName",
+    "SnowName",
+    "WoodName",
+    "WoodPlanksName",
+];
 
 /// The classes of value objects that keep their Value within limits (services/mod.rs install_constrained_values)
 pub fn is_constrained_value(class: &str) -> bool {
