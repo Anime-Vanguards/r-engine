@@ -1,7 +1,7 @@
 //! A clip's rotations, in the float32 steps that give a Studio play test's digits. Each form names the probe
 //! (`tools/parity/probes`) whose recording it was fitted to, with a third of the inputs set aside and matched too.
 
-use glam::{Mat3A, Quat, Vec3A};
+use glam::{Mat3A, Quat, Vec3, Vec3A};
 
 /// A float32 sine, cosine and arccosine rounded from double precision, so every platform gives the same digits.
 pub fn sine(angle: f32) -> f32 {
@@ -80,6 +80,47 @@ pub fn between(a: Quat, b: Quat, fraction: f32) -> Quat {
 pub fn straight(a: Quat, b: Quat, fraction: f32) -> Quat {
     let b = if dot(a, b) < 0.0 { -b } else { b };
     unit(a * (1.0 - fraction) + b * fraction)
+}
+
+/// The rotation as its axis times its angle, from the matrix's trace and its antisymmetric part
+/// (studio_anim_sequence_keys: uneven, gap, some and eased, on every key; studio_anim_weights: pose).
+pub fn vector(matrix: &Mat3A) -> Vec3 {
+    let m = matrix.to_cols_array_2d();
+    let at = |row: usize, column: usize| m[column][row];
+    let axis = Vec3::new(at(2, 1) - at(1, 2), at(0, 2) - at(2, 0), at(1, 0) - at(0, 1));
+    let length = length(axis);
+    let trace = at(0, 0) + at(1, 1) + at(2, 2);
+    // At half a turn the antisymmetric part is gone and the quaternion says the axis; no recording has such a key here yet.
+    if length < 1e-5 && trace < 0.0 {
+        return from_matrix(matrix).xyz() * arc_cosine((trace - 1.0) * 0.5);
+    }
+    if length == 0.0 {
+        return Vec3::ZERO;
+    }
+    axis * (1.0 / length) * arc_cosine((trace - 1.0) * 0.5)
+}
+
+/// The quaternion of a [`vector`].
+pub fn from_vector(vector: Vec3) -> Quat {
+    let angle = length(vector);
+    if angle == 0.0 {
+        return Quat::IDENTITY;
+    }
+    let half = angle * 0.5;
+    let turned = vector * (sine(half) / angle);
+    Quat::from_xyzw(turned.x, turned.y, turned.z, cosine(half))
+}
+
+/// Two [`vector`]s mixed, `kept` of the earlier and the rest of the later. A later one more than half a turn away is taken the
+/// other way round its axis (studio_anim_sequence_keys: uneven, gap, some and eased, late any).
+pub fn mixed(a: Vec3, b: Vec3, kept: f32) -> Quat {
+    let apart = b - a;
+    let b = if length(apart) > std::f32::consts::PI { b * (1.0 - std::f32::consts::TAU / length(b)) } else { b };
+    from_vector(a * kept + b * (1.0 - kept))
+}
+
+fn length(v: Vec3) -> f32 {
+    (v.x * v.x + v.y * v.y + v.z * v.z).sqrt()
 }
 
 /// A packed key's rotation: the three smaller parts cut to whole steps of √½ / 16383, the largest worked out from them. The three

@@ -60,6 +60,8 @@ const OUT: u32 = 1;
 pub struct Key {
     pub time: f32,
     pub translation: Vec3A,
+    /// A packed or sampled key's rotation. A key kept as posed has its axis times its angle in x, y and z instead
+    /// ([`turns::vector`]), w 0: that is what Studio mixes there (studio_anim_sequence_keys, studio_anim_weights).
     pub rotation: Quat,
     pub style: u32,
     pub direction: u32,
@@ -215,8 +217,8 @@ impl Clip {
             ..Clip::default()
         };
         let mut joints: Vec<JointTrack> = Vec::new();
-        // beside each joint: the Keyframe its last key came from
-        let mut last_from: Vec<usize> = Vec::new();
+        // beside each joint: its keys' vectors, and the Keyframe its last key came from
+        let mut vectors: Vec<(Vec<glam::Vec3>, usize)> = Vec::new();
 
         let (mut named_of, mut marker_of) = (Vec::new(), Vec::new());
         // Whether every NumberPose eases Linear, whatever its Weight: one that does not keeps the sequence from being packed
@@ -288,6 +290,7 @@ impl Clip {
                     continue;
                 }
                 let cframe = tree.cframe(pose, "CFrame").unwrap_or(Affine3A::IDENTITY);
+                let vector = turns::vector(&cframe.matrix3);
                 let key = Key {
                     time,
                     translation: cframe.translation,
@@ -298,14 +301,15 @@ impl Clip {
                 match joints.iter().position(|joint| joint.name == name && joint.parent == parent) {
                     // Of two Poses of one name under one parent in a Keyframe the last counts (studio_anim_joint_names: twice), which
                     // this walk, from the last child to the first, meets first.
-                    Some(index) if last_from[index] == ordinal => {}
+                    Some(index) if vectors[index].1 == ordinal => {}
                     Some(index) => {
                         joints[index].keys.push(key);
-                        last_from[index] = ordinal;
+                        vectors[index].0.push(vector);
+                        vectors[index].1 = ordinal;
                     }
                     None => {
                         joints.push(JointTrack { parent, name, keys: vec![key], rotation: true });
-                        last_from.push(ordinal);
+                        vectors.push((vec![vector], ordinal));
                     }
                 }
             }
@@ -315,6 +319,12 @@ impl Clip {
         // (packed before the sort: a packed joint has a key in every keyframe, in the sequence's order)
         if clip.even {
             pack(&mut clip, &named_of, &marker_of);
+        } else {
+            for (joint, (vectors, _)) in clip.joints.iter_mut().zip(&vectors) {
+                for (key, vector) in joint.keys.iter_mut().zip(vectors) {
+                    key.rotation = Quat::from_xyzw(vector.x, vector.y, vector.z, 0.0);
+                }
+            }
         }
         for joint in &mut clip.joints {
             crate::sort::by(&mut joint.keys, |a, b| a.time.total_cmp(&b.time));
@@ -617,7 +627,11 @@ pub fn sample(keys: &[Key], time: f32, even: bool, turn: bool) -> (Quat, Vec3A) 
     }
     let coarse = keys[0].style == SAMPLED_COARSE;
     let turned = |rotation: Quat| if coarse || !turn { rotation } else { through_angle(rotation) };
-    let held = |key: &Key| if key.style == PACKED { turns::unit(key.rotation) } else { key.rotation };
+    let held = |key: &Key| match key.style {
+        SAMPLED_COARSE => key.rotation,
+        PACKED => turns::unit(key.rotation),
+        _ => turns::from_vector(key.rotation.xyz()),
+    };
     if time.is_nan() {
         let last = &keys[keys.len() - 1];
         return (turned(held(last)), last.translation);
@@ -657,7 +671,7 @@ pub fn sample(keys: &[Key], time: f32, even: bool, turn: bool) -> (Quat, Vec3A) 
         return (turned(turns::straight(a.rotation, b.rotation, alpha)), turns::place(a.translation, b.translation, alpha));
     }
     let kept = kept(a.style, a.direction, left(a.time, b.time, time));
-    (turned(a.rotation.slerp(b.rotation, 1.0 - kept)), turns::place(a.translation, b.translation, 1.0 - kept))
+    (turned(turns::mixed(a.rotation.xyz(), b.rotation.xyz(), kept)), turns::place(a.translation, b.translation, 1.0 - kept))
 }
 
 /// The part of the way from `from` to `to` still left at `time` (studio_anim_sequence_keys and studio_anim_easings, later).
