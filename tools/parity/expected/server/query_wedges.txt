@@ -1,5 +1,6 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/query_wedges/2026-12-18-041459-ad96dd
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/query_wedges/20261220T063548
+# captured: 2026-12-20
+# recorded-with: studio-automation
 truss new 2.000 2.000 2.000
 truss 4.000 6.000 8.000 2.000 2.000 8.000
 truss 2.000 4.000 6.000 2.000 2.000 6.000
@@ -23,7 +24,7 @@ ray W down -0.75 -0.875 W pos 298.500 97.375 296.500 n 0.000 0.800 -0.600 d 15.6
 ray W down -0.75 0 W pos 298.500 100.000 300.000 n 0.000 0.800 -0.600 d 13.000
 ray W down -0.75 0.5 W pos 298.500 101.500 302.000 n 0.000 0.800 -0.600 d 11.500
 ray W down 0 -0.875 W pos 300.000 97.375 296.500 n 0.000 0.800 -0.600 d 15.625
-ray W down 0 0 Caster pos 300.000 110.500 300.000 n 0.000 1.000 0.000 d 2.500
+ray W down 0 0 W pos 300.000 100.000 300.000 n 0.000 0.800 -0.600 d 13.000
 ray W down 0 0.5 W pos 300.000 101.500 302.000 n 0.000 0.800 -0.600 d 11.500
 ray W down 0.75 -0.875 W pos 301.500 97.375 296.500 n 0.000 0.800 -0.600 d 15.625
 ray W down 0.75 0 W pos 301.500 100.000 300.000 n 0.000 0.800 -0.600 d 13.000
@@ -44,7 +45,7 @@ ray W left 0.7 -0.75 C pos 321.400 102.100 297.000 n -0.832 0.555 0.000 d 33.400
 ray W right 0.7 -0.75 nil
 ray W left 0.7 0.75 W pos 298.000 102.100 303.000 n -1.000 0.000 0.000 d 10.000
 ray W right 0.7 0.75 W pos 302.000 102.100 303.000 n 1.000 0.000 0.000 d 10.000
-ray W up Wall pos 300.600 89.500 301.600 n 0.000 -1.000 0.000 d 2.500
+ray W up W pos 300.600 97.000 301.600 n 0.000 -1.000 0.000 d 10.000
 ray W diag -2 W pos 300.200 99.143 298.857 n 0.000 0.800 -0.600 d 12.526
 ray W diag 0 W pos 300.200 100.000 300.000 n 0.000 0.800 -0.600 d 14.142
 ray W diag 2 W pos 300.200 100.857 301.143 n 0.000 0.800 -0.600 d 15.758
@@ -66,13 +67,13 @@ ray C back 0.3 C pos 321.500 100.900 298.800 n 0.000 0.800 0.600 d 15.200
 ray C front 0.8 nil
 ray C back 0.8 nil
 ray C left -0.7 -0.75 C pos 318.600 97.900 297.000 n -0.832 0.555 0.000 d 10.600
-ray C right -0.7 -0.75 Side pos 330.500 97.900 297.000 n 1.000 0.000 0.000 d 1.500
-ray C left -0.7 0.75 Side pos 329.500 97.900 303.000 n -1.000 0.000 0.000 d 21.500
-ray C right -0.7 0.75 Side pos 330.500 97.900 303.000 n 1.000 0.000 0.000 d 1.500
+ray C right -0.7 -0.75 C pos 322.000 97.900 297.000 n 1.000 0.000 0.000 d 10.000
+ray C left -0.7 0.75 nil
+ray C right -0.7 0.75 W pos 302.000 97.900 303.000 n 1.000 0.000 0.000 d 30.000
 ray C left 0.7 -0.75 C pos 321.400 102.100 297.000 n -0.832 0.555 0.000 d 13.400
-ray C right 0.7 -0.75 Side pos 330.500 102.100 297.000 n 1.000 0.000 0.000 d 1.500
-ray C left 0.7 0.75 Side pos 329.500 102.100 303.000 n -1.000 0.000 0.000 d 21.500
-ray C right 0.7 0.75 Side pos 330.500 102.100 303.000 n 1.000 0.000 0.000 d 1.500
+ray C right 0.7 -0.75 C pos 322.000 102.100 297.000 n 1.000 0.000 0.000 d 10.000
+ray C left 0.7 0.75 nil
+ray C right 0.7 0.75 W pos 302.000 102.100 303.000 n 1.000 0.000 0.000 d 30.000
 ray C up C pos 320.600 97.000 301.600 n 0.000 -1.000 0.000 d 10.000
 ray C diag -2 C pos 320.200 100.300 297.700 n -0.832 0.555 0.000 d 10.889
 ray C diag 0 C pos 320.200 100.000 300.000 n 0.000 0.800 0.600 d 14.142
@@ -94,13 +95,13 @@ ray T front 0.3 T pos 340.750 100.300 296.000 n 0.000 0.000 -1.000 d 10.000
 ray T back 0.3 T pos 340.750 100.300 304.000 n 0.000 0.000 1.000 d 10.000
 ray T front 0.8 T pos 340.750 100.800 296.000 n 0.000 0.000 -1.000 d 10.000
 ray T back 0.8 T pos 340.750 100.800 304.000 n 0.000 0.000 1.000 d 10.000
-ray T left -0.7 -0.75 Side pos 329.500 99.300 297.000 n -1.000 0.000 0.000 d 0.500
+ray T left -0.7 -0.75 T pos 339.000 99.300 297.000 n -1.000 0.000 0.000 d 10.000
 ray T right -0.7 -0.75 T pos 341.000 99.300 297.000 n 1.000 0.000 0.000 d 10.000
-ray T left -0.7 0.75 Side pos 329.500 99.300 303.000 n -1.000 0.000 0.000 d 0.500
+ray T left -0.7 0.75 T pos 339.000 99.300 303.000 n -1.000 0.000 0.000 d 10.000
 ray T right -0.7 0.75 T pos 341.000 99.300 303.000 n 1.000 0.000 0.000 d 10.000
-ray T left 0.7 -0.75 Side pos 329.500 100.700 297.000 n -1.000 0.000 0.000 d 0.500
+ray T left 0.7 -0.75 T pos 339.000 100.700 297.000 n -1.000 0.000 0.000 d 10.000
 ray T right 0.7 -0.75 T pos 341.000 100.700 297.000 n 1.000 0.000 0.000 d 10.000
-ray T left 0.7 0.75 Side pos 329.500 100.700 303.000 n -1.000 0.000 0.000 d 0.500
+ray T left 0.7 0.75 T pos 339.000 100.700 303.000 n -1.000 0.000 0.000 d 10.000
 ray T right 0.7 0.75 T pos 341.000 100.700 303.000 n 1.000 0.000 0.000 d 10.000
 ray T up T pos 340.300 99.000 301.600 n 0.000 -1.000 0.000 d 10.000
 ray T diag -2 T pos 340.200 101.000 297.000 n 0.000 1.000 0.000 d 9.899
@@ -252,9 +253,9 @@ ray T3 diag -2 nil
 ray T3 diag 0 T3 pos 460.200 101.000 299.000 n 0.000 0.707 -0.707 d 12.728
 ray T3 diag 2 nil
 edge in-box down W pos 300.000 97.750 297.000 n 0.000 0.800 -0.600 d 4.750
-edge in-wedge Wall pos 300.000 90.500 302.000 n 0.000 1.000 0.000 d 7.500
-edge slope side edge Wall pos 302.000 90.500 300.000 n 0.000 1.000 0.000 d 19.500
-edge slope top edge Wall pos 300.000 90.500 304.000 n 0.000 1.000 0.000 d 19.500
+edge in-wedge nil
+edge slope side edge nil
+edge slope top edge nil
 edge front bottom edge nil
 edge along slope W pos 298.000 100.000 300.000 n -1.000 0.000 0.000 d 10.000
 edge ridge C pos 321.000 101.500 298.000 n -0.832 0.555 0.000 d 8.500

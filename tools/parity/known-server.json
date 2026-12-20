@@ -844,187 +844,127 @@
 	"query_wedges": [
 		{
 			"line": "block W down -0.75 W pos 300.230 98.125 297.500 n 0.000 0.800 -0.600 d 10.375",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "block W front 0 W pos 300.413 99.500 299.333 n 0.000 0.800 -0.600 d 8.833",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "shapewedge W down -0.75 W pos 300.280 98.500 298.000 n 0.000 0.800 -0.600 d 9.500",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "shapewedge W down 0.75 W pos 300.080 103.000 304.000 n 0.000 1.000 0.000 d 5.000",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "shapewedge W side -0.5 W pos 298.000 98.875 299.175 n -1.000 0.000 0.000 d 5.500",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "shapewedge W front 0 W pos 300.347 99.000 298.667 n 0.000 0.800 -0.600 d 7.667",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "shapewedge W side 0 W pos 298.000 99.280 299.040 n -1.000 0.000 0.000 d 5.500",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "shapewedge W front 0.5 W pos 300.547 100.500 300.667 n 0.000 0.800 -0.600 d 9.667",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "block C down -0.75 C pos 320.600 100.900 296.756 n -0.832 0.555 0.000 d 7.600",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "block C down 0.25 C pos 320.080 99.625 300.500 n 0.000 0.800 0.600 d 8.875",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "block C down 0.75 C pos 320.230 98.125 302.500 n 0.000 0.800 0.600 d 10.375",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "block C front -0.5 C pos 320.309 98.714 296.000 n 0.000 0.000 -1.000 d 5.500",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "block C front 0 C pos 320.480 100.000 296.000 n 0.000 0.000 -1.000 d 5.500",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "block C side 0.5 C pos 320.667 101.000 298.667 n -0.832 0.555 0.000 d 8.167",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "block C diag C pos 320.700 101.050 298.600 n -0.832 0.555 0.000 d 9.122",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "shapeball C diag C pos 320.607 100.911 298.786 n -0.814 0.580 0.027 d 9.616",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "shapewedge C down -0.75 C pos 320.600 100.900 296.560 n -0.832 0.555 0.000 d 7.100",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "shapewedge C down 0.25 C pos 320.080 100.000 300.000 n 0.000 0.800 0.600 d 8.000",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "shapewedge C down 0.75 C pos 320.280 98.500 302.000 n 0.000 0.800 0.600 d 9.500",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "shapewedge C front -0.5 C pos 320.330 98.875 296.000 n 0.000 0.000 -1.000 d 5.000",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "shapewedge C side -0.5 C pos 318.333 97.500 298.907 n -0.832 0.555 0.000 d 5.833",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "shapewedge C front 0 C pos 320.480 100.000 296.000 n 0.000 0.000 -1.000 d 5.000",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "shapewedge C side 0 C pos 319.333 99.000 298.507 n -0.832 0.555 0.000 d 6.833",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "shapewedge C front 0.5 C pos 320.600 100.900 296.000 n 0.000 0.000 -1.000 d 5.000",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "shapewedge C side 0.5 C pos 320.333 100.500 298.107 n -0.832 0.555 0.000 d 7.833",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "shapewedge T side -0.5 T pos 339.000 99.750 299.050 n -1.000 0.000 0.000 d 5.500",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "shapewedge T front 0 T pos 340.067 101.000 296.000 n 0.000 0.000 -1.000 d 5.000",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "sphere WT diag WT pos 400.940 100.857 298.562 n -0.740 0.667 -0.086 d 9.158",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "block WT front 0 WT pos 400.600 100.005 294.887 n -0.232 -0.000 -0.973 d 4.387",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "shapeball WT side -0.5 WT pos 398.590 98.283 298.818 n -0.901 0.433 -0.037 d 6.140",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		},
 		{
 			"line": "shapewedge WT front -0.5 WT pos 400.132 99.500 294.999 n -0.000 -0.216 -0.976 d 3.999",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
-		},
-		{
-			"line": "ray W down 0 0 Caster pos 300.000 110.500 300.000 n 0.000 1.000 0.000 d 2.500",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
-		},
-		{
-			"line": "ray W up Wall pos 300.600 89.500 301.600 n 0.000 -1.000 0.000 d 2.500",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
-		},
-		{
-			"line": "ray C right -0.7 -0.75 Side pos 330.500 97.900 297.000 n 1.000 0.000 0.000 d 1.500",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
-		},
-		{
-			"line": "ray C left -0.7 0.75 Side pos 329.500 97.900 303.000 n -1.000 0.000 0.000 d 21.500",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
-		},
-		{
-			"line": "ray C right -0.7 0.75 Side pos 330.500 97.900 303.000 n 1.000 0.000 0.000 d 1.500",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
-		},
-		{
-			"line": "ray C right 0.7 -0.75 Side pos 330.500 102.100 297.000 n 1.000 0.000 0.000 d 1.500",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
-		},
-		{
-			"line": "ray C left 0.7 0.75 Side pos 329.500 102.100 303.000 n -1.000 0.000 0.000 d 21.500",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
-		},
-		{
-			"line": "ray C right 0.7 0.75 Side pos 330.500 102.100 303.000 n 1.000 0.000 0.000 d 1.500",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
-		},
-		{
-			"line": "ray T left -0.7 -0.75 Side pos 329.500 99.300 297.000 n -1.000 0.000 0.000 d 0.500",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
-		},
-		{
-			"line": "ray T left -0.7 0.75 Side pos 329.500 99.300 303.000 n -1.000 0.000 0.000 d 0.500",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
-		},
-		{
-			"line": "ray T left 0.7 -0.75 Side pos 329.500 100.700 297.000 n -1.000 0.000 0.000 d 0.500",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
-		},
-		{
-			"line": "ray T left 0.7 0.75 Side pos 329.500 100.700 303.000 n -1.000 0.000 0.000 d 0.500",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
-		},
-		{
-			"line": "edge in-wedge Wall pos 300.000 90.500 302.000 n 0.000 1.000 0.000 d 7.500",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
-		},
-		{
-			"line": "edge slope side edge Wall pos 302.000 90.500 300.000 n 0.000 1.000 0.000 d 19.500",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
-		},
-		{
-			"line": "edge slope top edge Wall pos 300.000 90.500 304.000 n 0.000 1.000 0.000 d 19.500",
-			"why": "a wedge or corner wedge's ray, block cast or shape cast in Studio 0.751 stops at another part or face than r-engine's (recording 2026-12-18)"
+			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		}
 	],
 	"readonly_properties": [
