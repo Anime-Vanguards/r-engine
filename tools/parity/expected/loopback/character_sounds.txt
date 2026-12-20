@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and one client in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred; the place with StarterPlayer's script folders and TextChatService's configurations, as Studio makes them)
-# captured: 2026-12-01
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 1920x1080 at device scale 1.5); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, only the 77 of 80 lines all 3 sessions print alike; frame time 239.7 fps (mean 4.17 ms, sd 0.76 ms, 2.00-6.02 ms over 60 Heartbeats) / 240.8 fps (mean 4.15 ms, sd 0.86 ms, 1.89-6.07 ms over 60 Heartbeats) / 240.7 fps (mean 4.15 ms, sd 1.05 ms, 1.00-6.10 ms over 60 Heartbeats); recording parity-loopback/character_sounds/2026-12-20-083736-71ebc9
+# captured: 2026-12-20
 server: sounds 0
 client: character 1 added: sounds 0
 client: c1.Climbing came in to HumanoidRootPart: Sound SoundId=rbxasset://sounds/action_footsteps_plastic.mp3 Volume=0.649999976 Looped=true PlaybackSpeed=1 RollOffMinDistance=5 RollOffMaxDistance=150 RollOffMode=Inverse Playing=false TimePosition=0 Archivable=false SoundGroup=nil PlayOnRemove=false PlaybackRegionsEnabled=false PlaybackRegion=0..60000 LoopRegion=0..60000
@@ -11,7 +11,6 @@ client: c1.Landing came in to HumanoidRootPart: Sound SoundId=rbxasset://sounds/
 client: c1.Splash came in to HumanoidRootPart: Sound SoundId=rbxasset://sounds/impact_water.mp3 Volume=0.649999976 Looped=false PlaybackSpeed=1 RollOffMinDistance=5 RollOffMaxDistance=150 RollOffMode=Inverse Playing=false TimePosition=0 Archivable=false SoundGroup=nil PlayOnRemove=false PlaybackRegionsEnabled=false PlaybackRegion=0..60000 LoopRegion=0..60000
 client: c1.FreeFalling came in to HumanoidRootPart: Sound SoundId=rbxasset://sounds/action_falling.ogg Volume=0.649999976 Looped=true PlaybackSpeed=1 RollOffMinDistance=5 RollOffMaxDistance=150 RollOffMode=Inverse Playing=false TimePosition=0 Archivable=false SoundGroup=nil PlayOnRemove=false PlaybackRegionsEnabled=false PlaybackRegion=0..60000 LoopRegion=0..60000
 client: c1.Running came in to HumanoidRootPart: Sound SoundId=rbxasset://sounds/action_footsteps_plastic.mp3 Volume=0.649999976 Looped=true PlaybackSpeed=1.85000002 RollOffMinDistance=5 RollOffMaxDistance=150 RollOffMode=Inverse Playing=true TimePosition=0 Archivable=false SoundGroup=nil PlayOnRemove=false PlaybackRegionsEnabled=false PlaybackRegion=0..60000 LoopRegion=0..60000
-client: c1 state RunningNoPhysics>Running
 client: c1.Running.Playing false +0
 client: Climbing after 30 frames: Playing false IsLoaded true TimeLength 2.4816326530612245 TimePosition 0
 client: Died after 30 frames: Playing false IsLoaded true TimeLength 0.33229024943310659 TimePosition 0
@@ -22,8 +21,6 @@ client: Landing after 30 frames: Playing false IsLoaded true TimeLength 0.261224
 client: Splash after 30 frames: Playing false IsLoaded true TimeLength 2.3771428571428572 TimePosition 0
 client: FreeFalling after 30 frames: Playing false IsLoaded true TimeLength 10 TimePosition 0
 client: Running after 30 frames: Playing false IsLoaded true TimeLength 2.4816326530612245 TimePosition 0
-client: c1 state Running>Dead
-client: c1.Died.Playing true +0
 client: c1.Died:Ended
 client: removing
 client: character 2 added: sounds 0
@@ -45,7 +42,6 @@ client: c2.Landing came in to HumanoidRootPart
 client: c2.Splash came in to HumanoidRootPart
 client: c2.FreeFalling came in to HumanoidRootPart
 client: c2.Running came in to HumanoidRootPart
-client: c2 state RunningNoPhysics>Running
 client: c2.Running.Playing false +0
 client: character 2: sounds 9 Climbing,Died,GettingUp,Swimming,Jumping,Landing,Splash,FreeFalling,Running
 client: c2.Climbing destroyed
@@ -69,7 +65,6 @@ client: c3.Landing came in to HumanoidRootPart
 client: c3.Splash came in to HumanoidRootPart
 client: c3.FreeFalling came in to HumanoidRootPart
 client: c3.Running came in to HumanoidRootPart
-client: c3 state RunningNoPhysics>Running
 client: c3.Running.Playing false +0
 client: removing
 client: c3.Climbing destroyed
