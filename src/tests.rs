@@ -16429,6 +16429,33 @@ fn primary_parts_go_with_their_part_and_step_bindings_run_in_the_simulation_step
     assert!(lines(&engine).contains(&"print: ok".to_string()), "{:?}", lines(&engine));
 }
 
+/// RunService's bindings run on the simulation's 60 steps a second whatever the frame rate ("at a fixed frequency which is
+/// independent of the frame rate": Roblox's reference): one frame in four at 240 frames a second, as in a Studio 0.751 play test
+/// (tools/parity/probes/engine_data_methods.luau), and twice in a frame of 1/30 s, each step's animation binding before its
+/// simulation one.
+#[test]
+fn step_bindings_run_sixty_times_a_second_at_any_frame_rate() {
+    for (rate, frames) in [(240, 24), (60, 6), (30, 3)] {
+        // (a play run: an edit one simulates nothing)
+        let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+        run(
+            &lua,
+            &engine,
+            r#"
+            local RunService = game:GetService("RunService")
+            shared.Ran = ""
+            RunService:BindToSimulation(function(Delta) assert(math.abs(Delta - 1 / 60) < 1e-6) shared.Ran ..= "S" end, Enum.StepFrequency.Hz60)
+            RunService:BindToAnimation(function() shared.Ran ..= "A" end, Enum.StepFrequency.Hz60)
+            "#,
+        );
+        for _ in 0..frames {
+            crate::scheduler::step(&lua, &engine, Some(1.0 / f64::from(rate))).expect("step");
+        }
+        run(&lua, &engine, "print(shared.Ran)");
+        assert!(lines(&engine).contains(&"print: ASASASASASAS".to_string()), "{rate} frames a second: {:?}", lines(&engine));
+    }
+}
+
 /// What a client and a server answer at the edges of calls r-engine emulates: a child search casts its recursive flag before the
 /// name, CollectionService's tag calls on a value that is no Instance read no tag, an EditableImage and an EditableMesh are Objects
 /// to typeof (tools/parity/probes/argument_checks_emulated.luau, Studio 0.751), a TorsionSpringConstraint's LimitEnabled is its

@@ -1030,9 +1030,10 @@ struct StepBinding {
 /// and two exploratory sessions): after PreSimulation's handlers and the deferred work they left, the animation bindings due this
 /// step, the deferred work they left, then the simulation bindings due, ascending priority and of one priority in bind order (a
 /// priority 1 before the default 2000, 3000 after), and their deferred work; each called with its frequency's step time (1/60 s
-/// a step: 0.0167, 0.0333, 0.0667 printed) and nothing more. Which steps a Hz30 binding takes is a client's own (it varied by
-/// session); r-engine takes the steps whose count since the run began is a multiple of the frequency's. Not measured: where the event's
-/// parallel point falls against them (r-engine: before).
+/// a step: 0.0167, 0.0333, 0.0667 printed) and nothing more. The steps are the simulation's 60 a second whatever the frame rate
+/// ([`steps_due`]). Which steps a Hz30 binding takes is a client's own (it varied by session); r-engine takes the steps whose count
+/// since the run began is a multiple of the frequency's. Not measured: where the event's parallel point falls against them
+/// (r-engine: before).
 struct StepBindings {
     animation: Vec<Rc<StepBinding>>,
     animation_snapshot: Rc<[Rc<StepBinding>]>,
@@ -1056,6 +1057,15 @@ impl Default for StepBindings {
             idle: IdleThread::default(),
         }
     }
+}
+
+/// The simulation steps bindings have had once the game's time is `now`: 60 a second ("The Roblox simulation pipeline runs at
+/// 60 Hz", StepFrequency; a binding runs "at a fixed frequency which is independent of the frame rate", BindToSimulation: Roblox's
+/// reference). A Studio play test at 240 frames a second runs a Hz60 binding on one frame in four (0.751, a server:
+/// tools/parity/probes/engine_data_methods.luau), and a frame of 1/30 s holds two steps.
+fn steps_due(now: f64) -> u64 {
+    // (a frame's time summed from its steps may fall a rounding short of the step it ends on)
+    (now * 60.0 + 1e-6).floor() as u64
 }
 
 fn run_step_bindings(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<StepBindings>>, animation: bool) -> LuaResult<()> {
@@ -1728,10 +1738,11 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                 bindings.animation.is_empty() && bindings.simulation.is_empty() && simulation_idle(engine)
             }),
             // (the step bindings count the simulation steps, and DistributedGameTime takes each one's time())
-            skipped: Some(Rc::new(move |engine, frames| {
-                skipped_bindings.borrow_mut().steps += frames;
+            skipped: Some(Rc::new(move |engine, _| {
                 let mut state = engine.state.borrow_mut();
-                state.sched.game_time = Some(state.sched.time());
+                let now = state.sched.time();
+                skipped_bindings.borrow_mut().steps = steps_due(now);
+                state.sched.game_time = Some(now);
             })),
         };
         state.sched.add_idle_hook(Phase::Simulation, Rc::new(move |lua, engine, delta| {
@@ -1774,16 +1785,19 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             super::scheduler::flush_deferred(lua, engine)?;
             super::lua::actors::parallel_point(lua, engine)?;
             drop(point);
-            // (the step bindings: StepBindings)
+            // (the step bindings, for each simulation step this frame reaches: StepBindings)
             {
+                let due = steps_due(now);
                 let mut all = sim_bindings.borrow_mut();
                 if all.animation.is_empty() && all.simulation.is_empty() {
-                    all.steps += 1;
+                    all.steps = due;
                 } else {
                     drop(all);
-                    run_step_bindings(lua, engine, &sim_bindings, true)?;
-                    run_step_bindings(lua, engine, &sim_bindings, false)?;
-                    sim_bindings.borrow_mut().steps += 1;
+                    while sim_bindings.borrow().steps < due {
+                        run_step_bindings(lua, engine, &sim_bindings, true)?;
+                        run_step_bindings(lua, engine, &sim_bindings, false)?;
+                        sim_bindings.borrow_mut().steps += 1;
+                    }
                 }
             }
             // Motor6D.Transform: applied in a batch after PreSimulation (Roblox's Motor6D docs)
