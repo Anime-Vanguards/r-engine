@@ -1082,7 +1082,7 @@ fn strict_what_physics_decides_raises() {
 
 #[test]
 fn strict_a_gui_member_without_a_gui_layer_raises() {
-    both_modes("Focus", r#"local Box = Instance.new("TextBox")"#, "return Box:CaptureFocus()", "TextBox.CaptureFocus", "true | false");
+    both_modes("Select", r#"local Gui = game:GetService("GuiService")"#, "return Gui:Select(Instance.new(\"Frame\"))", "GuiService.Select", "true | false");
 }
 
 /// A raise is a string at the script's line wherever the report comes from: a property read, a method value run on a thread of its

@@ -48,6 +48,7 @@ mod starting_tests;
 pub mod teams;
 pub(crate) mod tools;
 mod text_filter;
+mod text_focus;
 #[cfg(test)]
 mod text_filter_tests;
 pub mod tween;
@@ -1156,6 +1157,7 @@ pub fn install(engine: &Rc<Engine>) {
     pathfinding::install(engine, &mut behaviors);
     // TextService's and Chat's text filter, which filters nothing offline
     text_filter::install(engine, &mut behaviors);
+    text_focus::install(&mut behaviors, &reflection);
     // ScriptEditorService's calls for a script no editor has open (Studio's own code: --identity 4 and 5, edit runs)
     script_editor::install(engine, &mut behaviors);
     // ContextActionService's bindings
@@ -2379,9 +2381,6 @@ fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, opt
                 behaviors.add_method(input, n, constant(|lua| Ok(LuaValue::Table(lua.create_table()?))));
             }
         }
-        if let Some(n) = name(reflection, "GetFocusedTextBox") {
-            behaviors.add_method(input, n, constant(|_| Ok(LuaValue::Nil)));
-        }
         if let Some(n) = name(reflection, "GetMouseDelta") {
             behaviors.add_method(input, n, constant(|lua| vector2(lua, 0.0, 0.0)));
         }
@@ -3267,17 +3266,6 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
                 }
                 Ok(())
             }));
-        }
-    }
-    if let Some(text_box) = class(&reflection, "TextBox") {
-        // (focus is the input layer's: without one, nothing takes it)
-        for member in ["CaptureFocus", "ReleaseFocus"] {
-            if let Some(name) = n(member) {
-                behaviors.add_method(text_box, name, unemulated("TextBox", member));
-            }
-        }
-        if let Some(name) = n("IsFocused") {
-            behaviors.add_method(text_box, name, constant(|_| Ok(LuaValue::Boolean(false))));
         }
     }
     // IsLoaded: false for an image with none set (Studio 0.751, a play test's client reads a new ImageLabel's and ImageButton's:

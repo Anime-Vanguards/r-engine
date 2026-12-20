@@ -16474,6 +16474,57 @@ fn step_bindings_run_sixty_times_a_second_at_any_frame_rate() {
     }
 }
 
+/// A TextBox's focus without an input layer (services/text_focus.rs): CaptureFocus gives it to one box at a time and puts the caret
+/// after its text, ClearTextOnFocus empties it first, a box that loses it to another fires FocusLost alone, and ReleaseFocus passes
+/// `submitted` on and puts the caret at -1; a destroyed box has none. IsFocused after CaptureFocus is Studio 0.751's
+/// (tools/parity/probes/content_text.luau); the events' order is the one measured for r-interface's input.
+#[test]
+fn a_script_takes_and_releases_a_text_boxes_focus() {
+    let (lua, engine) = start();
+    run(
+        &lua,
+        &engine,
+        r##"
+        local Input = game:GetService("UserInputService")
+        local Log = {}
+        shared.Log = Log
+        local function Box(Name, Text, Clears)
+            local Made = Instance.new("TextBox")
+            Made.Name, Made.Text, Made.ClearTextOnFocus = Name, Text, Clears
+            Made.Focused:Connect(function() table.insert(Log, Name .. " Focused") end)
+            Made.FocusLost:Connect(function(...) table.insert(Log, `{Name} FocusLost {...} {select("#", ...)}`) end)
+            return Made
+        end
+        Input.TextBoxFocused:Connect(function(Made) table.insert(Log, "service " .. Made.Name) end)
+        Input.TextBoxFocusReleased:Connect(function(Made) table.insert(Log, "released " .. Made.Name) end)
+        local A, B = Box("A", "hello", false), Box("B", "gone", true)
+        assert(not A:IsFocused() and Input:GetFocusedTextBox() == nil)
+        A:ReleaseFocus()
+        A:CaptureFocus()
+        A:CaptureFocus()
+        assert(A:IsFocused() and Input:GetFocusedTextBox() == A and A.Text == "hello" and A.CursorPosition == 6 and A.SelectionStart == -1)
+        B:CaptureFocus()
+        assert(B:IsFocused() and not A:IsFocused() and B.Text == "" and B.CursorPosition == 1)
+        A:ReleaseFocus()
+        assert(B:IsFocused(), "a box without the focus has none to release")
+        B:ReleaseFocus(true)
+        assert(not B:IsFocused() and Input:GetFocusedTextBox() == nil and B.CursorPosition == -1 and B.SelectionStart == -1)
+        A:CaptureFocus()
+        A:Destroy()
+        assert(Input:GetFocusedTextBox() == nil)
+        "##,
+    );
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Got = table.concat(shared.Log, ", ")
+        assert(string.sub(Got, 1, 117) == "A Focused, service A, A FocusLost false 1, B Focused, service B, B FocusLost true 1, released B, A Focused, service A", Got)
+        "#,
+    );
+}
+
 /// A signal no script holds goes with the first collection after it was let go, as a client's does (Studio 0.751, a client and a
 /// server: tools/parity/probes/lifetime.luau), though its instance stays; the next read makes one that connects and fires, and one a
 /// script holds stays the same value through collections.

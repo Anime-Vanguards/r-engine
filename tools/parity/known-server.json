@@ -1513,12 +1513,6 @@
 			"why": "a ball socket's MaxFrictionTorque on an R15 rig a description scales: r-engine scales the unscaled body's torque by the volume of the socket's part, which matches a client's own computation (from the part's mass, not measured further) to two float steps (CHAR-DESCRIPTION-FRICTION); the default description's torques are as measured (rigs.luau DEFAULT_FRICTION)"
 		}
 	],
-	"content_text": [
-		{
-			"line": "focused true ",
-			"why": "TextBox:IsFocused() after CaptureFocus: a client (and its server) reads true, r-engine's core false (focus is an input layer's: r-interface's TextBox input); the ContentText the line checks matches"
-		}
-	],
 	"text_family_faces": [
 		{
 			"line": "AccanthisADFStd ",
