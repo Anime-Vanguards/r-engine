@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and one client in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred; the place with StarterPlayer's script folders and TextChatService's configurations, as Studio makes them)
-# captured: 2026-12-01
+# engine: Roblox Studio 0.752.400.7521760 (--headless), a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 1920x1080 at device scale 1); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, only the 296 of 296 lines all 3 sessions print alike; frame time 241.8 fps (mean 4.13 ms, sd 0.96 ms, 1.99-6.03 ms over 60 Heartbeats) / 241 fps (mean 4.15 ms, sd 0.85 ms, 1.99-5.99 ms over 60 Heartbeats) / 241.2 fps (mean 4.15 ms, sd 0.91 ms, 1.01-6.07 ms over 60 Heartbeats); recording parity-loopback/character_outside_workspace/2026-12-20-074818-55bfa2
+# captured: 2026-12-20
 server: character in ReplicatedStorage, EquipTool equip: T1 AncestryChanged T1 to character
 server: character in ReplicatedStorage, EquipTool equip grip: no grip, tool in character
 server: character in ReplicatedStorage, EquipTool unequip: T1 AncestryChanged T1 to Backpack

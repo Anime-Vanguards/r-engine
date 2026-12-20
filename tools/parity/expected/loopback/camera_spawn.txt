@@ -1,11 +1,9 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and one client in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred; the place with StarterPlayer's script folders and TextChatService's configurations, as Studio makes them)
-# captured: 2026-12-03
+# engine: Roblox Studio 0.752.400.7521760 (--headless), a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 1920x1080 at device scale 1); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, only the 10 of 12 lines all 3 sessions print alike; frame time 240 fps (mean 4.17 ms, sd 0.83 ms, 2.98-7.06 ms over 60 Heartbeats) / 239.9 fps (mean 4.17 ms, sd 0.81 ms, 2.48-6.02 ms over 60 Heartbeats) / 240.7 fps (mean 4.16 ms, sd 0.93 ms, 1.99-5.99 ms over 60 Heartbeats); recording parity-loopback/camera_spawn/2026-12-20-073631-f6544d
+# captured: 2026-12-20
 client: start: Fixed nil
 client: character Player
 client: +0 CameraSubject Humanoid in Player
 client: +0 CameraType Custom
-client: character Player
-client: +0 CameraSubject Humanoid in Player
 client: first: Custom Humanoid in Player
 client: set by the script: Scriptable Pointer in Workspace
 client: second: Scriptable Pointer in Workspace
