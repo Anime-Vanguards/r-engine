@@ -79,6 +79,8 @@ const MAX_EXTENT: f32 = 2048.0;
 /// "EditableMesh currently has a limit of 60,000 vertices and 20,000 triangles. Faces can be triangles or quads, and each quad
 /// counts as 2 triangles toward this limit" (EditableMesh.yaml; the errors' words are ours)
 const MAX_VERTICES: usize = 60_000;
+/// The bones a vertex can be skinned to
+const MAX_VERTEX_BONES: usize = 4;
 const MAX_TRIANGLES: usize = 20_000;
 const EXTENTS_TOO_LARGE: &str = "Mesh extents size too large. Maximum is (2048, 2048, 2048).";
 
@@ -300,7 +302,8 @@ impl Mesh {
     /// 60,000 vertices": EditableMesh.yaml, AddVertex; a batch throws when "adding the elements would exceed mesh limits").
     fn room_for_vertices(&self, count: usize) -> Result<(), Flow> {
         if self.positions.count() + count > MAX_VERTICES {
-            return Err(err(format!("EditableMesh Error: a mesh can have at most {MAX_VERTICES} vertices")));
+            // (the words Studio 0.751's client raises: tools/parity/probes/studio_editable_mesh_errors.luau)
+            return Err(err("Vertex count above limit"));
         }
         Ok(())
     }
@@ -1231,11 +1234,26 @@ fn ids_of(value: &LuaValue) -> Vec<i64> {
 }
 
 /// Refuses ids of more than one kind ("All must be the same attribute type — vertex, normal, color, or UV": EditableMesh.yaml,
-/// BatchGetValues and BatchSetValues; the words are ours).
-fn one_kind(ids: &[i64], method: &str) -> Result<(), Flow> {
-    match ids.first() {
-        Some(&first) if ids.iter().any(|&id| parts(id).0 != parts(first).0) => Err(err(format!("{method}: ids must all be of one type"))),
-        _ => Ok(()),
+/// BatchGetValues and BatchSetValues): the first id of another kind than the first one's is named with both kinds (Studio 0.751's
+/// client, a vertex's then a normal's: tools/parity/probes/studio_editable_mesh_errors.luau).
+fn one_kind(ids: &[i64]) -> Result<(), Flow> {
+    let Some(first) = ids.first().map(|&id| parts(id).0) else { return Ok(()) };
+    match ids.iter().map(|&id| parts(id).0).find(|&kind| kind != first) {
+        Some(other) => Err(err(format!("Unexpected EditableMesh id type. Expected {} id, received {} id", kind_name(first), kind_name(other)))),
+        None => Ok(()),
+    }
+}
+
+/// An id's kind as EditableMesh's errors name it
+fn kind_name(kind: u64) -> &'static str {
+    match kind {
+        VERTEX => "Vertex",
+        NORMAL => "Normal",
+        COLOR => "Color",
+        UV => "UV",
+        FACE => "Face",
+        BONE => "Bone",
+        _ => "Unknown",
     }
 }
 
@@ -2757,6 +2775,10 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     add("SetVertexBones", method(|lua, engine, id, args| {
         let v = id_arg(lua, engine, args, 1, VERTEX)?;
         let ids = ids_of(args.get(2));
+        // (Studio 0.751's client refuses a fifth: tools/parity/probes/studio_editable_mesh_errors.luau)
+        if ids.len() > MAX_VERTEX_BONES {
+            return Err(err("Too many bone ids provided"));
+        }
         with_mesh(engine, id, true, |m| {
             let v = m.positions.at(VERTEX, v)?;
             let bones = slots_of(&m.bones, BONE, &ids);
@@ -2795,7 +2817,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             LuaValue::Nil if ids.first().is_some_and(|&id| parts(id).0 == NORMAL) => vec![LuaValue::Nil; ids.len()],
             _ => return Err(err("BatchSetValues: table of values expected")),
         };
-        one_kind(&ids, "BatchSetValues")?;
+        one_kind(&ids)?;
         if ids.len() != items.len() {
             return Err(err("BatchSetValues: ids and values arrays must be the same length"));
         }
@@ -2848,7 +2870,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             return Err(err("BatchGetValues: ids must be an array"));
         }
         let ids = ids_of(args.get(1));
-        one_kind(&ids, "BatchGetValues")?;
+        one_kind(&ids)?;
         let out = lua.create_table()?;
         let alphas = match ids.first() {
             Some(&id) if parts(id).0 == COLOR => Some(lua.create_table()?),

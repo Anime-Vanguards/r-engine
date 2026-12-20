@@ -643,7 +643,7 @@ end)
 
 Method("EditableImage", "DrawImage", function(Self, Position, Image, CombineType, AlphaBlendType)
 	CombineType = CombineOr(CombineType, "AlphaBlend")
-	if typeof(Image) ~= "Instance" or not Image:IsA("EditableImage") then error("EditableImage:DrawImage expects non nil srcImage", 0) end
+	if typeof(Image) ~= "Object" or not Image:IsA("EditableImage") then error("EditableImage:DrawImage expects non nil srcImage", 0) end
 	local Width, Height = ImageSize(Image)
 	local Source = ImagePixels(Image)
 	local X0, Y0 = math.floor(Position.X), math.floor(Position.Y)
@@ -730,7 +730,7 @@ local function PixelAt(Pixels, Width, Height, U, V)
 	return buffer.readu8(Pixels, At) / 255, buffer.readu8(Pixels, At + 1) / 255, buffer.readu8(Pixels, At + 2) / 255, buffer.readu8(Pixels, At + 3) / 255
 end
 local function ProjectedMesh(Name, Mesh)
-	if typeof(Mesh) == "Instance" and Mesh:IsA("EditableMesh") then
+	if typeof(Mesh) == "Object" and Mesh:IsA("EditableMesh") then
 		return Mesh
 	end
 	Missing("EditableImage", `{Name} (with a WrapTextureTransfer)`)
@@ -739,7 +739,7 @@ end
 Method("EditableImage", "DrawImageProjected", function(Self, Source, Projection, Brush)
 	local Forward, Into = Projector(Projection)
 	local Decal = if type(Brush) == "table" then Brush.Decal else nil
-	if typeof(Decal) ~= "Instance" or not Decal:IsA("EditableImage") then
+	if typeof(Decal) ~= "Object" or not Decal:IsA("EditableImage") then
 		error("EditableImage:DrawImageProjected expects a Decal in its brush", 0)
 	end
 	local Mesh = ProjectedMesh("DrawImageProjected", Source)
@@ -768,7 +768,7 @@ Method("EditableImage", "DrawImageProjected", function(Self, Source, Projection,
 end)
 Method("EditableImage", "SampleImageProjected", function(Self, Source, Texture, Projection, Brush)
 	local Forward, Into = Projector(Projection)
-	if typeof(Texture) ~= "Instance" or not Texture:IsA("EditableImage") then
+	if typeof(Texture) ~= "Object" or not Texture:IsA("EditableImage") then
 		error("EditableImage:SampleImageProjected expects a sourceTexture", 0)
 	end
 	Brush = if type(Brush) == "table" then Brush else {}
@@ -855,7 +855,7 @@ end)
 -- bilinearly (SamplingMode Pixelated: the nearest pixel), combined by options.CombineType (default AlphaBlend), as Roblox's EditableImage reference describes it (the Studio 0.751 recording of editable_image_draw.luau byte for byte; no image "EditableImage:DrawImageTransformed expects non-nil srcImage")
 Method("EditableImage", "DrawImageTransformed", function(Self, Position, Scale, Rotation, Image, Options)
 	Options = Options or {}
-	if typeof(Image) ~= "Instance" or not Image:IsA("EditableImage") then error("EditableImage:DrawImageTransformed expects non-nil srcImage", 0) end
+	if typeof(Image) ~= "Object" or not Image:IsA("EditableImage") then error("EditableImage:DrawImageTransformed expects non-nil srcImage", 0) end
 	local Width, Height = ImageSize(Image)
 	local Source = ImagePixels(Image)
 	local Pivot = Options.PivotPoint or Vector2.new(Width / 2, Height / 2)
@@ -1108,7 +1108,7 @@ for ClassName, Properties in IMAGE_CONTENT do
 				return Value
 			end
 			local Image = Value.Object
-			if typeof(Image) ~= "Instance" or not Image:IsA("EditableImage") then
+			if typeof(Image) ~= "Object" or not Image:IsA("EditableImage") then
 				return Value
 			end
 			local Data = Extra(Image)
@@ -2003,7 +2003,7 @@ local CastName = function(Value)
 end
 local Cast = {}
 function Cast.Object(Value)
-	if Value ~= nil and typeof(Value) ~= "Instance" then
+	if Value ~= nil and typeof(Value) ~= "Instance" and typeof(Value) ~= "Object" then
 		error("Unable to cast value to Object", 0)
 	end
 	return Value
@@ -4337,7 +4337,7 @@ do
 				warn(`CreateDecalAsync: {tostring(Key)} is not a supported map`)
 				continue
 			end
-			if typeof(Map) ~= "Content" or typeof(Map.Object) ~= "Instance" or not Map.Object:IsA("EditableImage") then
+			if typeof(Map) ~= "Content" or typeof(Map.Object) ~= "Object" or not Map.Object:IsA("EditableImage") then
 				error(`CreateDecalAsync: {Key} must be an EditableImage's Content`, 0)
 			end
 			Given[Key] = Map
@@ -5276,7 +5276,7 @@ for ClassName, Properties in { BackpackItem = { TextureContent = "TextureId" }, 
 				return Value
 			end
 			local Image = Value.Object
-			if typeof(Image) ~= "Instance" or not Image:IsA("EditableImage") then
+			if typeof(Image) ~= "Object" or not Image:IsA("EditableImage") then
 				return Value
 			end
 			local Data = Extra(Image)

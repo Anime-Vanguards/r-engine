@@ -2169,7 +2169,8 @@ pub fn register(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     metatable.raw_set("__type", "Instance")?;
     metatable.raw_set("__metatable", "The metatable is locked")?;
     metatable.raw_set("__iter", iter)?;
-    raw::set_metatable(lua, metatable)?;
+    raw::set_metatable(lua, metatable.clone())?;
+    raw::set_object_metatable(lua, engine, &metatable)?;
     install_base(&mut engine.behaviors.borrow_mut(), &engine.reflection);
     Ok(())
 }
@@ -2189,6 +2190,20 @@ fn method(f: impl Fn(&Lua, &Rc<Engine>, InstanceId, &Args) -> Ret + 'static) -> 
 const NAME: &[StringParam] = &[StringParam::at(1)];
 /// [`NAME`] of WaitForChild, which yields: a client casts its name without the warning.
 const QUIET_NAME: &[StringParam] = &[StringParam::quiet(1)];
+
+/// A search by name with a recursive flag, FindFirstChild's and FindFirstChildWhichIsA's: the flag is cast before the name, as a
+/// client casts the arguments from the last, none or nil false and a value that is no bool "Unable to cast Array to bool"
+/// (measured, Studio 0.747, a client and a server: tools/parity/probes/argument_checks_emulated.luau)
+fn searching(f: impl Fn(&Lua, &Rc<Engine>, InstanceId, &Args, bool) -> Ret + 'static) -> MethodFn {
+    Rc::new(move |lua, engine, id, args| {
+        let recursive = match args.get(2) {
+            LuaValue::Nil => false,
+            flag => crate::services::bool_param(engine, flag, 2)?,
+        };
+        let cast = crate::services::cast_strings(lua, engine, args, NAME)?;
+        f(lua, engine, id, cast.as_ref().unwrap_or(args), recursive)
+    })
+}
 
 fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     let base = reflection.class_id("Instance").expect("Instance class");
@@ -2313,14 +2328,14 @@ fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     }));
     // A missing name raises (measured in a playing client, Studio 0.744, tools/parity/probes/instances.luau; no position):
     // FindFirstChild(nil) is a script's bug in Roblox, not a miss
-    let find_first_child_method = strings(NAME, method(|lua, engine, id, args| {
+    let find_first_child_method = searching(|lua, engine, id, args, recursive| {
         let name = name_arg(args.get(1));
-        let (recursive, mut looked) = (args.boolean(2), 0);
+        let mut looked = 0;
         let hidden = crate::services::studio_view::hidden_for(lua, engine);
         let found = find_first_child_counting(engine, id, name.as_ref().map(|s| s.as_bytes()).as_deref(), recursive, &mut looked, hidden.as_deref());
         charge_find(engine, looked, recursive);
         optional_instance(lua, engine, found)
-    }));
+    });
     behaviors.add_method(base, K::FindFirstChild as NameId, find_first_child_method.clone());
     behaviors.add_method(base, K::findFirstChild as NameId, find_first_child_method);
     behaviors.add_method(base, K::FindFirstChildOfClass as NameId, strings(NAME, method(|lua, engine, id, args| {
@@ -2330,12 +2345,12 @@ fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         let found = find_child_where(engine, id, hidden.as_deref(), |state, child| wanted.as_deref() == Some(&*engine.reflection.class(state.dom.at(child).class).name));
         optional_instance(lua, engine, found)
     })));
-    behaviors.add_method(base, K::FindFirstChildWhichIsA as NameId, strings(NAME, method(|lua, engine, id, args| {
+    behaviors.add_method(base, K::FindFirstChildWhichIsA as NameId, searching(|lua, engine, id, args, recursive| {
         let name = name_arg(args.get(1));
         let hidden = crate::services::studio_view::hidden_for(lua, engine);
-        let found = find_first_child_which_is_a(engine, id, name.as_ref().map(|s| s.as_bytes()).as_deref(), args.boolean(2), hidden.as_deref());
+        let found = find_first_child_which_is_a(engine, id, name.as_ref().map(|s| s.as_bytes()).as_deref(), recursive, hidden.as_deref());
         optional_instance(lua, engine, found)
-    })));
+    }));
     // (not enabled in Roblox: measured likewise, `FindFirstDescendant is not enabled`, once its name is read)
     behaviors.add_method(base, K::FindFirstDescendant as NameId, strings(NAME, method(|_, _, _, _| raise("FindFirstDescendant is not enabled"))));
     behaviors.add_method(base, K::FindFirstAncestor as NameId, strings(NAME, method(|lua, engine, id, args| {

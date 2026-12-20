@@ -517,6 +517,8 @@ pub struct Api {
     /// Whether `useratom` maps strings to this reflection's NameIds
     atoms: bool,
     refs: Refs,
+    /// The registry slot of the metatable of an Object that is no Instance ([`set_object_metatable`]; 0 until it is set)
+    object_metatable: Cell<c_int>,
     instances: LuaTable,
     values_table: LuaTable,
     enums: LuaTable,
@@ -545,6 +547,7 @@ pub struct Api {
     /// The replaced methods' entries ([`ENTRY_HANDLER`], [`ENTRY_CALLS`], [`ENTRY_VALUE`])
     replacements: LuaTable,
     _keys: Vec<LuaRegistryKey>,
+    _object_metatable: RefCell<Option<LuaRegistryKey>>,
 }
 
 /// Every Instance userdata reaches its Api through a raw pointer ([`Payload`]`::api`), and the VM runs [`instance_dtor`] on each
@@ -919,6 +922,7 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         main,
         atoms,
         refs,
+        object_metatable: Cell::new(0),
         instances,
         values_table,
         enums,
@@ -940,6 +944,7 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         replacing: Cell::new(false),
         replacements,
         _keys: keys,
+        _object_metatable: RefCell::default(),
     });
 
     // The userdata factory for Rust callers (instance_value), with the Api as upvalue
@@ -1040,6 +1045,29 @@ pub fn set_metatable(lua: &Lua, metatable: LuaTable) -> LuaResult<()> {
         return Err(LuaError::runtime("engine: unexpected Luau Udata layout (lua/raw.rs)"));
     }
     Ok(())
+}
+
+/// The metatable of the Objects that are no Instances (an EditableImage, an EditableMesh): the Instance one `metatable` with
+/// `typeof`'s name "Object", as a client names them (Studio 0.747 and 0.751, a client and a server:
+/// tools/parity/probes/argument_checks_emulated.luau). [`push_instance_with`] gives it to each as its userdata is made.
+pub fn set_object_metatable(lua: &Lua, engine: &Engine, metatable: &LuaTable) -> LuaResult<()> {
+    let own = lua.create_table()?;
+    metatable.for_each::<LuaValue, LuaValue>(|key, value| own.raw_set(key, value))?;
+    own.raw_set("__type", "Object")?;
+    let key = lua.create_registry_value(own)?;
+    let api = api(engine).expect("raw Instance API not installed");
+    api.object_metatable.set(key.id());
+    *api._object_metatable.borrow_mut() = Some(key);
+    Ok(())
+}
+
+/// `typeof`'s name for an instance id's userdata: "Instance", or "Object" for an Object that is no Instance (a freed one, or one
+/// asked about while the engine writes its state, reads "Instance")
+pub(super) fn object_type_name(engine: &Engine, id: InstanceId) -> &'static str {
+    match engine.state.try_borrow().ok().and_then(|state| state.dom.get(id).map(|instance| instance.class)) {
+        Some(class) if !engine.reflection.is_k(class, crate::reflection::KClass::Instance) => "Object",
+        _ => "Instance",
+    }
 }
 
 // Rust-side conversions
@@ -1449,11 +1477,15 @@ unsafe fn push_instance_with(state: *mut ffi::lua_State, api: &Api, dom_state: O
         crate::profiler::caches::instance_touched(id.index, id.generation);
         ffi::lua_pop(state, 1);
         let payload = ffi::lua_newuserdatataggedwithmetatable(state, PAYLOAD_SIZE, INSTANCE_TAG) as *mut Payload;
-        let serial = match dom_state {
-            Some(dom_state) => dom_state.dom.get(id).map_or(0, |instance| instance.serial),
-            None => api.engine().state.try_borrow().ok().and_then(|s| s.dom.get(id).map(|instance| instance.serial)).unwrap_or(0),
+        let made = match dom_state {
+            Some(dom_state) => dom_state.dom.get(id).map(|instance| (instance.serial, instance.class)),
+            None => api.engine().state.try_borrow().ok().and_then(|s| s.dom.get(id).map(|instance| (instance.serial, instance.class))),
         };
-        payload.write(Payload { index: id.index, generation: id.generation, serial, api });
+        payload.write(Payload { index: id.index, generation: id.generation, serial: made.map_or(0, |(serial, _)| serial), api });
+        if made.is_some_and(|(_, class)| !api.engine().reflection.is_k(class, crate::reflection::KClass::Instance)) {
+            ffi::lua_rawgeti_(state, REGISTRY, api.object_metatable.get());
+            ffi::lua_setmetatable(state, -2);
+        }
         ffi::lua_pushvalue(state, -1);
         // (the cache's growth is the engine's bookkeeping, not the script's: profiler::memory ENGINE_CACHE)
         crate::profiler::memory::bookkeeping(|| ffi::lua_rawseti_(state, cache, slot));
@@ -2496,16 +2528,33 @@ unsafe fn param_text<'a>(state: *mut ffi::lua_State) -> Result<std::borrow::Cow<
     }
 }
 
+/// A child search's recursive flag (stack index 3) as the inline call reads it: none or nil false, a boolean, a number true unless
+/// 0; any other value is the behaviour's (Out::General), which refuses it as a client does (lua/instance.rs `searching`).
+unsafe fn recursive_flag(state: *mut ffi::lua_State) -> Result<bool, Out> {
+    unsafe {
+        match ffi::lua_type(state, 3) {
+            ffi::LUA_TBOOLEAN => Ok(ffi::lua_toboolean(state, 3) != 0),
+            ffi::LUA_TNUMBER => Ok(ffi::lua_tonumberx(state, 3, std::ptr::null_mut()) != 0.0),
+            kind if kind <= ffi::LUA_TNIL => Ok(false),
+            _ => Err(Out::General),
+        }
+    }
+}
+
 /// The base Instance methods inline (same semantics as lua/instance.rs install_base).
 unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: InstanceId, class: ClassId, base: Base) -> Out {
     unsafe {
         match base {
             Base::FindFirstChild => {
+                let recursive = match recursive_flag(state) {
+                    Ok(recursive) => recursive,
+                    Err(out) => return out,
+                };
                 let name = match param_text(state) {
                     Ok(name) => name,
                     Err(out) => return out,
                 };
-                let (recursive, mut looked) = (ffi::lua_toboolean(state, 3) != 0, 0);
+                let mut looked = 0;
                 let hidden = crate::services::studio_view::hidden_from(engine, state);
                 let found = linstance::find_first_child_counting(engine, id, Some(&name), recursive, &mut looked, hidden.as_deref());
                 linstance::charge_find(engine, looked, recursive);
@@ -2588,12 +2637,16 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                 push_optional_instance(state, api, engine, found)
             }
             Base::FindFirstChildWhichIsA => {
+                let recursive = match recursive_flag(state) {
+                    Ok(recursive) => recursive,
+                    Err(out) => return out,
+                };
                 let wanted = match param_text(state) {
                     Ok(wanted) => wanted,
                     Err(out) => return out,
                 };
                 let hidden = crate::services::studio_view::hidden_from(engine, state);
-                let found = find_first_child_which_is_a(engine, id, Some(&wanted), ffi::lua_toboolean(state, 3) != 0, hidden.as_deref());
+                let found = find_first_child_which_is_a(engine, id, Some(&wanted), recursive, hidden.as_deref());
                 push_optional_instance(state, api, engine, found)
             }
             Base::FindFirstAncestor => {
@@ -2852,8 +2905,7 @@ unsafe extern "C-unwind" {
 const UTAG_PROXY: c_int = ffi::LUA_UTAG_LIMIT + 1;
 
 /// `typeof` (prelude.luau Typeof): a registered table / proxy type, Vector3 for native vectors,
-/// else Luau's typeof (a userdata's `__type`, except for newproxy proxies). Upvalues: the registry,
-/// "Instance".
+/// else Luau's typeof (a userdata's `__type`, an Instance's too, except for newproxy proxies). Upvalue: the registry.
 unsafe extern "C-unwind" fn typeof_c(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         // `typeof()` raises "missing argument #1", as type() does, at the line that called it, none from pcall(typeof) (measured
@@ -2863,8 +2915,8 @@ unsafe extern "C-unwind" fn typeof_c(state: *mut ffi::lua_State) -> c_int {
         }
         ffi::lua_settop(state, 1);
         let kind = ffi::lua_type(state, 1);
-        if kind == ffi::LUA_TUSERDATA && ffi::lua_userdatatag(state, 1) == INSTANCE_TAG {
-            ffi::lua_pushvalue(state, ffi::lua_upvalueindex(2));
+        let instance = kind == ffi::LUA_TUSERDATA && ffi::lua_userdatatag(state, 1) == INSTANCE_TAG;
+        if instance && ffi::luaL_getmetafield(state, 1, c"__type".as_ptr()) == ffi::LUA_TSTRING {
             return 1;
         }
         if kind == ffi::LUA_TUSERDATA || kind == ffi::LUA_TTABLE {
@@ -2894,9 +2946,9 @@ unsafe extern "C-unwind" fn typeof_c(state: *mut ffi::lua_State) -> c_int {
 /// engine's other userdata carry their `__type`)
 pub fn typeof_function(lua: &Lua, registry: LuaTable) -> LuaResult<LuaFunction> {
     unsafe {
-        lua.exec_raw((registry, "Instance"), |state| {
-            lua_settypeofnames(state, -2, c"Vector3".as_ptr());
-            ffi::lua_pushcclosurek(state, typeof_c, c"typeof".as_ptr(), 2, None);
+        lua.exec_raw(registry, |state| {
+            lua_settypeofnames(state, -1, c"Vector3".as_ptr());
+            ffi::lua_pushcclosurek(state, typeof_c, c"typeof".as_ptr(), 1, None);
         })
     }
 }

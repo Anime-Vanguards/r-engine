@@ -672,7 +672,7 @@ pub fn cast_text(lua: &Lua, engine: &Engine, value: &LuaValue) -> LuaResult<Vec<
         other => {
             let written = || -> LuaResult<Vec<u8>> { Ok(lua.globals().get::<LuaFunction>("tostring")?.call::<LuaString>(other.clone())?.as_bytes().to_vec()) };
             match typeof_value(engine, other).as_str() {
-                "Instance" => b"Instance".to_vec(),
+                _ if super::instance_id(other).is_some() => b"Instance".to_vec(),
                 "Enum" | "Enums" | "userdata" => b"nil".to_vec(),
                 "RBXScriptSignal" => b"EventInstance".to_vec(),
                 // (`Enum.Material.Plastic` is "Plastic")

@@ -338,7 +338,9 @@ mod tests {
                     "EventInstance" => "RBXScriptSignal",
                     "Instances" => "table",
                     "Instance" | "Object" => match returns["instance"].as_str() {
-                        Some(of) if engine.class_id(of).is_some_and(|of| engine.reflection.class(of).creatable) => "Instance",
+                        Some(of) if engine.class_id(of).is_some_and(|of| engine.reflection.class(of).creatable) => {
+                            if engine.reflection.is_a(engine.class_id(of).unwrap(), "Instance") { "Instance" } else { "Object" }
+                        }
                         _ => "nil",
                     },
                     _ if script.ends_with('?') => "nil",

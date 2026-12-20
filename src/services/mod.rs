@@ -2091,8 +2091,9 @@ fn install_collection_service(behaviors: &mut Behaviors, reflection: &Reflection
                         return Ok(values([LuaValue::Table(lua.create_table()?)]));
                     }
                     // (the tag first, as a client casts the arguments from the last: a nil one raises "Argument 3 missing or nil" and
-                    // another value warns "argument #2", measured, Studio 0.747)
-                    let cast = if tagged && args.len() > 2 { cast_strings(lua, engine, args, TAG)? } else { None };
+                    // another value warns "argument #2", measured, Studio 0.747; given a target that is no Instance the tag is not
+                    // read, a nil one neither: tools/parity/probes/argument_checks_emulated.luau)
+                    let cast = if tagged && args.len() > 2 && args.instance(1).is_some() { cast_strings(lua, engine, args, TAG)? } else { None };
                     let args = cast.as_ref().unwrap_or(args);
                     // (with one value and no tag, the call is Instance's on the service itself, the value its tag: AddTag(folder) tags
                     // the CollectionService "Instance", after "argument #1 expects a string, but Instance was passed", and HasTag of any
@@ -2512,7 +2513,7 @@ pub(crate) fn udim2_text(text: &[u8]) -> Option<rbx_dom_weak::types::UDim2> {
 
 /// A method's bool argument at `index`: a boolean, or a number (true unless 0); nil raises "Argument n missing or nil", anything
 /// else "Unable to cast <value> to bool" (a string too).
-fn bool_param(engine: &Engine, value: &LuaValue, index: usize) -> Result<bool, Flow> {
+pub(crate) fn bool_param(engine: &Engine, value: &LuaValue, index: usize) -> Result<bool, Flow> {
     match value {
         LuaValue::Nil => raise(format!("Argument {index} missing or nil")),
         LuaValue::Boolean(on) => Ok(*on),

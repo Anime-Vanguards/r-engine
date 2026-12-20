@@ -16429,6 +16429,72 @@ fn primary_parts_go_with_their_part_and_step_bindings_run_in_the_simulation_step
     assert!(lines(&engine).contains(&"print: ok".to_string()), "{:?}", lines(&engine));
 }
 
+/// What a client and a server answer at the edges of calls r-engine emulates: a child search casts its recursive flag before the
+/// name, CollectionService's tag calls on a value that is no Instance read no tag, an EditableImage and an EditableMesh are Objects
+/// to typeof (tools/parity/probes/argument_checks_emulated.luau, Studio 0.751), a TorsionSpringConstraint's LimitEnabled is its
+/// LimitsEnabled (studio_attachment_reads.luau), and EditableMesh's refusals are in its words (studio_editable_mesh_errors.luau).
+#[test]
+fn recorded_edges_of_emulated_calls() {
+    let (lua, engine) = start();
+    run(
+        &lua,
+        &engine,
+        r##"
+        local function Fails(Text, Call)
+            local Ok, Message = pcall(Call)
+            assert(not Ok and string.find(tostring(Message), Text, 1, true), `{Text}: {Ok} {Message}`)
+        end
+        local Folder = Instance.new("Folder")
+        local Child = Instance.new("Part", Instance.new("Folder", Folder))
+        for _, Method in { "FindFirstChild", "FindFirstChildWhichIsA" } do
+            Fails("Unable to cast Array to bool", function() return Folder[Method](Folder, nil, {}) end)
+            Fails("Unable to cast string to bool", function() return Folder[Method](Folder, "Part", "x") end)
+            Fails("Argument 1 missing or nil", function() return Folder[Method](Folder, nil, true) end)
+            for _, Flag in { false, 0 } do
+                assert(Folder[Method](Folder, "Part", Flag) == nil)
+            end
+            assert(Folder[Method](Folder, "Part") == nil and Folder[Method](Folder, "Part", nil) == nil)
+            assert(Folder[Method](Folder, "Part", true) == Child and Folder[Method](Folder, "Part", 1) == Child)
+        end
+        Fails("Unable to cast Array to bool", function() return Folder:FindFirstChild("Part", {}) end)
+        assert(Folder:FindFirstChild("Part", true) == Child and Folder:FindFirstChild("Part", 0) == nil)
+
+        local Tags = game:GetService("CollectionService")
+        assert(select("#", Tags:AddTag(5, nil)) == 0 and Tags:HasTag({}, nil) == false and select("#", Tags:RemoveTag(5, nil)) == 0)
+        Fails("Argument 3 missing or nil", function() Tags:AddTag(Folder, nil) end)
+
+        local Assets = game:GetService("AssetService")
+        local Image, Mesh = Assets:CreateEditableImage({ Size = Vector2.new(4, 4) }), Assets:CreateEditableMesh()
+        assert(typeof(Image) == "Object" and typeof(Mesh) == "Object" and select(2, pcall(typeof, Mesh)) == "Object", typeof(Image))
+        assert(typeof(Folder) == "Instance" and select(2, pcall(typeof, Folder)) == "Instance" and typeof(workspace) == "Instance")
+        assert(type(Image) == "userdata" and Image:IsA("EditableImage") and Content.fromObject(Image).Object == Image)
+        Image:DrawImage(Vector2.zero, Assets:CreateEditableImage({ Size = Vector2.new(2, 2) }), Enum.ImageCombineType.Overwrite)
+
+        local Spring = Instance.new("TorsionSpringConstraint")
+        Spring.LimitEnabled = true
+        assert(Spring.LimitsEnabled == true and Spring.LimitEnabled == true)
+        Spring.LimitsEnabled = false
+        assert(Spring.LimitEnabled == false)
+
+        local A, B, C = Mesh:AddVertex(Vector3.zero), Mesh:AddVertex(Vector3.xAxis), Mesh:AddVertex(Vector3.yAxis)
+        local Face = Mesh:AddTriangle(A, B, C)
+        Fails("Unexpected EditableMesh id type. Expected Vertex id, received Normal id", function() Mesh:BatchGetValues({ A, Mesh:GetFaceNormals(Face)[1] }) end)
+        local Bones = {}
+        for Index = 1, 5 do
+            Bones[Index] = Mesh:AddBone({ Name = "b" .. Index, CFrame = CFrame.new(), Virtual = false })
+        end
+        Fails("Too many bone ids provided", function() Mesh:SetVertexBones(A, Bones) end)
+        Bones[5] = nil
+        Mesh:SetVertexBones(A, Bones)
+        assert(#Mesh:GetVertexBones(A) == 4)
+        for Index = 4, 60000 do
+            Mesh:AddVertex(Vector3.new(Index, 0, 0))
+        end
+        Fails("Vertex count above limit", function() Mesh:AddVertex(Vector3.zero) end)
+        "##,
+    );
+}
+
 /// What Studio 0.747's dump adds and r-engine does not emulate reports itself (an Output line of kind `missing` at its first use)
 /// and answers a value of its type where that fixes one (lua/stand_ins.rs), but for what a game script may not call; what the dump drops
 /// is no member any more.

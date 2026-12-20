@@ -533,7 +533,7 @@ pub fn typeof_value(engine: &Engine, value: &LuaValue) -> String {
         LuaValue::Function(_) => "function".into(),
         LuaValue::Thread(_) => "thread".into(),
         LuaValue::Vector(_) => "Vector3".into(),
-        LuaValue::UserData(ud) if raw::instance_of_ud(ud).is_some() => "Instance".into(),
+        LuaValue::UserData(ud) if raw::instance_of_ud(ud).is_some() => raw::instance_of_ud(ud).map_or("Instance", |id| raw::object_type_name(engine, id)).into(),
         _ => {
             let prelude = engine.lua.borrow().prelude.clone();
             match prelude {

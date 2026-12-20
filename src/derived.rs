@@ -593,7 +593,17 @@ pub fn install(engine: &Rc<Engine>) {
             raw_set(state, reflection, hooks, id, name, value);
         }
     });
-    derive(&mut views, "TrussPart", "Style", "style", ViewEvents::None, identity, write);
+    derive(&mut views, "TrussPart", "Style", "style", ViewEvents::None, identity.clone(), write);
+
+    // TorsionSpringConstraint.LimitEnabled, deprecated for LimitsEnabled, is the same setting: a write of either reads back
+    // through the other (Studio 0.751's server: tools/parity/probes/studio_attachment_reads.luau)
+    let limits = name_of("LimitsEnabled");
+    let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
+        if let Some(name) = limits {
+            raw_set(state, reflection, hooks, id, name, value);
+        }
+    });
+    derive(&mut views, "TorsionSpringConstraint", "LimitEnabled", "LimitsEnabled", ViewEvents::None, identity, write);
 
     // Measured (Studio 2026-10-16): Model.WorldPivot is the stored WorldPivotData (what files and
     // clones carry), identity while unset; Model:GetPivot reads the same store (lua/services.luau).
