@@ -1939,9 +1939,10 @@ fn step_of(engine: &Rc<Engine>, delta: f64, only: Option<InstanceId>) {
 /// A playing track as `pose` blends it: its clip, time, weight and priority rank.
 type PosingTrack = (Arc<Clip>, f32, f32, u32);
 
-/// How a step poses: whether sampled rotations go through [`clip::through_angle`] (Animator:StepAnimations, as Studio's edit
-/// session gives them; a running 0.747 client's and server's frame step writes them as they are, animation_clips.luau) and
-/// whether it drives the rig's FaceControls (not on a server: a 0.747 server's values stay where a script put them).
+/// A FaceControls property keeps what it shows until an animation moves it by this much (studio_anim_number_poses: ease). A move
+/// of 0.00195 isn't shown there and one of 0.00399 is. Where between them the limit lies is not recorded: 0.002 is our choice.
+const FACE_STEP: f64 = 0.002;
+
 #[derive(Clone, Copy)]
 struct Posing {
     turn: bool,
@@ -2616,6 +2617,10 @@ fn pose_rig(
             for (name, mut layers) in scratch.face_values.drain(..) {
                 let value = blend_values(&mut layers).clamp(0.0, 1.0);
                 all_finite &= value.is_finite();
+                let shown = state.dom.raw_get(face, name).and_then(Value::as_number).unwrap_or(0.0);
+                if (value as f64 - shown).abs() < FACE_STEP {
+                    continue;
+                }
                 core::raw_set_unsignalled(state, reflection, hooks, face, name, Value::Number(value as f64));
             }
             face_version = state.dom.get(face).map(|i| (face, i.version));
