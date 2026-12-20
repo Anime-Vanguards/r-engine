@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/chunknames/2026-12-18-045359-158c68
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 33 of 33 lines all 2 sessions print alike; frame time 236.9 fps (mean 4.22 ms, sd 1.01 ms, 2.00-7.00 ms over 60 Heartbeats) / 240.4 fps (mean 4.16 ms, sd 0.73 ms, 2.00-6.01 ms over 60 Heartbeats); recording parity/chunknames/2026-12-20-100542-a824f8
+# captured: 2026-12-20
 nested info ReplicatedStorage.ParityProbes.Chunk
 nested fail ReplicatedStorage.ParityProbes.Chunk:3: inside
 nested index ReplicatedStorage.ParityProbes.Chunk:4: attempt to index nil with 'Field'
