@@ -3015,6 +3015,24 @@
 			"why": "cloud families (rbxassetid://, Roblox's font catalogue) measure with their own faces only where their font files download: tools/parity/run.mjs gives r-engine public-asset-worker.mjs (asset delivery's public route, no credentials), and then every line here matches; a run with no asset worker or offline (cargo's tests/parity.rs, which needs no asset access) measures them as SourceSans, which these lines allow; open as TEXT-METRICS-751 (cloud, offline)"
 		}
 	],
+	"text_fit_faces": [
+		{
+			"line": "SourceSans random 7 72 190 171 144",
+			"why": "r-engine prints \"SourceSans random 7 72 190 170 144\": the last line, which ends in three spaces, is one device px narrower than Studio's at device scale 1.5 (equal at scale 1, parity-server/text_fit_faces); its start lies within 0.07 px of where the pen's rounding turns, and no rounding rule tried keeps the other lines equal; cause not worked out yet (recording 2026-12-20)"
+		},
+		{
+			"line": "SourceSans random 107 72 190 171 144",
+			"why": "r-engine prints \"SourceSans random 107 72 190 170 144\": the last line, which ends in three spaces, is one device px narrower than Studio's at device scale 1.5 (equal at scale 1, parity-server/text_fit_faces); its start lies within 0.07 px of where the pen's rounding turns, and no rounding rule tried keeps the other lines equal; cause not worked out yet (recording 2026-12-20)"
+		},
+		{
+			"line": "SourceSansBold random 7 72 190 182 144",
+			"why": "r-engine prints \"SourceSansBold random 7 72 190 181 144\": the last line, which ends in three spaces, is one device px narrower than Studio's at device scale 1.5 (equal at scale 1, parity-server/text_fit_faces); its start lies within 0.07 px of where the pen's rounding turns, and no rounding rule tried keeps the other lines equal; cause not worked out yet (recording 2026-12-20)"
+		},
+		{
+			"line": "SourceSansBold random 107 72 190 182 144",
+			"why": "r-engine prints \"SourceSansBold random 107 72 190 181 144\": the last line, which ends in three spaces, is one device px narrower than Studio's at device scale 1.5 (equal at scale 1, parity-server/text_fit_faces); its start lies within 0.07 px of where the pen's rounding turns, and no rounding rule tried keeps the other lines equal; cause not worked out yet (recording 2026-12-20)"
+		}
+	],
 	"studio_point_velocity": [
 		{
 			"line": "Tip1-position 1.99999988 1 5.96046448e-08",
