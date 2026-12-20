@@ -2656,3 +2656,26 @@ fn humanoid_touched_names_the_outside_part_and_the_limb() {
         check(context, case);
     }
 }
+
+#[test]
+fn a_character_stays_on_the_ground_when_a_part_is_joined_to_the_terrain() {
+    for context in [RunContext::Server, RunContext::Client] {
+        check(context, r#"
+            local standing = root.Position.Y
+            local joined = part(workspace, "Joined", Vector3.one * 2, Vector3.new(40, 60, 0), true)
+            local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+            a0.Position, a0.Parent, a1.Parent = joined.Position, workspace.Terrain, joined
+            local joint = Instance.new("AnimationConstraint")
+            joint.IsKinematic, joint.Attachment0, joint.Attachment1, joint.Parent = true, a0, a1, joined
+            frames(60)
+            assert(math.abs(root.Position.Y - standing) < 0.05, "joined: " .. root.Position.Y)
+            assert(h.FloorMaterial == Enum.Material.Concrete, h.FloorMaterial.Name)
+            h:Move(Vector3.xAxis)
+            frames(30)
+            assert(root.Position.X > 2 and math.abs(root.Position.Y - standing) < 0.05, "walking: " .. tostring(root.Position))
+            joint:Destroy()
+            frames(60)
+            assert(math.abs(root.Position.Y - standing) < 0.05, "let go: " .. root.Position.Y)
+        "#);
+    }
+}

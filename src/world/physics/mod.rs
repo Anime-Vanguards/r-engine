@@ -59,8 +59,12 @@ impl Parts {
     fn contains(&self, part: InstanceId) -> bool { self.seen.get(part.index as usize) == Some(&Some(part)) }
 }
 
+/// Which parts have a place in a body. Every way in asks here (the first walk, a later edit, an assembly's members), so the Terrain
+/// never gets one: its Size is the box its cells may fill, not a shape. A part joined to it is still held, as the rest of an assembly
+/// whose anchored root has no shape (`assemble`, `endpoint_binding`).
 #[derive(Clone, Copy)]
 struct Participation {
+    terrain: ClassId,
     anchored: NameId,
     collide: NameId,
     touch: NameId,
@@ -70,18 +74,18 @@ struct Participation {
 impl Participation {
     fn enabled(self, dom: &crate::dom::Dom, part: InstanceId) -> bool {
         let obj = dom.at(part);
-        [self.collide, self.touch, self.query].into_iter().any(|key| {
+        obj.class != self.terrain && [self.collide, self.touch, self.query].into_iter().any(|key| {
             dom.raw_get_of(obj, key).and_then(crate::value::Value::as_bool) != Some(false)
         })
     }
 
     fn enters(self, state: &mut State, reflection: &crate::reflection::Reflection, part: InstanceId) -> bool {
-        self.enabled(&state.dom, part) || state.dom.boolean(part, self.anchored) != Some(true)
+        self.enabled(&state.dom, part) || state.dom.at(part).class != self.terrain && state.dom.boolean(part, self.anchored) != Some(true)
             && joints::grid_root(state, reflection, part) == part
     }
 
     fn member(self, dom: &crate::dom::Dom, part: InstanceId, root: InstanceId, anchored: bool) -> bool {
-        part == root && !anchored || self.enabled(dom, part)
+        part == root && !anchored && dom.at(part).class != self.terrain || self.enabled(dom, part)
     }
 }
 
@@ -89,7 +93,6 @@ struct Names {
     shape: query::ShapeNames,
     world_root: ClassId,
     part: ClassId,
-    terrain: ClassId,
     participation: Participation,
     group: NameId,
     gravity: NameId,
@@ -243,7 +246,7 @@ pub(super) fn install(engine: &Rc<Engine>, sensor: Option<Rc<super::part_sensor:
     let (Some(shape), Some(world_root), Some(part), Some(terrain)) = (query::ShapeNames::resolve(r), r.class_id("WorldRoot"), r.class_id("BasePart"), r.class_id("Terrain")) else { return };
     let (Some(anchored), Some(collidable), Some(group), Some(gravity)) = (r.name_id("Anchored"), r.name_id("CanCollide"), r.name_id("CollisionGroupId"), r.name_id("Gravity")) else { return };
     let (Some(touch), Some(query)) = (r.name_id("CanTouch"), r.name_id("CanQuery")) else { return };
-    let participation = Participation { anchored, collide: collidable, touch, query };
+    let participation = Participation { terrain, anchored, collide: collidable, touch, query };
     let fixed = r.name_id("PhysicsSteppingMethod").zip(r.enum_item("PhysicsSteppingMethod", "Fixed"));
     let requested = crate::env_track::var(crate::env_track::Key::R_ENGINE_PHYSICS_BIRTH_TICKS).and_then(|v| birth_ticks(&v));
     let phase = crate::env_track::var(crate::env_track::Key::R_ENGINE_PHYSICS_WORLD_PHASE).and_then(|v| v.parse::<u8>().ok()).filter(|&p| p < 4);
@@ -252,7 +255,7 @@ pub(super) fn install(engine: &Rc<Engine>, sensor: Option<Rc<super::part_sensor:
         engine.state.borrow_mut().sched.set_initial_game_time(f64::from(clock.origin) / 240.0);
     }
     engine.state.borrow_mut().physics = Some(Box::new(Physics {
-        names: Names { shape, world_root, part, terrain, participation, group, gravity, fixed, fluid: aero_names::Fluid::resolve(r), spring: r.class_id("SpringConstraint"), hinge: r.class_id("HingeConstraint"), torsion: r.class_id("TorsionSpringConstraint"), humanoid: r.class_id("Humanoid"),
+        names: Names { shape, world_root, part, participation, group, gravity, fixed, fluid: aero_names::Fluid::resolve(r), spring: r.class_id("SpringConstraint"), hinge: r.class_id("HingeConstraint"), torsion: r.class_id("TorsionSpringConstraint"), humanoid: r.class_id("Humanoid"),
             align_position: r.class_id("AlignPosition").zip(r.name_id("Responsiveness")), skateboard: skateboard::Names::resolve(r),
             linear_velocity: r.class_id("LinearVelocity") }, dirty: true, masks_changed: false, written_groups: 0, exclusions_changed: true,
         pending: Parts::default(), handed: Parts::default(), candidates: Parts::default(), conveyors: Parts::default(), reanchored: Parts::default(), roots: Parts::default(), retiring: Vec::new(), departing: Vec::new(), reserved: Vec::new(), next: Vec::new(), pieces: body::Pieces::default(), members: Vec::new(),
@@ -879,7 +882,7 @@ impl Physics {
                 let class = r.class(obj.class);
                 if class.is_a(self.names.world_root) { continue; }
                 self.hierarchy_scratch.extend(obj.children.iter().rev());
-                if class.is_a(self.names.part) && !class.is_a(self.names.terrain) && self.names.participation.enters(state, r, id) {
+                if class.is_a(self.names.part) && self.names.participation.enters(state, r, id) {
                     self.pending.add(id);
                 }
             }
@@ -2779,5 +2782,119 @@ mod tests {
         assert_eq!(lazy_0, 2, "both anchored meshes start deferred before ball reaches near mesh");
         assert_eq!(lazy_end, 1, "near mesh expands on contact while far mesh stays deferred");
         assert_eq!(lazy_trace, eager_trace, "lazy mesh expansion must match eager physics bit-for-bit");
+    }
+
+    /// Runs `case` in a world with a floor (its top at 0) far under the top of the Terrain's empty box (126), then checks that the
+    /// Terrain has no body and no shape of its own.
+    fn terrain_case(case: &str) {
+        let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
+        let vm = mlua::Lua::new();
+        lua::start(&vm, &engine).unwrap();
+        run(&vm, &engine, &format!(r#"
+            game:GetService("Players").CharacterAutoLoads = false
+            local terrain = workspace.Terrain
+            local post = game:GetService("RunService").PostSimulation
+            local function frames(n) for _ = 1, n do post:Wait() end end
+            local function part(name, position, anchored)
+                local p = Instance.new("Part")
+                p.Name, p.Size, p.Anchored, p.CFrame, p.Parent = name, Vector3.one * 2, anchored or false, CFrame.new(position), workspace
+                return p
+            end
+            local floor = part("Floor", Vector3.new(0, -2, 0), true)
+            floor.Size = Vector3.new(256, 4, 256)
+            local function join(kind, p)
+                local j = Instance.new(kind)
+                if j:IsA("AnimationConstraint") then
+                    local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+                    a0.CFrame, a0.Parent, a1.Parent = p.CFrame, terrain, p
+                    j.IsKinematic, j.Attachment0, j.Attachment1 = true, a0, a1
+                else
+                    j.Part0, j.Part1 = terrain, p
+                    if j:IsA("JointInstance") then j.C0 = p.CFrame end
+                end
+                j.Parent = p
+                return j
+            end
+            local KINDS = {{ "AnimationConstraint", "WeldConstraint", "Weld", "Motor6D" }}
+            -- where it comes to rest: still for 15 frames on end, so never the top of a bounce
+            local function settle(p)
+                local still = 0
+                for _ = 1, 900 do
+                    frames(1)
+                    still = if p.AssemblyLinearVelocity.Magnitude < 0.01 then still + 1 else 0
+                    if still == 15 then return end
+                end
+                error(p.Name .. " never came to rest: " .. tostring(p.Position))
+            end
+            local function falls_through(label)
+                local ball = part("Ball", Vector3.new(40, 135, 40))
+                settle(ball)
+                assert(math.abs(ball.Position.Y - 1) < 0.1, label .. ": the ball rests at " .. ball.Position.Y)
+                ball:Destroy()
+            end
+            {case}
+        "#));
+        let terrain = engine.state.borrow_mut().dom.instances_of_class(engine.reflection.class_id("Terrain").unwrap());
+        let state = engine.state.borrow();
+        assert_eq!(terrain.len(), 1);
+        let bodies = &state.physics.as_ref().unwrap().bodies;
+        assert!(bodies.find(terrain[0]).is_none(), "the Terrain has a body");
+        assert!(bodies.meta.iter().filter(|m| m.valid).all(|m| bodies.shapes[m.shapes.clone()].iter().all(|shape| shape.part != terrain[0])), "the Terrain has a shape");
+    }
+
+    #[test]
+    fn terrain_joined_before_the_first_step_gets_no_body() {
+        terrain_case(r#"
+            local held = {}
+            for i, kind in KINDS do
+                held[i] = part(kind, Vector3.new(8 * i, 60, 0))
+                join(kind, held[i])
+            end
+            frames(30)
+            for i, p in held do assert((p.Position - Vector3.new(8 * i, 60, 0)).Magnitude < 0.001, p.Name .. " moved to " .. tostring(p.Position)) end
+            falls_through("joined before the first step")
+        "#);
+    }
+
+    #[test]
+    fn terrain_joined_by_a_later_edit_gets_no_body() {
+        terrain_case(r#"
+            frames(5)
+            for _, kind in KINDS do
+                local p = part(kind, Vector3.new(0, 60, 0))
+                local j = join(kind, p)
+                frames(30)
+                assert((p.Position - Vector3.new(0, 60, 0)).Magnitude < 0.001, kind .. " moved to " .. tostring(p.Position))
+                falls_through(kind)
+                j:Destroy()
+                settle(p)
+                assert(math.abs(p.Position.Y - 1) < 0.1, kind .. " let go rests at " .. p.Position.Y)
+                p:Destroy()
+            end
+        "#);
+    }
+
+    #[test]
+    fn terrain_in_another_parts_assembly_gets_no_body() {
+        terrain_case(r#"
+            frames(5)
+            local near, far = part("Near", Vector3.new(0, 60, 0)), part("Far", Vector3.new(4, 60, 0))
+            far.RootPriority = 100
+            local weld = Instance.new("WeldConstraint")
+            weld.Part0, weld.Part1, weld.Parent = near, far, near
+            frames(1)
+            local held = near.Position
+            join("AnimationConstraint", near)
+            frames(30)
+            -- an edit of the far part builds the whole assembly again from it, the Terrain in it
+            far.Size = Vector3.new(2, 3, 2)
+            frames(5)
+            falls_through("through a welded part")
+            far.CanCollide, far.CanTouch, far.CanQuery = false, false, false
+            near.CanCollide, near.CanTouch, near.CanQuery = false, false, false
+            frames(5)
+            falls_through("every joined part left out")
+            assert((near.Position - held).Magnitude < 0.001, "near moved to " .. tostring(near.Position))
+        "#);
     }
 }
