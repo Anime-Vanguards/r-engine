@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and one client in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred; the place with StarterPlayer's script folders and TextChatService's configurations, as Studio makes them)
-# captured: 2026-12-01
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 1920x1080 at device scale 1.5); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, only the 91 of 92 lines all 3 sessions print alike; frame time 240 fps (mean 4.17 ms, sd 0.99 ms, 2.00-6.03 ms over 60 Heartbeats) / 241 fps (mean 4.15 ms, sd 0.94 ms, 1.99-7.02 ms over 60 Heartbeats) / 240.3 fps (mean 4.16 ms, sd 0.93 ms, 1.99-5.98 ms over 60 Heartbeats); recording parity-loopback/character_equipped/2026-12-20-102101-0b26ed
+# captured: 2026-12-20
 server: existing, heard 3 frames on in: called@0, ChildAdded A@0, A Equipped in Model@0
 server: existing, heard 3 frames on grips: Right Arm>A +0
 server: existing, heard 3 frames on out: called@0, ChildRemoved A@0, A Unequipped in Backpack@0
@@ -58,7 +58,6 @@ client: the server listens 3 frames on in: ChildAdded E@0
 client: the server listens 3 frames on grips: Right Arm>E -0
 client: the server listens 3 frames on out: ChildRemoved E@0, E Unequipped in Backpack@0
 client: the server listens 3 frames on grips after: no grip
-client: new, gone, heard 6 frames on in: ChildAdded N1@0, ChildRemoved N1@0, N1 listens@later
 client: new, gone, heard 6 frames on grips: no grip
 client: new, gone, heard 6 frames on out: 
 client: new, gone, heard 6 frames on grips after: no grip
@@ -74,7 +73,7 @@ client: existing, Once 3 frames on in: ChildAdded F@0, F listens@later, F Equipp
 client: existing, Once 3 frames on grips: Right Arm>F -0
 client: existing, Once 3 frames on out: ChildRemoved F@0, F Unequipped in Backpack@0
 client: existing, Once 3 frames on grips after: no grip
-client: existing, Wait 3 frames on in: ChildAdded G@0, G listens@later, G Equipped in Model@later
+client: existing, Wait 3 frames on in: ChildAdded G@0, G listens@later
 client: existing, Wait 3 frames on grips: Right Arm>G -0
 client: existing, Wait 3 frames on out: ChildRemoved G@0, G Unequipped in Backpack@0
 client: existing, Wait 3 frames on grips after: no grip

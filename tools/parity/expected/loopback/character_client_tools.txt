@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and one client in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred; the place with StarterPlayer's script folders and TextChatService's configurations, as Studio makes them)
-# captured: 2026-12-01
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 1920x1080 at device scale 1.5); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, only the 268 of 268 lines all 3 sessions print alike; frame time 240.3 fps (mean 4.16 ms, sd 0.84 ms, 2.00-5.99 ms over 60 Heartbeats) / 237 fps (mean 4.22 ms, sd 0.85 ms, 2.01-6.04 ms over 60 Heartbeats) / 230 fps (mean 4.35 ms, sd 1.99 ms, 1.99-18.05 ms over 60 Heartbeats); recording parity-loopback/character_client_tools/2026-12-20-102439-55d2b2
+# captured: 2026-12-20
 server: EquipTool: equip: mark@0, Backpack ChildRemoved A@0, character ChildAdded A@0, A AncestryChanged character@0, A Equipped Instance in character@0, grip added@0
 server: EquipTool: equip then: A character, Right Arm>A
 server: EquipTool: unequip: mark@0, character ChildRemoved A@0, Backpack ChildAdded A@0, grip removing@0, A Unequipped in Backpack@0, A AncestryChanged Backpack@0
@@ -176,7 +176,7 @@ client: server's equip: activate: A Activated@0
 client: server's equip: activate then: ok , A character, Right Arm>A
 client: drop: equip: Backpack ChildRemoved A@0, character ChildAdded A@0, A AncestryChanged character@0, A Equipped Instance in character@0, grip added@0
 client: drop: equip then: ok , A character, Right Arm>A
-client: drop: to the Workspace: character ChildRemoved A@0, Workspace ChildAdded A@0, A Unequipped in Workspace@0, A AncestryChanged Workspace@0, grip removing@later
+client: drop: to the Workspace: character ChildRemoved A@0, Workspace ChildAdded A@0, A Unequipped in Workspace@0, A AncestryChanged Workspace@0, grip removing with the echo
 client: drop: to the Workspace then: ok , A Workspace, no grip
 client: Backpack to the Workspace: to the Workspace: Backpack ChildRemoved A@0, Workspace ChildAdded A@0, A AncestryChanged Workspace@0
 client: Backpack to the Workspace: to the Workspace then: ok , A Workspace, no grip
@@ -198,9 +198,9 @@ client: into an NPC: into the NPC: Backpack ChildRemoved A@0, Npc ChildAdded A@0
 client: into an NPC: into the NPC then: ok , A Npc, no grip
 client: into an NPC: back: Npc ChildRemoved A@0, Backpack ChildAdded A@0, A AncestryChanged Backpack@0
 client: into an NPC: back then: ok , A Backpack, no grip
-client: a Workspace tool: equip: Workspace ChildRemoved A@later, character ChildAdded A@later, A AncestryChanged character@later, A Equipped Instance in character@later, grip added@later
+client: a Workspace tool: equip: Workspace ChildRemoved A with the echo, character ChildAdded A with the echo, A AncestryChanged character with the echo, A Equipped Instance in character with the echo, grip added with the echo
 client: a Workspace tool: equip then: ok , A character, Right Arm>A
-client: a Workspace tool: unequip: character ChildRemoved A@0, Backpack ChildAdded A@0, A Unequipped in Backpack@0, A AncestryChanged Backpack@0, grip removing@later
+client: a Workspace tool: unequip: character ChildRemoved A@0, Backpack ChildAdded A@0, A Unequipped in Backpack@0, A AncestryChanged Backpack@0, grip removing with the echo
 client: a Workspace tool: unequip then: ok , A Backpack, no grip
 client: a ReplicatedStorage tool: into the character: ReplicatedStorage ChildRemoved A@0, character ChildAdded A@0, A AncestryChanged character@0, A Equipped Instance in character@0
 client: a ReplicatedStorage tool: into the character then: ok , A character, no grip
@@ -262,9 +262,9 @@ client: the NPC's EquipTool: NPC unequips: Npc ChildRemoved A@0, A AncestryChang
 client: the NPC's EquipTool: NPC unequips then: ok , A nil, no grip
 client: a dropped tool picked up: equip: Backpack ChildRemoved A@0, character ChildAdded A@0, A AncestryChanged character@0, A Equipped Instance in character@0, grip added@0
 client: a dropped tool picked up: equip then: ok , A character, Right Arm>A
-client: a dropped tool picked up: drop: character ChildRemoved A@0, Workspace ChildAdded A@0, A Unequipped in Workspace@0, A AncestryChanged Workspace@0, grip removing@later
+client: a dropped tool picked up: drop: character ChildRemoved A@0, Workspace ChildAdded A@0, A Unequipped in Workspace@0, A AncestryChanged Workspace@0, grip removing with the echo
 client: a dropped tool picked up: drop then: ok , A Workspace, no grip
-client: a dropped tool picked up: equip again: Workspace ChildRemoved A@later, character ChildAdded A@later, A AncestryChanged character@later, A Equipped Instance in character@later, grip added@later
+client: a dropped tool picked up: equip again: Workspace ChildRemoved A with the echo, character ChildAdded A with the echo, A AncestryChanged character with the echo, A Equipped Instance in character with the echo, grip added with the echo
 client: a dropped tool picked up: equip again then: ok , A character, Right Arm>A
-client: a dropped tool picked up: unequip: character ChildRemoved A@0, Backpack ChildAdded A@0, A Unequipped in Backpack@0, A AncestryChanged Backpack@0, grip removing@later
+client: a dropped tool picked up: unequip: character ChildRemoved A@0, Backpack ChildAdded A@0, A Unequipped in Backpack@0, A AncestryChanged Backpack@0, grip removing with the echo
 client: a dropped tool picked up: unequip then: ok , A Backpack, no grip

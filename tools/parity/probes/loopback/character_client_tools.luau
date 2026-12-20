@@ -3,11 +3,15 @@
 -- player's tools itself, by Humanoid:EquipTool / UnequipTools and Parent writes, activates them, drops or removes them, puts them
 -- elsewhere (an NPC model, ReplicatedStorage, the Workspace), takes a tool that is not in its Backpack, or writes a tool's
 -- property; both sides' events in order. Frames are Heartbeats: a client's from its call, the server's from the arrival of a
--- remote event the client fired just before the call; 2 and more read "later".
+-- remote event the client fired just before the call; 2 and more read "later". The server echoes that event as it comes: what
+-- reaches the client after its call is done says whether it came with the echo, before or after it, and the client reads its state
+-- 15 frames after the echo, so no line depends on how long the link takes.
 local RunService = game:GetService("RunService")
 local Storage = game:GetService("ReplicatedStorage")
 local Frame = 0
 local Base
+-- a client's: the frame its call was done in, and the frame the echo came in
+local Called, EchoAt
 local Order = {}
 RunService.Heartbeat:Connect(function()
 	Frame += 1
@@ -19,7 +23,11 @@ local function Flush(Label)
 	local Parts = {}
 	for _, Entry in Order do
 		local At = if Base then Entry[2] - Base else 0
-		table.insert(Parts, Entry[1] .. "@" .. (if At >= 2 then "later" elseif At < 0 then "before" else tostring(At)))
+		if Called and Entry[2] > Called then
+			table.insert(Parts, Entry[1] .. (if EchoAt == nil then " and no echo" elseif Entry[2] == EchoAt then " with the echo" elseif Entry[2] < EchoAt then " before the echo" else " after the echo"))
+		else
+			table.insert(Parts, Entry[1] .. "@" .. (if At >= 2 then "later" elseif At < 0 then "before" else tostring(At)))
+		end
 	end
 	print(Label .. ": " .. (if #Parts == 0 then "nothing" else table.concat(Parts, ", ")))
 	table.clear(Order)
@@ -217,10 +225,11 @@ end)
 local Marks = {}
 local Mark = Instance.new("RemoteEvent")
 Mark.Name = "Mark"
-Mark.OnServerEvent:Connect(function(_, Tag)
+Mark.OnServerEvent:Connect(function(Player, Tag)
 	Marks[Tag] = true
 	Base = Frame
 	NoteAt("mark")
+	Mark:FireClient(Player, Tag)
 end)
 Mark.Parent = Storage
 local Parents = { Backpack = Pack, Workspace = workspace, ReplicatedStorage = Storage, Npc = Npc }
@@ -302,6 +311,12 @@ local Npc = workspace:WaitForChild("Npc", 10)
 local Folder = workspace:WaitForChild("Folder", 10)
 local Camera = workspace.CurrentCamera
 local Mark = Storage:WaitForChild("Mark", 10)
+local Echoing
+Mark.OnClientEvent:Connect(function(Tag)
+	if Tag == Echoing and not EchoAt then
+		EchoAt = Frame
+	end
+end)
 Listen(C, "character")
 Listen(Pack, "Backpack")
 Listen(workspace, "Workspace")
@@ -437,9 +452,17 @@ for _, Case in Cases do
 		local Tag = Label .. ": " .. Phase
 		table.clear(Order)
 		P.meet(Tag)
-		Base = Frame
+		Base, Called, EchoAt, Echoing = Frame, nil, nil, Tag
 		Mark:FireServer(Tag)
 		local Result = P.try(Actions[Tag], Case.found)
+		-- (its own events have run by then, in the frame they count as)
+		task.defer(function()
+			Called = Frame
+		end)
+		local Limit = os.clock() + 5
+		while not EchoAt and os.clock() < Limit do
+			RunService.Heartbeat:Wait()
+		end
 		for _ = 1, 15 do
 			RunService.Heartbeat:Wait()
 		end

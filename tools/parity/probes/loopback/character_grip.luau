@@ -4,7 +4,9 @@
 -- Backpack or with no parent, one with no handle), on the probe's R6 rig and the default R15; Equipped of a tool that arrives at
 -- the client as a new instance, heard by a handler connected in ChildAdded or k frames on; a tool equipped for one frame (the
 -- client's grip reaches the server after it left). Frames are Heartbeats, the server's from its call, a client's from the first
--- event of the step it notes; 2 and more read "later" (the client's grip reaches a real server 2 or 3 frames on).
+-- event of the step it notes; 2 and more read "later". How long a client's grip takes to reach the server is the link's: the client
+-- fires an event as it hears the tool equipped (from ChildAdded where its listener comes later), and the server's line says whether
+-- the grip came in the call's frame or with, before or after that event. Each case waits for both, five seconds at most.
 local RunService = game:GetService("RunService")
 local Frame = 0
 local Order = {}
@@ -12,12 +14,20 @@ local function NoteAt(Text)
 	table.insert(Order, { Text, Frame })
 end
 local Base
+-- the frame the client's event came in (the server's)
+local AnswerAt
 local function Flush(Label)
 	local Parts = {}
 	local First = Base or (Order[1] and Order[1][2]) or Frame
 	for _, Entry in Order do
 		local At = Entry[2] - First
-		table.insert(Parts, Entry[1] .. "@" .. (if At >= 2 then "later" else tostring(At)))
+		if Entry[1] == "the client's event" then
+			table.insert(Parts, Entry[1])
+		elseif P.side == "server" and string.sub(Entry[1], 1, 10) == "grip added" then
+			table.insert(Parts, Entry[1] .. (if Entry[2] == AnswerAt then " with the client's event" elseif At == 0 then " in the call's frame" elseif AnswerAt == nil then " and no client's event" elseif Entry[2] < AnswerAt then " before the client's event" else " after the client's event"))
+		else
+			table.insert(Parts, Entry[1] .. "@" .. (if At >= 2 then "later" else tostring(At)))
+		end
 	end
 	print(Label .. ": " .. table.concat(Parts, ", "))
 	table.clear(Order)
@@ -31,16 +41,13 @@ local function Zero(Value)
 	end
 	return P.num(Value)
 end
-local function ArmOf(C)
-	return C and (C:FindFirstChild("RightHand") or C:FindFirstChild("Right Arm"))
-end
-local function GripOf(C)
-	local Arm = ArmOf(C)
-	local G = Arm and Arm:FindFirstChild("RightGrip")
-	if not G then
-		return "none"
+local function Holds(C, T)
+	for _, X in C:GetDescendants() do
+		if X.Name == "RightGrip" and X.Part1 and X.Part1.Parent == T then
+			return true
+		end
 	end
-	return "last " .. Zero(select(12, G.C0:GetComponents())) .. " to " .. tostring(G.Part1 and G.Part1.Parent)
+	return false
 end
 local function FullGrip(C)
 	local Lines = {}
@@ -51,6 +58,14 @@ local function FullGrip(C)
 	end
 	return if #Lines == 0 then "no grip" else table.concat(Lines, "; ")
 end
+-- the client's event to the server, for the case it is in
+local Answer
+local Case = ""
+local function Tell()
+	if P.side == "client" then
+		Answer:FireServer(Case)
+	end
+end
 local Watched = {}
 local function WatchTool(T, Delay)
 	if Watched[T] then
@@ -60,6 +75,9 @@ local function WatchTool(T, Delay)
 	local function Listen()
 		T.Equipped:Connect(function(Mouse)
 			NoteAt(T.Name .. " Equipped " .. typeof(Mouse) .. " in " .. Where(T))
+			if Delay == nil or Delay < 0 then
+				Tell()
+			end
 		end)
 	end
 	if Delay == nil or Delay < 0 then
@@ -82,26 +100,21 @@ local function WatchTool(T, Delay)
 		end
 	end)
 end
-local Current
-local LastGrip = "none"
+-- the tool that came into the character last
+local Taken
 local Delay = -1
 RunService.Heartbeat:Connect(function()
 	Frame += 1
-	if Current then
-		local Now = GripOf(Current)
-		if Now ~= LastGrip then
-			LastGrip = Now
-			NoteAt("grip " .. Now)
-		end
-	end
 end)
 local function Watch(C)
-	Current = C
-	LastGrip = GripOf(C)
 	C.ChildAdded:Connect(function(X)
 		if X:IsA("Tool") then
+			Taken = X
 			NoteAt("character ChildAdded " .. X.Name)
 			WatchTool(X, Delay)
+			if Delay >= 0 then
+				Tell()
+			end
 		end
 	end)
 	C.ChildRemoved:Connect(function(X)
@@ -111,7 +124,7 @@ local function Watch(C)
 	end)
 	C.DescendantAdded:Connect(function(X)
 		if X.Name == "RightGrip" then
-			NoteAt("grip added")
+			NoteAt("grip added " .. Zero(select(12, X.C0:GetComponents())) .. " to " .. tostring(X.Part1 and X.Part1.Parent))
 		end
 	end)
 	C.DescendantRemoving:Connect(function(X)
@@ -191,6 +204,15 @@ Me:LoadCharacter()
 local C = Me.Character
 Watch(C)
 local Pack = Me:FindFirstChildOfClass("Backpack")
+Answer = Instance.new("RemoteEvent")
+Answer.Name = "Answer"
+Answer.OnServerEvent:Connect(function(_, Label)
+	if Label == Case and not AnswerAt then
+		AnswerAt = Frame
+		NoteAt("the client's event")
+	end
+end)
+Answer.Parent = game:GetService("ReplicatedStorage")
 local function Tool(Name, Parent, Handle)
 	local T = Instance.new("Tool")
 	T.Name = Name
@@ -254,19 +276,24 @@ local Prepare = {
 	["R15 workspace"] = function() Place(TW) end,
 }
 local function Run(List)
-	for _, Case in List do
-		local Label = Case[1]
+	for _, Entry in List do
+		local Label = Entry[1]
 		if Prepare[Label] then
 			Prepare[Label]()
 		end
+		P.meet(Label .. " made")
 		P.meet(Label)
 		table.clear(Order)
-		Base = Frame
+		Base, AnswerAt, Taken = Frame, nil, nil
+		Case = Label
 		Actions[Label]()
 		NoteAt("called")
-		for _ = 1, 15 do
+		local Limit = os.clock() + 5
+		while not (AnswerAt and Taken and (not Taken.RequiresHandle or Holds(C, Taken))) and os.clock() < Limit do
 			RunService.Heartbeat:Wait()
 		end
+		-- (and what comes without being waited for: a listener ten frames on, a grip no case expects)
+		task.wait(0.3)
 		Flush(Label .. " in")
 		print(Label .. " grip: " .. FullGrip(C))
 		P.meet(Label .. " held")
@@ -278,6 +305,7 @@ local function Run(List)
 			RunService.Heartbeat:Wait()
 		end
 		Flush(Label .. " out")
+		print(Label .. " out grip: " .. FullGrip(C))
 		P.meet(Label .. " done")
 	end
 end
@@ -305,9 +333,12 @@ local function Character(Arm)
 	end
 	return Me.Character
 end
+Answer = game:GetService("ReplicatedStorage"):WaitForChild("Answer", 10)
 local function Run(List, C)
-	for _, Case in List do
-		local Label = Case[1]
+	for _, Entry in List do
+		local Label = Entry[1]
+		P.meet(Label .. " made")
+		Case = Label
 		for _, Holder in { C, Me:FindFirstChildOfClass("Backpack"), workspace, game:GetService("ReplicatedStorage") } do
 			for _, T in Holder:GetChildren() do
 				if T:IsA("Tool") then
@@ -315,7 +346,7 @@ local function Run(List, C)
 				end
 			end
 		end
-		Delay = Case[2] or -1
+		Delay = Entry[2] or -1
 		table.clear(Order)
 		Base = nil
 		P.meet(Label)
@@ -325,6 +356,7 @@ local function Run(List, C)
 		P.meet(Label .. " out")
 		P.meet(Label .. " done")
 		Flush(Label .. " out")
+		print(Label .. " out grip: " .. FullGrip(C))
 	end
 end
 local C = Character("Right Arm")

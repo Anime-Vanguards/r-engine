@@ -3,7 +3,8 @@
 -- connected while it is equipped or after it left, a second handler beside one connected before, Once and Wait, a model that is
 -- no character; the server's grips of a tool equipped for one frame (the client's grip arrives after it left and stays), then
 -- another tool from the Backpack and one from the Workspace. Frames are Heartbeats, the server's from its call, a client's from
--- the first event it notes in the step; 2 and more read "later".
+-- the first event it notes in the step; 2 and more read "later". The server reads its grips once the one of the tool it put into
+-- the character is there (a client's takes as long as the link does), five seconds at most.
 local RunService = game:GetService("RunService")
 local Frame = 0
 local Order = {}
@@ -40,6 +41,16 @@ local function Grips(M)
 	return if #Lines == 0 then "no grip" else table.concat(Lines, "; ")
 end
 local Current
+-- the tool that came into the character last
+local Taken
+local function Holds(M, T)
+	for _, X in M:GetDescendants() do
+		if X.Name == "RightGrip" and X.Part1 and X.Part1.Parent == T then
+			return true
+		end
+	end
+	return false
+end
 RunService.Heartbeat:Connect(function()
 	Frame += 1
 end)
@@ -82,6 +93,7 @@ local function Watch(M)
 	Current = M
 	M.ChildAdded:Connect(function(X)
 		if X:IsA("Tool") then
+			Taken = X
 			NoteAt("ChildAdded " .. X.Name)
 			X.Unequipped:Connect(function()
 				NoteAt(X.Name .. " Unequipped in " .. Where(X))
@@ -235,11 +247,16 @@ for _, Case in Cases do
 	P.meet(Label)
 	table.clear(Order)
 	Base = Frame
+	Taken = nil
 	Actions[Label]()
 	NoteAt("called")
-	for _ = 1, 15 do
+	RunService.Heartbeat:Wait()
+	local Limit = os.clock() + 5
+	while Taken and not Holds(C, Taken) and os.clock() < Limit do
 		RunService.Heartbeat:Wait()
 	end
+	-- (and what comes without being waited for: the listeners some frames on)
+	task.wait(0.3)
 	Flush(Label .. " in")
 	print(Label .. " grips: " .. Grips(C))
 	P.meet(Label .. " held")
