@@ -1,0 +1,8 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 1920x1080 at device scale 1.5); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, only the 6 of 6 lines all 3 sessions print alike; frame time 200.7 fps (mean 4.98 ms, sd 1.17 ms, 2.99-9.91 ms over 60 Heartbeats) / 180.5 fps (mean 5.54 ms, sd 1.52 ms, 3.00-12.06 ms over 60 Heartbeats) / 240.8 fps (mean 4.15 ms, sd 0.94 ms, 2.00-6.33 ms over 60 Heartbeats); recording parity-loopback/studio_stream_integrity_default/2026-12-20-043941-0c1ef1
+# captured: 2026-12-20
+client: streaming on: true
+client: the part there before the move: nil
+client: GameplayPaused before the move: false
+client: the part there streams in: true
+client: GameplayPaused went: nowhere
+client: GameplayPaused: false
