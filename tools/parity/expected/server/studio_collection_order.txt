@@ -1,0 +1,66 @@
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_collection_order/20261220T063708
+# captured: 2026-12-20
+# recorded-with: studio-automation
+order 1 abcdef  calls +a +b +c +d +e +f
+order 1 abcdef  each abcdef
+order 1 abcdef  destroy -a -b -c -d -e -f
+order 2  +a+b+c+d calls +a +b +c +d
+order 2  +a+b+c+d each abcd
+order 2  +a+b+c+d destroy -a -b -c -d
+order 3  +a|+b|+c|+d| calls +a +b +c +d
+order 3  +a|+b|+c|+d| each abcd
+order 3  +a|+b|+c|+d| destroy -a -b -c -d
+order 4 ab -a|+a| calls +a +b -a +a
+order 4 ab -a|+a| each ab
+order 4 ab -a|+a| destroy -a -b
+order 5 abc -a|+a| calls +a +b +c -a +a
+order 5 abc -a|+a| each abc
+order 5 abc -a|+a| destroy -a -b -c
+order 6 abc -b|+b| calls +a +b +c -b +b
+order 6 abc -b|+b| each abc
+order 6 abc -b|+b| destroy -a -b -c
+order 7 abc -c|+c| calls +a +b +c -c +c
+order 7 abc -c|+c| each abc
+order 7 abc -c|+c| destroy -a -b -c
+order 8 abcd -a|-c|+c|+a| calls +a +b +c +d -a -c +c +a
+order 8 abcd -a|-c|+c|+a| each cbad
+order 8 abcd -a|-c|+c|+a| destroy -c -b -a -d
+order 9 abcd -a|-c|+a|+c| calls +a +b +c +d -a -c +a +c
+order 9 abcd -a|-c|+a|+c| each abcd
+order 9 abcd -a|-c|+a|+c| destroy -a -b -c -d
+order 10 abcd -a-c|+x|+y| calls +a +b +c +d -a -c +x +y
+order 10 abcd -a-c|+x|+y| each xbyd
+order 10 abcd -a-c|+x|+y| destroy -x -b -y -d
+order 11 abcd -c-a|+x|+y| calls +a +b +c +d -c -a +x +y
+order 11 abcd -c-a|+x|+y| each xbyd
+order 11 abcd -c-a|+x|+y| destroy -x -b -y -d
+order 12 abcd -b|+x|+y| calls +a +b +c +d -b +x +y
+order 12 abcd -b|+x|+y| each axcdy
+order 12 abcd -b|+x|+y| destroy -a -x -c -d -y
+order 13 abcd -b| calls +a +b +c +d -b
+order 13 abcd -b| each acd
+order 13 abcd -b| destroy -a -c -d
+order 14 abcd -a-b-c|+x| calls +a +b +c +d -a -b -c +x
+order 14 abcd -a-b-c|+x| each xd
+order 14 abcd -a-b-c|+x| destroy -x -d
+order 15 abcd -a-b-c-d|+x|+y|+z| calls +a +b +c +d -a -b -c -d +x +y +z
+order 15 abcd -a-b-c-d|+x|+y|+z| each xyz
+order 15 abcd -a-b-c-d|+x|+y|+z| destroy -x -y -z
+order 16 abcdef -b-d|+x+y+z| calls +a +b +c +d +e +f -b -d +x +y +z
+order 16 abcdef -b-d|+x+y+z| each axcyefz
+order 16 abcdef -b-d|+x+y+z| destroy -a -x -c -y -e -f -z
+changed 1 [c i m w n] h1.Parent / ON.Name h1.Name
+changed 2 [i m w c n] / h1.Name ON.Name
+changed 3 [i m c w n] / h1.Name ON.Name
+changed 4 [i c m w c n] / h2.Name ON.Name h1.Name
+changed 5 [m c i w n] ON.Parent h1.Parent / ON.Name h1.Name
+changed 6 [m i w c n] ON.Parent / h1.Name ON.Name
+changed 7 [m i c w n] ON.Parent / h1.Name ON.Name
+changed 8 [m c i w c n] ON.Parent h1.Parent / h2.Name ON.Name h1.Name
+changed 9 [m c i c w n] ON.Parent h1.Parent / h2.Name ON.Name h1.Name
+changed 10 [i m w c o w i w n] h1.Parent ON.Parent h1.Parent / ON.Name h1.Name
+changed 11 [i m w c t w n] / ON.Name h1.Name
+changed 12 [i c m w c w o w c i w c n] h2.Parent h1.Parent ON.Parent h3.Parent h2.Parent h1.Parent / h4.Name ON.Name h3.Name h2.Name h1.Name
+changed 13 [m c i n] / ON.Parent h1.Parent ON.Name h1.Name
+changed 14 [i m c n] / h1.Name ON.Name
+done

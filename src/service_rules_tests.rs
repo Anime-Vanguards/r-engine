@@ -360,11 +360,11 @@ fn a_collection_follows_its_members_at_deferred_points() {
     );
 }
 
-/// The members that leave a collection in one job leave its ordered list together, and the others stay in the order they
-/// joined in: what a Destroy's OnRemoved calls show. And a subtree of 10,000 members moved out of the root costs its
-/// size (each leaver once went through the whole list: 50 million entries).
+/// A member that leaves a collection frees its slot and one that joins takes the lowest free one, which Destroy's OnRemoved calls
+/// show. And a subtree of 10,000 members moved out of the root costs its size (each leaver once went through the whole list:
+/// 50 million entries).
 #[test]
-fn a_collections_members_leave_in_one_pass_and_the_rest_keep_their_order() {
+fn a_collections_members_keep_slots_the_next_to_join_take() {
     let source = "local CS = game:GetService('CollectionService')\n\
          local Root = Instance.new('Folder') Root.Parent = workspace\n\
          local Boxes = {}\n\
@@ -391,7 +391,7 @@ fn a_collections_members_leave_in_one_pass_and_the_rest_keep_their_order() {
          print(table.concat(Log, ' '))";
     let source = source.replace("Root.P1:", "Boxes[1].P1:");
     let lines = printed(play(), &source, 1.0);
-    assert_eq!(lines, ["moved out 6", "P2 P5 P8 6", "back 9", "P1 8", "P4 P7 P3 P6 P9 P2 P5 P8"]);
+    assert_eq!(lines, ["moved out 6", "P2 P5 P8 6", "back 9", "P1 8", "P4 P7 P2 P5 P8 P3 P6 P9"]);
 
     let wide = "local CS = game:GetService('CollectionService')\n\
          local Root = Instance.new('Folder') Root.Parent = workspace\n\

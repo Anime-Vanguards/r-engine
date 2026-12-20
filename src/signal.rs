@@ -125,6 +125,8 @@ pub struct ConnectionData {
     generation: u32,
     /// The owner tag of the script run whose thread made it (scripts.rs; 0: none): a stopped run's runs no handler
     owner: u32,
+    /// Where it stands among every connection made, by [`Signals::next_serial`]
+    serial: u64,
 }
 
 #[derive(Default, Debug)]
@@ -153,9 +155,23 @@ pub struct Signals {
     /// A signal whose next fire reaches only the handlers it had when it was frozen ([`Signals::freeze`]), and how many of its
     /// handlers came after (they are its last ones: handlers join at the end)
     frozen: Option<(SignalId, usize)>,
+    /// The last serial given ([`Signals::next_serial`])
+    serial: u64,
 }
 
 impl Signals {
+    /// A number above every one given before: a connection's as it is made, and that of a collection's own connection to its member
+    /// (services/collections.rs), so that which came first can be told
+    pub(crate) fn next_serial(&mut self) -> u64 {
+        self.serial += 1;
+        self.serial
+    }
+
+    /// The serial of the connection `id` was, while its slot is still its own (a fired :Once() connection's too)
+    pub(crate) fn serial(&self, id: ConnectionId) -> Option<u64> {
+        self.connections.get(id.index as usize).filter(|data| data.generation == id.generation).map(|data| data.serial)
+    }
+
     /// Keeps handlers in `table` from now on (the engine's Luau state gives one at start).
     pub fn hold_in(&mut self, table: mlua::Table, threads: mlua::Table) {
         self.handlers = Some(table);
@@ -323,7 +339,7 @@ impl Signals {
         let index = match self.free_connections.pop() {
             Some(index) => index,
             None => {
-                self.connections.push(ConnectionData { connected: false, callback: None, once: false, fired: false, parallel: false, destroyed: false, signal: 0, generation: 0, owner: 0 });
+                self.connections.push(ConnectionData { connected: false, callback: None, once: false, fired: false, parallel: false, destroyed: false, signal: 0, generation: 0, owner: 0, serial: 0 });
                 (self.connections.len() - 1) as u32
             }
         };
@@ -331,8 +347,10 @@ impl Signals {
             Some(table) if table.raw_set(index as i64 + 1, &callback).is_ok() => None,
             _ => Some(callback),
         };
+        let serial = self.next_serial();
         let data = &mut self.connections[index as usize];
         (data.connected, data.callback, data.once, data.parallel, data.signal) = (true, callback, once, parallel, signal);
+        data.serial = serial;
         data.fired = false;
         data.destroyed = false;
         data.owner = 0;

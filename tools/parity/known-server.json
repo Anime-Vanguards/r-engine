@@ -1319,20 +1319,6 @@
 			"why": "a string for TweenService:Create's TweenInfo: its EasingStyle reads Linear or no enum item, and which changes between recordings of one string (not a rule of the string's: tools/parity/probes/studio_tween_info_strings.luau), where r-engine's is always Linear; its numbers and its direction match"
 		}
 	],
-	"collection_moves": [
-		{
-			"line": "in, write, out, in OnAdded(A2) OnChanged(A2,Parent) A2.Changed(Parent) OnChanged(A2,Name) A2.Changed(Name) A2.Changed(Parent) OnChanged(A2,Parent) A2.Changed(Parent)",
-			"why": "a client delivers OnChanged through a connection the collection makes to the member's Changed as it comes below the root, so it runs before the handlers connected earlier (Roblox's newest-first order); r-engine's OnChanged follows the change's own handlers (services/collections.rs)"
-		},
-		{
-			"line": "tag off and on, write OnChanged(A3,Name) A3.Changed(Name)",
-			"why": "a client delivers OnChanged through a connection the collection makes to the member's Changed as it comes below the root, so it runs before the handlers connected earlier (Roblox's newest-first order); r-engine's OnChanged follows the change's own handlers (services/collections.rs)"
-		},
-		{
-			"line": "destroy now OnRemoved(A3) OnRemoved(O)",
-			"why": "the order of Destroy's OnRemoved calls is the client's own (neither the order the members joined nor tree order); r-engine calls them in the order they joined"
-		}
-	],
 	"plugin_services": [
 		{
 			"line": "sweep get 17 ",

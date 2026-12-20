@@ -13,16 +13,20 @@
 //!   back before it left (a tag off and on again) is counted all along, and one that came and went between two deferred points
 //!   never joined. GetCollections lists the collections an instance is such a member of, in the order they were made.
 //! - OnAdded and OnRemoved run when an instance joins or leaves (the collection's first members' OnAdded at the first deferred
-//!   point after the collection was made; Destroy's OnRemoved for each member, in the order they joined, at the next one).
-//!   OnChanged(instance, property) runs after each Changed of a member that still is one when it runs, a move's before the move's
-//!   own signals. A client delivers it through a connection it makes to the member's Changed as it comes below the root, so a
-//!   handler connected before that runs after it (Roblox's newest-first order); r-engine's follows the change's own handlers.
+//!   point after the collection was made; Destroy's OnRemoved for each member at the next one).
+//! - The members keep slots: one that leaves frees its own, and one that joins takes the lowest free slot, else a new one at the
+//!   end. ForEach and Destroy's OnRemoved go through them in slot order (Studio 0.751, a client and a server alike:
+//!   tools/parity/probes/studio_collection_order.luau, 16 runs of leaving and joining).
+//! - OnChanged(instance, property) runs for each Changed of a member that still is one when it runs, as a connection of the
+//!   collection's to the member's Changed would: made as the collection is, and made anew each time the member moves below the root
+//!   or gains the tag it matches by, so it stands among the member's own Changed handlers newest first, and a move's comes before
+//!   the move's own signals (the same probe, 14 orders of connecting, moving and tagging).
 //! - A collection whose root is destroyed is destroyed at the next deferred point; until then it counts what still matches.
 
-use std::rc::Rc;
+use std::{cmp::Reverse, collections::BinaryHeap, rc::Rc};
 
 use mlua::prelude::*;
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::query::{self, Selector};
 use crate::{
@@ -45,9 +49,17 @@ pub(crate) struct Collection {
     query: Vec<u8>,
     selectors: Rc<Vec<Selector>>,
     root: InstanceId,
-    /// The members, in the order they joined
-    members: Vec<InstanceId>,
-    held: FxHashSet<InstanceId>,
+    /// The members by slot
+    members: Vec<Option<InstanceId>>,
+    free: BinaryHeap<Reverse<usize>>,
+    /// Each member's slot
+    held: FxHashMap<InstanceId, usize>,
+    /// The serial (signal.rs next_serial) of the collection's making, and of the last move below the root, or gain of the tag it
+    /// matches by, of each instance that had one since: what OnChanged's place among the member's own handlers follows
+    made: u64,
+    connected: FxHashMap<InstanceId, u64>,
+    /// The instances below the root that a tag taken off left matching no more
+    untagged: FxHashSet<InstanceId>,
     destroyed: bool,
     /// Collection.Enabled false: no members, no callbacks
     disabled: bool,
@@ -59,6 +71,52 @@ pub(crate) struct Collection {
     /// The properties (Name for a #name filter) and attributes the query compares
     properties: Vec<NameId>,
     attributes: Vec<Vec<u8>>,
+}
+
+impl Collection {
+    fn join(&mut self, id: InstanceId) {
+        let slot = match self.free.pop() {
+            Some(Reverse(slot)) => slot,
+            None => {
+                self.members.push(None);
+                self.members.len() - 1
+            }
+        };
+        self.members[slot] = Some(id);
+        self.held.insert(id, slot);
+    }
+
+    fn leave(&mut self, id: InstanceId) {
+        if let Some(slot) = self.held.remove(&id) {
+            self.members[slot] = None;
+            self.free.push(Reverse(slot));
+        }
+    }
+
+    /// Lets every member go: they, in slot order
+    fn empty(&mut self) -> Vec<InstanceId> {
+        self.held.clear();
+        self.free.clear();
+        self.connected.clear();
+        self.untagged.clear();
+        std::mem::take(&mut self.members).into_iter().flatten().collect()
+    }
+
+    /// The members in slot order
+    fn listed(&self) -> Vec<InstanceId> {
+        self.members.iter().copied().flatten().collect()
+    }
+
+    /// The serial of the collection's connection to `id`, an instance below its root
+    fn serial_of(&self, state: &State, id: InstanceId) -> u64 {
+        let mut serial = self.made;
+        let mut at = Some(id).filter(|_| !self.connected.is_empty());
+        while let Some(here) = at.filter(|&here| here != self.root) {
+            serial = serial.max(self.connected.get(&here).copied().unwrap_or(0));
+            at = state.dom.at(here).parent;
+        }
+        serial
+    }
 }
 
 /// Every collection a run made (an id is its index + 1; destroyed ones stay, for their handles' errors)
@@ -87,8 +145,30 @@ fn below(state: &State, id: InstanceId, root: InstanceId) -> bool {
     id != root && state.dom.is_descendant_of(id, root)
 }
 
-/// A property of `id` changed (instance.rs notify_changed_hooks: after its Changed for a property, at the move for Parent)
-pub(crate) fn property_changed(state: &mut State, reflection: &crate::reflection::Reflection, id: InstanceId, name: NameId) {
+/// OnChanged for a property `name` of `id`, queued among the Changed handlers the same change queued (from `mark` on): before those
+/// connected before the collection's own connection to the member
+fn defer_changed(state: &mut State, reflection: &crate::reflection::Reflection, index: usize, id: InstanceId, name: NameId, mark: usize) {
+    let args = vec![Value::Number(CHANGED), Value::Number((index + 1) as f64), Value::String(crate::value::Str::from(reflection.name(name)))];
+    let Some(changed) = crate::instance::existing_event(state, id, K::Changed as NameId) else {
+        return state.sched.defer(JobTarget::Collection(id), args);
+    };
+    let serial = state.collection.handles.list[index].serial_of(state, id);
+    // (a value object's Changed gives its value, the others' the property's name)
+    let valued = crate::instance::is_value_object(reflection, state.dom.at(id).class);
+    let text = reflection.name(name);
+    let signals = &state.signals;
+    state.sched.defer_among(
+        JobTarget::Collection(id),
+        args,
+        mark,
+        |job| job.signal == changed && (valued || matches!(job.args.first(), Some(Value::String(given)) if given.as_bytes() == text.as_bytes())),
+        |job| matches!(job.target, JobTarget::Handler { connection, .. } if signals.serial(connection).is_some_and(|other| other < serial)),
+    );
+}
+
+/// A property of `id` changed (instance.rs notify_changed_hooks: after its Changed for a property, which its handlers were queued
+/// for from `mark` on, and at the move for Parent)
+pub(crate) fn property_changed(state: &mut State, reflection: &crate::reflection::Reflection, id: InstanceId, name: NameId, mark: usize) {
     if state.collection.handles.live == 0 {
         return;
     }
@@ -101,8 +181,13 @@ pub(crate) fn property_changed(state: &mut State, reflection: &crate::reflection
         let inside = below(state, id, root);
         let changed = collection.changed.is_some();
         if name == K::Parent as NameId {
-            let held = !collection.members.is_empty();
+            let held = !collection.held.is_empty();
+            if inside {
+                let serial = state.signals.next_serial();
+                state.collection.handles.list[index].connected.insert(id, serial);
+            }
             if inside || held {
+                let collection = &state.collection.handles.list[index];
                 // (the moved instance joins only if it matched as it moved: one given its tag later joins after that change's
                 // signals; what is below it is looked at when the job runs)
                 let joinable = inside && query::may_match(state, reflection, id, &collection.selectors);
@@ -114,7 +199,11 @@ pub(crate) fn property_changed(state: &mut State, reflection: &crate::reflection
             defer(state, CHECK, index + 1, id, None);
         }
         if inside && changed {
-            defer(state, CHANGED, index + 1, id, Some(reflection.name(name)));
+            if name == K::Parent as NameId {
+                defer(state, CHANGED, index + 1, id, Some(reflection.name(name)));
+            } else {
+                defer_changed(state, reflection, index, id, name, mark);
+            }
         }
     }
 }
@@ -127,6 +216,16 @@ pub(crate) fn tag_changed(state: &mut State, id: InstanceId) {
     for index in 0..state.collection.handles.list.len() {
         let collection = &state.collection.handles.list[index];
         if !collection.destroyed && !collection.disabled && below(state, id, collection.root) {
+            let matching = query::tags_match(state, id, &collection.selectors);
+            let again = matching && (collection.untagged.contains(&id) || !collection.held.contains_key(&id));
+            let serial = if again { state.signals.next_serial() } else { 0 };
+            let collection = &mut state.collection.handles.list[index];
+            if again {
+                collection.untagged.remove(&id);
+                collection.connected.insert(id, serial);
+            } else if !matching {
+                collection.untagged.insert(id);
+            }
             defer(state, CHECK, index + 1, id, None);
         }
     }
@@ -163,7 +262,7 @@ pub(crate) fn visit_instance_refs(state: &State, visit: &mut dyn FnMut(InstanceI
     for collection in &state.collection.handles.list {
         if !collection.destroyed {
             visit(collection.root);
-            collection.members.iter().for_each(|&id| visit(id));
+            collection.members.iter().flatten().for_each(|&id| visit(id));
         }
         collection.gone.iter().for_each(|&id| visit(id));
     }
@@ -217,19 +316,18 @@ pub(crate) fn run_job(lua: &Lua, engine: &Rc<Engine>, instance: InstanceId, args
             let handles = &mut state.collection.handles;
             let collection = &mut handles.list[index];
             collection.destroyed = true;
-            collection.members.clear();
-            collection.held.clear();
+            collection.empty();
             handles.live -= 1;
         }
         FIRST_ADDED => {
             let (members, added) = {
                 let state = engine.state.borrow();
                 let collection = &state.collection.handles.list[index];
-                (collection.members.clone(), collection.added.clone())
+                (collection.listed(), collection.added.clone())
             };
             if let Some(added) = added {
                 for id in members {
-                    if engine.state.borrow().collection.handles.list[index].held.contains(&id) && matches_now(lua, engine, id, &selectors, root)? {
+                    if engine.state.borrow().collection.handles.list[index].held.contains_key(&id) && matches_now(lua, engine, id, &selectors, root)? {
                         call(lua, engine, &added, one(lua, engine, id)?)?;
                     }
                 }
@@ -240,7 +338,7 @@ pub(crate) fn run_job(lua: &Lua, engine: &Rc<Engine>, instance: InstanceId, args
             let (held, changed) = {
                 let state = engine.state.borrow();
                 let collection = &state.collection.handles.list[index];
-                (collection.held.contains(&instance), collection.changed.clone())
+                (collection.held.contains_key(&instance), collection.changed.clone())
             };
             if let Some(changed) = changed
                 && held
@@ -266,37 +364,26 @@ pub(crate) fn run_job(lua: &Lua, engine: &Rc<Engine>, instance: InstanceId, args
             let mut checked = Ok(());
             for node in nodes {
                 let now = match matches_now(lua, engine, node, &selectors, root) {
-                    Ok(now) => now && (joinable || node != instance || engine.state.borrow().collection.handles.list[index].held.contains(&node)),
+                    Ok(now) => now && (joinable || node != instance || engine.state.borrow().collection.handles.list[index].held.contains_key(&node)),
                     Err(error) => {
                         checked = Err(error);
                         break;
                     }
                 };
                 let mut state = engine.state.borrow_mut();
+                let outside = !now && !below(&state, node, root);
                 let collection = &mut state.collection.handles.list[index];
-                let held = collection.held.contains(&node);
+                if outside {
+                    collection.connected.remove(&node);
+                    collection.untagged.remove(&node);
+                }
+                let held = collection.held.contains_key(&node);
                 if held && !now {
-                    collection.held.remove(&node);
+                    collection.leave(node);
                     left.push(node);
                 } else if !held && now {
-                    collection.held.insert(node);
-                    collection.members.push(node);
+                    collection.join(node);
                     joined.push(node);
-                }
-            }
-            // The members that left go out of the ordered list in one pass, here: the nodes of one job are each looked at
-            // once, so none leaves and joins again, and nothing reads the list between two of them (matching a node runs
-            // no script). Taken out one by one, each went through the whole list: a subtree of 10,000 members moved out of
-            // the root went through 50 million entries.
-            if !left.is_empty() {
-                let mut state = engine.state.borrow_mut();
-                let members = &mut state.collection.handles.list[index].members;
-                match left[..] {
-                    [only] => members.retain(|&member| member != only),
-                    _ => {
-                        let gone: FxHashSet<InstanceId> = left.iter().copied().collect();
-                        members.retain(|member| !gone.contains(member));
-                    }
                 }
             }
             checked?;
@@ -342,13 +429,18 @@ fn create(lua: &Lua, engine: &Rc<Engine>, query_text: &[u8], root: InstanceId) -
         watched.push(K::Name as NameId);
     }
     let mut state = engine.state.borrow_mut();
+    let made = state.signals.next_serial();
     let handles = &mut state.collection.handles;
     handles.list.push(Collection {
         query: query_text.to_vec(),
         selectors,
         root,
-        held: members.iter().copied().collect(),
-        members,
+        held: members.iter().enumerate().map(|(slot, &id)| (id, slot)).collect(),
+        members: members.into_iter().map(Some).collect(),
+        free: BinaryHeap::new(),
+        made,
+        connected: FxHashMap::default(),
+        untagged: FxHashSet::default(),
         destroyed: false,
         disabled: false,
         gone: Vec::new(),
@@ -376,9 +468,8 @@ fn set_enabled(lua: &Lua, engine: &Rc<Engine>, id: usize, enabled: bool) -> Resu
         let collection = &mut state.collection.handles.list[id - 1];
         if !enabled {
             collection.disabled = true;
-            let members = std::mem::take(&mut collection.members);
+            let members = collection.empty();
             collection.gone.extend(members);
-            collection.held.clear();
             let root = collection.root;
             defer(&mut state, DESTROYED, id, root, None);
             return Ok(());
@@ -387,20 +478,21 @@ fn set_enabled(lua: &Lua, engine: &Rc<Engine>, id: usize, enabled: bool) -> Resu
     };
     let members = query::collect_once(lua, engine, root, &selectors)?;
     let mut state = engine.state.borrow_mut();
+    let made = state.signals.next_serial();
     let collection = &mut state.collection.handles.list[id - 1];
     collection.disabled = false;
-    collection.held = members.iter().copied().collect();
-    collection.members = members;
+    collection.made = made;
+    members.into_iter().for_each(|member| collection.join(member));
     defer(&mut state, FIRST_ADDED, id, root, None);
     Ok(())
 }
 
-/// The members that match now, in the order they joined (GetCount's, and ForEach's snapshot)
+/// The members that match now, in slot order (GetCount's, and ForEach's snapshot)
 fn matching(lua: &Lua, engine: &Rc<Engine>, id: usize) -> Result<Vec<InstanceId>, Flow> {
     let (members, selectors, root) = {
         let state = engine.state.borrow();
         let collection = live(&state, id)?;
-        (collection.members.clone(), collection.selectors.clone(), collection.root)
+        (collection.listed(), collection.selectors.clone(), collection.root)
     };
     let mut found = Vec::with_capacity(members.len());
     for member in members {
@@ -417,9 +509,8 @@ fn destroy(engine: &Engine, id: usize) -> Result<(), Flow> {
     let handles = &mut state.collection.handles;
     let collection = &mut handles.list[id - 1];
     collection.destroyed = true;
-    let members = std::mem::take(&mut collection.members);
+    let members = collection.empty();
     collection.gone.extend(members);
-    collection.held.clear();
     handles.live -= 1;
     let root = collection.root;
     defer(&mut state, DESTROYED, id, root, None);
@@ -436,7 +527,7 @@ fn collections_of(lua: &Lua, engine: &Rc<Engine>, instance: InstanceId) -> Resul
             .list
             .iter()
             .enumerate()
-            .filter(|(_, collection)| !collection.destroyed && collection.held.contains(&instance))
+            .filter(|(_, collection)| !collection.destroyed && collection.held.contains_key(&instance))
             .map(|(index, collection)| (index + 1, collection.selectors.clone(), collection.root))
             .collect()
     };

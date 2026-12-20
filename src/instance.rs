@@ -418,7 +418,7 @@ pub fn event_signal(state: &mut State, reflection: &Reflection, id: InstanceId, 
 }
 
 #[inline]
-fn is_value_object(reflection: &Reflection, class: ClassId) -> bool {
+pub(crate) fn is_value_object(reflection: &Reflection, class: ClassId) -> bool {
     reflection.class(class).flags & crate::reflection::class_flags::VALUE_BASE != 0
 }
 
@@ -472,7 +472,7 @@ pub fn attribute_signal(state: &mut State, id: InstanceId, name: &Str) -> Signal
 }
 
 #[inline]
-fn existing_event(state: &State, id: InstanceId, name: NameId) -> Option<SignalId> {
+pub(crate) fn existing_event(state: &State, id: InstanceId, name: NameId) -> Option<SignalId> {
     let instance = state.dom.at(id);
     if !instance.has_cold() {
         return None;
@@ -676,8 +676,9 @@ pub fn notify_changed(
     } else if name == state.styles.gui_state {
         crate::styles::gui_state_changing(state, id, old.as_ref());
     }
+    let mark = state.sched.deferred_mark();
     notify_changed_events(state, reflection, hooks, id, name, old.as_ref());
-    notify_changed_hooks(state, reflection, hooks, id, name, old);
+    notify_changed_hooks(state, reflection, hooks, id, name, old, mark);
 }
 
 /// game.ItemChanged(object, descriptor): "Fires when a property of any object in the DataModel is changed" (DataModel's page), for an
@@ -781,8 +782,8 @@ fn notify_changed_events(state: &mut State, reflection: &Reflection, hooks: &Hoo
     }
 }
 
-/// NotifyChanged's hooks (the PropertyChanged hooks, rigid assemblies).
-fn notify_changed_hooks(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, name: NameId, old: Option<Value>) {
+/// NotifyChanged's hooks (the PropertyChanged hooks, rigid assemblies). `mark`: where the deferred queue ended before the change's events.
+fn notify_changed_hooks(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, name: NameId, old: Option<Value>, mark: usize) {
     // (a text object's ContentText follows its Text with its own events: gui/rich_text.rs)
     if name == K::Text as NameId {
         crate::gui::rich_text::text_changed(state, reflection, id);
@@ -796,7 +797,7 @@ fn notify_changed_hooks(state: &mut State, reflection: &Reflection, hooks: &Hook
     }
     // (CreateCollection's collections: services/collections.rs)
     if state.collection.handles.has_live() {
-        super::services::collections::property_changed(state, reflection, id, name);
+        super::services::collections::property_changed(state, reflection, id, name, mark);
     }
     // Rigid assemblies: a part's CFrame moves its assembly, a joint's change settles it
     if state.joints.has_property_work(name) {
@@ -1577,7 +1578,8 @@ fn reparent(
     }
     let id_class = state.dom.at(id).class;
     let is_any_tool = reflection.class(id_class).flags & crate::reflection::class_flags::TOOL != 0;
-    notify_changed_hooks(state, reflection, hooks, id, K::Parent as NameId, None);
+    let mark = state.sched.deferred_mark();
+    notify_changed_hooks(state, reflection, hooks, id, K::Parent as NameId, None, mark);
     if let Some(old) = old_parent {
         if is_any_tool {
             super::services::context_actions::tool_moved(state, reflection, id, old, false);

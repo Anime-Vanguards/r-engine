@@ -523,6 +523,12 @@ pub(super) fn may_match(state: &crate::State, reflection: &crate::reflection::Re
     })
 }
 
+/// Whether `id` has every tag the last step of one of `list`'s selectors asks for
+pub(super) fn tags_match(state: &crate::State, id: InstanceId, list: &[Selector]) -> bool {
+    let tags = &state.dom.at(id).cold().tags;
+    list.iter().any(|selector| selector.steps.last().is_some_and(|step| step.compound.tags.iter().all(|tag| tags.iter().any(|held| held.as_bytes() == tag.as_bytes()))))
+}
+
 /// Whether `id` is one of the instances `scope:QueryDescendants` of `list` answers.
 pub(super) fn matches(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, list: &[Selector], scope: InstanceId) -> LuaResult<bool> {
     Matcher { lua, engine }.matches_list(id, list, Some(scope))

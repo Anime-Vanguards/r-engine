@@ -1450,6 +1450,31 @@ impl Scheduler {
         }
     }
 
+    /// Where the next deferred job goes in the queue, for [`Self::defer_among`]
+    pub(crate) fn deferred_mark(&self) -> usize {
+        self.deferred.len()
+    }
+
+    /// Defers `target` among the jobs queued since `mark` that `belongs` picks: before the first of them that is `after` it, else
+    /// after the last; at the queue's end when there is none (a collection's OnChanged among a write's Changed handlers)
+    pub(crate) fn defer_among(&mut self, target: JobTarget, args: Vec<Value>, mark: usize, belongs: impl Fn(&Job) -> bool, after: impl Fn(&Job) -> bool) {
+        let mut at = None;
+        for (index, queued) in self.deferred.iter().enumerate().skip(mark).filter(|(_, queued)| belongs(&queued.job)) {
+            if after(&queued.job) {
+                at = Some(index);
+                break;
+            }
+            at = Some(index + 1);
+        }
+        match at {
+            Some(at) => {
+                let job = Job { target, args, event_depth: self.event_depth, signal: NO_SIGNAL, resume_cost: 0.0 };
+                self.deferred.insert(at, QueuedJob { job, sender_vm: None });
+            }
+            None => self.defer(target, args),
+        }
+    }
+
     pub fn defer_event(&mut self, target: JobTarget, args: Vec<Value>) {
         self.defer_event_costing(target, args, 0.0);
     }
