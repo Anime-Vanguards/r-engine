@@ -1,4 +1,8 @@
-# recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_animated_image_clips/20261218T061801Z-0907
-# captured: 2026-12-18
-probe-error AnimatedImage is not enabled
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 6 of 6 lines all 3 sessions print alike; frame time 148.3 fps (mean 6.74 ms, sd 4.67 ms, 0.00-22.11 ms over 60 Heartbeats) / 175.3 fps (mean 5.71 ms, sd 4.00 ms, 1.00-24.04 ms over 60 Heartbeats) / 142.3 fps (mean 7.03 ms, sd 4.73 ms, 1.00-25.84 ms over 60 Heartbeats); recording parity-server/docs_animated_image_clips/2026-12-20-031803-cf01b7
+# captured: 2026-12-20
+member GetAnimatedImageClipsChangedSignal error AnimatedImage is not enabled
+member AddAnimatedImageClipAsync error AnimatedImage is not enabled
+member GetAnimatedImageClipsAsync error AnimatedImage is not enabled
+member GetAnimatedImageClipFramesAsync error AnimatedImage is not enabled
+member GetAnimatedImageFrameIndexAtTimeAsync error AnimatedImage is not enabled
+clip steps error AnimatedImage is not enabled
