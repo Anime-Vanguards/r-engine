@@ -93,20 +93,6 @@
 			"why": "a spawn too small for the character takes its centre and lifts it clear of the spawn as Model:MoveTo does; a server lands a few float steps higher (12.500008 for 12.5), steps that depend on where the StarterCharacter was made, which r-engine's lift (server.luau Place) does not follow (character_placement prints these heights rounded)"
 		}
 	],
-	"character_sounds": [
-		{
-			"line": "client: c1 state RunningNoPhysics>Running",
-			"why": "a loopback client's copy of its own character is its server's, which no side moves there (world/humanoid.rs): it goes Running to FallingDown at its first step and back to Running at the next, where a client's own character goes RunningNoPhysics to Running; so its Running Sound stops at the first and plays again at the second before the frame's rule stops it, two lines a client prints none of (the client's character sounds follow the states as measured: src/world/character_sounds.rs); a 0.747 client's copy of another player's character does go FallingDown to Running at first"
-		},
-		{
-			"line": "client: c2 state RunningNoPhysics>Running",
-			"why": "a loopback client's copy of its own character is its server's, which no side moves there (world/humanoid.rs): it goes Running to FallingDown at its first step and back to Running at the next, where a client's own character goes RunningNoPhysics to Running; so its Running Sound stops at the first and plays again at the second before the frame's rule stops it, two lines a client prints none of (the client's character sounds follow the states as measured: src/world/character_sounds.rs); a 0.747 client's copy of another player's character does go FallingDown to Running at first"
-		},
-		{
-			"line": "client: c3 state RunningNoPhysics>Running",
-			"why": "a loopback client's copy of its own character is its server's, which no side moves there (world/humanoid.rs): it goes Running to FallingDown at its first step and back to Running at the next, where a client's own character goes RunningNoPhysics to Running; so its Running Sound stops at the first and plays again at the second before the frame's rule stops it, two lines a client prints none of (the client's character sounds follow the states as measured: src/world/character_sounds.rs); a 0.747 client's copy of another player's character does go FallingDown to Running at first"
-		}
-	],
 	"player_chatted_legacy": [
 		{
 			"line": "client: send ok sent",
