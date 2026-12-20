@@ -2700,5 +2700,25 @@
 			"line": "case thick w4 o0 t6 r8 NoPath",
 			"why": "a door exactly as wide as navigation.rs's fitted rule asks, moved along the wall or in a thicker one: Studio's answer turns on the door's place and the wall's thickness too, which the rule (width alone) and r-engine's 1-stud cells do not follow. Recorded after the rule was fitted, as its check; the rule is open"
 		}
+	],
+	"studio_preload_properties": [
+		{
+			"line": "Decal.Texture of no asset ",
+			"why": "an image or a mesh named by an asset id loads here as soon as the id is well formed (r-engine downloads neither); Studio fails one that no asset has"
+		},
+		{
+			"line": "ImageLabel.Image of no asset ",
+			"why": "an image or a mesh named by an asset id loads here as soon as the id is well formed (r-engine downloads neither); Studio fails one that no asset has"
+		},
+		{
+			"line": "SpecialMesh.MeshId of no asset ",
+			"why": "an image or a mesh named by an asset id loads here as soon as the id is well formed (r-engine downloads neither); Studio fails one that no asset has"
+		}
+	],
+	"studio_preload_files": [
+		{
+			"line": "SpecialMesh before ",
+			"why": "Studio loads rbxasset://fonts/sword.mesh, which no file of its install holds; r-engine goes by the install's own files"
+		}
 	]
 }

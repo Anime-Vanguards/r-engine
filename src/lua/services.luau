@@ -1208,14 +1208,15 @@ end)
 -- (HttpService JSON and requests are Rust: services/mod.rs)
 
 local ContentIdArg -- ContentProvider (ContentIdArg, a method's ContentId argument, is defined at this file's end: it moves no line)
--- Preload each Animation and Sound among the items and their descendants, and direct content ids.
+-- Preload each Animation and Sound among the items and their descendants, the images and meshes others name, and direct content ids.
 -- Poll live downloads before waiting out any first-fetch latency. Publish the final status even without
 -- a callback, before the callback can query it.
 Method("ContentProvider", "PreloadAsync", function(_, Items, Callback)
-	local Wait, Assets = R.PreloadAssets(Items)
+	local Wait, Assets, Never = R.PreloadAssets(Items)
+	if Never and not coroutine.isyieldable() then error("thread is not yieldable", 0) end
 	while Wait == nil and coroutine.isyieldable() do
 		task.wait()
-		Wait, Assets = R.PreloadAssets(Items, false)
+		Wait, Assets, Never = R.PreloadAssets(Items, false)
 	end
 	if Wait and Wait > 0 then
 		task.wait(Wait)
@@ -1231,6 +1232,7 @@ Method("ContentProvider", "PreloadAsync", function(_, Items, Callback)
 			if Callback then Callback(Entry[1], EnumItem("AssetFetchStatus", Final)) end
 		end
 	end
+	if Never then coroutine.yield() end -- (a server never ends an image's fetch: no callback, no status; studio_preload_files.luau)
 end)
 Getter("ContentProvider", "RequestQueueSize", function()
 	return R.FetchQueueSize()

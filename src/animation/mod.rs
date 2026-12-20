@@ -469,7 +469,10 @@ pub type Preloaded = Option<Vec<(String, bool)>>;
 /// PreloadAsync waits for them, then LoadAnimation has Length at once; in Studio 0.747's client
 /// (2026-11-24) it calls back once per Animation that has an id, with that id and Success or Failure,
 /// and not for the Folder holding them or an Animation without one.
-pub fn preload(engine: &Rc<Engine>, items: &[InstanceId], again: bool) -> (Option<f64>, Vec<Preloaded>) {
+///
+/// A server never ends an image's fetch (Studio 0.751, `studio_preload_files`): true when an item names an image there, and its report
+/// holds what else it names.
+pub fn preload(engine: &Rc<Engine>, items: &[InstanceId], again: bool) -> (Option<f64>, Vec<Preloaded>, bool) {
     preload_items(engine, &items.iter().map(|&id| PreloadItem::Instance(id)).collect::<Vec<_>>(), again)
 }
 
@@ -481,11 +484,14 @@ pub(crate) enum PreloadItem {
 enum Asset {
     Animation(String),
     Sound(Str),
+    /// An image's or a mesh's, which another property names (content_provider.rs `held`)
+    Held(String, content_provider::Kind),
     Uri(String),
 }
 
-pub(crate) fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) -> (Option<f64>, Vec<Preloaded>) {
-    let Some((_, names)) = extension(engine).state.borrow().clone() else { return (Some(0.0), vec![None; items.len()]) };
+pub(crate) fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) -> (Option<f64>, Vec<Preloaded>, bool) {
+    let Some((_, names)) = extension(engine).state.borrow().clone() else { return (Some(0.0), vec![None; items.len()], false) };
+    let server = engine.options.server();
     let uris = {
         let state = engine.state.borrow();
         let mut uris = Vec::new();
@@ -498,12 +504,16 @@ pub(crate) fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: b
                 }
             };
             let mut held = Vec::new();
+            let mut others = Vec::new();
             if state.dom.get(item).is_some() {
                 for id in std::iter::once(item).chain(state.dom.descendants(item)) {
                     if state.dom.at(id).class == names.animation_class {
                         held.push(Asset::Animation(animation_uri(&state, &names, id)));
                     } else if let Some(uri) = crate::world::sound::preload_uri(&state, id) {
                         held.push(Asset::Sound(uri));
+                    } else {
+                        content_provider::held(engine, &state, id, &mut others);
+                        held.extend(others.drain(..).map(|(uri, kind)| Asset::Held(uri, kind)));
                     }
                 }
             }
@@ -513,7 +523,7 @@ pub(crate) fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: b
     };
     let now = engine.state.borrow().sched.now;
     let mut wait: f64 = 0.0;
-    let mut fetching = false;
+    let (mut fetching, mut never) = (false, false);
     let mut reports = Vec::with_capacity(uris.len());
     for held in uris {
         let Some(held) = held else {
@@ -523,15 +533,35 @@ pub(crate) fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: b
         let mut report = Vec::new();
         for asset in held {
             let uri = match &asset {
-                Asset::Animation(uri) | Asset::Uri(uri) => uri.as_str(),
+                Asset::Animation(uri) | Asset::Held(uri, _) | Asset::Uri(uri) => uri.as_str(),
                 Asset::Sound(uri) => &uri.to_str_lossy(),
             };
             if uri.is_empty() {
                 continue;
             }
+            // (a text id is fetched as an image, but one of a clip r-engine has: a script's AnimationId)
+            let image = match &asset {
+                Asset::Held(_, kind) => *kind == content_provider::Kind::Image,
+                Asset::Uri(uri) => !source::known_animation(engine, uri),
+                Asset::Animation(_) | Asset::Sound(_) => false,
+            };
+            if server && image {
+                never = true;
+                continue;
+            }
             // (every one is asked for before the first is waited for)
             let result = match &asset {
+                // (a Sound's file of Roblox's own reads Success on a client and a server, there or not)
+                Asset::Sound(_) if content_provider::is_content_file(uri) => Some((false, true)),
                 Asset::Sound(sound) => crate::world::sound::length_of(engine, sound).map(|result| (false, result.is_ok())),
+                Asset::Held(uri, kind) => {
+                    let (loads, logged) = content_provider::fetch(engine, uri, *kind);
+                    // (the call waits a frame at least, so that what it logged reaches MessageOut first)
+                    if logged {
+                        wait = wait.max(f64::MIN_POSITIVE);
+                    }
+                    Some((false, loads))
+                }
                 Asset::Uri(uri) if !source::known_animation(engine, uri) => content_provider::preload_uri(engine, uri, again).map(|loads| (false, loads)),
                 _ => source::preloaded(engine, uri, again),
             };
@@ -551,7 +581,7 @@ pub(crate) fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: b
         }
         reports.push(Some(report));
     }
-    ((!fetching).then_some(wait), reports)
+    ((!fetching).then_some(wait), reports, never)
 }
 
 fn load(lua: &Lua, engine: &Rc<Engine>, shared: &Shared, names: &Names, owner: InstanceId, args: &Args) -> Result<LuaMultiValue, Flow> {

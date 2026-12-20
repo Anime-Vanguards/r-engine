@@ -1,0 +1,58 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 56 of 56 lines all 2 sessions print alike; frame time 242.7 fps (mean 4.12 ms, sd 0.90 ms, 1.98-6.05 ms over 60 Heartbeats) / 238.5 fps (mean 4.19 ms, sd 0.71 ms, 2.99-6.00 ms over 60 Heartbeats); recording parity/studio_preload_properties/2026-12-20-202112-12a293
+# captured: 2026-12-20
+Animation.AnimationId returned callback [1 Failure] after Failure
+Beam.Texture returned callback [1 Failure] after Failure
+CharacterMesh.BaseTextureContent returned callback [] after None
+CharacterMesh.MeshContent returned callback [] after None
+CharacterMesh.OverlayTextureContent returned callback [] after None
+ClickDetector.CursorIcon returned callback [] after None
+Decal.ColorMap returned callback [1 Failure] after Failure
+Decal.Texture returned callback [1 Failure] after Failure
+Decal.TextureContent returned callback [1 Failure] after Failure
+DragDetector.ActivatedCursorIcon returned callback [] after None
+FloorWire.Texture returned callback [1 Failure] after Failure
+ImageButton.HoverImage returned callback [] after None
+ImageButton.Image returned callback [1 Failure] after Failure
+ImageButton.PressedImage returned callback [] after None
+ImageLabel.Image returned callback [1 Failure] after Failure
+ImageLabel.ImageContent returned callback [1 Failure] after Failure
+MeshPart.TextureID returned callback [1 Failure] after Failure
+Pants.PantsTemplate returned callback [1 Failure, 1 Failure] after Failure
+ParticleEmitter.Texture returned callback [1 Failure] after Failure
+ScrollingFrame.BottomImage returned callback [1 Failure, rbxasset://textures/ui/Scroll/scroll-middle.png Success, rbxasset://textures/ui/Scroll/scroll-top.png Success] after Failure
+ScrollingFrame.MidImage returned callback [1 Failure, rbxasset://textures/ui/Scroll/scroll-bottom.png Success, rbxasset://textures/ui/Scroll/scroll-top.png Success] after Failure
+ScrollingFrame.TopImage returned callback [1 Failure, rbxasset://textures/ui/Scroll/scroll-bottom.png Success, rbxasset://textures/ui/Scroll/scroll-middle.png Success] after Failure
+Shirt.ShirtTemplate returned callback [1 Failure, 1 Failure] after Failure
+ShirtGraphic.Graphic returned callback [1 Failure] after Failure
+Sky.MoonTextureId returned callback [rbxasset://textures/sky/sky512_bk.tex Success, rbxasset://textures/sky/sky512_dn.tex Success, rbxasset://textures/sky/sky512_ft.tex Success, rbxasset://textures/sky/sky512_lf.tex Success, rbxasset://textures/sky/sky512_rt.tex Success, rbxasset://textures/sky/sky512_up.tex Success] after None
+Sky.SkyboxBk returned callback [1 Failure, rbxasset://textures/sky/sky512_dn.tex Success, rbxasset://textures/sky/sky512_ft.tex Success, rbxasset://textures/sky/sky512_lf.tex Success, rbxasset://textures/sky/sky512_rt.tex Success, rbxasset://textures/sky/sky512_up.tex Success] after Failure
+Sky.SkyboxUp returned callback [1 Failure, rbxasset://textures/sky/sky512_bk.tex Success, rbxasset://textures/sky/sky512_dn.tex Success, rbxasset://textures/sky/sky512_ft.tex Success, rbxasset://textures/sky/sky512_lf.tex Success, rbxasset://textures/sky/sky512_rt.tex Success] after Failure
+Sky.SunTextureId returned callback [rbxasset://textures/sky/sky512_bk.tex Success, rbxasset://textures/sky/sky512_dn.tex Success, rbxasset://textures/sky/sky512_ft.tex Success, rbxasset://textures/sky/sky512_lf.tex Success, rbxasset://textures/sky/sky512_rt.tex Success, rbxasset://textures/sky/sky512_up.tex Success] after None
+Sound.AudioContent returned callback [1 Success] after Success
+Sound.SoundId returned callback [1 Success] after Success
+SpecialMesh.MeshId returned callback [1 Failure] after Failure
+SpecialMesh.TextureId returned callback [1 Failure] after Failure
+Texture.Texture returned callback [1 Failure] after Failure
+Tool.TextureId returned callback [] after None
+Trail.Texture returned callback [1 Failure] after Failure
+AudioPlayer.Asset returned callback [] after None
+UIDragDetector.CursorIcon returned callback [] after None
+VideoFrame.Video returned callback [1 Success] after Success
+WrapTextureTransfer.ReferenceCageMeshContent returned callback [] after None
+sound_then_image returned callback [1 Success, 2 Failure] after Success Failure
+image_then_sound returned callback [1 Failure, 2 Success] after Failure Success
+mesh_then_mesh returned callback [1 Failure, 2 Failure] after Failure Failure
+tree returned callback [1 Failure, 2 Failure, 3 Success] after Failure Failure Success
+one_id_twice returned callback [1 Failure, 1 Failure] after Failure None
+one_instance_listed_twice returned callback [1 Failure, 1 Failure] after Failure
+two_ids_of_one returned callback [1 Failure, 2 Failure] after Failure Failure
+Decal.Texture of an asset returned callback [1 Success] after Success
+ImageLabel.Image of an asset returned callback [1 Success] after Success
+SpecialMesh.MeshId of an asset returned callback [1 Success] after Success
+SpecialMesh.MeshId of a rig's asset returned callback [1 Success] after Success
+Decal.Texture of no asset returned callback [1 Failure] after Failure
+ImageLabel.Image of no asset returned callback [1 Failure] after Failure
+SpecialMesh.MeshId of no asset returned callback [1 Failure] after Failure
+logged MessageError Failed to load video <id>: Request failed
+logged MessageError MeshContentProvider failed to process <id> because 'could not fetch'
+logged MessageWarning Asset <id> is only supported in Studio

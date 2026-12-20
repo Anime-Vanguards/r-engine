@@ -1,0 +1,14 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 12 of 12 lines all 2 sessions print alike; frame time 240 fps (mean 4.17 ms, sd 0.84 ms, 1.00-6.04 ms over 60 Heartbeats) / 241 fps (mean 4.15 ms, sd 0.70 ms, 2.01-5.04 ms over 60 Heartbeats); recording parity/studio_preload_files/2026-12-20-192410-06762a
+# captured: 2026-12-20
+image text before None returned callback [the id Success] after Success
+sound text before None returned callback [the id Failure] after Failure
+mesh text before None returned callback [the id Failure] after Failure
+Decal before None returned callback [the id Success] after Success
+ImageLabel before None returned callback [the id Success] after Success
+Sound before None returned callback [the id Success] after Success
+SpecialMesh before None returned callback [the id Success] after Success
+missing Decal before None returned callback [the id Failure] after Failure
+missing ImageLabel before None returned callback [the id Failure] after Failure
+missing Sound before None returned callback [the id Success] after Success
+missing SpecialMesh before None returned callback [the id Failure] after Failure
+missing Animation before None returned callback [the id Failure] after Failure

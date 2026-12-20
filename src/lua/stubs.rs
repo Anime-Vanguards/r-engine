@@ -1273,7 +1273,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 }
             }
             let (indices, items): (Vec<_>, Vec<_>) = ids.into_iter().unzip();
-            let (wait, reports) = crate::animation::preload_items(&e, &items, again.unwrap_or(true));
+            let (wait, reports, never) = crate::animation::preload_items(&e, &items, again.unwrap_or(true));
             let found = lua.create_table()?;
             for (index, report) in indices.into_iter().zip(reports) {
                 let Some(report) = report else { continue };
@@ -1283,7 +1283,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 }
                 found.raw_set(index, list)?;
             }
-            Ok((wait, found))
+            Ok((wait, found, never))
         })?,
     )?;
     // EditableImage pixels (crate::images): an asset's or file's as (width, height, buffer), else nil

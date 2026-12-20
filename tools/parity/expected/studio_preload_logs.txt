@@ -1,0 +1,17 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 15 of 15 lines all 2 sessions print alike; frame time 238.5 fps (mean 4.19 ms, sd 0.82 ms, 2.01-6.02 ms over 60 Heartbeats) / 239.6 fps (mean 4.17 ms, sd 0.88 ms, 1.99-6.02 ms over 60 Heartbeats); recording parity/studio_preload_logs/2026-12-20-203820-315bd9
+# captured: 2026-12-20
+sound returned Success []
+sound made only made None []
+video returned Success [waiting MessageWarning Asset <id> is only supported in Studio | waiting MessageError Failed to load video <id>: Request failed]
+video made only made None []
+mesh .mesh returned Failure [waiting MessageError MeshContentProvider failed to process <id> because 'could not fetch']
+mesh .png returned Failure [waiting MessageError MeshContentProvider failed to process <id> because 'could not fetch']
+mesh made only made None []
+image returned Failure []
+image made only made None []
+animation returned Failure []
+audio player returned None []
+audio player made only made None []
+character mesh returned None []
+cage returned None []
+text sound returned Failure []

@@ -147,6 +147,18 @@
 			"why": "an empty id's status is the session's: a Studio 0.751 play test's server reads Failure (both sessions), its clients Failure in one session and None in the next with nothing a script did changing it, and a server our own automation tool ran reads None (two sessions); r-engine, where nothing has asked for an empty id, reads None"
 		}
 	],
+	"studio_preload_properties": [
+		{
+			"line": "SpecialMesh.MeshId of no asset ",
+			"why": "an image or a mesh named by an asset id loads here as soon as the id is well formed (r-engine downloads neither); Studio fails one that no asset has"
+		}
+	],
+	"studio_preload_files": [
+		{
+			"line": "SpecialMesh before ",
+			"why": "Studio loads rbxasset://fonts/sword.mesh, which no file of its install holds; r-engine goes by the install's own files"
+		}
+	],
 	"events_fired": [
 		{
 			"line": "step item-changed",

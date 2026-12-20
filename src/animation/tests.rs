@@ -971,6 +971,107 @@ fn preload_and_playback_share_asset_status() {
     let _ = std::fs::remove_dir_all(&directory);
 }
 
+/// PreloadAsync of Roblox's own content files as a Studio 0.751 play test's client and server end them (studio_preload_files.luau,
+/// studio_preload_no_asset.luau and studio_preload_logs.luau): a text id is fetched as an image, a Sound's file and a video's read
+/// Success, there or not, a missing mesh or video logs, and on a server an image never ends: no callback, no status, and the call waits.
+#[test]
+fn preloaded_content_files_end_as_on_a_client_and_an_image_never_ends_on_a_server() {
+    let install = std::env::temp_dir().join(format!("r-engine-preload-install-{}", std::process::id()));
+    for (folder, file) in [("textures", "there.png"), ("sounds", "there.wav"), ("fonts", "there.mesh")] {
+        let folder = install.join("content").join(folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join(file), b"-").unwrap();
+    }
+    let script = r#"
+        local Provider = game:GetService("ContentProvider")
+        local function Preload(Label, Id, Item)
+            local Seen, Outcome = {}, "waits"
+            local Thread = task.spawn(function()
+                Provider:PreloadAsync({ Item }, function(Given, Final)
+                    assert(Given == Id, Given)
+                    table.insert(Seen, Final.Name)
+                end)
+                Outcome = "returned"
+            end)
+            for _ = 1, 5 do
+                task.wait()
+            end
+            if Outcome == "waits" then
+                task.cancel(Thread)
+            end
+            print(Label, Outcome, table.concat(Seen, ","), Provider:GetAssetFetchStatus(Id).Name)
+        end
+        local function Through(Class, Property, Id)
+            local Item = Instance.new(Class)
+            Item[Property] = Id
+            Preload(Class .. " " .. string.match(Id, "[^/]+$"), Id, Item)
+        end
+        for _, Id in { "rbxasset://textures/there.png", "rbxasset://textures/gone.png", "rbxasset://sounds/there.wav", "rbxasset://fonts/there.mesh", "no id" } do
+            Preload("text " .. string.match(Id, "[^/]+$"), Id, Id)
+        end
+        Preload("empty text", "", "")
+        -- (a file of its own each: a status stays)
+        Through("Decal", "Texture", "RBXASSET://textures/there.png")
+        Through("ImageLabel", "Image", "rbxasset://textures/gone too.png")
+        Through("Sound", "SoundId", "rbxasset://sounds/gone.wav")
+        Through("SpecialMesh", "MeshId", "RBXASSET://fonts/there.mesh")
+        Through("SpecialMesh", "MeshId", "rbxasset://fonts/gone.mesh")
+        Through("Animation", "AnimationId", "rbxasset://gone")
+        Through("VideoFrame", "Video", "rbxasset://videos/gone.webm")
+    "#;
+    let lines = |run_context: crate::RunContext| {
+        let engine = Engine::new(Options { mode: "play".into(), run_context, local_player: false, ..Options::default() }).expect("engine");
+        let lua = Lua::new();
+        engine_lua::start(&lua, &engine).expect("start");
+        let lines = crate::player_scripts::tests::with_install(Some(install.clone()), || run(&lua, &engine, script, 3.0));
+        let logged: Vec<_> = lines.iter().filter(|line| line.starts_with("warn: ") || line.starts_with("error: ")).cloned().collect();
+        assert_eq!(
+            logged,
+            [
+                "error: MeshContentProvider failed to process rbxasset://fonts/gone.mesh because 'could not fetch'",
+                "warn: Asset rbxasset://videos/gone.webm is only supported in Studio",
+                "error: Failed to load video rbxasset://videos/gone.webm: Request failed",
+            ],
+        );
+        lines.into_iter().filter(|line| line.starts_with("print: ")).collect::<Vec<_>>()
+    };
+    let both = [
+        "Sound gone.wav returned Success Success",
+        "SpecialMesh there.mesh returned Success Success",
+        "SpecialMesh gone.mesh returned Failure Failure",
+        "Animation gone returned Failure Failure",
+        "VideoFrame gone.webm returned Success Success",
+    ];
+    let expected = |images: [&str; 8]| -> Vec<String> { images.iter().chain(&both).map(|line| format!("print: {line}")).collect() };
+    assert_eq!(
+        lines(crate::RunContext::Client),
+        expected([
+            "text there.png returned Success Success",
+            "text gone.png returned Failure Failure",
+            "text there.wav returned Failure Failure",
+            "text there.mesh returned Failure Failure",
+            "text no id returned Failure Failure",
+            "empty text returned  None",
+            "Decal there.png returned Success Success",
+            "ImageLabel gone too.png returned Failure Failure",
+        ]),
+    );
+    assert_eq!(
+        lines(crate::RunContext::Server),
+        expected([
+            "text there.png waits  None",
+            "text gone.png waits  None",
+            "text there.wav waits  None",
+            "text there.mesh waits  None",
+            "text no id waits  None",
+            "empty text returned  None",
+            "Decal there.png waits  None",
+            "ImageLabel gone too.png waits  None",
+        ]),
+    );
+    let _ = std::fs::remove_dir_all(&install);
+}
+
 #[test]
 fn an_asset_arrives_after_its_first_fetch() {
     let directory = std::env::temp_dir().join(format!("r-engine-animation-fetch-{}", std::process::id()));

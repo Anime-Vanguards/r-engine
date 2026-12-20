@@ -1,11 +1,15 @@
 //! ContentProvider's per-engine view of asset requests. See Roblox's ContentProvider documentation:
 //! GetAssetFetchStatus, GetAssetFetchStatusChangedSignal and the final status passed to PreloadAsync.
 
-use std::cell::RefCell;
+use std::{cell::RefCell, path::PathBuf, rc::Rc};
 
 use rustc_hash::FxHashMap;
 
-use crate::{Engine, State, instance, signal::SignalId, value::{Str, Value}};
+use crate::{
+    ClassId, Engine, InstanceId, NameId, Reflection, State, instance,
+    signal::SignalId,
+    value::{Str, Value},
+};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Status {
@@ -30,17 +34,165 @@ struct Request {
     signal: Option<SignalId>,
 }
 
+/// What PreloadAsync fetches a content property's id as
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Kind {
+    Image,
+    Mesh,
+    Video,
+}
+
+/// The content properties PreloadAsync fetches, beside a Sound's and an Animation's, each with the Content property that is the same
+/// value, in the order an instance's are fetched (measured in Studio 0.751, a play test's client and server, two sessions alike:
+/// tools/parity/probes/studio_preload_properties.luau). A class's default counts: a ScrollingFrame's three images and a Sky's six faces
+/// are fetched as they are. Not fetched there: a Sky's sun and moon, an ImageButton's hover and pressed images, a Tool's icon, cursor
+/// icons, a CharacterMesh's, an AudioPlayer's and a cage mesh. Each reference is called back on its own, and a clothing template twice.
+const PROPERTIES: &[(&str, &str, Option<&str>, Kind)] = &[
+    ("Beam", "Texture", Some("TextureContent"), Kind::Image),
+    ("Decal", "Texture", Some("TextureContent"), Kind::Image),
+    ("Decal", "ColorMap", Some("ColorMapContent"), Kind::Image),
+    ("FloorWire", "Texture", None, Kind::Image),
+    ("ImageButton", "Image", Some("ImageContent"), Kind::Image),
+    ("ImageLabel", "Image", Some("ImageContent"), Kind::Image),
+    ("MeshPart", "TextureID", Some("TextureContent"), Kind::Image),
+    ("Pants", "PantsTemplate", Some("PantsTemplateContent"), Kind::Image),
+    ("Pants", "PantsTemplate", Some("PantsTemplateContent"), Kind::Image),
+    ("Shirt", "ShirtTemplate", Some("ShirtTemplateContent"), Kind::Image),
+    ("Shirt", "ShirtTemplate", Some("ShirtTemplateContent"), Kind::Image),
+    ("ShirtGraphic", "Graphic", Some("TextureContent"), Kind::Image),
+    ("ParticleEmitter", "Texture", Some("TextureContent"), Kind::Image),
+    ("ScrollingFrame", "TopImage", Some("TopImageContent"), Kind::Image),
+    ("ScrollingFrame", "MidImage", Some("MidImageContent"), Kind::Image),
+    ("ScrollingFrame", "BottomImage", Some("BottomImageContent"), Kind::Image),
+    ("Sky", "SkyboxBk", Some("SkyboxBackContent"), Kind::Image),
+    ("Sky", "SkyboxDn", Some("SkyboxDownContent"), Kind::Image),
+    ("Sky", "SkyboxFt", Some("SkyboxFrontContent"), Kind::Image),
+    ("Sky", "SkyboxLf", Some("SkyboxLeftContent"), Kind::Image),
+    ("Sky", "SkyboxRt", Some("SkyboxRightContent"), Kind::Image),
+    ("Sky", "SkyboxUp", Some("SkyboxUpContent"), Kind::Image),
+    ("FileMesh", "MeshId", Some("MeshContent"), Kind::Mesh),
+    ("FileMesh", "TextureId", Some("TextureContent"), Kind::Image),
+    ("Trail", "Texture", Some("TextureContent"), Kind::Image),
+    ("VideoFrame", "Video", Some("VideoContent"), Kind::Video),
+];
+
+/// A property of [`PROPERTIES`], with its Content twin
+type Held = (NameId, Option<NameId>, Kind);
+
 #[derive(Default)]
-struct Requests(RefCell<FxHashMap<String, Request>>);
+struct Requests {
+    requests: RefCell<FxHashMap<String, Request>>,
+    /// The [`PROPERTIES`] each class asked of has
+    held: RefCell<FxHashMap<ClassId, Rc<[Held]>>>,
+    /// The user's own Studio install, looked for once ([`content_file`])
+    install: std::cell::OnceCell<Option<PathBuf>>,
+}
 
 impl crate::Extension for Requests {
     fn teardown(&self) {
-        self.0.borrow_mut().clear();
+        self.requests.borrow_mut().clear();
     }
 }
 
+fn extension(engine: &Engine) -> &Requests {
+    engine.extension_or_insert_with(Requests::default)
+}
+
 fn requests(engine: &Engine) -> &RefCell<FxHashMap<String, Request>> {
-    &engine.extension_or_insert_with(Requests::default).0
+    &extension(engine).requests
+}
+
+fn held_by(reflection: &Reflection, class: ClassId) -> Rc<[Held]> {
+    let of = |&(owner, name, twin, kind): &(&str, &str, Option<&str>, Kind)| {
+        let name = reflection.is_a(class, owner).then(|| reflection.name_id(name)).flatten()?;
+        Some((name, twin.and_then(|twin| reflection.name_id(twin)), kind))
+    };
+    PROPERTIES.iter().filter_map(of).collect()
+}
+
+/// The images and meshes instance `id` names, in the order of [`PROPERTIES`]: what PreloadAsync fetches of it beside a Sound's and an
+/// Animation's asset
+pub(crate) fn held(engine: &Engine, state: &State, id: InstanceId, found: &mut Vec<(String, Kind)>) {
+    let class = state.dom.at(id).class;
+    let held = Rc::clone(extension(engine).held.borrow_mut().entry(class).or_insert_with(|| held_by(&engine.reflection, class)));
+    for &(name, twin, kind) in held.iter() {
+        let text = |value: &Value| match value {
+            Value::String(uri) => Some(uri.to_str_lossy().into_owned()),
+            Value::Content(content) => content.uri().map(|uri| uri.to_str_lossy().into_owned()),
+            _ => None,
+        };
+        // (what was written to either of the two, else the class's default)
+        let names = || [Some(name), twin].into_iter().flatten();
+        let instance = state.dom.at(id);
+        let uri = if names().any(|name| instance.stored(name).is_some()) {
+            names().filter_map(|name| text(instance.stored(name)?)).find(|uri| !uri.is_empty())
+        } else {
+            names().filter_map(|name| text(state.dom.raw_get(id, name)?)).find(|uri| !uri.is_empty())
+        };
+        if let Some(uri) = uri {
+            found.push((uri, kind));
+        }
+    }
+}
+
+/// Whether the content folder of the user's own Studio install holds the file an `rbxasset://` id names; None without an install
+fn content_file(engine: &Engine, path: &str) -> Option<bool> {
+    let path = path.replace('\\', "/");
+    // (a file of that folder, not a path out of it)
+    if path.split('/').any(|part| part.is_empty() || part == "." || part == ".." || part.contains(':')) {
+        return Some(false);
+    }
+    let root = extension(engine).install.get_or_init(crate::player_scripts::install).as_ref()?;
+    Some([root.join("content"), root.join("PlatformContent").join("pc")].iter().any(|folder| {
+        let file = folder.join(&path);
+        crate::files::note(&file);
+        crate::files::is_file(&file)
+    }))
+}
+
+/// Whether content id `uri` names a file of Roblox's own content folder
+pub(crate) fn is_content_file(uri: &str) -> bool {
+    uri.trim().get(..11).is_some_and(|scheme| scheme.eq_ignore_ascii_case("rbxasset://"))
+}
+
+/// Whether content id `uri` loads as a picture, a mesh or a video. An `rbxasset://` picture or mesh does when it is one of `kind` by its
+/// name and is there (without an install its name alone says), and a video file always does, there or not. r-engine draws none of them,
+/// so it downloads none: a well-formed asset id is taken to load. A client fails one that no asset has (Studio 0.751), and those lines of
+/// studio_preload_properties are known differences.
+pub(crate) fn loads_as(engine: &Engine, uri: &str, kind: Kind) -> bool {
+    if !is_content_file(uri) {
+        return crate::content_id::asset(uri).is_some();
+    }
+    let path = &uri.trim()[11..];
+    if kind == Kind::Video {
+        return true;
+    }
+    let extension = path.rsplit_once('.').map_or(String::new(), |(_, extension)| extension.to_ascii_lowercase());
+    let fits = match kind {
+        Kind::Image => matches!(extension.as_str(), "png" | "jpg" | "jpeg" | "tga" | "bmp" | "dds" | "tex"),
+        Kind::Mesh => extension == "mesh",
+        Kind::Video => true,
+    };
+    fits && content_file(engine, path).unwrap_or(true)
+}
+
+/// What PreloadAsync's fetch of image, mesh or video `uri` comes to ([`loads_as`]), and whether it logged, as a client and a server do
+/// (Studio 0.751, tools/parity/probes/studio_preload_logs.luau): a mesh file that does not load says it could not be fetched, and a video
+/// file that is not there gives a warning and an error, though its fetch reads Success. Both arrive while the call still waits.
+pub(crate) fn fetch(engine: &Engine, uri: &str, kind: Kind) -> (bool, bool) {
+    let loads = loads_as(engine, uri, kind);
+    if !is_content_file(uri) {
+        return (loads, false);
+    }
+    match kind {
+        Kind::Mesh if !loads => engine.output("error", format!("MeshContentProvider failed to process {uri} because 'could not fetch'"), None),
+        Kind::Video if content_file(engine, &uri.trim()[11..]) != Some(true) => {
+            engine.warn(format!("Asset {uri} is only supported in Studio"));
+            engine.output("error", format!("Failed to load video {uri}: Request failed"), None);
+        }
+        Kind::Image | Kind::Mesh | Kind::Video => return (loads, false),
+    }
+    (loads, true)
 }
 
 fn key(uri: &str) -> &str {
@@ -92,9 +244,13 @@ pub(crate) fn finish(engine: &Engine, uri: &str, loaded: bool) {
 }
 
 /// A direct URI has no property to identify its type. Reuse an existing typed cache, otherwise request
-/// the bytes without putting a possibly non-animation file in the clip cache.
+/// the bytes without putting a possibly non-animation file in the clip cache. A client fetches it as an image: an `rbxasset://` sound
+/// or mesh that is there fails (tools/parity/probes/studio_preload_files.luau).
 pub(crate) fn preload_uri(engine: &Engine, uri: &str, again: bool) -> Option<bool> {
     use crate::{fetches::{Have, Wanted}, files};
+    if is_content_file(uri) {
+        return Some(loads_as(engine, uri, Kind::Image));
+    }
     let Some(asset) = crate::content_id::asset(uri) else { return Some(false) };
     let state = crate::state_dir(&engine.options.repo);
     let stem = asset.file_stem();

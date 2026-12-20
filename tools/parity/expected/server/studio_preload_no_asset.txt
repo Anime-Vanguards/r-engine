@@ -1,0 +1,14 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 12 of 12 lines all 2 sessions print alike; frame time 148.9 fps (mean 6.72 ms, sd 6.98 ms, 2.97-44.84 ms over 60 Heartbeats) / 238.7 fps (mean 4.19 ms, sd 0.94 ms, 1.99-6.02 ms over 60 Heartbeats); recording parity-server/studio_preload_no_asset/2026-12-20-183120-461f2b
+# captured: 2026-12-20
+empty list returned callback []
+empty text returned callback []
+ImageLabel returned callback []
+"rbxasset://textures/parity_missing.png" None
+"rbxasset://textures/parity_missing.png" still waiting callback []
+"rbxasset://textures/parity_missing.png" None
+"rbxasset://textures/parity_missing.png" again still waiting callback []
+"parity no id" None
+"parity no id" still waiting callback []
+"parity no id" None
+"parity no id" again still waiting callback []
+both still waiting callback []
