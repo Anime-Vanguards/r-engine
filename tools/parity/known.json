@@ -9,40 +9,6 @@
 			"why": "the easing's float32 form: Elastic InOut fits the client in 18 of 19 values and Bounce InOut in 16 (Penner's forms with the client's mirror); open as ANIM-EASE-INOUT-DIGITS"
 		}
 	],
-	"argument_checks_emulated": [
-		{
-			"line": "AssetService.CreateEditableImage |",
-			"why": "r-engine's EditableImage and EditableMesh are Instances (typeof \"Instance\"), a client's Objects (typeof \"Object\"): the calls that run answer ok(Object) there; the arguments' casts match (EDITABLE-OBJECT-TYPEOF)"
-		},
-		{
-			"line": "AssetService.CreateEditableMesh |",
-			"why": "r-engine's EditableImage and EditableMesh are Instances (typeof \"Instance\"), a client's Objects (typeof \"Object\"): the calls that run answer ok(Object) there; the arguments' casts match (EDITABLE-OBJECT-TYPEOF)"
-		},
-		{
-			"line": "CollectionService.AddTag |",
-			"why": "CollectionService's AddTag, HasTag and RemoveTag check their arguments their own way: given a value that is no Instance and a nil tag a client does nothing (HasTag answers false), where r-engine raises the tag's \"Argument 3 missing or nil\", measured for an Instance in collection_tags.luau (ARGS-TAGS-NO-INSTANCE)"
-		},
-		{
-			"line": "CollectionService.HasTag |",
-			"why": "CollectionService's AddTag, HasTag and RemoveTag check their arguments their own way: given a value that is no Instance and a nil tag a client does nothing (HasTag answers false), where r-engine raises the tag's \"Argument 3 missing or nil\", measured for an Instance in collection_tags.luau (ARGS-TAGS-NO-INSTANCE)"
-		},
-		{
-			"line": "CollectionService.RemoveTag |",
-			"why": "CollectionService's AddTag, HasTag and RemoveTag check their arguments their own way: given a value that is no Instance and a nil tag a client does nothing (HasTag answers false), where r-engine raises the tag's \"Argument 3 missing or nil\", measured for an Instance in collection_tags.luau (ARGS-TAGS-NO-INSTANCE)"
-		},
-		{
-			"line": "Instance.FindFirstChild |",
-			"why": "a client casts FindFirstChild's and FindFirstChildWhichIsA's recursive argument as a bool (\"Unable to cast Array to bool\"); r-engine's inline call (lua/raw.rs) and its behaviour read the value's truth (ARGS-FIND-RECURSIVE)"
-		},
-		{
-			"line": "Instance.FindFirstChildWhichIsA |",
-			"why": "a client casts FindFirstChild's and FindFirstChildWhichIsA's recursive argument as a bool (\"Unable to cast Array to bool\"); r-engine's inline call (lua/raw.rs) and its behaviour read the value's truth (ARGS-FIND-RECURSIVE)"
-		},
-		{
-			"line": "Instance.findFirstChild |",
-			"why": "a client casts FindFirstChild's and FindFirstChildWhichIsA's recursive argument as a bool (\"Unable to cast Array to bool\"); r-engine's inline call (lua/raw.rs) and its behaviour read the value's truth (ARGS-FIND-RECURSIVE)"
-		}
-	],
 	"assembly_motion": [
 		{
 			"line": "pairs joined X1 root=X2 linear=0 -2.24999976 -2 angular=0 0 0.75 velocity=0 -4.5 -2 rotvelocity=0 0 0.75",
@@ -627,12 +593,6 @@
 			"why": "a running engine's DescendantAdded and DescendantRemoving during the apply: a description's colour writes give it BodyPartDescription children r-engine does not make, and ApplyDescriptionReset builds every body part and Animate's values again (r-engine reports that as not emulated)"
 		}
 	],
-	"lifetime": [
-		{
-			"line": "weak-values-left Closure,DelayedThread,EnumItem,HeldByHandler,HeldByOther,InWorld,String,Vector3",
-			"why": "garbage collection: r-engine keeps a table and a signal a script dropped one collection longer than a client"
-		}
-	],
 	"logservice_text": [
 		{
 			"line": "nested-functions out MessageError[@41: parity-text named] trace [Players.Player.PlayerScripts.HarnessProbes.P005, line 276 - function Named / Players.Player.PlayerScripts.HarnessProbes.P005, line 279 - function Outer / ]",
@@ -985,14 +945,6 @@
 		{
 			"line": "service Terrain.",
 			"why": "read-only property: Terrain's CurrentPhysicalProperties, ExtentsSize (2044 252 2044), IsSmooth, MaxExtents, ResizeIncrement, ResizeableFaces and SpecificGravity have values in a client; r-engine reads nil or 0"
-		},
-		{
-			"line": "service Lighting.LightingStyle EnumItem(Enum.LightingStyle.Soft)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"service Lighting.LightingStyle EnumItem(Enum.LightingStyle.Realistic)\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "service Lighting.PrioritizeLightingQuality false",
-			"why": "Studio 0.751 prints this line; r-engine prints \"service Lighting.PrioritizeLightingQuality true\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
 			"line": "service LocalizationService.SystemLocaleId \"en-150\"",
@@ -1406,7 +1358,7 @@
 	"context_action_covers": [
 		{
 			"line": "Enum.UserInputType.Keyboard 268 | ",
-			"why": "how many of the listed inputs a Keyboard binding covers: 268 in Studio 0.751, 259 in r-engine; which nine differ is not worked out (recording 2026-12-17)"
+			"why": "Studio 0.751 lists 292 KeyCodes (268 the keyboard's and 24 the gamepad's here) and r-engine's API data, a 0.747 dump, 283 (259 and 24): the nine newer ones are in no public list yet"
 		}
 	],
 	"core_settings": [
@@ -1547,60 +1499,48 @@
 	],
 	"studio_editable_mesh_errors": [
 		{
-			"line": "vertex-limit error Vertex count above limit",
-			"why": "Studio 0.751 prints this line; r-engine prints \"vertex-limit error EditableMesh Error: a mesh can have at most 60000 vertices\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "vertex-five-bones error Too many bone ids provided",
-			"why": "Studio 0.751 prints this line; r-engine prints \"vertex-five-bones ok 5\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "batch-get-mixed error Unexpected EditableMesh id type. Expected Vertex id, received Normal id",
-			"why": "Studio 0.751 prints this line; r-engine prints \"batch-get-mixed error BatchGetValues: ids must all be of one type\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
 			"line": "batch-remove-invalid error @28: attempt to index nil with 'AddVertex'",
-			"why": "Studio 0.751 prints this line; r-engine prints \"batch-remove-invalid error Invalid faceId\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "the probe keeps every mesh it makes, the 60,000-vertex one with them, so Studio's client has used up its editable memory by this case and CreateEditableMesh answers nil, as Roblox's reference says it does then; r-engine keeps no such budget, which differs by device"
 		},
 		{
 			"line": "fixed-clear error @28: attempt to index nil with 'AddVertex'",
-			"why": "Studio 0.751 prints this line; r-engine prints \"fixed-clear error EditableMesh is fixed-size, adding or removing elements is not allowed in-experience\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "the probe keeps every mesh it makes, the 60,000-vertex one with them, so Studio's client has used up its editable memory by this case and CreateEditableMesh answers nil, as Roblox's reference says it does then; r-engine keeps no such budget, which differs by device"
 		},
 		{
 			"line": "fixed-add-vertex error @28: attempt to index nil with 'AddVertex'",
-			"why": "Studio 0.751 prints this line; r-engine prints \"fixed-add-vertex error EditableMesh is fixed-size, adding or removing elements is not allowed in-experience\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "the probe keeps every mesh it makes, the 60,000-vertex one with them, so Studio's client has used up its editable memory by this case and CreateEditableMesh answers nil, as Roblox's reference says it does then; r-engine keeps no such budget, which differs by device"
 		},
 		{
 			"line": "new-corner-alpha error @28: attempt to index nil with 'AddVertex'",
-			"why": "Studio 0.751 prints this line; r-engine prints \"new-corner-alpha ok 1\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "the probe keeps every mesh it makes, the 60,000-vertex one with them, so Studio's client has used up its editable memory by this case and CreateEditableMesh answers nil, as Roblox's reference says it does then; r-engine keeps no such budget, which differs by device"
 		},
 		{
 			"line": "id-debug-strings error @28: attempt to index nil with 'AddVertex'",
-			"why": "Studio 0.751 prints this line; r-engine prints \"id-debug-strings ok v1 f1 n1 u1 c1 b1\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "the probe keeps every mesh it makes, the 60,000-vertex one with them, so Studio's client has used up its editable memory by this case and CreateEditableMesh answers nil, as Roblox's reference says it does then; r-engine keeps no such budget, which differs by device"
 		},
 		{
 			"line": "shared-vertex-lists error @28: attempt to index nil with 'AddVertex'",
-			"why": "Studio 0.751 prints this line; r-engine prints \"shared-vertex-lists ok 2 2 2 2\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "the probe keeps every mesh it makes, the 60,000-vertex one with them, so Studio's client has used up its editable memory by this case and CreateEditableMesh answers nil, as Roblox's reference says it does then; r-engine keeps no such budget, which differs by device"
 		},
 		{
 			"line": "merge-map error @115: attempt to index nil with 'AddVertex'",
-			"why": "Studio 0.751 prints this line; r-engine prints \"merge-map ok 0 0 6\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "the probe keeps every mesh it makes, the 60,000-vertex one with them, so Studio's client has used up its editable memory by this case and CreateEditableMesh answers nil, as Roblox's reference says it does then; r-engine keeps no such budget, which differs by device"
 		},
 		{
 			"line": "corrective-JawDrop-Funneler error @133: attempt to index nil with 'AddBone'",
-			"why": "Studio 0.751 prints this line; r-engine prints \"corrective-JawDrop-Funneler ok 1 1 1\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "the probe keeps every mesh it makes, the 60,000-vertex one with them, so Studio's client has used up its editable memory by this case and CreateEditableMesh answers nil, as Roblox's reference says it does then; r-engine keeps no such budget, which differs by device"
 		},
 		{
 			"line": "corrective-LeftCheekPuff-LeftEyeClosed error @133: attempt to index nil with 'AddBone'",
-			"why": "Studio 0.751 prints this line; r-engine prints \"corrective-LeftCheekPuff-LeftEyeClosed ok 1 1 1\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "the probe keeps every mesh it makes, the 60,000-vertex one with them, so Studio's client has used up its editable memory by this case and CreateEditableMesh answers nil, as Roblox's reference says it does then; r-engine keeps no such budget, which differs by device"
 		},
 		{
 			"line": "corrective-LeftEyeClosed-RightEyeClosed error @133: attempt to index nil with 'AddBone'",
-			"why": "Studio 0.751 prints this line; r-engine prints \"corrective-LeftEyeClosed-RightEyeClosed error Unable to use actions together in a corrective\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "the probe keeps every mesh it makes, the 60,000-vertex one with them, so Studio's client has used up its editable memory by this case and CreateEditableMesh answers nil, as Roblox's reference says it does then; r-engine keeps no such budget, which differs by device"
 		},
 		{
 			"line": "corrective-JawDrop-JawDrop error @133: attempt to index nil with 'AddBone'",
-			"why": "Studio 0.751 prints this line; r-engine prints \"corrective-JawDrop-JawDrop error Unable to use actions together in a corrective\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "the probe keeps every mesh it makes, the 60,000-vertex one with them, so Studio's client has used up its editable memory by this case and CreateEditableMesh answers nil, as Roblox's reference says it does then; r-engine keeps no such budget, which differs by device"
 		}
 	],
 	"studio_fx_links": [
@@ -1621,12 +1561,6 @@
 		{
 			"line": "smooth-cframe ok 0.492493 -0.096901 -0.994446",
 			"why": "Studio 0.751 prints this line; r-engine prints \"smooth-cframe ok 0.492493 -0.096550 -0.995328\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"capability_property_names": [
-		{
-			"line": "Lighting.LightingStyle modified ok true",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Lighting.LightingStyle modified ok false\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"chunk_sharing": [

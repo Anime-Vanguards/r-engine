@@ -595,7 +595,9 @@ fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                     // Past the cut of a chain the thread is not queued; the call returns and Roblox logs an error
                     // (measured in a playing client, Studio 0.744: pcall(task.defer, f) is ok, the chain stops)
                     let message = format!("Maximum re-entrancy depth ({}) exceeded calling task.defer", scheduler::MAX_REENTRANCY);
-                    engine.output("error", message, None);
+                    // (with the caller's stack after it, as an error's: Studio 0.751, a client and a server,
+                    // tools/parity/probes/signal_cut.luau)
+                    engine.output("error", message, Some(super::script_traceback(lua)));
                 }
                 Ok(values([LuaValue::Thread(thread)]))
             })())

@@ -123,40 +123,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"argument_checks_emulated": [
-		{
-			"line": "AssetService.CreateEditableImage |",
-			"why": "r-engine's EditableImage and EditableMesh are Instances (typeof \"Instance\"), a client's Objects (typeof \"Object\"): the calls that run answer ok(Object) there; the arguments' casts match (EDITABLE-OBJECT-TYPEOF)"
-		},
-		{
-			"line": "AssetService.CreateEditableMesh |",
-			"why": "r-engine's EditableImage and EditableMesh are Instances (typeof \"Instance\"), a client's Objects (typeof \"Object\"): the calls that run answer ok(Object) there; the arguments' casts match (EDITABLE-OBJECT-TYPEOF)"
-		},
-		{
-			"line": "CollectionService.AddTag |",
-			"why": "CollectionService's AddTag, HasTag and RemoveTag check their arguments their own way: given a value that is no Instance and a nil tag a client does nothing (HasTag answers false), where r-engine raises the tag's \"Argument 3 missing or nil\", measured for an Instance in collection_tags.luau (ARGS-TAGS-NO-INSTANCE)"
-		},
-		{
-			"line": "CollectionService.HasTag |",
-			"why": "CollectionService's AddTag, HasTag and RemoveTag check their arguments their own way: given a value that is no Instance and a nil tag a client does nothing (HasTag answers false), where r-engine raises the tag's \"Argument 3 missing or nil\", measured for an Instance in collection_tags.luau (ARGS-TAGS-NO-INSTANCE)"
-		},
-		{
-			"line": "CollectionService.RemoveTag |",
-			"why": "CollectionService's AddTag, HasTag and RemoveTag check their arguments their own way: given a value that is no Instance and a nil tag a client does nothing (HasTag answers false), where r-engine raises the tag's \"Argument 3 missing or nil\", measured for an Instance in collection_tags.luau (ARGS-TAGS-NO-INSTANCE)"
-		},
-		{
-			"line": "Instance.FindFirstChild |",
-			"why": "a client casts FindFirstChild's and FindFirstChildWhichIsA's recursive argument as a bool (\"Unable to cast Array to bool\"); r-engine's inline call (lua/raw.rs) and its behaviour read the value's truth (ARGS-FIND-RECURSIVE)"
-		},
-		{
-			"line": "Instance.FindFirstChildWhichIsA |",
-			"why": "a client casts FindFirstChild's and FindFirstChildWhichIsA's recursive argument as a bool (\"Unable to cast Array to bool\"); r-engine's inline call (lua/raw.rs) and its behaviour read the value's truth (ARGS-FIND-RECURSIVE)"
-		},
-		{
-			"line": "Instance.findFirstChild |",
-			"why": "a client casts FindFirstChild's and FindFirstChildWhichIsA's recursive argument as a bool (\"Unable to cast Array to bool\"); r-engine's inline call (lua/raw.rs) and its behaviour read the value's truth (ARGS-FIND-RECURSIVE)"
-		}
-	],
 	"assembly_motion": [
 		{
 			"line": "pairs joined X1 root=X2 linear=0 -2.24999976 -2 angular=0 0 0.75 velocity=0 -4.5 -2 rotvelocity=0 0 0.75",
@@ -200,7 +166,7 @@
 		},
 		{
 			"line": "step bindings PreSimulation | PreSimulation's defer",
-			"why": "Studio 0.751 prints this line; r-engine prints \"memory tags Internal=0 HttpCache=0 Instances=0 Signals=0 LuaHeap=0 Script=0 PhysicsCollision=0 BaseParts=0 GraphicsSolidModels=0 GraphicsMeshParts=0 GraphicsPar...\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "which frame holds a step: a binding runs on one of a 240 fps server's frames in four, and the probe looks at one frame; the recorded sessions' held none, r-engine's does"
 		}
 	],
 	"errors": [
@@ -775,12 +741,6 @@
 			"why": "a running engine's DescendantAdded and DescendantRemoving during the apply: a description's colour writes give it BodyPartDescription children r-engine does not make, and ApplyDescriptionReset builds every body part and Animate's values again (r-engine reports that as not emulated)"
 		}
 	],
-	"lifetime": [
-		{
-			"line": "weak-values-left Closure,DelayedThread,EnumItem,HeldByHandler,HeldByOther,InWorld,String,Vector3",
-			"why": "garbage collection: r-engine keeps a table and a signal a script dropped one collection longer than a client"
-		}
-	],
 	"logservice_text": [
 		{
 			"line": "nested-functions out MessageError[@41: parity-text named] trace [ServerScriptService.HarnessProbes.P005, line 276 - function Named / ServerScriptService.HarnessProbes.P005, line 279 - function Outer / ]",
@@ -1153,14 +1113,6 @@
 		{
 			"line": "service Terrain.",
 			"why": "read-only property: Terrain's CurrentPhysicalProperties, ExtentsSize (2044 252 2044), IsSmooth, MaxExtents, ResizeIncrement, ResizeableFaces and SpecificGravity have values in a client; r-engine reads nil or 0"
-		},
-		{
-			"line": "service Lighting.LightingStyle EnumItem(Enum.LightingStyle.Soft)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"service Lighting.LightingStyle EnumItem(Enum.LightingStyle.Realistic)\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "service Lighting.PrioritizeLightingQuality false",
-			"why": "Studio 0.751 prints this line; r-engine prints \"service Lighting.PrioritizeLightingQuality true\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
 			"line": "service ContentProvider.BaseUrl \"https://www.roblox.com/\"",
@@ -1943,12 +1895,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"datastore-set deepest 300; one more: error Max lua stack size reached\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"capability_property_names": [
-		{
-			"line": "Lighting.LightingStyle modified ok true",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Lighting.LightingStyle modified ok false\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"chunk_sharing": [
 		{
 			"line": "pair cycle true third ReplicatedStorage.ParityShare.Pair1 | fourth ReplicatedStorage.ParityShare.Pair1",
@@ -2426,16 +2372,6 @@
 		{
 			"line": "InfiniteLinear-write Workspace 144 128 12 0.860089362 -0.174348727 -0.47942555 0.0509402752 0.964440823 -0.259343386 0.507593751 0.198636413 0.838386655 1 2 3 0 0 0",
 			"why": "a finite CFrame made from angles: r-engine's rotation differs from Studio 0.751's in the last float digit of two entries; the non-finite writes the probe is about match"
-		}
-	],
-	"studio_attachment_reads": [
-		{
-			"line": "legacy-write true",
-			"why": "a TorsionSpringConstraint's legacy LimitsEnabled write: Studio 0.751 reads LimitsEnabled true and LimitEnabled false after it, r-engine the other way round (not modelled yet)"
-		},
-		{
-			"line": "modern-write false",
-			"why": "a TorsionSpringConstraint's legacy LimitsEnabled write: Studio 0.751 reads LimitsEnabled true and LimitEnabled false after it, r-engine the other way round (not modelled yet)"
 		}
 	],
 	"studio_joint_membership": [

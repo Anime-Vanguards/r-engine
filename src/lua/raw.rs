@@ -847,7 +847,8 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let (values_table, values_ref) = registry_table(lua, &mut keys, None)?;
     let (enums, enums_ref) = registry_table(lua, &mut keys, None)?;
     let (enum_ids, enum_ids_ref) = registry_table(lua, &mut keys, None)?;
-    let (signals, signals_ref) = registry_table(lua, &mut keys, None)?;
+    // (weak, as the instances' is: a signal no script holds goes with the next collection, and a read makes it again)
+    let (signals, signals_ref) = registry_table(lua, &mut keys, Some("v"))?;
     let (functions, functions_ref) = registry_table(lua, &mut keys, None)?;
     let (replacements, replacements_ref) = registry_table(lua, &mut keys, None)?;
     let bridge = Rc::new(BridgeSlot::new(lua)?);
@@ -1115,8 +1116,7 @@ pub fn remember_enum_item(engine: &Engine, item: u32, value: &LuaAnyUserData) ->
     Ok(())
 }
 
-/// Mirrors a signal's userdata into the table C reads.
-/// The userdata of a signal (nil: none yet); `None` without the raw API.
+/// The userdata of a signal (nil: none yet, or collected since no script held it); `None` without the raw API.
 pub fn signal_userdata(engine: &Engine, signal: u32) -> LuaResult<Option<LuaValue>> {
     match api(engine) {
         Some(api) => Ok(Some(api.signals.raw_get(signal as i64 + 1)?)),
@@ -1124,6 +1124,7 @@ pub fn signal_userdata(engine: &Engine, signal: u32) -> LuaResult<Option<LuaValu
     }
 }
 
+/// Mirrors a signal's userdata into the table C reads.
 pub fn remember_signal(engine: &Engine, signal: u32, value: &LuaAnyUserData) -> LuaResult<()> {
     if let Some(api) = api(engine) {
         api.signals.raw_set(signal as i64 + 1, value.clone())?;

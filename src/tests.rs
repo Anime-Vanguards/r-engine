@@ -16456,6 +16456,42 @@ fn step_bindings_run_sixty_times_a_second_at_any_frame_rate() {
     }
 }
 
+/// A signal no script holds goes with the first collection after it was let go, as a client's does (Studio 0.751, a client and a
+/// server: tools/parity/probes/lifetime.luau), though its instance stays; the next read makes one that connects and fires, and one a
+/// script holds stays the same value through collections.
+#[test]
+fn a_dropped_signal_is_collected_and_a_held_one_keeps_its_identity() {
+    let (lua, engine) = start();
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Event = Instance.new("BindableEvent")
+        Event.Name = "Kept"
+        Event.Parent = workspace
+        local Weak = setmetatable({}, { __mode = "v" })
+        shared.Weak, shared.Held, shared.Fired = Weak, Event:GetPropertyChangedSignal("Name"), 0
+        Weak.Dropped = Event.Event
+        assert(Weak.Dropped == Event.Event)
+        Event.Event:Connect(function() shared.Fired += 1 end)
+        "#,
+    );
+    lua.gc_collect().unwrap();
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Event = workspace.Kept
+        assert(shared.Weak.Dropped == nil, "a signal nothing holds is collected")
+        assert(Event:GetPropertyChangedSignal("Name") == shared.Held and Event.Event == Event.Event)
+        Event.Event:Connect(function() shared.Fired += 10 end)
+        Event:Fire()
+        "#,
+    );
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, "assert(shared.Fired == 11, tostring(shared.Fired))");
+}
+
 /// What a client and a server answer at the edges of calls r-engine emulates: a child search casts its recursive flag before the
 /// name, CollectionService's tag calls on a value that is no Instance read no tag, an EditableImage and an EditableMesh are Objects
 /// to typeof (tools/parity/probes/argument_checks_emulated.luau, Studio 0.751), a TorsionSpringConstraint's LimitEnabled is its
