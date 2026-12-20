@@ -1051,12 +1051,6 @@
 			"why": "the runs follow which small steps of the UIScale change TextBounds, whole pixels of a measured text: r-engine's differ by 1 to 4 runs in some frames and the frames end alike; which steps differ is not recorded, open as TEXTBOUNDS-SIGNAL-STEPS"
 		}
 	],
-	"gui_objects_at_position": [
-		{
-			"line": "args [Child,Low,Base,OnBoard] error Argument 2 missing or nil ok 0 ok 14",
-			"why": "the capture session, not a rule: the Studio play test (recording parity gui_objects_at_position) ran its batch one probe after another in one session, and gui_detached (13) and gui_grid_constraints (1), run before this probe, left 14 frames covering (110, 110) in ScreenGuis of the StarterGui; r-engine lists the StarterGui's own ScreenGuis for its call on a client too (src/gui/hit/tests.rs), but runs each probe alone, where the StarterGui holds none. For STUDIO-HARNESS: a probe that puts its own ScreenGui in the StarterGui, or a session that clears it between probes (GUI-AT-POSITION-STARTERGUI)"
-		}
-	],
 	"side_refusals": [
 		{
 			"line": "AvatarCreationService.ValidateUGCAccessoryAsync: waits",
