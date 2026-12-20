@@ -1380,6 +1380,7 @@ fn fresh(lua: &Lua, engine: &Engine, store: &Store, value: LuaValue) -> LuaResul
             time: info.time.clone(),
             easing_style: info.easing_style,
             easing_direction: info.easing_direction,
+            no_direction: info.no_direction,
             repeat_count: info.repeat_count.clone(),
             reverses: info.reverses,
             delay_time: info.delay_time.clone(),

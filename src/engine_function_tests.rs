@@ -102,7 +102,7 @@ fn legacy_spawn_and_delay_call_any_value_when_it_is_due() {
 }
 
 /// TweenService:Create casts the goals, the TweenInfo and the instance in that order; a non-empty string is a TweenInfo of its
-/// number's time; no instance and no goals make a tween that plays without end. TweenInfo writes 0/0 as MSVC does and holds
+/// numbers; no instance and no goals make a tween that plays without end. TweenInfo writes 0/0 as MSVC does and holds
 /// RepeatCount in 32 bits. The GUI tween methods cast their callback and override first, then the time, style, direction and
 /// UDim2s.
 #[test]
@@ -125,6 +125,9 @@ fn tween_methods_cast_their_arguments_as_a_client() {
         assert(E(nil, TweenInfo.new(), { Value = 1 }) == "TweenService:Create failed because Instance is null")
         local Quick = TweenService:Create(V, "x", { Value = 10 })
         assert(Quick.TweenInfo.Time == 0)
+        local Text = TweenService:Create(V, "2 3 4 1", {}).TweenInfo
+        assert(tostring(Text) == "Time:2 DelayTime:3 RepeatCount:4 Reverses:True EasingDirection: EasingStyle:Linear", tostring(Text))
+        assert(select(2, pcall(function() return Text.EasingDirection end)) == "Invalid value for enum EasingDirection")
         Quick:Play()
         local Loose = TweenService:Create(nil, TweenInfo.new(0.05), {})
         assert(Loose.Instance == nil)

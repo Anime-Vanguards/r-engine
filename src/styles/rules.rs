@@ -304,6 +304,7 @@ fn tween_info(lua: &Lua, engine: &Engine, transition: &Transition) -> LuaResult<
         time: LuaValue::Number(transition.time as f64),
         easing_style,
         easing_direction,
+        no_direction: false,
         repeat_count: LuaValue::Number(transition.repeats as f64),
         reverses: transition.reverses,
         delay_time: LuaValue::Number(transition.delay as f64),

@@ -1005,19 +1005,16 @@ fn text_for_key(state: &mut State, names: &Names, tables: &[InstanceId], key: &[
     None
 }
 
-/// How well an entry's Context fits a context instance's full name: how many of their last dot-separated names agree, ASCII
-/// case aside, then how many of those agree in case too (measured: `label` fits `Workspace.Gui.Label`, `A.Label` fits it by
-/// one name, an empty Context by none; for a lone `Label`, `Gui.Label` fits better than `label`)
-fn context_score(context: &[u8], path: &[u8]) -> (usize, usize) {
-    if context.is_empty() {
-        return (0, 0);
-    }
-    let agreeing = context.rsplit(|&byte| byte == b'.').zip(path.rsplit(|&byte| byte == b'.')).take_while(|(a, b)| a.eq_ignore_ascii_case(b));
-    agreeing.fold((0, 0), |(names, exact), (a, b)| (names + 1, exact + usize::from(a == b)))
+/// How well an entry's Context fits a context instance's full name: how many bytes at their ends agree, whole names or not (for
+/// `ReplicatedStorage`, `game` fits by its `e` as `Workspace` does). Of Contexts that fit alike the greatest by its bytes is taken,
+/// so `X.Workspace` comes before `Workspace` for the Workspace itself, and an empty one last (504 answers of
+/// tools/parity/probes/studio_localization_game_context.luau)
+fn context_score(context: &[u8], path: &[u8]) -> usize {
+    context.iter().rev().zip(path.iter().rev()).take_while(|(a, b)| a == b).count()
 }
 
 /// Translate's text: of the first table with an entry of this Source that has a translation for the locale, the translation
-/// of the one whose Context best fits the context (the last of the best), else the text itself (measured)
+/// of the one whose Context best fits the context ([`context_score`]; the last of those alike), else the text itself (measured)
 fn translate_text(state: &mut State, names: &Names, tables: &[InstanceId], text: &[u8], path: &[u8], locale: &[u8]) -> Bytes {
     // (an empty text is never looked up: measured, an entry with a key and no Source does not answer it)
     if text.is_empty() {
@@ -1030,11 +1027,11 @@ fn translate_text(state: &mut State, names: &Names, tables: &[InstanceId], text:
         if candidates.is_empty() {
             continue;
         }
-        let mut best: Option<((usize, usize), &[u8])> = None;
+        let mut best: Option<((usize, &[u8]), &[u8])> = None;
         for entry in candidates {
             // (a translation that is no template is passed over: the Source is the answer then, measured)
             if let Some(found) = translation(entry, locale).filter(|found| parse_template(found).is_ok()) {
-                let score = context_score(&entry.context, path);
+                let score = (context_score(&entry.context, path), &entry.context[..]);
                 if best.is_none_or(|(held, _)| score >= held) {
                     best = Some((score, found));
                 }

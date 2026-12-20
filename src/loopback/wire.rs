@@ -509,6 +509,7 @@ fn object(lua: &Lua, engine: &Engine, wire: &Wire) -> LuaResult<LuaValue> {
             time: LuaValue::Number(*time),
             easing_style: *style,
             easing_direction: *direction,
+            no_direction: false,
             repeat_count: LuaValue::Number(*repeats),
             reverses: *reverses,
             delay_time: LuaValue::Number(*delay),

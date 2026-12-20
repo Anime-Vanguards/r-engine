@@ -123,6 +123,8 @@ pub struct LTweenInfo {
     pub time: LuaValue,
     pub easing_style: EnumItemId,
     pub easing_direction: EnumItemId,
+    /// The direction a script reads is no enum item (a string's TweenInfo, TweenService:Create); it plays as `easing_direction`
+    pub no_direction: bool,
     pub repeat_count: LuaValue,
     pub reverses: bool,
     pub delay_time: LuaValue,
@@ -159,6 +161,7 @@ impl LTweenInfo {
             time: LuaValue::Number(value.time),
             easing_style: value.easing_style,
             easing_direction: value.easing_direction,
+            no_direction: false,
             repeat_count: LuaValue::Number(value.repeat_count),
             reverses: value.reverses,
             delay_time: LuaValue::Number(value.delay_time),
@@ -1472,6 +1475,7 @@ fn register_tween_info(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             match &*key.as_bytes() {
                 b"Time" => return Ok(values([info.time.clone()])),
                 b"EasingStyle" => return Ok(values([enum_item_value(lua, &e, info.easing_style)?])),
+                b"EasingDirection" if info.no_direction => return raise_plain("Invalid value for enum EasingDirection"),
                 b"EasingDirection" => return Ok(values([enum_item_value(lua, &e, info.easing_direction)?])),
                 b"RepeatCount" => return Ok(values([info.repeat_count.clone()])),
                 b"Reverses" => return Ok(values([LuaValue::Boolean(info.reverses)])),
@@ -1499,7 +1503,7 @@ fn register_tween_info(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             time(&info.delay_time)?,
             string_of(lua, &info.repeat_count)?,
             if info.reverses { "True" } else { "False" },
-            engine.reflection.enum_item_info(info.easing_direction).name,
+            if info.no_direction { "" } else { &*engine.reflection.enum_item_info(info.easing_direction).name },
             engine.reflection.enum_item_info(info.easing_style).name,
         ))
     })?;
@@ -1594,6 +1598,7 @@ fn register_tween_info(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 time: LuaValue::Number(time),
                 easing_style,
                 easing_direction,
+                no_direction: false,
                 repeat_count: LuaValue::Number(repeat_count),
                 reverses,
                 delay_time: LuaValue::Number(delay_time),

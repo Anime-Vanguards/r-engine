@@ -1,0 +1,7 @@
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/studio_content_services_load/20261220T055738
+# captured: 2026-12-20
+# recorded-with: studio-automation
+insert-load-asset-cast error Unable to cast string to int64
+insert-load-asset-version-cast error Unable to cast string to int64
+insert-latest-version-cast error Unable to cast string to int64
+asset-load-asset-async-cast error Unable to cast string to int64

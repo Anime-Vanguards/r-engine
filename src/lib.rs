@@ -263,7 +263,7 @@ impl Default for Options {
             load_module: false,
             load_string: false,
             native: false,
-            place_name: "Place".into(),
+            place_name: "Place1".into(),
             local_player: true,
             profile: client_profile::ClientProfile::default(),
             roster: Vec::new(),

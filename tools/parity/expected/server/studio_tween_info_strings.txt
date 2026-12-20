@@ -1,0 +1,143 @@
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_tween_info_strings/20261220T060031
+# captured: 2026-12-20
+# recorded-with: studio-automation
+# normalized: the EasingStyle of each TweenInfo is left out, as the probe now leaves it out: recordings of one string differ in it (Linear here for a text of up to 15 characters, no enum item for "x", "2" and " " in recording parity-server/tween_args/2026-12-16-183314-10ce7d)
+own-text Time:2 DelayTime:0.5 RepeatCount:3 Reverses:True EasingDirection:In EasingStyle:Sine
+first 1 [] error Unable to cast string to TweenInfo
+first 2 [ ] Time=1 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 3 [  ] Time=1 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 4 [   ] Time=1 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 5 [    ] Time=1 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 6 [\t] Time=1 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 7 [\n] Time=1 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 8 [0] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 9 [1] Time=1 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 10 [2] Time=2 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 11 [3] Time=3 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 12 [10] Time=10 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 13 [0.5] Time=0.5 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 14 [.5] Time=0.5 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 15 [5.] Time=5 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 16 [-1] Time=-1 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 17 [+3] Time=3 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 18 [1e2] Time=100 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 19 [0x10] Time=16 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 20 [inf] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 21 [nan] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 22 [2x] Time=2 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 23 [x2] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 24 [ 2] Time=2 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 25 [2 ] Time=2 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 26 [ 2 ] Time=2 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 27 [  2] Time=2 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 28 [2 3] Time=2 DelayTime=3 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 29 [2  3] Time=2 DelayTime=3 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 30 [2,3] Time=2 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 31 [2, 3] Time=2 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 32 [2;3] Time=2 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 33 [2 3 4] Time=2 DelayTime=3 RepeatCount=4 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 34 [2 3 4 5] Time=2 DelayTime=3 RepeatCount=4 Reverses=true EasingDirection=error Invalid value for enum EasingDirection
+first 35 [2 3 4 5 1] Time=2 DelayTime=3 RepeatCount=4 Reverses=true EasingDirection=error Invalid value for enum EasingDirection
+first 36 [2 3 4 5 1 7] Time=2 DelayTime=3 RepeatCount=4 Reverses=true EasingDirection=error Invalid value for enum EasingDirection
+first 37 [2 3 4 5 1 7 8] Time=2 DelayTime=3 RepeatCount=4 Reverses=true EasingDirection=error Invalid value for enum EasingDirection
+first 38 [0 1 2 3 4 5 6] Time=0 DelayTime=1 RepeatCount=2 Reverses=true EasingDirection=error Invalid value for enum EasingDirection
+first 39 [2 0 1 5 1 0.25] Time=2 DelayTime=0 RepeatCount=1 Reverses=true EasingDirection=error Invalid value for enum EasingDirection
+first 40 [2 Sine In 5 true 0.25] Time=2 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 41 [2 5 true 0.25] Time=2 DelayTime=5 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 42 [x] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 43 [y] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 44 [info] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 45 [Linear] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 46 [Sine] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 47 [x x] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 48 [x x x] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 49 [x ] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 50 [ x] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 51 [true] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 52 [false] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 53 [nil] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 54 [abcdefg] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 55 [abcdefgh] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 56 [aaaaaaaaaaaaaaa] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 57 [aaaaaaaaaaaaaaaa] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 58 [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 59 [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 60 [aaaaaaaa...200] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 61 [               ] Time=1 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 62 [                ] Time=1 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 63 [77777] Time=77777 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 64 [Time:2 D...84] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 65 [Time:2] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 66 [Time: 2] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+first 67 [Time=2] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 67 [Time=2] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 66 [Time: 2] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 65 [Time:2] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 64 [Time:2 D...84] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 63 [77777] Time=77777 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 62 [                ] Time=1 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 61 [               ] Time=1 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 60 [aaaaaaaa...200] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 59 [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 58 [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 57 [aaaaaaaaaaaaaaaa] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 56 [aaaaaaaaaaaaaaa] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 55 [abcdefgh] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 54 [abcdefg] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 53 [nil] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 52 [false] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 51 [true] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 50 [ x] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 49 [x ] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 48 [x x x] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 47 [x x] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 46 [Sine] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 45 [Linear] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 44 [info] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 43 [y] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 42 [x] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 41 [2 5 true 0.25] Time=2 DelayTime=5 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 40 [2 Sine In 5 true 0.25] Time=2 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 39 [2 0 1 5 1 0.25] Time=2 DelayTime=0 RepeatCount=1 Reverses=true EasingDirection=error Invalid value for enum EasingDirection
+again 38 [0 1 2 3 4 5 6] Time=0 DelayTime=1 RepeatCount=2 Reverses=true EasingDirection=error Invalid value for enum EasingDirection
+again 37 [2 3 4 5 1 7 8] Time=2 DelayTime=3 RepeatCount=4 Reverses=true EasingDirection=error Invalid value for enum EasingDirection
+again 36 [2 3 4 5 1 7] Time=2 DelayTime=3 RepeatCount=4 Reverses=true EasingDirection=error Invalid value for enum EasingDirection
+again 35 [2 3 4 5 1] Time=2 DelayTime=3 RepeatCount=4 Reverses=true EasingDirection=error Invalid value for enum EasingDirection
+again 34 [2 3 4 5] Time=2 DelayTime=3 RepeatCount=4 Reverses=true EasingDirection=error Invalid value for enum EasingDirection
+again 33 [2 3 4] Time=2 DelayTime=3 RepeatCount=4 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 32 [2;3] Time=2 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 31 [2, 3] Time=2 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 30 [2,3] Time=2 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 29 [2  3] Time=2 DelayTime=3 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 28 [2 3] Time=2 DelayTime=3 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 27 [  2] Time=2 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 26 [ 2 ] Time=2 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 25 [2 ] Time=2 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 24 [ 2] Time=2 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 23 [x2] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 22 [2x] Time=2 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 21 [nan] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 20 [inf] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 19 [0x10] Time=16 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 18 [1e2] Time=100 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 17 [+3] Time=3 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 16 [-1] Time=-1 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 15 [5.] Time=5 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 14 [.5] Time=0.5 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 13 [0.5] Time=0.5 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 12 [10] Time=10 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 11 [3] Time=3 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 10 [2] Time=2 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 9 [1] Time=1 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 8 [0] Time=0 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 7 [\n] Time=1 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 6 [\t] Time=1 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 5 [    ] Time=1 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 4 [   ] Time=1 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 3 [  ] Time=1 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 2 [ ] Time=1 DelayTime=0 RepeatCount=0 Reverses=false EasingDirection=error Invalid value for enum EasingDirection
+again 1 [] error Unable to cast string to TweenInfo
+number 2 error Unable to cast double to TweenInfo
+number 0.5 error Unable to cast double to TweenInfo
+number -1 error Unable to cast double to TweenInfo
+done

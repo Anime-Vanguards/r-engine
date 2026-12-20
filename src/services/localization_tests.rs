@@ -382,8 +382,8 @@ fn translators_read_their_tables_live() {
     );
 }
 
-/// Translate: the translation of the entry of that Source whose Context fits the context's full name best (the last among the
-/// best), ASCII case aside; entries with no translation for the locale are passed over
+/// Translate: the translation of the entry of that Source whose Context shares the most bytes at its end with the context's full
+/// name, the greatest by its bytes of those alike; entries with no translation for the locale are passed over
 #[test]
 fn translate_picks_the_entry_whose_context_fits() {
     let lines = printed(

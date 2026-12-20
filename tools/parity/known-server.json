@@ -132,7 +132,7 @@
 	"collection_tags": [
 		{
 			"line": "all-tags ",
-			"why": "CollectionService:GetAllTags lists a client's tags in an order of its own (neither added nor sorted: q-m,q-c,q-a,q-B,q-x for q-m,q-c,q-x,q-a,q-B added); r-engine lists them in the order they were added"
+			"why": "CollectionService:GetAllTags lists tags in an order that follows their names alone (the same list whatever order they were added in, taken off and put back: a server, 2026-12-20), as a hash table's would; none of the usual hashes gives it, so r-engine lists them in the order they were added"
 		}
 	],
 	"editable_image_draw": [
@@ -1371,20 +1371,12 @@
 	],
 	"tween_args": [
 		{
-			"line": "create info-string ok",
-			"why": "a string for TweenService:Create's TweenInfo gives a client's tween a style and direction that are no enum item (reading them raises `Invalid value for enum EasingStyle`, tostring leaves them empty) and \" \" a Time of 1; r-engine's is Linear, In and the string's number or 0, so the tween completes at once as there"
-		},
-		{
 			"line": "create target-nil-badinfo ok",
-			"why": "a string for TweenService:Create's TweenInfo gives a client's tween a style and direction that are no enum item (reading them raises `Invalid value for enum EasingStyle`, tostring leaves them empty) and \" \" a Time of 1; r-engine's is Linear, In and the string's number or 0, so the tween completes at once as there"
-		},
-		{
-			"line": "create play-string ok",
-			"why": "a string for TweenService:Create's TweenInfo gives a client's tween a style and direction that are no enum item (reading them raises `Invalid value for enum EasingStyle`, tostring leaves them empty) and \" \" a Time of 1; r-engine's is Linear, In and the string's number or 0, so the tween completes at once as there"
+			"why": "a string for TweenService:Create's TweenInfo: its EasingStyle reads Linear or no enum item, and which changes between recordings of one string (not a rule of the string's: tools/parity/probes/studio_tween_info_strings.luau), where r-engine's is always Linear; its numbers and its direction match"
 		},
 		{
 			"line": "string-info [",
-			"why": "a string for TweenService:Create's TweenInfo gives a client's tween a style and direction that are no enum item (reading them raises `Invalid value for enum EasingStyle`, tostring leaves them empty) and \" \" a Time of 1; r-engine's is Linear, In and the string's number or 0, so the tween completes at once as there"
+			"why": "a string for TweenService:Create's TweenInfo: its EasingStyle reads Linear or no enum item, and which changes between recordings of one string (not a rule of the string's: tools/parity/probes/studio_tween_info_strings.luau), where r-engine's is always Linear; its numbers and its direction match"
 		}
 	],
 	"collection_moves": [
@@ -1847,12 +1839,6 @@
 			"why": "Studio 0.751's play test has the animation's length (4.3 s) when LoadAnimation returns, on a client and a server, so the reads before it arrives see a loaded track; r-engine's arrives a frame or more later (recording 2026-12-17; an older capture arrived later too, so this may follow Studio's asset cache)"
 		}
 	],
-	"localization_lookup": [
-		{
-			"line": "ctx game ok \"workspace\" \"yo zzz\" \"ka plain\"",
-			"why": "the context a server's translation gets for the DataModel: Studio 0.751 picks the entry with context \"workspace\", r-engine another; not worked out (recording 2026-12-17)"
-		}
-	],
 	"query_params": [
 		{
 			"line": "query exclude {{A}} ok Wall #1 1=A",
@@ -2251,12 +2237,6 @@
 		{
 			"line": "FilterStringForPlayerAsync bytes: error HTTP post exception: HTTP 403 (Forbidden)",
 			"why": "Studio 0.751 prints this line; r-engine prints \"FilterStringForPlayerAsync bytes: passes\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"studio_tween_service_curves": [
-		{
-			"line": "smooth-cframe ok 0.492493 -0.096901 -0.994446",
-			"why": "Studio 0.751 prints this line; r-engine prints \"smooth-cframe ok 0.492493 -0.096550 -0.995328\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"service_answers": [

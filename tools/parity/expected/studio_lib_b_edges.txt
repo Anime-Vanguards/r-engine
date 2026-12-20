@@ -1,0 +1,27 @@
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/studio_lib_b_edges/20261220T055159
+# captured: 2026-12-20
+# recorded-with: studio-automation
+bit32-band 0.5 ok 0
+bit32-band 1.5 ok 1
+bit32-band 2.5 ok 2
+bit32-band 2.7000000000000002 ok 2
+bit32-band -0.5 ok 0
+bit32-band -2.7000000000000002 ok 4294967294
+bit32-band 4294967295.5 ok 4294967295
+bit32-rshift-fraction ok 3
+bit32-band-none ok 4294967295
+charpattern-bytes 91 0 45 127 194 45 244 93 91 128 45 191 93 42
+tonumber-negative-base16 ok 1.8446744073709552e+19
+tonumber-space-base16 ok 255
+tonumber-base-37 error invalid argument #2 to 'tonumber' (base out of range)
+info-repeated-option error invalid argument #2 to 'info' (duplicate option)
+info-unknown-option error invalid argument #2 to 'info' (invalid option)
+info-past-top ok 
+info-anonymous-name ok 
+traceback-no-message-first-char ok false
+traceback-number-message ok string
+synchronize-serial-outside-actor error task.synchronize() may only be called from a script that is a descendant of an Actor
+getmetatable-number ok nil
+getmetatable-function ok nil
+tostring-plain ok nil / ok true / ok 12 / ok 0.1
+typeof-plain nil number string table Vector3 Instance Enum EnumItem

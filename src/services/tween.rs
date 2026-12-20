@@ -495,6 +495,34 @@ pub(crate) fn float_arg(lua: &Lua, engine: &Engine, args: &super::Args, at: usiz
     }
 }
 
+/// The Time, DelayTime, RepeatCount and Reverses a string for a TweenInfo gives (tools/parity/probes/studio_tween_info_strings.luau:
+/// 67 strings): its numbers in that order, with spaces between them, read as a C++ stream reads a float, a float, a whole number and
+/// a flag. One that is no number reads 0 and ends the reading ("2 5 true 0.25" is a Time of 2 and a DelayTime of 5, "2,3" a Time
+/// of 2, "inf" 0); what the text has no word for keeps its default, so a text of spaces alone has TweenInfo.new()'s Time, 1.
+fn text_fields(text: &[u8]) -> (f64, f64, f64, bool) {
+    let mut rest = text;
+    let mut read = |whole: bool, default: f64| -> f64 {
+        let start = rest.iter().position(|byte| !matches!(byte, b' ' | b'\t'..=b'\r')).unwrap_or(rest.len());
+        rest = &rest[start..];
+        if rest.is_empty() {
+            return default;
+        }
+        let sign = usize::from(matches!(rest[0], b'+' | b'-'));
+        let length = match rest.get(sign) {
+            Some(byte) if whole && byte.is_ascii_digit() => sign + rest[sign..].iter().take_while(|byte| byte.is_ascii_digit()).count(),
+            Some(byte) if !whole && (byte.is_ascii_digit() || *byte == b'.') => crate::lua::arguments::number_length(rest),
+            _ => 0,
+        };
+        let number = convert::leading_number(&rest[..length]);
+        // (after a word that is no number nothing more is read)
+        rest = if number.is_some() { &rest[length..] } else { &[] };
+        number.unwrap_or(0.0)
+    };
+    let (time, delay) = (read(false, 1.0), read(false, 0.0));
+    let repeats = read(true, 0.0).clamp(i32::MIN.into(), i32::MAX.into());
+    (time, delay, repeats, read(true, 0.0) != 0.0)
+}
+
 /// TweenService:Create(instance, tweenInfo, goals), measured in Studio 0.747 (a playing client and a server's Script:
 /// tools/parity/probes/tween_args.luau). The arguments are cast from the last to the first: the goals ("Argument 3 missing or
 /// nil", "Unable to cast <value> to Dictionary", a table with an array part being an Array; a key that is no string or number
@@ -502,10 +530,10 @@ pub(crate) fn float_arg(lua: &Lua, engine: &Engine, args: &super::Args, at: usiz
 /// instance (nil is taken; any other value that is no Instance "Unable to cast value to Object"). Then each goal in the table's
 /// order: with no instance "TweenService:Create failed because Instance is null", else the property's checks. So a tween of no
 /// instance and no goals is made; played, it reads Playing and never completes, and Pause and Cancel act on it as on any.
-/// A string for the TweenInfo is taken too (an empty one is refused): a client's tween then has a Time of the string's number,
-/// 0 for other text, and a style and direction that are no enum item (reading them raises "Invalid value for enum EasingStyle"
-/// and its tostring leaves them empty). Here that TweenInfo is Linear and In, its Time the string read as a number or 0 (a
-/// client read " " as 1: not followed), so the tween completes at once as a client's does.
+/// A string for the TweenInfo is taken too (an empty one is refused): its numbers are the TweenInfo's ([`text_fields`]), and its
+/// direction is no enum item (reading it raises "Invalid value for enum EasingDirection" and the tostring leaves it empty). Its
+/// style reads Linear, or is no enum item either: which one changes between recordings of the same string (Linear for a session's
+/// first such tween in one, for every string of up to 15 characters in another), so here it is always Linear.
 fn create(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, args: &super::Args) -> Result<LuaMultiValue, Flow> {
     let goals = match args.get(3) {
         LuaValue::Nil => return raise_plain("Argument 3 missing or nil"),
@@ -522,14 +550,15 @@ fn create(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, args: &super::Args) -
         LuaValue::Nil => return raise_plain("Argument 2 missing or nil"),
         LuaValue::UserData(ud) if ud.is::<LTweenInfo>() => ud.clone(),
         LuaValue::String(text) if !text.as_bytes().is_empty() => {
-            let time = lua.coerce_number(LuaValue::String(text.clone()))?.unwrap_or(0.0);
+            let (time, delay, repeats, reverses) = text_fields(&text.as_bytes());
             let info = LTweenInfo {
                 time: LuaValue::Number(time),
                 easing_style: engine.reflection.enum_item("EasingStyle", "Linear").unwrap_or(0),
                 easing_direction: engine.reflection.enum_item("EasingDirection", "In").unwrap_or(0),
-                repeat_count: LuaValue::Number(0.0),
-                reverses: false,
-                delay_time: LuaValue::Number(0.0),
+                no_direction: true,
+                repeat_count: LuaValue::Number(repeats),
+                reverses,
+                delay_time: LuaValue::Number(delay),
             };
             crate::lua::types::tween_info_value(lua, info)?
         }
@@ -1072,6 +1101,7 @@ pub(crate) fn play_gui(lua: &Lua, engine: &Rc<Engine>, member: &str, target: Ins
         time: LuaValue::Number(motion.time.unwrap_or(1.0)),
         easing_style: item(motion.style, "EasingStyle", "Quad"),
         easing_direction: item(motion.direction, "EasingDirection", "Out"),
+        no_direction: false,
         repeat_count: LuaValue::Number(0.0),
         reverses: false,
         delay_time: LuaValue::Number(0.0),
@@ -1269,6 +1299,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                 time: LuaValue::Number(1.0),
                 easing_style,
                 easing_direction,
+                no_direction: false,
                 repeat_count: LuaValue::Number(0.0),
                 reverses: false,
                 delay_time: LuaValue::Number(0.0),
@@ -1324,9 +1355,10 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                     };
                     Ok(values([convert::to_lua(lua, engine, &make(&moved))?, convert::to_lua(lua, engine, &make(&speeds))?]))
                 }
-                // ("Supports number, Vector2, Vector3, and CFrame"; a CFrame's velocity is a CFrame. Its position is damped as a Vector3;
-                // its turn, as the rotation vector that takes it to the target, with no speed limit, the velocity's rotation being a
-                // turn each second: own)
+                // ("Supports number, Vector2, Vector3, and CFrame"; a CFrame's velocity is a CFrame. Its position is damped as a Vector3,
+                // and so is its turn, the rotation vector that takes the target to it, down to none, under the same speed limit. The
+                // velocity's turn is the first row of its rotation, in radians a second about X, Y and Z, so CFrame.identity is one
+                // about X; its other two rows come back as they went in: 78 steps of tools/parity/probes/studio_smooth_damp_cframe.luau)
                 Value::Dom(_) if crate::world::cframe_of(&current).is_some() => {
                     let frame = |value: &Value| crate::world::cframe_of(value).unwrap_or(glam::Affine3A::IDENTITY);
                     let (from, to, rate) = (frame(&current), frame(&target), frame(&velocity));
@@ -1334,15 +1366,17 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                     let list = |v: glam::Vec3| [v.x as f64, v.y as f64, v.z as f64];
                     let vector = |p: &[f64]| glam::Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32);
                     let (moved, speeds) = smooth_damp_vector(&list(from.translation.into()), &list(to.translation.into()), &list(rate.translation.into()), smooth_time, speed, delta);
-                    let mut left = turn(&to) * turn(&from).inverse();
+                    let mut left = turn(&from) * turn(&to).inverse();
                     if left.w < 0.0 {
                         left = -left;
                     }
-                    let (turned, spin) = smooth_damp_vector(&[0.0; 3], &list(left.to_scaled_axis()), &list(turn(&rate).to_scaled_axis()), smooth_time, f64::INFINITY, delta);
-                    let make = |turn: glam::Quat, p: &[f64]| crate::world::frame::cframe_value(&glam::Affine3A::from_rotation_translation(turn, vector(p)));
-                    let moved = make(glam::Quat::from_scaled_axis(vector(&turned)) * turn(&from), &moved);
-                    let speeds = make(glam::Quat::from_scaled_axis(vector(&spin)), &speeds);
-                    Ok(values([convert::to_lua(lua, engine, &moved)?, convert::to_lua(lua, engine, &speeds)?]))
+                    let rows = rate.matrix3.transpose();
+                    let (turned, spin) = smooth_damp_vector(&list(left.to_scaled_axis()), &[0.0; 3], &list(rows.x_axis.into()), smooth_time, speed, delta);
+                    let moved = glam::Affine3A::from_rotation_translation(glam::Quat::from_scaled_axis(vector(&turned)) * turn(&to), vector(&moved));
+                    let rows = glam::Mat3A::from_cols(vector(&spin).into(), rows.y_axis, rows.z_axis);
+                    let speeds = glam::Affine3A { matrix3: rows.transpose(), translation: vector(&speeds).into() };
+                    let value = |frame: &glam::Affine3A| convert::to_lua(lua, engine, &crate::world::frame::cframe_value(frame));
+                    Ok(values([value(&moved)?, value(&speeds)?]))
                 }
                 // (a Studio 0.751 play test's client's words for a string: tools/parity/probes/studio_tween_service_curves.luau)
                 _ => raise_plain(format!(
@@ -1408,6 +1442,34 @@ mod tests {
         assert_eq!(ease(0.25, "Quad", "InOut"), 0.125);
         assert_eq!(round_half_away(-2.5), -3.0);
         assert_eq!(lerp_offset(0, 5, 0.5), 3);
+    }
+
+    /// The recorded strings of every kind (tools/parity/probes/studio_tween_info_strings.luau)
+    #[test]
+    fn a_text_gives_a_tween_info_its_numbers_in_order() {
+        for (text, fields) in [
+            (" ", (1.0, 0.0, 0.0, false)),
+            ("\n", (1.0, 0.0, 0.0, false)),
+            (".5", (0.5, 0.0, 0.0, false)),
+            ("5.", (5.0, 0.0, 0.0, false)),
+            ("+3", (3.0, 0.0, 0.0, false)),
+            ("1e2", (100.0, 0.0, 0.0, false)),
+            ("0x10", (16.0, 0.0, 0.0, false)),
+            ("inf", (0.0, 0.0, 0.0, false)),
+            ("nan", (0.0, 0.0, 0.0, false)),
+            ("2x", (2.0, 0.0, 0.0, false)),
+            (" 2 ", (2.0, 0.0, 0.0, false)),
+            ("2  3", (2.0, 3.0, 0.0, false)),
+            ("2, 3", (2.0, 0.0, 0.0, false)),
+            ("2 3 4 5 1 7", (2.0, 3.0, 4.0, true)),
+            ("2 0 1 5 1 0.25", (2.0, 0.0, 1.0, true)),
+            ("2 Sine In 5 true 0.25", (2.0, 0.0, 0.0, false)),
+            ("2 5 true 0.25", (2.0, 5.0, 0.0, false)),
+            ("x x", (0.0, 0.0, 0.0, false)),
+            ("Time:2", (0.0, 0.0, 0.0, false)),
+        ] {
+            assert_eq!(text_fields(text.as_bytes()), fields, "{text:?}");
+        }
     }
 
     #[test]

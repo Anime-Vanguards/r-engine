@@ -1,6 +1,6 @@
 -- The asset-loading methods' argument casts, checked before any request (InsertService:LoadAsset, LoadAssetVersion,
 -- GetLatestAssetVersionAsync and AssetService:LoadAssetAsync with a string that is no number). The Studio harness runs no
--- asset-loading call, so this waits for a recording.
+-- asset-loading call: recorded with our own automation tool.
 -- members: InsertService:LoadAsset, InsertService:LoadAssetVersion, InsertService:GetLatestAssetVersionAsync
 -- members: AssetService:LoadAssetAsync
 local AssetService = game:GetService("AssetService")

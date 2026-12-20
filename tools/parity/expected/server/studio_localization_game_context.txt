@@ -1,0 +1,77 @@
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_localization_game_context/20261220T060002
+# captured: 2026-12-20
+# recorded-with: studio-automation
+# normalized: the answers for game and the line about its name are left out, as the probe now leaves them out: they follow the place's name
+one [Workspace] given workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+one [Workspace] reversed workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+one [workspace] given workspace=workspace | ServerScriptService=workspace | ReplicatedStorage=workspace | loose=workspace | inside=workspace | loose-named-Workspace=workspace
+one [workspace] reversed workspace=workspace | ServerScriptService=workspace | ReplicatedStorage=workspace | loose=workspace | inside=workspace | loose-named-Workspace=workspace
+one [Game] given workspace=Game | ServerScriptService=Game | ReplicatedStorage=Game | loose=Game | inside=Game | loose-named-Workspace=Game
+one [Game] reversed workspace=Game | ServerScriptService=Game | ReplicatedStorage=Game | loose=Game | inside=Game | loose-named-Workspace=Game
+one [game] given workspace=game | ServerScriptService=game | ReplicatedStorage=game | loose=game | inside=game | loose-named-Workspace=game
+one [game] reversed workspace=game | ServerScriptService=game | ReplicatedStorage=game | loose=game | inside=game | loose-named-Workspace=game
+one [DataModel] given workspace=DataModel | ServerScriptService=DataModel | ReplicatedStorage=DataModel | loose=DataModel | inside=DataModel | loose-named-Workspace=DataModel
+one [DataModel] reversed workspace=DataModel | ServerScriptService=DataModel | ReplicatedStorage=DataModel | loose=DataModel | inside=DataModel | loose-named-Workspace=DataModel
+one [ServerScriptService] given workspace=ServerScriptService | ServerScriptService=ServerScriptService | ReplicatedStorage=ServerScriptService | loose=ServerScriptService | inside=ServerScriptService | loose-named-Workspace=ServerScriptService
+one [ServerScriptService] reversed workspace=ServerScriptService | ServerScriptService=ServerScriptService | ReplicatedStorage=ServerScriptService | loose=ServerScriptService | inside=ServerScriptService | loose-named-Workspace=ServerScriptService
+one [aaa] given workspace=aaa | ServerScriptService=aaa | ReplicatedStorage=aaa | loose=aaa | inside=aaa | loose-named-Workspace=aaa
+one [aaa] reversed workspace=aaa | ServerScriptService=aaa | ReplicatedStorage=aaa | loose=aaa | inside=aaa | loose-named-Workspace=aaa
+one [zzz] given workspace=zzz | ServerScriptService=zzz | ReplicatedStorage=zzz | loose=zzz | inside=zzz | loose-named-Workspace=zzz
+one [zzz] reversed workspace=zzz | ServerScriptService=zzz | ReplicatedStorage=zzz | loose=zzz | inside=zzz | loose-named-Workspace=zzz
+one [] given workspace=none | ServerScriptService=none | ReplicatedStorage=none | loose=none | inside=none | loose-named-Workspace=none
+one [] reversed workspace=none | ServerScriptService=none | ReplicatedStorage=none | loose=none | inside=none | loose-named-Workspace=none
+one [<game>] given workspace=<game> | ServerScriptService=<game> | ReplicatedStorage=<game> | loose=<game> | inside=<game> | loose-named-Workspace=<game>
+one [<game>] reversed workspace=<game> | ServerScriptService=<game> | ReplicatedStorage=<game> | loose=<game> | inside=<game> | loose-named-Workspace=<game>
+Workspace+[] given workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+Workspace+[] reversed workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+Workspace+[aaa] given workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+Workspace+[aaa] reversed workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+Workspace+[zzz] given workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+Workspace+[zzz] reversed workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+Workspace+[Game] given workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+Workspace+[Game] reversed workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+Workspace+[game] given workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=game | loose=game | inside=game | loose-named-Workspace=Workspace
+Workspace+[game] reversed workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=game | loose=game | inside=game | loose-named-Workspace=Workspace
+Workspace+[DataModel] given workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+Workspace+[DataModel] reversed workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+Workspace+[ServerScriptService] given workspace=Workspace | ServerScriptService=ServerScriptService | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+Workspace+[ServerScriptService] reversed workspace=Workspace | ServerScriptService=ServerScriptService | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+Workspace+[Loose] given workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Loose | inside=Workspace | loose-named-Workspace=Workspace
+Workspace+[Loose] reversed workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Loose | inside=Workspace | loose-named-Workspace=Workspace
+Workspace+[X.Workspace] given workspace=X.Workspace | ServerScriptService=X.Workspace | ReplicatedStorage=X.Workspace | loose=X.Workspace | inside=X.Workspace | loose-named-Workspace=X.Workspace
+Workspace+[X.Workspace] reversed workspace=X.Workspace | ServerScriptService=X.Workspace | ReplicatedStorage=X.Workspace | loose=X.Workspace | inside=X.Workspace | loose-named-Workspace=X.Workspace
+Workspace+[Workspace.Inside] given workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace.Inside | loose=Workspace.Inside | inside=Workspace.Inside | loose-named-Workspace=Workspace
+Workspace+[Workspace.Inside] reversed workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace.Inside | loose=Workspace.Inside | inside=Workspace.Inside | loose-named-Workspace=Workspace
+Workspace+[<game>] given workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+Workspace+[<game>] reversed workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+none+aaa given workspace=aaa | ServerScriptService=aaa | ReplicatedStorage=aaa | loose=aaa | inside=aaa | loose-named-Workspace=aaa
+none+aaa reversed workspace=aaa | ServerScriptService=aaa | ReplicatedStorage=aaa | loose=aaa | inside=aaa | loose-named-Workspace=aaa
+none+zzz given workspace=zzz | ServerScriptService=zzz | ReplicatedStorage=zzz | loose=zzz | inside=zzz | loose-named-Workspace=zzz
+none+zzz reversed workspace=zzz | ServerScriptService=zzz | ReplicatedStorage=zzz | loose=zzz | inside=zzz | loose-named-Workspace=zzz
+aaa+zzz given workspace=zzz | ServerScriptService=zzz | ReplicatedStorage=zzz | loose=zzz | inside=zzz | loose-named-Workspace=zzz
+aaa+zzz reversed workspace=zzz | ServerScriptService=zzz | ReplicatedStorage=zzz | loose=zzz | inside=zzz | loose-named-Workspace=zzz
+none+aaa+zzz given workspace=zzz | ServerScriptService=zzz | ReplicatedStorage=zzz | loose=zzz | inside=zzz | loose-named-Workspace=zzz
+none+aaa+zzz reversed workspace=zzz | ServerScriptService=zzz | ReplicatedStorage=zzz | loose=zzz | inside=zzz | loose-named-Workspace=zzz
+none+<game> given workspace=<game> | ServerScriptService=<game> | ReplicatedStorage=<game> | loose=<game> | inside=<game> | loose-named-Workspace=<game>
+none+<game> reversed workspace=<game> | ServerScriptService=<game> | ReplicatedStorage=<game> | loose=<game> | inside=<game> | loose-named-Workspace=<game>
+earlier given workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+earlier reversed workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+earlier without [Gui.Label] given workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+earlier without [Gui.Label] reversed workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+earlier without [X.Label] given workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+earlier without [X.Label] reversed workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+earlier without [Label] given workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+earlier without [Label] reversed workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+earlier without [Workspace] given workspace=aaa | ServerScriptService=aaa | ReplicatedStorage=aaa | loose=aaa | inside=aaa | loose-named-Workspace=aaa
+earlier without [Workspace] reversed workspace=aaa | ServerScriptService=aaa | ReplicatedStorage=aaa | loose=aaa | inside=aaa | loose-named-Workspace=aaa
+earlier without [] given workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+earlier without [] reversed workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+earlier without [aaa] given workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+earlier without [aaa] reversed workspace=Workspace | ServerScriptService=Workspace | ReplicatedStorage=Workspace | loose=Workspace | inside=Workspace | loose-named-Workspace=Workspace
+lengths given workspace=dddddddddddd | ServerScriptService=dddddddddddd | ReplicatedStorage=dddddddddddd | loose=dddddddddddd | inside=dddddddddddd | loose-named-Workspace=dddddddddddd
+lengths reversed workspace=dddddddddddd | ServerScriptService=dddddddddddd | ReplicatedStorage=dddddddddddd | loose=dddddddddddd | inside=dddddddddddd | loose-named-Workspace=dddddddddddd
+lengths-turned given workspace=d | ServerScriptService=d | ReplicatedStorage=d | loose=d | inside=d | loose-named-Workspace=d
+lengths-turned reversed workspace=d | ServerScriptService=d | ReplicatedStorage=d | loose=d | inside=d | loose-named-Workspace=d
+longest given workspace=WorkspaceWorkspace | ServerScriptService=WorkspaceWorkspace | ReplicatedStorage=WorkspaceWorkspace | loose=WorkspaceWorkspace | inside=WorkspaceWorkspace | loose-named-Workspace=WorkspaceWorkspace
+longest reversed workspace=WorkspaceWorkspace | ServerScriptService=WorkspaceWorkspace | ReplicatedStorage=WorkspaceWorkspace | loose=WorkspaceWorkspace | inside=WorkspaceWorkspace | loose-named-Workspace=WorkspaceWorkspace
+done
