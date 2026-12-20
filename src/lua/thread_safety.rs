@@ -2,20 +2,21 @@
 //! (create.roblox.com/docs/scripting/multithreading#thread-safety: an Unsafe function "Cannot be called in parallel", an Unsafe
 //! property "Cannot be read or written in parallel", a Read Parallel one "Can be read but not written", and "If an API member
 //! doesn't specify a thread safety level, by default its thread safety level is Unsafe") and each member's level on its reference
-//! page, which [`SAFE`] holds for the members marked Safe (tools/thread-safety.mjs writes it; no event has a level).
+//! page, which [`SAFE`] holds for the members marked Safe and [`UNSAFE_PROPERTIES`] for the properties marked Unsafe
+//! (tools/thread-safety.mjs writes both; no event has a level).
 //!
 //! In the parallel part of a parallel phase (lua/actors.rs: after `task.desynchronize()`, a ConnectParallel handler, a
-//! BindToMessageParallel binding), as a Studio 0.751 play test's client refuses them (tools/parity/probes/studio_parallel_unsafe.luau
-//! and parallel_yield_refused.luau), with no position and naming the class that declares the member:
+//! BindToMessageParallel binding), as a Studio 0.751 client refuses them (tools/parity/probes/studio_parallel_unsafe.luau,
+//! parallel_yield_refused.luau and studio_parallel_unsafe_reads.luau), with no position and naming the class that declares the member:
 //! - a call of any other method raises "Function Instance.Destroy is not safe to call in parallel", before its self and its
 //!   arguments are looked at (`:` or through its value; Instance:FindFirstChild, BasePart:GetMass, ServiceProvider:FindService and
 //!   WorldRoot:Raycast run, ServiceProvider:GetService is refused);
 //! - a write of any other property, "Property BasePart.Transparency is not safe to write in parallel" (Name and Transparency are
 //!   Read Parallel: their reads run);
+//! - a read of a property marked Unsafe, "Property GuiBase2d.AbsoluteSize is not safe to read in parallel" (four of the 17 recorded);
 //! - a read of an event, "Event Object.Changed is not safe to access in parallel".
 //!
-//! What the engine's own Luau does (services.luau carrying out a Safe method) is its own and runs. A read of one of the 17 Unsafe
-//! properties is not refused (its text is not measured). `Instance.new` runs.
+//! What the engine's own Luau does (services.luau carrying out a Safe method) is its own and runs. `Instance.new` runs.
 
 use std::{ffi::CStr, rc::Rc};
 
@@ -27,6 +28,9 @@ use crate::{ClassId, Engine, NameId};
 /// The methods the reference marks Safe: the class that declares each and its name, sorted by the two
 pub(crate) const SAFE: &[(&str, &str)] = include!("thread_safe_members.rs");
 
+/// The properties the reference marks Unsafe ("Cannot be read or written in parallel"), as [`SAFE`]
+pub(crate) const UNSAFE_PROPERTIES: &[(&str, &str)] = include!("thread_unsafe_properties.rs");
+
 /// What a parallel part does with a member that is refused there
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Use {
@@ -34,6 +38,8 @@ pub(crate) enum Use {
     Call,
     /// Writes a property
     Write,
+    /// Reads a property
+    Read,
     /// Reads an event
     Access,
 }
@@ -50,12 +56,18 @@ pub(crate) fn is_safe(engine: &Engine, class: ClassId, name: NameId) -> bool {
     SAFE.binary_search_by(|&(owner, safe)| (owner, safe).cmp(&(declaring, member))).is_ok()
 }
 
+/// Whether the reference marks `class`'s property `name` Unsafe, so that a parallel part may not read it
+pub(crate) fn is_unreadable(engine: &Engine, class: ClassId, name: NameId) -> bool {
+    UNSAFE_PROPERTIES.binary_search(&declared(engine, class, name)).is_ok()
+}
+
 /// What a parallel part's `use_` of `class`'s member `name` raises
 pub(crate) fn message(engine: &Engine, use_: Use, class: ClassId, name: NameId) -> String {
     let (declaring, member) = declared(engine, class, name);
     match use_ {
         Use::Call => format!("Function {declaring}.{member} is not safe to call in parallel"),
         Use::Write => format!("Property {declaring}.{member} is not safe to write in parallel"),
+        Use::Read => format!("Property {declaring}.{member} is not safe to read in parallel"),
         Use::Access => format!("Event {declaring}.{member} is not safe to access in parallel"),
     }
 }
@@ -112,6 +124,8 @@ mod tests {
     #[test]
     fn the_safe_members_are_sorted_and_hold_the_readers() {
         assert!(SAFE.windows(2).all(|pair| pair[0] < pair[1]));
+        assert!(UNSAFE_PROPERTIES.windows(2).all(|pair| pair[0] < pair[1]));
+        assert!(UNSAFE_PROPERTIES.contains(&("GuiBase2d", "AbsoluteSize")) && !UNSAFE_PROPERTIES.contains(&("GuiObject", "Size")));
         for method in [("Instance", "FindFirstChild"), ("Instance", "GetAttribute"), ("Object", "IsA"), ("WorldRoot", "Raycast"), ("Actor", "SendMessage"), ("Animator", "EvaluationThrottled")] {
             assert!(SAFE.contains(&method), "{method:?}");
         }

@@ -185,7 +185,8 @@ struct Member {
     parallel_refused: bool,
     /// A property the reference does not mark Safe: a parallel part's write is refused (lua/thread_safety.rs)
     parallel_write: bool,
-    /// An event the reference does not mark Safe: a parallel part's read is refused (lua/thread_safety.rs)
+    /// An event the reference does not mark Safe, or a property it marks Unsafe: a parallel part's read is refused
+    /// (lua/thread_safety.rs)
     parallel_read: bool,
 }
 
@@ -227,6 +228,7 @@ fn compute_member(engine: &Engine, class: ClassId, key: NameId) -> Member {
         Resolved::Property { property, getter, setter, write } => {
             member.placed = crate::world::gravity::placed_member(engine, class, name);
             member.parallel_write = !super::thread_safety::is_safe(engine, class, name);
+            member.parallel_read = super::thread_safety::is_unreadable(engine, class, name);
             let behaviors = engine.behaviors.borrow();
             let base_getter = |n: K| {
                 name == n as NameId
@@ -1796,6 +1798,11 @@ unsafe fn index_fast(state: *mut ffi::lua_State) -> Out {
             api.charge(first);
         }
         api.cross(crate::boundary::Kind::Get, class, name, matches!(read.read, Read::Child), id, cost + lower_first + first, true);
+        // (an event or an Unsafe property a parallel part may not read: lua/thread_safety.rs)
+        if read.parallel_read && super::actors::in_parallel(engine, state as usize) && !super::thread_safety::engine_frame(state) {
+            let use_ = if matches!(read.read, Read::Event) { super::thread_safety::Use::Access } else { super::thread_safety::Use::Read };
+            return Out::Raise(super::thread_safety::message(engine, use_, class, read.name), 0);
+        }
         // (a part's place or motion: a client works it out again where its assembly moved, keeping its motion: world/gravity.rs)
         if read.placed {
             let walk = crate::world::gravity::placed_read(&mut engine.state.borrow_mut(), &engine.reflection, id);
@@ -1889,10 +1896,6 @@ unsafe fn index_fast(state: *mut ffi::lua_State) -> Out {
                 Out::Ret(1)
             }
             Read::Event => {
-                // (an event a parallel part may not read: lua/thread_safety.rs)
-                if read.parallel_read && super::actors::in_parallel(engine, state as usize) && !super::thread_safety::engine_frame(state) {
-                    return Out::Raise(super::thread_safety::message(engine, super::thread_safety::Use::Access, class, read.name), 0);
-                }
                 let signal = core::event_signal(&mut engine.state.borrow_mut(), &engine.reflection, id, name.unwrap_or_default());
                 ffi::lua_rawgeti_(state, REGISTRY, api.refs.signals);
                 if ffi::lua_rawgeti_(state, -1, signal as c_int + 1) == ffi::LUA_TNIL {

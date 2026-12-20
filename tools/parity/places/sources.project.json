@@ -138,6 +138,13 @@
 						"Disabled": true
 					}
 				},
+				"LocalScript-b2a6565e-1199": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local Shared = game:GetService(\"SharedTableRegistry\"):GetSharedTable(\"ParityParallelReads\")\nlocal function Add(Text)\n\tlocal Index = SharedTable.increment(Shared, \"N\", 1) + 1\n\tShared[\"L\" .. Index] = Text\nend\n-- (an error's text without its position)\nlocal function Plain(Message)\n\treturn (string.gsub(tostring(Message), \"^[^\\n]-:%d+: \", \"\"))\nend\nlocal Frame = Instance.new(\"Frame\")\nlocal Scrolling = Instance.new(\"ScrollingFrame\")\nlocal Bone = Instance.new(\"Bone\")\nlocal Reads = {\n\t{ \"Frame.Size\", function() return Frame.Size end },\n\t{ \"Frame.AbsoluteSize\", function() return Frame.AbsoluteSize end },\n\t{ \"Frame.AbsolutePosition\", function() return Frame.AbsolutePosition end },\n\t{ \"ScrollingFrame.AbsoluteCanvasSize\", function() return Scrolling.AbsoluteCanvasSize end },\n\t{ \"Bone.TransformedWorldCFrame\", function() return Bone.TransformedWorldCFrame end },\n}\nfor _, Phase in { \"serial\", \"parallel\" } do\n\tif Phase == \"parallel\" then\n\t\ttask.desynchronize()\n\tend\n\tfor _, Read in Reads do\n\t\tlocal Ok, Message = pcall(Read[2])\n\t\tAdd(`{Phase} {Read[1]} {if Ok then \"ran\" else \"error \" .. Plain(Message)}`)\n\tend\n\tif Phase == \"parallel\" then\n\t\ttask.synchronize()\n\tend\nend\nShared.Done = true\n",
+						"Disabled": true
+					}
+				},
 				"LocalScript-b7290bd0-209": {
 					"$className": "LocalScript",
 					"$properties": {

@@ -9413,9 +9413,9 @@ fn actors_run_their_scripts_in_a_vm_of_their_own_in_studios_order() {
 
 /// A parallel part's call of a method the API reference does not mark Safe raises "Function <class>.<method> is not safe to call
 /// in parallel" before its self and arguments, for an Instance method run inline (raw.rs), an engine behaviour in Rust and in Luau
-/// and a call through the method's value; a property write and an event read are refused too; the Safe ones and a Read Parallel
-/// property's read run, and every one runs in serial (lua/thread_safety.rs; Studio 0.751's client:
-/// tools/parity/probes/studio_parallel_unsafe.luau, parallel_yield_refused.luau).
+/// and a call through the method's value; a property write, an Unsafe property's read and an event read are refused too; the Safe
+/// ones and a Read Parallel property's read run, and every one runs in serial (lua/thread_safety.rs; Studio 0.751's client:
+/// tools/parity/probes/studio_parallel_unsafe.luau, parallel_yield_refused.luau, studio_parallel_unsafe_reads.luau).
 #[test]
 fn a_parallel_part_refuses_the_methods_the_reference_does_not_mark_safe() {
     let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
@@ -9432,6 +9432,7 @@ fn a_parallel_part_refuses_the_methods_the_reference_does_not_mark_safe() {
         __setSource(Worker, [==[
             local Shared = game:GetService("SharedTableRegistry"):GetSharedTable("SafetyTest")
             local Assets = game:GetService("AssetService")
+            local Frame = Instance.new("Frame")
             local function Add(Text)
                 local Index = SharedTable.increment(Shared, "N", 1) + 1
                 Shared["L" .. Index] = Text
@@ -9447,6 +9448,8 @@ fn a_parallel_part_refuses_the_methods_the_reference_does_not_mark_safe() {
                 { "Name-read", function(P) local _ = P.Name end },
                 { "Transparency-write", function(P) P.Transparency = 0.5 end },
                 { "Changed", function(P) P.Changed:Connect(function() end) end },
+                { "AbsoluteSize-read", function() local _ = Frame.AbsoluteSize end },
+                { "Size-read", function() local _ = Frame.Size end },
             }
             for _, Phase in { "serial", "parallel" } do
                 local Parts = {}
@@ -9492,7 +9495,7 @@ fn a_parallel_part_refuses_the_methods_the_reference_does_not_mark_safe() {
     );
     let log = output.iter().rev().find_map(|line| line.strip_prefix("print: ")).expect("a log").to_string();
     let refused = |method: &str| format!("parallel {} Function {method} is not safe to call in parallel", method.rsplit('.').next().unwrap());
-    let mut expected: Vec<String> = ["SetAttribute ran", "Destroy ran", "Destroy-value ran", "CreateEditableMeshAsync Argument 1 missing or nil", "FindFirstChild ran", "IsA ran", "GetMass ran", "Name-read ran", "Transparency-write ran", "Changed ran"]
+    let mut expected: Vec<String> = ["SetAttribute ran", "Destroy ran", "Destroy-value ran", "CreateEditableMeshAsync Argument 1 missing or nil", "FindFirstChild ran", "IsA ran", "GetMass ran", "Name-read ran", "Transparency-write ran", "Changed ran", "AbsoluteSize-read ran", "Size-read ran"]
         .iter()
         .map(|line| format!("serial {line}"))
         .collect();
@@ -9502,6 +9505,8 @@ fn a_parallel_part_refuses_the_methods_the_reference_does_not_mark_safe() {
     expected.extend(["parallel FindFirstChild ran".into(), "parallel IsA ran".into(), "parallel GetMass ran".into(), "parallel Name-read ran".to_string()]);
     expected.push("parallel Transparency-write Property BasePart.Transparency is not safe to write in parallel".into());
     expected.push("parallel Changed Event Object.Changed is not safe to access in parallel".into());
+    expected.push("parallel AbsoluteSize-read Property GuiBase2d.AbsoluteSize is not safe to read in parallel".into());
+    expected.push("parallel Size-read ran".into());
     assert_eq!(log.split('|').collect::<Vec<_>>(), expected);
 }
 

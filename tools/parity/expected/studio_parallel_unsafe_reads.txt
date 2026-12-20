@@ -1,0 +1,13 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/studio_parallel_unsafe_reads/20261220T131650
+# captured: 2026-12-20
+serial Frame.Size ran
+serial Frame.AbsoluteSize ran
+serial Frame.AbsolutePosition ran
+serial ScrollingFrame.AbsoluteCanvasSize ran
+serial Bone.TransformedWorldCFrame ran
+parallel Frame.Size ran
+parallel Frame.AbsoluteSize error Property GuiBase2d.AbsoluteSize is not safe to read in parallel
+parallel Frame.AbsolutePosition error Property GuiBase2d.AbsolutePosition is not safe to read in parallel
+parallel ScrollingFrame.AbsoluteCanvasSize error Property ScrollingFrame.AbsoluteCanvasSize is not safe to read in parallel
+parallel Bone.TransformedWorldCFrame error Property Bone.TransformedWorldCFrame is not safe to read in parallel
