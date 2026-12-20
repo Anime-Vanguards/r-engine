@@ -1,0 +1,27 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 25 of 25 lines all 3 sessions print alike; frame time 238.9 fps (mean 4.19 ms, sd 0.72 ms, 2.99-5.98 ms over 60 Heartbeats) / 241.3 fps (mean 4.14 ms, sd 0.86 ms, 1.99-5.96 ms over 60 Heartbeats) / 238.3 fps (mean 4.20 ms, sd 1.16 ms, 1.98-6.62 ms over 60 Heartbeats); recording parity-server/studio_anim_joint_names/2026-12-20-043651-c2c5ff
+# captured: 2026-12-20
+one A=3
+siblings A=3 B=3
+siblings-joints-turned A=3 B=3
+siblings-three A=3 B=3 C=3
+siblings-first-below A=3 B=3
+siblings-second-below A=3 B=3
+branches-torso Torso=0 Head=0 T=3 H=0
+branches-head Torso=0 Head=0 T=0 H=3
+branches-both Torso=0 Head=0 T=3 H=5
+branches-driven Torso=2 Head=0 T=3 H=0
+bare-hand Torso=0 Head=0 T=0 H=0
+bare-torso Torso=0 Head=0 T=0 H=0
+hand-under-base Torso=0 Head=0 T=0 H=0
+missing-parent Torso=0 Head=0 T=0 H=0
+missing-root Torso=0 Head=0 T=3 H=0
+from-torso Torso=0 Head=0 T=3 H=0
+chain-one A=3 B=0
+chain-two A=3 B=5
+chain-bare A=0 B=5
+twice-one A=5
+twice-two A=5 B=5
+twice-trees Torso=4 Head=0 T=5 H=0
+doubled A=3 B=3
+turned A=0
+below A=3
