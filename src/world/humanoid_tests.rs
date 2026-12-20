@@ -410,3 +410,25 @@ fn move_jump_and_the_legacy_limbs_read_as_a_client_reads_them() {
     assert_eq!(lines[2], "Running(0) StateChanged(Running,Jumping) false true FallingDown");
     assert!(lines[3].starts_with("HumanoidRootPart true nil ") && lines[3].ends_with("Expected BasePart got Folder for Humanoid.LeftLeg."), "{}", lines[3]);
 }
+
+/// A script's TargetPoint is kept as written and fires no changed signal, where another property of the same Humanoid fires one (an
+/// unmodified Studio 0.751 play test's client, recording parity/observable_members/2026-12-19-104514-04c19f)
+#[test]
+fn a_target_point_write_is_kept_and_fires_nothing() {
+    let lines = lines_of("target-point", false, r#"
+	local H = Rig(true)
+	local Fired = { TargetPoint = 0, AutomaticScalingEnabled = 0 }
+	for Name in Fired do
+		H:GetPropertyChangedSignal(Name):Connect(function() Fired[Name] += 1 end)
+	end
+	print(H.TargetPoint)
+	H.TargetPoint = Vector3.new(1, 2, 3)
+	H.AutomaticScalingEnabled = false
+	task.wait()
+	print(H.TargetPoint, Fired.TargetPoint, Fired.AutomaticScalingEnabled)
+	print(pcall(function() H.TargetPoint = "x" end), H.TargetPoint)
+"#);
+    assert_eq!(lines[0], "0, 0, 0");
+    assert_eq!(lines[1], "1, 2, 3 0 1");
+    assert!(lines[2].starts_with("false") && lines[2].ends_with("1, 2, 3"), "{}", lines[2]);
+}

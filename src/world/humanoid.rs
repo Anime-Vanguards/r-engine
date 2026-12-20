@@ -58,6 +58,9 @@
 //! - **Torso, LeftLeg and RightLeg** (deprecated) read the RootPart and the BasePart named "Left Leg" and "Right Leg" (R15:
 //!   "LeftUpperLeg" and "RightUpperLeg") directly under the Humanoid's parent, wherever it is; a write is cast and changes nothing,
 //!   no Changed. (tools/parity/probes/humanoid_limbs.luau)
+//! - **TargetPoint** keeps a script's write and its changed signal does not fire for it (an unmodified Studio 0.751 play test's client, two
+//!   sessions alike, recording parity/observable_members/2026-12-19-104514-04c19f, where AutomaticScalingEnabled's fired once;
+//!   Changed itself, not recorded, follows the signal).
 //!
 //! During physics-enabled play, the motor in [`super::physics::humanoid`] consumes accepted input
 //! and returns floor, ladder and motion observations for the next state transition. With physics
@@ -1570,6 +1573,16 @@ pub(super) fn install(engine: &Rc<Engine>) {
             if let Some(info) = engine.reflection.class_property(class, name).cloned() {
                 convert::coerce(lua, engine, &info, &value)?;
             }
+            Ok(())
+        }));
+    }
+    if let Some(name) = reflection.name_id("TargetPoint") {
+        behaviors.add_setter(humanoid, name, Rc::new(move |lua, engine, id, value| {
+            let class = engine.state.borrow().dom.at(id).class;
+            let Some(info) = engine.reflection.class_property(class, name).cloned() else { return Ok(()) };
+            let value = convert::coerce(lua, engine, &info, &value)?;
+            let hooks = engine.hooks.borrow();
+            core::raw_set_unsignalled(&mut engine.state.borrow_mut(), &engine.reflection, &hooks, id, name, value);
             Ok(())
         }));
     }
