@@ -478,6 +478,39 @@ pub struct ReplayStatus {
     pub frames: u64,
 }
 
+/// A server's clocks at its clients' join ([`Scheduler::clock_start`]): its frames' time, how far time() is ahead of it, and how far
+/// its frames' work put the work clock ahead
+#[derive(Clone, Copy)]
+pub struct ClockStart {
+    now: f64,
+    game_ahead: f64,
+    stretch: f64,
+}
+
+/// The frames' time of a loopback client on its server's timeline ([`Scheduler::start_beside`]), moved by the very steps that move
+/// its own: the two sides' time() are then equal to the bit, which a sum from 0 with the start added to it is not
+#[derive(Clone, Copy)]
+struct Beside {
+    /// The server's frames' time at the join
+    origin: f64,
+    now: f64,
+    /// `now` at the frame that starts next
+    next: f64,
+}
+
+/// The run's own time on a loopback server that ran frames alone before the join ([`Scheduler::run_alone`]): 0 until the join, then
+/// moved by the very steps that move the server's, as its client's frames are. What a run reports (an output line's time, a
+/// recording's) is on it; the server's scripts and deadlines are on `now`
+#[derive(Clone, Copy)]
+struct RunClock {
+    now: f64,
+    next: f64,
+    /// The server still runs alone: the run has not begun
+    alone: bool,
+    /// How far the server's frames' time is ahead of the run's
+    origin: f64,
+}
+
 pub struct Scheduler {
     pub now: f64,
     /// What time() reads from a running game's frame start to its simulation step (PreAnimation): the last frame's time, while
@@ -558,6 +591,10 @@ pub struct Scheduler {
     /// How far time() is ahead of the virtual time: what a running game's frames that ran over their length added to it
     /// ([`Scheduler::game_delta`])
     game_ahead: f64,
+    /// A loopback client that joined after its server's frames alone
+    beside: Option<Beside>,
+    /// A loopback server that ran frames alone before its clients joined
+    run: Option<RunClock>,
     /// A running game's frame: its length in virtual time, and how much longer than it the frame before lasted, which is how much
     /// later than the virtual time says this one began ([`Scheduler::open_frame`]; 0 where the work fitted the frame)
     frame_length: f64,
@@ -822,6 +859,8 @@ impl Scheduler {
             stretch: 0.0,
             carry: f64::NEG_INFINITY,
             game_ahead: 0.0,
+            beside: None,
+            run: None,
             frame_length: 0.0,
             over: 0.0,
             late: [0.0; 3],
@@ -1183,8 +1222,11 @@ impl Scheduler {
         let work = self.take_work();
         if self.build_clock {
             self.build_now()
-        } else if self.recorded.is_some() || !self.charging || self.frozen_clock {
+        } else if self.recorded.is_some() || self.frozen_clock {
             self.now
+        } else if !self.charging {
+            // (no frame stretched it yet; a loopback client's starts where its server's is: start_beside)
+            self.now + self.stretch
         } else {
             let base = self.now + self.stretch;
             if self.carry > base {
@@ -1229,7 +1271,7 @@ impl Scheduler {
     /// probes/loopback/remote_time.luau), equal to Workspace.DistributedGameTime there; the frame's clock is `now` all along. A frame
     /// that ran over its length moves it on by no more than 1/15 s ([`Self::game_delta`])
     pub fn time(&self) -> f64 {
-        self.time_behind.unwrap_or(self.now + self.game_ahead)
+        self.time_behind.unwrap_or(self.beside.map_or(self.now, |beside| beside.now) + self.game_ahead)
     }
 
     /// Set the shared game-time origin before a running physics replay mounts its place.
@@ -1238,16 +1280,66 @@ impl Scheduler {
         self.game_time = Some(seconds);
     }
 
+    /// Where a loopback server's clocks stand after its frames alone, for the clients that join it then ([`Self::start_beside`])
+    pub(crate) fn clock_start(&self) -> ClockStart {
+        ClockStart { now: self.now, game_ahead: self.game_ahead, stretch: self.stretch }
+    }
+
+    /// A loopback client that has not stepped starts beside a server that ran frames alone: what its scripts read as time(),
+    /// DistributedGameTime, GetServerTimeNow, os.time and tick goes on from the server's, as in a Studio play test (its client's
+    /// time() is not below the server's: parity-loopback/server_time). Its frames stay where the host steps them: `now` and
+    /// [`Self::time_on_frames`], a run's and a recording's timeline, still start at 0.
+    pub(crate) fn start_beside(&mut self, server: ClockStart) {
+        self.game_ahead = server.game_ahead;
+        self.beside = Some(Beside { origin: server.now, now: server.now, next: server.now });
+        self.epoch_millis += (server.now - self.now) * 1000.0;
+        self.stretch = self.stretch.max(server.stretch);
+    }
+
+    /// A loopback server runs frames alone from here: the run's time stands until [`Self::run_begins`]
+    pub(crate) fn run_alone(&mut self) {
+        self.run = Some(RunClock { now: self.now, next: self.now, alone: true, origin: 0.0 });
+    }
+
+    /// The server's clients join: the run's time goes on with its frames
+    pub(crate) fn run_begins(&mut self) {
+        let now = self.now;
+        if let Some(run) = &mut self.run {
+            (run.alone, run.origin) = (false, now - run.now);
+        }
+    }
+
+    /// The moment of the run, for what it reports: the frames' time, but on a loopback server that ran frames alone the time since the
+    /// join, the one its client's frames are at
+    pub fn run_now(&self) -> f64 {
+        self.run.map_or(self.now, |run| run.now)
+    }
+
+    /// The next frame lasts `delta`: a loopback client's time beside its server's, and a server's run time, move by it when the frame
+    /// starts
+    fn step_beside(&mut self, delta: f64) {
+        if let Some(beside) = &mut self.beside {
+            beside.next = beside.now + delta;
+        }
+        if let Some(run) = self.run.as_mut().filter(|run| !run.alone) {
+            run.next = run.now + delta;
+        }
+    }
+
     /// time() on the virtual clock's timeline (a recording's frames): the frame's virtual time where time() reads the frame's, the
     /// last frame's where it still reads that one (a running game's frame start, before its simulation step). What frames that ran
     /// over their length put time() ahead by ([`Self::game_ahead`]) is left out.
     pub fn time_on_frames(&self) -> f64 {
-        self.time() - self.game_ahead
+        if let Some(run) = self.run.filter(|run| run.alone) {
+            return run.now;
+        }
+        self.time() - self.game_ahead()
     }
 
-    /// How far time() has run ahead of the virtual clock: what a running game's frames that ran over their length added to it.
+    /// How far time() has run ahead of the virtual clock: what a running game's frames that ran over their length added to it, and
+    /// where a loopback pair's server was at the join.
     pub fn game_ahead(&self) -> f64 {
-        self.game_ahead
+        self.game_ahead + self.beside.map_or(0.0, |beside| beside.origin) + self.run.map_or(0.0, |run| run.origin)
     }
 
     /// os.clock() at the frame's time, before the work charged in the frame, without taking a reading (a reading moves the clock's
@@ -1928,6 +2020,7 @@ impl Scheduler {
             self.track_build = true;
             self.build_clock = true;
             self.now = -self.studio_build / 2.0;
+            self.beside = None;
         }
         if let Some(unix) = json_number(clock.get("unix")) {
             self.epoch_millis = unix;
@@ -3470,6 +3563,12 @@ fn heartbeat_timers(lua: &Lua, engine: &Rc<Engine>, at: f64, delta: f64, limit: 
         }
         let length = at - state.sched.now;
         state.sched.now = at;
+        if let Some(beside) = &mut state.sched.beside {
+            beside.now = beside.next;
+        }
+        if let Some(run) = &mut state.sched.run {
+            run.now = run.next;
+        }
         state.sched.heartbeat_count += 1;
         state.sched.begin_phase();
         state.sched.open_frame(length);
@@ -4176,6 +4275,7 @@ fn step_frame(lua: &Lua, engine: &Rc<Engine>, duration: Option<f64>) -> LuaResul
         let sched = &mut state.sched;
         sched.begin_frame_work();
         let delta = duration.unwrap_or(sched.frame_duration);
+        sched.step_beside(delta);
         let display = sched.display_beat_clock.is_some() && sched.recorded.is_none();
         let beats = if !display && sched.edit_mode && sched.heartbeat_rate.is_some() {
             let index = sched.display_interval_index.unwrap_or(sched.frame);
@@ -4235,6 +4335,7 @@ pub fn step_display_duration(lua: &Lua, engine: &Rc<Engine>, duration: f64) -> L
         let mut state = engine.state.borrow_mut();
         let sched = &mut state.sched;
         let first = sched.now;
+        sched.step_beside(duration);
         sched.begin_frame_work();
         let clock = if sched.edit_mode && sched.heartbeat_rate.is_some() {
             Some(match sched.display_beat_clock.take() {

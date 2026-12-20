@@ -1748,7 +1748,7 @@ impl Engine {
         fire_script_context: bool,
     ) {
         let mut state = self.state.borrow_mut();
-        let now = state.sched.now;
+        let now = state.sched.run_now();
         // (an error's stack, and an engine warning's that carries the script's: a LogService method's argument warning)
         let stack = match (&text, &trace) {
             (None, Some(trace)) if kind == "error" || kind == "warn" => Some(trace.as_str()),
@@ -1874,7 +1874,7 @@ impl Engine {
     }
 
     fn record_missing_in(&self, state: &mut State, class: &str, member: &str, raises: bool, at: impl FnOnce() -> Option<String>) {
-        let now = state.sched.now;
+        let now = state.sched.run_now();
         let each = self.options.unemulated == UnemulatedMode::Error;
         state.output.missing(class, member, now, raises, each, at);
         // (as a printed line past the run's output cap does: a loop of caught uses ends there instead of running on unwritten)

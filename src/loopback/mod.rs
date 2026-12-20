@@ -568,7 +568,46 @@ fn join_late(here: &Emulator, link: &Link, due: u64) -> Result<(), String> {
     Ok(())
 }
 
-/// The players join (before the clients' harnesses start, before frame 1 unless the server's harness held it): each client's
+/// How many frames a session's server runs alone before its players join ([`lead`]). A play test's server always ran some, however
+/// its scripts start (one that yields, one that works for 1.5 s first) and however large the place (20,000 parts), but their number
+/// is the session's loading time, not a constant: 4 to 19 Heartbeats, 6 in the middle of 20 sessions, on a 60 fps server with no
+/// network delay (Studio 0.751 run by our own automation tool), 68 to 134 in 12 play tests of an unmodified Studio 0.751 with a
+/// 240 fps server and 100 ms of delay each way. So it is the middle one at r-engine's own frame rate.
+pub const JOIN_LEAD_FRAMES: u32 = 6;
+
+/// The server's frames alone before the join, `frame` seconds each: its scripts ran to their first yield, and go on through
+/// [`JOIN_LEAD_FRAMES`] frames. None when its harness held the join or asked for it by then (Context.HoldJoin, Context.Join): the
+/// join is its own to time, and gets none of these frames. Else where the server's clocks are now, for the clients
+/// ([`start_clocks`]); a HoldJoin after the first yield comes too late, and does nothing. `stop` ends the frames (a run that is over).
+pub fn lead(lua: &Lua, server: &Rc<Engine>, bridge: &Bridge, frame: f64, stop: &dyn Fn() -> bool) -> Result<Option<crate::scheduler::ClockStart>, String> {
+    if bridge.hold_join.get() || bridge.join_asked.get() {
+        return Ok(None);
+    }
+    server.state.borrow_mut().sched.run_alone();
+    crate::scheduler::flush_deferred(lua, server).map_err(|error| error.to_string())?;
+    for _ in 0..JOIN_LEAD_FRAMES {
+        if stop() {
+            break;
+        }
+        crate::scheduler::step_one(lua, server, Some(frame)).map_err(|error| error.to_string())?;
+        replicate::flush(server, bridge);
+    }
+    bridge.hold_join.set(false);
+    let sched = &mut server.state.borrow_mut().sched;
+    sched.run_begins();
+    Ok(Some(sched.clock_start()))
+}
+
+/// The clients that join after the server's frames alone ([`lead`]) start their clocks beside its own, before the join's copy. One
+/// that joins the session later (a roster entry's `joinAt`) starts its own at its join, and so does a held join's.
+pub fn start_clocks(client_lua: &Lua, client: &Rc<Engine>, start: Option<crate::scheduler::ClockStart>) {
+    let Some(start) = start else { return };
+    for (_, engine) in session_clients(client_lua, client) {
+        engine.state.borrow_mut().sched.start_beside(start);
+    }
+}
+
+/// The players join (before the clients' harnesses start, after the server's frames alone, [`lead`], unless its harness held it): each client's
 /// connection opens (a ServerReplicator in a NetworkServer a script looked into, whose ChildAdded runs at the server's
 /// resumption then, before the players come in), then each server
 /// Player enters Players in roster order (its containers made and PlayerAdded fired there, as for any joining player of a

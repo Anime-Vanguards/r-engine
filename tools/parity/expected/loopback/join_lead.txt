@@ -1,0 +1,5 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 1920x1080 at device scale 1.5); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, only the 3 of 3 lines all 3 sessions print alike; frame time 146.9 fps (mean 6.81 ms, sd 2.07 ms, 2.01-14.52 ms over 60 Heartbeats) / 181.7 fps (mean 5.50 ms, sd 1.24 ms, 2.99-9.07 ms over 60 Heartbeats) / 172.6 fps (mean 5.79 ms, sd 1.42 ms, 3.00-9.94 ms over 60 Heartbeats); recording parity-loopback/join_lead/2026-12-20-111555-b40895
+# captured: 2026-12-20
+server: before the player joined: a Heartbeat true, a Stepped true, a task.wait() resumed true, time() moved true
+client: asked as the script started, answered true
+client: asked on the first Heartbeat, answered true

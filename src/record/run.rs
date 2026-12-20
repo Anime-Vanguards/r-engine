@@ -1433,6 +1433,10 @@ fn run_loopback(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, recorder: Opt
     let server_begun = begin_side(&server_lua, &server, args, Side::Server, session)?;
     let mut held = Steps::default();
     let schedule = args.frame_schedule();
+    // (the server's frames alone before the join: before the run's frame 0, so --seconds and the frames counted are the client's)
+    let over = || engine.state.borrow().output.done || engine.state.borrow().output.cap_exceeded || wall_cap_exceeded(engine, args, held.started).is_some();
+    let start = loopback::lead(&server_lua, &server, &server_bridge, 1.0 / args.fps, &over)?;
+    loopback::start_clocks(lua, engine, start);
     if server_bridge.hold_join.get() && !server_bridge.join_asked.get() {
         // the server alone, until its harness lets the player in
         scheduler::flush_deferred(&server_lua, &server).map_err(|error| error.to_string())?;
@@ -1686,14 +1690,15 @@ fn begin_server_entry(client_lua: &Lua, client: &Rc<Engine>, harness: Option<&st
     // stays there)
     if client.server_threaded() {
         let server_args = args.clone();
-        let joins = client
-            .with_server(move |server_lua, server| -> Result<bool, String> {
+        let (joins, start) = client
+            .with_server(move |server_lua, server| -> Result<(bool, Option<scheduler::ClockStart>), String> {
                 let bridge = server.loopback().ok_or("not a loopback server")?.bridge.clone();
                 let begun = begin_side(server_lua, server, &server_args, Side::Server, false)?;
                 if let CallOutcome::Failed(message, _) = begun.harness_call.outcome().map_err(|error| error.to_string())? {
                     return Err(message);
                 }
                 SERVER_ENTRY.with(|entry| *entry.borrow_mut() = Some(begun.harness_call));
+                let start = loopback::lead(server_lua, server, &bridge, frame, &|| false)?;
                 if bridge.hold_join.get() && !bridge.join_asked.get() {
                     scheduler::flush_deferred(server_lua, server).map_err(|error| error.to_string())?;
                     let mut stepped = 0;
@@ -1703,9 +1708,10 @@ fn begin_server_entry(client_lua: &Lua, client: &Rc<Engine>, harness: Option<&st
                         stepped += 1;
                     }
                 }
-                Ok(!bridge.hold_join.get() || bridge.join_asked.get())
+                Ok((!bridge.hold_join.get() || bridge.join_asked.get(), start))
             })
             .ok_or("not a loopback client")??;
+        loopback::start_clocks(client_lua, client, start);
         if joins {
             crate::timing::time("loopback: join", || loopback::join(client_lua, client))?;
         }
@@ -1718,6 +1724,8 @@ fn begin_server_entry(client_lua: &Lua, client: &Rc<Engine>, harness: Option<&st
     if let CallOutcome::Failed(message, _) = begun.harness_call.outcome().map_err(|error| error.to_string())? {
         return Err(message);
     }
+    let start = loopback::lead(&server_lua, &server, &bridge, frame, &|| false)?;
+    loopback::start_clocks(client_lua, client, start);
     if bridge.hold_join.get() && !bridge.join_asked.get() {
         scheduler::flush_deferred(&server_lua, &server).map_err(|error| error.to_string())?;
         let mut stepped = 0;

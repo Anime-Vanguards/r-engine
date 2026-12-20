@@ -668,6 +668,7 @@ fn a_server_sound_plays_on_its_client_too() {
 return {
 	Server = function(Context)
 		local S = New(HALF, "server")
+		game:GetService("Players").PlayerAdded:Wait()
 		Frames(2)
 		S:Play()
 		Frames(8)

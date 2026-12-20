@@ -928,6 +928,7 @@ fn a_loopback_recording_hears_its_own_side() {
         r#"{PRELUDE}
 return {{
 	Server = function(Context)
+		Context.HoldJoin() Context.Join()
 		Frames(3)
 		local A = New(TWO, "FromServer")
 		Frames(2)

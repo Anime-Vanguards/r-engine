@@ -54,6 +54,7 @@ return {
         Players.PlayerAdded:Connect(function(Player)
             Player.ReplicationFocus = Home
         end)
+        game:GetService("Players").PlayerAdded:Wait()
         task.wait(0.2)
         Context.Player:AddReplicationFocus(Extra)
         task.wait(0.2)
@@ -103,6 +104,7 @@ local Players = game:GetService("Players")
 return {
 	Server = function(Context)
 		print("server starts", Context.Player.UserId)
+		Players.PlayerAdded:Wait()
 		task.wait()
 		local Ids = {}
 		for _, Player in Players:GetPlayers() do
@@ -133,7 +135,8 @@ return {
     let clients = summary["loopback"]["clients"].as_array().unwrap();
     let ids: Vec<i64> = clients.iter().map(|client| client["userId"].as_i64().unwrap()).collect();
     assert_eq!(ids, [41, 93, 1]);
-    assert!(clients.iter().all(|client| client["joinedAt"] == 0), "{clients:?}");
+    // (together, after the server's frames alone)
+    assert!(clients.iter().all(|client| client["joinedAt"] == crate::loopback::JOIN_LEAD_FRAMES), "{clients:?}");
     let created: u64 = clients.iter().map(|client| client["replicated"]["created"].as_u64().unwrap()).sum();
     assert_eq!(summary["loopback"]["replicated"]["created"].as_u64(), Some(created));
 }
@@ -350,6 +353,7 @@ local Storage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 return {
 	Server = function(Context)
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait()
 		local One = Players:GetPlayerByUserId(1)
 		local Marker = Instance.new("Folder")
@@ -441,6 +445,7 @@ return {
 		Roamer.Name = "Roamer"
 		Roamer.Value = "start"
 		Roamer.Parent = Storage
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait()
 		local Late = Context.Join({ identity = { userId = 8 } })
 		Mark("LateMarker", Late.PlayerGui)
@@ -531,6 +536,7 @@ return {
 		local Talk = Instance.new("RemoteEvent")
 		Talk.Name = "Talk"
 		Talk.Parent = Storage
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait(0.1)
 		for _, User in { 1, 2 } do
 			task.spawn(function()
@@ -752,6 +758,7 @@ return {
 		Unrel.Name = "Unrel"
 		Unrel.Parent = Storage
 
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait(0.1)
 		local P1 = Players:GetPlayerByUserId(1)
 		local P2 = Players:GetPlayerByUserId(2)
@@ -2010,7 +2017,8 @@ fn a_roster_client_with_a_join_time_joins_the_session_in_progress() {
     assert_eq!(summary["status"], "ok", "{lines:?}");
     let at = |wanted: &str| lines.iter().position(|line| line == wanted).unwrap_or_else(|| panic!("{wanted}: {lines:#?}"));
     // the server hears B come in at its join time, with A already there; A hears it too
-    at("server print: added A 0.0 1");
+    // (A joined after the server's 6 frames alone, its clock beside the server's)
+    at("server print: added A 0.1 1");
     at("server print: added B 1.0 2");
     at("client[1] print: A saw B join at 1.0");
     // B's own LocalScript runs once, at its join, in the world as the server had it (A's change at 0.5 already there)

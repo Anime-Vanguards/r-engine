@@ -305,6 +305,7 @@ return {
 		NetworkServer.ChildRemoved:Connect(function(Child) table.insert(Log, `removed {Child:GetPlayer()} {Child.Parent} {#Players:GetPlayers()}`) end)
 		Players.PlayerAdded:Connect(function(Player) table.insert(Log, `player {#NetworkServer:GetChildren()} {NetworkServer:GetChildren()[1]:GetPlayer() == Player}`) end)
 		Players.PlayerRemoving:Connect(function(Player) table.insert(Log, "removing " .. Player.Name) end)
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait(0.1)
 		print(table.concat(Log, ", "))
 		print(#game.Stats.Network:GetChildren(), NetworkServer.ServerReplicator:GetPlayer().Name)

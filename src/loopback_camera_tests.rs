@@ -83,6 +83,7 @@ end
 return {
 	Server = function(Context)
 		MakeAll("Joined")
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait(0.1)
 		MakeAll("Later")
 	end,
@@ -270,6 +271,7 @@ fn a_snapshots_camera_is_made_on_the_server_alone() {
         + r##"
 return {
 	Server = function(Context)
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait(0.1)
 		print("server", Tree(Storage.Map))
 		Storage.Map:SetAttribute("Looked", true)
@@ -318,6 +320,7 @@ end
 return {
 	Server = function(Context)
 		MakeAll("Joined")
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait(0.1)
 		MakeAll("Later")
 	end,
@@ -358,6 +361,7 @@ return {
 			Points[Name] = Make("ObjectValue", "To" .. Name, Root)
 		end
 		Points.Early.Value = Parts.Early
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait(0.1)
 		for _, Name in { "Late", "Stored", "Dropped", "Mine" } do
 			Points[Name].Value = Parts[Name]

@@ -191,6 +191,7 @@ return {
 			print("added", Player.Name, Player.UserId, Player == Context.Player)
 		end)
 		print("server", Context.Side, RunService:IsServer(), RunService:IsClient(), Players.LocalPlayer, #Players:GetPlayers())
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait()
 		print("players", #Players:GetPlayers(), Players:GetPlayers()[1].Name)
 	end,
@@ -285,6 +286,7 @@ fn the_pair_steps_together_and_either_side_ends_the_run() {
 local RunService = game:GetService("RunService")
 return {
 	Server = function(Context)
+		Context.HoldJoin() Context.Join()
 		local Frames = 0
 		RunService.Heartbeat:Connect(function(Delta)
 			Frames += 1
@@ -637,6 +639,7 @@ return {
 		local Sky = Instance.new("Sky") Sky.SkyboxBk = "rbxassetid://6444884337" Sky.Parent = Lighting
 		local Tint = Instance.new("ColorCorrectionEffect") Tint.TintColor = Color3.new(1, 0.8, 0.9) Tint.Parent = Lighting
 		local Part = Instance.new("Part") Part.Anchored = true Part.Parent = workspace
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait(0.1)
 		Lighting.ClockTime = 9
 		Air.Density = 0.2
@@ -805,6 +808,7 @@ fn studio_only_instances_stay_lazy_and_pair_as_they_are_named() {
 local Storage = game:GetService("ReplicatedStorage")
 return {
 	Server = function(Context)
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait(0.1)
 		local Ping = Storage.Remotes.Ping
 		Ping.OnServerEvent:Connect(function(Player, Part, Same)
@@ -879,6 +883,7 @@ local function Frames(Count)
 end
 return {
 	Server = function(Context)
+		Context.HoldJoin() Context.Join()
 		local Value = Instance.new("IntValue")
 		Value.Name = "Value"
 		Value.Parent = Storage
@@ -1040,6 +1045,7 @@ return {
 		print("server FireServer", pcall(Remote.FireServer, Remote))
 		-- (before the join nobody is there to get it; after it the client's Late waits for a connection)
 		Late:FireAllClients(0)
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait()
 		for Index = 1, 3 do
 			Late:FireAllClients(Index)
@@ -2308,6 +2314,163 @@ return {
     assert!(has(&lines, "client print: client starts at 0"), "{lines:?}");
 }
 
+/// A server that answers only once its first Heartbeat ran hears what its client sends as it starts and on its first frame: the
+/// server runs frames alone before the player joins (loopback/mod.rs `lead`), in a run in Studio and out of it
+#[test]
+fn a_server_that_starts_on_its_first_heartbeat_answers_its_clients_first_messages() {
+    for extra in [&[][..], &["--studio", "false"][..]] {
+        let summary = run_pair(
+            "first-messages",
+            r##"
+local RunService = game:GetService("RunService")
+local Storage = game:GetService("ReplicatedStorage")
+return {
+	Server = function(Context)
+		local Started = false
+		RunService.Heartbeat:Once(function()
+			Started = true
+		end)
+		local Ask = Instance.new("RemoteEvent")
+		Ask.Name = "Ask"
+		Ask.OnServerEvent:Connect(function(Player, Kind)
+			if Started then
+				Ask:FireClient(Player, Kind)
+			end
+		end)
+		Ask.Parent = Storage
+	end,
+	Client = function(Context)
+		local Ask = Storage:WaitForChild("Ask")
+		Ask.OnClientEvent:Connect(function(Kind)
+			print("answered", Kind)
+		end)
+		Ask:FireServer("at its start")
+		RunService.Heartbeat:Once(function()
+			Ask:FireServer("on its first frame")
+		end)
+		task.wait(0.2)
+		print("@done")
+	end,
+}
+"##,
+            None,
+            extra,
+        );
+        let lines = lines(&summary);
+        assert_eq!(summary["status"], "ok", "{extra:?} {lines:?}");
+        for kind in ["at its start", "on its first frame"] {
+            assert!(has(&lines, &format!("client print: answered {kind}")), "{extra:?} {kind}: {lines:?}");
+        }
+    }
+}
+
+/// The server's frames alone come before the run's own: the run steps as many frames as one whose server's harness let the player in
+/// before frame 1 (Context.HoldJoin, then Context.Join at once), which gets none of them. The client's clocks start beside its
+/// server's, after a long start of the server's too. A HoldJoin after the server's first yield is too late, as ever
+#[test]
+fn the_servers_frames_alone_are_no_frames_of_the_run() {
+    let run = |join: &str, later: &str| {
+        let source = r##"
+local RunService = game:GetService("RunService")
+return {
+	Server = function(Context)
+		--JOIN--
+		local Beats = 0
+		RunService.Heartbeat:Connect(function()
+			Beats += 1
+		end)
+		game:GetService("Players").PlayerAdded:Connect(function()
+			print("joined after", Beats)
+		end)
+		local Now = Instance.new("RemoteEvent")
+		Now.Name = "Now"
+		Now.Parent = game:GetService("ReplicatedStorage")
+		local Exact = Instance.new("RemoteFunction")
+		Exact.Name = "Exact"
+		Exact.Parent = game:GetService("ReplicatedStorage")
+		task.delay(0.5, function()
+			Now:FireClient(Context.Player, workspace:GetServerTimeNow(), time())
+			local Same = true
+			for _ = 1, 20 do
+				Same = Same and Exact:InvokeClient(Context.Player) == workspace.DistributedGameTime
+				task.wait()
+			end
+			print("its client's game time to the bit", Same)
+		end)
+		--LATER--
+	end,
+	Client = function(Context)
+		print("client starts at", math.floor(time() * 60 + 0.5), workspace.DistributedGameTime == time())
+		game:GetService("ReplicatedStorage"):WaitForChild("Exact").OnClientInvoke = function()
+			return workspace.DistributedGameTime
+		end
+		game:GetService("ReplicatedStorage"):WaitForChild("Now").OnClientEvent:Once(function(Server, Time)
+			print("beside its server", math.abs(workspace:GetServerTimeNow() - Server) < 0.04, math.abs(time() - Time) < 0.04)
+		end)
+	end,
+}
+"##;
+        run_pair("lead", &source.replace("--JOIN--", join).replace("--LATER--", later), None, &[])
+    };
+    let (led, at_once) = (run("", ""), run("Context.HoldJoin() Context.Join()", ""));
+    let long = run("local Until = os.clock() + 1.5 while os.clock() < Until do end", "");
+    let late = run("", "task.wait() Context.HoldJoin()");
+    let lead = crate::loopback::JOIN_LEAD_FRAMES;
+    assert_eq!(led["loopback"]["joinedAt"], lead);
+    assert_eq!(at_once["loopback"]["joinedAt"], 0);
+    assert!(has(&lines(&led), &format!("server print: joined after {lead}")), "{:?}", lines(&led));
+    assert!(has(&lines(&at_once), "server print: joined after 0"), "{:?}", lines(&at_once));
+    assert_eq!(late["loopback"]["joinedAt"], lead, "a HoldJoin after the first yield");
+    for summary in [&led, &at_once, &long, &late] {
+        assert_eq!(summary["status"], "ok", "{:?}", lines(summary));
+        assert!(has(&lines(summary), "client print: beside its server true true"), "{:?}", lines(summary));
+        assert!(has(&lines(summary), "server print: its client's game time to the bit true"), "{:?}", lines(summary));
+    }
+    assert!(has(&lines(&led), &format!("client print: client starts at {lead} true")), "{:?}", lines(&led));
+    assert!(has(&lines(&at_once), "client print: client starts at 0 true"), "{:?}", lines(&at_once));
+    assert_eq!(led["frames"], at_once["frames"], "the run's frames are its client's");
+}
+
+/// The server's frames alone move no time a run reports: every line of either side, and the recordings of both, have the times they have
+/// when the player joins before frame 1 (Context.HoldJoin, then Context.Join at once), to the bit. A line of those frames is at 0
+#[test]
+fn the_servers_frames_alone_move_no_reported_time() {
+    let source = r##"
+return {
+	Server = function(Context)
+		--JOIN--
+		print("starts")
+		game:GetService("RunService").Heartbeat:Once(function()
+			print("first heartbeat")
+		end)
+		game:GetService("Players").PlayerAdded:Wait()
+		print("player in")
+		for Index = 1, 20 do
+			task.wait()
+			print("frame", Index)
+		end
+	end,
+	Client = function(Context)
+		for Index = 1, 20 do
+			print("frame", Index)
+			task.wait()
+		end
+	end,
+}
+"##;
+    let run = |join: &str| run_pair("reported-times", &source.replace("--JOIN--", join), None, &[]);
+    let (led, at_once) = (run(""), run("Context.HoldJoin() Context.Join()"));
+    let times = |summary: &serde_json::Value, heartbeat: bool| -> Vec<(String, String, u64)> {
+        let entries = summary["output"].as_array().unwrap().iter().map(|entry| (entry["side"].as_str().unwrap().to_string(), entry["message"].as_str().unwrap().to_string(), entry["time"].as_f64().unwrap().to_bits()));
+        let mut kept: Vec<_> = entries.filter(|(_, message, _)| (message == "first heartbeat") == heartbeat).collect();
+        kept.sort();
+        kept
+    };
+    assert_eq!(times(&led, false).len(), 42, "{:?}", lines(&led));
+    assert_eq!(times(&led, false), times(&at_once, false));
+    assert_eq!(times(&led, true), [("server".to_string(), "first heartbeat".to_string(), 0f64.to_bits())]);
+}
+
 /// Two loopback recordings of one harness are byte-identical (scene, playback, events, camera, summary); events.json holds
 /// both sides' lines, each with its side; `--record-side server` records the server's world
 #[test]
@@ -3056,6 +3219,7 @@ return {
 		local Held = Storage.Knife:Clone()
 		Held.Name = "Moved"
 		Held.Parent = ServerStorage
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait(0.05)
 		local Late = Storage.Knife:Clone()
 		Late.Name = "Late"
@@ -3124,6 +3288,7 @@ return {
 		end)
 		PhysicsService:RegisterCollisionGroup("Early")
 		PhysicsService:CollisionGroupSetCollidable("Default", "Early", false)
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait(0.1)
 		print("order", table.concat(Order, ","))
 		PhysicsService:RegisterCollisionGroup("Late")
@@ -3241,6 +3406,7 @@ return {
 		Early.Name = "Early"
 		Early:RegisterCollisionGroup("EarlyA")
 		Early.Parent = workspace
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait(0.1)
 		local World = Instance.new("WorldModel")
 		World.Name = "World"
@@ -3819,6 +3985,7 @@ local function Names(Folder)
 end
 return {
 	Server = function(Context)
+		Context.HoldJoin() Context.Join()
 		Frames(3)
 		local Items = Storage.Library.Models.Items
 		local Made = Instance.new("Model")
@@ -3864,6 +4031,7 @@ local Storage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 return {
 	Server = function(Context)
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait(0.1)
 		game:GetService("ServerStorage").Library.Models.Parent = Storage
 		local Touched = Storage.Models.Machines.Touched
@@ -3914,6 +4082,7 @@ local Storage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 return {
 	Server = function(Context)
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait(0.1)
 		Storage.Library.Models.Machines.Parent = workspace
 	end,
@@ -4020,6 +4189,7 @@ local function Frames(Count)
 end
 return {
 	Server = function(Context)
+		Context.HoldJoin() Context.Join()
 		Frames(5)
 		local Machine = Storage.Library.Models.Machines.ServerFirst
 		Machine.Lamp.Transparency = 0.25
@@ -4164,6 +4334,7 @@ local Storage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 return {
 	Server = function(Context)
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait(0.1)
 		game:GetService("ServerStorage").Library.Models.Parent = Storage
 		task.wait()
@@ -4223,6 +4394,7 @@ local function Names(Folder)
 end
 return {
 	Server = function(Context)
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait(0.1)
 		local Items = Storage.Library.Models.Items
 		Instance.new("Model", Items).Name = "Made"
@@ -4325,6 +4497,7 @@ fn a_loopback_client_asking_for_a_manifest_alias_gets_the_alias() {
 local Storage = game:GetService("ReplicatedStorage")
 return {
 	Server = function(Context)
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait(0.05)
 		local Pony = Storage.Library.Models.Parade.Pony
 		local Names = {}
@@ -4513,6 +4686,7 @@ fn a_destroyed_placeholder_a_script_holds_is_its_bundles_root() {
 local Storage = game:GetService("ReplicatedStorage")
 return {{
 	Server = function(Context)
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait(0.1)
 		Storage.Library.Models.Units:Destroy()
 	end,
@@ -4585,6 +4759,7 @@ local Storage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 return {
 	Server = function(Context)
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait(0.1)
 		game:GetService("ServerStorage").Library.Models.Parent = Storage
 		task.wait()
@@ -4633,6 +4808,7 @@ fn an_import_kept_for_a_copy_on_its_way_outlives_the_servers_instance() {
 local Storage = game:GetService("ReplicatedStorage")
 return {
 	Server = function(Context)
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait(0.1)
 		game:GetService("ServerStorage").Library.Models.Parent = Storage
 		task.wait()
@@ -4715,6 +4891,7 @@ local Storage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 return {
 	Server = function(Context)
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait(0.1)
 		game:GetService("ServerStorage").Library.Models.Parent = Storage
 	end,
@@ -4808,6 +4985,7 @@ local Library = game:GetService("ReplicatedStorage"):WaitForChild("Library")
 local CollectionService = game:GetService("CollectionService")
 return {{
 	Server = function(Context)
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait(0.1)
 		local Machines = Library.Models.Machines
 		{leave}
@@ -5733,6 +5911,7 @@ return {
 		local Ref = Instance.new("ObjectValue")
 		Ref.Name = "Ref"
 		Ref.Parent = workspace
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait()
 		local Body = Instance.new("Model")
 		Body.Name = "Body"
@@ -5774,6 +5953,7 @@ return {
 		local Ref = Instance.new("ObjectValue")
 		Ref.Name = "Ref"
 		Ref.Parent = workspace
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait()
 		Player:LoadCharacter()
 		local Folder = Instance.new("Folder")
