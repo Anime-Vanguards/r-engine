@@ -160,6 +160,39 @@ pub fn packed(rotation: Quat) -> Quat {
     Quat::from_array(q)
 }
 
+/// The first coefficients of Abramowitz and Stegun's 4.4.45, `acos(x) = sqrt(1 - x) * (a0 + a1 x + a2 x^2 + a3 x^3)`,
+/// good to 7e-5 rad.
+const ROUGH_ARC_COSINE: [f32; 4] = [1.570_728_8, -0.212_114_4, 0.074_261_0, -0.018_729_3];
+
+/// An arccosine good to 7e-5 rad, for `x` from 0 to 1.
+pub fn rough_arc_cosine(x: f32) -> f32 {
+    let [a0, a1, a2, a3] = ROUGH_ARC_COSINE;
+    (((a3 * x + a2) * x + a1) * x + a0) * (1.0 - x).sqrt()
+}
+
+/// What an AnimationConstraint's Transform turns by where a Motor6D's turns by `rotation`: the turn as axis times angle, the angle by
+/// [`rough_arc_cosine`], and from there a matrix, so the two differ by up to 1.4e-4 in an entry (studio_anim_sequence_edges:
+/// constraint, packed, uneven and at half weight).
+pub fn constraint(rotation: Quat) -> Mat3A {
+    let q = if rotation.w < 0.0 { -rotation } else { rotation };
+    let w = q.w.min(1.0);
+    let sine_of_half = (1.0 - w * w).sqrt();
+    let vector = if sine_of_half > 0.0 { q.xyz() * (2.0 * rough_arc_cosine(w) / sine_of_half) } else { q.xyz() * 2.0 };
+    let angle = length(vector);
+    if angle == 0.0 {
+        return Mat3A::IDENTITY;
+    }
+    let Vec3 { x, y, z } = vector * (1.0 / angle);
+    let (s, c) = (sine(angle), cosine(angle));
+    let t = 1.0 - c;
+    let (xy, xz, yz) = (x * y * t, x * z * t, y * z * t);
+    Mat3A::from_cols(
+        Vec3A::new(c + x * x * t, xy + z * s, xz - y * s),
+        Vec3A::new(xy - z * s, c + y * y * t, yz + x * s),
+        Vec3A::new(xz + y * s, yz - x * s, c + z * z * t),
+    )
+}
+
 /// A place between two keys (every probe's places).
 pub fn place(a: Vec3A, b: Vec3A, fraction: f32) -> Vec3A {
     a + (b - a) * fraction

@@ -504,20 +504,16 @@ fn pack(clip: &mut Clip, named_of: &[usize], marker_of: &[usize]) {
     }
 }
 
-/// The first coefficients of Abramowitz and Stegun's 4.4.45, `acos(x) = sqrt(1 - x) * (a0 + a1 x + a2 x^2 + a3 x^3)`,
-/// good to 7e-5 rad.
-const ARC_COSINE: [f32; 4] = [1.570_728_8, -0.212_114_4, 0.074_261_0, -0.018_729_3];
-
 /// A sampled rotation as Animator:StepAnimations gives it to the joint (measured only in Studio 0.747's edit session, 2026-11, and
 /// not recorded again since): turned into an
-/// axis and an angle and back, the angle by [`ARC_COSINE`] and the axis by dividing through `sqrt(1 - w^2)`. So a
+/// axis and an angle and back, the angle by [`turns::rough_arc_cosine`] and the axis by dividing through `sqrt(1 - w^2)`. So a
 /// constant 0.6 rad about X plays as 0.60000138 rad and 2.85 rad as 2.850123 rad, for an EulerRotationCurve and a
 /// RotationCurve alike, and a Pose of 1 rad in a KeyframeSequence as 1.0000431 rad; the curves' own members do not
 /// show it. 120 measured
 /// rotations about several axes agree with this within 4e-7 per matrix entry (the last one or two digits follow
 /// Studio's own float32 sine and cosine, which this does not copy). A running game's frame step does not (a 0.747 playing
-/// client and server: 0.6 rad of a curve reads 0.599999964, a Pose of 1 rad 1, packed or not, and studio_anim_rotations agrees in Studio 0.751), but for
-/// an AnimationConstraint's, which goes through it once ([`super::pose_rig`]).
+/// client and server: 0.6 rad of a curve reads 0.599999964, a Pose of 1 rad 1, packed or not, and studio_anim_rotations agrees in Studio 0.751). An
+/// AnimationConstraint's turn takes the same arccosine there ([`turns::constraint`]).
 pub fn through_angle(rotation: Quat) -> Quat {
     let q = if rotation.w < 0.0 { -rotation } else { rotation };
     let w = q.w.min(1.0);
@@ -525,8 +521,7 @@ pub fn through_angle(rotation: Quat) -> Quat {
     if !(sine > 0.0) {
         return q;
     }
-    let [a0, a1, a2, a3] = ARC_COSINE;
-    let half = (((a3 * w + a2) * w + a1) * w + a0) * (1.0 - w).sqrt();
+    let half = turns::rough_arc_cosine(w);
     let (turned, cosine) = (half.sin(), half.cos());
     Quat::from_xyzw(q.x / sine * turned, q.y / sine * turned, q.z / sine * turned, cosine)
 }

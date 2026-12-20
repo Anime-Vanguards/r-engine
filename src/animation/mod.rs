@@ -1,6 +1,6 @@
 //! AnimationTracks: Animator:LoadAnimation (and the Humanoid's and AnimationController's), the
 //! track's playback members and events, and the Animator's step, which writes the blended pose into
-//! the rig's Motor6D.Transform, AnimationConstraint.Transform (its rotation turned once more: [`pose`]) and Bone.Transform each
+//! the rig's Motor6D.Transform, AnimationConstraint.Transform (its rotation through an axis and an angle: [`turns::constraint`]) and Bone.Transform each
 //! frame. A track plays a KeyframeSequence
 //! ([`clip`]) or a CurveAnimation ([`curve_clip`], measured in Studio; the curve instances' own
 //! members are in `curves`). A track of either steps as Studio 0.747 steps one (measured with
@@ -50,7 +50,7 @@ use std::{
     },
 };
 
-use glam::{Affine3A, Quat, Vec3A};
+use glam::{Affine3A, Mat3A, Quat, Vec3A};
 use mlua::prelude::*;
 use rustc_hash::FxHashMap;
 
@@ -2412,10 +2412,7 @@ fn cached_single_pose(clip: &Clip, time: f32, weight: f32, scale: f32, constrain
         if !joint.rotation {
             rot = Quat::IDENTITY;
         }
-        if constraint {
-            rot = clip::through_angle(rot);
-        }
-        let affine = Affine3A::from_rotation_translation(rot, (trans * scale).into());
+        let affine = transform(rot, trans * scale, constraint);
         all_finite &= affine.is_finite();
         values.push(crate::world::frame::cframe_value(&affine));
     }
@@ -2461,6 +2458,13 @@ fn whole(sum: Option<Quat>, remaining: f32) -> Quat {
     sum.w += remaining.max(0.0);
     let rotation = level(sum);
     if rotation.length_squared() > 0.0 { rotation } else { Quat::IDENTITY }
+}
+
+/// A joint's Transform from its blended turn and place: a Motor6D's or a Bone's, or an AnimationConstraint's ([`turns::constraint`]). A
+/// Transform a script writes is kept as written.
+fn transform(rotation: Quat, translation: Vec3A, constraint: bool) -> Affine3A {
+    let matrix3 = if constraint { turns::constraint(rotation) } else { Mat3A::from_quat(rotation) };
+    Affine3A { matrix3, translation }
 }
 
 fn add(sum: &mut Option<Quat>, turn: Quat) {
@@ -2581,10 +2585,7 @@ fn pose_rig(
                     if !rotates {
                         rot = Quat::IDENTITY;
                     }
-                    if rig.is_constraint[slot as usize] {
-                        rot = clip::through_angle(rot);
-                    }
-                    let affine = Affine3A::from_rotation_translation(rot, (trans * scale).into());
+                    let affine = transform(rot, trans * scale, rig.is_constraint[slot as usize]);
                     all_finite &= affine.is_finite();
                     write_transform(state, reflection, hooks, names, rig.all[slot as usize], affine);
                 }
@@ -2724,14 +2725,7 @@ fn pose_multi(
         if cell.has_turning {
             rotation = blend(cell.turning.as_mut_slice()).0;
         }
-        // An AnimationConstraint takes the blended rotation once more through the axis and angle a sampled rotation goes through
-        // (Studio 0.747, a playing client and its server: each of 15 joints of an R15 rig, held, blending two tracks and at weight
-        // 0.3, reads its Motor6D twin's Transform so turned, within 2.1e-7 per entry, where the two differ by up to 1.2e-5; the
-        // translation is the same to the bit; animation_constraints.luau). A Transform a script writes is kept as written.
-        if rig.is_constraint[s] {
-            rotation = clip::through_angle(rotation);
-        }
-        let affine = Affine3A::from_rotation_translation(rotation, (translation * scale).into());
+        let affine = transform(rotation, translation * scale, rig.is_constraint[s]);
         all_finite &= affine.is_finite();
         write_transform(state, reflection, hooks, names, rig.all[s], affine);
     }
