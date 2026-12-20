@@ -691,7 +691,8 @@ pub fn ease(style: u32, direction: u32, alpha: f32) -> f32 {
 /// decides the last digits (studio_anim_easings: every style and direction, from 0 to 1 s and from 0.4 to 1.9 s).
 fn kept(style: u32, direction: u32, left: f32) -> f32 {
     let wide = |x: f32| (x as f64).powi(3);
-    let cube = |x: f32| x * x * x;
+    // rounded once (studio_anim_limits: share, CubicV2-InOut)
+    let cube = |x: f32| wide(x) as f32;
     match (style, direction) {
         (CONSTANT, IN) => (left >= 1.0) as u32 as f32,
         (CONSTANT, OUT) => (left > 0.0) as u32 as f32,
