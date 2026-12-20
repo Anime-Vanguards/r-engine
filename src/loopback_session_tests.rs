@@ -2058,3 +2058,60 @@ return {
     assert!(!lines.iter().any(|line| line.contains("client part C") || line.contains("added C")), "{lines:#?}");
     assert!(lines.iter().any(|line| line.starts_with("client[1] warn: roster entry 3 (user 3) never joined: its joinAt 5s is past the run's end")), "{lines:#?}");
 }
+
+/// A client that joins a session in progress holds the Terrain as the server has it at that moment and hears of each later change
+/// once: while the server fills a cell every frame, the client erases the cells it joined with, and at the end those alone are gone,
+/// none filled again by a change sent twice and none missing between the join's copy and the first frame's changes.
+#[test]
+fn a_late_client_joins_the_terrain_as_it_is() {
+    let harness = r##"
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Terrain = workspace.Terrain
+local Cells = 60
+local function Cell(X)
+	return Region3.new(Vector3.new(X * 4, 0, 0), Vector3.new(X * 4 + 4, 4, 4))
+end
+local function Filled(X)
+	return Terrain:ReadVoxels(Cell(X), 4)[1][1][1] == Enum.Material.Sand
+end
+local function Write(X, Material)
+	Terrain:WriteVoxels(Cell(X), 4, { { { Material } } }, { { { if Material == Enum.Material.Air then 0 else 1 } } })
+end
+return {
+	Server = function()
+		for X = 1, Cells do
+			Write(X, Enum.Material.Sand)
+			RunService.Heartbeat:Wait()
+		end
+	end,
+	Client = function()
+		local Name = Players.LocalPlayer.Name
+		-- the cells it joins with, which it erases at once
+		local Joined = 0
+		while Filled(Joined + 1) do
+			Joined += 1
+			Write(Joined, Enum.Material.Air)
+		end
+		while not Filled(Cells) do
+			task.wait()
+		end
+		local Back, Missing = 0, 0
+		for X = 1, Cells do
+			if X <= Joined and Filled(X) then
+				Back += 1
+			elseif X > Joined and not Filled(X) then
+				Missing += 1
+			end
+		end
+		print(Name, if Joined > 10 then "joined midway" else "joined early", "back", Back, "missing", Missing)
+	end,
+}
+"##;
+    let summary = run_pair("late-terrain", harness, None, &["--seconds", "2", "--client-profile", r#"[{"identity":{"userId":1,"name":"A"}},{"identity":{"userId":2,"name":"B"},"joinAt":0.5}]"#]);
+    let lines = lines(&summary);
+    assert_eq!(summary["status"], "ok", "{lines:?}");
+    for line in ["client[1] print: A joined early back 0 missing 0", "client[2] print: B joined midway back 0 missing 0"] {
+        assert!(has(&lines, line), "{line}\n{lines:#?}");
+    }
+}

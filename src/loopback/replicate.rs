@@ -383,6 +383,10 @@ pub enum Change {
     /// The collision-group registry changed (services/physics.rs): logged at the first change since the last flush, which
     /// sends the registry as it then is in this place, once however often it changed
     CollisionGroups,
+    /// The Terrain's cells or slots changed (world/terrain.rs edit): logged at their first change since the last flush, which sends
+    /// what changed as it then is in this place. Measured (studio_terrain_replicates.luau): cells filled before a remote event
+    /// fires are there when its client hears of it; cells filled after it may come before or after.
+    Terrain,
     /// A WorldModel's own collision groups changed (services/physics.rs): logged at their first change since the last flush,
     /// which sends them as they then are in this place, once however often they changed
     WorldGroups(InstanceId),
@@ -666,11 +670,16 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
             mark(&mut state, &server.reflection, service, true, &filter.withheld);
         }
     }
+    let terrain = server.state.borrow().terrain.copy();
     for joiner in joining {
         let (client, bridge) = (joiner.client, joiner.bridge);
         // Copy the server's collision-group registry before client scripts run (tools/parity/probes/loopback/collision_groups.luau)
         if let Some(snapshot) = crate::services::physics::snapshot(server) {
             crate::services::physics::apply_snapshot(client, snapshot);
+        }
+        // and the Terrain's cells and slots
+        if let Some(terrain) = &terrain {
+            client.state.borrow_mut().terrain.receive(terrain);
         }
         // and the own groups of the WorldModels the join copied
         for (id, snapshot) in crate::services::physics::model_snapshots(server) {
@@ -683,7 +692,7 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
         #[cfg(feature = "bundles")]
         crate::project::model_assets::share_aliases(server, client, &|id| bridge.ids.borrow().to_client.get(id));
     }
-    server.state.borrow_mut().loopback_log = Some(Vec::new());
+    start_log(server);
     // (a split pair's client reads the filter too, at its load: [`stage`])
     for joiner in joining.iter().filter(|joiner| !Rc::ptr_eq(joiner.bridge, joiner.server_bridge)) {
         *joiner.bridge.filter.borrow_mut() = Some(filter.clone());
@@ -747,6 +756,11 @@ pub fn join_late(server: &Rc<Engine>, joiner: &Joining) -> Result<(), String> {
     let (client, bridge) = (joiner.client, joiner.bridge);
     if let Some(snapshot) = crate::services::physics::snapshot(server) {
         crate::services::physics::apply_snapshot(client, snapshot);
+    }
+    // (the frame's changes were taken just before: the next ones it hears of are the first after this copy)
+    let terrain = server.state.borrow().terrain.copy();
+    if let Some(terrain) = terrain {
+        client.state.borrow_mut().terrain.receive(&terrain);
     }
     for (id, snapshot) in crate::services::physics::model_snapshots(server) {
         let copy = bridge.ids.borrow().to_client.get(id);
@@ -825,6 +839,7 @@ pub struct JoinCopy {
     containers: Vec<(&'static str, InstanceId, Node, Vec<Joined>)>,
     migrated: crate::project::MigratedLighting,
     groups: Option<crate::services::physics::Snapshot>,
+    terrain: Option<Box<crate::world::terrain::Changes>>,
     model_groups: Vec<(InstanceId, crate::services::physics::Snapshot)>,
     /// The mount's root, the project's folder and its policy setting (project::model_assets share_aliases)
     #[cfg(feature = "bundles")]
@@ -834,6 +849,13 @@ pub struct JoinCopy {
     waiting: Vec<(InstanceId, Option<Vec<String>>)>,
     /// The tracks the server's replicated Animators play that the client's copies play on
     tracks: Vec<crate::animation::TrackMsg>,
+}
+
+/// The server's changes are logged from now on, the Terrain's too
+fn start_log(server: &Engine) {
+    let mut state = server.state.borrow_mut();
+    state.loopback_log = Some(Vec::new());
+    state.terrain.replicate();
 }
 
 /// One of [`JoinCopy`]'s containers in its Send form: its name, the server's instance, its values, and each [`Joined`] below it
@@ -848,6 +870,7 @@ pub struct SentJoin {
     containers: Vec<SentContainer>,
     migrated: crate::project::MigratedLighting,
     groups: Option<crate::services::physics::Snapshot>,
+    terrain: Option<Box<crate::world::terrain::Changes>>,
     model_groups: Vec<(InstanceId, crate::services::physics::Snapshot)>,
     #[cfg(feature = "bundles")]
     aliases: (Option<InstanceId>, std::path::PathBuf, Option<String>),
@@ -876,6 +899,7 @@ impl JoinCopy {
                 .collect(),
             migrated: self.migrated,
             groups: self.groups,
+            terrain: self.terrain,
             model_groups: self.model_groups,
             #[cfg(feature = "bundles")]
             aliases: self.aliases,
@@ -905,6 +929,7 @@ impl SentJoin {
                 .collect(),
             migrated: self.migrated,
             groups: self.groups,
+            terrain: self.terrain,
             model_groups: self.model_groups,
             #[cfg(feature = "bundles")]
             aliases: self.aliases,
@@ -1016,10 +1041,11 @@ pub(super) fn read_join(server: &Rc<Engine>, server_bridge: &Rc<Bridge>, server_
         }
     }
     let groups = crate::services::physics::snapshot(server);
+    let terrain = server.state.borrow().terrain.copy();
     let model_groups = crate::services::physics::model_snapshots(server);
     #[cfg(feature = "bundles")]
     let aliases = crate::project::model_assets::alias_source(server);
-    server.state.borrow_mut().loopback_log = Some(Vec::new());
+    start_log(server);
     install(server, std::slice::from_ref(server_bridge), filter);
     let tracks = {
         let state = server.state.borrow();
@@ -1033,6 +1059,7 @@ pub(super) fn read_join(server: &Rc<Engine>, server_bridge: &Rc<Bridge>, server_
         containers: containers_read,
         migrated,
         groups,
+        terrain,
         model_groups,
         #[cfg(feature = "bundles")]
         aliases,
@@ -1141,6 +1168,9 @@ pub(super) fn make_join(client: &Rc<Engine>, bridge: &Rc<Bridge>, client_player:
     copying.stop();
     if let Some(snapshot) = copy.groups {
         crate::services::physics::apply_snapshot(client, snapshot);
+    }
+    if let Some(terrain) = copy.terrain {
+        client.state.borrow_mut().terrain.receive(&terrain);
     }
     for (id, snapshot) in copy.model_groups {
         let made = bridge.ids.borrow().to_client.get(id);
@@ -2161,6 +2191,7 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Vec<
     let filter_ref = bridge.filter.borrow();
     let Some(filter) = filter_ref.as_deref().filter(|_| several || !bridge.cut.get()) else {
         crate::services::physics::flush_done(server);
+        state.terrain.take_changes();
         log.clear();
         return (false, None);
     };
@@ -2191,6 +2222,7 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Vec<
         let live = if bridge.joined.get() && !bridge.left.get() && !bridge.cut.get() { bridge.bit.get() } else { 0 };
         if live == 0 {
             crate::services::physics::flush_done(server);
+            state.terrain.take_changes();
             log.clear();
             return (false, None);
         }
@@ -2265,6 +2297,11 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Vec<
                 Change::CollisionGroups => {
                     if let Some(snapshot) = groups.take() {
                         out.push(Msg::CollisionGroups(Box::new(snapshot)));
+                    }
+                }
+                Change::Terrain => {
+                    if let Some(changes) = state.terrain.take_changes() {
+                        out.push(Msg::Terrain(changes));
                     }
                 }
                 // (a WorldModel's own groups as they are now, in the place of their first change, to the copy the client has; one
@@ -2705,7 +2742,7 @@ fn route(server: &Engine, endpoint: &Endpoint, state: &State, links: &[Rc<Bridge
             continue;
         }
         let mask = match &message {
-            Msg::CollisionGroups(_) => live,
+            Msg::CollisionGroups(_) | Msg::Terrain(_) => live,
             Msg::Tree { parent, nodes, .. } => {
                 let mut mask = views.mask(state, *parent);
                 if moves {
@@ -3658,6 +3695,7 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
         Msg::CollisionGroups(snapshot) => {
             crate::services::physics::apply_snapshot(client, *snapshot);
         }
+        Msg::Terrain(changes) => client.state.borrow_mut().terrain.receive(&changes),
         Msg::Mesh { id, binding } => {
             if let Some(copy) = live(id) { crate::meshes_collision::receive(&mut client.state.borrow_mut(), copy, binding); }
         }
@@ -4012,6 +4050,7 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
         Msg::CollisionGroups(snapshot) => {
             crate::services::physics::apply_snapshot(client, (**snapshot).clone());
         }
+        Msg::Terrain(changes) => client.state.borrow_mut().terrain.receive(changes),
         Msg::Mesh { id, binding } => {
             if let Some(copy) = live(*id) { crate::meshes_collision::receive(&mut client.state.borrow_mut(), copy, binding.clone()); }
         }

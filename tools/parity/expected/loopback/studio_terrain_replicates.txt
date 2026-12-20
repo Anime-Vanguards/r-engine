@@ -1,0 +1,83 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 1920x1080 at device scale 1.5); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, only the 81 of 84 lines all 3 sessions print alike; frame time 231.5 fps (mean 4.32 ms, sd 1.48 ms, 1.00-12.98 ms over 60 Heartbeats) / 197.7 fps (mean 5.06 ms, sd 1.68 ms, 2.98-10.02 ms over 60 Heartbeats) / 226.2 fps (mean 4.42 ms, sd 1.02 ms, 2.98-8.98 ms over 60 Heartbeats); recording parity-loopback/studio_terrain_replicates/2026-12-20-130120-486397
+# captured: 2026-12-20
+server: the client's cell on the server: Air 0
+server: occupancy 0/8: Air 0
+server: occupancy 1/8: Mud 0.125
+server: occupancy 2/8: Mud 0.25
+server: occupancy 3/8: Mud 0.375
+server: occupancy 4/8: Mud 0.5
+server: occupancy 5/8: Mud 0.625
+server: occupancy 6/8: Mud 0.75
+server: occupancy 7/8: Mud 0.875
+server: occupancy 8/8: Mud 1
+server: SetMaterialSlot: true
+server: cells counted after Clear: 0
+client: at the first line: Grass 1
+client: the early fill arrives: true
+client: early cell 0, 0: Grass 1
+client: early cell 3, 1: Grass 1
+client: early cell 4, 0: Air 0
+client: early cell 14, 0: Rock 1
+client: early cell 16, 0: Rock 1
+client: early cell 17, 0: Rock 1
+client: early cell 18, 0: Rock 0.40234375
+client: early cell 40, 0: Water 0.5
+client: a fill made before an event, at the event: Slate 1
+client: it arrives: true
+client: it arrives: true
+client: it arrives: true
+client: the server's cell arrives: true
+client: the client's own cell 1 from the server's: Snow 1
+client: the client's own cell 2 from the server's: Snow 1
+client: the client's own cell 3 from the server's: Snow 1
+client: the client's own cell 4 from the server's: Snow 1
+client: the client's own cell 7 from the server's: Snow 1
+client: the client's own cell 8 from the server's: Snow 1
+client: the client's own cell 15 from the server's: Snow 1
+client: the client's own cell 16 from the server's: Snow 1
+client: the client's own cell 31 from the server's: Snow 1
+client: the client's own cell 32 from the server's: Snow 1
+client: the client's own cell 63 from the server's: Snow 1
+client: the client's own cell 64 from the server's: Snow 1
+client: the server's row arrives: true
+client: the erased cell 1 from it: Air 0
+client: the erased cell 2 from it: Air 0
+client: the erased cell 3 from it: Air 0
+client: the erased cell 4 from it: Air 0
+client: the erased cell 7 from it: Air 0
+client: the erased cell 8 from it: Air 0
+client: the erased cell 15 from it: Air 0
+client: the erased cell 16 from it: Air 0
+client: the erased cell 31 from it: Air 0
+client: the erased cell 32 from it: Air 0
+client: the erased cell 63 from it: Air 0
+client: the erased cell 64 from it: Air 0
+client: an erased cell the server changed arrives: true
+client: then the erased cell 1 from it: Air 0
+client: then the erased cell 2 from it: Air 0
+client: then the erased cell 3 from it: Air 0
+client: then the erased cell 4 from it: Air 0
+client: then the erased cell 7 from it: Air 0
+client: then the erased cell 8 from it: Air 0
+client: then the erased cell 15 from it: Air 0
+client: then the erased cell 16 from it: Air 0
+client: then the erased cell 31 from it: Air 0
+client: then the erased cell 32 from it: Air 0
+client: then the erased cell 63 from it: Air 0
+client: then the erased cell 64 from it: Air 0
+client: the occupancies arrive: true
+client: occupancy 0/8: Air 0
+client: occupancy 1/8: Mud 0.125
+client: occupancy 2/8: Mud 0.25
+client: occupancy 3/8: Mud 0.375
+client: occupancy 4/8: Mud 0.5
+client: occupancy 5/8: Mud 0.625
+client: occupancy 6/8: Mud 0.75
+client: occupancy 7/8: Mud 0.875
+client: occupancy 8/8: Mud 1
+client: the server's slot: Enum.Material.Brick 10, 20, 30
+client: a large fill made before an event, at the event: all
+client: its far corner arrives: true
+client: after the server's Clear, its cell: Air 0
+client: after the server's Clear, the client's own cell 64 from the server's: Snow 1
+client: cells counted after Clear: 6

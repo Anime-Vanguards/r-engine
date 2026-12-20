@@ -112,5 +112,11 @@
 			"line": "server: PlayerGui JoinedGui: JoinedGui:ScreenGui{View:ViewportFrame{Beside:Folder,Cam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}}} CurrentCamera nil",
 			"why": "Roblox neither saves a ViewportFrame's CurrentCamera in a place nor copies it with a Clone, StarterGui's copy into a PlayerGui included: the property reads nil there; r-engine keeps it in both"
 		}
+	],
+	"studio_terrain_replicates": [
+		{
+			"line": "client: cells counted after Clear: 6",
+			"why": "the client's 12 own cells stay here when the server clears; which of them a real client keeps, and how CountCells counts them, is not measured yet"
+		}
 	]
 }

@@ -6039,3 +6039,73 @@ return {
     assert!(meshes.get("Later").is_some_and(|mesh| mesh.starts_with(b"RENGMESH")), "{:?}", meshes.keys());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The server's Terrain on its client, with both on one thread and with the server on its own (a split pair's join, its messages in
+/// their Send form): the cells filled before the join are there at its first frame, those filled, edited and cleared while it plays
+/// follow, and after every step the client's cells are the server's of at most a few frames before. A server that never touches the
+/// Terrain logs nothing for it.
+#[test]
+fn the_servers_terrain_reaches_its_client() {
+    use crate::{Emulator, Engine, Options, RunContext, loopback, mount::ProjectSpec};
+    let dir = scratch("terrain");
+    let harness = dir.join("Terrain.luau");
+    let source = r##"
+return {
+	Server = function()
+		local Terrain = workspace.Terrain
+		Terrain:FillBlock(CFrame.new(0, 0, 0), Vector3.new(200, 16, 200), Enum.Material.Grass)
+		Terrain:SetMaterialSlot(30, Enum.Material.Brick, "", Color3.fromRGB(10, 20, 30))
+		task.wait(0.1)
+		Terrain:FillBall(Vector3.new(40, 8, 40), 20, Enum.Material.Air)
+		task.wait(0.1)
+		Terrain:FillBall(Vector3.new(400, 8, 40), 20, Enum.Material.Rock)
+		Terrain:SetMaterialSlot(31, Enum.Material.Rock, "", Color3.fromRGB(1, 2, 3))
+		task.wait(0.1)
+		Terrain:Clear()
+		task.wait(0.1)
+		Terrain:FillBlock(CFrame.new(0, 0, 0), Vector3.new(16, 16, 16), Enum.Material.Sand)
+	end,
+	Client = function() end,
+}
+"##;
+    std::fs::write(&harness, source).unwrap();
+    let options = Options { mode: "play".into(), run_context: RunContext::Loopback, ..Options::default() };
+    for threaded in [false, true] {
+        let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2")), ("R_ENGINE_LOOPBACK_THREADS", threaded.then_some("1"))]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        let spec = ProjectSpec::default();
+        let engine = Engine::new(loopback::side_options(&options, loopback::Side::Client)).unwrap();
+        loopback::ready_client(&engine);
+        let client = if threaded {
+            let server = loopback::start_threaded(loopback::ThreadedServer { new_engine: std::sync::Arc::new(Engine::new), setup: Box::new(|_| {}) }, &options, &spec).unwrap();
+            let client = Emulator::start(engine, &spec).unwrap();
+            loopback::link_threaded(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
+            client
+        } else {
+            let server = loopback::start_server(&Engine::new, &options, &spec, &|_| {}).unwrap();
+            let client = Emulator::start(engine, &spec).unwrap();
+            loopback::link(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
+            client
+        };
+        assert_eq!(client.engine.server_threaded(), threaded);
+        run::begin_server(&client.lua, &client.engine, Some(&harness), 1.0 / 60.0, 600).unwrap();
+        let servers = || client.engine.with_server(|_, server| server.state.borrow().terrain.encode()).unwrap();
+        let clients = || client.engine.state.borrow().terrain.encode();
+        let mut seen = vec![servers()];
+        assert!(clients().len() > 1000, "the cells filled before the join");
+        let mut states = 0;
+        for frame in 0..60 {
+            crate::scheduler::step(&client.lua, &client.engine, Some(1.0 / 60.0)).unwrap();
+            let held = clients();
+            let now = servers();
+            if seen.last() != Some(&now) {
+                states += 1;
+                seen.push(now);
+            }
+            assert!(seen.contains(&held), "frame {frame}, server on its own thread: {threaded}");
+        }
+        assert_eq!(states, 4, "server on its own thread: {threaded}");
+        assert_eq!(clients(), servers(), "server on its own thread: {threaded}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

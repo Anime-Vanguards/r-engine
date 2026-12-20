@@ -33,7 +33,7 @@
 //! ones (r-engine counts those). Studio counts single cells in 8-cell blocks rounded up to even (studio-terrain-count-3), but
 //! that rule gives 288 for the scene's own cells, so CountCells' rule is not known.
 use std::rc::Rc;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use glam::{Affine3A, IVec3, Vec3};
 use mlua::prelude::*;
@@ -94,8 +94,11 @@ impl Cell {
 const CHUNK: i32 = 16;
 const CHUNK_CELLS: usize = (CHUNK * CHUNK * CHUNK) as usize;
 
+/// A chunk's cells, shared with the copies a loopback server sent until one side writes ([`Changes`])
+type Cells = Arc<[Cell; CHUNK_CELLS]>;
+
 struct Chunk {
-    cells: Box<[Cell; CHUNK_CELLS]>,
+    cells: Cells,
     /// Its non-empty cells
     filled: u32,
     /// [`Voxels::version`] at its last change
@@ -116,7 +119,43 @@ pub struct Voxels {
     slots: Vec<(u8, Option<Slot>)>,
     /// The cells each TerrainRegion CopyRegion made holds, by the region's instance
     regions: FxHashMap<crate::InstanceId, Copied>,
+    /// On a loopback server, what its clients have not heard of ([`Voxels::replicate`])
+    pending: Option<Box<Pending>>,
 }
+
+/// A loopback server's cells and slots as its clients last heard of them, where they changed since
+#[derive(Default)]
+struct Pending {
+    /// [`Voxels::version`] when the changes were last taken: a chunk at or below it has not changed since
+    taken: u64,
+    /// Each chunk changed since, with its cells before (None: it had none)
+    chunks: FxHashMap<IVec3, Option<Cells>>,
+    /// The slot entries before the first slot changed since
+    slots: Option<Vec<(u8, Option<Slot>)>>,
+    /// The frame's log holds the place these go out in
+    logged: bool,
+}
+
+/// What a loopback server's client hears of the Terrain: the whole of it at the join ([`Voxels::copy`]), then a frame's changes
+/// ([`Voxels::take_changes`]). Cells are shared, not copied: which of a chunk's changed is worked out where they are applied.
+#[derive(Clone, Debug, Default)]
+pub struct Changes {
+    slots: Vec<(u8, Option<Slot>)>,
+    chunks: Vec<ChunkChange>,
+}
+
+#[derive(Clone, Debug)]
+struct ChunkChange {
+    key: IVec3,
+    was: Option<Cells>,
+    /// Its cells now and how many are filled (None: none is)
+    now: Option<(Cells, u32)>,
+}
+
+const _: fn() = || {
+    fn send<T: Send>() {}
+    send::<Changes>();
+};
 
 /// A TerrainRegion's cells: "a snapshot of Terrain retrieved from the CopyRegion method"
 struct Copied {
@@ -160,20 +199,29 @@ impl Voxels {
         let value = if value.occupancy == 0 || value.material == AIR { Cell::EMPTY } else { value };
         let (key, at) = split(cell);
         let chunk = match self.chunks.get_mut(&key) {
-            Some(chunk) => chunk,
+            Some(chunk) if chunk.cells[at] == value => return,
+            Some(chunk) => {
+                if let Some(pending) = &mut self.pending
+                    && chunk.version <= pending.taken
+                {
+                    pending.chunks.entry(key).or_insert_with(|| Some(chunk.cells.clone()));
+                }
+                chunk
+            }
             None if value == Cell::EMPTY => return,
             None => {
                 self.gone.remove(&key);
-                self.chunks.entry(key).or_insert_with(|| Chunk { cells: Box::new([Cell::EMPTY; CHUNK_CELLS]), filled: 0, version: 0 })
+                if let Some(pending) = &mut self.pending {
+                    pending.chunks.entry(key).or_insert(None);
+                }
+                self.chunks.entry(key).or_insert_with(|| Chunk { cells: Arc::new([Cell::EMPTY; CHUNK_CELLS]), filled: 0, version: 0 })
             }
         };
         let was = chunk.cells[at].occupancy != 0;
         let is = value.occupancy != 0;
-        if chunk.cells[at] != value {
-            self.version += 1;
-            chunk.version = self.version;
-        }
-        chunk.cells[at] = value;
+        self.version += 1;
+        chunk.version = self.version;
+        Arc::make_mut(&mut chunk.cells)[at] = value;
         if was != is {
             if is {
                 chunk.filled += 1;
@@ -218,6 +266,9 @@ impl Voxels {
     /// Sets a slot (`Some`) or clears it (`None`)
     pub fn set_slot(&mut self, index: u8, slot: Option<Slot>) {
         self.version += 1;
+        if let Some(pending) = &mut self.pending {
+            pending.slots.get_or_insert_with(|| self.slots.clone());
+        }
         match self.slots.iter_mut().find(|(at, _)| *at == index) {
             Some((_, held)) => *held = slot,
             None => {
@@ -233,8 +284,90 @@ impl Voxels {
             self.version += 1;
         }
         let version = self.version;
-        self.gone.extend(self.chunks.drain().map(|(key, _)| (key, version)));
+        for (key, chunk) in self.chunks.drain() {
+            self.gone.insert(key, version);
+            if let Some(pending) = &mut self.pending {
+                pending.chunks.entry(key).or_insert(Some(chunk.cells));
+            }
+        }
         self.filled = 0;
+    }
+
+    /// A loopback server's clients hear of every change from now on ([`Voxels::take_changes`])
+    pub fn replicate(&mut self) {
+        self.pending = Some(Box::new(Pending { taken: self.version, ..Pending::default() }));
+    }
+
+    /// Whether this is the first change since the last were taken, which the frame's log takes its place for. Asked once a change.
+    fn first_change(&mut self) -> bool {
+        self.pending.as_mut().is_some_and(|pending| (!pending.chunks.is_empty() || pending.slots.is_some()) && !std::mem::replace(&mut pending.logged, true))
+    }
+
+    /// Everything there is, as a joining client takes it: the chunks' cells shared, so a large terrain costs its chunks and not its
+    /// cells. None for a Terrain with no cell and no slot set.
+    pub fn copy(&self) -> Option<Box<Changes>> {
+        if self.chunks.is_empty() && self.slots.is_empty() {
+            return None;
+        }
+        let chunks = self.chunks.iter().map(|(&key, chunk)| ChunkChange { key, was: None, now: Some((chunk.cells.clone(), chunk.filled)) }).collect();
+        Some(Box::new(Changes { slots: self.slots.clone(), chunks }))
+    }
+
+    /// What changed since the changes were last taken (or [`Voxels::replicate`]), each chunk as it was and as it is now; None when
+    /// nothing did, or what did is back as it was with no cell
+    pub fn take_changes(&mut self) -> Option<Box<Changes>> {
+        let pending = self.pending.as_mut()?;
+        let Pending { chunks, slots, .. } = std::mem::replace(&mut **pending, Pending { taken: self.version, ..Pending::default() });
+        let chunks: Vec<ChunkChange> = chunks
+            .into_iter()
+            .map(|(key, was)| ChunkChange { key, was, now: self.chunks.get(&key).map(|chunk| (chunk.cells.clone(), chunk.filled)) })
+            .filter(|change| change.was.is_some() || change.now.is_some())
+            .collect();
+        let slots: Vec<_> = slots.map_or_else(Vec::new, |was| self.slots.iter().filter(|entry| !was.contains(entry)).cloned().collect());
+        (!chunks.is_empty() || !slots.is_empty()).then(|| Box::new(Changes { slots, chunks }))
+    }
+
+    /// A server's changes on its client: the cells that changed there, one by one, so a cell the client wrote itself stays until the
+    /// server changes that cell. Measured, a 0.751 Studio play test's server and client, three sessions
+    /// (tools/parity/probes/loopback/studio_terrain_replicates.luau): a client's own cells 1 to 64 cells from one the server fills
+    /// all stay, and cells it erased stay erased. A chunk the client holds as the server did takes the server's whole.
+    pub fn receive(&mut self, changes: &Changes) {
+        for (index, slot) in &changes.slots {
+            self.set_slot(*index, slot.clone());
+        }
+        self.chunks.reserve(changes.chunks.len());
+        for ChunkChange { key, was, now } in &changes.chunks {
+            let same = match (self.chunks.get(key), was) {
+                (None, None) => true,
+                (Some(held), Some(was)) => Arc::ptr_eq(&held.cells, was),
+                _ => false,
+            };
+            if same && self.pending.is_none() {
+                self.version += 1;
+                let held = match now {
+                    Some((cells, filled)) => {
+                        self.gone.remove(key);
+                        self.filled += u64::from(*filled);
+                        self.chunks.insert(*key, Chunk { cells: cells.clone(), filled: *filled, version: self.version })
+                    }
+                    None => {
+                        self.gone.insert(*key, self.version);
+                        self.chunks.remove(key)
+                    }
+                };
+                self.filled -= held.map_or(0, |held| u64::from(held.filled));
+                continue;
+            }
+            let corner = *key * CHUNK;
+            for at in 0..CHUNK_CELLS {
+                let before = was.as_ref().map_or(Cell::EMPTY, |cells| cells[at]);
+                let after = now.as_ref().map_or(Cell::EMPTY, |(cells, _)| cells[at]);
+                if before != after {
+                    let at = at as i32;
+                    self.set(corner + IVec3::new(at / (CHUNK * CHUNK), at / CHUNK % CHUNK, at % CHUNK), after);
+                }
+            }
+        }
     }
 
     /// ReplaceMaterial: every non-empty cell from `lo` to `hi` holding `from` takes `to`, its occupancy kept
@@ -574,6 +707,20 @@ fn store(engine: &Engine) -> std::cell::RefMut<'_, Voxels> {
     std::cell::RefMut::map(engine.state.borrow_mut(), |state| &mut state.terrain)
 }
 
+/// A script's or the engine's change of the cells or slots. On a loopback server the first since the frame's last flush logs its
+/// place among the frame's changes, which the flush sends all of them in (loopback/replicate.rs).
+fn edit<T>(engine: &Engine, write: impl FnOnce(&mut Voxels) -> T) -> T {
+    let mut state = engine.state.borrow_mut();
+    let state = &mut *state;
+    let done = write(&mut state.terrain);
+    if let Some(log) = state.loopback_log.as_mut()
+        && state.terrain.first_change()
+    {
+        log.push(crate::loopback::replicate::Change::Terrain);
+    }
+    done
+}
+
 /// The filled cells of the column at (x, z) between two heights, from the lowest up: where each begins, where what fills it ends (its
 /// occupancy's share of the cell) and its material's name, a slot's base material for a slot of the place's own (world/navigation.rs)
 pub(super) fn column(engine: &Engine, x: f32, z: f32, low: f32, high: f32) -> Vec<(f32, f32, &'static str)> {
@@ -605,7 +752,7 @@ pub fn crater(engine: &Engine, centre: Vec3, radius: f32) {
     if !voxels_on() || !centre.is_finite() || !radius.is_finite() {
         return;
     }
-    store(engine).crater(centre, radius);
+    edit(engine, |voxels| voxels.crater(centre, radius));
 }
 
 /// A typed argument the way reflection casts it: nil "Argument N missing or nil", else "Unable to cast <value> to <type>"
@@ -752,16 +899,17 @@ fn write_voxels(engine: &Engine, materials: &Materials, args: &Args) -> Result<L
         cells[index(at, count)].occupancy = written_byte(number as f32);
         Ok(())
     })?;
-    let mut voxels = store(engine);
-    for x in 0..count.x {
-        for y in 0..count.y {
-            for z in 0..count.z {
-                let at = IVec3::new(x, y, z);
-                let cell = cells[index(at, count)];
-                voxels.set(lo + at, if cell.material == AIR { Cell::EMPTY } else { cell });
+    edit(engine, |voxels| {
+        for x in 0..count.x {
+            for y in 0..count.y {
+                for z in 0..count.z {
+                    let at = IVec3::new(x, y, z);
+                    let cell = cells[index(at, count)];
+                    voxels.set(lo + at, if cell.material == AIR { Cell::EMPTY } else { cell });
+                }
             }
         }
-    }
+    });
     Ok(none())
 }
 
@@ -946,16 +1094,17 @@ fn write_voxel_channels(lua: &Lua, engine: &Engine, materials: &Materials, args:
             Ok(())
         })?;
     }
-    let mut voxels = store(engine);
-    for x in 0..count.x {
-        for y in 0..count.y {
-            for z in 0..count.z {
-                let at = IVec3::new(x, y, z);
-                let (slot, solid, liquid) = cells[index(at, count)];
-                voxels.set(lo + at, join_cell(slot, solid, liquid));
+    edit(engine, |voxels| {
+        for x in 0..count.x {
+            for y in 0..count.y {
+                for z in 0..count.z {
+                    let at = IVec3::new(x, y, z);
+                    let (slot, solid, liquid) = cells[index(at, count)];
+                    voxels.set(lo + at, join_cell(slot, solid, liquid));
+                }
             }
         }
-    }
+    });
     Ok(none())
 }
 
@@ -1011,20 +1160,20 @@ fn paste_region(engine: &Engine, args: &Args) -> Result<LuaMultiValue, Flow> {
     };
     let Some(corner) = corner else { return raise("Argument 2 missing or nil") };
     let paste_empty = args.get(3).as_boolean().unwrap_or(false);
-    let mut state = engine.state.borrow_mut();
-    let voxels = &mut state.terrain;
-    let Some(Copied { size, cells }) = voxels.regions.get(&region).map(|copied| Copied { size: copied.size, cells: copied.cells.clone() }) else { return Ok(none()) };
-    for x in 0..size.x {
-        for y in 0..size.y {
-            for z in 0..size.z {
-                let at = IVec3::new(x, y, z);
-                let cell = cells[index(at, size)];
-                if cell.occupancy != 0 || paste_empty {
-                    voxels.set(corner + at, if cell.occupancy == 0 { Cell::EMPTY } else { cell });
+    edit(engine, |voxels| {
+        let Some(Copied { size, cells }) = voxels.regions.get(&region).map(|copied| Copied { size: copied.size, cells: copied.cells.clone() }) else { return };
+        for x in 0..size.x {
+            for y in 0..size.y {
+                for z in 0..size.z {
+                    let at = IVec3::new(x, y, z);
+                    let cell = cells[index(at, size)];
+                    if cell.occupancy != 0 || paste_empty {
+                        voxels.set(corner + at, if cell.occupancy == 0 { Cell::EMPTY } else { cell });
+                    }
                 }
             }
         }
-    }
+    });
     Ok(none())
 }
 
@@ -1062,7 +1211,7 @@ fn set_material_slot(lua: &Lua, engine: &Engine, materials: &Materials, terrain:
         return raise(format!("MaterialVariant '{variant}' not found for the specified base material"));
     }
     let base_value = engine.reflection.enum_item_info(item).value as u16;
-    store(engine).set_slot(index, Some(Slot { base, base_value, variant, color: [color.r, color.g, color.b] }));
+    edit(engine, |voxels| voxels.set_slot(index, Some(Slot { base, base_value, variant, color: [color.r, color.g, color.b] })));
     Ok(none())
 }
 
@@ -1099,7 +1248,7 @@ pub fn install(engine: &Rc<Engine>) {
     let members: Vec<(&str, MethodFn)> = vec![
         ("CountCells", Rc::new(|_, engine, _, _| Ok(values([LuaValue::Number(engine.state.borrow().terrain.count() as f64)])))),
         ("Clear", Rc::new(|_, engine, _, _| {
-            store(engine).clear();
+            edit(engine, Voxels::clear);
             Ok(none())
         })),
         ("SetMaterialSlot", {
@@ -1149,7 +1298,7 @@ pub fn install(engine: &Rc<Engine>) {
         }),
         ("ResetMaterialSlot", Rc::new(|lua, engine, _, args| {
             let index = writable_slot(lua, engine, args, "reset")?;
-            store(engine).set_slot(index, None);
+            edit(engine, |voxels| voxels.set_slot(index, None));
             Ok(none())
         })),
         ("ReplaceMaterial", {
@@ -1173,7 +1322,7 @@ pub fn install(engine: &Rc<Engine>) {
                 if cell_total(hi - lo + IVec3::ONE) > MOST_FILLED {
                     return raise("Region is too large");
                 }
-                store(engine).replace(lo, hi, from, to);
+                edit(engine, |voxels| voxels.replace(lo, hi, from, to));
                 Ok(none())
             })
         }),
@@ -1186,7 +1335,7 @@ pub fn install(engine: &Rc<Engine>) {
                 extents(size)?;
                 let (lo, hi) = oriented_cells(&frame, size * 0.5);
                 fill_guard(lo, hi)?;
-                store(engine).fill_block(&frame, size, material);
+                edit(engine, |voxels| voxels.fill_block(&frame, size, material));
                 Ok(none())
             })
         }),
@@ -1199,7 +1348,7 @@ pub fn install(engine: &Rc<Engine>) {
                 extents(Vec3::splat(radius))?;
                 let (lo, hi) = cells_between(centre - Vec3::splat(radius), centre + Vec3::splat(radius));
                 fill_guard(lo, hi)?;
-                store(engine).fill_ball(centre, radius, material);
+                edit(engine, |voxels| voxels.fill_ball(centre, radius, material));
                 Ok(none())
             })
         }),
@@ -1214,7 +1363,7 @@ pub fn install(engine: &Rc<Engine>) {
                 extents(half)?;
                 let (lo, hi) = oriented_cells(&frame, half);
                 fill_guard(lo, hi)?;
-                store(engine).fill_cylinder(&frame, height, radius, material);
+                edit(engine, |voxels| voxels.fill_cylinder(&frame, height, radius, material));
                 Ok(none())
             })
         }),
@@ -1227,7 +1376,7 @@ pub fn install(engine: &Rc<Engine>) {
                 extents(size)?;
                 let (lo, hi) = oriented_cells(&frame, size * 0.5);
                 fill_guard(lo, hi)?;
-                store(engine).fill_wedge(&frame, size, material);
+                edit(engine, |voxels| voxels.fill_wedge(&frame, size, material));
                 Ok(none())
             })
         }),
@@ -1242,7 +1391,7 @@ pub fn install(engine: &Rc<Engine>) {
                     return raise("Resolution has to be 4");
                 }
                 let Some((lo, count)) = region_cells(min, max, MOST_FILLED) else { return raise("Region is too large") };
-                store(engine).fill_cells(lo, count, material);
+                edit(engine, |voxels| voxels.fill_cells(lo, count, material));
                 Ok(none())
             })
         }),
@@ -1712,5 +1861,147 @@ mod tests {
         assert_eq!(found, Some(((16 + 2) * 16 + 3, 1, ROCK, 200)));
         voxels.clear();
         assert_eq!((voxels.count(), voxels.encode().len()), (0, 9));
+    }
+
+    /// The cells a client's Voxels holds beside its server's, after it received what the server had for it
+    fn hears(server: &mut Voxels, client: &mut Voxels) -> bool {
+        let changes = server.take_changes();
+        if let Some(changes) = &changes {
+            client.receive(changes);
+        }
+        changes.is_some()
+    }
+
+    /// A joining client holds the server's cells and slots as they are then, and hears of each later change once: cells filled,
+    /// edited, emptied one by one and cleared leave both sides alike, and a frame without a change sends nothing.
+    #[test]
+    fn a_client_follows_its_servers_cells() {
+        let rock = |occupancy| Cell { material: ROCK, occupancy };
+        let (mut server, mut client) = (Voxels::default(), Voxels::default());
+        assert!(server.copy().is_none());
+        server.fill_block(&Affine3A::IDENTITY, Vec3::splat(160.0), ROCK);
+        client.receive(&server.copy().unwrap());
+        assert_eq!((client.encode(), client.count()), (server.encode(), server.count()));
+        server.replicate();
+        assert!(!hears(&mut server, &mut client), "the join's copy is not sent again");
+        // (an edited chunk is copied on the side that writes: the other's stays until it hears of it)
+        server.set(at(1, 1, 1), rock(7));
+        assert_eq!(client.get(at(1, 1, 1)), rock(255));
+        assert!(hears(&mut server, &mut client));
+        assert_eq!((client.get(at(1, 1, 1)), client.encode()), (rock(7), server.encode()));
+        // (a chunk filled, then emptied cell by cell, goes out as empty; one filled and emptied between two frames not at all)
+        server.set(at(100, 0, 0), rock(9));
+        assert!(hears(&mut server, &mut client));
+        assert_eq!(client.get(at(100, 0, 0)), rock(9));
+        server.set(at(100, 0, 0), Cell::EMPTY);
+        assert!(hears(&mut server, &mut client));
+        assert_eq!((client.get(at(100, 0, 0)), client.encode()), (Cell::EMPTY, server.encode()));
+        server.set(at(200, 0, 0), rock(9));
+        server.set(at(200, 0, 0), Cell::EMPTY);
+        assert!(!hears(&mut server, &mut client));
+        // (emptied and filled again between two frames)
+        server.clear();
+        server.set(at(2, 2, 2), rock(3));
+        assert!(hears(&mut server, &mut client));
+        assert_eq!((client.count(), client.encode()), (1, server.encode()));
+        server.clear();
+        assert!(hears(&mut server, &mut client));
+        assert_eq!((client.count(), client.encode()), (0, server.encode()));
+        assert!(!hears(&mut server, &mut client));
+    }
+
+    /// What a client wrote itself stays until the server changes that very cell, in a chunk it shares with the server's changes too
+    /// (studio_terrain_replicates.luau)
+    #[test]
+    fn a_clients_own_cells_stay() {
+        let cell = |material| Cell { material, occupancy: 255 };
+        let (mut server, mut client) = (Voxels::default(), Voxels::default());
+        server.replicate();
+        client.set(at(1, 0, 0), cell(GRASS));
+        server.set(at(0, 0, 0), cell(ROCK));
+        server.set(at(5, 0, 0), cell(ROCK));
+        assert!(hears(&mut server, &mut client));
+        assert_eq!([0, 1, 5].map(|x| client.get(at(x, 0, 0))), [cell(ROCK), cell(GRASS), cell(ROCK)]);
+        assert_eq!(server.get(at(1, 0, 0)), Cell::EMPTY);
+        // (erased on the client: another cell's change leaves it erased, its own brings it back)
+        client.set(at(5, 0, 0), Cell::EMPTY);
+        server.set(at(0, 0, 0), cell(GRASS));
+        assert!(hears(&mut server, &mut client));
+        assert_eq!([0, 1, 5].map(|x| client.get(at(x, 0, 0))), [cell(GRASS), cell(GRASS), Cell::EMPTY]);
+        server.set(at(5, 0, 0), cell(GRASS));
+        assert!(hears(&mut server, &mut client));
+        assert_eq!((client.get(at(5, 0, 0)), client.count()), (cell(GRASS), 3));
+    }
+
+    /// A server that sets a slot and never fills a cell sends the slot, at the join and after it; a slot set as it was is not sent.
+    #[test]
+    fn slots_are_sent_without_a_cell() {
+        let slot = |variant: &str| Some(Slot { base: ROCK, base_value: 896, variant: variant.into(), color: [0.5; 3] });
+        let (mut server, mut client) = (Voxels::default(), Voxels::default());
+        server.set_slot(30, slot("early"));
+        client.receive(&server.copy().unwrap());
+        assert_eq!(client.slot(30), slot("early").as_ref());
+        server.replicate();
+        server.set_slot(31, slot("late"));
+        assert!(hears(&mut server, &mut client));
+        assert_eq!(client.slot(31), slot("late").as_ref());
+        server.set_slot(31, slot("late"));
+        assert!(!hears(&mut server, &mut client));
+        server.set_slot(31, None);
+        assert!(hears(&mut server, &mut client));
+        assert_eq!((client.slot(31), client.encode()), (None, server.encode()));
+    }
+
+    /// What a client's join and one edited block cost each side on a large Terrain: 8192 × 8192 studs, 64 high, 67 million cells in
+    /// 16,384 chunks. `cargo test --release --lib -- --ignored --nocapture terrain_join_cost`
+    #[test]
+    #[ignore = "a timing, for a release build"]
+    fn terrain_join_cost() {
+        let mut server = Voxels::default();
+        for x in -64..64 {
+            for z in -64..64 {
+                let cells = Arc::new(std::array::from_fn(|at| Cell { material: ROCK, occupancy: 255 - (at % 7) as u8 }));
+                server.chunks.insert(IVec3::new(x, 0, z), Chunk { cells, filled: CHUNK_CELLS as u32, version: 1 });
+                server.filled += CHUNK_CELLS as u64;
+            }
+        }
+        server.version = 1;
+        let took = |name: &str, times: &mut Vec<f64>| {
+            times.sort_by(f64::total_cmp);
+            println!("{name}: median {:.4} ms, worst {:.4} ms of {}", times[times.len() / 2], times[times.len() - 1], times.len());
+        };
+        let ms = |from: std::time::Instant| from.elapsed().as_secs_f64() * 1e3;
+        let (mut copies, mut receives, mut edits, mut takes, mut applies) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for _ in 0..21 {
+            let from = std::time::Instant::now();
+            let copy = server.copy().unwrap();
+            copies.push(ms(from));
+            let mut client = Voxels::default();
+            let from = std::time::Instant::now();
+            client.receive(&copy);
+            receives.push(ms(from));
+            assert_eq!(client.count(), server.count());
+        }
+        let mut client = Voxels::default();
+        client.receive(&server.copy().unwrap());
+        server.replicate();
+        for round in 0..101 {
+            let from = std::time::Instant::now();
+            server.fill_block(&Affine3A::from_translation(Vec3::new(round as f32 * 64.0 - 3000.0, 32.0, 8.0)), Vec3::splat(16.0), GRASS);
+            edits.push(ms(from));
+            let from = std::time::Instant::now();
+            let changes = server.take_changes().unwrap();
+            takes.push(ms(from));
+            let from = std::time::Instant::now();
+            client.receive(&changes);
+            applies.push(ms(from));
+        }
+        assert!(client.encode() == server.encode());
+        println!("{} cells in {} chunks", server.count(), server.chunks.len());
+        took("a join, on the server", &mut copies);
+        took("a join, on the client", &mut receives);
+        took("one 4 x 4 x 4 cell edit itself", &mut edits);
+        took("that edit's frame, on the server", &mut takes);
+        took("that edit's frame, on the client", &mut applies);
     }
 }
