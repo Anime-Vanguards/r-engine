@@ -373,14 +373,14 @@ export function rEngineRunLoopback(name, scratch) {
 	const roster = clients > 1 ? ["--client-profile", loopbackRoster(clients)] : loopbackWeb(name) ? ["--client-profile", WEB_PROFILE] : [];
 	const physics = loopbackPhysics(name) ? ["--physics", "on"] : [];
 	const mouse = loopbackMouse(name) ? ["--mouse"] : [];
-	// The tools and spawn captures have a supporting floor with its top at Y = 0.
+	// The spawn capture has a supporting floor with its top at Y = 0 (character_tools makes its own).
 	let place;
 	if (loopbackJointsOff(name)) place = ["--rojo", JOINTS_OFF];
 	else if (loopbackTerrainColors(name)) place = ["--rojo", TERRAIN_COLORS];
 	else if (loopbackSignals(name)) place = ["--rojo", path.join(HERE, "places", `signals-${loopbackSignals(name)}.project.json`)];
 	else if (loopbackStreaming(name)) place = ["--rojo", path.join(HERE, "places", `streaming-${loopbackStreaming(name)}.project.json`)];
 	else if (loopbackProject(name)) place = ["--rojo", path.join(HERE, "places", `${loopbackProject(name)}.project.json`)];
-	else if (name === "character_tools" || name === "character_spawn") place = ["--rojo", BASEPLATE];
+	else if (name === "character_spawn") place = ["--rojo", BASEPLATE];
 	else place = ["--roots", emptyRoot(scratch)];
 	return { harness, text, seconds: loopbackSeconds(name), args: [...place, "--seconds", String(loopbackSeconds(name)), "--run-context", "loopback", ...roster, ...physics, ...mouse, "--animations", `${ANIMATIONS};${CLIPS}`] };
 }

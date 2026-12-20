@@ -24,7 +24,7 @@ R_ENGINE_PARITY_CAPTURE="<command>" node tools/parity/run.mjs --capture [probe .
 
 - **One process:** r-engine's probes run as the jobs of one `r-engine run --batch` process (up to four at a time, one more for every twelve probes; each with its own engine, VM and `DataModel`, the arguments and the wall-clock cap an `r-engine run` of its own would have, and its harness text given with the job, so no file is written). A probe whose job did not end with a summary, as a run of its own does (because the job hit the cap or the batch crashed), runs again in a process of its own, so what is reported for it is what `--no-batch` reports. `--no-batch` runs every probe that way; `node --test tools/parity/test.mjs` (in `cargo test --test standalone`) checks both read the same.
 - **`--server`:** Runs eligible probes with `--run-context server` (skipping device/renderer probes).
-- **`--loopback`:** Runs paired probes (`probes/loopback/`) with `--run-context loopback`, testing server+client interaction in one session. The `character_tools` and `character_spawn` probes load the anchored floor from `places/baseplate.project.json` so their rigs stand at the same floor height as in the captures.
+- **`--loopback`:** Runs paired probes (`probes/loopback/`) with `--run-context loopback`, testing server+client interaction in one session. The `character_spawn` probe loads the anchored floor from `places/baseplate.project.json` so its rig stands at the same floor height as in the capture; a probe whose character must not fall out of an empty place makes a floor of its own, as `character_tools` does.
 
 ## Paired loopback probes
 

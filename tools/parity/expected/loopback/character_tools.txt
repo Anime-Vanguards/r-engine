@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and one client in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred; the place with StarterPlayer's script folders and TextChatService's configurations, as Studio makes them)
-# captured: 2026-11-30
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 1920x1080 at device scale 1.5); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, only the 117 of 117 lines all 3 sessions print alike; frame time 217.9 fps (mean 4.59 ms, sd 1.39 ms, 2.00-8.01 ms over 60 Heartbeats) / 213.6 fps (mean 4.68 ms, sd 1.03 ms, 2.97-7.05 ms over 60 Heartbeats) / 241.4 fps (mean 4.14 ms, sd 1.01 ms, 1.99-6.99 ms over 60 Heartbeats); recording parity-loopback/character_tools/2026-12-20-092751-f6a356
+# captured: 2026-12-20
 server: defaults: CanBeDropped true, Enabled true, ManualActivationOnly false, Grip 0 0 0 1 0 0 0 1 0 0 0 1
 server: equip T1: ok , Backpack [T2 T3], character [T1]
 server: equip T1 events: character ChildAdded T1, T1 AncestryChanged Model, T1 Equipped Instance in Model

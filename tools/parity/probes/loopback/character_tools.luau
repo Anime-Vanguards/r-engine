@@ -2,7 +2,9 @@
 -- Tools (src/services/tools.rs): a player's character (a StarterCharacter of the probe's own: an R6 rig whose Torso holds its Right
 -- Shoulder, the Right Arm a RightGripAttachment) equipping and unequipping tools by Humanoid:EquipTool / UnequipTools and by Parent
 -- writes, the Tool's events on both sides in their order, the RightGrip; models with a Humanoid that are no character, which can
--- and cannot hold a tool with a handle; Tool:Activate heard on the client.
+-- and cannot hold a tool with a handle; Tool:Activate heard on the client. The probe makes its own floor: in a place without one the
+-- character falls out of the world and loses the arm that holds a tool. Each case is read once both sides have met twice after its
+-- call, so what the server's call made its client do is back, however long the network takes.
 local Players = game:GetService("Players")
 local Order = {}
 local function Note(Text)
@@ -125,6 +127,12 @@ local TORSO = { "Torso", V(2, 2, 1), V(0, 3, 0) }
 local ARM = { "Right Arm", V(1, 2, 1), V(1.5, 3, 0) }
 local HAND = { "RightHand", V(1, 1, 1), V(1.5, 2, 0) }
 local R6 = { { "RootJoint", "HumanoidRootPart", "Torso" }, { "Right Shoulder", "Torso", "Right Arm" } }
+local Floor = Instance.new("Part")
+Floor.Name = "Floor"
+Floor.Anchored = true
+Floor.Size = V(512, 2, 512)
+Floor.Position = V(0, -1, 0)
+Floor.Parent = workspace
 local Starter = Rig("StarterCharacter", { parts = { HRP, TORSO, ARM }, joints = R6, attachment = "Right Arm" })
 Starter.Parent = game:GetService("StarterPlayer")
 Me.CanLoadCharacterAppearance = false
@@ -188,6 +196,8 @@ for Index, Call in Cases do
 	P.meet("case " .. Index)
 	local Result = P.try(Call)
 	print(Labels[Index] .. ": " .. Result .. ", Backpack " .. Tools(Pack) .. ", character " .. Tools(C))
+	P.meet("case " .. Index .. " heard")
+	P.meet("case " .. Index .. " answered")
 	task.wait(0.2)
 	Flush(Labels[Index] .. " events")
 	print(Labels[Index] .. " after: " .. Grip(C))
@@ -252,6 +262,8 @@ end
 table.clear(Order)
 for Index, Label in Labels do
 	P.meet("case " .. Index)
+	P.meet("case " .. Index .. " heard")
+	P.meet("case " .. Index .. " answered")
 	P.meet("case " .. Index .. " done")
 	task.wait(0.1)
 	for _, Holder in { C, Pack, workspace } do
@@ -272,5 +284,9 @@ if T4 then
 end
 table.clear(Order)
 P.meet("activated")
+local Gone = os.clock() + 5
+while T4 and T4.Parent == C and os.clock() < Gone do
+	task.wait()
+end
 task.wait(0.2)
 Flush("client hears T4")

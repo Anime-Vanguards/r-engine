@@ -128,10 +128,10 @@ test("a probe recorded in a Studio play test's client or server steps 240 frames
 	assert.equal(fps(rEngineRun("docs_text_channel", os.tmpdir()).args), null, "a client probe written from the docs keeps r-engine's step");
 });
 
-test("the paired character tools and spawn probes stand on the captured floor", t => {
+test("the paired character spawn probe stands on the captured floor", t => {
 	const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "r-engine-parity-floor-"));
 	t.after(() => fs.rmSync(scratch, { recursive: true, force: true }));
-	for (const name of ["character_tools", "character_spawn"]) {
+	for (const name of ["character_spawn"]) {
 		const { args } = rEngineRunLoopback(name, scratch);
 		const project = args.indexOf("--rojo");
 		assert.notEqual(project, -1, name);

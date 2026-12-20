@@ -564,7 +564,7 @@ fn loopback_probe_job(scratch: &Path, empty: &Path, name: &str, probe: &str, ser
         args.extend(["--rojo".to_string(), parity_dir().join("places").join(format!("streaming-{streaming}.project.json")).to_string_lossy().into_owned()]);
     } else if let Some(project) = loopback_project(probe) {
         args.extend(["--rojo".to_string(), parity_dir().join("places").join(format!("{project}.project.json")).to_string_lossy().into_owned()]);
-    } else if matches!(name, "character_tools" | "character_spawn") {
+    } else if name == "character_spawn" {
         args.extend(["--rojo".to_string(), parity_dir().join("places").join("baseplate.project.json").to_string_lossy().into_owned()]);
     } else {
         args.extend(["--roots".to_string(), empty.to_string_lossy().into_owned()]);
