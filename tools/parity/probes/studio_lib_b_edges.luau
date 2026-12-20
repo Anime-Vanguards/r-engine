@@ -1,10 +1,10 @@
 -- What Roblox's reference leaves open for the bit32, utf8, debug, task and Luau-globals members, for Studio to record: how
 -- bit32 turns a fractional number into an integer (the page says "rounded to the nearest whole number"), utf8.charpattern's
 -- exact bytes (the page writes %z), tonumber with a sign in a base other than 10, debug.info with a repeated option and past
--- the stack's top, debug.traceback with no message, task.synchronize outside an Actor in a serial phase, loadstring on a
--- client, _VERSION's text, and what getmetatable, tostring and typeof give for a few plain values
+-- the stack's top, debug.traceback with no message, task.synchronize outside an Actor in a serial phase, and
+-- what getmetatable, tostring and typeof give for a few plain values
 -- members: bit32.band, bit32.rshift, utf8.charpattern, tonumber, debug.info, debug.traceback, task.synchronize
--- members: loadstring, _VERSION, getmetatable, tostring, typeof
+-- members: getmetatable, tostring, typeof
 P.sync()
 
 -- fractional inputs
@@ -40,12 +40,6 @@ for _ = 1, 3 do
 	task.wait()
 end
 print("synchronize-serial-outside-actor " .. Synchronized)
--- loadstring on a client
-print("loadstring " .. P.try(function()
-	local Function, Message = loadstring("return 1")
-	return type(Function), type(Message)
-end))
-print("VERSION " .. tostring(_VERSION))
 print("getmetatable-number " .. P.try(getmetatable, 1))
 print("getmetatable-function " .. P.try(getmetatable, print))
 print("tostring-plain " .. P.try(tostring, nil) .. " / " .. P.try(tostring, true) .. " / " .. P.try(tostring, 12) .. " / " .. P.try(tostring, 0.1))

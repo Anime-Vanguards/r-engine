@@ -1,11 +1,12 @@
 # source: docs https://create.roblox.com/docs/reference/engine/classes/AssetService
 # written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
-not-composed 0
+# docs conflict: GetComposedDecalLayers: the page names no security for it; a game script's call is refused for the capability PluginOrOpenCloud in Studio 0.751.0.7511587's engine, a client our own automation tool ran, recording automation/client/studio_content_services/20261220T052812, so the five lines that read the layers back hold that refusal
+not-composed error The current thread cannot call 'GetComposedDecalLayers' (lacking capability PluginOrOpenCloud)
 nil-throws true
-composed ColorMap 1, NormalMap 2; ColorMap 3, MetalnessMap 4, RoughnessMap 5
+composed error The current thread cannot call 'GetComposedDecalLayers' (lacking capability PluginOrOpenCloud)
 map-cleared None
-passed-back 2
-map-set-clears 0
-eight-layers 8
+passed-back error The current thread cannot call 'GetComposedDecalLayers' (lacking capability PluginOrOpenCloud)
+map-set-clears error The current thread cannot call 'GetComposedDecalLayers' (lacking capability PluginOrOpenCloud)
+eight-layers error The current thread cannot call 'GetComposedDecalLayers' (lacking capability PluginOrOpenCloud)
 no-color-map-throws true
 pending-throws true

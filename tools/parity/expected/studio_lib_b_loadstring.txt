@@ -1,0 +1,4 @@
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/studio_lib_b_loadstring/20261220T052813
+# captured: 2026-12-20
+# recorded-with: studio-automation
+loadstring error loadstring() is not available

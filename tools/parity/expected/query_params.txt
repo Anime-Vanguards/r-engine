@@ -1,5 +1,6 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/query_params/2026-12-18-041110-b3a793
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/query_params/20261220T055138
+# captured: 2026-12-20
+# recorded-with: studio-automation
 RaycastParams FilterDescendantsInstances {1} error Invalid value type; table must only contain Instances and other tables read #0 
 RaycastParams FilterDescendantsInstances {A,1} error Invalid value type; table must only contain Instances and other tables read #1 1=A
 RaycastParams FilterDescendantsInstances {x} error Invalid value type; table must only contain Instances and other tables read #0 
@@ -108,18 +109,18 @@ OverlapParams IncludeInstances nil ok read nil:nil
 OverlapParams IncludeInstances {} ok read #0 
 OverlapParams IncludeInstances {V} error Invalid value type; table must only contain Instances and other tables read #0 
 OverlapParams IncludeInstances {A,{B,{Inner}}} ok read #3 1=A,2=B,3=Inner
-query exclude {{A}} ok Wall #1 1=A
-query-exclude-list exclude {{A}} Wall #1 1=A
-query exclude {B,{A}} ok Wall #2 1=B,2=A
-query-exclude-list exclude {B,{A}} Wall #2 1=B,2=A
-query exclude {A,nil,B} ok Wall #2 1=A,2=B
-query-exclude-list exclude {A,nil,B} Wall #2 1=A,2=B
-query exclude {[2]=A} ok Wall #0 
-query-exclude-list exclude {[2]=A} Wall #0 
+query exclude {{A}} ok B #1 1=A
+query-exclude-list exclude {{A}} B #1 1=A
+query exclude {B,{A}} ok nil #2 1=B,2=A
+query-exclude-list exclude {B,{A}} nil #2 1=B,2=A
+query exclude {A,nil,B} ok nil #2 1=A,2=B
+query-exclude-list exclude {A,nil,B} nil #2 1=A,2=B
+query exclude {[2]=A} ok A #0 
+query-exclude-list exclude {[2]=A} A #0 
 query include {{B}} ok B #1 1=B
-query-exclude-list include {{B}} Wall #1 1=B
+query-exclude-list include {{B}} A #1 1=B
 query include {{{B}}} ok B #1 1=B
-query-exclude-list include {{{B}}} Wall #1 1=B
+query-exclude-list include {{{B}}} A #1 1=B
 new IgnoreWater false
 new Filter #0 
 new Overlap MaxParts 0
@@ -130,7 +131,7 @@ new x ok OverlapParams
 new nil,1 ok RaycastParams
 new bad key ok RaycastParams
 new FilterType Enum.RaycastFilterType.Exclude
-new hit Wall
+new hit A
 AddToFilter 5 error Expected a table or Instance #1 1=Inner
 AddToFilter {5} error Invalid value type; table must only contain Instances and other tables #1 1=Inner
 AddToFilter {A,5} error Invalid value type; table must only contain Instances and other tables #2 1=Inner,2=A
@@ -234,17 +235,17 @@ OverlapParams MaxParts number:2147483648 ok read number:-2147483648
 OverlapParams Tolerance nil:nil error @189: invalid argument #3 (number expected, got nil) read number:0
 OverlapParams Tolerance string:1.5 error Tolerance outside bounds: Expected 0 - 0.050000, got 1.500000 read number:0
 OverlapParams Tolerance boolean:true error @189: invalid argument #3 (number expected, got boolean) read number:0
-MaxParts -1 4
+MaxParts -1 3
 MaxParts 1 1
 MaxParts 2 2
-MaxParts 0 4
+MaxParts 0 3
 FilterType Enum.RaycastFilterType.Include A
-FilterType Enum.RaycastFilterType.Exclude Wall
+FilterType Enum.RaycastFilterType.Exclude B
 deep 51 ok  1
 deep 301 error Tables are too deeply nested 0
 cycle error Tables cannot be cyclic 1
 include after error table:#0 nil
-include nil nil:nil Wall
+include nil nil:nil A
 include partial table:#1 B
 copy 1 false
 read copy 1

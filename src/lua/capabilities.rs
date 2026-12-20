@@ -26,9 +26,13 @@ use crate::{ClassId, Engine, NameId, services::reflection_data};
 /// sorted by the two names (tools/capability-properties.mjs).
 pub(crate) const METHOD_CAPABILITIES: &[(&str, &str, &str)] = include!("method_capabilities.rs");
 
+/// Refusals measured since, of methods the security data does not list, as [`METHOD_CAPABILITIES`] gives them: a game script's call of
+/// AssetService:GetComposedDecalLayers (Studio 0.751's engine, a client: tools/parity/probes/studio_content_services.luau)
+const MEASURED: &[(&str, &str, &str)] = &[("AssetService", "GetComposedDecalLayers", "PluginOrOpenCloud")];
+
 /// Those the engine emulates for code that may call them; every other one is an unemulated method, past its refusal.
 pub(crate) const EMULATED: &[(&str, &str)] = &[
-    ("Animator", "StepAnimations"), ("DataModel", "GetJobsInfo"), ("Instance", "GetDebugId"), ("Player", "LoadCharacterBlocking"),
+    ("Animator", "StepAnimations"), ("AssetService", "GetComposedDecalLayers"), ("DataModel", "GetJobsInfo"), ("Instance", "GetDebugId"), ("Player", "LoadCharacterBlocking"),
     ("Players", "SetChatStyle"),
     ("PluginManager", "CreatePlugin"),
     ("RenderSettings", "GetMaxQualityLevel"),
@@ -62,8 +66,9 @@ pub(crate) fn permit(engine: &Engine, class: ClassId, name: NameId) -> Option<Pe
     let reflection = &engine.reflection;
     let declaring = reflection.declaring_class(class, name);
     let key = (&*reflection.class(declaring).name, reflection.name(name));
-    let at = METHOD_CAPABILITIES.binary_search_by(|&(class, method, _)| (class, method).cmp(&key)).ok()?;
-    Some(Permit { declaring, name, need: reflection_data::caps_of(METHOD_CAPABILITIES[at].2) })
+    let listed = METHOD_CAPABILITIES.binary_search_by(|&(class, method, _)| (class, method).cmp(&key)).ok().map(|at| METHOD_CAPABILITIES[at].2);
+    let need = listed.or_else(|| MEASURED.iter().find(|&&(class, method, _)| (class, method) == key).map(|&(.., need)| need))?;
+    Some(Permit { declaring, name, need: reflection_data::caps_of(need) })
 }
 
 /// Guards the engine's own behaviours for refused methods ([`EMULATED`]), before a host's layers, whose behaviours are called as they are.
@@ -115,7 +120,12 @@ mod tests {
         assert!(made.remove(&("AudioListener", "GetWorldCFrame")).is_some(), "AudioListener.GetWorldCFrame");
         assert!(made.len() == 15 && made.keys().all(|key| key.0 == "VoiceChatInternal"), "{made:?}");
         for &(class, method) in EMULATED {
-            assert!(listed.iter().any(|row| row.0 == (class, method)), "{class}.{method}");
+            let measured = MEASURED.iter().any(|&(owner, name, _)| (owner, name) == (class, method));
+            assert!(measured || listed.iter().any(|row| row.0 == (class, method)), "{class}.{method}");
+        }
+        // (a method the data has come to list belongs in the table alone)
+        for &(class, method, need) in MEASURED {
+            assert!(caps_of(need) != 0 && !listed.iter().any(|row| row.0 == (class, method)), "{class}.{method}");
         }
     }
 

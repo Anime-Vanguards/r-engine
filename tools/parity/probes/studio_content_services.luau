@@ -1,17 +1,16 @@
--- AssetService, InsertService, ContentProvider, MaterialService and MaterialVariant cases the reference leaves open, for a
--- Studio recording (none reaches the web): the argument cast errors of the asset-loading methods, the server-only prompts
--- called from a client, GetComposedDecalLayers on a plain Decal and on nil, ComposeDecalAsync with no layers,
--- CreateEditableMeshAsync of an empty mesh, ListEncryptedAssets' item type, a session key that isn't one, MaterialService's
--- override names before any are set, and a new MaterialVariant's property values
--- members: InsertService:LoadAsset, InsertService:LoadAssetVersion, InsertService:GetLatestAssetVersionAsync
--- members: AssetService:LoadAssetAsync, AssetService:GetComposedDecalLayers, AssetService:ComposeDecalAsync
+-- AssetService, ContentProvider, MaterialService and MaterialVariant cases the reference leaves open, for a Studio recording
+-- (none reaches the web): the server-only prompts called from a client, GetComposedDecalLayers on a plain Decal and on nil,
+-- ComposeDecalAsync with no layers, CreateEditableMeshAsync of an empty mesh, ListEncryptedAssets' item type, a session key
+-- that isn't one, MaterialService's override names before any are set, a new MaterialVariant's property values and its
+-- StudsPerTile limits. The asset-loading methods' casts are in studio_content_services_load.
+-- members: AssetService:GetComposedDecalLayers, AssetService:ComposeDecalAsync
 -- members: AssetService:PromptCreatePlatformContentAsync, AssetService:PromptImportAnimationClipFromVideoAsync
 -- members: AssetService:CreateEditableMeshAsync, ContentProvider:ListEncryptedAssets, ContentProvider:RegisterDefaultSessionKey
--- members: MaterialService:GetBaseMaterialOverride, MaterialVariant.AlphaMode, MaterialVariant.BaseMaterial
--- members: MaterialVariant.CustomPhysicalProperties, MaterialVariant.EmissiveStrength, MaterialVariant.EmissiveTint
--- members: MaterialVariant.MaterialPattern, MaterialVariant.StudsPerTile
+-- members: MaterialVariant.StudsPerTile
+-- not counted (only a default): MaterialService:GetBaseMaterialOverride, MaterialVariant.AlphaMode, MaterialVariant.BaseMaterial
+-- not counted (only a default): MaterialVariant.CustomPhysicalProperties, MaterialVariant.EmissiveStrength
+-- not counted (only a default): MaterialVariant.EmissiveTint, MaterialVariant.MaterialPattern
 local AssetService = game:GetService("AssetService")
-local InsertService = game:GetService("InsertService")
 local ContentProvider = game:GetService("ContentProvider")
 local MaterialService = game:GetService("MaterialService")
 local Players = game:GetService("Players")
@@ -30,19 +29,6 @@ local function check(Label, Call)
 	end
 end
 
--- casts checked before any request
-check("insert-load-asset-cast", function()
-	return InsertService:LoadAsset("not a number")
-end)
-check("insert-load-asset-version-cast", function()
-	return InsertService:LoadAssetVersion("not a number")
-end)
-check("insert-latest-version-cast", function()
-	return InsertService:GetLatestAssetVersionAsync("not a number")
-end)
-check("asset-load-asset-async-cast", function()
-	return AssetService:LoadAssetAsync("not a number")
-end)
 -- server-only methods called from a client
 check("prompt-create-platform-content-client", function()
 	return AssetService:PromptCreatePlatformContentAsync(Players.LocalPlayer, AssetService:CreateEditableImage({ Size = Vector2.new(2, 2) }), Enum.AssetType.Image)

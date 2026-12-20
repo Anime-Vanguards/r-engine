@@ -4371,7 +4371,7 @@ do
 		if typeof(Decal) ~= "Instance" or not Decal:IsA("Decal") then
 			error("ComposeDecalAsync: decal must be a Decal", 0)
 		end
-		if #Layers > 8 then
+		if #Layers == 0 then error("AssetService:ComposeDecalAsync AssetService:ComposeDecalAsync layer stack does not contain any textures.", 0) end if #Layers > 8 then
 			error("ComposeDecalAsync: at most 8 layers can be composed", 0)
 		end
 		local Kept = {}
@@ -4410,7 +4410,7 @@ do
 			Extra(Self).Composed = nil
 		end
 	end
-	Method("AssetService", "GetComposedDecalLayers", function(_, Decal)
+	Method("AssetService", "GetComposedDecalLayers", function(_, Decal) -- (a game script's call is refused first: capabilities.rs MEASURED)
 		if typeof(Decal) ~= "Instance" or not Decal:IsA("Decal") then
 			error("GetComposedDecalLayers: decal must be a Decal", 0)
 		end
@@ -5562,6 +5562,22 @@ do
 			error("Humanoid::ApplyAvatarRulesAsync(): avatarRules table expected a table with an 'AvatarRules' key naming at least one rules category", 0)
 		end
 		return RulesBefore(Self, Rules, ...)
+	end)
+end
+
+-- MaterialVariant.StudsPerTile keeps what it held when written 0 or less, as a Texture's StudsPerTileU and V do; and a client's
+-- AssetService:PromptImportAnimationClipFromVideoAsync raises that its feature is not enabled (Studio 0.751's engine, a client:
+-- studio_content_services). A server's call is not recorded and is answered as before. Here at the end, so no line above moves.
+ContentSetter("MaterialVariant", "StudsPerTile", function(Self, Value)
+	return if type(Value) == "number" and Value <= 0 then RawGet(Self, "StudsPerTile") else Value
+end)
+do
+	local ImportBefore = R.Unemulated("AssetService", "PromptImportAnimationClipFromVideoAsync")
+	Method("AssetService", "PromptImportAnimationClipFromVideoAsync", function(...)
+		if not game:GetService("RunService"):IsServer() then
+			error("AssetService::PromptImportAnimationClipFromVideoAsync feature not enabled.", 0)
+		end
+		return ImportBefore(...)
 	end)
 end
 

@@ -1,0 +1,15 @@
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/studio_content_services/20261220T052812
+# captured: 2026-12-20
+# recorded-with: studio-automation
+prompt-create-platform-content-client error AssetService::PromptCreatePlatformContentAsync can only be called from a server script.
+prompt-import-animation-client error AssetService::PromptImportAnimationClipFromVideoAsync feature not enabled.
+composed-layers-plain error The current thread cannot call 'GetComposedDecalLayers' (lacking capability PluginOrOpenCloud)
+composed-layers-nil error The current thread cannot call 'GetComposedDecalLayers' (lacking capability PluginOrOpenCloud)
+compose-empty error AssetService:ComposeDecalAsync AssetService:ComposeDecalAsync layer stack does not contain any textures.
+mesh-async-empty ok true 0
+list-encrypted-item ok 
+register-default-session-key-garbage ok done
+material-overrides-default error GetBaseMaterialOverride failed: Material 'Air' is not supported.
+material-variant-defaults ok MaterialVariant Plastic Opaque Regular 1 1 1 1 10
+material-variant-physical-default ok nil
+material-variant-studs-per-tile-limits ok 10 10
