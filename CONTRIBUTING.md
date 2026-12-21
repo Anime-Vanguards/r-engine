@@ -2,6 +2,9 @@
 
 Thanks for contributing. This guide covers how pull requests are merged, how to set up a local build, and what we can accept.
 
+For a first change, [replay a case or compare two builds](docs/contributing.md).
+The guide covers script probes and the cost of batch, server and recording changes.
+
 ## Sources
 
 These rules hold for every change to this repository: code, data, tests and docs, whoever or whatever writes it.

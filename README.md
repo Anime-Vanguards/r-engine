@@ -148,6 +148,7 @@ For gaps and unemulated features (for example, physics beyond free fall in a run
 
 ## Contributing, security, and license
 
+- [Reproduce a parity gap or benchmark a change](docs/contributing.md)
 - **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md) (coding agents: [AGENTS.md](AGENTS.md))
 - **Security & help:** [SECURITY.md](SECURITY.md) · [SUPPORT.md](SUPPORT.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - **License:** GPL-2.0-or-later ([LICENSE](LICENSE)). Compiled binaries bundle third-party components and are distributed under GPL-3.0-or-later; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
