@@ -3063,6 +3063,14 @@ fn install_refused_writes(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         }));
     }
     if side == crate::lua::sides::Side::Client {
+        // The player's own menu setting has a different refusal from the developer's mode on Player
+        // (docs_input_play_8, a client on 0.751).
+        if let (Some(settings), Some(name)) = (class(&reflection, "UserGameSettings"), n("ComputerMovementMode")) {
+            behaviors.add_setter(settings, name, Rc::new(move |lua, engine, id, value| {
+                cast_write(lua, engine, id, name, &value)?;
+                raise("The current thread cannot set 'character movement mode for computer devices' (lacking capability RobloxScript)")
+            }));
+        }
         for &(member, label) in PLAYER_MODES {
             let Some(name) = n(member) else { continue };
             behaviors.add_setter(player, name, Rc::new(move |lua, engine, id, value| {

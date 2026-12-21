@@ -168,6 +168,26 @@ fn services_start_at_a_clients_sensitivities() {
     );
 }
 
+/// Studio 0.751, docs_input_play_8 on two clients. The setting is readable and the rejected write leaves it alone.
+#[test]
+fn client_cannot_set_computer_movement_mode() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Settings = UserSettings():GetService("UserGameSettings")
+        assert(Settings.ComputerMovementMode == Enum.ComputerMovementMode.Default)
+        local Ok, Message = pcall(function()
+            Settings.ComputerMovementMode = Enum.ComputerMovementMode.ClickToMove
+        end)
+        assert(not Ok)
+        assert(Message == "The current thread cannot set 'character movement mode for computer devices' (lacking capability RobloxScript)", tostring(Message))
+        assert(Settings.ComputerMovementMode == Enum.ComputerMovementMode.Default)
+        "#,
+    );
+}
+
 #[test]
 fn instances_properties_and_errors() {
     assert_script(
