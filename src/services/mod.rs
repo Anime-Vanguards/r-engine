@@ -1922,7 +1922,8 @@ impl CoreGuiSwitches {
 /// band starts at 120. No other CoreGuiType moves it, nor SetCore("TopbarEnabled", false), and GetGuiInset stays (0, inset). The bar
 /// reads chat's state a frame after the calls (All off and Chat on in one go leave it as it was; off, on, off move it once) and its
 /// buttons move to their new places over the frames after the call, TopbarInset changing (with Changed and its property signal) at
-/// each step of [`CHAT_OFF_STEPS`] and [`CHAT_ON_STEPS`], one a frame, and at rest by time ([`TOPBAR_REST`]) (measured in Roblox 0.747 clients running their core
+/// each step of [`CHAT_OFF_STEPS`] and [`CHAT_ON_STEPS`], one a frame, with the last pixel timed by [`topbar_rest_delay`]
+/// (measured in Roblox 0.747 clients running their core
 /// scripts, rendered 1280 x 720 desktop and 844 x 390 touch clients; four 1280 x 720 sessions alike, a step every frame:
 /// tools/parity/probes/topbar_inset.luau. An earlier capture saw every second step only, as a client drawing its bar every second
 /// frame does). A client whose preferred input is a gamepad (a gamepad its only input) shows neither the menu button nor the
@@ -1940,26 +1941,39 @@ pub struct TopBar {
     pub start: f64,
     /// Whether the bar holds chat's button (the place its steps lead to)
     chat: bool,
-    /// Whether chat is enabled (StarterGui:SetCoreGuiEnabled)
-    chat_enabled: bool,
-    /// The frame of the first SetCoreGuiEnabled since the bar last read chat's state
-    asked: Option<u64>,
+    /// The last change of chat's switch since the bar read it
+    asked: Option<ChatChange>,
     /// A move under way: the frame it began in and its steps
     steps: Option<(u64, &'static [(u64, f64)])>,
-    /// When a move that brought chat's button took its first step: the band rests [`TOPBAR_REST`] later
-    rests: Option<f64>,
+    /// Deadline of the last pixel of a move that brought chat's button back
+    rest_at: Option<f64>,
+}
+
+struct ChatChange {
+    frame: u64,
+    time: f64,
+    enabled: bool,
+    all: bool,
 }
 
 /// The band's start the frames after chat was turned off (frames counted from the call's)
 const CHAT_OFF_STEPS: &[(u64, f64)] = &[(2, 138.0), (3, 135.0), (4, 128.0), (5, 125.0), (6, 123.0), (7, 122.0), (8, 121.0), (9, 120.0)];
 /// ... and after it was turned back on
 const CHAT_ON_STEPS: &[(u64, f64)] = &[(2, 145.0), (3, 148.0), (4, 155.0), (5, 158.0), (6, 160.0), (7, 161.0), (8, 162.0), (9, 163.0)];
-/// How long after a move's first step the band comes to rest with chat on, in seconds: its buttons' easing ends by time, whatever the
-/// frame rate. 163 until frame 23 in four 60 fps sessions (Studio 0.747), and until about frame 85 in two sessions at 240 fps (0.751,
-/// recording parity/topbar_inset/2026-12-18-210718-b68e90): between 0.342 and 0.346 s in the second, 0.333 and 0.350 in the first.
-const TOPBAR_REST: f64 = 0.344;
 const TOPBAR_START: f64 = 164.0;
 const TOPBAR_START_NO_CHAT: f64 = 120.0;
+
+/// Seconds from enabling chat to the band's last pixel. At 60 fps both switches settled on frame 23. In Studio 0.751
+/// (parity/topbar_inset/2026-12-18-210718-b68e90, 240 fps cap) All settled on frames 71 and 81, Chat alone on 85 both times.
+/// The recording has no per-frame deltas. Use the later observed frame for All, put the deadline halfway between the last
+/// two samples, and interpolate the two estimates by frame duration for other rates.
+fn topbar_rest_delay(delta: f64, all: bool) -> f64 {
+    let slow = 1.0 / 60.0;
+    let fast = 1.0 / 240.0;
+    let at_slow = (23.0 - 0.5) * slow;
+    let at_fast = ((if all { 81.0 } else { 85.0 }) - 0.5) * fast;
+    at_fast + (at_slow - at_fast) * ((delta - fast) / (slow - fast)).clamp(0.0, 1.0)
+}
 
 /// Where the band right of the top bar's buttons starts as a run begins ([`TopBar`]): 164, 0 on a gamepad client (no
 /// buttons); None for a run without the bar (a server, Studio's edit mode, a client profile without a top-bar inset).
@@ -1976,8 +1990,8 @@ fn install_topbar(engine: &Rc<Engine>) {
     let Some(start) = topbar_band_start(&engine.options) else { return };
     let buttons = start > 0.0;
     let mut state = engine.state.borrow_mut();
-    state.topbar = TopBar { shown: true, buttons, start, chat: true, chat_enabled: true, asked: None, steps: None, rests: None };
-    state.sched.add_hook(Phase::PreRender, Rc::new(|_, engine, _| step_topbar(engine).map_err(|flow| match flow {
+    state.topbar = TopBar { shown: true, buttons, start, chat: true, ..TopBar::default() };
+    state.sched.add_hook(Phase::PreRender, Rc::new(|_, engine, delta| step_topbar(engine, delta).map_err(|flow| match flow {
         Flow::Fail(error) => error,
         Flow::Error(error) => LuaError::runtime(error.message),
         _ => LuaError::runtime("the top bar's step"),
@@ -1985,42 +1999,41 @@ fn install_topbar(engine: &Rc<Engine>) {
 }
 
 /// StarterGui:SetCoreGuiEnabled changed what is enabled: the bar reads chat's state at the next frame ([`TopBar`]).
-fn note_chat(engine: &Engine, enabled: bool) {
+fn note_chat(engine: &Engine, enabled: bool, all: bool) {
     let mut state = engine.state.borrow_mut();
-    let frame = state.sched.frame;
+    let (frame, time) = (state.sched.frame, state.sched.now);
     let bar = &mut state.topbar;
-    if !bar.shown || !bar.buttons {
+    if !bar.shown || !bar.buttons || bar.asked.as_ref().map_or(bar.chat, |change| change.enabled) == enabled {
         return;
     }
-    bar.chat_enabled = enabled;
     if frame == 0 {
         // (before the first frame: the bar is built with it)
         bar.chat = enabled;
         bar.start = if enabled { TOPBAR_START } else { TOPBAR_START_NO_CHAT };
-        (bar.steps, bar.rests) = (None, None);
+        (bar.steps, bar.rest_at) = (None, None);
         let start = bar.start;
         drop(state);
         crate::gui::layout::topbar_moved(engine, start);
         return;
     }
-    bar.asked.get_or_insert(frame);
+    bar.asked = Some(ChatChange { frame, time, enabled, all });
 }
 
 /// A frame's step of the top bar: it reads chat's state after a SetCoreGuiEnabled, and its band moves a step where one falls.
-fn step_topbar(engine: &Rc<Engine>) -> Result<(), Flow> {
+fn step_topbar(engine: &Rc<Engine>, delta: f64) -> Result<(), Flow> {
     let start = {
         let mut state = engine.state.borrow_mut();
         let (frame, now) = (state.sched.frame, state.sched.now);
         let bar = &mut state.topbar;
         if let Some(asked) = bar.asked.take()
-            && bar.chat_enabled != bar.chat
+            && asked.enabled != bar.chat
         {
-            bar.chat = bar.chat_enabled;
-            bar.steps = Some((asked, if bar.chat { CHAT_ON_STEPS } else { CHAT_OFF_STEPS }));
-            bar.rests = None;
+            bar.chat = asked.enabled;
+            bar.steps = Some((asked.frame, if bar.chat { CHAT_ON_STEPS } else { CHAT_OFF_STEPS }));
+            bar.rest_at = bar.chat.then(|| asked.time + topbar_rest_delay(delta, asked.all));
         }
-        if bar.rests.is_some_and(|began| now - began >= TOPBAR_REST) {
-            (bar.steps, bar.rests) = (None, None);
+        if bar.rest_at.is_some_and(|deadline| now >= deadline) {
+            (bar.steps, bar.rest_at) = (None, None);
             bar.start = TOPBAR_START;
             TOPBAR_START
         } else {
@@ -2029,10 +2042,7 @@ fn step_topbar(engine: &Rc<Engine>) -> Result<(), Flow> {
             if at >= steps.last().map_or(0, |&(n, _)| n) {
                 bar.steps = None;
             }
-            let Some(&(first, start)) = steps.iter().find(|&&(n, _)| n == at) else { return Ok(()) };
-            if bar.chat && first == steps[0].0 {
-                bar.rests = Some(now);
-            }
+            let Some(&(_, start)) = steps.iter().find(|&&(n, _)| n == at) else { return Ok(()) };
             bar.start = start;
             start
         }
@@ -2649,7 +2659,8 @@ fn install_starter_debris(behaviors: &mut Behaviors, reflection: &Reflection, op
                 }
                 let mut state = engine.state.borrow_mut();
                 let disabled = &mut state.core_gui.disabled;
-                if engine.reflection.enum_item_info(item).name.as_ref() == "All" {
+                let kind = engine.reflection.enum_item_info(item).name.as_ref();
+                if kind == "All" {
                     disabled.clear();
                     if !enabled {
                         let info = &engine.reflection.enums[engine.reflection.enum_item_info(item).enum_type as usize];
@@ -2660,10 +2671,10 @@ fn install_starter_debris(behaviors: &mut Behaviors, reflection: &Reflection, op
                 } else {
                     disabled.insert(item);
                 }
-                // (the top bar's chat button follows Chat: TopBar)
-                let chat = engine.reflection.enum_item("CoreGuiType", "Chat").is_none_or(|chat| !disabled.contains(&chat));
                 drop(state);
-                note_chat(engine, chat);
+                if matches!(kind, "Chat" | "All") {
+                    note_chat(engine, enabled, kind == "All");
+                }
                 Ok(none())
             }));
         }

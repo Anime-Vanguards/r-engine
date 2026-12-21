@@ -2325,12 +2325,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"  fromEnum 473 48 upright false italic true\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"topbar_inset": [
-		{
-			"line": "Health off ok same frame 164,0,1920,58 moves  Changed 0",
-			"why": "the top bar rests by time in r-engine (0.344 s after its first step); in this recording one move rests within 82 frames at 240 a second and another at frame 85, which no one time gives"
-		}
-	],
 	"humanoid_jump": [
 		{
 			"line": "  f2/PreAnim: Jumping (false)",

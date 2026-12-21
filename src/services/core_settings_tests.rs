@@ -153,6 +153,50 @@ fn the_chat_windows_settings_read_as_a_client_reads_them() {
     assert!(missing.is_empty(), "{missing:?}");
 }
 
+/// topbar_inset (Studio 0.751, parity/topbar_inset/2026-12-18-210718-b68e90). Each watch starts 41 frames
+/// after the last. All settles during PlayerList, before Health. Chat settles three frames into the second watch.
+#[test]
+fn topbar_last_pixel_after_enabling_all_or_chat() {
+    let mut options = Options { mode: "play".into(), ..Options::default() };
+    options.profile.device.topbar_inset = Some(58.0);
+    let engine = Engine::new(options).expect("engine");
+    let lua = Lua::new();
+    engine_lua::start(&lua, &engine).expect("start");
+    let step = || scheduler::step(&lua, &engine, Some(1.0 / 240.0)).expect("step");
+    let x = || engine.state.borrow().topbar.start;
+    step();
+    for all in [true, false] {
+        super::note_chat(&engine, false, all);
+        for _ in 0..41 {
+            step();
+        }
+        assert_eq!(x(), 120.0);
+        super::note_chat(&engine, true, all);
+        let mut settled = None;
+        for frame in 1..=122 {
+            step();
+            if frame == 41 {
+                assert_eq!(x(), 163.0);
+                if !all {
+                    // All off, Chat on in one frame must not restart the move.
+                    super::note_chat(&engine, false, true);
+                    super::note_chat(&engine, true, false);
+                }
+            }
+            if x() == 164.0 {
+                settled.get_or_insert(frame);
+            } else {
+                assert!(settled.is_none());
+            }
+        }
+        if all {
+            assert!(matches!(settled, Some(71..=81)), "{settled:?}");
+        } else {
+            assert_eq!(settled, Some(85));
+        }
+    }
+}
+
 /// A prompt for another player is Roblox's dialog, which r-engine has none of: it reports itself
 #[test]
 fn a_prompt_of_another_player_reports_itself() {
