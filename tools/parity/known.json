@@ -1301,12 +1301,6 @@
 			"why": "the runs follow which small steps of the UIScale change TextBounds, whole pixels of a measured text: r-engine's differ by 1 to 4 runs in some frames and the frames end alike; which steps differ is not recorded, open as TEXTBOUNDS-SIGNAL-STEPS"
 		}
 	],
-	"gui_layout_read_text": [
-		{
-			"line": "RenderStepped then PreRender:",
-			"why": "not the count of reads (RenderStepped and PreRender share it: gui_layout_read_points): a PreRender handler connected while RenderStepped fires first runs at the next frame in Studio, in the same frame in r-engine; open as RENDER-EVENTS-CONNECT"
-		}
-	],
 	"gui_objects_at_position": [
 		{
 			"line": "args [Child,Low,Base,OnBoard] error Argument 2 missing or nil ok 0 ok 14",

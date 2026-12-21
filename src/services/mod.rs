@@ -1727,6 +1727,9 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             if server {
                 return Ok(());
             }
+            // (PreRender's handlers are those it has as RenderStepped fires: one a RenderStepped handler connects runs from the next
+            // frame; Studio 0.751, a client: tools/parity/probes/gui_layout_read_points.luau)
+            freeze_frame_event(engine, K::PreRender as NameId);
             fire_frame_event(lua, engine, K::RenderStepped as NameId, &[Value::Number(delta)])?;
             fire_frame_event(lua, engine, K::PreRender as NameId, &[Value::Number(delta)])
         }), server_idle());
@@ -2958,10 +2961,15 @@ pub(crate) fn log_service_in(state: &State, game: InstanceId) -> Option<Instance
 /// FireFrameEvent: RunService's event, if a script ever created it, with immediate handlers.
 /// The frame's Heartbeat reaches the handlers RunService.Heartbeat has now (the wait step's deferred pass is next: signal.rs freeze)
 pub(crate) fn freeze_heartbeat(engine: &Rc<Engine>) {
+    freeze_frame_event(engine, K::Heartbeat as NameId);
+}
+
+/// The next fire of RunService's `event` reaches the handlers it has now (signal.rs freeze)
+fn freeze_frame_event(engine: &Rc<Engine>, event: NameId) {
     let game = engine.world().game;
     let mut state = engine.state.borrow_mut();
     let Some(run_service) = run_service_in(&state, game) else { return };
-    let signal = crate::instance::event_signal(&mut state, &engine.reflection, run_service, K::Heartbeat as NameId);
+    let signal = crate::instance::event_signal(&mut state, &engine.reflection, run_service, event);
     state.signals.freeze(signal);
 }
 
