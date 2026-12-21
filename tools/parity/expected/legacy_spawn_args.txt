@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 3322x1080 at device scale 0.72), only the 34 of 34 lines all 3 sessions print alike; recording parity/legacy_spawn_args/2026-12-18-005403-206c14
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 3322x1080 at device scale 1.5), only the 34 of 34 lines all 3 sessions print alike; recording parity/legacy_spawn_args/2026-12-18-005403-206c14
 # captured: 2026-12-18
 spawn-number ok  MessageError[attempt to call a number value]
 spawn-nil ok  MessageError[attempt to call a nil value]

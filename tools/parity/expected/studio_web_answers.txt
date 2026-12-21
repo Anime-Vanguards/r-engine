@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.0.7511598, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 4611x1621 at device scale 0.62), only the 61 of 61 lines all 3 sessions print alike; recording parity/studio_web_answers/2026-12-19-052232-a717a2
+# engine: Roblox Studio 0.751.0.7511598, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 4611x1621 at device scale 1), only the 61 of 61 lines all 3 sessions print alike; recording parity/studio_web_answers/2026-12-19-052232-a717a2
 # captured: 2026-12-19
 client teleport-events-before: 0
 client setteleportgui-screengui: ok 

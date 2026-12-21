@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.0.7511598, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 4611x1621 at device scale 0.62); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, only the 57 of 57 lines all 3 sessions print alike; recording parity-loopback/studio_web_answers_server/2026-12-19-052436-1a129a
+# engine: Roblox Studio 0.751.0.7511598, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 4611x1621 at device scale 1); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, only the 57 of 57 lines all 3 sessions print alike; recording parity-loopback/studio_web_answers_server/2026-12-19-052436-1a129a
 # captured: 2026-12-19
 server: server teleport-events-before: 0
 server: server setteleportgui-screengui: ok 

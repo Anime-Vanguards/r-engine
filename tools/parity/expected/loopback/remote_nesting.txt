@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 3322x1080 at device scale 0.72); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, 3 sessions agree; recording parity-loopback/remote_nesting/2026-12-18-004025-a70760
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 3322x1080 at device scale 1.5); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, 3 sessions agree; recording parity-loopback/remote_nesting/2026-12-18-004025-a70760
 # captured: 2026-12-18
 server: server fire-client-dict deepest 149, one more: error Max lua stack size reached
 server: server fire-client-2nd deepest 297, one more: error Max lua stack size reached

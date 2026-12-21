@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 4611x1621 at device scale 0.62), only the 15 of 15 lines all 3 sessions print alike; recording parity/studio_sound_edges/2026-12-18-032109-d2ab37
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 4611x1621 at device scale 1), only the 15 of 15 lines all 3 sessions print alike; recording parity/studio_sound_edges/2026-12-18-032109-d2ab37
 # captured: 2026-12-18
 new-soundeffect error Unable to create an Instance of type "SoundEffect"
 charsounds-write error The current thread cannot write 'CharacterSoundsUseNewApi' (lacking capability Plugin)

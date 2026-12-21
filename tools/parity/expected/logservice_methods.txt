@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 3322x1080 at device scale 0.72), only the 107 of 107 lines all 3 sessions print alike; recording parity/logservice_methods/2026-12-18-005402-e22e24
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 3322x1080 at device scale 1.5), only the 107 of 107 lines all 3 sessions print alike; recording parity/logservice_methods/2026-12-18-005402-e22e24
 # captured: 2026-12-18
 templates 19
   MessageInfo[L01 a=1 b=two] n=3 ctx={a:string=1,b:string="two"}

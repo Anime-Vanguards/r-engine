@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 3322x1080 at device scale 0.72), only the 12 of 12 lines all 3 sessions print alike; recording parity/logservice/2026-12-18-005403-5ed939
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 3322x1080 at device scale 1.5), only the 12 of 12 lines all 3 sessions print alike; recording parity/logservice/2026-12-18-005403-5ed939
 # captured: 2026-12-18
 warn after-call,end-of-step,deferred,event,|Hear,out(MessageWarning:parity-log warn one)
 print-and-warns after-calls,|Hear,out(MessageOutput:parity-log print 1 nil true),out(MessageWarning:parity-log warn two),out(MessageWarning:parity-log warn three)

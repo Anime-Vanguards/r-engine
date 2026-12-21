@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 3322x1080 at device scale 0.72), only the 11 of 11 lines all 3 sessions print alike; recording parity/json_more/2026-12-18-004851-c92373
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 3322x1080 at device scale 1.5), only the 11 of 11 lines all 3 sessions print alike; recording parity/json_more/2026-12-18-004851-c92373
 # captured: 2026-12-18
 escapes "\b\f\u000B\u0000\u001B\x7F￿􏿿"
 dict-values function={"a":null} instance={"a":null} vector3={"a":null} enum={"a":null} buffer={"a":{"m":null,"t":"buffer","base64":"AA=="}} thread={"a":null} color3={"a":null} inf={"a":{"m":null,"t":"numeric","v":"inf"}} nan={"a":{"m":null,"t":"numeric","v":"nan"}} cframe={"a":null} udim2={"a":null} empty={"a":[]}

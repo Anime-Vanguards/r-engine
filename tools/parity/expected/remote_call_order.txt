@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 3322x1080 at device scale 0.72), only the 68 of 68 lines all 3 sessions print alike; recording parity/remote_call_order/2026-12-18-004851-a1dfc4
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 3322x1080 at device scale 1.5), only the 68 of 68 lines all 3 sessions print alike; recording parity/remote_call_order/2026-12-18-004851-a1dfc4
 # captured: 2026-12-18
 refused parented FireServer-cyclic error tables cannot be cyclic
 refused parented FireServer-badkey ok

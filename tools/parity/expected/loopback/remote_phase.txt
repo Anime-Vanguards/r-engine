@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 3322x1080 at device scale 0.72); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, only the 4 of 6 lines all 3 sessions print alike; recording parity-loopback/remote_phase/2026-12-18-003251-fc518c
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 3322x1080 at device scale 1.5); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, only the 4 of 6 lines all 3 sessions print alike; recording parity-loopback/remote_phase/2026-12-18-003251-fc518c
 # captured: 2026-12-18
 server: OnServerEvent arrived 20 times, between Heartbeat > PreAnimation | wait > PreAnimation
 client: OnClientEvent arrived 20 times, between PreRender > PreAnimation | wait > PreAnimation

@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 3322x1080 at device scale 0.72); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, only the 2 of 3 lines all 3 sessions print alike; recording parity-loopback/remote_return_order/2026-12-18-003444-a04310
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 3322x1080 at device scale 1.5); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, only the 2 of 3 lines all 3 sessions print alike; recording parity-loopback/remote_return_order/2026-12-18-003444-a04310
 # captured: 2026-12-18
 server: host: event handler minus callback (rows 1-2): 0x60
 server: server caller event+invoke return-echo: 0x30 ; invoke+event return-echo: 0x30 ; defer-marker return-marker: 0x30 ; inside-marker return-marker: 0x30

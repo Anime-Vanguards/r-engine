@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 4611x1621 at device scale 0.62), only the 14 of 14 lines all 3 sessions print alike; recording parity/studio_players_client_writes/2026-12-18-032109-b574e6
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 4611x1621 at device scale 1), only the 14 of 14 lines all 3 sessions print alike; recording parity/studio_players_client_writes/2026-12-18-032109-b574e6
 # captured: 2026-12-18
 # trimmed: the age-checked, subscription and device-trust lines end at the write's error; the values the take read back are the signed-in account's and are left out, as the probe now leaves them out
 dev-computer-camera error The current thread cannot set 'DevComputerCameraMode' (lacking capability RobloxScript) -> UserChoice

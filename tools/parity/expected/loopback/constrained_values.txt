@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 3322x1080 at device scale 0.72); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, 3 sessions agree; recording parity-loopback/constrained_values/2026-12-18-004518-9b4f79
+# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 3322x1080 at device scale 1.5); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, 3 sessions agree; recording parity-loopback/constrained_values/2026-12-18-004518-9b4f79
 # captured: 2026-12-18
 client: in the join's copy IntConstrainedValue: 0 5 7 7
 client: in the join's copy DoubleConstrainedValue: 0 5 7 7
