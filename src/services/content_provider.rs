@@ -135,19 +135,41 @@ pub(crate) fn held(engine: &Engine, state: &State, id: InstanceId, found: &mut V
     }
 }
 
-/// Whether the content folder of the user's own Studio install holds the file an `rbxasset://` id names; None without an install
-fn content_file(engine: &Engine, path: &str) -> Option<bool> {
+/// Image files named by the class defaults in data/reflection.json, plus the face and placeholder that loaded in
+/// Studio 0.751 (studio_preload_files). Without an install we can establish only these files' presence.
+const BUILT_IN_IMAGES: &[&str] = &[
+    "sky/moon.jpg",
+    "sky/sun.jpg",
+    "textures/SurfacesDefault.png",
+    "textures/face.png",
+    "textures/particles/sparkles_main.dds",
+    "textures/sky/sky512_bk.tex",
+    "textures/sky/sky512_dn.tex",
+    "textures/sky/sky512_ft.tex",
+    "textures/sky/sky512_lf.tex",
+    "textures/sky/sky512_rt.tex",
+    "textures/sky/sky512_up.tex",
+    "textures/ui/GuiImagePlaceholder.png",
+    "textures/ui/Scroll/scroll-bottom.png",
+    "textures/ui/Scroll/scroll-middle.png",
+    "textures/ui/Scroll/scroll-top.png",
+];
+
+/// Whether the file an `rbxasset://` id names is present. The user's own Studio install takes precedence.
+fn content_file(engine: &Engine, path: &str, kind: Kind) -> bool {
     let path = path.replace('\\', "/");
     // (a file of that folder, not a path out of it)
     if path.split('/').any(|part| part.is_empty() || part == "." || part == ".." || part.contains(':')) {
-        return Some(false);
+        return false;
     }
-    let root = extension(engine).install.get_or_init(crate::player_scripts::install).as_ref()?;
-    Some([root.join("content"), root.join("PlatformContent").join("pc")].iter().any(|folder| {
+    let Some(root) = extension(engine).install.get_or_init(crate::player_scripts::install) else {
+        return kind == Kind::Image && BUILT_IN_IMAGES.iter().any(|file| path.eq_ignore_ascii_case(file));
+    };
+    [root.join("content"), root.join("PlatformContent").join("pc")].iter().any(|folder| {
         let file = folder.join(&path);
         crate::files::note(&file);
         crate::files::is_file(&file)
-    }))
+    })
 }
 
 /// Whether content id `uri` names a file of Roblox's own content folder
@@ -156,7 +178,7 @@ pub(crate) fn is_content_file(uri: &str) -> bool {
 }
 
 /// Whether content id `uri` loads as a picture, a mesh or a video. An `rbxasset://` picture or mesh does when it is one of `kind` by its
-/// name and is there (without an install its name alone says), and a video file always does, there or not. r-engine draws none of them,
+/// name and is there, and a video file always does, there or not. r-engine draws none of them,
 /// so it downloads none: a well-formed asset id is taken to load. A client fails one that no asset has (Studio 0.751), and those lines of
 /// studio_preload_properties are known differences.
 pub(crate) fn loads_as(engine: &Engine, uri: &str, kind: Kind) -> bool {
@@ -173,7 +195,7 @@ pub(crate) fn loads_as(engine: &Engine, uri: &str, kind: Kind) -> bool {
         Kind::Mesh => extension == "mesh",
         Kind::Video => true,
     };
-    fits && content_file(engine, path).unwrap_or(true)
+    fits && content_file(engine, path, kind)
 }
 
 /// What PreloadAsync's fetch of image, mesh or video `uri` comes to ([`loads_as`]), and whether it logged, as a client and a server do
@@ -186,7 +208,7 @@ pub(crate) fn fetch(engine: &Engine, uri: &str, kind: Kind) -> (bool, bool) {
     }
     match kind {
         Kind::Mesh if !loads => engine.output("error", format!("MeshContentProvider failed to process {uri} because 'could not fetch'"), None),
-        Kind::Video if content_file(engine, &uri.trim()[11..]) != Some(true) => {
+        Kind::Video if !content_file(engine, &uri.trim()[11..], kind) => {
             engine.warn(format!("Asset {uri} is only supported in Studio"));
             engine.output("error", format!("Failed to load video {uri}: Request failed"), None);
         }

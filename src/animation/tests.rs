@@ -1073,6 +1073,40 @@ fn preloaded_content_files_end_as_on_a_client_and_an_image_never_ends_on_a_serve
 }
 
 #[test]
+fn preload_without_an_install_needs_more_than_a_matching_extension() {
+    let (lua, engine) = start("play");
+    let lines = run(
+        &lua,
+        &engine,
+        r#"
+        local Provider = game:GetService("ContentProvider")
+        local Image = Instance.new("ImageLabel")
+        Image.Image = "rbxasset://textures/ui/Other.png"
+        local Mesh = Instance.new("SpecialMesh")
+        Mesh.MeshId = "rbxasset://fonts/other.mesh"
+        local function Report(Id, Final)
+            assert(Provider:GetAssetFetchStatus(Id) == Final)
+            print(Id, Final.Name)
+        end
+        Provider:PreloadAsync({ "RBXASSET://Textures/Face.PNG", Image, Mesh }, Report)
+        Provider:PreloadAsync({ Image.Image, Image.Image }, Report)
+        "#,
+        3.0,
+    );
+    assert_eq!(
+        lines,
+        [
+            "error: MeshContentProvider failed to process rbxasset://fonts/other.mesh because 'could not fetch'",
+            "print: RBXASSET://Textures/Face.PNG Success",
+            "print: rbxasset://textures/ui/Other.png Failure",
+            "print: rbxasset://fonts/other.mesh Failure",
+            "print: rbxasset://textures/ui/Other.png Failure",
+            "print: rbxasset://textures/ui/Other.png Failure",
+        ],
+    );
+}
+
+#[test]
 fn an_asset_arrives_after_its_first_fetch() {
     let directory = std::env::temp_dir().join(format!("r-engine-animation-fetch-{}", std::process::id()));
     std::fs::create_dir_all(&directory).unwrap();
