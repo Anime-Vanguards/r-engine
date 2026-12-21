@@ -2176,20 +2176,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"FilterStringForPlayerAsync bytes: passes\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"studio_fx_links": [
-		{
-			"line": "hit-count 1",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"hit-count 0\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "hit inside 3.000",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints \"parent-after-5.5s true\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "parent-after-5.5s false",
-			"why": "the recording made with our own automation tool (Studio 0.751 in it) prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"studio_tween_service_curves": [
 		{
 			"line": "smooth-cframe ok 0.492493 -0.096901 -0.994446",

@@ -1537,20 +1537,6 @@
 			"why": "the probe keeps every mesh it makes, the 60,000-vertex one with them, so Studio's client has used up its editable memory by this case and CreateEditableMesh answers nil, as Roblox's reference says it does then; r-engine keeps no such budget, which differs by device"
 		}
 	],
-	"studio_fx_links": [
-		{
-			"line": "hit-count 1",
-			"why": "Studio 0.751 prints this line; r-engine prints \"hit-count 0\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "hit inside 3.000",
-			"why": "Studio 0.751 prints this line; r-engine prints \"parent-after-5.5s true\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "parent-after-5.5s false",
-			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"studio_tween_service_curves": [
 		{
 			"line": "smooth-cframe ok 0.492493 -0.096901 -0.994446",
