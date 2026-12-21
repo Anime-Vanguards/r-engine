@@ -16142,13 +16142,12 @@ fn editable_image_draws_keep_their_pixels() {
     assert_eq!(got, want, "{output:?}");
 }
 
-/// The streaming and player settings Studio 0.747's ReflectionService lists no more are still stored (a place file's
-/// values, the engine's own reads), and a game script may neither read nor write them (a playing client, Studio 0.746:
-/// tools/parity/probes/api_747.luau).
+/// Studio 0.751 still stores the streaming and player settings absent from the script dump since 0.747. A place file
+/// can hold them, but a game script may neither read nor write them (tools/parity/probes/api_747.luau).
 #[test]
 fn settings_the_0_747_dump_leaves_out_are_still_stored() {
     let reflection = crate::Reflection::shared().unwrap();
-    assert_eq!(reflection.version, "0.747.0.7471481");
+    assert_eq!(reflection.version, "0.751.0.7511587");
     for (class, name) in [
         ("Workspace", "StreamingMinRadius"),
         ("Workspace", "StreamingTargetRadius"),
@@ -20879,7 +20878,8 @@ fn getclass_costs_what_a_client_spends_finding_and_answering() {
             long = 60.0 * REFLECTED_NAME_BYTE * 1e6,
             found = REFLECTED_CLASS_FOUND * 1e6,
             part = (REFLECTED_SUBCLASS_LIST + 5.0 * REFLECTED_SUBCLASS - 3.0 * REFLECTED_NAME_BYTE) * 1e6,
-            instance = (REFLECTED_SUBCLASS_LIST + 614.0 * REFLECTED_SUBCLASS - REFLECTED_NAME_BYTE) * 1e6,
+            // Studio 0.751 lists 636 direct subclasses of Instance (tools/parity/probes/reflection_members.luau).
+            instance = (REFLECTED_SUBCLASS_LIST + 636.0 * REFLECTED_SUBCLASS - REFLECTED_NAME_BYTE) * 1e6,
         ),
     );
 }
