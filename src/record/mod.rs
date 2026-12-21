@@ -292,6 +292,20 @@ const VISUAL: &[(&str, &[(&str, Track)])] = {
         ("DepthOfFieldEffect", &[("FarIntensity", Plain), ("FocusDistance", Plain), ("InFocusRadius", Plain), ("NearIntensity", Plain)]),
         ("Atmosphere", &[("Density", Plain), ("Offset", Plain), ("Color", Plain), ("Decay", Plain), ("Glare", Plain), ("Haze", Plain)]),
         ("Clouds", &[("Color", Plain), ("Cover", Plain), ("Density", Plain), ("Enabled", Plain)]),
+        // (the override of each material: [`MaterialsTrack`])
+        ("MaterialService", &[
+            ("AsphaltName", Plain), ("BasaltName", Plain), ("BrickName", Plain), ("CardboardName", Plain), ("CarpetName", Plain),
+            ("CeramicTilesName", Plain), ("ClayRoofTilesName", Plain), ("CobblestoneName", Plain), ("ConcreteName", Plain),
+            ("CorrodedMetalName", Plain), ("CrackedLavaName", Plain), ("DiamondPlateName", Plain), ("FabricName", Plain),
+            ("FoilName", Plain), ("GlacierName", Plain), ("GraniteName", Plain), ("GrassName", Plain), ("GroundName", Plain),
+            ("IceName", Plain), ("LeafyGrassName", Plain), ("LeatherName", Plain), ("LimestoneName", Plain), ("MarbleName", Plain),
+            ("MetalName", Plain), ("MudName", Plain), ("PavementName", Plain), ("PebbleName", Plain), ("PlasterName", Plain),
+            ("PlasticName", Plain), ("RockName", Plain), ("RoofShinglesName", Plain), ("RubberName", Plain), ("SaltName", Plain),
+            ("SandName", Plain), ("SandstoneName", Plain), ("SlateName", Plain), ("SmoothPlasticName", Plain), ("SnowName", Plain),
+            ("WoodName", Plain), ("WoodPlanksName", Plain),
+        ]),
+        // (what a game script may write of a variant that draws: BaseMaterial and the maps take a plugin's permission)
+        ("MaterialVariant", &[("StudsPerTile", Plain), ("MaterialPattern", Plain), ("AlphaMode", Plain), ("EmissiveStrength", Plain), ("EmissiveTint", Plain)]),
     ]
 };
 
@@ -333,9 +347,12 @@ const LIGHTING_FOLDER: &str = "~Lighting";
 /// ([`unplaced_lighting`]) and in a loopback client's recording ([`joined_lighting`]): a Lighting service at the root, as a place file holds one, which r-object reads as the light its stage
 /// draws in and which the playback's `Lighting` path names.
 const LIGHTING: &str = "Lighting";
-/// The scene's MaterialService, which states the materials a loopback client's place draws ([`joined_materials`]): a service at the
+/// The scene's MaterialService, which states the materials a loopback client's place draws ([`MaterialsTrack`]): a service at the
 /// root, as a place file holds one, with the MaterialVariants in it.
 const MATERIALS: &str = "MaterialService";
+/// The scene's folder in [`MATERIALS`] for a MaterialVariant whose name another one there has or had: a variant keeps the name that
+/// parts and overrides know it by, where any other copy given a taken name gets one of its own.
+const VARIANT_FOLDER: &str = "~Variant";
 /// The playback's target for the Terrain's Clouds: their path in a place, where r-object keeps the clouds it
 /// draws (its stage's).
 const CLOUDS: &str = "Workspace.Terrain.Clouds";
@@ -1139,8 +1156,8 @@ struct Inner {
     starting_lighting: Option<Vec<(Ustr, Variant)>>,
     /// The run is a loopback client whose first sample is still to look for its place's materials ([`joined_materials`])
     states_materials: bool,
-    /// The place's materials as the first sample found them, the scene's root [`MATERIALS`]
-    starting_materials: Option<StartingMaterials>,
+    /// The place's materials as the recording follows them
+    materials: Option<MaterialsTrack>,
     /// The records that light the scene: Lighting's skies, atmospheres and post effects, and post effects elsewhere (a camera's)
     light_records: Vec<usize>,
     /// The names of the tracked properties of what lights the scene ([`Inner::light_hash`]: an id is the process's own)
@@ -1426,6 +1443,14 @@ impl Recorder {
             if Some(name) == inner.volume && (!inner.voices.is_empty() || !inner.grouped_copies.is_empty()) && inner.sound_group == Some(state.dom.at(id).class) {
                 inner.regroup(state, &reflection, &weak);
             }
+            // (a MaterialVariant given another name is another one to what draws: the next sample lists them again. One the
+            // recording leaves out may be the one that counts now)
+            if name == K::Name as NameId
+                && let Some(track) = &mut inner.materials
+                && track.variant_class == state.dom.at(id).class
+            {
+                track.renamed = true;
+            }
             // Skip queueing property writes for instances the recorder does not track (e.g. omitted ScreenGuis, ReplicatedStorage).
             // Keep all `Lighting` and `Clouds` instances regardless of current id/parent so DOM-replaced Lighting and
             // off-tree Clouds writes before parenting to `workspace.Terrain` are filtered at sample time as `origin/main` does.
@@ -1499,6 +1524,12 @@ impl Recorder {
     #[cfg(test)]
     pub(crate) fn kept_walks(&self) -> u32 {
         self.inner.borrow().kept_walks
+    }
+
+    /// When the place's MaterialVariants were last listed, as the shape epoch of it; None where the recording follows none (tests)
+    #[cfg(test)]
+    pub(crate) fn materials_epoch(&self) -> Option<u32> {
+        self.inner.borrow().materials.as_ref().map(|track| track.epoch)
     }
 
     /// Records the work each frame does (the summary's `frame_work_ms`): a timing check compares it between its probes, as a
@@ -4048,9 +4079,19 @@ fn appear(inner: &mut Inner, state: &State, engine: &Engine, id: InstanceId, par
     let lighting_root = lighting && parent.is_none();
     let screen = parent.is_none() && inner.screens.contains_key(&id);
     // (a player, a team or a stat: kept under the scene's Players or Teams)
-    let held_root = if parent.is_none() { inner.held.get(&id).copied() } else { None };
+    let held_root = if parent.is_some() {
+        None
+    } else if inner.materials.as_ref().is_some_and(|track| track.service == id) {
+        Some(MATERIALS)
+    } else {
+        inner.held.get(&id).copied()
+    };
+    // (the scene's MaterialService: a root itself, where what else is held goes in a root of its own)
+    let materials = held_root == Some(MATERIALS);
     let holder = held_root.or_else(|| parent.and_then(|p| inner.records[p].holder));
-    let unique = if lighting_root {
+    let unique = if materials {
+        MATERIALS.to_string()
+    } else if lighting_root {
         unique_name(inner, Some(usize::MAX), &name)
     } else if screen {
         unique_name(inner, Some(usize::MAX - 1), &name)
@@ -4059,7 +4100,9 @@ fn appear(inner: &mut Inner, state: &State, engine: &Engine, id: InstanceId, par
     } else {
         unique_name(inner, parent, &name)
     };
-    let path = if lighting_root {
+    let path = if materials {
+        MATERIALS.to_string()
+    } else if lighting_root {
         join(Some(LIGHTING_FOLDER), &unique)
     } else if screen {
         join(Some(PLAYER_GUI), &unique)
@@ -4073,6 +4116,8 @@ fn appear(inner: &mut Inner, state: &State, engine: &Engine, id: InstanceId, par
     let refs = reference_names(inner, engine, class).iter().map(|&name| (name, state.dom.raw_get(id, name).and_then(Value::as_instance))).collect();
     let visibility = if lighting_root {
         Visibility::Lighting
+    } else if materials {
+        Visibility::None
     } else if holder.is_some() {
         Visibility::Detach
     } else {
@@ -4420,7 +4465,7 @@ fn sample(inner: &mut Inner, engine: &Rc<Engine>) {
     }
     if inner.states_materials {
         inner.states_materials = false;
-        inner.starting_materials = joined_materials(inner, &state, engine);
+        joined_materials(inner, &state, engine);
     }
     if !inner.sampled_lights {
         inner.sampled_lights = true;
@@ -4439,6 +4484,9 @@ fn sample(inner: &mut Inner, engine: &Rc<Engine>) {
         inner.adornee_written = false;
     } else {
         inner.walked = Some((state.dom.structure_version, inner.drawn_camera));
+    }
+    if inner.materials.as_ref().is_some_and(|track| track.stale(&state)) {
+        materials_changed(inner, &state, engine);
     }
     crate::timing::time("frames: sample: changes", || sample_changes(inner, &state, engine, lighting, walk));
     sample_terrain(inner, &state, engine);
@@ -6022,35 +6070,150 @@ fn starting_lighting(inner: &mut Inner, state: &State, engine: &Engine, id: Inst
     properties.into_iter().filter(|(name, _)| !matches!(name.as_str(), "UniqueId" | "HistoryId" | "Technology") && studio_serializes(name.as_str())).collect()
 }
 
-/// The scene's [`MATERIALS`] as the recording keeps it: the service's values, and each MaterialVariant's name and values
-struct StartingMaterials {
-    values: Vec<(Ustr, Variant)>,
-    variants: Vec<(String, Vec<(Ustr, Variant)>)>,
+/// A loopback client's MaterialService as the recording follows it: the service is a record of its own at the scene's root
+/// ([`MATERIALS`]), whose sets are the overrides scripts write (`GrassName` and the rest), and each MaterialVariant that counts is
+/// one under it, out of the scene while it is gone. A variant's name is what parts and overrides know it by, so one given another
+/// name is another record, and the one it was leaves.
+struct MaterialsTrack {
+    service: InstanceId,
+    record: usize,
+    variant_class: ClassId,
+    /// The shape epoch the variants were last listed in ([`crate::dom::Dom::shape_mark`])
+    epoch: u32,
+    /// A MaterialVariant was given another name since
+    renamed: bool,
+    /// Each variant's record under each name it has had
+    named: FxHashMap<(InstanceId, String), usize>,
+    /// The records of the variants in the scene now
+    shown: Vec<usize>,
 }
 
-/// A loopback client's MaterialService as it has it from its server at the join: the generation of the built-in materials
-/// (`Use2022MaterialsXml`), the saved override of each (`GrassName` and the rest) and the MaterialVariants under it, as a place
-/// file holds them. None where nothing gives the service a generation (no script can): what draws such a run has its own.
-/// Without it r-object drew every loopback client's place with the 2022 materials and no variants, whatever the place saves.
-fn joined_materials(inner: &mut Inner, state: &State, engine: &Engine) -> Option<StartingMaterials> {
-    let service = super::services::find_service(engine, engine.world().game, "MaterialService")?;
-    state.dom.at(service).stored(engine.reflection.name_id("Use2022MaterialsXml")?)?;
-    let mut values_of = |id: InstanceId| {
-        let plan = snapshot_plan(inner, engine, state.dom.at(id).class);
-        let (properties, _) = snapshot(state, engine, id, &plan);
-        properties.into_iter().filter(|(name, _)| !matches!(name.as_str(), "UniqueId" | "HistoryId")).collect::<Vec<_>>()
-    };
-    let values = values_of(service);
-    let mut variants = Vec::new();
-    let mut stack: Vec<InstanceId> = state.dom.children_of(service).iter().rev().copied().collect();
-    while let Some(id) = stack.pop() {
-        let instance = state.dom.at(id);
-        if is_a(engine, instance.class, "MaterialVariant") {
-            variants.push((instance.name.to_str_lossy().into_owned(), values_of(id)));
-        }
-        stack.extend(instance.children.iter().rev());
+impl MaterialsTrack {
+    /// Whether the variants may be others than when they were last listed. All a frame that changes none of them costs.
+    #[inline]
+    fn stale(&self, state: &State) -> bool {
+        self.renamed || state.dom.shape_mark(self.service) >= self.epoch
     }
-    Some(StartingMaterials { values, variants })
+}
+
+/// Starts following a loopback client's MaterialService ([`MaterialsTrack`]) as it has it from its server at the join: the
+/// generation of the built-in materials (`Use2022MaterialsXml`), the saved override of each and the MaterialVariants under it, as a
+/// place file holds them. Nothing where nothing gives the service a generation (no script can): what draws such a run has its own.
+/// Without it r-object drew every loopback client's place with the 2022 materials and no variants, whatever the place saves.
+fn joined_materials(inner: &mut Inner, state: &State, engine: &Rc<Engine>) {
+    let Some(service) = super::services::find_service(engine, engine.world().game, "MaterialService") else { return };
+    let (Some(generation), Some(variant_class)) = (engine.reflection.name_id("Use2022MaterialsXml"), engine.reflection.class_id("MaterialVariant")) else { return };
+    if state.dom.at(service).stored(generation).is_none() {
+        return;
+    }
+    // (its variants are listed for the first time by the sample that follows)
+    inner.materials = Some(MaterialsTrack { service, record: 0, variant_class, epoch: 0, renamed: true, named: FxHashMap::default(), shown: Vec::new() });
+    let record = appear_material(inner, state, engine, service, None);
+    if let Some(track) = &mut inner.materials {
+        track.record = record;
+    }
+}
+
+/// A new record of the MaterialService or of a variant, in the scene
+fn appear_material(inner: &mut Inner, state: &State, engine: &Engine, id: InstanceId, parent: Option<usize>) -> usize {
+    let index = appear(inner, state, engine, id, parent, false);
+    inner.records[index].properties.retain(|(name, _)| !matches!(name.as_str(), "UniqueId" | "HistoryId"));
+    set_present(inner, index, true);
+    index
+}
+
+/// Record `index` is in the scene or not, outside the world's walk (which keeps what it found itself)
+fn set_present(inner: &mut Inner, index: usize, present: bool) {
+    if inner.present.len() <= index {
+        inner.seen.resize(index + 1, 0);
+        inner.present.resize(index + 1, false);
+    }
+    inner.present[index] = present;
+}
+
+/// The MaterialVariants that count: of those anywhere under `service` with one name and base material, the one made last
+/// ([`crate::derived::counting_variant`])
+fn counting_variants(state: &State, engine: &Engine, service: InstanceId, variant_class: ClassId) -> Vec<InstanceId> {
+    let Some(names) = crate::derived::VariantNames::of(&engine.reflection) else { return Vec::new() };
+    let mut counting: Vec<InstanceId> = Vec::new();
+    let mut at: FxHashMap<(&[u8], crate::reflection::EnumItemId), usize> = FxHashMap::default();
+    for id in state.dom.descendants_where(service, |instance| instance.class == variant_class) {
+        let material = crate::derived::variant_material(&state.dom, &names, id);
+        match at.entry((state.dom.at(id).name.as_bytes(), material)) {
+            std::collections::hash_map::Entry::Occupied(entry) => {
+                let held = &mut counting[*entry.get()];
+                if state.dom.at(id).serial > state.dom.at(*held).serial {
+                    *held = id;
+                }
+            }
+            std::collections::hash_map::Entry::Vacant(entry) => {
+                entry.insert(counting.len());
+                counting.push(id);
+            }
+        }
+    }
+    counting
+}
+
+/// The place's MaterialVariants came, left, moved or were renamed ([`MaterialsTrack::stale`]): those that count now are in the scene,
+/// each under its own name, and the others out of it.
+#[inline(never)]
+fn materials_changed(inner: &mut Inner, state: &State, engine: &Engine) {
+    let Some(mut track) = inner.materials.take() else { return };
+    track.epoch = state.dom.next_shape_epoch();
+    track.renamed = false;
+    let frame = inner.frame;
+    let mut shown = Vec::with_capacity(track.shown.len());
+    for id in counting_variants(state, engine, track.service, track.variant_class) {
+        let name = state.dom.at(id).name.to_str_lossy().into_owned();
+        let index = match track.named.get(&(id, name.clone())).copied() {
+            Some(index) => {
+                inner.by_id.insert(id, index);
+                if !inner.present[index] {
+                    set_present(inner, index, true);
+                    inner.mark_touched(index);
+                    let cursor = if inner.fast_paths { inner.stream.as_deref().and_then(|s| s.cursor_of(index)) } else { None };
+                    show(&mut inner.records[index], state, engine, frame, cursor);
+                    resample(inner, state, engine, index);
+                }
+                index
+            }
+            None => {
+                let parent = variant_holder(inner, engine, &track, &name);
+                let index = appear_material(inner, state, engine, id, Some(parent));
+                track.named.insert((id, name), index);
+                index
+            }
+        };
+        shown.push(index);
+    }
+    let before = std::mem::replace(&mut track.shown, shown);
+    let now: FxHashSet<usize> = track.shown.iter().copied().collect();
+    for index in before {
+        if !now.contains(&index) {
+            set_present(inner, index, false);
+            inner.mark_touched(index);
+            let cursor = if inner.fast_paths { inner.stream.as_deref().and_then(|s| s.cursor_of(index)) } else { None };
+            hide(&mut inner.records[index], engine, frame, cursor);
+        }
+    }
+    inner.materials = Some(track);
+}
+
+/// The record a new variant named `name` goes under: the service's, or where that name is taken there a folder of its own
+/// ([`VARIANT_FOLDER`])
+fn variant_holder(inner: &mut Inner, engine: &Engine, track: &MaterialsTrack, name: &str) -> usize {
+    let taken = inner.names.get(&Some(track.record)).is_some_and(|names| names.used.contains(name));
+    let Some(folder) = engine.reflection.class_id("Folder").filter(|_| taken) else { return track.record };
+    let unique = unique_name(inner, Some(track.record), VARIANT_FOLDER);
+    let path = join(Some(MATERIALS), &unique);
+    let mut record = stage_record(track.service, folder, "Folder", &path);
+    record.name = unique;
+    record.parent = Some(track.record);
+    record.appear = inner.frame;
+    record.holder = Some(MATERIALS);
+    inner.records.push(record);
+    inner.records.len() - 1
 }
 
 // Output
@@ -6089,7 +6252,7 @@ fn scene(inner: &Inner) -> Result<Vec<u8>, String> {
                 roots.push(gui);
                 gui
             }),
-            None if record.holder.is_some() => {
+            None if record.holder.is_some_and(|holder| holder != MATERIALS) => {
                 let (slot, class, name) = if record.holder == Some(PLAYERS) { (0, "Players", PLAYERS) } else { (1, "Teams", TEAMS) };
                 *held_folders[slot].get_or_insert_with(|| {
                     let folder = dom.insert(root, InstanceBuilder::new(class).with_name(name));
@@ -6149,8 +6312,8 @@ fn scene(inner: &Inner) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-/// The scene file's own roots after the records: the core GUI switches as the first sample found them, the materials of a
-/// loopback client's place ([`joined_materials`]), and the run's Lighting as it started, when the recording states it (the playback's Lighting sets play on it).
+/// The scene file adds the initial core GUI switches, Lighting and Terrain after the records.
+/// The typed stream hands over Terrain separately. MaterialService is a record in both paths.
 fn file_roots(inner: &Inner) -> Vec<InstanceBuilder> {
     let mut roots = file_roots_without_terrain(inner);
     if let Some((_, first)) = inner.terrain.takes.first()
@@ -6170,10 +6333,6 @@ fn file_roots_without_terrain(inner: &Inner) -> Vec<InstanceBuilder> {
     }
     if let Some(properties) = &inner.starting_lighting {
         roots.push(InstanceBuilder::new("Lighting").with_name(LIGHTING).with_properties(properties.iter().cloned()));
-    }
-    if let Some(materials) = &inner.starting_materials {
-        let variants = materials.variants.iter().map(|(name, values)| InstanceBuilder::new("MaterialVariant").with_name(name.as_str()).with_properties(values.iter().cloned()));
-        roots.push(InstanceBuilder::new("MaterialService").with_name(MATERIALS).with_properties(materials.values.iter().cloned()).with_children(variants));
     }
     roots
 }

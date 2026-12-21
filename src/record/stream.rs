@@ -1251,6 +1251,8 @@ fn folder_slot(record: &Record) -> Option<usize> {
     } else {
         match record.holder {
             Some(holder) if holder == PLAYERS => Some(2),
+            // (the MaterialService is a root itself)
+            Some(holder) if holder == super::MATERIALS => None,
             Some(_) => Some(3),
             None => None,
         }

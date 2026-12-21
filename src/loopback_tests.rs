@@ -2626,6 +2626,214 @@ return {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The materials a recording leaves drawn as its takes or its file are applied in order: each override that names another than its
+/// own material, and each MaterialVariant in the scene as `name/base material@StudsPerTile`
+#[derive(Default)]
+struct DrawnMaterials {
+    instances: Vec<RecordedInstance>,
+}
+
+struct RecordedInstance {
+    class: String,
+    name: String,
+    parent: Option<usize>,
+    present: bool,
+    values: std::collections::BTreeMap<String, String>,
+}
+
+impl DrawnMaterials {
+    fn add(&mut self, class: &str, name: &str, parent: Option<usize>, properties: &mut dyn Iterator<Item = (String, rbx_dom_weak::types::Variant)>) {
+        use rbx_dom_weak::types::Variant;
+        let values = properties.filter_map(|(name, value)| match value {
+            Variant::String(text) => Some((name, text)),
+            Variant::Float32(number) => Some((name, number.to_string())),
+            Variant::Enum(item) => Some((name, item.to_u32().to_string())),
+            _ => None,
+        });
+        self.instances.push(RecordedInstance { class: class.to_string(), name: name.to_string(), parent, present: true, values: values.collect() });
+    }
+
+    fn set(&mut self, index: usize, property: &str, value: &serde_json::Value) {
+        let text = value.as_str().map(str::to_string).unwrap_or_else(|| value.to_string().trim_end_matches(".0").to_string());
+        self.instances[index].values.insert(property.to_string(), text);
+    }
+
+    fn apply(&mut self, take: &crate::record::LiveDeltaFrame) {
+        use crate::record::{DeltaAction, DeltaTarget};
+        for instance in &take.instances {
+            assert_eq!(instance.record_id as usize, self.instances.len());
+            self.add(&instance.class_name, &instance.name, instance.parent_record.map(|parent| parent as usize), &mut instance.properties.iter().map(|(name, value)| (name.to_string(), value.clone())));
+        }
+        for action in &take.actions {
+            match action {
+                DeltaAction::Set { target: DeltaTarget::Record(record), property, value, .. } => self.set(*record as usize, property, &value.to_json()),
+                DeltaAction::Parent { record_id, parent_record, parent_path, .. } => {
+                    let instance = &mut self.instances[*record_id as usize];
+                    instance.present = !parent_path.is_empty();
+                    if instance.present {
+                        instance.parent = parent_record.map(|parent| parent as usize);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// The recording in `out`, played to its end
+    fn written(out: &Path) -> Self {
+        let scene = rbx_binary::from_reader(std::fs::read(out.join("scene.rbxm")).unwrap().as_slice()).unwrap();
+        let playback: serde_json::Value = serde_json::from_slice(&std::fs::read(out.join("playback.json")).unwrap()).unwrap();
+        let mut drawn = Self::default();
+        let mut paths: std::collections::HashMap<String, usize> = Default::default();
+        let mut stack: Vec<(rbx_dom_weak::types::Ref, Option<usize>, String)> = scene.root().children().iter().map(|&root| (root, None, String::new())).collect();
+        while let Some((at, parent, above)) = stack.pop() {
+            let instance = scene.get_by_ref(at).unwrap();
+            let path = if above.is_empty() { instance.name.clone() } else { format!("{above}.{}", instance.name) };
+            let index = drawn.instances.len();
+            drawn.add(&instance.class, &instance.name, parent, &mut instance.properties.iter().map(|(name, value)| (name.to_string(), value.clone())));
+            let twin = paths.insert(path.clone(), index);
+            assert!(twin.is_none() || !path.starts_with("MaterialService"), "two instances at {path}");
+            stack.extend(instance.children().iter().map(|&child| (child, Some(index), path.clone())));
+        }
+        for action in playback["actions"].as_array().unwrap() {
+            let Some(&index) = action["target"].as_str().and_then(|target| paths.get(target)) else { continue };
+            for (property, value) in action["set"].as_object().into_iter().flatten() {
+                drawn.set(index, property, value);
+            }
+            if let Some(parent) = action["parent"].as_str() {
+                drawn.instances[index].present = !parent.is_empty();
+            }
+        }
+        drawn
+    }
+
+    fn read(&self) -> String {
+        let service = self.instances.iter().position(|instance| instance.class == "MaterialService").expect("a MaterialService");
+        let root = &self.instances[service];
+        assert_eq!((root.name.as_str(), root.parent), ("MaterialService", None), "the service is a root, as a place file has it");
+        let mut read: Vec<String> = root.values
+            .iter()
+            .filter_map(|(property, variant)| property.strip_suffix("Name").filter(|material| !variant.is_empty() && material != variant).map(|material| format!("{material}={variant}")))
+            .collect();
+        read.push("|".into());
+        let inside = |index: usize| {
+            let mut at = Some(index);
+            while let Some(here) = at {
+                if here == service {
+                    return true;
+                }
+                let instance = &self.instances[here];
+                at = if instance.present { instance.parent } else { None };
+            }
+            false
+        };
+        let mut variants: Vec<String> = (0..self.instances.len())
+            .filter(|&index| self.instances[index].class == "MaterialVariant" && inside(index))
+            .map(|index| {
+                let variant = &self.instances[index];
+                let value = |name: &str, default: &str| variant.values.get(name).cloned().unwrap_or(default.to_string());
+                format!("{}/{}@{}", variant.name, value("BaseMaterial", "256"), value("StudsPerTile", "10"))
+            })
+            .collect();
+        variants.sort();
+        read.extend(variants);
+        read.join(" ")
+    }
+}
+
+/// A loopback client's recording draws its place's materials as scripts leave them: an override set and cleared
+/// (MaterialService:SetBaseMaterialOverride; the reference page: a name that no matching variant has draws the built-in material), a
+/// MaterialVariant renamed, taken out, put back and added, of two with one name and material the one
+/// made last, wherever it is, and two of one name for two materials, each with its own ("Name" and "BaseMaterial"
+/// together are the key: MaterialVariant's reference page). GetBaseMaterialOverride reads what the place saves. The variants are
+/// looked at again only when they came, left or were renamed: not on a still frame, nor for what else the world gains.
+#[test]
+fn a_clients_recording_follows_its_materials_as_scripts_change_them() {
+    use crate::{Emulator, Engine, Options, RunContext, loopback, lua::globals::CallOutcome, mount::ProjectSpec, record::{Recorder, StreamOptions}};
+    use rbx_dom_weak::types::Enum;
+    use rbx_dom_weak::{InstanceBuilder, WeakDom};
+    const STEPS: &[(&str, &str)] = &[
+        ("assert(Service:GetBaseMaterialOverride(Brick) == 'Worn' and Service:GetBaseMaterialOverride('Grass') == 'Grass')", "Brick=Worn | Moss/1280@10 Worn/800@10 Worn/848@10"),
+        ("Service:SetBaseMaterialOverride(Brick, 'Absent') Service:SetBaseMaterialOverride('Grass', 'Moss')", "Brick=Absent Grass=Moss | Moss/1280@10 Worn/800@10 Worn/848@10"),
+        ("Service:SetBaseMaterialOverride(Brick, 'Brick') Service:SetBaseMaterialOverride('Grass', '')", "| Moss/1280@10 Worn/800@10 Worn/848@10"),
+        ("Worn.Name = 'Late'", "| Late/848@10 Moss/1280@10 Worn/800@10"),
+        ("Worn.Name = 'Worn'", "| Moss/1280@10 Worn/800@10 Worn/848@10"),
+        ("Worn.StudsPerTile = 6", "| Moss/1280@10 Worn/800@10 Worn/848@6"),
+        ("Worn.Parent = nil", "| Moss/1280@10 Worn/800@10"),
+        ("Worn.StudsPerTile = 5 Worn.Parent = Service.Held", "| Moss/1280@10 Worn/800@10 Worn/848@5"),
+        ("local Fresh = Worn:Clone() Fresh.Name = 'Fresh' Fresh.Parent = Service", "| Fresh/848@5 Moss/1280@10 Worn/800@10 Worn/848@5"),
+        ("local Twin = Worn:Clone() Twin.StudsPerTile = 4 Twin.Parent = Service", "| Fresh/848@5 Moss/1280@10 Worn/800@10 Worn/848@4"),
+        ("Worn.Parent = Service", "| Fresh/848@5 Moss/1280@10 Worn/800@10 Worn/848@4"),
+        ("Service:GetMaterialVariant(Brick, 'Worn').Name = 'Other'", "| Fresh/848@5 Moss/1280@10 Other/848@4 Worn/800@10 Worn/848@5"),
+        ("Service.Other.Name = 'Worn'", "| Fresh/848@5 Moss/1280@10 Worn/800@10 Worn/848@4"),
+        ("Service:GetMaterialVariant(Brick, 'Worn'):Destroy()", "| Fresh/848@5 Moss/1280@10 Worn/800@10 Worn/848@5"),
+        ("Service.Fresh:Destroy() Worn:Destroy() Service:SetBaseMaterialOverride(Brick, 'Worn')", "Brick=Worn | Moss/1280@10 Worn/800@10"),
+        ("local New = Instance.new('MaterialVariant') New.Name = 'Worn' New.Parent = Service", "Brick=Worn | Moss/1280@10 Worn/256@10 Worn/800@10"),
+    ];
+    let dir = scratch("materials-followed");
+    let harness = dir.join("Materials.luau");
+    std::fs::write(&harness, "return { Server = function() end }").unwrap();
+    let variant = |name: &str, material: u32| InstanceBuilder::new("MaterialVariant").with_name(name).with_property("BaseMaterial", Enum::from_u32(material));
+    let service = InstanceBuilder::new("MaterialService")
+        .with_property("Use2022MaterialsXml", false)
+        .with_property("BrickName", "Worn")
+        .with_children([variant("Worn", 848), variant("Worn", 800), InstanceBuilder::new("Folder").with_name("Held").with_child(variant("Moss", 1280))]);
+    let dom = WeakDom::new(InstanceBuilder::new("DataModel").with_child(service));
+    let place = dir.join("place.rbxl");
+    rbx_binary::to_writer(std::fs::File::create(&place).unwrap(), &dom, dom.root().children()).unwrap();
+
+    let options = Options { mode: "play".into(), run_context: RunContext::Loopback, ..Options::default() };
+    let spec = ProjectSpec { snapshots: vec![place.to_string_lossy().into_owned()], ..ProjectSpec::default() };
+    let engine = Engine::new(loopback::side_options(&options, loopback::Side::Client)).unwrap();
+    loopback::ready_client(&engine);
+    let server = loopback::start_server(&Engine::new, &options, &spec, &|_| {}).unwrap();
+    let client = Emulator::start(engine, &ProjectSpec::default()).unwrap();
+    loopback::link(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
+    run::begin_server(&client.lua, &client.engine, Some(&harness), 1.0 / 60.0, 600).unwrap();
+    let recorder = Recorder::install(&client.engine, 60.0);
+    recorder.stream_with(StreamOptions::default());
+    let script = {
+        let class = client.engine.reflection.class_id("ModuleScript").unwrap();
+        crate::instance::create_named(&mut client.engine.state.borrow_mut(), &client.engine.reflection, class, "Step")
+    };
+    let run_step = |source: &str| {
+        let env = crate::lua::modules::environment(&client.lua, &client.engine, script).unwrap();
+        let function = client.lua.load(source).set_name("=Step").set_environment(env).into_function().unwrap();
+        let call = crate::lua::globals::call(&client.lua, &client.engine, function, mlua::MultiValue::new()).unwrap();
+        if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
+            panic!("{source}: {message}");
+        }
+    };
+    let mut drawn = DrawnMaterials::default();
+    let mut frame = 0;
+    let mut sample = |drawn: &mut DrawnMaterials| {
+        if frame > 0 {
+            crate::scheduler::step(&client.lua, &client.engine, Some(1.0 / 60.0)).unwrap();
+        }
+        recorder.sample(&client.engine, frame);
+        drawn.apply(&recorder.take_typed().expect("a typed take"));
+        frame += 1;
+    };
+    sample(&mut drawn);
+    run_step("shared.Worn = game:GetService('MaterialService'):GetMaterialVariant(Enum.Material.Brick, 'Worn')");
+    for (source, expected) in STEPS {
+        run_step(&format!("local Service, Brick, Worn = game:GetService('MaterialService'), Enum.Material.Brick, shared.Worn\n{source}"));
+        sample(&mut drawn);
+        assert_eq!(drawn.read().trim(), *expected, "after {source}");
+        let listed = recorder.materials_epoch().expect("the materials are followed");
+        run_step("local Part = Instance.new('Part') Part.Parent = workspace game:GetService('MaterialService'):SetBaseMaterialOverride('Slate', 'Slate')");
+        for _ in 0..3 {
+            sample(&mut drawn);
+        }
+        assert_eq!(recorder.materials_epoch(), Some(listed), "nothing of the materials changed after {source}");
+        assert_eq!(drawn.read().trim(), *expected, "frames after {source}");
+    }
+    let out = dir.join("out");
+    recorder.write(&client.engine, &out, serde_json::Map::new()).unwrap();
+    assert_eq!(DrawnMaterials::written(&out).read(), drawn.read(), "the written recording ends as the takes do");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A loopback client's recording states the run's Lighting (issue 88) as the client read it at its first frame: its server's
 /// values, which it took at the join (a write of the server's harness before it among them), so r-object draws the sun its
 /// scripts read. A place's are stated too, here a Rojo project's that gives Lighting a value.
