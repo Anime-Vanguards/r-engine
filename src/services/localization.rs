@@ -1027,7 +1027,7 @@ fn translate_text(state: &mut State, names: &Names, tables: &[InstanceId], text:
         if candidates.is_empty() {
             continue;
         }
-        let mut best: Option<((usize, &[u8]), &[u8])> = None;
+        let mut best = None;
         for entry in candidates {
             // (a translation that is no template is passed over: the Source is the answer then, measured)
             if let Some(found) = translation(entry, locale).filter(|found| parse_template(found).is_ok()) {
