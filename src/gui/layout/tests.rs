@@ -2048,6 +2048,40 @@ fn a_frame_style_pads_what_is_in_the_frame() {
     assert_eq!(lines, wanted.map(|line| format!("print: {line}")));
 }
 
+/// Studio 0.751.0.7511587, our own automation tool, ui-layout/frame-style-long 2026-12-21-073907-d5c81f-auto.
+/// Check the float32 values directly. Rounding to three decimals hides the difference between the two edges.
+#[test]
+fn a_frame_style_keeps_the_far_edge_of_the_inner_rectangle() {
+    let lines = run(
+        r#"
+        return function(Target)
+            local Frame = Instance.new("Frame")
+            Frame.BorderSizePixel = 0
+            Frame.Parent = Target
+            local Fill = Instance.new("Frame")
+            Fill.Size = UDim2.fromScale(1, 1)
+            Fill.Parent = Frame
+            local function Check(W, H, X, Y, Width, Height)
+                Frame.Size = UDim2.fromOffset(W, H)
+                assert(Fill.AbsolutePosition == Vector2.new(X, Y), "position")
+                assert(Fill.AbsoluteSize == Vector2.new(Width, Height), "size")
+            end
+            Frame.Style = Enum.FrameStyle.ChatBlue
+            Check(6, 6, 1.70000005, 1.70000005, 2.60000038, 2.60000038)
+            Check(37, 12, 3.39999962, 3.4000001, 30.2000008, 5.20000076)
+            Check(69, 12, 3.40000153, 3.4000001, 62.1999969, 5.20000076)
+            Frame.Style = Enum.FrameStyle.RobloxSquare
+            Check(69, 12, 4.57143021, 4.57142878, 59.8571472, 2.85714245)
+            Check(75, 12, 4.57143021, 4.57142878, 65.8571396, 2.85714245)
+            print("checked")
+        end
+        "#,
+        1.5,
+        0.1,
+    );
+    assert_eq!(lines, ["print: checked"]);
+}
+
 /// SurfaceGuiSizingMode.PixelsPerStud, from the docs: the face's size in studs by PixelsPerStud, again as the part, the face or
 /// the density changes; FixedSize (and a SurfaceGui on no part) is CanvasSize
 #[test]

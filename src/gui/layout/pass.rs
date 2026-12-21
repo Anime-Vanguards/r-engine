@@ -1092,20 +1092,27 @@ impl<'a> Pass<'a> {
 
     fn padding(&self, id: InstanceId, width: f64, height: f64) -> (f64, f64, f64, f64) {
         let border = self.border_inset(id);
-        // (a FrameStyle's padding, the same on all four sides: its pixels, or that share of a frame whose smaller side is less
-        // than its side)
-        let style = self.style_padding(id).map_or(0.0, |(pixels, side)| f32r(pixels * f32r(f32r(width.min(height)) / side).min(1.0)));
-        let (inset_x, inset_y) = (border + style, border + style);
+        let (near, right, bottom) = if let Some((pixels, side)) = self.style_padding(id) {
+            let inset = f32r(pixels * f32r(f32r(width.min(height)) / side).min(1.0));
+            // Studio 0.751, ui-layout/frame-style-long: recover the far padding from the inner rectangle.
+            // Its last bit can differ from the near padding even on a square.
+            let far = |span: f64| {
+                let inner = f32r(span - 2.0 * inset);
+                f32r(span - f32r(inset + inner))
+            };
+            (border + inset, border + far(width), border + far(height))
+        } else {
+            (border, border, border)
+        };
         let Some(pad) = self.first_part_of(id, self.l.ids.c.UIPadding) else {
-            return (inset_x, inset_x, inset_y, inset_y);
+            return (near, right, near, bottom);
         };
         let n = self.l.ids.n;
-        let side = |name: NameId, basis: f64| {
+        let side = |name: NameId, basis: f64, inset: f64| {
             let (scale, offset) = self.udim(pad, name);
-            let inset = if name == n.PaddingLeft || name == n.PaddingRight { inset_x } else { inset_y };
             f32r(f32r(f32r(scale * basis) + offset) + inset)
         };
-        (side(n.PaddingLeft, width), side(n.PaddingRight, width), side(n.PaddingTop, height), side(n.PaddingBottom, height))
+        (side(n.PaddingLeft, width, near), side(n.PaddingRight, width, right), side(n.PaddingTop, height, near), side(n.PaddingBottom, height, bottom))
     }
 
     /// [`Self::padding`]'s offsets alone, for an automatic size: a FrameStyle's full padding (the size it would be a share of
