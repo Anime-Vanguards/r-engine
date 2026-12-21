@@ -2771,6 +2771,8 @@ end)
 
 -- MaterialService: a material's base override is the material's name until SetBaseMaterialOverride names another (any text,
 -- "" too); Neon, Glass, ForceField, Air and Water refuse ("GetBaseMaterialOverride failed: Material 'Neon' is not supported.").
+-- An override is the service's own property of that material (BrickName), where a place file saves it; scripts reach it through
+-- these two methods alone ("not scriptable but can read and write using" them: the class's reference page).
 -- GetMaterialVariant(material, name) finds a MaterialVariant of that name and base material anywhere under MaterialService, the
 -- last one there of two (not under the Workspace); the material is an item, its name or its value. What an override draws is the
 -- renderer's.
@@ -2784,15 +2786,12 @@ local function OverrideMaterial(Name, ...)
 end
 Method("MaterialService", "GetBaseMaterialOverride", function(Self, ...)
 	local Material = OverrideMaterial("GetBaseMaterialOverride", ...)
-	local Overrides = Extra(Self).Overrides
-	return Overrides and Overrides[Material] or Material.Name
+	return R.RawGet(Self, `{Material.Name}Name`, true) or Material.Name
 end)
 Method("MaterialService", "SetBaseMaterialOverride", function(Self, Material, Name)
 	Name = Cast.string(Name, 2)
 	Material = OverrideMaterial("SetBaseMaterialOverride", Material)
-	local Found = Extra(Self)
-	Found.Overrides = Found.Overrides or {}
-	Found.Overrides[Material] = Name
+	R.RawSet(Self, `{Material.Name}Name`, Name, "unsignalled")
 end)
 Method("MaterialService", "GetMaterialVariant", function(Self, ...)
 	local Material, Name = CastAll({ { "Material" }, { "string" } }, ...)

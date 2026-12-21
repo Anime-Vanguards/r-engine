@@ -1,0 +1,10 @@
+# engine: Roblox Studio 0.752.400.7521760 (--headless), a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 1920x1080 at device scale 1); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, 3 sessions agree; frame time 238.9 fps (mean 4.19 ms, sd 0.99 ms, 1.99-6.97 ms over 60 Heartbeats) / 240.8 fps (mean 4.15 ms, sd 0.98 ms, 1.99-6.26 ms over 60 Heartbeats) / 238.9 fps (mean 4.19 ms, sd 0.78 ms, 1.99-5.97 ms over 60 Heartbeats); recording parity-loopback/material_overrides_place/2026-12-20-194940-be28f5
+# captured: 2026-12-20
+server: from the place: Brick [Meadow] Grass [Nowhere] Slate [Slate] Meadow true Moor false
+server: after the server's writes: Brick [Meadow] Grass [Grass] Slate [ByServer] Meadow true Moor false
+server: after the client's writes: Brick [Meadow] Grass [Grass] Slate [ByServer] Meadow true Moor false
+server: after the server's second writes: Brick [Meadow] Grass [Grass] Slate [Slate] Meadow false Moor true
+client: from the place: Brick [Meadow] Grass [Nowhere] Slate [Slate] Meadow true Moor false
+client: after the server's writes: Brick [Meadow] Grass [Grass] Slate [ByServer] Meadow true Moor false
+client: after the client's writes: Brick [ByClient] Grass [Grass] Slate [ByClient] Meadow true Moor false
+client: after the server's second writes: Brick [ByClient] Grass [Grass] Slate [Slate] Meadow false Moor true

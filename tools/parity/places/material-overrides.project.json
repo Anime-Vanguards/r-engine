@@ -1,0 +1,13 @@
+{
+	"name": "material-overrides",
+	"tree": {
+		"$className": "DataModel",
+		"MaterialService": {
+			"$properties": { "BrickName": "Meadow", "GrassName": "Nowhere" },
+			"Meadow": {
+				"$className": "MaterialVariant",
+				"$properties": { "BaseMaterial": "Brick" }
+			}
+		}
+	}
+}
