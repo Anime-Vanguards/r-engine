@@ -167,8 +167,8 @@ struct QueuedJob {
 }
 
 /// When a fired event's handlers run (Workspace.SignalBehavior, as its enum's page states each item): deferred to the next
-/// resumption point, at once, or at once but for a change in ancestry's. A place that saves none runs Deferred, as Studio's
-/// templates save it; Default is "currently equivalent to Immediate".
+/// resumption point, at once, or at once but for a change in ancestry's. A fresh engine starts Deferred as in Studio's
+/// templates. A mounted Edit place starts Immediate, as does a place that saves Default.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub(crate) enum SignalMode {
     #[default]
@@ -623,7 +623,7 @@ pub struct Scheduler {
 
     deferred: VecDeque<QueuedJob>,
     /// The place's SignalBehavior ([`read_signal_mode`])
-    signal_mode: SignalMode,
+    pub(crate) signal_mode: SignalMode,
     /// Whether the event firing now runs its handlers at once ([`Self::fires_at_once`]): they go to `at_once`
     firing_at_once: bool,
     /// Handlers to run before the call that fired them returns to its script ([`run_at_once`])

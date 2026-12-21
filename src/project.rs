@@ -5272,6 +5272,17 @@ fn add_compatibility_effects(engine: &Engine, lighting: InstanceId, classes: &[&
     }
 }
 
+/// The place file's SignalBehavior2 is Workspace.SignalBehavior in the decoded model (tools/parity/places/bare.rbxlx).
+/// The scheduler reads the same property a project's Workspace sets, once the place has loaded.
+fn mount_signals(engine: &Engine, workspace: InstanceId, plan: &ModelPlan) {
+    let reflection = &engine.reflection;
+    if let Some(name) = reflection.name_id("SignalBehavior")
+        && let Some(item) = plan.root_enum(name)
+    {
+        core::raw_set_silent(&mut engine.state.borrow_mut(), reflection, workspace, name, Value::EnumItem(item));
+    }
+}
+
 /// A place file's service root alone (its saved values, none of its children), to give the service already there: what a
 /// snapshot's StarterPlayer or Players saves (LoadCharacterAppearance, CharacterAutoLoads) is the run's, as Studio loads the
 /// place, while the service keeps its identity. References out of it are left out ([`ModelPlan::new`]).
@@ -5575,6 +5586,9 @@ impl SnapshotPlan {
                 if takes_saved_values(&root.class) {
                     root.plan.merge_root_into(&mut engine.state.borrow_mut(), &engine.reflection, existing, plan::Given::default());
                 }
+                if existing == engine.world().workspace {
+                    mount_signals(engine, existing, &root.plan);
+                }
                 mount_stepping(engine, existing, root.stepping);
                 mount_http(engine, existing, root.http);
                 mount_lighting(engine, existing, &root.plan);
@@ -5695,6 +5709,7 @@ pub fn load_snapshot(engine: &Engine, path: &Path, parent: InstanceId) -> Result
                 place_service_values(&engine.reflection, source).merge_root_into(&mut engine.state.borrow_mut(), &engine.reflection, existing, plan::Given::default());
             }
             if existing == engine.world().workspace {
+                mount_signals(engine, existing, &place_service_values(&engine.reflection, source));
                 mount_stepping(engine, existing, workspace_stepping(&engine.reflection, source));
             }
             mount_http(engine, existing, place_http(source));

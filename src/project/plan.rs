@@ -1187,6 +1187,16 @@ impl ModelPlan {
         self.roots().next().is_some_and(|index| self.props[self.nodes[index as usize].props.range()].iter().any(|prop| prop.name == name))
     }
 
+    /// A saved enum on the first root, for a service that takes only selected properties from a place.
+    pub(super) fn root_enum(&self, name: NameId) -> Option<EnumItemId> {
+        let root = self.nodes.first()?;
+        let prop = self.props[root.props.range()].iter().find(|prop| prop.name == name && prop.value & NODE_REF == 0)?;
+        match self.val(prop.value) {
+            PlanVal::EnumItem(item) => Some(item),
+            _ => None,
+        }
+    }
+
     /// The instances the plan makes.
     pub fn len(&self) -> usize {
         self.nodes.len()

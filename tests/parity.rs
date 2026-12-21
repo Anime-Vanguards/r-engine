@@ -334,10 +334,10 @@ fn studio_play_server(name: &str) -> bool {
         .is_ok_and(|text| text.lines().any(|line| line.starts_with("# engine:") && line.contains("a Studio play test's server")))
 }
 
-/// Whether a plugin's code probe was recorded in a Studio edit session, which steps at [`STUDIO_PLAY_FPS`] too (run.mjs `studioEdit`)
-fn studio_edit(name: &str) -> bool {
-    std::fs::read_to_string(parity_dir().join("expected").join(format!("{name}.txt")))
-        .is_ok_and(|text| text.lines().any(|line| line.starts_with("# engine:") && line.contains("a Studio edit session's")))
+/// The recording header of a Studio edit session, for its frame rate and signal setting (run.mjs `studioEditHeader`).
+fn studio_edit(name: &str) -> Option<String> {
+    let text = std::fs::read_to_string(parity_dir().join("expected").join(format!("{name}.txt"))).ok()?;
+    text.lines().find(|line| line.starts_with("# engine:") && line.contains("a Studio edit session's")).map(str::to_owned)
 }
 
 fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: bool, stand_ins: bool) -> serde_json::Value {
@@ -355,8 +355,13 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: boo
     } else {
         ("--roots", empty.to_path_buf())
     };
-    // (a Studio play test's place: run.mjs BARE_PLACE)
-    let bare = if server { studio_play_server(name) } else { studio_play_client(name) };
+    // The Studio play tests and the Edit sessions recorded with Deferred signals use the same place (run.mjs BARE_PLACE).
+    let edit = if !server && directive("context=edit") { studio_edit(name) } else { None };
+    let bare = if server {
+        studio_play_server(name)
+    } else {
+        studio_play_client(name) || edit.as_ref().is_some_and(|header| header.contains("Workspace.SignalBehavior Deferred"))
+    };
     let mut args: Vec<String> = vec![
         "--harness".into(),
         harness.to_string_lossy().into_owned(),
@@ -419,7 +424,7 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: boo
         args.extend(["--client-profile", r#"{"device":{"topbarInset":58}}"#].map(str::to_owned));
     }
     // (and that client's frame step, whatever else its profile: STUDIO_PLAY_FPS; a Studio play test server's and an edit session's too)
-    if (!server && (studio_play_client(name) || studio_edit(name))) || (server && studio_play_server(name)) {
+    if (!server && (studio_play_client(name) || edit.is_some())) || (server && studio_play_server(name)) {
         args.extend(["--fps", STUDIO_PLAY_FPS].map(str::to_owned));
     }
     serde_json::json!({ "id": name, "args": args })

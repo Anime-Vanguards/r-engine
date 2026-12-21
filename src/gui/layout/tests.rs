@@ -2450,6 +2450,62 @@ fn nested_rotations_turn_about_float32_centres() {
     );
 }
 
+/// In a bare Edit place both the parent assignment and the size reads inside its handler can call back into
+/// the script. The scale alternates between adjacent floats once per render (Studio 0.751, fit-phase).
+#[test]
+fn an_immediate_layout_read_returns_after_its_handlers() {
+    let engine = Engine::new(Options::default()).unwrap();
+    let em = crate::Emulator::start(engine, &crate::mount::ProjectSpec::default()).unwrap();
+    let source = r#"
+        local Gui = Instance.new("ScreenGui", game:GetService("CoreGui"))
+        local Outer = Instance.new("Frame", Gui)
+        Outer.Size = UDim2.fromOffset(768, 280)
+        local Inner = Instance.new("Frame")
+        Inner.Size = Outer.Size
+        local Scale = Instance.new("UIScale", Inner)
+        local Count, Order = 0, {}
+        local function Resize()
+            Count += 1
+            local Id = Count
+            local Ratio = Inner.AbsoluteSize.X / (768 * Scale.Scale)
+            if Ratio > 0 then
+                Scale.Scale = math.min(1, (Outer.AbsoluteSize.X / Ratio) / 1920)
+            end
+            table.insert(Order, Id)
+        end
+        local Connection
+        local function Listen()
+            if Connection then Connection:Disconnect() end
+            Connection = Outer:GetPropertyChangedSignal("AbsoluteSize"):Connect(Resize)
+            Resize()
+        end
+        Inner:GetPropertyChangedSignal("AbsoluteSize"):Connect(Resize)
+        Inner:GetPropertyChangedSignal("Parent"):Connect(Listen)
+        task.defer(Listen)
+        Inner.Parent = Outer
+        print(table.concat(Order, ","))
+        task.defer(function() print(table.concat(Order, ",")) end)
+        game:GetService("RunService").PreRender:Connect(function() print(Count, Scale.Scale) end)
+    "#;
+    let call = em.run("Resize", source).unwrap();
+    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
+        panic!("test script failed: {message}");
+    }
+    for _ in 0..5 {
+        em.step(1.0 / 60.0).unwrap();
+    }
+    let lines: Vec<_> = em.output().into_iter().map(|entry| format!("{}: {}", entry.kind, entry.message)).collect();
+    assert_eq!(lines, [
+        "print: 2,4,5,3,6,1",
+        "print: 2,4,5,3,6,1,8,9,7",
+        "print: 9 0.40000003576278687",
+        "print: 10 0.4000000059604645",
+        "print: 11 0.3999999761581421",
+        "print: 12 0.4000000059604645",
+        "print: 13 0.3999999761581421",
+    ]);
+}
+
 /// Runs `source` with a label whose UIScale its own change signals can write (Text, Scale) and `Wait(Frames)`, for 40 frames;
 /// its lines.
 fn feedback(source: &str) -> Vec<String> {

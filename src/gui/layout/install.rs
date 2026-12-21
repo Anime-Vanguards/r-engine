@@ -513,7 +513,12 @@ fn clamp_canvas_position(engine: &Engine, id: InstanceId, value: Value) -> Value
     }
 }
 
-fn read(lua: &Lua, engine: &Engine, id: InstanceId, name: NameId) -> LuaResult<LuaValue> {
+fn read(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, name: NameId) -> LuaResult<LuaValue> {
+    // An immediate handler can lay the tree out again before the getter returns. Read the value that pass left,
+    // without laying out a further write the handler made on the way out (Studio 0.751, Edit).
+    if engine.state.borrow().sched.has_at_once() {
+        crate::scheduler::run_at_once(lua, engine)?;
+    }
     let value = engine.state.borrow().dom.raw_get(id, name).cloned();
     match value {
         Some(value) => convert::to_lua(lua, engine, &value),

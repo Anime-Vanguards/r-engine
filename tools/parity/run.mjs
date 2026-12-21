@@ -308,8 +308,12 @@ export function studioPlayServer(name) {
 
 // Whether a plugin's code probe ("context=edit") was recorded in a Studio edit session, which steps at STUDIO_PLAY_FPS too while nothing
 // plays (236 to 241 a second in two sessions, as a tween and Heartbeat see it: recording parity-edit/edit_frames/2026-12-20-074400-030851)
+function studioEditHeader(name) {
+	return readExpected(name)?.header.find(line => line.startsWith("# engine:") && line.includes("a Studio edit session's"));
+}
+
 export function studioEdit(name) {
-	return Boolean(readExpected(name)?.header.some(line => line.startsWith("# engine:") && line.includes("a Studio edit session's")));
+	return Boolean(studioEditHeader(name));
 }
 
 function defaultREngine() {
@@ -369,14 +373,15 @@ export function rEngineRun(name, scratch, server = false, realAssets = false) {
 	// (recorded in a Studio play test's client, whose GUI sits below its top bar's 58 px inset: STUDIO_PLAY_PROFILE)
 	else if (options.topbar !== "gamepad" && !options.device && !server && studioPlayClient(name)) context.push("--client-profile", STUDIO_PLAY_PROFILE);
 	// (a Studio play test client's frame step, whatever else its profile: STUDIO_PLAY_FPS)
-	if (!server && (studioPlayClient(name) || studioEdit(name))) context.push("--fps", String(STUDIO_PLAY_FPS));
+	const edit = !server && options.context === "edit" ? studioEditHeader(name) : undefined;
+	if (!server && (studioPlayClient(name) || edit)) context.push("--fps", String(STUDIO_PLAY_FPS));
 	// (a Studio play test server's too: studioPlayServer)
 	if (server && studioPlayServer(name)) context.push("--fps", String(STUDIO_PLAY_FPS));
 	// ("sources": the probe's scripts are clones of the templates places/sources.project.json holds, P.script)
 	// ("project=<name>": the place of places/<name>.project.json, as a paired probe's)
 	const place = options.sources ? ["--rojo", SOURCES_PROJECT] : options.project ? ["--rojo", path.join(HERE, "places", `${options.project}.project.json`)] : ["--roots", emptyRoot(scratch)];
-	// (a Studio play test's place: BARE_PLACE)
-	if (server ? studioPlayServer(name) : studioPlayClient(name)) place.push("--snapshot", BARE_PLACE);
+	// The Studio play tests and the Edit sessions recorded with Deferred signals use the same place.
+	if (server ? studioPlayServer(name) : studioPlayClient(name) || edit?.includes("Workspace.SignalBehavior Deferred")) place.push("--snapshot", BARE_PLACE);
 	// (300 s of the run's clock, the capture's cap on one job: a probe may wait on the engine, ten seconds a translator)
 	return { harness, text, seconds: 300, args: [...place, "--seconds", "300", ...context] };
 }

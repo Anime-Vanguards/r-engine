@@ -145,6 +145,11 @@ pub(crate) fn begin_project_with_prescan(
     engine_lua::start(lua, engine).map_err(lua_error)?;
     // Scheduler.MainThread (Engine.Start runs on the main thread)
     engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+    // In a bare Edit place a Parent handler runs inside the assignment (Studio 0.751). A setting loaded
+    // from the place takes precedence before scripts run (scheduler::read_signal_mode).
+    if engine.options.edit_mode() {
+        engine.state.borrow_mut().sched.signal_mode = crate::scheduler::SignalMode::Immediate;
+    }
     mounting.phase(engine, "start");
 
     // Snapshots (Studio exports: <dir>/<Service>.rbxm, .rbxmx, or a Roblox archive .rbx)
