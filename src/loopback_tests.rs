@@ -6235,6 +6235,7 @@ return {
 		local Terrain = workspace.Terrain
 		Terrain:FillBlock(CFrame.new(0, 0, 0), Vector3.new(200, 16, 200), Enum.Material.Grass)
 		Terrain:SetMaterialSlot(30, Enum.Material.Brick, "", Color3.fromRGB(10, 20, 30))
+		game:GetService("Players").PlayerAdded:Wait()
 		task.wait(0.1)
 		Terrain:FillBall(Vector3.new(40, 8, 40), 20, Enum.Material.Air)
 		task.wait(0.1)
