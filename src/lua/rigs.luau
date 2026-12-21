@@ -42,7 +42,8 @@ local R6_ANIMATIONS = {
 	{ "PlayEmote" },
 	{ "ScaleDampeningPercent" },
 }
-local R15_ANIMATIONS = {
+local R15_MOOD = { "mood", { { "Animation1", 14366558676 } } }
+local R15_MOTORS = {
 	{ "cheer", { { "CheerAnim", 507770677 } } },
 	{ "climb", { { "ClimbAnim", 507765644 } } },
 	{ "dance", { { "Animation1", 507771019, 10 }, { "Animation2", 507771955, 10 }, { "Animation3", 507772104, 10 } } },
@@ -64,8 +65,23 @@ local R15_ANIMATIONS = {
 	{ "swimidle", { { "SwimIdle", 913389285 } } },
 	{ "walk", { { "WalkAnim", 913402848 } } },
 	{ "PlayEmote" },
-	{ "mood", { { "Animation1", 14366558676 } } },
+	R15_MOOD,
 }
+-- The default R15 rig in 0.751 (loopback/description_rigs and character_load) has the same values in a different
+-- order. Neither recording covers the place with joint upgrades disabled, so keep its order above.
+local R15_ANIMATIONS = {}
+do
+	local ByName = {}
+	for _, Entry in R15_MOTORS do
+		ByName[Entry[1]] = Entry
+	end
+	for _, Name in {
+		"mood", "ScaleDampeningPercent", "cheer", "climb", "dance", "dance2", "dance3", "fall", "idle", "jump",
+		"laugh", "point", "run", "sit", "swim", "swimidle", "toollunge", "toolnone", "toolslash", "walk", "wave", "PlayEmote",
+	} do
+		table.insert(R15_ANIMATIONS, ByName[Name])
+	end
+end
 local function AnimateValues(Animate, List)
 	for _, Entry in List do
 		if Entry[1] == "ScaleDampeningPercent" then
@@ -92,19 +108,19 @@ function Rigs.Mood(Animate)
 			Child:Destroy()
 		end
 	end
-	AnimateValues(Animate, { R15_ANIMATIONS[#R15_ANIMATIONS] })
+	AnimateValues(Animate, { R15_MOOD })
 end
 
 local AnimateTemplates = {}
 function Rigs.Animate(Rigged6)
-	local Key = if Rigged6 then "R6" else "R15"
-	local Template = AnimateTemplates[Key]
+	local List = if Rigged6 then R6_ANIMATIONS elseif Rigs.Upgraded() then R15_ANIMATIONS else R15_MOTORS
+	local Template = AnimateTemplates[List]
 	if not Template then
 		Template = Make("LocalScript", "Animate", nil)
-		AnimateValues(Template, if Rigged6 then R6_ANIMATIONS else R15_ANIMATIONS)
+		AnimateValues(Template, List)
 		-- (its code: Roblox's, from the Studio install, in a run that has the default player scripts: player_scripts.rs)
 		R.DefaultAnimate(Template, Rigged6)
-		AnimateTemplates[Key] = Template
+		AnimateTemplates[List] = Template
 	end
 	return Template:Clone()
 end

@@ -318,8 +318,7 @@ return {
         let client = record(&format!("mood-loopback-{name}"), source, files, 4.0, &["--run-context", "loopback"]);
         let lines = printed(&client);
         assert!(lines.contains(&"client 1 Animation1 Core http://www.roblox.com/asset/?id=14366558676".to_string()), "{name}: {lines:?}");
-        let holds = if files.is_empty() { "holds ScaleDampeningPercent 0, mood 1" } else { "holds mood 1, ScaleDampeningPercent 0" };
-        assert!(lines.contains(&holds.to_string()), "{name}: {lines:?}");
+        assert!(lines.contains(&"holds mood 1, ScaleDampeningPercent 0".to_string()), "{name}: {lines:?}");
         assert!(others(&client).iter().all(|line| !line.contains("14366558676")), "{name}: {:?}", others(&client));
         let server = record(&format!("mood-loopback-{name}-server"), source, files, 4.0, &["--run-context", "loopback", "--record-side", "server"]);
         let lines = printed(&server);

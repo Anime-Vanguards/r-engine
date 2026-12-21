@@ -2418,12 +2418,20 @@ fn changing_avatar_joint_upgrade_at_runtime_switches_rigs_immediately() {
             end
             return Anim, Motor
         end
+        local function AnimateOrder(Model)
+            local Names = {}
+            for _, Child in Model.Animate:GetChildren() do
+                table.insert(Names, Child.Name)
+            end
+            return table.concat(Names, ",")
+        end
         local function Check(Tag)
             local D = Players:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
             local da, dm = Counts(D)
             Player:LoadCharacter()
             local la, lm = Counts(Player.Character)
             print(Tag, da, dm, la, lm)
+            print(Tag, AnimateOrder(D), AnimateOrder(Player.Character) == AnimateOrder(D))
         end
         Check("default")
         SetRollout("Disabled")
@@ -2444,6 +2452,12 @@ fn changing_avatar_joint_upgrade_at_runtime_switches_rigs_immediately() {
     assert!(has(&lines, "print: default 15 0 15 0"), "{lines:?}");
     assert!(has(&lines, "print: disabled 0 15 0 15"), "{lines:?}");
     assert!(has(&lines, "print: enabled 15 0 15 0"), "{lines:?}");
+    // Both builders share the template. Switching the joint setting must not reuse the previous list of children.
+    let order = "mood,ScaleDampeningPercent,cheer,climb,dance,dance2,dance3,fall,idle,jump,laugh,point,run,sit,swim,swimidle,toollunge,toolnone,toolslash,walk,wave,PlayEmote";
+    let motors = "cheer,climb,dance,dance2,dance3,fall,idle,jump,laugh,point,sit,toollunge,toolnone,toolslash,wave,ScaleDampeningPercent,run,swim,swimidle,walk,PlayEmote,mood";
+    for (setting, expected) in [("default", order), ("disabled", motors), ("enabled", order)] {
+        assert!(has(&lines, &format!("print: {setting} {expected} true")), "{lines:?}");
+    }
     let missing_assets: Vec<&String> = lines.iter().filter(|line| line.contains("the description's assets:")).collect();
     assert_eq!(missing_assets.len(), 1, "asset warning only when non-empty: {lines:?}");
     assert!(missing_assets[0].contains("Head, HatAccessory"), "{missing_assets:?}");
