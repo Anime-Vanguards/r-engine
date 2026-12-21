@@ -196,7 +196,7 @@ fn moved_with(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: 
             if let Some(handle) = handle
                 && placed
                 && state.collection.accessories.server
-                && !new.is_some_and(|new| humanoid_of(state, reflection, names, new).is_some())
+                && new.is_none_or(|new| humanoid_of(state, reflection, names, new).is_none())
             {
                 touchable(state, reflection, hooks, names, handle);
             }
