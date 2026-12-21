@@ -10,7 +10,7 @@ import { close32, rotationExcess, spacing } from "./precision.mjs";
 import { prepareTimeComparison } from "./time-alignment.mjs";
 import { base32, fromBase32, bytes, bytesAsync, checkTruthClients, decode, expandFixture, fixture, isRecorded, matchingRecording, recordedFixture, serializeFixture, staleTruth, timingTakes } from "./truth.mjs";
 import { importArgs } from "./import.mjs";
-import { markdown, options, regression, timingSelection, updateKnown } from "./run.mjs";
+import { markdown, options, regression, runPhysicsBatchAsync, timingSelection, updateKnown } from "./run.mjs";
 import { explainedRegressions, notComparableLines, regressions, regressionLines } from "./regressions.mjs";
 import { scoreDistributions } from "./score-distribution.mjs";
 import { timingWindow } from "./performance.mjs";
@@ -76,6 +76,20 @@ test("a clients=2 loopback scene runs a second player that does nothing and keep
 	assert.doesNotThrow(() => checkTruthClients(two, truth(2)));
 	assert.throws(() => checkTruthClients(two, truth()), /without the scene's 2 clients/);
 	assert.doesNotThrow(() => checkTruthClients(one, truth()));
+});
+
+test("the loopback client's first physics sample follows the server's by three frames", async t => {
+	const exe = process.env.R_ENGINE_BIN || path.join(here, "../../target/release", process.platform === "win32" ? "r-engine.exe" : "r-engine");
+	if (!fs.existsSync(exe)) return t.skip("set R_ENGINE_BIN to a built r-engine");
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "physics-start-"));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	fs.mkdirSync(path.join(dir, "empty"));
+	const scene = { ...s, context: "loopback", text: 'PH.note("start", math.round(workspace.DistributedGameTime * 60))\nPH.run()' };
+	const [run] = await runPhysicsBatchAsync(exe, [scene], dir, ["--physics", "on"]);
+	assert.deepEqual(run.errors, []);
+	const lines = run.chunks.join("\n");
+	assert.match(lines, /^server> n0 start 1$/m);
+	assert.match(lines, /^client> n0 start 4$/m);
 });
 
 test("a partial trajectory shows off-grid checkpoint differences without counting a full-run peak", () => {
