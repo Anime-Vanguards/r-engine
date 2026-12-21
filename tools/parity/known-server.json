@@ -1351,12 +1351,6 @@
 			"why": "TextBox:IsFocused() after CaptureFocus: a client (and its server) reads true, r-engine's core false (focus is an input layer's: r-interface's TextBox input); the ContentText the line checks matches"
 		}
 	],
-	"signal_cut": [
-		{
-			"line": "a waiting thread, fired at step 80: fired suspended,handler again,later suspended [Maximum re-entrancy depth (80) exceeded | Maximum re-entrancy depth (80) exceeded calling task.defer | Stack Begin | Script 'ServerScriptService.HarnessProbes.P040', Line 328 - function Next | Stack End | Maximum event re-entrancy depth exceeded for BindableEvent.Event when calling anonymous function]",
-			"why": "the re-entrancy error as the Output window has it: Studio's message carries the stack (Stack Begin, the harness's script path and line, Stack End), r-engine's the message alone; not a signal rule (C10)"
-		}
-	],
 	"text_family_faces": [
 		{
 			"line": "AccanthisADFStd ",

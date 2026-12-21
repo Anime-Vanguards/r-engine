@@ -1275,12 +1275,6 @@
 			"why": "a cost comparison: whether a write in the DataModel takes longer than out of it is measured in real time, so it follows the machine and Studio's own work, not a rule (LEDGER-r-engine C7, the work clock)"
 		}
 	],
-	"signal_cut": [
-		{
-			"line": "a waiting thread, fired at step 80: fired suspended,handler again,later suspended [Maximum re-entrancy depth (80) exceeded | Maximum re-entrancy depth (80) exceeded calling task.defer | Stack Begin | Script 'Players.Player.PlayerScripts.HarnessProbes.P052', Line 328 - function Next | Stack End | Maximum event re-entrancy depth exceeded for BindableEvent.Event when calling anonymous function]",
-			"why": "the re-entrancy error as the Output window has it: Studio's message carries the stack (Stack Begin, the harness's script path and line, Stack End), r-engine's the message alone; not a signal rule (C10)"
-		}
-	],
 	"docs_audio_player_playback_conflict": [
 		{
 			"line": "play-at not yet true, then true",

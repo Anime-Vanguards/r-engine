@@ -3,9 +3,15 @@
 local LogService = game:GetService("LogService")
 P.sync()
 local Seen = {}
+-- (a logged stack's frame names the script that runs the probe, as each harness calls it, and counts its lines from that script's
+-- first: <probe> and the probe's own line instead)
+local Frame = "Script '" .. string.gsub(P.chunk(), "%p", "%%%0") .. "', Line (%d+)"
 local Listener = LogService.MessageOut:Connect(function(Message, Kind)
 	if Kind ~= Enum.MessageType.MessageOutput then
-		table.insert(Seen, (string.gsub(string.split(Message, "\n")[1], " on line %d+ in .*$", "")))
+		local First = string.gsub(string.split(Message, "\n")[1], " on line %d+ in .*$", "")
+		table.insert(Seen, (string.gsub(First, Frame, function(Line)
+			return "Script '<probe>', Line @" .. (tonumber(Line) - P.base)
+		end)))
 	end
 end)
 local function Logged()

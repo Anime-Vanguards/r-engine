@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/signal_cut/2026-12-16-183054-0f72a5
-# captured: 2026-12-16
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 13 of 13 lines all 2 sessions print alike; frame time 106.2 fps (mean 9.41 ms, sd 5.47 ms, 3.01-31.89 ms over 60 Heartbeats) / 201.7 fps (mean 4.96 ms, sd 1.11 ms, 3.00-8.01 ms over 60 Heartbeats); recording parity/signal_cut/2026-12-20-155157-f307de
+# captured: 2026-12-20
 connect, fire, disconnect: connected false []
 connect, fire twice, disconnect:  []
 once, fire, disconnect: connected false,connected false []
@@ -10,6 +10,6 @@ disconnect, then the same function connected again:  []
 fire, destroy: ran 1 []
 Changed, disconnect:  []
 a waiting thread, fired at step 79: fired suspended,handler 79,waiter 79,handler again,later dead []
-a waiting thread, fired at step 80: fired suspended,handler again,later suspended [Maximum re-entrancy depth (80) exceeded | Maximum re-entrancy depth (80) exceeded calling task.defer | Stack Begin | Script 'Players.Player.PlayerScripts.HarnessProbes.P052', Line 328 - function Next | Stack End | Maximum event re-entrancy depth exceeded for BindableEvent.Event when calling anonymous function]
+a waiting thread, fired at step 80: fired suspended,handler again,later suspended [Maximum re-entrancy depth (80) exceeded | Maximum re-entrancy depth (80) exceeded calling task.defer | Stack Begin | Script '<probe>', Line @142 - function Next | Stack End | Maximum event re-entrancy depth exceeded for BindableEvent.Event when calling anonymous function]
 a self-firing event with a thread waiting again each time: fired 80 resumed 79 [Maximum re-entrancy depth (80) exceeded | Maximum event re-entrancy depth exceeded for BindableEvent.Event when calling anonymous function]
 once past the cut: connected false,connected later false [Maximum event re-entrancy depth exceeded for BindableEvent.Event when calling anonymous function]
