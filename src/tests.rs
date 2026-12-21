@@ -14267,7 +14267,7 @@ fn reflection_service_lists_the_dumps_classes_as_a_game_script_gets_them() {
     assert!(missing.is_empty(), "{missing:?}");
     // the dump's classes and no others; IsA counts a class and its subclasses
     let reflected = engine.reflection.classes.iter().filter(|class| class.reflected).count();
-    assert_eq!(reflected, 660);
+    assert_eq!(reflected, 666);
 }
 
 /// ReflectionService's member queries as a game script gets them (measured in Roblox 0.747 playing client and server,
@@ -14329,7 +14329,7 @@ fn reflection_service_member_queries_answer_as_a_game_script_gets_them() {
     );
     let expected = [
         "print: Instance Archivable@Instance,Capabilities@Instance,IsInSandbox@Instance,Name@Instance,Parent@Instance,PredictionMode@Instance,Sandboxed@Instance,archivable@Instance,numExpectedDirectChildren@Instance,ClassName@Object,className@Object",
-        "print: counts 94 77 16 56 133 48 24",
+        "print: counts 94 77 16 57 134 51 24",
         "print: redeclared Workspace Model 11",
         "print: property Decal ContentId string false Enum.AssetType.Image Appearance Basic  true true",
         "print: method Instance 2 recursive false Instance nil ",
@@ -14338,7 +14338,7 @@ fn reflection_service_member_queries_answer_as_a_game_script_gets_them() {
         "print: nil nil nil nil nil",
         "print: errors Argument 2 missing or nil | Unable to cast double to Dictionary | true | ReflectionMemberFilter's ExcludeDisplay field is expected to be type bool",
         "print: errors ReflectionMemberFilter's Security field is expected to be type SecurityCapabilities | ReflectionMemberFilter's ExcludeInherited field is expected to be type bool | ReflectionClassFilter's IsA field is expected to be type string",
-        "print: security 157 941 nil WritePlayer | Players nil 110 13",
+        "print: security 160 969 nil WritePlayer | Players nil 110 13",
         "print: permits Plugin | Basic nil Unassigned",
         "print: subclasses HSRDataContentProvider,MeshContentProvider,SlimContentProvider,SolidModelContentProvider,WrapContentProvider true",
     ];
@@ -15511,7 +15511,7 @@ const DETAIL_WARP_READ: &str = r#"
         local One, Zero, Still = "0:1:0 1:1:0", "0:0:0 1:0:0", "0,0"
         local Default = {
             DetailEnabled = "false", WarpEnabled = "false",
-            DetailContent = "Enum.ContentSourceType.Uri rbxassetid://122825750317644", WarpContent = "Enum.ContentSourceType.Uri rbxassetid://109051681185542",
+            DetailContent = "Enum.ContentSourceType.Uri rbxassetid://114817445425875", WarpContent = "Enum.ContentSourceType.Uri rbxassetid://136564188360271",
             DetailSize = One, DetailWarpStrength = One, BaseWarpStrength = One, WarpSize = One,
             DetailSquash = Zero, DetailScrollSpeedX = Zero, DetailScrollSpeedY = Zero, WarpSquash = Zero, WarpScrollSpeedX = Zero,
             WarpScrollSpeedY = Zero, AlphaErosion = Zero,
@@ -15519,10 +15519,10 @@ const DETAIL_WARP_READ: &str = r#"
         }
 "#;
 
-/// A ParticleEmitter has 0.749's beta Detail & Warp members, which r-engine's 0.747 dump lacks: a new one reads Studio 0.749's
-/// defaults (read in Studio 0.749.0.7491426 with the beta on), and a script's writes read back and survive a clone.
+/// A ParticleEmitter has the Detail & Warp members that were 0.749's beta: a new one reads Studio 0.751's defaults
+/// (data/reflection.json), and a script's writes read back and survive a clone.
 #[test]
-fn a_particle_emitter_has_the_detail_and_warp_members_of_0749s_beta() {
+fn a_particle_emitter_has_the_detail_and_warp_members() {
     let (lua, engine) = start();
     let output = run(&lua, &engine, &format!(r#"{DETAIL_WARP_READ}
         local Assigned = table.clone(Default)

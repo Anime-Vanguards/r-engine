@@ -2563,7 +2563,7 @@ mod tests {
         assert_eq!((in_studio.origin, in_studio.returns.is_none(), in_studio.parameters.len()), (MemberOrigin::Engine, true, 0));
         // a method's parameters' types name classes
         let deprecated = reflection.all_classes().map(|class| reflection.own_methods(class.id).iter().filter(|method| method.is_deprecated()).count()).sum::<usize>();
-        assert_eq!(deprecated, 223);
+        assert_eq!(deprecated, 226);
     }
 
     #[test]
@@ -2718,8 +2718,7 @@ mod tests {
         assert_eq!(legacy, ["GothamSemibold", "MontserratMedium"]);
         assert!(reflection.enum_items_of(font.id).all(|item| reflection.legacy_names(item.id).all(|name| name != &*item.name)));
         assert!(reflection.enum_items_of(font.id).any(|item| item.id == medium));
-        // (the dump's 662, and PlayerPresence and TextChatCommandMatchMode, newer than it: ENUM_SUPPLEMENT)
-        assert_eq!(reflection.all_enums().count(), 664);
+        assert_eq!(reflection.all_enums().count(), 682, "the dump's");
         for (index, item) in reflection.enum_items.iter().enumerate() {
             assert_eq!(item.id as usize, index);
             for legacy in reflection.legacy_names(item.id) {
@@ -2904,10 +2903,6 @@ mod tests {
                 for (prop_name, json_val) in defaults {
                     // (the documented defaults replace the dump's: reflection.rs DOCUMENTED_DEFAULTS)
                     if crate::reflection::DOCUMENTED_DEFAULTS.iter().any(|&(class, name, _)| class == class_name && name == prop_name) {
-                        continue;
-                    }
-                    // (nor does a property a newer Studio has no more keep one: reflection.rs REMOVED_PROPERTIES)
-                    if crate::reflection::REMOVED_PROPERTIES.iter().any(|&(class, name)| class == class_name && name == prop_name) {
                         continue;
                     }
                     let expected = crate::value::decode_json(&reflection, json_val);

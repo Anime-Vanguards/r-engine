@@ -1,9 +1,5 @@
--- parity: capture=hand
--- A ParticleEmitter's Detail & Warp members, which Studio 0.749's beta "Particle Emitter Detail & Warp Effects" adds and its API
--- dump does not carry: what a new emitter reads, a write of each type read back, a wrong type's refusal, a clone, and a reset.
--- Captured by hand, twice, in a Studio play test with the beta on, the body as run.mjs wraps it (the prelude, `print` a collector) in
--- a LocalScript in StarterPlayerScripts: a live client has no beta, so `--capture` leaves it out (README.md, capture=hand). No
--- server capture.
+-- A ParticleEmitter's Detail & Warp members: what a new emitter reads, a write of each type read back, a wrong type's refusal, a clone,
+-- and a reset.
 local function Text(Value)
 	local Kind = typeof(Value)
 	if Kind == "NumberSequence" then

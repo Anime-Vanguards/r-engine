@@ -731,15 +731,7 @@ const BEHAVIOR_ONLY_NAMES: &[&str] = &[
 const BEHAVIOR_METHODS: &[(&str, &[&str])] = &[
     ("Player", BEHAVIOR_ONLY_NAMES),
     ("NetworkServer", &["EncryptStringForPlayerId"]),
-    ("AssetService", &["GetComposedDecalLayers"]),
     ("PluginManager", &["CreatePlugin"]),
-    ("AnimationClipProvider", &[
-        "AddAnimatedImageClipAsync", "GetAnimatedImageClipFramesAsync", "GetAnimatedImageClipsAsync",
-        "GetAnimatedImageClipsChangedSignal", "GetAnimatedImageFrameIndexAtTimeAsync",
-    ]),
-    // (in Roblox's reference, newer than the dump)
-    ("Humanoid", &["GetCanCollideOnDeath"]),
-    ("StarterPlayer", &["GetLoadCharacterLayeredClothing", "SetLoadCharacterLayeredClothing"]),
 ];
 
 /// The properties a script reads (and writes) only through the engine's behaviours: (class, name, script type, engine type,
@@ -775,6 +767,8 @@ const ITEM_ALIASES: &[(&str, &[(&str, &str)])] = &[
     ("Axis", &[("Left", "X"), ("Right", "X"), ("Bottom", "Y"), ("Top", "Y"), ("Back", "Z"), ("Front", "Z")]),
     ("BinType", &[("Laser", "Script"), ("Rocket", "Script"), ("Slingshot", "Script")]),
     ("CatalogSortType", &[("RecentlyUpdated", "RecentlyCreated")]),
+    // (the 0.747 dump's names of two)
+    ("DomainType", &[("EXPERIENCE", "Experience"), ("OAUTH", "OAuth")]),
     ("ConnectionError", &[("DisconnectNoResponse", "DisconnectRaknetErrors")]),
     ("ContextActionPriority", &[("Default", "Medium")]),
     ("ControlMode", &[("Mouse Lock Switch", "MouseLockSwitch")]),
@@ -793,16 +787,6 @@ const ITEM_ALIASES: &[(&str, &[(&str, &str)])] = &[
     ("Style", &[("Alternating Supports", "AlternatingSupports"), ("Bridge Style Supports", "BridgeStyleSupports"), ("No Supports", "NoSupports")]),
     ("SurfaceType", &[("Spawn", "Smooth"), ("Unjoinable", "Smooth"), ("Bumps", "Glue")]),
     ("ThreadPoolConfig", &[("PartialThread", "Auto")]),
-];
-
-/// Items a newer Studio names otherwise than the dump (0.747): (enum, the dump's name, the name now). Each keeps its value and
-/// place and reports the new name; the dump's still resolves to it, as a legacy name does ([`ITEM_ALIASES`]). DomainType's are as
-/// Roblox's reference lists them (enums/DomainType.yaml,
-/// creator-docs 998990ac: Experience, OAuth); a Studio 0.751 play test's client and our own automation tool's server print a
-/// User's DomainType as `Enum.DomainType.OAuth` (tools/parity/probes/user_values.luau).
-const ITEM_RENAMES: &[(&str, &str, &str)] = &[
-    ("DomainType", "EXPERIENCE", "Experience"),
-    ("DomainType", "OAUTH", "OAuth"),
 ];
 
 // Events of classes only rbx-dom describes (reflection.luau EventSupplement).
@@ -834,8 +818,8 @@ const EVENT_SUPPLEMENT: &[(&str, &[&str])] = &[
 // none, or saves one without values, reads Brightness 1, LightingStyle Realistic, PrioritizeLightingQuality true and ShadowColor
 // (0.7, 0.7, 0.72), where rbx-dom has 1.98125, Soft, false and none (Roblox 0.747, a Rojo-built place of each kind, its server at
 // its script's first line and its client at a ReplicatedFirst script's first line, at Loaded and 60 frames on, two sessions alike;
-// the rest of rbx-dom's Lighting is what they read: docs/engine.md "Lighting a place does not save"). And a new ParticleEmitter's
-// Detail & Warp members ([`PROPERTY_SUPPLEMENT`]), as Studio 0.749.0.7491426 with the beta on reads them (tools/dump-reflection.luau).
+// the rest of rbx-dom's Lighting is what they read: docs/engine.md "Lighting a place does not save"). The dump gives Lighting, which no
+// script makes, no defaults: AmbientOcclusionIntensity's is the reference's.
 // A default of a [`PROPERTY_SUPPLEMENT`] row that the dump or rbx-dom lists already is theirs (apply_supplements skips it).
 /// A default Roblox's documentation gives ([`DOCUMENTED_DEFAULTS`])
 #[derive(Clone, Copy)]
@@ -848,11 +832,6 @@ enum DocumentedDefault {
 const DOCUMENTED_DEFAULTS: &[(&str, &str, DocumentedDefault)] = &[
     // (GuiObject.InputSink: "It defaults to InputSink.None, except on GuiButton objects (ImageButton and TextButton)": a TextBox, no
     // GuiButton, reads Activate in Studio 0.751, a play test's client, as the dump has it: tools/parity/probes/studio_defaults_gui1.luau)
-    // (properties newer than the dump, [`PROPERTY_SUPPLEMENT`]: "Defaults to Enum.TextChatCommandMatchMode.StartsWith", "Defaults to
-    // Enum.AudioChannelLayout.Stereo"; a Studio 0.751 play test's client reads the same: studio_defaults_chat.luau,
-    // studio_defaults_sounds.luau)
-    ("TextChatCommand", "MatchMode", DocumentedDefault::Item("TextChatCommandMatchMode", "StartsWith")),
-    ("AudioRecorder", "Layout", DocumentedDefault::Item("AudioChannelLayout", "Stereo")),
     // PlayerGui.ScreenOrientation: "This property defaults to Enum.ScreenOrientation|LandscapeSensor" (PlayerGui.yaml), where the dump
     // gives none and the enum's first item, LandscapeLeft, was read; CurrentScreenOrientation stays LandscapeLeft. A Studio 0.751
     // client on a desktop reads LandscapeSensor, its CurrentScreenOrientation LandscapeLeft and StarterGui's LandscapeSensor (recordings
@@ -860,13 +839,9 @@ const DOCUMENTED_DEFAULTS: &[(&str, &str, DocumentedDefault)] = &[
     ("PlayerGui", "ScreenOrientation", DocumentedDefault::Item("ScreenOrientation", "LandscapeSensor")),
 ];
 
-fn default_supplement() -> [(&'static str, &'static str, Variant); 49] {
-    use rbx_dom_weak::types::{Content, NumberRange, NumberSequence, NumberSequenceKeypoint};
+fn default_supplement() -> [(&'static str, &'static str, Variant); 17] {
     let first = || Variant::Enum(rbx_dom_weak::types::Enum::from_u32(0));
-    let constant = |value| Variant::NumberSequence(NumberSequence { keypoints: vec![NumberSequenceKeypoint::new(0.0, value, 0.0), NumberSequenceKeypoint::new(1.0, value, 0.0)] });
-    let still = || Variant::NumberRange(NumberRange::new(0.0, 0.0));
     [
-        ("Atmosphere", "StartDistance", Variant::Float32(0.0)),
         ("Lighting", "AmbientOcclusionIntensity", Variant::Float32(1.0)),
         // (Connected: r-engine's players have no device still loading; "some devices ... are PlayerPresence.Connected without waiting")
         ("Player", "Presence", Variant::Enum(rbx_dom_weak::types::Enum::from_u32(1))),
@@ -882,50 +857,13 @@ fn default_supplement() -> [(&'static str, &'static str, Variant); 49] {
         ("Lighting", "LightingStyle", first()),
         ("Lighting", "PrioritizeLightingQuality", Variant::Bool(true)),
         ("Lighting", "ShadowColor", Variant::Color3(rbx_dom_weak::types::Color3::new(0.7, 0.7, 0.72))),
-        ("ParticleEmitter", "DetailEnabled", Variant::Bool(false)),
-        ("ParticleEmitter", "DetailContent", Variant::Content(Content::from_uri("rbxassetid://122825750317644"))),
-        ("ParticleEmitter", "DetailSize", constant(1.0)),
-        ("ParticleEmitter", "DetailSquash", constant(0.0)),
-        ("ParticleEmitter", "DetailRotation", still()),
-        ("ParticleEmitter", "DetailRotSpeed", still()),
-        ("ParticleEmitter", "DetailScrollSpeedX", constant(0.0)),
-        ("ParticleEmitter", "DetailScrollSpeedY", constant(0.0)),
-        ("ParticleEmitter", "DetailWarpStrength", constant(1.0)),
-        ("ParticleEmitter", "BaseWarpStrength", constant(1.0)),
-        ("ParticleEmitter", "WarpEnabled", Variant::Bool(false)),
-        ("ParticleEmitter", "WarpContent", Variant::Content(Content::from_uri("rbxassetid://109051681185542"))),
-        ("ParticleEmitter", "WarpSize", constant(1.0)),
-        ("ParticleEmitter", "WarpSquash", constant(0.0)),
-        ("ParticleEmitter", "WarpRotation", still()),
-        ("ParticleEmitter", "WarpRotSpeed", still()),
-        ("ParticleEmitter", "WarpScrollSpeedX", constant(0.0)),
-        ("ParticleEmitter", "WarpScrollSpeedY", constant(0.0)),
-        ("ParticleEmitter", "AlphaErosion", constant(0.0)),
-        // (Roblox's API reference: "The default value is Enum.VirtualCursorMode.Default", "It defaults to false")
+        // (Roblox's API reference: "The default value is Enum.VirtualCursorMode.Default")
         ("StarterGui", "VirtualCursorMode", first()),
         // (Enum.ListenerLocation.Default)
         ("SoundService", "DefaultListenerLocation", first()),
-        ("TeleportOptions", "ForcePublicServer", Variant::Bool(false)),
         // (a Studio 0.751.630 play test's server reads both true on the baseplate: the recording docs_input_play_4)
         ("StarterPlayer", "ClassicDeath", Variant::Bool(true)),
         ("StarterPlayer", "CharacterBreakJointsOnDeath", Variant::Bool(true)),
-        // (the reference's "Defaults to false"; a Studio 0.751 play test's client reads the same: studio_defaults_chat.luau. The
-        // enum defaults of these rows are [`DOCUMENTED_DEFAULTS`]')
-        ("TextChatCommand", "DeliverMessage", Variant::Bool(false)),
-        // (a new AnimationPlayer, as a Studio 0.751 play test's client reads it and the reference's "Defaults to true", "Defaults to
-        // 1.0" say: studio_defaults_animation.luau)
-        ("AnimationPlayer", "AnimationContent", Variant::Content(Content::none())),
-        ("AnimationPlayer", "AutoPlay", Variant::Bool(true)),
-        ("AnimationPlayer", "Enabled", Variant::Bool(true)),
-        ("AnimationPlayer", "IsPlaying", Variant::Bool(false)),
-        ("AnimationPlayer", "Loop", Variant::Bool(true)),
-        ("AnimationPlayer", "Speed", Variant::Float32(1.0)),
-        ("AnimationPlayer", "TimePosition", Variant::Float64(0.0)),
-        // (WrapLayer's fitting maps: "Defaults to an empty Content", as a Studio 0.751 play test's client reads them:
-        // studio_defaults_meshes.luau)
-        ("WrapLayer", "NonUniformScaleContent", Variant::Content(Content::none())),
-        ("WrapLayer", "RotateUniformScaleContent", Variant::Content(Content::none())),
-        ("WrapLayer", "UniformScaleContent", Variant::Content(Content::none())),
     ]
 }
 
@@ -996,9 +934,7 @@ const PROPERTY_SUPPLEMENT: &[(&str, &str, &str, &str, bool, bool)] = &[
     ("StyleQuery", "ConditionsSerialize", "any", "BinaryString", false, true),
     // (the Terrain's material colours, which scripts reach only through GetMaterialColor and SetMaterialColor: world/terrain_colors.rs)
     ("Terrain", "MaterialColors", "any", "BinaryString", false, true),
-    // (members newer than the dump, as the reference has them: Atmosphere.yaml, Lighting.yaml, Player.yaml)
-    ("Atmosphere", "StartDistance", "number", "float", true, true),
-    ("Lighting", "AmbientOcclusionIntensity", "number", "float", true, true),
+    // (a member of a class only rbx-dom describes, as the reference has it: Player.yaml)
     ("Player", "Presence", "EnumItem", "PlayerPresence", true, false),
     ("Workspace", "StreamingMinRadius", "number", "int", true, true),
     ("Workspace", "StreamingTargetRadius", "number", "int", true, true),
@@ -1009,6 +945,8 @@ const PROPERTY_SUPPLEMENT: &[(&str, &str, &str, &str, bool, bool)] = &[
     ("Players", "BanningEnabled", "boolean", "bool", true, true),
     ("Players", "UseStrafingAnimations", "boolean", "bool", true, true),
     ("StarterPlayer", "CreateDefaultPlayerModule", "boolean", "bool", true, true),
+    // (the 0.747 dump listed it with no permits, 0.751's not at all)
+    ("StarterGui", "VirtualCursorMode", "EnumItem", "VirtualCursorMode", true, true),
     ("Model", "LevelOfDetail", "EnumItem", "ModelLevelOfDetail", true, true),
     // (SoundService.yaml, its serialization can_load and can_save: what a place file holds of it decides the client's listener,
     // world/default_listener.rs; a game script's read and write stay refused, [`CAPABILITY_PROPERTIES`])
@@ -1026,96 +964,15 @@ const PROPERTY_SUPPLEMENT: &[(&str, &str, &str, &str, bool, bool)] = &[
     ("Player", "User", "User", "User", true, false),
     ("GuiService", "CoreGuiNavigationEnabled", "boolean", "bool", true, false),
     ("VoiceChatInternal", "VoiceChatState", "EnumItem", "VoiceChatState", true, false),
-    // 0.748's (its ReflectionService's types; the other values and the refusals: tools/parity/probes/capability_0748.luau)
-    ("Humanoid", "UsesAvatarCollider", "boolean", "bool", true, false),
-    ("BoxHandleAdornment", "DoubleSided", "boolean", "bool", true, true),
-    ("ConeHandleAdornment", "DoubleSided", "boolean", "bool", true, true),
-    ("CylinderHandleAdornment", "DoubleSided", "boolean", "bool", true, true),
-    ("ImageHandleAdornment", "DoubleSided", "boolean", "bool", true, true),
-    ("PyramidHandleAdornment", "DoubleSided", "boolean", "bool", true, true),
-    ("SphereHandleAdornment", "DoubleSided", "boolean", "bool", true, true),
-    // 0.749's beta ParticleEmitter Detail & Warp Effects (its ReflectionService's types, Studio 0.749.0.7491426 with the beta on;
-    // each Read Basic, Write Basic there, so scriptable and not read only: the rows hold no permits)
-    ("ParticleEmitter", "DetailEnabled", "boolean", "bool", true, true),
-    ("ParticleEmitter", "DetailContent", "Content", "Content", true, true),
-    ("ParticleEmitter", "DetailSize", "NumberSequence", "NumberSequence", true, true),
-    ("ParticleEmitter", "DetailSquash", "NumberSequence", "NumberSequence", true, true),
-    ("ParticleEmitter", "DetailRotation", "NumberRange", "NumberRange", true, true),
-    ("ParticleEmitter", "DetailRotSpeed", "NumberRange", "NumberRange", true, true),
-    ("ParticleEmitter", "DetailScrollSpeedX", "NumberSequence", "NumberSequence", true, true),
-    ("ParticleEmitter", "DetailScrollSpeedY", "NumberSequence", "NumberSequence", true, true),
-    ("ParticleEmitter", "DetailWarpStrength", "NumberSequence", "NumberSequence", true, true),
-    ("ParticleEmitter", "BaseWarpStrength", "NumberSequence", "NumberSequence", true, true),
-    ("ParticleEmitter", "WarpEnabled", "boolean", "bool", true, true),
-    ("ParticleEmitter", "WarpContent", "Content", "Content", true, true),
-    ("ParticleEmitter", "WarpSize", "NumberSequence", "NumberSequence", true, true),
-    ("ParticleEmitter", "WarpSquash", "NumberSequence", "NumberSequence", true, true),
-    ("ParticleEmitter", "WarpRotation", "NumberRange", "NumberRange", true, true),
-    ("ParticleEmitter", "WarpRotSpeed", "NumberRange", "NumberRange", true, true),
-    ("ParticleEmitter", "WarpScrollSpeedX", "NumberSequence", "NumberSequence", true, true),
-    ("ParticleEmitter", "WarpScrollSpeedY", "NumberSequence", "NumberSequence", true, true),
-    ("ParticleEmitter", "AlphaErosion", "NumberSequence", "NumberSequence", true, true),
-    // (Roblox's API reference lists it; the dump is older. Mutually exclusive with the routing fields: lua/services.luau)
-    ("TeleportOptions", "ForcePublicServer", "boolean", "bool", true, true),
-    // (members newer than the dump, as the reference has them: TextChatCommand.yaml, AudioRecorder.yaml; a Studio 0.751 play test's
-    // client and our own automation tool's server read each on a new instance: tools/parity/probes/studio_defaults_chat.luau,
-    // studio_defaults_sounds.luau)
-    ("TextChatCommand", "MatchMode", "EnumItem", "TextChatCommandMatchMode", true, true),
-    ("TextChatCommand", "DeliverMessage", "boolean", "bool", true, true),
-    ("AudioRecorder", "Layout", "EnumItem", "AudioChannelLayout", true, true),
-    // (WrapLayer's fitting maps, newer than the dump, as WrapLayer.yaml has them (security None, an empty Content by default); a
-    // Studio 0.751 play test's client and our own automation tool's server read each on a new instance:
-    // tools/parity/probes/studio_defaults_meshes.luau)
-    ("WrapLayer", "NonUniformScaleContent", "Content", "Content", true, true),
-    ("WrapLayer", "RotateUniformScaleContent", "Content", "Content", true, true),
-    ("WrapLayer", "UniformScaleContent", "Content", "Content", true, true),
-    // ([`CLASS_SUPPLEMENT`]'s AnimationPlayer: the properties AnimationPlayer.yaml lists, each security None there)
-    ("AnimationPlayer", "AnimationContent", "Content", "Content", true, true),
-    ("AnimationPlayer", "AutoPlay", "boolean", "bool", true, true),
-    ("AnimationPlayer", "Enabled", "boolean", "bool", true, true),
-    ("AnimationPlayer", "IsPlaying", "boolean", "bool", true, false),
-    ("AnimationPlayer", "Loop", "boolean", "bool", true, true),
-    ("AnimationPlayer", "Speed", "number", "float", true, true),
-    ("AnimationPlayer", "TimePosition", "number", "double", true, false),
-];
-
-/// Classes neither the dump (0.747) nor rbx-dom's database has that a game script makes in a newer Studio: (class, superclass), creatable,
-/// with the members [`PROPERTY_SUPPLEMENT`] gives them. AnimationPlayer: a Studio 0.751 play test's client and our own automation tool's
-/// server make one (tools/parity/probes/instance_new_refusals.luau) and read its properties (studio_defaults_animation.luau), as Roblox's
-/// reference lists them (AnimationPlayer.yaml, creator-docs 998990ac). Its methods and events are not members yet; ReflectionService does
-/// not list it.
-const CLASS_SUPPLEMENT: &[(&str, &str)] = &[
-    ("AnimationPlayer", "Instance"),
 ];
 
 /// Of [`PROPERTY_SUPPLEMENT`], the read-only ones (no Write permit: "Unable to assign property DeviceTrustLevel. Property is read
 /// only", after the value's cast)
 const READ_ONLY_SUPPLEMENT: &[(&str, &str)] = &[
-    ("AnimationPlayer", "IsPlaying"),
     ("Player", "DeviceTrustLevel"),
     ("Player", "Presence"),
     ("VoiceChatInternal", "VoiceChatState"),
 ];
-
-/// Enums newer than the dump, as the reference lists them: (enum, its items from 0 up)
-const ENUM_SUPPLEMENT: &[(&str, &[&str])] = &[
-    ("PlayerPresence", &["Loading", "Connected"]),
-    ("TextChatCommandMatchMode", &["StartsWith", "Exact", "WholeWord"]),
-];
-
-/// Properties the dump (0.747) lists that a newer Studio has no more: no member of their class, no default, no permit. A Studio 0.751
-/// play test's client and server raise "RotateScaleDeformationMap is not a valid member of WrapLayer" for a read and a write (the
-/// recordings of tools/parity/probes/property_types.luau, capability_properties.luau, readonly_properties.luau), and Roblox's
-/// reference lists neither (WrapLayer.yaml, creator-docs 998990ac).
-const REMOVED_PROPERTIES: &[(&str, &str)] = &[
-    ("WrapLayer", "RotateScaleDeformationMap"),
-    ("WrapLayer", "ScaleOnlyDeformationMap"),
-];
-
-/// A method the dump (0.747) lists that a newer Studio has no more: no member of its class. A client and a server our own automation
-/// tool ran on Studio 0.751 raise "GetDocumentationUrl is not a valid member of HttpRbxApiService" for a read
-/// (tools/parity/probes/method_capabilities_internal.luau).
-pub(crate) const REMOVED_METHODS: &[(&str, &str)] = &[("HttpRbxApiService", "GetDocumentationUrl")];
 
 /// The classes the Instance properties of a class only rbx-dom describes take ([`PropertyInfo::instance_type`]: rbx-dom names
 /// none), as data/reflection-security.json lists them, those a game script may write: (class, property, the class)
@@ -1400,9 +1257,6 @@ impl Reflection {
         use crate::services::reflection_data::caps_of;
         self.restrictions.reserve(CAPABILITY_PROPERTIES.len());
         for &(class, name, read, write, named) in CAPABILITY_PROPERTIES {
-            if REMOVED_PROPERTIES.contains(&(class, name)) {
-                continue;
-            }
             let Some(class) = self.class_id(class) else { continue };
             let name = match self.name_id(name) {
                 Some(id) => id,
@@ -1498,7 +1352,6 @@ impl Reflection {
         if let Ok(database) = rbx_db {
             reflection.load_lune_supplement(database, &mut superclass_names);
         }
-        reflection.add_class_supplement(&mut superclass_names);
         reflection.apply_supplements(&superclass_names);
         reflection.link_aliases();
         timer.stop();
@@ -1525,14 +1378,6 @@ impl Reflection {
         // Enums (enums.luau Define + LoadFromReflection)
         for entry in enums {
             self.define_enum(&entry.name, &entry.items);
-        }
-        for &(enum_name, old, new) in ITEM_RENAMES {
-            if let Some(&id) = self.enum_ids.get(enum_name)
-                && let Some(&item) = self.enums[id as usize].by_name.get(old)
-            {
-                self.enum_items[item as usize].name = new.into();
-                self.enums[id as usize].by_name.insert(new.into(), item);
-            }
         }
         for (enum_name, aliases) in ITEM_ALIASES {
             if let Some(&id) = self.enum_ids.get(*enum_name) {
@@ -1653,35 +1498,9 @@ impl Reflection {
     }
 
     #[inline(never)]
-    /// [`CLASS_SUPPLEMENT`]'s classes, where neither source has them: creatable, as a class only rbx-dom describes is (no permits)
-    fn add_class_supplement(&mut self, superclass_names: &mut Vec<Option<String>>) {
-        for &(class, superclass) in CLASS_SUPPLEMENT {
-            if self.class_ids.contains_key(class) {
-                continue;
-            }
-            let id = self.new_class(class);
-            debug_assert_eq!(superclass_names.len(), id as usize);
-            superclass_names.push(Some(superclass.to_string()));
-            let info = &mut self.classes[id as usize];
-            info.creatable = true;
-            info.serialized = true;
-        }
-        // (one rbx-dom describes without saying so, as data/reflection-security.json does: its Clone raises "cannot be cloned" in a
-        // Studio 0.751 play test's client and server, tools/parity/probes/starting_tree.luau)
-        if let Some(&id) = self.class_ids.get("SerializationService") {
-            self.classes[id as usize].serialized = true;
-        }
-    }
-
     fn apply_supplements(&mut self, superclass_names: &[Option<String>]) {
         // (the rows a dump or rbx-dom lists already: their defaults are that source's, not [`default_supplement`]'s)
         let mut listed: Vec<(&str, &str)> = Vec::new();
-        for (name, items) in ENUM_SUPPLEMENT {
-            if !self.enum_ids.contains_key(*name) {
-                let items: Vec<DumpEnumItem> = items.iter().enumerate().map(|(value, item)| DumpEnumItem { name: (*item).into(), value: value as f64 }).collect();
-                self.define_enum(name, &items);
-            }
-        }
         for (class, name, script_type, engine_type, scriptable, serialized) in PROPERTY_SUPPLEMENT {
             if let Some(&id) = self.class_ids.get(*class) {
                 let known = self.classes[id as usize].own_properties.iter().any(|&index| self.names[self.properties[index as usize].name as usize].as_ref() == *name);
@@ -1753,24 +1572,6 @@ impl Reflection {
             let name = self.intern(name);
             self.classes[id as usize].raw_defaults.get_or_insert_with(FxHashMap::default).insert(name, raw);
         }
-        for &(class, name) in REMOVED_PROPERTIES {
-            let (Some(&id), Some(name)) = (self.class_ids.get(class), self.name_id(name)) else {
-                continue;
-            };
-            let properties = &self.properties;
-            let info = &mut self.classes[id as usize];
-            info.own_properties.retain(|&index| properties[index as usize].name != name);
-            if let Some(defaults) = info.raw_defaults.as_mut() {
-                defaults.remove(&name);
-            }
-        }
-        for &(class, name) in REMOVED_METHODS {
-            let (Some(&id), Some(name)) = (self.class_ids.get(class), self.name_id(name)) else {
-                continue;
-            };
-            self.classes[id as usize].own_methods.retain(|&own| own != name);
-        }
-
         for &(class, name, instance_type) in INSTANCE_TYPE_SUPPLEMENT {
             let own = self.class_ids.get(class).map_or(&[][..], |&id| &self.classes[id as usize].own_properties);
             if let Some(&index) = own.iter().find(|&&index| &*self.names[self.properties[index as usize].name as usize] == name) {
@@ -2585,17 +2386,17 @@ mod tests {
     /// stays for the properties the dump still lacks.
     #[test]
     fn a_dump_that_lists_a_supplemented_property_gives_its_default() {
-        let dump = br#"{"version": "x", "enums": [], "classes": [{"name": "ParticleEmitter", "superclass": "Instance", "serialized": true,
-            "properties": [{"name": "DetailSize", "type": {"script": "NumberSequence", "engine": "NumberSequence"}, "serialized": true}],
-            "defaults": {"DetailSize": {"$t": "NumberSequence", "v": [[0, 2, 0], [1, 2, 0]]}}}]}"#;
+        let dump = br#"{"version": "x", "enums": [], "classes": [{"name": "Player", "superclass": "Instance", "serialized": true,
+            "properties": [{"name": "HasRobloxSubscription", "type": {"script": "boolean", "engine": "bool"}, "serialized": true}],
+            "defaults": {"HasRobloxSubscription": true}}]}"#;
         let reflection = Reflection::from_dump(dump, None).unwrap();
-        let emitter = reflection.class_id("ParticleEmitter").unwrap();
-        let values = |name: &str| match reflection.default_value(emitter, reflection.name_id(name).unwrap()) {
-            Some(crate::value::Value::NumberSequence(sequence)) => sequence.keypoints.iter().map(|point| point.value).collect::<Vec<f32>>(),
+        let player = reflection.class_id("Player").unwrap();
+        let value = |name: &str| match reflection.default_value(player, reflection.name_id(name).unwrap()) {
+            Some(crate::value::Value::Bool(value)) => value,
             other => panic!("{name}: {other:?}"),
         };
-        assert_eq!(values("DetailSize"), [2.0, 2.0], "the dump's");
-        assert_eq!(values("WarpSize"), [1.0, 1.0], "the supplement's");
+        assert!(value("HasRobloxSubscription"), "the dump's");
+        assert!(value("Neutral"), "the supplement's");
     }
 
     /// INSTANCE_TYPE_SUPPLEMENT is what data/reflection-security.json says of the Instance properties rbx-dom alone describes that a

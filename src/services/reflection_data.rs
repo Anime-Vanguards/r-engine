@@ -582,7 +582,7 @@ mod tests {
 
     /// A game script's view of the data (its own set, no Security filter) is data/reflection.json, member for member and permit
     /// for permit: the hidden members data/reflection-security.json adds go in their places without moving another, and the
-    /// counts are a 0.747 client's (660 classes listed, 941 with every capability, 671 whose members a game script may query).
+    /// counts are a 0.751 client's (666 classes listed, 969 with every capability, 677 whose members a game script may query).
     #[test]
     fn a_game_scripts_view_of_the_data_is_the_dump() {
         let data = data();
@@ -617,8 +617,8 @@ mod tests {
             }
         }
         let all = (1u64 << CAPABILITY_ORDER.len()) - 1;
-        assert_eq!(data.classes.iter().filter(|class| class.listed && holds(SCRIPT_CAPS, class.list)).count(), 660);
-        assert_eq!(data.classes.iter().filter(|class| class.listed && holds(all, class.list)).count(), 941);
-        assert_eq!(data.classes.iter().filter(|class| class.answers && holds(SCRIPT_CAPS, class.members)).count(), 671);
+        assert_eq!(data.classes.iter().filter(|class| class.listed && holds(SCRIPT_CAPS, class.list)).count(), 666);
+        assert_eq!(data.classes.iter().filter(|class| class.listed && holds(all, class.list)).count(), 969);
+        assert_eq!(data.classes.iter().filter(|class| class.answers && holds(SCRIPT_CAPS, class.members)).count(), 677);
     }
 }

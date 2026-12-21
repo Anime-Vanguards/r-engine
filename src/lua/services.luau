@@ -5229,15 +5229,6 @@ do
 	end)
 end
 
--- StarterPlayer:GetLoadCharacterLayeredClothing and SetLoadCharacterLayeredClothing, which read and write a property "which isn't
--- scriptable yet": a game script may call neither (Studio 0.751.630, a play test's server: the recording docs_input_play_4, the
--- getter's refusal; the setter's is taken to be the same)
-for _, Name in { "GetLoadCharacterLayeredClothing", "SetLoadCharacterLayeredClothing" } do
-	Method("StarterPlayer", Name, function()
-		error(`The current thread cannot call '{Name}' (lacking capability PluginOrOpenCloud)`, 0)
-	end)
-end
-
 -- Mouse.Icon and UserInputService.MouseIcon: a write of the mouse's Icon is the service's MouseIcon too, and a write of the service's
 -- leaves the mouse's as it was (Studio 0.751.630, the recording docs_input_play_3)
 ContentSetter("Mouse", "Icon", function(_, Value)

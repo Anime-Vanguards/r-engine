@@ -534,8 +534,8 @@ end
 
 /// SecurityCapabilities.fromCurrent answers a game script's set, measured in a playing client and a server, and stays quiet
 /// there; a plugin's set (the edit run context) was not measured, so there it answers the same set and reports itself. A
-/// ReflectionService filter by a SecurityCapabilities value filters quietly (an empty set lists the 157 classes that need no
-/// capability, as a 0.747 client does)
+/// ReflectionService filter by a SecurityCapabilities value filters quietly (an empty set lists the 160 classes that need no
+/// capability, of a 0.751 client's 666)
 #[test]
 fn security_capabilities_from_current_reports_itself_in_the_edit_context() {
     let harness = r#"return function(Context)
@@ -557,7 +557,7 @@ end
         &[],
     );
     assert!(missing_lines(&filtered).is_empty(), "{filtered}");
-    assert_eq!(other_lines(&filtered), ["print: 157 660"]);
+    assert_eq!(other_lines(&filtered), ["print: 160 666"]);
     let edit = run_harness("FromCurrentEdit", harness, &["--mode", "edit", "--run-context", "edit"]);
     assert_eq!(edit["status"], "ok", "{edit}");
     assert_eq!(missing_lines(&edit), ["SecurityCapabilities.fromCurrent is not emulated @ ReplicatedStorage.RInterfaceFixtures.FromCurrentEdit:2"]);

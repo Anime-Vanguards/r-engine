@@ -827,12 +827,6 @@
 			"why": "Studio 0.751's play test has the animation's length (4.3 s) when LoadAnimation returns, on a client and a server, so the reads before it arrives see a loaded track; r-engine's arrives a frame or more later (recording 2026-12-17; an older capture arrived later too, so this may follow Studio's asset cache)"
 		}
 	],
-	"context_action_covers": [
-		{
-			"line": "Enum.UserInputType.Keyboard 268 | ",
-			"why": "Studio 0.751 lists 292 KeyCodes (268 the keyboard's and 24 the gamepad's here) and r-engine's API data, a 0.747 dump, 283 (259 and 24): the nine newer ones are in no public list yet"
-		}
-	],
 	"studio_hip_levels": [
 		{
 			"line": "all-level-height 1 2.40000081 2 0.700000763 -0.299999237 2.40000093 3.40000093 1.02000117 1.02000117 0.360000432 0.230000004 -0.132000148 0.310000002 0.230000004 -0.109999999 0.310000002 0.879923165 0.327579677 0.344131917 -0.372025579 0.92556417 0.0701995343 -0.299999237 2.40000117 3.40000117 0.850000024 1.25 0.300000012 0.230000004 -0.109999999 0.310000002 0.230000004 -0.109999999 0.310000002 0.879923165 0.327579677 0.344131917 -0.372025579 0.92556417 0.0701995343",
@@ -1967,112 +1961,58 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"  fromEnum 473 48 upright false italic true\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"reflection": [
-		{
-			"line": "count 666 643",
-			"why": "Studio 0.751 prints this line; r-engine prints \"count 660 637\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"reflection_members": [
 		{
-			"line": "count Workspace 74 119 13",
-			"why": "Studio 0.751 prints this line; r-engine prints \"count Workspace 75 119 13\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "count Humanoid 67 88 39",
-			"why": "Studio 0.751 prints this line; r-engine prints \"count Humanoid 66 86 39\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "count Player 57 134 51",
-			"why": "Studio 0.751 prints this line; r-engine prints \"count Player 56 133 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "count Players 21 79 29",
-			"why": "Studio 0.751 prints this line; r-engine prints \"count Players 21 78 28\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
 			"line": "method Part:FindFirstChild F{Display=F{},Name=\"FindFirstChild\",Owner=\"Instance\",Parameters=F{F{Name=\"name\",Type=F{EngineType=\"string\",ScriptType=\"string\"}},F{DefaultValue=boolean:false,Name=\"recursive\",Type=F{EngineType=\"bool\",ScriptType=\"boolean\"}}},Permits=F{Call=SC<>,CallParallel=SC<>},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"Instance\",InstanceType=\"Instance\",ScriptType=\"Instance\"}}",
-			"why": "Studio 0.751 prints this line; r-engine prints \"method Part:FindFirstChild F{Display=F{},Name=\"FindFirstChild\",Owner=\"Instance\",Parameters=F{F{Name=\"name\",Type=F{EngineType=\"string\",ScriptType=\"string\"}},F{De...\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
 		},
 		{
 			"line": "method Part:WaitForChild F{Display=F{},Name=\"WaitForChild\",Owner=\"Instance\",Parameters=F{F{Name=\"childName\",Type=F{EngineType=\"string\",ScriptType=\"string\"}},F{Name=\"timeOut\",Type=F{EngineType=\"double\",ScriptType=\"number\"}}},Permits=F{Call=SC<>},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"Instance\",InstanceType=\"Instance\",ScriptType=\"Instance\"}}",
-			"why": "Studio 0.751 prints this line; r-engine prints \"method Part:WaitForChild F{Display=F{},Name=\"WaitForChild\",Owner=\"Instance\",Parameters=F{F{Name=\"childName\",Type=F{EngineType=\"string\",ScriptType=\"string\"}},F{N...\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
 		},
 		{
 			"line": "method Part:Destroy F{Display=F{},Name=\"Destroy\",Owner=\"Instance\",Parameters=F{},Permits=F{Call=SC<>},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"Void\"}}",
-			"why": "Studio 0.751 prints this line; r-engine prints \"method Part:Destroy F{Display=F{},Name=\"Destroy\",Owner=\"Instance\",Parameters=F{},Permits=F{Call=SC<>},ReturnType=F{EngineType=\"Void\"}}\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
 		},
 		{
 			"line": "method Humanoid:LoadAnimation F{Display=F{DeprecationMessage=\"Use `LoadAnimation` instead.\"},Name=\"LoadAnimation\",Owner=\"Humanoid\",Parameters=F{F{Name=\"animation\",Type=F{EngineType=\"Instance\",InstanceType=\"Animation\",ScriptType=\"Instance\"}}},Permits=F{Call=SC<Animation>},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"Instance\",InstanceType=\"AnimationTrack\",ScriptType=\"Instance\"}}",
-			"why": "Studio 0.751 prints this line; r-engine prints \"method Humanoid:LoadAnimation F{Display=F{DeprecationMessage=\"Use `LoadAnimation` instead.\"},Name=\"LoadAnimation\",Owner=\"Humanoid\",Parameters=F{F{Name=\"animatio...\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
 		},
 		{
 			"line": "method Player:Kick F{Display=F{},Name=\"Kick\",Owner=\"Player\",Parameters=F{F{DefaultValue=\"\",Name=\"message\",Type=F{EngineType=\"string\",ScriptType=\"string\"}}},Permits=F{Call=SC<Players | Consequences>},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"Void\"}}",
-			"why": "Studio 0.751 prints this line; r-engine prints \"method Player:Kick F{Display=F{},Name=\"Kick\",Owner=\"Player\",Parameters=F{F{DefaultValue=\"\",Name=\"message\",Type=F{EngineType=\"string\",ScriptType=\"string\"}}},Perm...\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
 		},
 		{
 			"line": "method Selection:Get F{Display=F{},Name=\"Get\",Owner=\"Selection\",Parameters=F{},Permits=F{},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"Instances\",InstanceType=\"Instance\",ScriptType=\"Instances\"}}",
-			"why": "Studio 0.751 prints this line; r-engine prints \"method Selection:Get F{Display=F{},Name=\"Get\",Owner=\"Selection\",Parameters=F{},Permits=F{},ReturnType=F{EngineType=\"Instances\",InstanceType=\"Instance\",ScriptTyp...\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
 		},
 		{
 			"line": "method HttpService:JSONEncode F{Display=F{},Name=\"JSONEncode\",Owner=\"HttpService\",Parameters=F{F{Name=\"input\",Type=F{EngineType=\"Variant\"}}},Permits=F{Call=SC<>,CallParallel=SC<>},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"string\",ScriptType=\"string\"}}",
-			"why": "Studio 0.751 prints this line; r-engine prints \"method HttpService:JSONEncode F{Display=F{},Name=\"JSONEncode\",Owner=\"HttpService\",Parameters=F{F{Name=\"input\",Type=F{EngineType=\"Variant\"}}},Permits=F{Call=SC<>...\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
 		},
 		{
 			"line": "method Workspace:GetPartBoundsInBox F{Display=F{},Name=\"GetPartBoundsInBox\",Owner=\"WorldRoot\",Parameters=F{F{Name=\"cframe\",Type=F{EngineType=\"CoordinateFrame\",ScriptType=\"CFrame\"}},F{Name=\"size\",Type=F{EngineType=\"Vector3\",ScriptType=\"Vector3\"}},F{DefaultValue=OverlapParams:OverlapParams{MaxParts=0, Tolerance=0, BruteForceAllSlow=false, RespectCanCollide=false, CollisionGroup=Default, FilterDescendantsInstances={}},Name=\"overlapParams\",Type=F{EngineType=\"OverlapParams\",ScriptType=\"OverlapParams\"}}},Permits=F{Call=SC<>,CallParallel=SC<>},ReleaseState=\"Stable\",ReturnType=F{EngineType=\"Instances\",InstanceType=\"BasePart\",ScriptType=\"Instances\"}}",
-			"why": "Studio 0.751 prints this line; r-engine prints \"method Workspace:GetPartBoundsInBox F{Display=F{},Name=\"GetPartBoundsInBox\",Owner=\"WorldRoot\",Parameters=F{F{Name=\"cframe\",Type=F{EngineType=\"CoordinateFrame\",S...\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "security none 160 Part:-nil/ok nil Workspace:c52/ok #119 Player:-nil/ok nil CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-13/ok #53 NetworkClient:-nil/ok nil",
-			"why": "Studio 0.751 prints this line; r-engine prints \"security none 157 Part:-nil/ok nil Workspace:c53/ok #119 Player:-nil/ok nil CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-13/ok #53 NetworkClient:-ni...\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "security basic 252 Part:c92/ok #77 Workspace:c63/ok #119 Player:-nil/ok nil CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-13/ok #53 NetworkClient:-nil/ok nil",
-			"why": "Studio 0.751 prints this line; r-engine prints \"security basic 249 Part:c92/ok #77 Workspace:c64/ok #119 Player:-nil/ok nil CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-13/ok #53 NetworkClient:-ni...\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "security current 666 Part:c94/ok #77 Workspace:c74/ok #119 Player:-57/ok #134 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-24/ok #53 NetworkClient:-11/ok #44",
-			"why": "Studio 0.751 prints this line; r-engine prints \"security current 660 Part:c94/ok #77 Workspace:c75/ok #119 Player:-56/ok #133 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-24/ok #53 NetworkClient:-...\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "security current-Basic 544 Part:-nil/ok nil Workspace:c63/ok #119 Player:-57/ok #134 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-24/ok #53 NetworkClient:-11/ok #44",
-			"why": "Studio 0.751 prints this line; r-engine prints \"security current-Basic 538 Part:-nil/ok nil Workspace:c64/ok #119 Player:-56/ok #133 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-24/ok #53 NetworkC...\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "security current+Plugin 701 Part:c95/ok #77 Workspace:c75/ok #119 Player:-58/ok #134 CoreGui:c13/ok #47 Studio:-128/ok #43 UserGameSettings:-25/ok #53 NetworkClient:c12/ok #44",
-			"why": "Studio 0.751 prints this line; r-engine prints \"security current+Plugin 693 Part:c95/ok #77 Workspace:c76/ok #119 Player:-57/ok #133 CoreGui:c13/ok #47 Studio:-128/ok #43 UserGameSettings:-25/ok #53 NetworkCl...\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "security current+WritePlayer 667 Part:c94/ok #77 Workspace:c74/ok #119 Player:c57/ok #134 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-24/ok #53 NetworkClient:-11/ok #44",
-			"why": "Studio 0.751 prints this line; r-engine prints \"security current+WritePlayer 661 Part:c94/ok #77 Workspace:c75/ok #119 Player:c56/ok #133 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-24/ok #53 Net...\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "security current+RobloxScript 860 Part:c97/ok #77 Workspace:c79/ok #119 Player:-73/ok #134 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-85/ok #53 NetworkClient:-13/ok #44",
-			"why": "Studio 0.751 prints this line; r-engine prints \"security current+RobloxScript 844 Part:c97/ok #77 Workspace:c80/ok #119 Player:-72/ok #133 CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-85/ok #53 Ne...\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "security unassigned 160 Part:-nil/ok nil Workspace:c52/ok #119 Player:-nil/ok nil CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-13/ok #53 NetworkClient:-nil/ok nil",
-			"why": "Studio 0.751 prints this line; r-engine prints \"security unassigned 157 Part:-nil/ok nil Workspace:c53/ok #119 Player:-nil/ok nil CoreGui:-nil/ok nil Studio:-nil/ok nil UserGameSettings:-13/ok #53 NetworkClie...\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
 		},
 		{
 			"line": "security all 966 Part:c110/ok #77 Workspace:c120/ok #119 Player:c98/ok #134 CoreGui:c25/ok #47 Studio:-235/ok #43 UserGameSettings:-99/ok #53 NetworkClient:c23/ok #44",
-			"why": "Studio 0.751 prints this line; r-engine prints \"security all 941 Part:c110/ok #77 Workspace:c120/ok #119 Player:c96/ok #133 CoreGui:c25/ok #47 Studio:-229/ok #43 UserGameSettings:-99/ok #53 NetworkClient:c23/...\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
 		},
 		{
 			"line": "all classes 966 F{Display=F{Category=\"General\"},Name=\"CoreGui\",Permits=F{GetService=SC<Plugin | UI>},Superclass=\"BasePlayerGui\"} F{Name=\"Player\",Permits=F{New=SC<WritePlayer | Players>},Superclass=\"Instance\"}",
-			"why": "Studio 0.751 prints this line; r-engine prints \"all classes 941 F{Display=F{Category=\"General\"},Name=\"CoreGui\",Permits=F{GetService=SC<Plugin | UI>},Superclass=\"BasePlayerGui\"} F{Name=\"Player\",Permits=F{New=S...\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
 		},
 		{
 			"line": "subclasses HSRDataContentProvider,MeshContentProvider,SlimContentProvider,SolidModelContentProvider,WrapContentProvider 635 35 true true",
-			"why": "Studio 0.751 prints this line; r-engine prints \"subclasses HSRDataContentProvider,MeshContentProvider,SlimContentProvider,SolidModelContentProvider,WrapContentProvider 614 32 true true\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
 		},
 		{
 			"line": "view default classes 666 c01bee7a properties 677 e98c38ae methods 677 ba8ff477 events 677 9cd5e10f",
-			"why": "Studio 0.751 prints this line; r-engine prints \"view default classes 660 1510b30b properties 671 d0f5770c methods 671 8dc18a50 events 671 c1671a7d\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
 		},
 		{
 			"line": "view all classes 966 fd976e14 properties 979 a608ac1b methods 979 784b4402 events 979 227ffcc8",
-			"why": "Studio 0.751 prints this line; r-engine prints \"view all classes 941 f92740aa properties 954 cd75f847 methods 954 20737742 events 954 082d05a0\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "Studio 0.751.630.7511057's recording: the API data is 0.751.0.7511587's, which lists 969 classes with every capability where that build listed 966, and a method's entry has a ReleaseState field the data does not hold yet"
 		}
 	],
 	"script_starts": [

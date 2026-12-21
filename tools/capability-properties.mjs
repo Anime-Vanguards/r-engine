@@ -64,27 +64,16 @@ const out = [
 ].join("\n");
 
 // Methods a game script calls though their permits name RobloxScript (measured in a 0.747 and a 0.748 playing client and server: every
-// other method reached is refused exactly when its Call permit needs a capability a game script lacks; AudioEmitter's and
-// AudioListener's GetWorldCFrame in Studio 0.751, a play test's client and our own automation tool's server:
-// tools/parity/probes/audio_attenuation.luau)
+// other method reached is refused exactly when its Call permit needs a capability a game script lacks).
 const CALLABLE = new Set([
-	...[
-		"GetAudioProcessingSettings", "GetMicDevices", "GetParticipants", "GetVoiceChatApiVersion", "GetVoiceChatAvailable", "IsPublishPaused",
-		"IsSubscribePaused", "IsVoiceEnabledForUserIdAsync", "JoinByGroupId", "JoinByGroupIdToken", "Leave", "PublishPause", "SetMicDevice",
-		"SubscribePause", "SubscribePauseAll",
-	].map((name) => `VoiceChatInternal.${name}`),
-	"AudioEmitter.GetWorldCFrame",
-	"AudioListener.GetWorldCFrame",
-]);
-// Methods Studio 0.751 answers otherwise than the 0.747 data: one that is no member any more, and one that needs another capability (a
-// client and a server our own automation tool ran: tools/parity/probes/method_capabilities_internal.luau; a Studio play test's:
-// method_capabilities.luau)
-const REMOVED = new Set(["HttpRbxApiService.GetDocumentationUrl"]);
-const NEEDS = new Map([["HttpService.RequestAccessTokenScopesAsync", "PluginOrOpenCloud"], ["InstanceRegistryService.GetIdentity", "PluginOrOpenCloud"]]);
+	"GetAudioProcessingSettings", "GetMicDevices", "GetParticipants", "GetVoiceChatApiVersion", "GetVoiceChatAvailable", "IsPublishPaused",
+	"IsSubscribePaused", "IsVoiceEnabledForUserIdAsync", "JoinByGroupId", "JoinByGroupIdToken", "Leave", "PublishPause", "SetMicDevice",
+	"SubscribePause", "SubscribePauseAll",
+].map((name) => `VoiceChatInternal.${name}`));
 const methods = new Map();
 for (const c of [...security.classes, ...security.extend]) {
 	const permits = [...(c.methods || []).map((m) => [m.name, m.permits]), ...Object.entries(c.permits?.methods || {})];
-	for (const [name, { Call: call }] of permits) if (refusable(call) && !CALLABLE.has(`${c.name}.${name}`) && !REMOVED.has(`${c.name}.${name}`)) methods.set(`${c.name}.${name}`, [c.name, name, NEEDS.get(`${c.name}.${name}`) ?? lacked(call).join(" | ")]);
+	for (const [name, { Call: call }] of permits) if (refusable(call) && !CALLABLE.has(`${c.name}.${name}`)) methods.set(`${c.name}.${name}`, [c.name, name, lacked(call).join(" | ")]);
 }
 const calls = [...methods.values()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
 const callsText = [

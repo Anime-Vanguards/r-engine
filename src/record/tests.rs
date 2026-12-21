@@ -2058,7 +2058,7 @@ fn a_font_change_is_recorded() {
     assert!(summary["unsupported"].as_array().unwrap().is_empty(), "{summary}");
 }
 
-/// A ParticleEmitter's Detail & Warp members (0.749's beta, which r-engine's dump lacks: reflection.rs PROPERTY_SUPPLEMENT) reach
+/// A ParticleEmitter's Detail & Warp members (0.749's beta, in the API data since 0.751) reach
 /// the render: the scene holds what the emitter appeared with, its defaults too, and the playback sets what a script changes later.
 #[test]
 fn a_particle_emitters_detail_and_warp_members_are_recorded() {

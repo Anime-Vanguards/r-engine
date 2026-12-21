@@ -66,9 +66,7 @@ fn find_exact(class: &str, name: &str) -> Option<Listed> {
         if let Some(property) = members.properties.iter().find(|property| &*property.name == name) {
             return listed(&property.name, Kind::Property, self::need(&property.permits, "Read"));
         }
-        // (a method a newer Studio has no more is no member: reflection.rs REMOVED_METHODS)
-        let removed = crate::reflection::REMOVED_METHODS.contains(&(&*class.name, name));
-        if let Some(method) = members.methods.iter().find(|method| &*method.name == name && !removed) {
+        if let Some(method) = members.methods.iter().find(|method| &*method.name == name) {
             return listed(&method.name, Kind::Method, self::need(&method.permits, "Call"));
         }
         if let Some(event) = members.events.iter().find(|event| &*event.name == name) {

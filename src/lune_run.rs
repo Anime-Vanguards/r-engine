@@ -3140,21 +3140,28 @@ print("OK")
         /// under no name: newer than the database, so Lune's Enum cannot make them.
         #[rustfmt::skip]
         const NEWER_THAN_DATABASE: &[&str] = &[
-            "AudioSortType", "AvatarEffectType", "AvatarSettingsTouchAndQueryDetectionMode", "ExperienceRatingResult",
-            "FeatureChannelEncoding", "FeatureMatchingSource", "FeatureNormalization", "FeatureSelectionMode", "FollowTwistBoneAxisMode",
-            "GameDownloadPhase", "GameDownloadResult", "GameDownloadStartResult", "GuiNavigationDirection", "MetadataFieldType",
-            "OrthographicMode", "ParticleEmitter2DEmissionMode", "PlayerDeviceTrustDecision", "PlayerDeviceTrustLevel", "PlayerPresence",
-            "ProjectionType", "ReplicationMode", "RobuxTransferEligibility", "SerializationFormat", "TestCaseStatus", "TestRunStatus",
-            "TextChatCommandMatchMode", "UIBlurStrength",
-            "VRPresentationMode",
+            "AccountLinkAvailability", "AudioSortType", "AvatarEffectType", "AvatarSettingsTouchAndQueryDetectionMode",
+            "CameraRotateCursorLock", "ContentExportFormat", "ContentExportIssue", "ExperienceRatingResult", "FeatureChannelEncoding",
+            "FeatureMatchingSource", "FeatureNormalization", "FeatureSelectionMode", "FollowTwistBoneAxisMode", "GameDownloadPhase",
+            "GameDownloadResult", "GameDownloadStartResult", "GuiNavigationDirection", "LightAttenuationMode", "MemoryPressure",
+            "MergeConflictType", "MetadataFieldType", "NavigationGenerationScope", "NavigationModifierMode", "NavigationPathFollowerStatus",
+            "NavigationPathStatus", "OrthographicMode", "ParticleEmitter2DEmissionMode", "PlayerDeviceTrustDecision",
+            "PlayerDeviceTrustLevel", "PlayerPresence", "ProjectionType", "PromptAccountLinkResult", "ReplicationMode",
+            "RobuxTransferEligibility", "SerializationFormat", "SlimEligibilityProblemType", "StudioCameraMode", "SyncConflictResolution",
+            "TestCaseStatus", "TestRunStatus", "TextChatCommandMatchMode", "UIBlurStrength", "UIInteractionMode", "VRPresentationMode",
+            "VirtualFileAccessMode", "WindowFullscreenMethod",
             // items
-            "AnimationValueNodeType.FeatureMatching", "AppShellActionType.CampaignPageLoaded", "AppShellActionType.TapCampaignPageTab",
-            "AssetType.AnimatedImage", "AssetType.ComputeFunction", "AssetType.SpawnEffect", "AvatarAssetType.SpawnEffect",
-            "AvatarSettingsHitAndTouchDetectionMode.UseHitbox", "EasingStyle.Bezier", "EasingStyle.Spring", "FriendsCallingEndReason.NoReason",
-            "ImageCombineType.Darken", "ImageCombineType.Difference", "ImageCombineType.HardLight", "ImageCombineType.Lighten",
-            "ImageCombineType.Overlay", "ImageCombineType.Screen", "ImageCombineType.SoftLight", "PartType.Capsule",
-            "PioneerSource.RobloxPioneerTest",
-            "InputActionType.CFrame",
+            "AnimationNodeType.CompositeNode", "AnimationValueNodeType.FeatureMatching", "AppShellActionType.CampaignPageLoaded",
+            "AppShellActionType.TapCampaignPageTab", "AssetType.AnimatedImage", "AssetType.ComputeFunction", "AssetType.SpawnEffect",
+            "AvatarAssetType.SpawnEffect", "AvatarSettingsHitAndTouchDetectionMode.UseHitbox", "ConnectionError.ServerOutOfMemory",
+            "DomainType.Global", "DomainType.Group", "EasingStyle.Bezier", "EasingStyle.Spring", "EngineFolder.ClientSettings",
+            "FriendsCallingEndReason.NoReason", "ImageCombineType.Darken", "ImageCombineType.Difference", "ImageCombineType.HardLight",
+            "ImageCombineType.Lighten", "ImageCombineType.Overlay", "ImageCombineType.Screen", "ImageCombineType.SoftLight",
+            "InputActionType.CFrame", "InternalVideoUsage.InterstitialAd", "KeyCode.Gravity", "KeyCode.LinearAcceleration",
+            "KeyCode.PitchRate", "KeyCode.PitchTilt", "KeyCode.RollRate", "KeyCode.RollTilt", "KeyCode.RotationRate",
+            "KeyCode.SpatialOrientation", "KeyCode.YawRate", "MergeStatus.Recovering", "ModerationResultLabel.Bullying",
+            "ModerationResultLabel.Discrimination", "ModerationResultLabel.HighSeverity", "ModerationResultLabel.RomanticOrSexual",
+            "ModerationResultLabel.Violence", "PartType.Capsule", "PioneerSource.RobloxPioneerTest", "TextInputType.AlphanumericCode",
         ];
         let reflection = crate::reflection::Reflection::shared().unwrap();
         let mut names = Vec::new();

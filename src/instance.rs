@@ -41,10 +41,7 @@ pub enum WriteGate {
 /// Properties reflection.rs CAPABILITY_PROPERTIES gates that r-engine leaves as they were (measured in Roblox 0.747, a client and a server):
 /// - GuiService.CoreGuiNavigationEnabled reads and writes for a game script though its Read permit names RobloxScript, and
 ///   VoiceChatInternal.VoiceChatState refuses a read with "VoiceChatInternal API security check failed" and a write as read only: their
-///   own behaviours say so (reflection.rs PROPERTY_SUPPLEMENT, services/mod.rs install_gui_and_input);
-/// - DoubleSided of the six handle adornments that have it: a 0.748 client (the live one's version) and its server let a game script read
-///   and write it (a plain bool property, false: tools/parity/probes/capability_0748.luau), where 0.747's needed RobloxScript and the dump,
-///   ReflectionService's answers too, still says so.
+///   own behaviours say so (reflection.rs PROPERTY_SUPPLEMENT, services/mod.rs install_gui_and_input).
 ///
 /// A script's Source is not among them: it is gated as a client gates it. A game script's read and write raise "The current thread
 /// cannot read 'Source' (lacking capability PluginOrOpenCloud)" (and "write"), before a child of the name is looked for, before the
@@ -53,29 +50,6 @@ pub enum WriteGate {
 const OPEN_PROPERTIES: &[(&str, &str)] = &[
     ("GuiService", "CoreGuiNavigationEnabled"),
     ("VoiceChatInternal", "VoiceChatState"),
-    ("BoxHandleAdornment", "DoubleSided"),
-    ("ConeHandleAdornment", "DoubleSided"),
-    ("CylinderHandleAdornment", "DoubleSided"),
-    ("ImageHandleAdornment", "DoubleSided"),
-    ("PyramidHandleAdornment", "DoubleSided"),
-    ("SphereHandleAdornment", "DoubleSided"),
-    // (AnimationPlayer's documented properties, RobloxScript's in 0.747's permits and security None in Roblox's reference: a Studio 0.751
-    // play test's client and our own automation tool's server read each, tools/parity/probes/studio_defaults_animation.luau)
-    ("AnimationPlayer", "AnimationContent"),
-    ("AnimationPlayer", "AutoPlay"),
-    ("AnimationPlayer", "Enabled"),
-    ("AnimationPlayer", "IsPlaying"),
-    ("AnimationPlayer", "Loop"),
-    ("AnimationPlayer", "Speed"),
-    ("AnimationPlayer", "TimePosition"),
-];
-
-/// Properties a game script writes in a newer Studio though the dump (0.747) gives it no Write permit, so it reads as read only, and the
-/// security data's Write permit needs a capability a game script lacks: WrapLayer.TargetShaping's named Plugin in 0.747, and a Studio
-/// 0.751 play test's client and our own automation tool's server write it from a game script, the reference giving it write security None
-/// (tools/parity/probes/capability_properties.luau). Its Read permit stays as it is.
-const GRANTED_WRITES: &[(&str, &str)] = &[
-    ("WrapLayer", "TargetShaping"),
 ];
 
 /// Properties a client refuses a game script's write of, before the value is cast, with a capability their permits do not name (measured,
@@ -237,7 +211,6 @@ impl Engine {
         }
         let Member::Property { property, getter, setter, .. } = member else { return member };
         let write = match restriction.write {
-            _ if GRANTED_WRITES.iter().any(|&(owner, property)| declared(owner, property)) => WriteGate::Granted,
             Some(need) => match lacking(need) {
                 Some(capability) => WriteGate::Refused(capability),
                 None => WriteGate::Granted,
@@ -307,8 +280,6 @@ const MADE_SERVICES: &[&str] = &["HeightmapImporterService", "MemoryStoreService
 /// code, r-engine's edit run context, holds Plugin). Player's (WritePlayer) is refused at identity 4 too, before the parent argument is
 /// looked at (measured likewise, the command bar's identity: tools/parity/probes/player_new.luau): a play run's harness lets players
 /// in with Context.Join (record/run.rs). The edit run context still makes one (Studio's edit mode is not measured).
-/// AnimationPlayer's New permit (RobloxScript in 0.747) is no longer one: a Studio 0.751 play test's client and our own automation tool's
-/// server make one (tools/parity/probes/instance_new_refusals.luau; reflection.rs CLASS_SUPPLEMENT).
 const NEW_PERMITS: &[(&str, &str)] = &[
     ("AvatarAbilityRules", "RobloxScript"),
     ("Breakpoint", "RobloxScript"),
