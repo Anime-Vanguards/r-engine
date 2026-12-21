@@ -447,6 +447,20 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             Ok(())
         })?,
     )?;
+    // MaterialService:GetMaterialVariant: the variant that counts for a name and a material's name (derived.rs counting_variant)
+    let e = engine.clone();
+    r.set(
+        "CountingVariant",
+        super::lua_fn(lua, move |lua, (service, name, material): (LuaValue, LuaString, String)| {
+            let service = instance_of(&service)?;
+            let (Some(names), Some(material)) = (crate::derived::VariantNames::of(&e.reflection), e.reflection.enum_item("Material", &material)) else { return Ok(LuaValue::Nil) };
+            let found = crate::derived::counting_variant(&e.state.borrow().dom, &names, service, &name.as_bytes(), material);
+            match found {
+                Some(id) => instance_value(lua, &e, id),
+                None => Ok(LuaValue::Nil),
+            }
+        })?,
+    )?;
     let e = engine.clone();
     r.set(
         "RawGet",

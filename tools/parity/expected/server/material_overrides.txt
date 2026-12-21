@@ -1,0 +1,23 @@
+# engine: Roblox Studio 0.752.400.7521760 (--headless), a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; frame time 240.7 fps (mean 4.15 ms, sd 1.04 ms, 1.00-6.97 ms over 60 Heartbeats) / 241.1 fps (mean 4.15 ms, sd 0.68 ms, 2.98-5.01 ms over 60 Heartbeats); recording parity-server/material_overrides/2026-12-20-194934-3d74c4
+# captured: 2026-12-20
+at first [Plastic] [Wood]
+a variant that is not there [Nowhere] nil
+a variant of another material [Probe] nil
+its own name [Wood]
+no name []
+set [Probe] first
+renamed [Probe] nil first
+renamed, later [Probe] nil first
+named back [Probe] first nil
+taken out [Probe] nil
+taken out, later [Probe] nil
+put back [Probe] first
+two of the name second
+the first renamed second first
+the first named back second
+the second put in again second
+the first put in again second
+the second destroyed first
+both destroyed [Probe] nil
+as at first [Plastic]
+Changed 0 

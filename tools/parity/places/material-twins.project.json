@@ -1,0 +1,38 @@
+{
+	"name": "material-twins",
+	"tree": {
+		"$className": "DataModel",
+		"MaterialService": {
+			"A": {
+				"$className": "Folder",
+				"Meadow": {
+					"$className": "MaterialVariant",
+					"$properties": {
+						"BaseMaterial": "Brick",
+						"StudsPerTile": 1
+					}
+				}
+			},
+			"B": {
+				"$className": "Folder",
+				"Meadow": {
+					"$className": "MaterialVariant",
+					"$properties": {
+						"BaseMaterial": "Brick",
+						"StudsPerTile": 2
+					}
+				}
+			},
+			"C": {
+				"$className": "Folder",
+				"Meadow": {
+					"$className": "MaterialVariant",
+					"$properties": {
+						"BaseMaterial": "Brick",
+						"StudsPerTile": 3
+					}
+				}
+			}
+		}
+	}
+}

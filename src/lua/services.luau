@@ -2773,8 +2773,8 @@ end)
 -- "" too); Neon, Glass, ForceField, Air and Water refuse ("GetBaseMaterialOverride failed: Material 'Neon' is not supported.").
 -- An override is the service's own property of that material (BrickName), where a place file saves it; scripts reach it through
 -- these two methods alone ("not scriptable but can read and write using" them: the class's reference page).
--- GetMaterialVariant(material, name) finds a MaterialVariant of that name and base material anywhere under MaterialService, the
--- last one there of two (not under the Workspace); the material is an item, its name or its value. What an override draws is the
+-- GetMaterialVariant(material, name) finds a MaterialVariant of that name and base material anywhere under MaterialService (not
+-- under the Workspace), of several the one made last (R.CountingVariant); the material is an item, its name or its value. What an override draws is the
 -- renderer's.
 local UnsupportedMaterials = { Neon = true, Glass = true, ForceField = true, Air = true, Water = true }
 local function OverrideMaterial(Name, ...)
@@ -2795,13 +2795,7 @@ Method("MaterialService", "SetBaseMaterialOverride", function(Self, Material, Na
 end)
 Method("MaterialService", "GetMaterialVariant", function(Self, ...)
 	local Material, Name = CastAll({ { "Material" }, { "string" } }, ...)
-	local Found = nil
-	for _, Descendant in Self:GetDescendants() do
-		if Descendant:IsA("MaterialVariant") and Descendant.Name == Name and Descendant.BaseMaterial == Material then
-			Found = Descendant
-		end
-	end
-	return Found
+	return R.CountingVariant(Self, Name, Material.Name)
 end)
 
 -- A Tool's Activate and Deactivate fire Activated and Deactivated when it is equipped (in a model with a Humanoid that holds it:

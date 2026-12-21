@@ -268,8 +268,8 @@ pub(crate) fn material_variant_physics() -> bool {
 /// the part's MaterialVariant name and its Material as BaseMaterial, anywhere under MaterialService), and it counts only
 /// when its CustomPhysicalProperties is set with explicit values. A part's own CustomPhysicalProperties comes first (the
 /// reference pages of MaterialVariant.CustomPhysicalProperties and BasePart.CurrentPhysicalProperties). Pending a new
-/// recording of tools/parity/probes/studio_material_variant_physics.luau: of two matching variants the one added last
-/// counts, and CurrentPhysicalProperties follows an edit to the variant at once. Its takes of 2026-12-18
+/// recording of tools/parity/probes/studio_material_variant_physics.luau: CurrentPhysicalProperties follows an edit to the
+/// variant at once. Of two matching variants the one made last counts ([`counting_variant`]). Its takes of 2026-12-18
 /// (automation/server/studio_material_variant_physics/20261218T165540Z-a93a and
 /// automation/client/studio_material_variant_physics/20261218T171416Z-9a0c) came from places that held two probes,
 /// quarantined on 2026-12-19. Unverified in Studio: how a part slides on its variant's friction. r-engine's simulation does
@@ -283,15 +283,27 @@ pub(crate) fn material_variant_properties<'a>(dom: &'a crate::dom::Dom, names: &
     let mut game = part;
     while let Some(parent) = dom.at(game).parent { game = parent; }
     let service = dom.at(game).children.iter().copied().find(|&child| dom.at(child).class == names.service)?;
-    let found = dom.descendants_where(service, |obj| obj.class == names.variant_class).into_iter().filter(|&id| {
-        dom.at(id).name.as_bytes() == wanted.as_bytes()
-            && dom.raw_get(id, names.base_material).and_then(Value::as_enum).unwrap_or(names.plastic) == material
-    }).last()?;
+    let found = counting_variant(dom, names, service, wanted.as_bytes(), material)?;
     match dom.raw_get(found, names.custom)? {
         value @ Value::Dom(variant) if matches!(**variant, Variant::PhysicalProperties(dom::PhysicalProperties::Custom(_))) => Some(value),
         value @ Value::Lua(_) => Some(value),
         _ => None,
     }
+}
+
+/// The MaterialVariant that counts for `name` and `material` under `service` (MaterialService:GetMaterialVariant's answer, what a part
+/// draws and takes the physical properties of): of those anywhere under it with that name and BaseMaterial, the one made last,
+/// wherever it is and whenever it came in or took the name (measured, Studio 0.752, client and server alike:
+/// tools/parity/probes/material_variant_twins.luau; a place's own are made in its file's order, and its clients' copies too:
+/// loopback/material_variant_twins_place.luau). A clone is made when it is cloned.
+pub(crate) fn counting_variant(dom: &crate::dom::Dom, names: &VariantNames, service: InstanceId, name: &[u8], material: crate::reflection::EnumItemId) -> Option<InstanceId> {
+    let matches = |id: InstanceId| dom.at(id).name.as_bytes() == name && variant_material(dom, names, id) == material;
+    dom.descendants_where(service, |obj| obj.class == names.variant_class).into_iter().filter(|&id| matches(id)).max_by_key(|&id| dom.at(id).serial)
+}
+
+/// A MaterialVariant's BaseMaterial (Plastic, its default, where it holds none)
+pub(crate) fn variant_material(dom: &crate::dom::Dom, names: &VariantNames, variant: InstanceId) -> crate::reflection::EnumItemId {
+    dom.raw_get(variant, names.base_material).and_then(Value::as_enum).unwrap_or(names.plastic)
 }
 
 /// Each Material's physical properties as PhysicalProperties.new(material) gives them in a playing client (density, friction,

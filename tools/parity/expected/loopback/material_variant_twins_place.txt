@@ -1,0 +1,10 @@
+# engine: Roblox Studio 0.752.400.7521760 (--headless), a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts; client view 1920x1080 at device scale 1); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, 3 sessions agree; frame time 239.6 fps (mean 4.17 ms, sd 0.78 ms, 2.83-6.02 ms over 60 Heartbeats) / 239.3 fps (mean 4.18 ms, sd 0.85 ms, 2.98-7.00 ms over 60 Heartbeats) / 240.8 fps (mean 4.15 ms, sd 0.87 ms, 2.80-6.04 ms over 60 Heartbeats); recording parity-loopback/material_variant_twins_place/2026-12-20-224626-71d7f5
+# captured: 2026-12-20
+server: from the place: counts 3 of 1 2 3
+server: the one that counts out: counts 2 of 1 2
+server: and back: counts 3 of 1 2 3
+server: a clone added: counts 9 of 1 2 3 9
+client: from the place: counts 3 of 1 2 3
+client: the one that counts out: counts 2 of 1 2
+client: and back: counts 3 of 1 2 3
+client: a clone added: counts 9 of 1 2 3 9

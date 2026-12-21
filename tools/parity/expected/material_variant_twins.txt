@@ -1,0 +1,22 @@
+# engine: Roblox Studio 0.752.400.7521760 (--headless), a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1), two sessions agree; frame time 238.8 fps (mean 4.19 ms, sd 0.89 ms, 1.00-7.38 ms over 60 Heartbeats) / 240.4 fps (mean 4.16 ms, sd 0.91 ms, 2.00-6.02 ms over 60 Heartbeats); recording parity/material_variant_twins/2026-12-20-224619-af2b1e
+# captured: 2026-12-20
+came in 1 2 3 4 5 6 counts 1 2 3 4 5 6
+a frame later 6
+the one that counts taken out each time 6 5 4 3 2 1 nil
+came in 6 5 4 3 2 1 counts 6 6 6 6 6 6
+a frame later 6
+the one that counts taken out each time 6 5 4 3 2 1 nil
+came in 4 1 6 2 5 3 counts 4 4 6 6 6 6
+a frame later 6
+the one that counts taken out each time 6 5 4 3 2 1 nil
+came in 3 6 1 5 2 4 counts 3 6 6 6 6 6
+a frame later 6
+the one that counts taken out each time 6 5 4 3 2 1 nil
+in two Folders 4
+and beside them 4
+the first Folder out 3
+and back 4
+a clone made last 9
+and its original 9
+the clone gone 2
+named 3 1 2 3 3 3
