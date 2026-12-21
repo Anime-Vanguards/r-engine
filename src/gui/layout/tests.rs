@@ -1787,7 +1787,7 @@ fn automatic_line_alignment_stretches_with_any_cross_flex() {
 #[test]
 fn the_inspect_calls_check_what_they_are_given() {
     documented(
-        r#"
+        r##"
         local GuiService = game:GetService("GuiService") :: any
         local function Error(Name, ...)
             local Ok, Why = pcall(GuiService[Name], GuiService, ...)
@@ -1810,7 +1810,7 @@ fn the_inspect_calls_check_what_they_are_given() {
         Is("Argument 1 missing or nil", User, nil)
         Is("GuiService:InspectPlayerFromHumanoidDescription - Expected a HumanoidDescription object.", Description, Instance.new("Part"), "Probe")
         Is("GuiService:InspectPlayerFromHumanoidDescription - Expected a HumanoidDescription object.", Description, nil, "Probe")
-        Is("Argument 2 missing or nil", Description, Instance.new("HumanoidDescription"), nil)"#,
+        Is("Argument 2 missing or nil", Description, Instance.new("HumanoidDescription"), nil)"##,
     );
 }
 
