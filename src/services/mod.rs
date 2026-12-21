@@ -1142,6 +1142,10 @@ pub fn install(engine: &Rc<Engine>) {
     // Actor messages (lua/actors.rs)
     crate::lua::actors::install(engine, &mut behaviors);
     crate::scripts::install(engine);
+    // Studio 0.751 and 0.752 refuse the call before reading either argument (docs/engine.md, ScriptService).
+    if let (Some(service), Some(n)) = (class(&reflection, "ScriptService"), name(&reflection, "ResolveModulePath")) {
+        behaviors.add_method(service, n, method(|_, _, _, _| crate::lua::raise_at_caller("ScriptService:ResolveModulePath is not enabled")));
+    }
 
     // TweenService, Instance:QueryDescendants, AnimationTracks
     tween::install(engine, &mut behaviors);

@@ -95,7 +95,6 @@ const SWITCHED_OFF: &[(&str, &str)] = &[
     ("ModerationService", "MockViolationCallbackAsync"),
     ("OpenCloudService", "GetApiV1"),
     ("QueueService", "GetStandardQueue"),
-    ("ScriptService", "ResolveModulePath"),
     ("SocialService", "PromptRateExperienceAsync"),
     ("Terrain", "IterateVoxelsAsync_beta"),
     ("Terrain", "ModifyVoxelsAsync_beta"),

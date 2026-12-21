@@ -2700,6 +2700,53 @@ return M]])
     assert_eq!(output[2], "print: ReplicatedStorage.Probes.Chunk:4 function trace");
 }
 
+// Studio 0.751 and 0.752 play tests, client and server (docs/engine.md, ScriptService).
+#[test]
+fn resolve_module_path_raises_before_checking_arguments_or_loading_a_module() {
+    use super::RunContext;
+    for run_context in [RunContext::Client, RunContext::Server] {
+        let (lua, engine) = start_with(Options { mode: "play".into(), run_context, local_player: run_context == RunContext::Client, ..Options::default() });
+        let output = run(&lua, &engine, r#"
+            local Service = game:GetService("ScriptService")
+            local Resolve = Service.ResolveModulePath
+            local Message = "ScriptService:ResolveModulePath is not enabled"
+            local Folder = Instance.new("Folder", game:GetService("ReplicatedStorage"))
+            Folder.Name = "ResolutionTree"
+            script.Parent = Folder
+            local Target = Instance.new("ModuleScript", Folder)
+            Target.Name = "Target"
+            __setSource(Target, "script:SetAttribute('Executed', true) return 71")
+            local Config = Instance.new("ModuleScript", Folder)
+            Config.Name = ".config"
+            __setSource(Config, "return { luau = { aliases = { Lib = './' } } }")
+
+            local function Check(...)
+                local Result = table.pack(pcall(Resolve, Service, ...))
+                assert(Result.n == 2 and not Result[1] and Result[2] == Message, tostring(Result[2]))
+            end
+            for _, Path in { "./Target", "./Missing", "./", "../ResolutionTree/Target", "@self/../Target",
+                "@game/ReplicatedStorage/ResolutionTree/Target", "@Lib/Target", "@Unknown", "@game/..", "Target", "" } do
+                Check(script, Path)
+            end
+            Check(Folder, "@self/Target")
+            Check()
+            Check(nil, "@game")
+            Check("./Target", script)
+            Check(script, {})
+            local Ok, Why = coroutine.resume(coroutine.create(Resolve), Service, script, "./Target")
+            assert(not Ok and Why == Message, Why)
+            local Line = debug.info(1, "l") + 1
+            Ok, Why = pcall(function() return Service:ResolveModulePath(script, "./Target") end)
+            assert(not Ok and Why == "Test:" .. Line .. ": " .. Message, Why)
+
+            assert(Target:GetAttribute("Executed") == nil)
+            assert(require("@Lib/Target") == 71 and Target:GetAttribute("Executed"))
+            assert(require("./Target") == 71)
+        "#);
+        assert!(output.is_empty(), "{output:?}");
+    }
+}
+
 #[test]
 fn modules_require_and_environments() {
     let (lua, engine) = start();
