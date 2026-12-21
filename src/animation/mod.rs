@@ -30,11 +30,68 @@
 
 mod arc_cosine;
 pub mod clip;
-pub mod curve;
+#[path = "curve.rs"]
+mod keys;
+
+/// Animation curves: the keys of a FloatCurve, RotationCurve and MarkerCurve, how they are stored
+/// (the `ValuesAndTimes` property), and their value at a time. Measured in Studio 0.747
+/// (2026-11-11, curves built by script; docs/engine.md "Animation curves" holds the numbers):
+///
+/// - A key's time is a whole number of ticks, 2400 a second: the time asked for, rounded to the
+///   nearest tick (0.0004 s is tick 1, 1.0003 s tick 2401); a time that is not a number or is past
+///   the 32-bit range is the lowest tick. A curve holds one key a tick, in time order.
+/// - A FloatCurve's value: before the first key and after the last, that key's value. Between two
+///   keys the earlier one's mode decides. Constant holds it. Linear is `a * (1 - s) + b * s` in
+///   float32, `s = (t - ta) / (tb - ta)`. Cubic is the Hermite basis in float32, with the earlier
+///   key's right tangent and the later key's left one as slopes (value a second), each times the
+///   span: `h00 * a + h10 * (dt * m0) + h01 * b + h11 * (dt * m1)`, summed left to right. Every
+///   value of curve_golden/float_curve.luau and curve_golden/tangents.luau agrees with
+///   `GetValueAtTime` to the last bit.
+/// - The keys around a time are found by the time's tick, and the way between them by the time
+///   itself: less than half a tick before a key the value is that key's already.
+/// - A tangent that is not set ([`right_tangent`], [`left_tangent`]): the slope the curve has on
+///   the key's other side. That is the neighbouring Linear segment's slope, 0 beside a Constant
+///   one, and the key's other tangent when that one is set and the segment there is Cubic. With
+///   neither set between two Cubic segments it is the mean of the two segments' slopes, scaled
+///   down as the key's value nears a neighbour's ([`auto_tangent`]) and 0 at a peak or a dip. A
+///   first key's right tangent and a last key's left one are 0 (a last key's set right tangent is
+///   still taken for its left).
+/// - A RotationCurve turns along the shortest arc (slerp): Linear by `s`, Cubic by the same
+///   Hermite basis run from 0 to 1 with the tangents as slopes of that fraction (a second), not
+///   clamped. Its unset tangents follow the FloatCurve rule with every key one apart in value;
+///   of those only the mean between two Cubic segments and the slope beside a Linear one were
+///   measured.
+/// - EulerRotationCurve's rotation is `CFrame.fromEulerAngles(x, y, z, RotationOrder)`.
+///
+/// The stored form was read from files Studio wrote of curves built for this (SerializationService),
+/// never from Roblox's code. Little-endian:
+///
+/// - FloatCurve: u32 2, u32 count, a key each (u8 mode, u8 flags: 1 left tangent set, 2 right
+///   tangent set, f32 value, f32 left, f32 right), u32 1, u32 count, an i32 tick each. An unset
+///   tangent's field holds a filler (Studio writes a resolved slope there): only the flags say
+///   what is set.
+/// - RotationCurve: u32 1, u32 count, a key each (u8: mode in the low two bits, 4 left tangent
+///   set, 8 right tangent set; f32 x y z w; f32 left; f32 right), then the ticks as above.
+/// - MarkerCurve: u32 2, u32 count, a zero-terminated value each, then the ticks as above.
+pub mod curve {
+    use glam::Mat3;
+
+    pub use super::keys::*;
+
+    /// The rotation of three Euler angles in an Enum.RotationOrder (its value: XYZ 0, XZY 1, YZX 2,
+    /// YXZ 3, ZXY 4, ZYX 5), as `CFrame.fromEulerAngles` gives it (the same float32 arithmetic).
+    pub fn euler_matrix(x: f32, y: f32, z: f32, order: u32) -> Mat3 {
+        let name = ["XYZ", "XZY", "YZX", "YXZ", "ZXY", "ZYX"].get(order as usize).copied().unwrap_or("XYZ");
+        let rows = lune_roblox::datatypes::types::float32::from_euler(name, x, y, z);
+        Mat3::from_cols_array_2d(&rows).transpose()
+    }
+}
+
 pub mod curve_clip;
 mod curves;
 mod kept_clip;
 mod members;
+mod sampling;
 pub mod source;
 pub mod turns;
 #[cfg(test)]

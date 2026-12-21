@@ -233,6 +233,9 @@ jobs:
       - name: Lint (clippy errors)
         if: ${{ !cancelled() }}
         run: cargo clippy --release --locked --all-targets
+      - name: Test the standalone animation math package
+        if: ${{ !cancelled() }}
+        run: cargo test --release --locked -p r-engine-test-animation --lib
       - name: Test the counter service (tools/hw-counters, a workspace of its own)
         if: ${{ !cancelled() }}
         run: cargo test --release --locked --manifest-path tools/hw-counters/Cargo.toml

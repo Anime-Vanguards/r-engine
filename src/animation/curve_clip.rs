@@ -49,8 +49,7 @@ use rbx_dom_weak::{
 use super::clip::{Clip, JointTrack, Key, Marker, PRIORITY_ACTION, SAMPLED, SAMPLED_COARSE, Tree, ValueKey, ValueTrack};
 use super::curve::{self, FloatKey, RotationKey};
 
-/// The samples a second a track plays a CurveAnimation from.
-pub const SAMPLE_RATE: f32 = 30.0;
+pub use super::sampling::SAMPLE_RATE;
 
 /// The most samples a joint is given: a clip longer than 20 minutes is sampled more coarsely (a
 /// file can name any length).

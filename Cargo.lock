@@ -1299,6 +1299,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "r-engine-test-animation"
+version = "0.1.0"
+dependencies = [
+ "glam",
+]
+
+[[package]]
 name = "r-engine-test-host"
 version = "0.1.0"
 dependencies = [

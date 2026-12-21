@@ -73,6 +73,10 @@ cargo test --release         # Runs engine, VM, and process-guard tests
 cargo test --profile iter <name>  # Quicker test iteration: release semantics, own crates at opt-level 1
 ```
 
+For a change to curve keys, rotations or clip sampling, run `cargo test --profile iter --locked -p r-engine-test-animation --lib animation::`.
+This optional target compiles the engine's math files directly with `glam`. The engine runs the same tests along with its loading, scripting and playback checks.
+Use `cargo test --profile iter --locked -p r-engine --lib animation::` for those checks. The release suite remains unchanged.
+
 The patched Luau VM (`vendor/luau0-src`), `vendor/mlua-sys`, and Lune's Roblox datatypes (`vendor/lune-roblox`, `vendor/lune-utils`) are vendored in-tree from pinned upstream archives plus `patches/`. Never edit `vendor/` directly; edit `patches/` and run `node tools/vendor.mjs` (verify with `node tools/vendor.mjs --check`). The archives are downloaded into `.cache/vendor/` and checked against their SHA-256; a download that fails on the network or with HTTP 5xx or 429 is tried again after 2, 4 and 8 s, while any other HTTP error and a checksum mismatch fail at once.
 
 **Release profile & Cargo features:**

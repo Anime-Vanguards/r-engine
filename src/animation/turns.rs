@@ -197,3 +197,19 @@ pub fn constraint(rotation: Quat) -> Mat3A {
 pub fn place(a: Vec3A, b: Vec3A, fraction: f32) -> Vec3A {
     a + (b - a) * fraction
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{from_vector, mixed};
+    use glam::Vec3;
+
+    #[test]
+    fn distant_turns_about_different_axes_can_be_closest_as_authored() {
+        let first = Vec3::X * 3.0;
+        let last = Vec3::Y * -2.0;
+        // The keys are over pi apart. Taking either the other way round its axis would make the gap even larger.
+        assert_eq!(mixed(first, last, 0.5), from_vector((first + last) * 0.5));
+        assert_eq!(mixed(first, last, 1.0), from_vector(first));
+        assert_eq!(mixed(first, last, 0.0), from_vector(last));
+    }
+}
