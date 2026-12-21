@@ -1951,7 +1951,6 @@ pub struct TopBar {
 
 struct ChatChange {
     frame: u64,
-    time: f64,
     enabled: bool,
     all: bool,
 }
@@ -1963,15 +1962,17 @@ const CHAT_ON_STEPS: &[(u64, f64)] = &[(2, 145.0), (3, 148.0), (4, 155.0), (5, 1
 const TOPBAR_START: f64 = 164.0;
 const TOPBAR_START_NO_CHAT: f64 = 120.0;
 
-/// Seconds from enabling chat to the band's last pixel. At 60 fps both switches settled on frame 23. In Studio 0.751
+/// Seconds from the render step that reads chat's switch to the band's last pixel. At 60 fps both switches settled on frame 23. In Studio 0.751
 /// (parity/topbar_inset/2026-12-18-210718-b68e90, 240 fps cap) All settled on frames 71 and 81, Chat alone on 85 both times.
 /// The recording has no per-frame deltas. Use the later observed frame for All, put the deadline halfway between the last
-/// two samples, and interpolate the two estimates by frame duration for other rates.
+/// two samples, and interpolate by frame duration. The render step reading the switch counts as frame one, even when it
+/// shares the calling Heartbeat's timestamp.
 fn topbar_rest_delay(delta: f64, all: bool) -> f64 {
     let slow = 1.0 / 60.0;
     let fast = 1.0 / 240.0;
-    let at_slow = (23.0 - 0.5) * slow;
-    let at_fast = ((if all { 81.0 } else { 85.0 }) - 0.5) * fast;
+    let remaining = |frame: f64| frame - 1.0 - 0.5;
+    let at_slow = remaining(23.0) * slow;
+    let at_fast = remaining(if all { 81.0 } else { 85.0 }) * fast;
     at_fast + (at_slow - at_fast) * ((delta - fast) / (slow - fast)).clamp(0.0, 1.0)
 }
 
@@ -2001,7 +2002,7 @@ fn install_topbar(engine: &Rc<Engine>) {
 /// StarterGui:SetCoreGuiEnabled changed what is enabled: the bar reads chat's state at the next frame ([`TopBar`]).
 fn note_chat(engine: &Engine, enabled: bool, all: bool) {
     let mut state = engine.state.borrow_mut();
-    let (frame, time) = (state.sched.frame, state.sched.now);
+    let frame = state.sched.frame;
     let bar = &mut state.topbar;
     if !bar.shown || !bar.buttons || bar.asked.as_ref().map_or(bar.chat, |change| change.enabled) == enabled {
         return;
@@ -2016,7 +2017,7 @@ fn note_chat(engine: &Engine, enabled: bool, all: bool) {
         crate::gui::layout::topbar_moved(engine, start);
         return;
     }
-    bar.asked = Some(ChatChange { frame, time, enabled, all });
+    bar.asked = Some(ChatChange { frame, enabled, all });
 }
 
 /// A frame's step of the top bar: it reads chat's state after a SetCoreGuiEnabled, and its band moves a step where one falls.
@@ -2030,7 +2031,7 @@ fn step_topbar(engine: &Rc<Engine>, delta: f64) -> Result<(), Flow> {
         {
             bar.chat = asked.enabled;
             bar.steps = Some((asked.frame, if bar.chat { CHAT_ON_STEPS } else { CHAT_OFF_STEPS }));
-            bar.rest_at = bar.chat.then(|| asked.time + topbar_rest_delay(delta, asked.all));
+            bar.rest_at = bar.chat.then(|| now + topbar_rest_delay(delta, asked.all));
         }
         if bar.rest_at.is_some_and(|deadline| now >= deadline) {
             (bar.steps, bar.rest_at) = (None, None);
