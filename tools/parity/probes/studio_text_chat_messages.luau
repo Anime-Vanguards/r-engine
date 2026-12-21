@@ -1,4 +1,5 @@
--- A system message's TextChatMessage on a client (to be recorded in a Studio play test): the fields the reference leaves
+-- parity: project=text-chat
+-- A system message's TextChatMessage on a client with TextChatService enabled in Studio: the fields the reference leaves
 -- open for TextChannel:DisplaySystemMessage (Text, PrefixText, TextSource, Status, Translation), whether the returned
 -- message is the one MessageReceived passes, how many times each OnIncomingMessage callback runs, and the order of
 -- TextChannel.MessageReceived and TextChatService.MessageReceived

@@ -123,6 +123,14 @@ test("a top-bar probe recorded in a Studio play test's client runs under that cl
 	assert.equal(profile(rEngineRun("topbar_gamepad", os.tmpdir()).args), TOPBAR_GAMEPAD_PROFILE, "no Studio play client is gamepad-only");
 });
 
+test("the Studio message probe enables TextChatService and the legacy probe keeps the default", () => {
+	const messages = rEngineRun("studio_text_chat_messages", os.tmpdir()).args;
+	const legacy = rEngineRun("studio_text_chat_legacy", os.tmpdir()).args;
+	assert.equal(path.basename(messages[messages.indexOf("--rojo") + 1]), "text-chat.project.json");
+	assert.ok(messages.includes("--snapshot"));
+	assert.ok(legacy.includes("--roots"));
+});
+
 test("a probe recorded in a Studio play test's client or server steps 240 frames a second; other sides keep r-engine's step", () => {
 	const fps = args => { const at = args.indexOf("--fps"); return at < 0 ? null : Number(args[at + 1]); };
 	// (recording parity/deferred_points: legacy wait and the frame phases read what steps of 1/240 s give; its server file is a
