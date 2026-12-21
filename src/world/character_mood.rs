@@ -8,10 +8,11 @@
 //! - **Whose.** The client's own character, and no other: not another player's, not a model that is no player's Character. No server
 //!   plays one. A client's track on its own character replicates as a script's does: the server and the other clients list a copy
 //!   of it, its Priority Core.
-//! - **What it needs.** A Humanoid when the character comes (one that comes later plays none); a FaceControls (by class, any name)
+//! - **What it needs.** A Humanoid; a FaceControls (by class, any name)
 //!   in the child named Head, of any class; an instance of any class named Animate, a running script or not, holding one named mood;
-//!   the first Animation among mood's own children, with an id; the Humanoid's Animator. Whatever of these but the Humanoid comes
-//!   later plays it then. So an R6 character has none.
+//!   the first Animation among mood's own children, with an id; the Humanoid's Animator. Whatever of these comes
+//!   later plays it then, the Humanoid too (a Studio 0.751 play test, three sessions alike: recording
+//!   parity-loopback/character_mood_changes/2026-12-20-083659-d8f624). So an R6 character has none.
 //! - **MoodsEnabled.** A child of that name in the character's Animate, of any class and value, at its coming or later: from then on
 //!   the client loads no mood, for this character or any later one, though the child goes again. A track that plays goes on.
 //! - **The track.** LoadAnimation, its Priority written Core whatever the asset's (an Action asset's reads Core), Play() without
@@ -88,7 +89,8 @@ pub(crate) struct Mood {
 /// The own character and what the track needs of it, as the last look found them
 struct Bound {
     character: InstanceId,
-    humanoid: InstanceId,
+    /// The first it has, kept from then on
+    humanoid: Option<InstanceId>,
     head: Option<InstanceId>,
     face: Option<InstanceId>,
     animate: Option<InstanceId>,
@@ -201,7 +203,7 @@ fn look_if_changed(lua: &Lua, engine: &Rc<Engine>, received: bool) {
 }
 
 fn child_versions(dom: &crate::dom::Dom, bound: &Bound) -> [u32; 5] {
-    [Some(bound.character), bound.head, bound.animate, bound.mood, Some(bound.humanoid)]
+    [Some(bound.character), bound.head, bound.animate, bound.mood, bound.humanoid]
         .map(|id| id.and_then(|id| dom.get(id)).map_or(u32::MAX, |instance| instance.child_version))
 }
 
@@ -226,11 +228,9 @@ fn take_character(lua: &Lua, engine: &Rc<Engine>) {
         if mood.bound.as_ref().map(|bound| bound.character) == character {
             (None, None)
         } else {
-            // (the Humanoid it comes with: one that comes later counts for nothing)
-            let humanoid = character.and_then(|character| state.dom.find_child_of_class(character, names.humanoid));
-            let new = character.zip(humanoid).map(|(character, humanoid)| Bound {
+            let new = character.map(|character| Bound {
                 character,
-                humanoid,
+                humanoid: None,
                 head: None,
                 face: None,
                 animate: None,
@@ -292,6 +292,9 @@ fn look(lua: &Lua, engine: &Rc<Engine>, received: bool) {
             id.filter(|&id| parent.is_some() && dom.get(id).is_some_and(|instance| instance.parent == parent))
         };
         let mut came = false;
+        if bound.humanoid.is_none() {
+            bound.humanoid = dom.find_child_of_class(bound.character, names.humanoid).inspect(|_| came = true);
+        }
         // (each is kept while it stays where it was, whatever its name is now)
         let head = holds(dom, Some(bound.character), bound.head);
         if bound.head.is_some() && head.is_none() {
@@ -330,7 +333,8 @@ fn look(lua: &Lua, engine: &Rc<Engine>, received: bool) {
                 came = true;
             }
         }
-        let animator = holds(dom, Some(bound.humanoid), bound.animator).or_else(|| dom.get(bound.humanoid).and_then(|_| dom.find_child_of_class(bound.humanoid, names.animator)));
+        let animator = holds(dom, bound.humanoid, bound.animator)
+            .or_else(|| bound.humanoid.filter(|&humanoid| dom.get(humanoid).is_some()).and_then(|humanoid| dom.find_child_of_class(humanoid, names.animator)));
         let anew = animator.is_some() && animator != bound.animator;
         bound.animator = animator;
         // (what happened to the Animations it watches: one taken out, then those put in)
@@ -349,7 +353,7 @@ fn look(lua: &Lua, engine: &Rc<Engine>, received: bool) {
                 }
             }
         }
-        if came && bound.animate_in && bound.head.and(bound.face).and(bound.mood).is_some() {
+        if came && bound.animate_in && bound.humanoid.and(bound.head).and(bound.face).and(bound.mood).is_some() {
             bound.ready = true;
             acts.push(Act::Load);
         } else if anew && bound.ready {

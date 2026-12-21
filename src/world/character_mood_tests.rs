@@ -119,7 +119,7 @@ fn the_own_character_plays_its_mood_until_it_goes() {
     );
 }
 
-/// What it needs, each missing in turn: none plays; and coming later, it plays 0.1 s after (but for the Humanoid)
+/// What it needs, each missing in turn: none plays; and coming later, it plays 0.1 s after
 #[test]
 fn it_plays_once_everything_it_needs_is_there() {
     let printed = lines(
@@ -160,7 +160,7 @@ fn it_plays_once_everything_it_needs_is_there() {
             "mood: 0, 0, 1 Mood",
             "animation: 0, 0, 1 Mood",
             "animator: 0, 0, 1 Mood",
-            "humanoid: 0, 0, 0",
+            "humanoid: 0, 0, 1 Mood",
         ]
     );
 }

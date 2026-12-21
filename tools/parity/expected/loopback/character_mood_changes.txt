@@ -1,5 +1,8 @@
 # engine: Roblox Studio 0.749.0.7491426, a headless play session of one server and one client in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred; the place with StarterPlayer's script folders and TextChatService's configurations, as Studio makes them; the clients running their core scripts)
 # captured: 2026-12-12
+# Unmeasured regression. Only the late Humanoid and the following stop (the lines starting with
+# "client: the Humanoid comes, after:" and "client: id changed:") are from the three Studio 0.751 play tests
+# in parity-loopback/character_mood_changes/2026-12-20-083659-d8f624. The other 79 lines retain their original source.
 client: warm true
 client: plain: played Animation1 676; playing 1 Animation1 676
 client: no FaceControls: stopped, destroyed; playing 0
@@ -27,8 +30,8 @@ client: the Animation comes, after: played Animation1 676; playing 1 Animation1 
 client: Animate comes: stopped, destroyed; playing 0
 client: Animate comes, after: played Animation1 676; playing 1 Animation1 676
 client: the Humanoid comes: stopped, destroyed; playing 0
-client: the Humanoid comes, after: nothing; playing 0
-client: id changed: played Animation1 676; playing 1 Animation1 676
+client: the Humanoid comes, after: played Animation1 676; playing 1 Animation1 676
+client: id changed: stopped, destroyed, played Animation1 676; playing 1 Animation1 676
 client: id changed, after: stopped, destroyed, played Animation1 666; playing 1 Animation1 666
 client: id emptied: stopped, destroyed, played Animation1 676; playing 1 Animation1 676
 client: id emptied, after: stopped, destroyed; playing 0
