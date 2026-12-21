@@ -4493,20 +4493,18 @@ fn settle_with_skip(
     (placed, changed, whole)
 }
 
-/// Inline buffer for [`placed_from`] so typical assemblies (<= 32 parts, e.g. R15/R6 rigs) settle without heap allocations.
-enum SmallPlaces {
-    Inline([Affine3A; 32]),
-    Heap(Vec<Affine3A>),
+/// Keep the first 32 transforms inline so typical rigs settle without allocating.
+struct SmallPlaces {
+    inline: [Affine3A; 32],
+    spill: Vec<Affine3A>,
 }
 
 impl std::ops::Index<usize> for SmallPlaces {
     type Output = Affine3A;
+
     #[inline]
     fn index(&self, index: usize) -> &Affine3A {
-        match self {
-            SmallPlaces::Inline(buf) => &buf[index],
-            SmallPlaces::Heap(vec) => &vec[index],
-        }
+        if index < self.inline.len() { &self.inline[index] } else { &self.spill[index - self.inline.len()] }
     }
 }
 
@@ -4514,25 +4512,21 @@ impl std::ops::Index<usize> for SmallPlaces {
 /// (C0 * C1:Inverse()), and not the root times the joints multiplied up from it, whose last float32 digits differ (Studio 0.751, a
 /// play test's server and client: all 15 parts of an R15 rig, tools/parity/probes/description_rig_frames.luau "free placed").
 fn placed_from(state: &State, setup: &Setup, assembly: &Assembly, root: Affine3A) -> SmallPlaces {
-    let len = assembly.nodes.len();
-    if len <= 32 {
-        let mut buf = [Affine3A::IDENTITY; 32];
-        for (i, node) in assembly.nodes.iter().enumerate() {
-            buf[i] = match node.parent.as_ref() {
-                None => root,
-                Some(edge) => buf[edge.parent] * across_edge(state, setup, edge),
-            };
-        }
-        return SmallPlaces::Inline(buf);
-    }
-    let mut places: Vec<Affine3A> = Vec::with_capacity(len);
-    for node in &assembly.nodes {
-        places.push(match node.parent.as_ref() {
+    let inline = [Affine3A::IDENTITY; 32];
+    let spill = Vec::with_capacity(assembly.nodes.len().saturating_sub(inline.len()));
+    let mut places = SmallPlaces { inline, spill };
+    for (index, node) in assembly.nodes.iter().enumerate() {
+        let place = match node.parent.as_ref() {
             None => root,
             Some(edge) => places[edge.parent] * across_edge(state, setup, edge),
-        });
+        };
+        if index < places.inline.len() {
+            places.inline[index] = place;
+        } else {
+            places.spill.push(place);
+        }
     }
-    SmallPlaces::Heap(places)
+    places
 }
 
 /// Settles the assemblies of `seeds` from their roots, from their kept components (walked when not kept), a part already where its
@@ -7093,6 +7087,33 @@ pub fn step_motors(engine: &Engine) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_motor_places_a_chain_across_the_inline_buffer_boundary() {
+        let (lua, engine) = crate::world::tests::start_play();
+        crate::world::tests::run(&lua, &engine, r#"
+            local root = Instance.new("Part")
+            root.Anchored, root.CFrame, root.Parent = true, CFrame.new(7, 8, 9), workspace
+            local chain = { root }
+            local motor = Instance.new("Motor6D")
+            for i = 2, 34 do
+                local part = Instance.new("Part")
+                part.Parent = workspace
+                local joint = if i == 2 then motor else Instance.new("Weld")
+                joint.Part0, joint.Part1, joint.C0, joint.Parent = chain[i - 1], part, CFrame.new(0, 2, 0), part
+                chain[i] = part
+            end
+            motor.Transform = CFrame.new(3, 0, 0)
+            shared.Chain = chain
+        "#);
+        step_transforms(&engine);
+        crate::world::tests::run(&lua, &engine, r#"
+            assert(shared.Chain[1].Position == Vector3.new(7, 8, 9))
+            for i = 2, 34 do
+                assert(shared.Chain[i].Position == Vector3.new(10, 8 + 2 * (i - 1), 9), "part " .. i)
+            end
+        "#);
+    }
 
     #[test]
     fn welded_mass_adds_the_root_after_its_children_on_each_link_edit() {
