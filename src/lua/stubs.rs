@@ -1304,6 +1304,28 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             Ok((wait, found, never))
         })?,
     )?;
+    if engine.state.borrow().editable.is_some() {
+        let e = engine.clone();
+        let class = e.reflection.class_id("EditableImage").ok_or_else(|| LuaError::runtime("EditableImage is not available"))?;
+        r.set(
+            "CreateEditableImage",
+            super::lua_fn(lua, move |lua, (width, height, copied): (u32, u32, bool)| {
+                let requested = (!copied).then_some("empty EditableImage");
+                let Some(id) = crate::editable::create(&e, class, requested, || u64::from(width) * u64::from(height) * crate::editable::PIXEL_BYTES) else {
+                    return Ok(LuaValue::Nil);
+                };
+                instance_value(lua, &e, id)
+            })?,
+        )?;
+        let e = engine.clone();
+        r.set(
+            "ReleaseEditableImage",
+            super::lua_fn(lua, move |_, image: LuaValue| {
+                crate::editable::destroy_image(&mut e.state.borrow_mut(), instance_of(&image)?);
+                Ok(())
+            })?,
+        )?;
+    }
     // EditableImage pixels (crate::images): an asset's or file's as (width, height, buffer), else nil
     // and the error; a snapshot of a drawn image written as a PNG, its path
     let e = engine.clone();

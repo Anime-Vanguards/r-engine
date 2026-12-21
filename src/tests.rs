@@ -6768,6 +6768,175 @@ fn a_recursive_find_in_a_lazy_import_finds_the_same_and_makes_nothing_else() {
     assert!(outputs[0].iter().any(|line| line.contains("Bundle.Unit0.Grip")), "{:?}", outputs[0]);
 }
 
+/// Studio 0.751.0.7511587, two play tests on one desktop. The profile reproduces that device's
+/// budget; the input kind alone says nothing about the amount available.
+#[test]
+fn editable_meshes_share_the_clients_budget_with_images() {
+    let profile = crate::client_profile::ClientProfile::parse(r#"{"device":{"editableMemoryBytes":83886080}}"#).unwrap();
+    let options = Options { mode: "play".into(), profile, ..Options::default() };
+    let (lua, engine) = start_with(options);
+    let output = run(&lua, &engine, r#"
+        local a = game:GetService("AssetService")
+        local function mesh() return a:CreateEditableMesh() end
+        local function image() return a:CreateEditableImage({Size = Vector2.new(1024, 1024)}) end
+        local function refused(...)
+            assert(select('#', ...) == 1 and ... == nil)
+        end
+        local warnings = 0
+        local listener = game:GetService("LogService").MessageOut:Connect(function(message, kind)
+            if kind == Enum.MessageType.MessageWarning and string.find(message, "due to reaching memory budget limits", 1, true) then
+                warnings += 1
+            end
+        end)
+        local images = {image(), image(), image(), image()}
+        assert(#images == 4)
+        local live = {}
+        for i = 1, 6 do live[i] = assert(mesh()) end
+        refused(mesh())
+        for i = 1, 4 do
+            images[i]:Destroy()
+            images[i]:Destroy()
+            if i % 2 == 0 then table.insert(live, assert(mesh())) else refused(mesh()) end
+        end
+        refused(mesh())
+        refused(image())
+        local m = live[1]
+        local function triangle(x)
+            m:AddTriangle(m:AddVertex(Vector3.new(x, 0, 0)), m:AddVertex(Vector3.new(x, 1, 0)), m:AddVertex(Vector3.new(x, 0, 1)))
+        end
+        triangle(1)
+        local content = Content.fromObject(m)
+        local small = assert(a:CreateEditableMeshAsync(content))
+        assert(small.FixedSize)
+        small:Destroy()
+        for i = 2, 256 do triangle(i) end
+        refused(a:CreateEditableMeshAsync(content))
+        refused(a:CreateEditableMeshAsync(content, {FixedSize = false}))
+        assert(#m:GetFaces() == 256)
+        task.wait()
+        task.wait()
+        assert(warnings == 7)
+        listener:Disconnect()
+        refused(mesh())
+        m:Destroy()
+        live[1] = assert(mesh())
+        assert(content.Object == m)
+        m:Destroy()
+        refused(mesh())
+        for _, item in live do item:Destroy() end
+        for i = 1, 8 do live[i] = assert(mesh()) end
+        refused(mesh())
+    "#);
+    let mesh = "warn: Failed to create empty EditableMesh that was requested due to reaching memory budget limits.";
+    let image = "warn: Failed to create empty EditableImage that was requested due to reaching memory budget limits.";
+    let copy = "warn: Failed to create EditableMesh that was requested due to reaching memory budget limits.";
+    assert_eq!(output, [mesh, mesh, mesh, mesh, image, copy, copy, mesh, mesh, mesh]);
+}
+
+#[test]
+fn editable_mesh_budget_counts_fixed_triangles_and_image_pixels() {
+    let mut options = Options { mode: "play".into(), ..Options::default() };
+    options.profile.device.editable_memory_bytes = Some(10_480_000 + 254 * 4);
+    let (lua, engine) = start_with(options);
+    let output = run(&lua, &engine, r#"
+        local a = game:GetService("AssetService")
+        local m = assert(a:CreateEditableMesh())
+        local p, q = m:AddVertex(Vector3.zero), m:AddVertex(Vector3.xAxis)
+        local r, s = m:AddVertex(Vector3.yAxis), m:AddVertex(Vector3.xAxis + Vector3.yAxis)
+        local source = Content.fromObject(m)
+        local face = m:AddFace(p, q, s, r)
+        assert(a:CreateEditableMeshAsync(source) == nil)
+        m:RemoveFace(face)
+        m:AddTriangle(p, q, r)
+        local fixed = assert(a:CreateEditableMeshAsync(source))
+        local rest = assert(a:CreateEditableImage({Size = Vector2.new(123, 1)}))
+        assert(a:CreateEditableImage({Size = Vector2.one}) == nil)
+        fixed:Destroy()
+        assert(a:CreateEditableImage({Size = Vector2.new(131, 1)}))
+        assert(rest.Size.X == 123)
+    "#);
+    assert_eq!(output, [
+        "warn: Failed to create EditableMesh that was requested due to reaching memory budget limits.",
+        "warn: Failed to create empty EditableImage that was requested due to reaching memory budget limits.",
+    ]);
+}
+
+#[test]
+fn editable_image_budget_checks_size_and_reclaims_collected_objects() {
+    let mut options = Options { mode: "play".into(), ..Options::default() };
+    options.profile.device.editable_memory_bytes = Some(64);
+    let (lua, engine) = start_with(options);
+    let output = run(&lua, &engine, r#"
+        local a = game:GetService("AssetService")
+        local function square(n) return a:CreateEditableImage({Size = Vector2.new(n, n)}) end
+        local full = assert(square(4))
+        assert(not pcall(square, 0))
+        assert(square(1) == nil)
+        assert(a:CreateEditableImageAsync(Content.fromObject(full)) == nil)
+        full:Destroy()
+        full:Destroy()
+        assert(square(4) == nil)
+        local quarter = assert(square(2))
+        local copy = assert(a:CreateEditableImageAsync(Content.fromObject(quarter)))
+        assert(copy.Size == quarter.Size)
+        assert(square(4) == nil)
+    "#);
+    let image = "warn: Failed to create empty EditableImage that was requested due to reaching memory budget limits.";
+    assert_eq!(output, [image, image, image]);
+    held(&lua, &engine);
+    run(&lua, &engine, r#"
+        local a = game:GetService("AssetService")
+        assert(a:CreateEditableImage({Size = Vector2.new(4, 4)}))
+    "#);
+}
+
+#[test]
+#[cfg(feature = "meshes")]
+fn editable_mesh_budget_applies_to_loaded_meshes_and_releases_on_collection() {
+    let mut options = Options { mode: "play".into(), ..Options::default() };
+    options.profile.device.editable_memory_bytes = Some(10_480_000);
+    let (lua, engine) = start_with(options);
+    let output = run(&lua, &engine, r#"
+        local a = game:GetService("AssetService")
+        local m = assert(a:CreateEditableMesh())
+        m:AddTriangle(m:AddVertex(Vector3.zero), m:AddVertex(Vector3.xAxis), m:AddVertex(Vector3.yAxis))
+        local _, snapshot = a:CreateDataModelContentAsync(Content.fromObject(m))
+        local result = table.pack(a:CreateEditableMeshAsync(snapshot))
+        assert(result.n == 1 and result[1] == nil)
+        m:Destroy()
+        local copy = assert(a:CreateEditableMeshAsync(snapshot, {FixedSize = false}))
+        assert(not copy.FixedSize and #copy:GetFaces() == 1)
+        assert(a:CreateEditableMesh() == nil)
+    "#);
+    assert_eq!(output, [
+        "warn: Failed to create EditableMesh that was requested due to reaching memory budget limits.",
+        "warn: Failed to create empty EditableMesh that was requested due to reaching memory budget limits.",
+    ]);
+    held(&lua, &engine);
+    run(&lua, &engine, r#"assert(game:GetService("AssetService"):CreateEditableMesh())"#);
+}
+
+#[test]
+fn editable_mesh_budget_follows_the_profile_and_run_context() {
+    use super::RunContext;
+    for (mode, run_context, bytes) in [
+        ("play", RunContext::Client, None),
+        ("play", RunContext::Server, Some(0)),
+        ("edit", RunContext::Edit, Some(0)),
+        ("edit", RunContext::Client, Some(0)),
+    ] {
+        let mut options = Options { mode: mode.into(), run_context, ..Options::default() };
+        options.profile.device.editable_memory_bytes = bytes;
+        let (lua, engine) = start_with(options);
+        assert!(run(&lua, &engine, r#"
+            local a = game:GetService("AssetService")
+            local held = {}
+            for i = 1, 12 do held[i] = assert(a:CreateEditableMesh()) end
+            assert(a:CreateEditableImage())
+        "#).is_empty());
+    }
+}
+
 /// EditableMesh as measured in Studio (2026-10-16): kind-tagged ids, AddTriangle's own corner
 /// attributes with an automatic face normal, RemoveUnused's removed ids, 1/255 bone weights,
 /// clones keeping ids, and MeshParts that keep MeshSize from when they were made (ApplyMesh copies

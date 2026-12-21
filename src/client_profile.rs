@@ -150,6 +150,8 @@ pub struct Device {
     pub safe_insets: Option<[f64; 4]>,
     /// Player:GetNetworkPing(), in seconds. Unset: 0.05
     pub network_ping: Option<f64>,
+    /// Shared by EditableMesh and EditableImage on a playing client. Unset: no budget check.
+    pub editable_memory_bytes: Option<u64>,
 }
 
 impl Device {
@@ -553,7 +555,10 @@ pub const SECTIONS: [&str; 13] = [
     "identity", "device", "settings", "localization", "policy", "ownership", "social", "prompts", "game", "data", "web", "joinData", "playerScripts",
 ];
 const IDENTITY: [&str; 9] = ["name", "displayName", "userId", "accountAge", "accountCreated", "membershipType", "hasVerifiedBadge", "verified", "followUserId"];
-const DEVICE: [&str; 10] = ["kind", "inputs", "preferredInput", "lastInputType", "tenFootInterface", "viewport", "camera", "topbarInset", "safeInsets", "networkPing"];
+const DEVICE: [&str; 11] = [
+    "kind", "inputs", "preferredInput", "lastInputType", "tenFootInterface", "viewport", "camera", "topbarInset", "safeInsets", "networkPing",
+    "editableMemoryBytes",
+];
 const INPUTS: [&str; 7] = ["keyboard", "mouse", "touch", "gamepad", "accelerometer", "gyroscope", "vr"];
 const SETTINGS: [&str; 5] = ["preferredTextSize", "preferredTransparency", "reducedMotion", "savedQualityLevel", "cameraYInverted"];
 const LOCALIZATION: [&str; 4] = ["localeId", "robloxLocaleId", "systemLocaleId", "countryRegion"];
@@ -669,6 +674,7 @@ impl ClientProfile {
                 topbar_inset: non_negative(map, path, "topbarInset", false)?,
                 safe_insets: insets(map, path, "safeInsets")?,
                 network_ping: non_negative(map, path, "networkPing", false)?,
+                editable_memory_bytes: non_negative(map, path, "editableMemoryBytes", true)?.map(|bytes| bytes as u64),
             };
         }
         if let Some(value) = root.get("settings") {
@@ -1073,6 +1079,7 @@ impl ClientProfile {
         put(&mut map, "topbarInset", &d.topbar_inset);
         put(&mut map, "safeInsets", &d.safe_insets);
         put(&mut map, "networkPing", &d.network_ping);
+        put(&mut map, "editableMemoryBytes", &d.editable_memory_bytes);
         section("device", map);
         let s = &self.settings;
         let mut map = Map::new();

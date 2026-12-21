@@ -298,6 +298,17 @@ pub struct Mesh {
 }
 
 impl Mesh {
+    fn triangle_count(&self) -> usize {
+        self.faces.live().map(|(_, face)| face.len() - 2).sum()
+    }
+
+    /// Studio 0.751.0.7511587: one fixed triangle displaced 131 RGBA pixels, 32 displaced 4192
+    /// with shared or independent vertices. A variable-size mesh reserves the full triangle limit.
+    fn budget_bytes(&self, fixed: bool) -> u64 {
+        let triangles = if fixed { self.triangle_count() } else { MAX_TRIANGLES };
+        triangles as u64 * 131 * crate::editable::PIXEL_BYTES
+    }
+
     /// Refuses `count` more vertices on a mesh that has no room for them ("An error is thrown if the mesh already contains
     /// 60,000 vertices": EditableMesh.yaml, AddVertex; a batch throws when "adding the elements would exceed mesh limits").
     fn room_for_vertices(&self, count: usize) -> Result<(), Flow> {
@@ -312,8 +323,7 @@ impl Mesh {
     /// room found by the last count is used up, so adding them one by one stays cheap.
     fn room_for_triangles(&mut self, count: usize) -> Result<(), Flow> {
         if self.spare_triangles < count {
-            let used: usize = self.faces.live().map(|(_, face)| face.len() - 2).sum();
-            self.spare_triangles = MAX_TRIANGLES.saturating_sub(used);
+            self.spare_triangles = MAX_TRIANGLES.saturating_sub(self.triangle_count());
         }
         if self.spare_triangles < count {
             return Err(err(format!("EditableMesh Error: a mesh can have at most {MAX_TRIANGLES} triangles")));
@@ -1367,21 +1377,25 @@ fn fixed(engine: &Engine, id: InstanceId) -> bool {
     engine.state.borrow().dom.boolean(id, names.fixed_size).unwrap_or(false)
 }
 
-fn new_mesh(lua: &Lua, engine: &Rc<Engine>, mesh: Mesh, fixed_size: bool) -> Ret {
-    let id = new_mesh_id(engine, mesh, fixed_size)?;
-    Ok(values([instance_value(lua, engine, id)?]))
+fn new_mesh(lua: &Lua, engine: &Rc<Engine>, mesh: Mesh, fixed_size: Option<bool>) -> Ret {
+    let value = match new_mesh_id(engine, mesh, fixed_size)? {
+        Some(id) => instance_value(lua, engine, id)?,
+        None => LuaValue::Nil,
+    };
+    Ok(values([value]))
 }
 
-fn new_mesh_id(engine: &Rc<Engine>, mesh: Mesh, fixed_size: bool) -> Result<InstanceId, Flow> {
+/// Only CreateEditableMeshAsync has a FixedSize setting, including when it copies an empty mesh.
+fn new_mesh_id(engine: &Engine, mesh: Mesh, fixed_size: Option<bool>) -> Result<Option<InstanceId>, Flow> {
     let names = names(engine).ok_or_else(|| err("EditableMesh is not available"))?;
-    let id = {
-        let mut state = engine.state.borrow_mut();
-        let id = core::create(&mut state, &engine.reflection, names.editable_mesh);
-        core::raw_set_silent(&mut state, &engine.reflection, id, names.fixed_size, Value::Bool(fixed_size));
-        id
+    let requested = if fixed_size.is_some() { "EditableMesh" } else { "empty EditableMesh" };
+    let fixed = fixed_size.unwrap_or(false);
+    let Some(id) = crate::editable::create(engine, names.editable_mesh, Some(requested), || mesh.budget_bytes(fixed)) else {
+        return Ok(None);
     };
+    core::raw_set_silent(&mut engine.state.borrow_mut(), &engine.reflection, id, names.fixed_size, Value::Bool(fixed));
     extension(engine).meshes.borrow_mut().insert(id, mesh);
-    Ok(id)
+    Ok(Some(id))
 }
 
 /// `options.FixedSize` of a CreateEditableMeshAsync options table: true unless it says false (measured in a 0.747 client
@@ -2168,7 +2182,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
 
     // A freed mesh or part drops its data and bindings
     let freed = Rc::downgrade(engine);
-    engine.hooks.borrow_mut().instance_freed.push(Box::new(move |_, id| {
+    engine.hooks.borrow_mut().instance_freed.push(Box::new(move |state, id| {
+        crate::editable::release(state, id);
         let Some(engine) = freed.upgrade() else { return };
         let ext = extension(&engine);
         if ext.meshes.borrow_mut().remove(&id).is_some() {
@@ -2211,7 +2226,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     };
 
     // AssetService
-    add("AssetService", "CreateEditableMesh", method(|lua, engine, _, _| new_mesh(lua, engine, Mesh::default(), false)));
+    add("AssetService", "CreateEditableMesh", method(|lua, engine, _, _| new_mesh(lua, engine, Mesh::default(), None)));
     // CreateEditableMeshAsync(content[, options]) (measured in a 0.747 client, tools/parity/probes/editable_mesh_texts.luau and
     // arg_checks.luau: the arguments cast last to first, before the call refuses to wait: options no table "Unable to cast
     // <type> to Dictionary"; content nil "Argument 1 missing or nil", a string read as a Content's uri, anything else no
@@ -2231,7 +2246,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         if let Some(source) = content_object(engine, args.get(1)) {
             let mesh = extension(engine).meshes.borrow().get(&source).cloned().unwrap_or_default();
             engine.state.borrow().sched.charge(mesh.positions.count() as f64 * crate::cost::MESH_COPY_VERTEX);
-            return new_mesh(lua, engine, mesh, fixed_size);
+            return new_mesh(lua, engine, mesh, Some(fixed_size));
         }
         let uri = content_uri(args.get(1)).unwrap_or_default();
         if uri.is_empty() {
@@ -2256,8 +2271,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             }
         };
         let wait = if first { crate::cost::MESH_FETCH } else { mesh.positions.count() as f64 * crate::cost::MESH_DECODE_VERTEX };
-        let id = new_mesh_id(engine, mesh, fixed_size)?;
-        engine.state.borrow_mut().sched.schedule_task(crate::scheduler::TimerKind::Delay, wait, lua.current_thread(), vec![Value::Instance(id)]);
+        let value = new_mesh_id(engine, mesh, Some(fixed_size))?.map_or(Value::Nil, Value::Instance);
+        engine.state.borrow_mut().sched.schedule_task(crate::scheduler::TimerKind::Delay, wait, lua.current_thread(), vec![value]);
         Err(Flow::Yield)
     }));
     add("AssetService", "CreateMeshPartAsync", method(|lua, engine, _, args| {
@@ -3648,6 +3663,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
 
     add("Destroy", method(|_, engine, id, _| {
         let ext = extension(engine);
+        crate::editable::release(&mut engine.state.borrow_mut(), id);
         ext.meshes.borrow_mut().remove(&id);
         ext.dirty.borrow_mut().remove(&id);
         Ok(none())

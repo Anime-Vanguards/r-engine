@@ -37,7 +37,8 @@ fn every_field_reads_back() {
         "device": {
             "kind": "phone",
             "inputs": { "keyboard": true, "mouse": false, "touch": true, "gamepad": false, "accelerometer": true, "gyroscope": true, "vr": false },
-            "preferredInput": "Touch", "lastInputType": "Touch", "tenFootInterface": false, "viewport": [844, 390], "camera": [844, 390], "topbarInset": 58, "safeInsets": [59, 0, 59, 21], "networkPing": 0.12
+            "preferredInput": "Touch", "lastInputType": "Touch", "tenFootInterface": false, "viewport": [844, 390], "camera": [844, 390], "topbarInset": 58, "safeInsets": [59, 0, 59, 21], "networkPing": 0.12,
+            "editableMemoryBytes": 83886080
         },
         "settings": { "preferredTextSize": "Large", "preferredTransparency": 0.5, "reducedMotion": true, "savedQualityLevel": "QualityLevel3", "cameraYInverted": true },
         "localization": { "localeId": "de-de", "robloxLocaleId": "de-de", "systemLocaleId": "de-de", "countryRegion": "DE" },
@@ -86,6 +87,8 @@ fn errors_name_the_field() {
     assert_eq!(refused(json!({ "device": { "viewport": [0, 10] } })), "device.viewport: a size above 0, got 0 x 10");
     assert_eq!(refused(json!({ "device": { "viewport": "big" } })), "device.viewport: expected [width, height] or \"WxH\", got \"big\"");
     assert_eq!(refused(json!({ "device": { "preferredInput": "Mind" } })), "device.preferredInput: \"Mind\" is not an Enum.PreferredInput item");
+    assert_eq!(refused(json!({ "device": { "editableMemoryBytes": -1 } })), "device.editableMemoryBytes: expected 0 or more, got -1");
+    assert_eq!(refused(json!({ "device": { "editableMemoryBytes": 0.5 } })), "device.editableMemoryBytes: expected a whole number, got 0.5");
     assert_eq!(refused(json!({ "settings": { "preferredTransparency": 2 } })), "settings.preferredTransparency: expected 0 to 1, got 2");
     assert_eq!(refused(json!({ "localization": { "countryRegion": "usa" } })), "localization.countryRegion: expected a two-letter country code like \"US\", got \"usa\"");
     assert_eq!(refused(json!({ "localization": { "localeId": "e" } })), "localization.localeId: expected a locale id like \"en-us\", got \"e\"");

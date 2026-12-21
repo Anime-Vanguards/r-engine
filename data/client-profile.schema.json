@@ -71,7 +71,8 @@
 				"camera": { "description": "The start camera's ViewportSize when it differs from the screen (--camera, R_INTERFACE_CAMERA). Unset: the viewport", "$ref": "#/$defs/size" },
 				"topbarInset": { "description": "GuiService's topbar inset in pixels (GetGuiInset, TopbarInset, GetInsetArea, the camera's screen forms). Unset: 0", "type": "number", "minimum": 0 },
 				"safeInsets": { "description": "The screen's cutouts (a camera notch, a home bar) in pixels of the viewport, [left, top, right, bottom]. What they leave is the device safe area: ScreenInsets' areas, GetInsetArea, GetGuiInset, ClipToDeviceSafeArea and the start camera's ViewportSize. Unset: none", "type": "array", "items": { "type": "number", "minimum": 0 }, "minItems": 4, "maxItems": 4 },
-				"networkPing": { "description": "Player:GetNetworkPing() in seconds. Unset: 0.05", "type": "number", "minimum": 0 }
+				"networkPing": { "description": "Player:GetNetworkPing() in seconds. Unset: 0.05", "type": "number", "minimum": 0 },
+				"editableMemoryBytes": { "description": "Budget shared by editable meshes and images on a playing client, in bytes. Unset leaves creation unrestricted.", "type": "integer", "minimum": 0, "maximum": 9007199254740992 }
 			}
 		},
 		"settings": {

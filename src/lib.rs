@@ -24,6 +24,7 @@ pub mod content_id;
 pub mod cost;
 pub mod derived;
 pub mod dom;
+mod editable;
 pub mod emulator;
 pub mod env_track;
 pub mod fetches;
@@ -1008,6 +1009,7 @@ pub struct State {
     pub interact: world::interact::Interact,
     /// WireframeHandleAdornments' lines and texts (world/wireframe.rs)
     pub wireframes: world::wireframe::Wireframes,
+    pub(crate) editable: Option<Box<editable::Budget>>,
     /// A client's own character's mood track (world/character_mood.rs; none until its Character changes)
     pub(crate) mood: Option<Box<world::character_mood::Mood>>,
     /// A client's AudioListener for its place's SoundService.DefaultListenerLocation (world/default_listener.rs)
@@ -1511,6 +1513,7 @@ impl Engine {
                 sounds: Default::default(),
                 interact: Default::default(),
                 wireframes: Default::default(),
+                editable: editable::Budget::new(&options),
                 mood: None,
                 default_listener: Default::default(),
                 terrain: Default::default(),

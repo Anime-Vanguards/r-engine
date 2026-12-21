@@ -914,6 +914,7 @@ end)
 
 -- (measured in a 0.747 client: a destroyed image reads as one transparent pixel, its Size 1, 1, and draws go on)
 Method("EditableImage", "Destroy", function(Self)
+	if R.ReleaseEditableImage then R.ReleaseEditableImage(Self) end
 	local Data = Extra(Self)
 	RawSet(Self, "Size", Vector2.new(1, 1), true)
 	Data.Pixels = nil
@@ -974,17 +975,20 @@ Method("EditableImage", "WritePixelsBuffer", function(Self, ...)
 	Written(Self)
 end)
 -- (measured in a 0.747 client: a Size whole numbers, cut down; under 1 "AssetService:CreateEditableImage expects size.X and size.Y to be positive", over 1024 "... to be less than 1024"; 512 by 512 by default)
-local function CreateEditableImage(_, Settings)
-	local Image = Create("EditableImage")
+local function CreateEditableImage(Settings, Copied)
 	local Size = if type(Settings) == "table" and Settings.Size then Settings.Size else Vector2.new(512, 512)
 	Size = Vector2.new(math.floor(Size.X), math.floor(Size.Y))
 	if Size.X < 1 or Size.Y < 1 then error("AssetService:CreateEditableImage expects size.X and size.Y to be positive", 0) end
 	if Size.X > 1024 or Size.Y > 1024 then error("AssetService:CreateEditableImage expects size.X and size.Y to be less than 1024", 0) end
+	local Image = if R.CreateEditableImage then R.CreateEditableImage(Size.X, Size.Y, Copied) else Create("EditableImage")
+	if not Image then return nil end
 	RawSet(Image, "Size", Size, true)
 	return Image
 end
-Method("AssetService", "CreateEditableImage", CreateEditableImage)
-Method("AssetService", "CreateEditableImageAsync", function(Self, Source, Settings)
+Method("AssetService", "CreateEditableImage", function(_, Settings)
+	return CreateEditableImage(Settings, false)
+end)
+Method("AssetService", "CreateEditableImageAsync", function(_, Source, Settings)
 	local Uri = if typeof(Source) == "Content" and Source.SourceType == Enum.ContentSourceType.Uri
 		then Source.Uri
 		elseif type(Source) == "number" then `rbxassetid://{Source}`
@@ -997,7 +1001,8 @@ Method("AssetService", "CreateEditableImageAsync", function(Self, Source, Settin
 			warn(`EditableImage: {Problem}; it starts blank`)
 		end
 	end
-	local Image = CreateEditableImage(Self, if Pixels then { Size = Vector2.new(Width, Height) } else Settings)
+	local Image = CreateEditableImage(if Pixels then { Size = Vector2.new(Width, Height) } else Settings, true)
+	if not Image then return nil end
 	local Data = Extra(Image)
 	Data.Source = Uri
 	Data.Pixels = Pixels
