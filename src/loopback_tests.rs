@@ -555,13 +555,14 @@ return {
         }
         client.engine.take_server_times();
         let before = worked.load(std::sync::atomic::Ordering::Relaxed);
-        microprofile::set_enabled(true);
+        let recording = microprofile::recording();
         let from = microprofile::now();
         profile::begin(Box::new(|| 0.0), None);
         crate::scheduler::step(&client.lua, &client.engine, Some(1.0 / 60.0)).unwrap();
         let own = profile::finish().unwrap();
         assert_eq!(worked.load(std::sync::atomic::Ordering::Relaxed), before + 1, "the server's handler ran in the frame");
         let lanes = microprofile::window(from, microprofile::now());
+        drop(recording);
         let sum = |report: &profile::Report| report.parts.iter().map(|(_, seconds)| seconds).sum::<f64>();
         let times = client.engine.take_server_times();
         assert!(times.step >= 0.005, "the server's step took {} s", times.step);
