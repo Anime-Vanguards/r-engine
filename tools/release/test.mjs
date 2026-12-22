@@ -368,6 +368,7 @@ test("license output sorts packages and files by code units without locale colla
 		"vendor/luau0-src/luau/lua_LICENSE.txt",
 		"vendor/luau0-src/LICENSE",
 		"THIRD_PARTY_NOTICES.md",
+		"licenses/AOCL-LibM.txt",
 		"libmimalloc-sys/c_src/mimalloc/v2/LICENSE",
 		"zstd-sys/zstd/LICENSE",
 	];
@@ -389,6 +390,7 @@ test("license output sorts packages and files by code units without locale colla
 		},
 	};
 	const output = licenses(metadata, root);
+	assert(output.includes("Embedded source: AOCL-LibM arccosine\n--- licenses/AOCL-LibM.txt ---\nlicense text"));
 	assert(output.indexOf("Z-crate 1.0.0") < output.indexOf("a-crate 1.0.0"));
 	assert(output.indexOf("--- LICENSE-A ---") < output.indexOf("--- LICENSE-z ---"));
 	// the same output without localeCompare, so no step depends on the locale
