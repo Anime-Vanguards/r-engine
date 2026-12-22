@@ -57,6 +57,20 @@ fn fredoka_one_measures_as_a_studio_client_and_server_do() {
     }
 }
 
+/// Studio 0.751: GetTextBoundsAsync (parity-server/text_family_faces/2026-12-17-103609-ff0bdd and
+/// parity/text_family_faces/2026-12-18-043846-a76a45). The pair spacing changes a server
+/// width for both faces. On the client, the same Creepster string keeps its width.
+#[test]
+fn pair_adjustments_include_both_glyphs() {
+    let family_text = "Hamburgevons 0123, AW To.ji!";
+    let creepster = sized("Creepster", "Regular", "Normal");
+    let marker = sized("PermanentMarker", "Regular", "Normal");
+    assert_eq!(text_size(creepster, family_text, 20.0, 0.0, 1.0), (198.0, 20.0));
+    assert_eq!(text_size(creepster, family_text, 20.0, 0.0, 1.5), (196.0, 20.0));
+    assert_eq!(text_size(marker, family_text, 48.0, 0.0, 1.0), (499.0, 48.0));
+    assert_eq!(text_size(marker, family_text, 48.0, 0.0, 1.5), (496.0, 48.0));
+}
+
 /// BuilderSans as a Studio 0.751 server measures it with GetTextSize, from the tables of data/builder-sans.json: each weight's
 /// face at sizes 20 and 48 (recording parity-server/text_family_faces/2026-12-17-103609-ff0bdd), and Regular's ligatures, the kern
 /// into the first letter and wrapping (parity-server/text_fit_faces/2026-12-17-142426-a9f251). `(text, size, frame, width, height)`.

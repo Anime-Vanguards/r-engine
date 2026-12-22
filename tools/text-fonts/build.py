@@ -6,7 +6,7 @@ Per face: units per em, the hhea ascender, descender and line gap (after instanc
 the advance of each character of COVERED the font has, its ligatures among those characters (what HarfBuzz's default
 features join) with their advances, and the pair adjustments (GPOS or kern, as HarfBuzz applies them) between characters
 and ligatures (printable ASCII only). The script checks its own tables: `check` counts the check strings whose pen, rebuilt
-from them, equals HarfBuzz's (a font with contextual kerning, Creepster or Permanent Marker, misses some).
+from them, equals HarfBuzz's (contextual adjustments may still differ).
 
     python tools/text-fonts/build.py --cache <dir for downloads> [--only <family>]
 
@@ -113,7 +113,8 @@ def build_face(path):
             glyphs = shaper.shape(left + right)
             if len(glyphs) != 2 or glyphs[1][0] != len(left.encode('utf-8')):
                 continue
-            kern = glyphs[0][2] - width[left]
+            # HarfBuzz can split a kern between the two advances, including an odd unit on the right.
+            kern = glyphs[0][2] + glyphs[1][2] - width[left] - width[right]
             if kern:
                 kerns.append([left, right, kern])
     face = {

@@ -839,10 +839,6 @@
 			"why": "no open font file for ComicNeueAngular in data/text-fonts.json yet, so r-engine measures it in SourceSans Pro Regular; open as TEXT-METRICS-751 (families)"
 		},
 		{
-			"line": "Creepster ",
-			"why": "Creepster: the open font file r-engine reads (tools/text-fonts/sources.json) measures 1 to 5 px off the face Studio 0.751 measures here; which version or face Studio has is not found yet; open as TEXT-METRICS-751 (font versions)"
-		},
-		{
 			"line": "Guru ",
 			"why": "no open font file for Guru in data/text-fonts.json yet, so r-engine measures it in SourceSans Pro Regular; open as TEXT-METRICS-751 (families)"
 		},
@@ -865,10 +861,6 @@
 		{
 			"line": "Oswald SemiBold Normal ",
 			"why": "Oswald: the open font file r-engine reads (tools/text-fonts/sources.json) measures 1 to 5 px off the face Studio 0.751 measures here; which version or face Studio has is not found yet; open as TEXT-METRICS-751 (font versions)"
-		},
-		{
-			"line": "PermanentMarker ",
-			"why": "PermanentMarker: the open font file r-engine reads (tools/text-fonts/sources.json) measures 1 to 5 px off the face Studio 0.751 measures here; which version or face Studio has is not found yet; open as TEXT-METRICS-751 (font versions)"
 		},
 		{
 			"line": "PressStart2P ",
