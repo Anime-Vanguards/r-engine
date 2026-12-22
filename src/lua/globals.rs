@@ -1020,12 +1020,30 @@ fn missing_child_in(lua: &Lua, engine: &Rc<Engine>, parent: InstanceId, name: &[
     Ok(None)
 }
 
+/// Ends a unit test's engine with its VM, from the VM's app data. An engine holds closures and Lua values that hold it back, so
+/// a test that only drops its handles would keep its DataModel until the process ends (all of them together: 4.3 GB). Programs
+/// call [`Engine::teardown`] themselves.
+#[cfg(test)]
+struct EndsEngine(Rc<Engine>);
+
+#[cfg(test)]
+impl Drop for EndsEngine {
+    fn drop(&mut self) {
+        // (a failing test may still borrow the engine's state)
+        if !std::thread::panicking() {
+            self.0.teardown();
+        }
+    }
+}
+
 /// Engine.Start: reflection-backed types, behaviours, the DataModel with its services, the local
 /// player, camera and mouse, and the shared script environment.
 pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     // (where a start goes, in a command's profile: timing.rs)
     let timer = crate::timing::start("start: VM setup");
     lua.set_app_data(engine.clone());
+    #[cfg(test)]
+    lua.set_app_data(EndsEngine(engine.clone()));
     // Scripts flush subnormal results to zero, as Roblox's engine runs them (lua/float_mode.rs)
     super::float_mode::start(lua);
     lua.set_compiler(modules::compiler());

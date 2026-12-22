@@ -1287,8 +1287,8 @@ fn a_tree_held_by_nothing_is_sized_but_not_placed_and_reports_no_text_bounds() {
 }
 
 /// Runs `source` as a script's chunk in an engine started with `options`, runs virtual time to `until`, and returns the
-/// output lines and the engine.
-fn run_plain(options: Options, source: &str, until: f64) -> (Vec<String>, Rc<Engine>) {
+/// output lines and the engine, whose state goes with the VM.
+fn run_plain(options: Options, source: &str, until: f64) -> (Vec<String>, Rc<Engine>, Lua) {
     let engine = Engine::new(options).expect("engine");
     let lua = Lua::new();
     engine_lua::start(&lua, &engine).expect("start");
@@ -1305,7 +1305,7 @@ fn run_plain(options: Options, source: &str, until: f64) -> (Vec<String>, Rc<Eng
     }
     scheduler::run_until(&lua, &engine, until).expect("frames");
     let lines = engine.state.borrow().output.entries.iter().map(|e| format!("{}: {}", e.kind, e.message)).collect();
-    (lines, engine)
+    (lines, engine, lua)
 }
 
 fn server_options() -> Options {
@@ -1317,7 +1317,7 @@ fn server_options() -> Options {
 /// and 0.750, the server of a Studio play test.
 #[test]
 fn a_server_lays_out_what_its_scripts_read() {
-    let (lines, _) = run_plain(
+    let (lines, ..) = run_plain(
         server_options(),
         r#"
         local function V(Value) return `{Value.X},{Value.Y}` end
@@ -1361,7 +1361,7 @@ fn a_server_lays_out_what_its_scripts_read() {
 /// Changed does not fire).
 #[test]
 fn a_server_lays_out_nothing_until_a_script_reads_it() {
-    let (lines, engine) = run_plain(
+    let (lines, engine, _lua) = run_plain(
         server_options(),
         r#"
         local Gui = Instance.new("ScreenGui")
@@ -1376,7 +1376,7 @@ fn a_server_lays_out_nothing_until_a_script_reads_it() {
     assert!(lines.iter().all(|line| !line.starts_with("error")), "{lines:#?}");
     assert!(engine.layout().borrow().is_none(), "a server run that reads no layout starts none");
 
-    let (lines, engine) = run_plain(
+    let (lines, engine, _lua) = run_plain(
         server_options(),
         r#"
         local function Watch(Gui)
@@ -1478,7 +1478,7 @@ fn a_gui_object_with_no_layer_collector_above_it_sits_at_the_origin() {
         print("roots", V(F.AbsoluteSize), V(F.AbsolutePosition), V(A.AbsolutePosition), V(Child.AbsolutePosition))
     "#;
     for options in [client_options(), server_options()] {
-        let (lines, _) = run_plain(options, source, 0.1);
+        let (lines, ..) = run_plain(options, source, 0.1);
         assert!(lines.contains(&"print: roots 5,1 0,0 0,0 3,4".to_string()), "{lines:#?}");
     }
 }
@@ -1529,7 +1529,7 @@ fn a_gui_object_taken_out_of_a_gui_keeps_its_last_placement() {
         print("never laid out", V(Loose.AbsolutePosition))
     "#;
     for options in [client_options(), server_options()] {
-        let (lines, _) = run_plain(options, source, 0.1);
+        let (lines, ..) = run_plain(options, source, 0.1);
         for line in ["laid out 125,65 128,69", "detached 15,15 18,19", "moved 15,15", "resized 5,5", "in the gui 111,52", "destroyed 1,2", "never laid out 0,0"] {
             assert!(lines.contains(&format!("print: {line}")), "{line}: {lines:#?}");
         }
