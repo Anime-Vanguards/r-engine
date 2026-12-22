@@ -1749,57 +1749,7 @@
 			"why": "the last number is the root part's height above the floor while the body falls and settles, which is simulated motion: one line (rebuilt-summary sample 0) reads 1.804, 1.712 and 1.893 in the three sessions of parity-server/studio_scaling_metadata/2026-12-20-085624-1cda39"
 		}
 	],
-	"studio_anim_curve_clips": [
-		{
-			"line": "linear-6 at 0.1 0.30814498662948608 -0.041299700736999512 0.95044267177581787 -0.69297230243682861 0.6747434139251709 0.2539898157119751 -0.6517946720123291 -0.73689603805541992 0.17929923534393311",
-			"why": "the last digits only (under 1e-6): the clip's sample at that time is a step or two longer than 1 and one rescale fewer would give the line; no rule found for which samples"
-		},
-		{
-			"line": "linear-6 at 0.5 0.97001349925994873 -0.24284565448760986 0.0099894776940345764 0.14405426383018494 0.60753631591796875 0.78111982345581055 -0.19576048851013184 -0.75625777244567871 0.62430131435394287",
-			"why": "the last digits only (under 1e-6): the clip's sample at that time is a step or two longer than 1 and one rescale fewer would give the line; no rule found for which samples"
-		},
-		{
-			"line": "euler-XZY at 0.5 0.87319827079772949 -0.47942560911178589 0.087612047791481018 0.41708821058273315 0.64211732149124146 -0.64321291446685791 0.25211548805236816 0.59819436073303223 0.76065850257873535",
-			"why": "the last digits only (under 1e-6): the clip's sample at that time is a step or two longer than 1 and one rescale fewer would give the line; no rule found for which samples"
-		},
-		{
-			"line": "linear-1 at 1.6 1 0 0 0 0.9999920129776001 -0.0039999866858124733 0 0.0039999866858124733 0.9999920129776001",
-			"why": "the last digits only (under 1e-6): the clip's sample at that time is a step or two longer than 1 and one rescale fewer would give the line; no rule found for which samples"
-		}
-	],
 	"studio_anim_limits": [
-		{
-			"line": "sample linear-05 at 0.1 -0.77576148509979248 -0.34124064445495605 0.53080087900161743 -0.59471333026885986 0.6766020655632019 -0.43419560790061951 -0.21097582578659058 -0.65250641107559204 -0.72782230377197266",
-			"why": "the last digits only (under 1e-6): the clip's sample at that time is a step or two longer than 1 and one rescale fewer would give the line; no rule found for which samples"
-		},
-		{
-			"line": "sample linear-01 at 0.5 -0.12341272830963135 0.030928581953048706 -0.99187350273132324 0.97278892993927002 -0.19373440742492676 -0.12707901000976562 -0.19609019160270691 -0.98056662082672119 -0.0061779022216796875",
-			"why": "the last digits only (under 1e-6): the clip's sample at that time is a step or two longer than 1 and one rescale fewer would give the line; no rule found for which samples"
-		},
-		{
-			"line": "sample linear-19 at 0.5 0.70593953132629395 0.68489611148834229 0.18046265840530396 -0.7059166431427002 0.70113283395767212 0.10047154128551483 -0.057715754956007004 -0.19831840693950653 0.97843688726425171",
-			"why": "the last digits only (under 1e-6): the clip's sample at that time is a step or two longer than 1 and one rescale fewer would give the line; no rule found for which samples"
-		},
-		{
-			"line": "sample cubic-04 at 0.7 0.20254462957382202 0.86472886800765991 -0.45958670973777771 0.26837068796157837 0.40233147144317627 0.87527531385421753 0.94178187847137451 -0.30062204599380493 -0.15057778358459473",
-			"why": "the last digits only (under 1e-6): the clip's sample at that time is a step or two longer than 1 and one rescale fewer would give the line; no rule found for which samples"
-		},
-		{
-			"line": "sample linear-05 at 0.7 -0.79697918891906738 -0.49094840884208679 0.3518441915512085 -0.60400629043579102 0.64679419994354248 -0.46565419435501099 0.0010413378477096558 -0.58363264799118042 -0.81201756000518799",
-			"why": "the last digits only (under 1e-6): the clip's sample at that time is a step or two longer than 1 and one rescale fewer would give the line; no rule found for which samples"
-		},
-		{
-			"line": "sample cubic-16 at 0.7 -0.16718518733978271 -0.88864463567733765 -0.42703664302825928 0.6909831166267395 -0.41456866264343262 0.59217870235443115 -0.70327222347259521 -0.19607162475585938 0.68334782123565674",
-			"why": "the last digits only (under 1e-6): the clip's sample at that time is a step or two longer than 1 and one rescale fewer would give the line; no rule found for which samples"
-		},
-		{
-			"line": "sample linear-19 at 0.7 0.54149794578552246 0.61957031488418579 0.56825423240661621 -0.7292284369468689 0.68249672651290894 -0.049236699938774109 -0.41833725571632385 -0.38772547245025635 0.82137870788574219",
-			"why": "the last digits only (under 1e-6): the clip's sample at that time is a step or two longer than 1 and one rescale fewer would give the line; no rule found for which samples"
-		},
-		{
-			"line": "sample cubic-20 at 0.7 0.57287377119064331 0.61625909805297852 0.54040771722793579 0.087406665086746216 0.60962849855422974 -0.7878536581993103 -0.81496983766555786 0.49857598543167114 0.29537498950958252",
-			"why": "the last digits only (under 1e-6): the clip's sample at that time is a step or two longer than 1 and one rescale fewer would give the line; no rule found for which samples"
-		},
 		{
 			"line": "share CubicV2-Out at 0.475 0.57812464237213135",
 			"why": "the last digits only (under 1e-6): the eased share is one float step off; the same form gives every recorded share of studio_anim_easings"

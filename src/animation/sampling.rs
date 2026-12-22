@@ -87,8 +87,23 @@ fn sampled(keys: &[Key], time: f32, turn: bool) -> (Quat, Vec3A) {
     }
     let index = (whole as usize).min(last);
     let (a, b) = (&keys[index], &keys[(index + 1).min(last)]);
+    sampled_pose(a, b, mix, turn)
+}
+
+fn sampled_pose(a: &Key, b: &Key, mix: f32, turn: bool) -> (Quat, Vec3A) {
     let translation = a.translation * (1.0 - mix) + b.translation * mix;
-    (turned(turns::straight(a.rotation, b.rotation, mix)), translation)
+    let rotation = turns::straight(a.rotation, b.rotation, mix);
+    // At a sample, a playing clip's rotation rounds to unit length or just above it. A rescale can
+    // leave it just short instead. Between samples the shorter result stands (studio_anim_curve_clips,
+    // linear-6 at 0.1 and 0.25, and studio_anim_limits, sample).
+    let rotation = if turn {
+        through_angle(rotation)
+    } else if mix == 0.0 && turns::dot(rotation, rotation) < 1.0 {
+        turns::unit(rotation)
+    } else {
+        rotation
+    };
+    (rotation, translation)
 }
 
 /// A `ValueTrack`'s value at `time` seconds, found as a joint's translation is ([`sample`], [`sampled`]). A sequence that is
@@ -149,9 +164,7 @@ pub fn sample_bracketed(keys: &[Key], time: f32, even: bool, bracket: ClipBracke
             if hold_first {
                 return (turned(keys[0].rotation), keys[0].translation);
             }
-            let (a, b) = (&keys[a], &keys[b]);
-            let translation = a.translation * (1.0 - mix) + b.translation * mix;
-            (turned(turns::straight(a.rotation, b.rotation, mix)), translation)
+            sampled_pose(&keys[a], &keys[b], mix, turn)
         }
         ClipBracket::EvenHold { idx } => (turned(turns::unit(keys[idx].rotation)), keys[idx].translation),
         ClipBracket::EvenMix { a, b, alpha } => {
@@ -294,6 +307,25 @@ mod tests {
 
     fn key(time: f32, x: f32, rotation: Quat, style: u32) -> Key {
         Key { time, translation: Vec3A::new(x, 0.0, 0.0), rotation, style, direction: IN }
+    }
+
+    // Studio 0.751 client and server, studio_anim_curve_clips. The single track's priority and
+    // the Motor6D write each normalize once more before the joint's Transform is read.
+    #[test]
+    fn curve_turns_on_and_between_samples_match_the_playing_joint() {
+        let xzy = super::super::curve::euler(0.75, (0.9 - 0.7) * 0.5, 0.5, 1);
+        // The linear-6 curve's adjacent samples on either side of 0.25 seconds.
+        let left = Quat::from_xyzw(-0.385_020_52, 0.397_264_84, -0.115_079_36, 0.825_043_5);
+        let right = Quat::from_xyzw(-0.394_491_29, 0.357_407_45, -0.087_481_916, 0.842_011_7);
+        for (a, b, mix, expected) in [(xzy, xzy, 0.0, 0.873_198_3), (left, right, 0.5, 0.694_511_06)] {
+            let keys = [key(0.0, 0.0, a, SAMPLED), key(1.0 / SAMPLE_RATE, 0.0, b, SAMPLED)];
+            let bracket = ClipBracket::Sampled { a: 0, b: 1, mix, hold_first: false };
+            let time = mix / SAMPLE_RATE;
+            let at = sample(&keys, time, false, false);
+            assert_eq!(at, sample_bracketed(&keys, time, false, bracket, false));
+            let matrix = glam::Mat3A::from_quat(turns::unit(turns::unit(at.0)));
+            assert_eq!(matrix.x_axis.x, expected);
+        }
     }
 
     #[test]
