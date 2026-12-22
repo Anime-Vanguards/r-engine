@@ -370,10 +370,9 @@ fn cloud_id(named: &str) -> Option<CloudId> {
     named.starts_with("rbxthumb://").then_some(CloudId::Unread)
 }
 
-/// Whether a client has the family file `named` names (read as [`family_file`] reads it): rich text's `<font face>` takes one
-/// (gui/rich_text.rs)
-pub(crate) fn has_family_file(named: &str) -> bool {
-    family_file(named).is_some()
+/// The path of a family a rich text `<font face>` names.
+pub(crate) fn family_path(named: &str) -> Option<&'static str> {
+    family_file(named).map(|(path, _)| path)
 }
 
 /// The family file a family names, and its faces, read as a client reads an `rbxasset://` path on Windows: the file's name in any
@@ -479,8 +478,8 @@ pub fn line_height(face: Sized, size: f64, dpi: f64) -> f64 {
 /// from paragraph to paragraph; `lettered` whether a letter came before ([`first_letter`]).
 #[allow(clippy::too_many_arguments)]
 fn shape(table: &Table, scales: (i64, i64), fallback: (&Table, i64), paragraph: &[char], pen: &mut i64, lettered: &mut bool, pens: &mut Vec<i64>, spaces: &mut Vec<bool>) {
-    pens.clear();
-    spaces.clear();
+    // When appending a run, its first cluster replaces the previous run's end position.
+    pens.pop();
     let (x_scale, shaper_scale) = scales;
     let round = |pen: i64| (pen + 32).div_euclid(64);
     let advance = |character: char| -> i64 {
@@ -525,6 +524,41 @@ fn shape(table: &Table, scales: (i64, i64), fallback: (&Table, i64), paragraph: 
     pens.push(round(*pen));
 }
 
+/// Visit every line of a shaped paragraph and return the final line's start. The cluster range
+/// includes spaces left at a break so the caller can measure its height independently of its trimmed width.
+fn wrap(pens: &[i64], spaces: &[bool], limit: i64, mut line: impl FnMut(std::ops::Range<usize>, i64)) -> usize {
+    let count = spaces.len();
+    let width = |from: usize, to: usize| pens[to] - pens[from];
+    let trim = |from: usize, mut to: usize| {
+        while to > from && spaces[to - 1] {
+            to -= 1;
+        }
+        to
+    };
+    if count > 0 && !spaces[0] && width(0, 1) > limit {
+        line(0..0, 0);
+    }
+    let mut start = 0;
+    let mut opening = 0;
+    for (index, &space) in spaces.iter().enumerate() {
+        if space {
+            opening = index + 1;
+        } else if index > start && width(start, index + 1) > limit {
+            if opening > start && width(opening, index + 1) <= limit {
+                line(start..opening, width(start, trim(start, opening)));
+                start = opening;
+            } else {
+                line(start..index, width(start, index));
+                start = index;
+            }
+        }
+    }
+    let end = trim(start, count);
+    let (full, content) = (width(start, count), width(start, end));
+    line(start..count, if full <= limit || content > limit || start == end { full } else { content });
+    start
+}
+
 /// (width, height) of `text` at `size` in `face` inside a frame `limit` GUI units wide (none when infinite), at the device scale
 /// `dpi`, in GUI units before rounding up ([`crate::gui::text::text_bounds`] rounds them). Each paragraph (a newline ends one) is
 /// laid out on one line and broken greedily in device px: a line's width is the distance from its first cluster's pen position to
@@ -556,47 +590,17 @@ pub fn measure_runs(face: Sized, text: &str, size: f64, limit: f64, dpi: f64) ->
     let mut last_run: i64 = 0;
     let mut chars: Vec<char> = Vec::new();
     for paragraph in text.split('\n') {
-        lines += 1.0;
         last_run = 0;
         chars.clear();
         chars.extend(paragraph.chars());
+        pens.clear();
+        spaces.clear();
         shape(table, scales, fallback, &chars, &mut pen, &mut lettered, &mut pens, &mut spaces);
         let count = spaces.len();
-        if count == 0 {
-            continue;
-        }
-        let width = |from: usize, to: usize| pens[to] - pens[from];
-        let trimmed = |from: usize, mut to: usize| {
-            while to > from && spaces[to - 1] {
-                to -= 1;
-            }
-            width(from, to)
-        };
-        if !spaces[0] && width(0, 1) > limit {
+        let start = wrap(&pens, &spaces, limit, |_, width| {
+            widest = widest.max(width);
             lines += 1.0;
-        }
-        let mut start = 0;
-        // (where the line could break: after its last run of spaces)
-        let mut opening = 0;
-        for (index, &space) in spaces.iter().enumerate().take(count) {
-            if space {
-                opening = index + 1;
-                continue;
-            }
-            if index > start && width(start, index + 1) > limit {
-                if opening > start && width(opening, index + 1) <= limit {
-                    widest = widest.max(trimmed(start, opening));
-                    start = opening;
-                } else {
-                    widest = widest.max(width(start, index));
-                    start = index;
-                }
-                lines += 1.0;
-            }
-        }
-        let (full, content) = (width(start, count), trimmed(start, count));
-        let only_spaces = spaces[start..].iter().all(|space| *space);
-        widest = widest.max(if full <= limit || content > limit || only_spaces { full } else { content });
+        });
         if let Some(end) = (start..count).rev().find(|&index| spaces[index]) {
             let begin = (start..end).rev().take_while(|&index| spaces[index]).last().unwrap_or(end);
             last_run = pens[end + 1] - pens[begin];
@@ -707,15 +711,24 @@ fn get_text_bounds(lua: &Lua, engine: &Rc<Engine>, service: crate::InstanceId, a
         };
         engine.missing(lua, "TextService", &missing)?;
     }
-    if rich && text.contains(['<', '&']) {
-        // (rich text needs a host layer's parser: Studio reads the tags, entities and <br/>, and raises on markup that does not parse)
-        engine.missing(lua, "TextService", "GetTextBoundsAsync of rich text markup (measured as plain text)")?;
-    }
     engine.state.borrow().sched.charge(crate::cost::TEXT_MEASURED);
     // (Size stores 1 to 100, whole: convert::number_for; a value from elsewhere measures within them)
     let size = if size.is_nan() { 1.0 } else { size.trunc().clamp(1.0, 100.0) };
     let limit = if width > 0.0 { width } else { f64::INFINITY };
-    let (x, y) = measure(sized, &text, size, limit, device_scale(engine));
+    let dpi = device_scale(engine);
+    let (x, y) = if rich && text.contains(['<', '&']) {
+        let family = font.family.to_str_lossy();
+        let base = rich::Style { family: &family, weight: &weight, style: &style, size, uppercase: false };
+        let Some((bounds, missing)) = rich::measure(&engine.reflection, &text, base, sized, limit, dpi) else {
+            return raise("Error parsing rich text");
+        };
+        if missing {
+            engine.missing(lua, "TextService", "GetTextBoundsAsync of rich text with an unavailable face or unsupported style")?;
+        }
+        bounds
+    } else {
+        measure(sized, &text, size, limit, dpi)
+    };
     let bounds = Value::Vector2(rbx_dom_weak::types::Vector2::new(crate::gui::text::text_bounds(x) as f32, crate::gui::text::text_bounds(y) as f32));
     if loaded(engine, &face.load) {
         return Ok(values([convert::to_lua(lua, engine, &bounds)?]));
@@ -727,6 +740,9 @@ fn get_text_bounds(lua: &Lua, engine: &Rc<Engine>, service: crate::InstanceId, a
     engine.state.borrow_mut().sched.defer(JobTarget::Thread(thread), vec![bounds]);
     Err(Flow::Yield)
 }
+
+#[path = "text_measure_rich.rs"]
+mod rich;
 
 #[path = "text_measure_cloud.rs"]
 mod cloud;

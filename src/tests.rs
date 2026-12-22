@@ -8712,6 +8712,49 @@ fn start_client() -> (Lua, Rc<Engine>) {
     start_with(Options { pixel_scale: 1.5, ..Options::default() })
 }
 
+/// Studio 0.751, text_bounds_text, three play tests on each side. The two sizes on one line
+/// share a pen. The client lays the line out at device scale 1.5, the server at 1.
+#[test]
+fn text_service_measures_rich_text_bounds_on_client_and_server() {
+    for context in [super::RunContext::Client, super::RunContext::Server] {
+        let (lua, engine) = start_with(Options {
+            mode: "play".into(),
+            run_context: context,
+            local_player: context == super::RunContext::Client,
+            pixel_scale: 1.5,
+            ..Options::default()
+        });
+        run(
+            &lua,
+            &engine,
+            r#"
+            local Text = game:GetService("TextService")
+            local Server = game:GetService("RunService"):IsServer()
+            local Params = Instance.new("GetTextBoundsParams")
+            Params.Font = Font.fromEnum(Enum.Font.FredokaOne)
+            Params.Size = 20
+            local function Check(Source, Width, Height)
+                Params.Text = Source
+                local Bounds = Text:GetTextBoundsAsync(Params)
+                assert(Bounds == Vector2.new(Width, Height), Source .. " " .. tostring(Bounds))
+            end
+            Check("<b>Hello</b>", if Server then 117 else 115, 20)
+            Params.RichText = true
+            Check("<b>Hello</b>", 43, 20)
+            Check("a &amp; b", 42, 20)
+            Check('<font size="30">Big</font> small', if Server then 87 else 86, 30)
+            Check("x<br/>y", 10, 40)
+            for _, Source in {"<b>Hello", "a < b"} do
+                Params.Text = Source
+                local Ok, Message = pcall(Text.GetTextBoundsAsync, Text, Params)
+                assert(not Ok and Message == "Error parsing rich text", tostring(Message))
+            end
+            "#,
+        );
+        assert!(engine.state.borrow().output.missing.is_empty(), "{:?}", engine.state.borrow().output.missing);
+    }
+}
+
 /// TextService:GetTextBoundsAsync returned nothing without a host's text layer (it was an unemulated stub), so a UI view that read the
 /// bounds failed. It measures as GetTextSize does now, with the GetTextBoundsParams' Font face, Size and Width (measured in a playing
 /// client, Studio 0.747: tools/parity/probes/text_bounds.luau; the sizes are a client's, at pixel scale 1.5).
@@ -8778,7 +8821,8 @@ fn text_service_measures_text_bounds_without_a_text_layer() {
         Params.Font = Font.fromEnum(Enum.Font.SourceSans)
         Params.RichText = true
         Params.Text = "<b>Hello</b>"
-        game:GetService("TextService"):GetTextBoundsAsync(Params)
+        local TextService = game:GetService("TextService")
+        assert(TextService:GetTextBoundsAsync(Params) == TextService:GetTextSize("Hello", 20, Enum.Font.SourceSansBold, Vector2.new(1e6, 1e6)))
         "#,
     );
     let printed: Vec<&str> = output.iter().filter_map(|line| line.strip_prefix("print: ")).filter(|line| *line != "measured").collect();
@@ -8788,7 +8832,6 @@ fn text_service_measures_text_bounds_without_a_text_layer() {
         missing,
         [
             "TextService.GetTextBoundsAsync of rbxassetid://12187365364 Regular Normal (its font file could not be had: rbxassetid://12187365364: this run downloads no assets; measured as SourceSans)",
-            "TextService.GetTextBoundsAsync of rich text markup (measured as plain text)",
         ]
     );
 }

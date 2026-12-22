@@ -82,14 +82,20 @@ fn is_name_char(byte: u8) -> bool {
 }
 
 /// One tag of rich text markup
-struct Tag<'s> {
+pub(crate) struct Tag<'s> {
     closing: bool,
     self_closing: bool,
-    name: &'s [u8],
+    pub(crate) name: &'s [u8],
     /// `name="value"` / `name='value'` pairs in source order; a repeated name keeps its first value
     attributes: Vec<(&'s [u8], &'s [u8])>,
     /// The index after the tag's `>`
     end: usize,
+}
+
+impl<'s> Tag<'s> {
+    pub(crate) fn value(&self, key: &[u8]) -> Option<&'s str> {
+        std::str::from_utf8(attribute(&self.attributes, key)?).ok()
+    }
 }
 
 /// The tag at `source[start]` (a `<`), or None where the `<` starts no well-formed tag. Measured: a name follows the `<` or
@@ -249,8 +255,17 @@ const KNOWN_TAGS: [&[u8]; 12] = [b"b", b"i", b"u", b"s", b"font", b"stroke", b"m
 /// (`<font size="30px">`, `color="red"`, `transparency="x"`, stroke `joins="zzz"` show raw); attributes are matched by exact
 /// name, unknown ones are ignored, and so is an unknown `<font family>` where an unknown `<font face>` shows raw.
 pub fn content(source: &[u8], face_known: &dyn Fn(&str) -> bool) -> Option<Vec<u8>> {
+    parse(source, face_known, (), |_, _| (), |_, _| {})
+}
+
+/// Use the same markup and entity handling for ContentText and GetTextBoundsAsync. Each opening tag inherits
+/// its parent's style. Report the end of each run in the decoded bytes, including any line break.
+pub(crate) fn parse<'s, S: Copy>(
+    source: &'s [u8], face_known: &dyn Fn(&str) -> bool, mut style: S,
+    mut enter: impl FnMut(S, &Tag<'s>) -> S, mut run: impl FnMut(usize, S),
+) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(source.len());
-    let mut stack: Vec<&[u8]> = Vec::new();
+    let mut stack = Vec::new();
     // (the text between two tags, a comment's both sides joined, unescaped as one at the next tag: r-interface's runs)
     let mut text: Vec<u8> = Vec::new();
     let mut index = 0;
@@ -269,14 +284,17 @@ pub fn content(source: &[u8], face_known: &dyn Fn(&str) -> bool) -> Option<Vec<u
         unescape(&text, &mut out);
         text.clear();
         index = tag.end;
+        if !tag.closing && tag.name == b"br" {
+            out.push(b'\n');
+        }
+        run(out.len(), style);
         if tag.closing {
-            if stack.pop()? != tag.name {
+            let (name, parent) = stack.pop()?;
+            if name != tag.name {
                 return None;
             }
+            style = parent;
             continue;
-        }
-        if tag.name == b"br" {
-            out.push(b'\n');
         }
         if tag.self_closing {
             continue;
@@ -284,20 +302,23 @@ pub fn content(source: &[u8], face_known: &dyn Fn(&str) -> bool) -> Option<Vec<u
         if KNOWN_TAGS.contains(&tag.name) && !attributes_parse(tag.name, &tag.attributes, face_known) {
             return None;
         }
-        stack.push(tag.name);
+        stack.push((tag.name, style));
+        style = enter(style, &tag);
     }
     unescape(&text, &mut out);
+    run(out.len(), style);
     stack.is_empty().then_some(out)
 }
 
 /// Whether a client takes `face` in a `<font face>`: an Enum.Font name, or a family a client has a file of (its name without white
 /// space, `rbxasset://fonts/families/<name>.json`, read as a client reads the path)
-fn face_known(reflection: &Reflection, face: &str) -> bool {
-    if reflection.font_enum_faces.contains_key(face) {
-        return true;
+pub(crate) fn face_family<'a>(reflection: &'a Reflection, face: &str) -> Option<(&'a str, &'a str, &'a str)> {
+    if let Some((family, weight, style)) = reflection.font_enum_faces.get(face) {
+        return Some((family, weight, style));
     }
     let compact: String = face.chars().filter(|&ch| !(ch.is_ascii() && c_isspace(ch as u8))).collect();
-    crate::text_measure::has_family_file(&format!("rbxasset://fonts/families/{compact}.json"))
+    let family = crate::text_measure::family_path(&format!("rbxasset://fonts/families/{compact}.json"))?;
+    Some((family, "Regular", "Normal"))
 }
 
 /// What a text object with Text `text` shows: its Text where RichText is off or the markup does not parse, else [`content`]
@@ -305,7 +326,7 @@ pub fn shown<'a>(reflection: &Reflection, text: &'a [u8], rich: bool) -> Cow<'a,
     if !rich || !text.iter().any(|&byte| byte == b'<' || byte == b'&') {
         return Cow::Borrowed(text);
     }
-    match content(text, &|face| face_known(reflection, face)) {
+    match content(text, &|face| face_family(reflection, face).is_some()) {
         Some(shown) => Cow::Owned(shown),
         None => Cow::Borrowed(text),
     }

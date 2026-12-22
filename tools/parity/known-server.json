@@ -1491,12 +1491,6 @@
 			"why": "whether a face is already loaded when a script starts depends on the session's font cache, not on a rule: this server recording (3 sessions) had SourceSansPro Heavy loaded (ok 40 20), a client's cold first session raises as r-engine does and its warm ones have many more faces loaded (Studio 0.751 at scale 1.5, parity/text_bounds/2026-12-18-181522-d3b939); r-engine keeps one fixed start list; open as TEXT-METRICS-751 (start faces)"
 		}
 	],
-	"text_bounds_text": [
-		{
-			"line": "rich \"",
-			"why": "rich text in GetTextBoundsAsync: r-engine measures the text its markup shows as plain text and reports it missing (markup sizes, <br/> and parse errors need a host layer's parser); Studio measures the markup; open as TEXT-RICH"
-		}
-	],
 	"text_bounds_cloud": [
 		{
 			"line": "first call returned: ",

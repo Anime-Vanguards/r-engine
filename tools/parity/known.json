@@ -1929,12 +1929,6 @@
 			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
 		}
 	],
-	"text_bounds_text": [
-		{
-			"line": "rich \"",
-			"why": "rich text in GetTextBoundsAsync: r-engine measures the text its markup shows as plain text and reports it missing (markup sizes, <br/> and parse errors need a host layer's parser); Studio measures the markup; open as TEXT-RICH"
-		}
-	],
 	"studio_terrain_count_cells_edges": [
 		{
 			"line": "countcells ok 1 282",
