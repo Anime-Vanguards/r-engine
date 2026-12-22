@@ -591,6 +591,8 @@ Passing `--profile <kinds> [--profile-out <dir>]` runs the full profiling suite 
 
 ### Profile outputs and scoping
 
+With `--run-context loopback`, **script instruction counts and per-function work cover only the first client** (the first entry in a roster). They exclude the server and all other clients. This applies to both `run` and `record`. Selecting a different world with `--record-side` leaves the profiler on the first client. Process-wide counters such as process CPU time still cover the whole process.
+
 Writes to `--profile-out` (default `<out>/profile` for `record`, `<state dir>/r-engine-profile` for standalone `run`, `./r-engine-profile` in a checkout):
 - `summary.txt` (also stderr), `profile.json` (`version: 2`), `report.html` (self-contained interactive report), `profile.speedscope.json`, and folded flame-graph stacks (`work.folded` in us, `instructions.folded`, `time.folded`, `alloc.folded`, `alloc.counts.folded`, `heap.folded`, `counters.<name>.folded`).
 - `--profile-top <n>`: row limit in text tables.
@@ -601,7 +603,7 @@ Writes to `--profile-out` (default `<out>/profile` for `record`, `<state dir>/r-
 ### Comparing and regenerating profiles
 
 - **`r-engine profile diff <before> <after> [--out <dir>]`:** Writes `diff.txt` (printed), `diff.json`, and `diff.html`. Pairs functions by module/name, and anonymous closures across line moves via `code_hash`/`source_hash` (`moved from :15 to :18`). Separates `price only` functions (identical calls, instructions, and opcode histograms whose delta is explained within 0.01% + 2 us by shifted cold/first-use charges), hides < 1 ns floating-point order noise, marks single-run measured metrics (`~`) without verdicts, omits stepped-interpreter host times, and compares profiles of two `profile.json` versions (one without `version` is version 1) on what both measure alike: a note names the two versions; functions still pair and their allocations compare, while their work, calls and instructions (`-` in the tables) are left out, as are the lines, host time and Luau's and r-engine's cache counts.
-- **`r-engine profile report <dir>`:** Reprints `summary.txt` and regenerates `report.html` from `profile.json`.
+- **`r-engine profile report <dir>`:** Prints the summary saved in `profile.json` and regenerates `report.html` from the same data. Older profiles without a scope warning keep their original summary.
 
 ### State directory caches
 

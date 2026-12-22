@@ -990,6 +990,9 @@ pub fn install(lua: &Lua) {
     let profiling_vm = unsafe { vm::start(state, kinds.steps(), prices.as_deref(), host) };
     if !profiling_vm {
         with_state(|s| s.warnings.push("another profile of the VM already runs on this thread".into()));
+    } else if kinds.steps() && engine.peer.borrow().is_some() {
+        // Only the first loopback client holds the server link, whichever world the recorder samples.
+        with_state(|s| s.warnings.push("script instructions and function work cover only the first client. They exclude the loopback server and other clients.".into()));
     }
     // (host time names its samples without stepping: a chunk's functions and its inlined copies are registered as it loads, which
     // no other kind needs)

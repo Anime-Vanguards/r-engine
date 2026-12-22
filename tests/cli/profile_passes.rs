@@ -63,6 +63,87 @@ fn rigid_physics_loopback_reports_each_engines_own_frames() {
     let _ = std::fs::remove_dir(&root);
 }
 
+fn check_saved_summary(root: &Path, summary: &str) {
+    let report = r_engine(root).args(["profile", "report", "p"]).output().unwrap();
+    assert!(report.status.success(), "{}", String::from_utf8_lossy(&report.stderr));
+    let printed = String::from_utf8_lossy(&report.stdout);
+    assert_eq!(printed.split("\nreport in ").next().unwrap(), summary);
+}
+
+fn work_profile(root: &Path, args: &[&str]) -> (Json, String) {
+    let done = r_engine(root).args(args).args(["--harness", "Scope.luau", "--offline", "--seconds", "0.05", "--profile", "work", "--profile-out", "p"]).output().unwrap();
+    assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
+    let summary = std::fs::read_to_string(root.join("p/summary.txt")).unwrap();
+    let json: Json = serde_json::from_slice(&std::fs::read(root.join("p/profile.json")).unwrap()).unwrap();
+    assert_eq!(json["summary"], summary);
+    assert!(String::from_utf8_lossy(&done.stderr).contains(&summary));
+    check_saved_summary(root, &summary);
+    (json, String::from_utf8(done.stdout).unwrap())
+}
+
+fn instructions(profile: &Json, name: &str) -> u64 {
+    profile["functions"].as_array().unwrap().iter()
+        .filter(|f| f["name"].as_str().is_some_and(|n| n.ends_with(name)))
+        .map(|f| f["self"]["insns"].as_u64().unwrap()).sum()
+}
+
+#[test]
+fn work_profile_names_the_first_loopback_client_even_when_recording_another_side() {
+    let roster = r#"[{"identity":{"userId":11}},{"identity":{"userId":22}}]"#;
+    for (name, mut args) in [
+        ("run", vec!["run"]),
+        ("server", vec!["record", "--out", "rec", "--record-side", "server"]),
+        ("other", vec!["record", "--out", "rec", "--record-side", "client:22"]),
+    ] {
+        let root = scratch(name);
+        std::fs::write(root.join("Scope.luau"), r#"
+            local tasks = {}
+            function tasks.serverWork() print("server ran") end
+            function tasks.firstWork() print("first ran") end
+            function tasks.otherWork() print("other ran") end
+            return {
+                Server = tasks.serverWork,
+                Client = function()
+                    if game.Players.LocalPlayer.UserId == 11 then tasks.firstWork() else tasks.otherWork() end
+                end,
+            }
+        "#).unwrap();
+        args.extend(["--run-context", "loopback", "--client-profile", roster]);
+        let (profile, output) = work_profile(&root, &args);
+        if name == "run" {
+            for marker in ["server ran", "first ran", "other ran"] {
+                assert!(output.contains(marker), "{marker} missing from {output}");
+            }
+        }
+        assert!(instructions(&profile, "firstWork") > 0);
+        assert_eq!(instructions(&profile, "otherWork"), 0);
+        assert_eq!(instructions(&profile, "serverWork"), 0);
+        let summary = profile["summary"].as_str().unwrap();
+        assert!(summary.contains("script instructions and function work cover only the first client")
+            && summary.contains("exclude the loopback server and other clients"), "{name}: {}", summary.lines().take(3).collect::<Vec<_>>().join("\n"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+#[test]
+fn work_profile_report_keeps_an_older_summary_without_a_side() {
+    let root = scratch("older");
+    std::fs::create_dir(root.join("p")).unwrap();
+    std::fs::write(root.join("p/profile.json"), r#"{"summary":"instructions: 42 by scripts\n"}"#).unwrap();
+    check_saved_summary(&root, "instructions: 42 by scripts\n");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn work_profile_of_a_server_counts_its_scripts_without_a_loopback_warning() {
+    let root = scratch("server-only");
+    std::fs::write(root.join("Scope.luau"), "local tasks = {}\nfunction tasks.serverWork() print('server ran') end\nreturn tasks.serverWork\n").unwrap();
+    let (profile, _) = work_profile(&root, &["run", "--run-context", "server"]);
+    assert!(instructions(&profile, "serverWork") > 0);
+    assert!(!profile["summary"].as_str().unwrap().contains("first client"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// A harness whose frames each spin a Heartbeat handler through 60,000 steps
 const BUSY: &str = "return function(Context)
 	local RunService = game:GetService(\"RunService\")
