@@ -2825,6 +2825,9 @@ fn install_read_only_answers(behaviors: &mut Behaviors, reflection: &Reflection,
             behaviors.add_getter(owner, n, getter(move |_, _, _| Ok(LuaValue::Number(value))));
         }
     }
+    if let (Some(terrain), Some(n)) = (class(reflection, "Terrain"), name(reflection, "ResizeableFaces")) {
+        behaviors.add_getter(terrain, n, getter(|lua, _, _| Ok(convert::dom_to_lua(lua, &dom::Variant::Faces(dom::Faces::empty()))?)));
+    }
     if let (Some(terrain), Some(n)) = (class(reflection, "Terrain"), name(reflection, "ExtentsSize")) {
         behaviors.add_getter(terrain, n, getter(|lua, engine, _| Ok(convert::to_lua(lua, engine, &Value::Vector3(dom::Vector3::new(2044.0, 252.0, 2044.0)))?)));
     }

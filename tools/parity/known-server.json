@@ -505,10 +505,6 @@
 			"why": "read-only property: IsWindows is the capture machine's platform (true); r-engine's client profile says false"
 		},
 		{
-			"line": "service Terrain.",
-			"why": "read-only property: Terrain's CurrentPhysicalProperties, ExtentsSize (2044 252 2044), IsSmooth, MaxExtents, ResizeIncrement, ResizeableFaces and SpecificGravity have values in a client; r-engine reads nil or 0"
-		},
-		{
 			"line": "service LocalizationService.SystemLocaleId \"en-150\"",
 			"why": "Studio 0.751 prints this line; r-engine prints \"service LocalizationService.SystemLocaleId \"en-us\"\" (recording 2026-12-18; cause not worked out yet)"
 		}
