@@ -490,6 +490,11 @@ impl ConvertMemo {
             if matches!(text, "Parent" | "ClassName" | "Name" | "Attributes" | "Tags" | "Source") {
                 return PropertyPlan::Skip;
             }
+            // (a place does not save a ViewportFrame's CurrentCamera: one a file holds reads nil once loaded (measured, Studio 0.751,
+            // a server: tools/parity/probes/loopback/camera_not_replicated.luau))
+            if text == "CurrentCamera" && &*reflection.class(class).name == "ViewportFrame" {
+                return PropertyPlan::Skip;
+            }
             // (a file keeps a constrained value's Value as `value`)
             let text = if text == "value" && crate::reflection::is_constrained_value(&reflection.class(class).name) { "Value" } else { text };
             // (a name the engine stores that no script reaches, a MeshPart's InitialSize, is stored as the engine stores it, so a

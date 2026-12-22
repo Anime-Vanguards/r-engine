@@ -99,20 +99,6 @@
 			"why": "Roblox's legacy chat scripts make ReplicatedStorage.DefaultChatSystemChatEvents on a Studio play test's server; r-engine runs no legacy chat scripts, so its client finds no SayMessageRequest to send through"
 		}
 	],
-	"camera_not_replicated": [
-		{
-			"line": "server: Saved StarterGui: SavedGui:ScreenGui{View:ViewportFrame{Beside:Folder,Cam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}}} CurrentCamera nil",
-			"why": "Roblox neither saves a ViewportFrame's CurrentCamera in a place nor copies it with a Clone, StarterGui's copy into a PlayerGui included: the property reads nil there; r-engine keeps it in both"
-		},
-		{
-			"line": "server: PlayerGui SavedGui: SavedGui:ScreenGui{View:ViewportFrame{Beside:Folder,Cam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}}} CurrentCamera nil",
-			"why": "Roblox neither saves a ViewportFrame's CurrentCamera in a place nor copies it with a Clone, StarterGui's copy into a PlayerGui included: the property reads nil there; r-engine keeps it in both"
-		},
-		{
-			"line": "server: PlayerGui JoinedGui: JoinedGui:ScreenGui{View:ViewportFrame{Beside:Folder,Cam:Camera{Inner:Part{Deep:Folder{Deeper:StringValue}},Side:Folder}}} CurrentCamera nil",
-			"why": "Roblox neither saves a ViewportFrame's CurrentCamera in a place nor copies it with a Clone, StarterGui's copy into a PlayerGui included: the property reads nil there; r-engine keeps it in both"
-		}
-	],
 	"studio_terrain_emptied_replicates": [
 		{
 			"line": "client: cells counted after Clear: 2168",

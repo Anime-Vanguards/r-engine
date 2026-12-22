@@ -1815,6 +1815,11 @@ fn copy_one(
     if unsaved.iter().any(|&name| props.get(name).is_some()) {
         props.own_mut().retain(|(name, _)| !unsaved.contains(name));
     }
+    // (nor a ViewportFrame's CurrentCamera: the copy's reads nil, StarterGui's copy into a PlayerGui too (measured, Studio 0.751,
+    // a server: tools/parity/probes/loopback/camera_not_replicated.luau))
+    if props.get(K::CurrentCamera as NameId).is_some() && &*reflection.class(class).name == "ViewportFrame" {
+        props.own_mut().retain(|(name, _)| *name != K::CurrentCamera as NameId);
+    }
     let copied_flags = source.flags
         & (flags::SCRIPT_CREATED | flags::STUDIO_ONLY | flags::MATERIALIZED | flags::JSON_MODULE | flags::HOLDS_REFS);
     seen.refs |= copied_flags & flags::HOLDS_REFS != 0;
