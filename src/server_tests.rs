@@ -2452,11 +2452,10 @@ fn changing_avatar_joint_upgrade_at_runtime_switches_rigs_immediately() {
     assert!(has(&lines, "print: default 15 0 15 0"), "{lines:?}");
     assert!(has(&lines, "print: disabled 0 15 0 15"), "{lines:?}");
     assert!(has(&lines, "print: enabled 15 0 15 0"), "{lines:?}");
-    // Both builders share the template. Switching the joint setting must not reuse the previous list of children.
+    // Both 0.751 description probes give this order, even when the joints change to Motor6Ds.
     let order = "mood,ScaleDampeningPercent,cheer,climb,dance,dance2,dance3,fall,idle,jump,laugh,point,run,sit,swim,swimidle,toollunge,toolnone,toolslash,walk,wave,PlayEmote";
-    let motors = "cheer,climb,dance,dance2,dance3,fall,idle,jump,laugh,point,sit,toollunge,toolnone,toolslash,wave,ScaleDampeningPercent,run,swim,swimidle,walk,PlayEmote,mood";
-    for (setting, expected) in [("default", order), ("disabled", motors), ("enabled", order)] {
-        assert!(has(&lines, &format!("print: {setting} {expected} true")), "{lines:?}");
+    for setting in ["default", "disabled", "enabled"] {
+        assert!(has(&lines, &format!("print: {setting} {order} true")), "{lines:?}");
     }
     let missing_assets: Vec<&String> = lines.iter().filter(|line| line.contains("the description's assets:")).collect();
     assert_eq!(missing_assets.len(), 1, "asset warning only when non-empty: {lines:?}");

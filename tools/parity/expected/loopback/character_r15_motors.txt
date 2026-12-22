@@ -1,5 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and one client in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred; the place with StarterPlayer's script folders and TextChatService's configurations, as Studio makes them; StarterPlayer.AvatarJointUpgrade Disabled)
-# captured: 2026-12-01
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), three sessions agree; recording automation/loopback/character_r15_motors/20261222T175955Z-3b17
+# captured: 2026-12-22
 server: model Player primary HumanoidRootPart root at 0.000 103.010 0.000 1.000 0.000 0.000 0.000 1.000 0.000 0.000 0.000 1.000
 server: HumanoidRootPart Part Size=2 2 1 Transparency=1 CanCollide=true CanQuery=true CanTouch=true Massless=false Anchored=false Locked=false Material=Plastic Color=0.639215708 0.635294139 0.647058845 CastShadow=true RootPriority=0 Shape=Block at=0.000 0.000 0.000 1.000 0.000 0.000 0.000 1.000 0.000 0.000 0.000 1.000
 server: HumanoidRootPart.RootRigAttachment Attachment CFrame=0 -1 0 1 0 0 0 1 0 0 0 1 Visible=false

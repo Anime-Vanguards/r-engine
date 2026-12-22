@@ -43,7 +43,10 @@ local R6_ANIMATIONS = {
 	{ "ScaleDampeningPercent" },
 }
 local R15_MOOD = { "mood", { { "Animation1", 14366558676 } } }
-local R15_MOTORS = {
+-- The same order with both joint settings (description_rigs and description_rigs_motors).
+local R15_ANIMATIONS = {
+	R15_MOOD,
+	{ "ScaleDampeningPercent" },
 	{ "cheer", { { "CheerAnim", 507770677 } } },
 	{ "climb", { { "ClimbAnim", 507765644 } } },
 	{ "dance", { { "Animation1", 507771019, 10 }, { "Animation2", 507771955, 10 }, { "Animation3", 507772104, 10 } } },
@@ -54,34 +57,17 @@ local R15_MOTORS = {
 	{ "jump", { { "JumpAnim", 507765000 } } },
 	{ "laugh", { { "LaughAnim", 507770818 } } },
 	{ "point", { { "PointAnim", 507770453 } } },
+	{ "run", { { "RunAnim", 913376220 } } },
 	{ "sit", { { "SitAnim", 2506281703 } } },
+	{ "swim", { { "Swim", 913384386 } } },
+	{ "swimidle", { { "SwimIdle", 913389285 } } },
 	{ "toollunge", { { "ToolLungeAnim", 522638767 } } },
 	{ "toolnone", { { "ToolNoneAnim", 507768375 } } },
 	{ "toolslash", { { "ToolSlashAnim", 522635514 } } },
-	{ "wave", { { "WaveAnim", 507770239 } } },
-	{ "ScaleDampeningPercent" },
-	{ "run", { { "RunAnim", 913376220 } } },
-	{ "swim", { { "Swim", 913384386 } } },
-	{ "swimidle", { { "SwimIdle", 913389285 } } },
 	{ "walk", { { "WalkAnim", 913402848 } } },
+	{ "wave", { { "WaveAnim", 507770239 } } },
 	{ "PlayEmote" },
-	R15_MOOD,
 }
--- The default R15 rig in 0.751 (loopback/description_rigs and character_load) has the same values in a different
--- order. Neither recording covers the place with joint upgrades disabled, so keep its order above.
-local R15_ANIMATIONS = {}
-do
-	local ByName = {}
-	for _, Entry in R15_MOTORS do
-		ByName[Entry[1]] = Entry
-	end
-	for _, Name in {
-		"mood", "ScaleDampeningPercent", "cheer", "climb", "dance", "dance2", "dance3", "fall", "idle", "jump",
-		"laugh", "point", "run", "sit", "swim", "swimidle", "toollunge", "toolnone", "toolslash", "walk", "wave", "PlayEmote",
-	} do
-		table.insert(R15_ANIMATIONS, ByName[Name])
-	end
-end
 local function AnimateValues(Animate, List)
 	for _, Entry in List do
 		if Entry[1] == "ScaleDampeningPercent" then
@@ -113,7 +99,7 @@ end
 
 local AnimateTemplates = {}
 function Rigs.Animate(Rigged6)
-	local List = if Rigged6 then R6_ANIMATIONS elseif Rigs.Upgraded() then R15_ANIMATIONS else R15_MOTORS
+	local List = if Rigged6 then R6_ANIMATIONS else R15_ANIMATIONS
 	local Template = AnimateTemplates[List]
 	if not Template then
 		Template = Make("LocalScript", "Animate", nil)

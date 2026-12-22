@@ -1,5 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and one client in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred; the place with StarterPlayer's script folders and TextChatService's configurations, as Studio makes them; StarterPlayer.AvatarJointUpgrade Disabled)
-# captured: 2026-12-01
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), three sessions agree; recording automation/loopback/description_rigs_motors/20261222T175859Z-4f53
+# captured: 2026-12-22
 server: server r15 model Player Model parent nil archivable true primary HumanoidRootPart root at 0.000 0.000 0.000 1.000 0.000 0.000 0.000 1.000 0.000 0.000 0.000 1.000
 server: server r15 HumanoidRootPart Part Size=2 2 1 Transparency=1 CanCollide=true CanQuery=true CanTouch=true Massless=false Anchored=false Locked=false Material=Plastic Color=0.639215708 0.635294139 0.647058845 CastShadow=true RootPriority=0 Shape=Block at=0.000 0.000 0.000 1.000 0.000 0.000 0.000 1.000 0.000 0.000 0.000 1.000
 server: server r15 HumanoidRootPart.RootRigAttachment Attachment CFrame=0 -1 0 1 0 0 0 1 0 0 0 1 Visible=false
@@ -173,6 +174,9 @@ server: server r15 Head.Head WrapTarget CageMeshId='https://assetdelivery.roblox
 server: server r15 Head.FaceControls FaceControls
 server: server r15 Head.Neck Motor6D Part0=UpperTorso Part1=Head C0=-5.79121036e-08 0.849033773 1.19686121e-07 1 0 0 0 1 0 0 0 1 C1=0 -0.575803638 0 1 0 0 0 1 0 0 0 1 Enabled=true MaxVelocity=0 Transform=0 0 0 1 0 0 0 1 0 0 0 1
 server: server r15 Animate LocalScript
+server: server r15 Animate.mood StringValue Value=''
+server: server r15 Animate.mood.Animation1 Animation AnimationId='http://www.roblox.com/asset/?id=14366558676'
+server: server r15 Animate.ScaleDampeningPercent NumberValue Value=1
 server: server r15 Animate.cheer StringValue Value=''
 server: server r15 Animate.cheer.CheerAnim Animation AnimationId='http://www.roblox.com/asset/?id=507770677'
 server: server r15 Animate.climb StringValue Value=''
@@ -211,28 +215,25 @@ server: server r15 Animate.laugh StringValue Value=''
 server: server r15 Animate.laugh.LaughAnim Animation AnimationId='http://www.roblox.com/asset/?id=507770818'
 server: server r15 Animate.point StringValue Value=''
 server: server r15 Animate.point.PointAnim Animation AnimationId='http://www.roblox.com/asset/?id=507770453'
+server: server r15 Animate.run StringValue Value=''
+server: server r15 Animate.run.RunAnim Animation AnimationId='http://www.roblox.com/asset/?id=913376220'
 server: server r15 Animate.sit StringValue Value=''
 server: server r15 Animate.sit.SitAnim Animation AnimationId='http://www.roblox.com/asset/?id=2506281703'
+server: server r15 Animate.swim StringValue Value=''
+server: server r15 Animate.swim.Swim Animation AnimationId='http://www.roblox.com/asset/?id=913384386'
+server: server r15 Animate.swimidle StringValue Value=''
+server: server r15 Animate.swimidle.SwimIdle Animation AnimationId='http://www.roblox.com/asset/?id=913389285'
 server: server r15 Animate.toollunge StringValue Value=''
 server: server r15 Animate.toollunge.ToolLungeAnim Animation AnimationId='http://www.roblox.com/asset/?id=522638767'
 server: server r15 Animate.toolnone StringValue Value=''
 server: server r15 Animate.toolnone.ToolNoneAnim Animation AnimationId='http://www.roblox.com/asset/?id=507768375'
 server: server r15 Animate.toolslash StringValue Value=''
 server: server r15 Animate.toolslash.ToolSlashAnim Animation AnimationId='http://www.roblox.com/asset/?id=522635514'
-server: server r15 Animate.wave StringValue Value=''
-server: server r15 Animate.wave.WaveAnim Animation AnimationId='http://www.roblox.com/asset/?id=507770239'
-server: server r15 Animate.ScaleDampeningPercent NumberValue Value=1
-server: server r15 Animate.run StringValue Value=''
-server: server r15 Animate.run.RunAnim Animation AnimationId='http://www.roblox.com/asset/?id=913376220'
-server: server r15 Animate.swim StringValue Value=''
-server: server r15 Animate.swim.Swim Animation AnimationId='http://www.roblox.com/asset/?id=913384386'
-server: server r15 Animate.swimidle StringValue Value=''
-server: server r15 Animate.swimidle.SwimIdle Animation AnimationId='http://www.roblox.com/asset/?id=913389285'
 server: server r15 Animate.walk StringValue Value=''
 server: server r15 Animate.walk.WalkAnim Animation AnimationId='http://www.roblox.com/asset/?id=913402848'
+server: server r15 Animate.wave StringValue Value=''
+server: server r15 Animate.wave.WaveAnim Animation AnimationId='http://www.roblox.com/asset/?id=507770239'
 server: server r15 Animate.PlayEmote BindableFunction
-server: server r15 Animate.mood StringValue Value=''
-server: server r15 Animate.mood.Animation1 Animation AnimationId='http://www.roblox.com/asset/?id=14366558676'
 server: server r15 Body Colors BodyColors HeadColor3=0 0 0 TorsoColor3=0 0 0 LeftArmColor3=0 0 0 RightArmColor3=0 0 0 LeftLegColor3=0 0 0 RightLegColor3=0 0 0
 client: client r15 model Player Model parent nil archivable true primary HumanoidRootPart root at 0.000 0.000 0.000 1.000 0.000 0.000 0.000 1.000 0.000 0.000 0.000 1.000
 client: client r15 HumanoidRootPart Part Size=2 2 1 Transparency=1 CanCollide=true CanQuery=true CanTouch=true Massless=false Anchored=false Locked=false Material=Plastic Color=0.639215708 0.635294139 0.647058845 CastShadow=true RootPriority=0 Shape=Block at=0.000 0.000 0.000 1.000 0.000 0.000 0.000 1.000 0.000 0.000 0.000 1.000
@@ -407,6 +408,9 @@ client: client r15 Head.Head WrapTarget CageMeshId='https://assetdelivery.roblox
 client: client r15 Head.FaceControls FaceControls
 client: client r15 Head.Neck Motor6D Part0=UpperTorso Part1=Head C0=-5.79121036e-08 0.849033773 1.19686121e-07 1 0 0 0 1 0 0 0 1 C1=0 -0.575803638 0 1 0 0 0 1 0 0 0 1 Enabled=true MaxVelocity=0 Transform=0 0 0 1 0 0 0 1 0 0 0 1
 client: client r15 Animate LocalScript
+client: client r15 Animate.mood StringValue Value=''
+client: client r15 Animate.mood.Animation1 Animation AnimationId='http://www.roblox.com/asset/?id=14366558676'
+client: client r15 Animate.ScaleDampeningPercent NumberValue Value=1
 client: client r15 Animate.cheer StringValue Value=''
 client: client r15 Animate.cheer.CheerAnim Animation AnimationId='http://www.roblox.com/asset/?id=507770677'
 client: client r15 Animate.climb StringValue Value=''
@@ -445,26 +449,23 @@ client: client r15 Animate.laugh StringValue Value=''
 client: client r15 Animate.laugh.LaughAnim Animation AnimationId='http://www.roblox.com/asset/?id=507770818'
 client: client r15 Animate.point StringValue Value=''
 client: client r15 Animate.point.PointAnim Animation AnimationId='http://www.roblox.com/asset/?id=507770453'
+client: client r15 Animate.run StringValue Value=''
+client: client r15 Animate.run.RunAnim Animation AnimationId='http://www.roblox.com/asset/?id=913376220'
 client: client r15 Animate.sit StringValue Value=''
 client: client r15 Animate.sit.SitAnim Animation AnimationId='http://www.roblox.com/asset/?id=2506281703'
+client: client r15 Animate.swim StringValue Value=''
+client: client r15 Animate.swim.Swim Animation AnimationId='http://www.roblox.com/asset/?id=913384386'
+client: client r15 Animate.swimidle StringValue Value=''
+client: client r15 Animate.swimidle.SwimIdle Animation AnimationId='http://www.roblox.com/asset/?id=913389285'
 client: client r15 Animate.toollunge StringValue Value=''
 client: client r15 Animate.toollunge.ToolLungeAnim Animation AnimationId='http://www.roblox.com/asset/?id=522638767'
 client: client r15 Animate.toolnone StringValue Value=''
 client: client r15 Animate.toolnone.ToolNoneAnim Animation AnimationId='http://www.roblox.com/asset/?id=507768375'
 client: client r15 Animate.toolslash StringValue Value=''
 client: client r15 Animate.toolslash.ToolSlashAnim Animation AnimationId='http://www.roblox.com/asset/?id=522635514'
-client: client r15 Animate.wave StringValue Value=''
-client: client r15 Animate.wave.WaveAnim Animation AnimationId='http://www.roblox.com/asset/?id=507770239'
-client: client r15 Animate.ScaleDampeningPercent NumberValue Value=1
-client: client r15 Animate.run StringValue Value=''
-client: client r15 Animate.run.RunAnim Animation AnimationId='http://www.roblox.com/asset/?id=913376220'
-client: client r15 Animate.swim StringValue Value=''
-client: client r15 Animate.swim.Swim Animation AnimationId='http://www.roblox.com/asset/?id=913384386'
-client: client r15 Animate.swimidle StringValue Value=''
-client: client r15 Animate.swimidle.SwimIdle Animation AnimationId='http://www.roblox.com/asset/?id=913389285'
 client: client r15 Animate.walk StringValue Value=''
 client: client r15 Animate.walk.WalkAnim Animation AnimationId='http://www.roblox.com/asset/?id=913402848'
+client: client r15 Animate.wave StringValue Value=''
+client: client r15 Animate.wave.WaveAnim Animation AnimationId='http://www.roblox.com/asset/?id=507770239'
 client: client r15 Animate.PlayEmote BindableFunction
-client: client r15 Animate.mood StringValue Value=''
-client: client r15 Animate.mood.Animation1 Animation AnimationId='http://www.roblox.com/asset/?id=14366558676'
 client: client r15 Body Colors BodyColors HeadColor3=0 0 0 TorsoColor3=0 0 0 LeftArmColor3=0 0 0 RightArmColor3=0 0 0 LeftLegColor3=0 0 0 RightLegColor3=0 0 0
