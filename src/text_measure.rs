@@ -24,7 +24,7 @@
 //! and LegacyArimo). A family file has the faces its font project has, or the ones a Studio server measures it with where it
 //! lists fewer (recording parity-server/text_family_faces), and a face it lacks measures as the face a client picks
 //! ([`picked`]). A family with no open font file to read nor recorded tables (Builder
-//! Extended, Builder Mono, Guru, Highway Gothic, Roman Antique, Zekton, Press Start 2P, Comic Neue Angular, Accanthis ADF
+//! Extended, Guru, Highway Gothic, Roman Antique, Zekton, Press Start 2P, Comic Neue Angular, Accanthis ADF
 //! Std) measures as SourceSans and is reported missing. A cloud family (`rbxassetid://`) measures with its own face, read from
 //! its font file at run time ([`cloud`]), or as SourceSans, reported missing, where that file can't be had. A family file a
 //! client lacks raises "Temp read failed." once its load is done, and an `rbxassetid://` that is no asset id "Request asset was
@@ -182,6 +182,21 @@ fn fonts() -> &'static Fonts {
             own.entry(family.to_string()).or_default()[face] = Some(tables.len());
             tables.push(Table::of(data));
         }
+        // Studio 0.751, text_family_faces: the ASCII sample has the same width in all 18 Builder Mono faces.
+        // On Builder's 1260-unit line only 600 gives 653 px for 28 characters at size 48 on a server.
+        // Share the metrics and keep the load of each requested weight and style separate.
+        const MONO_ADVANCE: i64 = 600;
+        own.insert("BuilderMono".to_string(), [Some(tables.len()); 18]);
+        tables.push(Table {
+            units_per_em: 1000,
+            ascender: 1260,
+            descender: 0,
+            line_gap: 0,
+            advances: (' '..='~').map(|c| (c, MONO_ADVANCE)).collect(),
+            mean: MONO_ADVANCE,
+            ligatures: Vec::new(),
+            kerns: HashMap::new(),
+        });
         let path = |name: &str| format!("rbxasset://fonts/families/{name}.json");
         let mut families = HashMap::new();
         for name in &file.family_files {

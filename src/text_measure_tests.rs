@@ -160,7 +160,7 @@ fn family_files_measure_with_the_faces_they_have() {
     assert_ne!(sized("SourceSansPro", "Heavy", "Normal"), bold);
     assert_eq!(sized("FredokaOne", "Bold", "Italic"), sized("FredokaOne", "Regular", "Normal"));
     assert!(face_named(&family("BuilderSans"), "Regular", "Normal").exact);
-    for name in ["BuilderMono", "Zekton", "Guru"] {
+    for name in ["BuilderExtended", "Zekton", "Guru"] {
         let face = face_named(&family(name), "Regular", "Normal");
         assert!(!face.exact, "{name}");
         assert_eq!(face.sized.ok(), Some(Sized { table: fonts().source_sans, size: 1.0 }), "{name}");
@@ -170,6 +170,10 @@ fn family_files_measure_with_the_faces_they_have() {
         for style in ["Normal", "Italic"] {
             assert!(slot(weight, style).is_some());
             assert!(face_named(&family("Montserrat"), weight, style).exact, "Montserrat {weight} {style}");
+            let mono = face_named(&family("BuilderMono"), weight, style);
+            assert!(mono.exact, "BuilderMono {weight} {style}");
+            assert_eq!(mono.sized.ok(), Some(sized("BuilderMono", "Regular", "Normal")));
+            assert_eq!(mono.load, format!("{} {weight} {style}", family("BuilderMono")));
         }
     }
 }

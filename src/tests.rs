@@ -8807,6 +8807,45 @@ fn start_client() -> (Lua, Rc<Engine>) {
     start_with(Options { pixel_scale: 1.5, ..Options::default() })
 }
 
+/// Studio 0.751, text_family_faces. The shorter strings and wrap also check the separate
+/// Builder Mono measurements in text_bounds_cloud without fetching a font.
+#[test]
+fn text_service_measures_builder_mono_on_client_and_server() {
+    for context in [super::RunContext::Client, super::RunContext::Server] {
+        let (lua, engine) = start_with(Options {
+            mode: "play".into(),
+            run_context: context,
+            local_player: context == super::RunContext::Client,
+            pixel_scale: 1.5,
+            ..Options::default()
+        });
+        run(
+            &lua,
+            &engine,
+            r#"
+            local Text = game:GetService("TextService")
+            local Server = game:GetService("RunService"):IsServer()
+            local Params = Instance.new("GetTextBoundsParams")
+            local Family = "rbxasset://fonts/families/BuilderMono.json"
+            local function Check(Source, Size, Limit, Width, Height)
+                Params.Text, Params.Size, Params.Width = Source, Size, Limit
+                local Bounds = Text:GetTextBoundsAsync(Params)
+                assert(Bounds == Vector2.new(Width, Height), Source .. " " .. tostring(Bounds))
+            end
+            local Sample = "Hamburgevons 0123, AW To.ji!"
+            Params.Font = Font.new(Family)
+            Check(Sample, 48, 0, if Server then 653 else 649, 48)
+            Check("Join Match", 20, 0, if Server then 100 else 99, 20)
+            Check("Hello world, Level 12", 14, 60, if Server then 57 else 56, 42)
+            Params.Font = Font.new(Family, Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
+            Check(Sample, 20, 0, if Server then 280 else 276, 20)
+            Check(string.rep("i", 28), 20, 0, if Server then 280 else 276, 20)
+            "#,
+        );
+        assert!(engine.state.borrow().output.missing.is_empty(), "{:?}", engine.state.borrow().output.missing);
+    }
+}
+
 /// Studio 0.751, text_bounds_text, three play tests on each side. The two sizes on one line
 /// share a pen. The client lays the line out at device scale 1.5, the server at 1.
 #[test]
