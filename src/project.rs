@@ -6209,6 +6209,41 @@ mod studio_index_tests {
     }
 
     #[test]
+    fn a_renamed_service_merges_by_class_only_at_the_game_root() {
+        let place = decode_scene(br#"<roblox version="4">
+            <Item class="StarterPlayer" referent="RBX0">
+                <Properties>
+                    <string name="Name">ReplicatedStorage</string>
+                    <float name="CameraMaxZoomDistance">73</float>
+                </Properties>
+                <Item class="Folder" referent="RBX1"><Properties><string name="Name">Marker</string></Properties></Item>
+            </Item>
+        </roblox>"#).unwrap();
+        for planned in [false, true] {
+            let em = Emulator::start(Engine::new(Options::default()).unwrap(), &ProjectSpec::default()).unwrap();
+            let engine = &em.engine;
+            let game = engine.world().game;
+            let starter = services::find_service(engine, game, "StarterPlayer").unwrap();
+            let storage = services::find_service(engine, game, "ReplicatedStorage").unwrap();
+            if planned {
+                SnapshotPlan::from_dom(&engine.reflection, &place, true).instantiate(engine, game);
+            } else {
+                instantiate_snapshot(engine, game, &place);
+            }
+            assert_eq!(snapshot_service(engine, game, "ReplicatedStorage", "StarterPlayer"), Some(starter));
+            assert_eq!(snapshot_service(engine, storage, "ReplicatedStorage", "StarterPlayer"), None);
+            let call = em.run("Mounted", r#"
+                local player = game:GetService("StarterPlayer")
+                print(player.CameraMaxZoomDistance, player.Marker.ClassName)
+                print(game:GetService("ReplicatedStorage"):FindFirstChild("Marker") == nil)
+            "#).unwrap();
+            assert!(call.is_finished().unwrap());
+            let lines: Vec<_> = em.output().into_iter().filter(|line| line.kind == "print").map(|line| line.message).collect();
+            assert_eq!(lines, ["73 Folder", "true"], "planned={planned}");
+        }
+    }
+
+    #[test]
     fn snapshot_plan_disk_cache_roundtrip_and_invalidation() {
         use rbx_dom_weak::{InstanceBuilder, WeakDom, types::{self as dom, Variant}};
 
