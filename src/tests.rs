@@ -5163,6 +5163,44 @@ fn reused_signal_slots_do_not_revive_stale_handles() {
     script("assert(_G.Fired == 1, _G.Fired)");
 }
 
+/// Studio 0.751, collection_tags on both sides and studio_collection_tag_order on a server.
+/// Reversing insertion leaves the small set in the same order. The numbered set exercises collisions.
+#[test]
+fn collection_service_lists_distinct_live_tags_in_slot_order() {
+    let (lua, engine) = start();
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Service = game:GetService("CollectionService")
+        local function List(Prefix)
+            local Tags = {}
+            for _, Tag in Service:GetAllTags() do
+                if string.sub(Tag, 1, #Prefix) == Prefix then
+                    table.insert(Tags, string.sub(Tag, #Prefix + 1))
+                end
+            end
+            return table.concat(Tags, ",")
+        end
+        local Tree = Instance.new("Folder", workspace)
+        for _, Suffix in {"B", "a", "x", "c", "m"} do
+            Instance.new("Folder", Tree):AddTag("q-" .. Suffix)
+        end
+        Tree:AddTag("q-a")
+        assert(List("q-") == "m,c,a,B,x", List("q-"))
+        Tree.Parent = nil
+        assert(List("q-") == "")
+        Tree.Parent = workspace
+        assert(List("q-") == "m,c,a,B,x", List("q-"))
+        Tree:Destroy()
+        for Index = 1, 40 do
+            Instance.new("Folder", workspace):AddTag("n-" .. Index)
+        end
+        assert(List("n-") == "12,13,14,15,22,25,10,11,20,21,23,31,16,17,18,19,26,29,24,30,36,28,27,32,33,37,40,38,34,35,39,1,2,3,4,5,6,7,8,9", List("n-"))
+        "#,
+    );
+}
+
 /// CollectionService as measured in Studio 0.740 (the same script run there; services/mod.rs
 /// CollectionState): a tag counts while its instance is in the DataModel.
 #[test]

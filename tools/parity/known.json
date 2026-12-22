@@ -209,12 +209,6 @@
 			"why": "a turned wall: r-engine's box ray meets it a float step or more from where a client's does (world/query.rs inverts the box's frame where a client turns the ray by the frame's transpose, RAY-BOX-FLOAT), and the cutoff is measured from that hit"
 		}
 	],
-	"collection_tags": [
-		{
-			"line": "all-tags ",
-			"why": "CollectionService:GetAllTags lists tags in an order that follows their names alone (the same list whatever order they were added in, taken off and put back: a server, 2026-12-20), as a hash table's would; none of the usual hashes gives it, so r-engine lists them in the order they were added"
-		}
-	],
 	"global_settings_tree": [
 		{
 			"line": "studio ",

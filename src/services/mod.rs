@@ -2080,6 +2080,34 @@ fn step_topbar(engine: &Rc<Engine>, delta: f64) -> Result<(), Flow> {
     Ok(())
 }
 
+/// GetAllTags in Studio 0.751 (collection_tags, both sides, and studio_collection_tag_order,
+/// two server runs). The lists follow the low six bits of a byte-wise hash combine. Collisions
+/// advance by 1, then 2, then 3 and so on. The 40-tag run includes a displacement of 28.
+/// Use the walk order to break ties and extend the table by powers of two for larger sets.
+fn tag_order(mut tags: Vec<Str>) -> Vec<Str> {
+    if tags.len() < 2 {
+        return tags;
+    }
+    let count = tags.len().next_power_of_two().max(64);
+    let mut slots = vec![None; count];
+    for tag in tags.drain(..) {
+        let hash = tag.as_bytes().iter().fold(0_u32, |hash, &byte| {
+            let mix = 0x9e37_79b9_u32.wrapping_add(u32::from(byte)).wrapping_add(hash << 6).wrapping_add(hash >> 2);
+            hash ^ mix
+        });
+        let mut slot = hash as usize & (count - 1);
+        let mut step = 0;
+        // The triangular offsets visit every slot in a power-of-two table.
+        while slots[slot].is_some() {
+            step += 1;
+            slot = (slot + step) & (count - 1);
+        }
+        slots[slot] = Some(tag);
+    }
+    tags.extend(slots.into_iter().flatten());
+    tags
+}
+
 #[inline(never)]
 fn install_collection_service(behaviors: &mut Behaviors, reflection: &Reflection) {
     // CollectionService
@@ -2103,26 +2131,27 @@ fn install_collection_service(behaviors: &mut Behaviors, reflection: &Reflection
                 Ok(values([LuaValue::Table(table)]))
             })));
         }
-        // GetAllTags: every tag in the DataModel, in first-seen order of a depth-first walk
+        // GetAllTags: each distinct tag in the DataModel, in slot order
         if let Some(n) = name(reflection, "GetAllTags") {
             behaviors.add_method(collection, n, method(|lua, engine, _, _| {
-                // (the waiting bundles that hold any tag import first, so their tags come in the walk's order)
+                // (import the waiting bundles that hold any tag before listing them)
                 #[cfg(feature = "bundles")]
                 crate::project::model_assets::import_tagged(engine, None);
                 let game = engine.world().game;
                 let mut tags: Vec<Str> = Vec::new();
                 {
                     let state = engine.state.borrow();
+                    let mut seen = FxHashSet::default();
                     for id in state.dom.descendants_where(game, |instance| !instance.cold().tags.is_empty()) {
                         for tag in &state.dom.at(id).cold().tags {
-                            if !tags.contains(tag) {
+                            if seen.insert(tag) {
                                 tags.push(tag.clone());
                             }
                         }
                     }
                 }
                 let table = lua.create_table()?;
-                for tag in tags {
+                for tag in tag_order(tags) {
                     table.raw_push(lua.create_string(tag.as_bytes())?)?;
                 }
                 Ok(values([LuaValue::Table(table)]))
