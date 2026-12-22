@@ -3,10 +3,6 @@
 		{
 			"line": "copies of 8 yields ",
 			"why": "AnimationClipProvider:GetAnimationClipAsync of a CurveAnimation asset that a track loaded before returns at once on a client and a server (a KeyframeSequence asset's first call still yields); r-engine yields once; open as ANIM-CURVE-CLIP-NO-YIELD"
-		},
-		{
-			"line": "ease ElasticInOut ",
-			"why": "the easing's float32 form: Elastic InOut fits the client in 18 of 19 values and Bounce InOut in 16 (Penner's forms with the client's mirror); open as ANIM-EASE-INOUT-DIGITS"
 		}
 	],
 	"assembly_motion": [
