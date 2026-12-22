@@ -138,7 +138,15 @@ pub fn mixed(a: Vec3, b: Vec3, kept: f32) -> Quat {
     // Taking either key the other way round can leave the mix past half a turn. Bringing the mix
     // back before taking its sine and cosine matters in the last digits (studio_anim_sequence_keys,
     // late any, and studio_anim_sequence_edges, first even-eased).
-    from_vector(if length(turn) > std::f32::consts::PI { around(turn) } else { turn })
+    if length(turn) > std::f32::consts::PI {
+        let wrapped = around(turn);
+        // The opposite axis can round back to a half-turn, leaving both cosines negative.
+        // A partly weighted track would then take the opposite path from its key.
+        if length(wrapped) < std::f32::consts::PI {
+            return from_vector(wrapped);
+        }
+    }
+    from_vector(turn)
 }
 
 fn length(v: Vec3) -> f32 {
@@ -232,6 +240,14 @@ mod tests {
     fn exactly_half_a_turn_keeps_its_axis() {
         let half = Vec3::Y * std::f32::consts::PI;
         assert_eq!(mixed(half, half, 0.5), from_vector(half));
+    }
+
+    #[test]
+    fn a_rounded_half_turn_keeps_the_keys_axis() {
+        let half = Vec3::new(9.0, 23.0, 3.0).normalize() * std::f32::consts::PI;
+        let turn = half * 0.8 + half * (1.0 - 0.8);
+        assert!(super::length(turn) > std::f32::consts::PI);
+        assert_eq!(mixed(half, half, 0.8), from_vector(turn));
     }
 
     #[test]

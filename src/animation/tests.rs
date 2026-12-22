@@ -1792,6 +1792,20 @@ fn track_and_curve_writes_cost_what_a_client_and_a_server_spend_once() {
     }
 }
 
+#[test]
+fn half_weight_on_identical_half_turns_keeps_the_joint_steady() {
+    let half = glam::Vec3::new(9.0, 23.0, 3.0).normalize() * std::f32::consts::PI;
+    let sample = |kept| {
+        let q = super::turns::mixed(half, half, kept);
+        let (rotation, offset) = super::blend_single(0.5, q, Vec3A::ZERO);
+        super::transform(rotation, offset, false).matrix3
+    };
+    let at_key = sample(1.0);
+    for kept in [0.801, 0.8, 0.799, 0.0] {
+        assert!(sample(kept).abs_diff_eq(at_key, 1e-6), "kept {kept}");
+    }
+}
+
 /// `blend_single` matches `blend` bit-for-bit on every component, including negative zeros, weights above 1,
 /// zero/subnormal weights and non-finite inputs.
 #[test]
