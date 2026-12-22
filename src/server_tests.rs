@@ -2431,7 +2431,10 @@ fn changing_avatar_joint_upgrade_at_runtime_switches_rigs_immediately() {
             Player:LoadCharacter()
             local la, lm = Counts(Player.Character)
             print(Tag, da, dm, la, lm)
-            print(Tag, AnimateOrder(D), AnimateOrder(Player.Character) == AnimateOrder(D))
+            print(Tag, "created", AnimateOrder(D))
+            print(Tag, "loaded", AnimateOrder(Player.Character))
+            local R6 = Players:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
+            print(Tag, "r6", AnimateOrder(R6))
         end
         Check("default")
         SetRollout("Disabled")
@@ -2452,10 +2455,13 @@ fn changing_avatar_joint_upgrade_at_runtime_switches_rigs_immediately() {
     assert!(has(&lines, "print: default 15 0 15 0"), "{lines:?}");
     assert!(has(&lines, "print: disabled 0 15 0 15"), "{lines:?}");
     assert!(has(&lines, "print: enabled 15 0 15 0"), "{lines:?}");
-    // Both 0.751 description probes give this order, even when the joints change to Motor6Ds.
+    // Both 0.751 description probes and the loaded_order recording give this order even with Motor6Ds.
     let order = "mood,ScaleDampeningPercent,cheer,climb,dance,dance2,dance3,fall,idle,jump,laugh,point,run,sit,swim,swimidle,toollunge,toolnone,toolslash,walk,wave,PlayEmote";
+    let r6 = "idle,walk,run,jump,climb,toolnone,fall,sit,PlayEmote,ScaleDampeningPercent";
     for setting in ["default", "disabled", "enabled"] {
-        assert!(has(&lines, &format!("print: {setting} {order} true")), "{lines:?}");
+        for (kind, names) in [("created", order), ("loaded", order), ("r6", r6)] {
+            assert!(has(&lines, &format!("print: {setting} {kind} {names}")), "{lines:?}");
+        }
     }
     let missing_assets: Vec<&String> = lines.iter().filter(|line| line.contains("the description's assets:")).collect();
     assert_eq!(missing_assets.len(), 1, "asset warning only when non-empty: {lines:?}");
