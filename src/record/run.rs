@@ -45,7 +45,7 @@ use crate::{
     launch::{self, Host},
     lua::{
         self as engine_lua,
-        globals::{CallOutcome, call_then},
+        globals::{CallOutcome, call_with_outcome},
         instance_value, modules,
     },
     mount, project, scheduler, services,
@@ -1602,9 +1602,8 @@ thread_local! {
 }
 
 impl SessionCalls {
-    /// The entries that failed by now, as at a loopback run's end: each one's error line written on its side's output (the
-    /// clients' in roster order, those that joined the session in progress after them, then the server's), and the first one's
-    /// message; None when none has
+    /// The first failure in roster order, then late joins, then the server's, or None. Each entry already wrote its own
+    /// error to the run's output when it failed.
     pub fn finish(self) -> Result<Option<String>, String> {
         crate::loopback::set_late_start(&self.first, None);
         let mut failure = None;
@@ -1669,11 +1668,11 @@ fn begin_others(others: &[(Lua, Rc<Engine>)], args: &RecordArgs, joined: bool, s
     Ok(begun)
 }
 
-/// A loopback side's harness entry that failed by now (before or after a yield): its error line on `side`'s output, and its message
+/// Check this side's harness entry at the end of the run. Only LogService still needs its error.
 fn entry_failure(side: &Rc<Engine>, call: &crate::lua::globals::Call) -> Result<Option<String>, String> {
     match call.outcome().map_err(|error| error.to_string())? {
         CallOutcome::Failed(message, trace) => {
-            side.output("error", message.clone(), trace);
+            side.log_harness_error(&message, trace);
             Ok(Some(message))
         }
         _ => Ok(None),
@@ -1903,7 +1902,17 @@ fn begin_run_as(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, park: bool, s
         LuaValue::Function(adopt),
         vm,
     ]);
-    let harness_call = call_then(lua, engine, runner, arguments, || !parked.parked.get()).map_err(lua_error)?;
+    // Output may already be streaming. Write the line on the failing side's clock, in order with the scripts' lines.
+    // LogService still gets it when the runner checks the outcome, so running scripts see no new messages.
+    let outcome = lua.create_table().map_err(lua_error)?;
+    let side = engine.clone();
+    let report = engine_lua::lua_fn(lua, move |_, (message, trace): (String, Option<String>)| {
+        Engine::write_output(&mut side.state.borrow_mut(), "error", message, trace);
+        Ok(())
+    })
+    .map_err(lua_error)?;
+    outcome.set("Report", report).map_err(lua_error)?;
+    let harness_call = call_with_outcome(lua, engine, runner, arguments, outcome, || !parked.parked.get()).map_err(lua_error)?;
     if !checkpoint.parked.get() {
         checkpoint.armed.set(false);
     }
@@ -1939,7 +1948,7 @@ pub(crate) fn finish_run(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, reco
     }
     if !ahead {
         if let CallOutcome::Failed(message, trace) = harness_call.outcome().map_err(lua_error)? {
-            engine.output("error", message.clone(), trace);
+            engine.log_harness_error(&message, trace);
             // (an error the harness raised once the run's wall-clock cap had come, a capped Context.HostCall's or a VM's the cap
             // stopped, is the cap ending the run: its failure is the cap's, recorded where the frames look at the cap, not the error
             // it raised in the script. Taken as the failure, the run's summary named the call's error while the process's cap
@@ -1973,7 +1982,7 @@ pub(crate) fn finish_run(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, reco
         match harness_call.outcome().map_err(lua_error)? {
             CallOutcome::Pending => steps.status = "yielded".into(),
             CallOutcome::Failed(message, trace) => {
-                engine.output("error", message.clone(), trace);
+                engine.log_harness_error(&message, trace);
                 steps.fail(message);
             }
             _ => {}

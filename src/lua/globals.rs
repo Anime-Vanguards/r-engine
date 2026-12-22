@@ -1826,8 +1826,12 @@ pub fn call(lua: &Lua, engine: &Rc<Engine>, function: LuaFunction, args: LuaMult
 /// [`call`], flushing the deferred queue after the first resumption only when `flush` says so (a
 /// recording parked at its harness's checkpoint flushes when it goes on: record/run.rs).
 pub fn call_then(lua: &Lua, engine: &Rc<Engine>, function: LuaFunction, args: LuaMultiValue, flush: impl FnOnce() -> bool) -> LuaResult<Call> {
+    call_with_outcome(lua, engine, function, args, lua.create_table()?, flush)
+}
+
+/// A harness supplies its own outcome table so CallBody can report a failure before the next resumption.
+pub(crate) fn call_with_outcome(lua: &Lua, engine: &Rc<Engine>, function: LuaFunction, args: LuaMultiValue, outcome: LuaTable, flush: impl FnOnce() -> bool) -> LuaResult<Call> {
     let body: LuaFunction = engine.prelude().exports.get("CallBody")?;
-    let outcome = lua.create_table()?;
     let thread = lua.create_thread(body)?;
     crate::scheduler::read_signal_mode(engine);
     // (the run starts: scripts that come to run from now on start, scripts.rs)

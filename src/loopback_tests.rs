@@ -278,6 +278,80 @@ fn launch_refuses_what_a_loopback_run_cannot_be() {
     assert!(summary["failure"].as_str().unwrap_or_default().contains("a loopback harness returns { Server"), "{summary}");
 }
 
+/// Check both orders against a print on the failing resumption. A later print keeps the run going past both failures.
+fn check_harness_errors(name: &str, server: f64, client: f64, first: &str, second: &str) {
+    let harness = format!(
+        r#"local function Fail(Delay, Message)
+	task.wait(Delay)
+	print("before", Message)
+	error(Message, 0)
+end
+return {{
+	Server = function(Context)
+		Context.HoldJoin()
+		Context.Join()
+		Fail({server}, "server stopped")
+	end,
+	Client = function()
+		task.delay(0.35, print, "after")
+		Fail({client}, "client stopped")
+	end,
+}}
+"#
+    );
+    let summary = run_pair(name, &harness, None, &["--seconds", "0.5"]);
+    assert_eq!(summary["status"], "error");
+    assert_eq!(summary["errors"], 2);
+    let output = summary["output"].as_array().unwrap();
+    assert_eq!(output.len(), 5, "{output:?}");
+    for (pair, side, time) in [(&output[..2], first, 0.05), (&output[2..4], second, 0.2)] {
+        let (before, error) = (&pair[0], &pair[1]);
+        assert_eq!(before["message"], format!("before {side} stopped"));
+        assert_eq!(error["kind"], "error");
+        assert_eq!(error["side"], side);
+        assert_eq!(error["message"], format!("{side} stopped"));
+        assert_eq!(error["time"], before["time"]);
+        assert!((error["time"].as_f64().unwrap() - time).abs() < 1e-9);
+        let trace = error["trace"].as_str().unwrap();
+        assert!(trace.contains(&format!("{name}:4 ")) && trace.contains("function CallBody"), "{trace}");
+    }
+    assert_eq!(output[4]["message"], "after");
+}
+
+#[test]
+fn harness_errors_server_first() {
+    check_harness_errors("server-first", 0.05, 0.2, "server", "client");
+}
+
+#[test]
+fn harness_errors_client_first() {
+    check_harness_errors("client-first", 0.2, 0.05, "client", "server");
+}
+
+#[test]
+fn harness_errors_exclude_a_deferred_threads_failure() {
+    let harness = r#"return {
+	Server = function(Context) Context.HoldJoin() Context.Join() end,
+	Client = function()
+		task.defer(function()
+			task.wait(0.1)
+			print("before worker")
+			error("worker stopped", 0)
+		end)
+		task.wait(0.3)
+		print("after worker")
+	end,
+}"#;
+    let summary = run_pair("ordinary", harness, None, &["--seconds", "0.5"]);
+    assert_eq!(summary["status"], "ok");
+    assert_eq!(summary["errors"], 1);
+    assert_eq!(lines(&summary), ["client print: before worker", "client error: worker stopped", "client print: after worker"]);
+    let output = &summary["output"];
+    assert_eq!(output[1]["time"], output[0]["time"]);
+    assert!((output[1]["time"].as_f64().unwrap() - 0.1).abs() < 1e-9);
+    assert!(output[1]["trace"].as_str().unwrap().contains("ordinary:7"));
+}
+
 /// A frame is the client's, then the server's in a run in Studio (the server's first with `--studio false`), with the same dt; a
 /// run ends when either side prints `@done`, and both sides' lines come in one list in the order written, each with its side
 #[test]

@@ -1751,10 +1751,30 @@ impl Engine {
         fire_script_context: bool,
     ) {
         let mut state = self.state.borrow_mut();
+        self.log_text(&mut state, kind, &message, text, trace.as_deref(), context);
+        if fire_script_context {
+            self.fire_script_error(&mut state, &message, trace.as_deref(), script);
+        }
+        Self::write_output(&mut state, kind, message, trace);
+    }
+
+    fn write_output(state: &mut State, kind: &'static str, message: String, trace: Option<String>) {
         let now = state.sched.run_now();
+        state.output.add(kind, message, trace, now);
+        if state.output.cap_exceeded && let Some(timeout) = state.sched.timeout.as_ref() {
+            timeout.stop_for_output_cap();
+        }
+    }
+
+    // The harness has already written its error to the host's output when the runner checks its outcome.
+    fn log_harness_error(&self, message: &str, trace: Option<String>) {
+        self.log_text(&mut self.state.borrow_mut(), "error", message, None, trace.as_deref(), None);
+    }
+
+    fn log_text(&self, state: &mut State, kind: &'static str, message: &str, text: Option<String>, trace: Option<&str>, context: Option<Value>) {
         // (an error's stack, and an engine warning's that carries the script's: a LogService method's argument warning)
-        let stack = match (&text, &trace) {
-            (None, Some(trace)) if kind == "error" || kind == "warn" => Some(trace.as_str()),
+        let stack = match (&text, trace) {
+            (None, Some(trace)) if kind == "error" || kind == "warn" => Some(trace),
             _ => None,
         };
         // LogService.MessageOut gets each line later in the frame (scheduler::deliver_log), and the history at once. On a playing
@@ -1767,28 +1787,21 @@ impl Engine {
         // same way, on its client and its server (unmodified Studio 0.751, three sessions: recordings parity-loopback/
         // remote_callback_errors and remote_keys), so every run in Studio does; a run outside it (`--studio false`) keeps the one text.
         if self.options.edit_mode() || self.options.studio {
-            log_line(&mut state, kind, Rc::from(message.as_str()), context);
+            log_line(state, kind, Rc::from(message), context);
             if let Some(trace) = stack {
-                log_line(&mut state, "info", Rc::from("Stack Begin"), None);
+                log_line(state, "info", Rc::from("Stack Begin"), None);
                 for frame in stack_frames(trace) {
-                    log_line(&mut state, "info", Rc::from(frame), None);
+                    log_line(state, "info", Rc::from(frame), None);
                 }
-                log_line(&mut state, "info", Rc::from("Stack End"), None);
+                log_line(state, "info", Rc::from("Stack End"), None);
             }
         } else {
             let text = match (text, stack) {
                 (Some(text), _) => Rc::from(text),
-                (None, Some(trace)) => Rc::from(client_error_text(&message, trace)),
-                (None, None) => Rc::from(message.as_str()),
+                (None, Some(trace)) => Rc::from(client_error_text(message, trace)),
+                (None, None) => Rc::from(message),
             };
-            log_line(&mut state, kind, text, context);
-        }
-        if fire_script_context {
-            self.fire_script_error(&mut state, &message, trace.as_deref(), script);
-        }
-        state.output.add(kind, message, trace, now);
-        if state.output.cap_exceeded && let Some(timeout) = state.sched.timeout.as_ref() {
-            timeout.stop_for_output_cap();
+            log_line(state, kind, text, context);
         }
     }
 

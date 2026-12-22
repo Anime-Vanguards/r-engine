@@ -697,12 +697,12 @@ local function CallBody(Box, Callback, ...)
 	else
 		Box.Failure = Packed[2]
 		Box.Message = tostring(Packed[2].Message)
+		if Box.Report then Box.Report(Box.Message, Box.Failure.Trace) end
 	end
 end
 
 -- (a script's environment, and an Actor's _G: lua/modules.rs environment_in; the scripts' one require: lua/builtins.rs
 -- require_function, over RequireBegin and RequireRun as Require is)
---
 --
 --
 --
