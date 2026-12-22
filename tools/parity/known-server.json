@@ -797,56 +797,6 @@
 			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
 		}
 	],
-	"text_source_sans_italic": [
-		{
-			"line": "size 14 \"The quick brown fox jumps over the lazy dog\": upright 221 14 italic 213 14",
-			"why": "SourceSansPro Italic widths: r-engine reads the open Source Sans Pro Italic file, a version whose advances run 1 to 3 px wider at these sizes than the face Studio 0.751 measures (GetTextSize and the upright lines match); open as TEXT-METRICS-751 (font versions)"
-		},
-		{
-			"line": "  fromEnum 213 14 upright false italic true",
-			"why": "SourceSansPro Italic widths: r-engine reads the open Source Sans Pro Italic file, a version whose advances run 1 to 3 px wider at these sizes than the face Studio 0.751 measures (GetTextSize and the upright lines match); open as TEXT-METRICS-751 (font versions)"
-		},
-		{
-			"line": "size 20 \"The quick brown fox jumps over the lazy dog\": upright 309 20 italic 299 20",
-			"why": "SourceSansPro Italic widths: r-engine reads the open Source Sans Pro Italic file, a version whose advances run 1 to 3 px wider at these sizes than the face Studio 0.751 measures (GetTextSize and the upright lines match); open as TEXT-METRICS-751 (font versions)"
-		},
-		{
-			"line": "  fromEnum 299 20 upright false italic true",
-			"why": "SourceSansPro Italic widths: r-engine reads the open Source Sans Pro Italic file, a version whose advances run 1 to 3 px wider at these sizes than the face Studio 0.751 measures (GetTextSize and the upright lines match); open as TEXT-METRICS-751 (font versions)"
-		},
-		{
-			"line": "size 48 \"The quick brown fox jumps over the lazy dog\": upright 720 48 italic 697 48",
-			"why": "SourceSansPro Italic widths: r-engine reads the open Source Sans Pro Italic file, a version whose advances run 1 to 3 px wider at these sizes than the face Studio 0.751 measures (GetTextSize and the upright lines match); open as TEXT-METRICS-751 (font versions)"
-		},
-		{
-			"line": "  fromEnum 697 48 upright false italic true",
-			"why": "SourceSansPro Italic widths: r-engine reads the open Source Sans Pro Italic file, a version whose advances run 1 to 3 px wider at these sizes than the face Studio 0.751 measures (GetTextSize and the upright lines match); open as TEXT-METRICS-751 (font versions)"
-		},
-		{
-			"line": "size 14 \"Hamburgevons 0123, AW To.ji!\": upright 150 14 italic 145 14",
-			"why": "SourceSansPro Italic widths: r-engine reads the open Source Sans Pro Italic file, a version whose advances run 1 to 3 px wider at these sizes than the face Studio 0.751 measures (GetTextSize and the upright lines match); open as TEXT-METRICS-751 (font versions)"
-		},
-		{
-			"line": "  fromEnum 145 14 upright false italic true",
-			"why": "SourceSansPro Italic widths: r-engine reads the open Source Sans Pro Italic file, a version whose advances run 1 to 3 px wider at these sizes than the face Studio 0.751 measures (GetTextSize and the upright lines match); open as TEXT-METRICS-751 (font versions)"
-		},
-		{
-			"line": "size 20 \"Hamburgevons 0123, AW To.ji!\": upright 211 20 italic 203 20",
-			"why": "SourceSansPro Italic widths: r-engine reads the open Source Sans Pro Italic file, a version whose advances run 1 to 3 px wider at these sizes than the face Studio 0.751 measures (GetTextSize and the upright lines match); open as TEXT-METRICS-751 (font versions)"
-		},
-		{
-			"line": "  fromEnum 203 20 upright false italic true",
-			"why": "SourceSansPro Italic widths: r-engine reads the open Source Sans Pro Italic file, a version whose advances run 1 to 3 px wider at these sizes than the face Studio 0.751 measures (GetTextSize and the upright lines match); open as TEXT-METRICS-751 (font versions)"
-		},
-		{
-			"line": "size 48 \"Hamburgevons 0123, AW To.ji!\": upright 491 48 italic 474 48",
-			"why": "SourceSansPro Italic widths: r-engine reads the open Source Sans Pro Italic file, a version whose advances run 1 to 3 px wider at these sizes than the face Studio 0.751 measures (GetTextSize and the upright lines match); open as TEXT-METRICS-751 (font versions)"
-		},
-		{
-			"line": "  fromEnum 474 48 upright false italic true",
-			"why": "SourceSansPro Italic widths: r-engine reads the open Source Sans Pro Italic file, a version whose advances run 1 to 3 px wider at these sizes than the face Studio 0.751 measures (GetTextSize and the upright lines match); open as TEXT-METRICS-751 (font versions)"
-		}
-	],
 	"yield_refused": [
 		{
 			"line": "sort-InvokeClient error",
@@ -975,18 +925,6 @@
 		{
 			"line": "RomanAntique ",
 			"why": "no open font file for RomanAntique in data/text-fonts.json yet, so r-engine measures it in SourceSans Pro Regular; open as TEXT-METRICS-751 (families)"
-		},
-		{
-			"line": "SourceSansPro Medium Italic ",
-			"why": "SourceSansPro Italic widths: r-engine reads the open Source Sans Pro Italic file, a version whose advances run 1 to 3 px wider at these sizes than the face Studio 0.751 measures; open as TEXT-METRICS-751 (font versions)"
-		},
-		{
-			"line": "SourceSansPro Regular Italic ",
-			"why": "SourceSansPro Italic widths: r-engine reads the open Source Sans Pro Italic file, a version whose advances run 1 to 3 px wider at these sizes than the face Studio 0.751 measures; open as TEXT-METRICS-751 (font versions)"
-		},
-		{
-			"line": "SourceSansPro Thin Italic ",
-			"why": "SourceSansPro Italic widths: r-engine reads the open Source Sans Pro Italic file, a version whose advances run 1 to 3 px wider at these sizes than the face Studio 0.751 measures; open as TEXT-METRICS-751 (font versions)"
 		},
 		{
 			"line": "Zekton ",

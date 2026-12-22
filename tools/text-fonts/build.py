@@ -208,6 +208,8 @@ def main():
                     axes['wght'] = WEIGHTS[weight]
                 key = f"{family['family']} {face}"
                 built = build_face(instance(path, axes, args.cache))
+                # (the line Studio sets a face on, where it differs from the file's hhea: `metricsSource` says which recordings)
+                built.update(file.get('metrics', {}))
                 built['check'] = built.pop('_check')
                 print(key, built['check'], len(built['kerns']) // 3, 'kerns', len(built['ligatures']), 'ligatures', file=sys.stderr)
                 faces[key] = built

@@ -1821,18 +1821,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "SourceSansPro Thin Italic 20: 200 20 | 48: 471 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"SourceSansPro Thin Italic 20: 201 20 | 48: 473 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "SourceSansPro Regular Italic 20: 200 20 | 48: 471 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"SourceSansPro Regular Italic 20: 201 20 | 48: 473 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "SourceSansPro Medium Italic 20: 200 20 | 48: 471 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"SourceSansPro Medium Italic 20: 201 20 | 48: 473 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
 			"line": "Zekton Thin Normal 20: 237 20 | 48: 558 48",
 			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
 		},
@@ -1903,56 +1891,6 @@
 		{
 			"line": "Zekton Heavy Italic 20: 237 20 | 48: 558 48",
 			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"text_source_sans_italic": [
-		{
-			"line": "size 14 \"The quick brown fox jumps over the lazy dog\": upright 216 14 italic 209 14",
-			"why": "Studio 0.751 prints this line; r-engine prints \"size 14 \"The quick brown fox jumps over the lazy dog\": upright 216 14 italic 210 14\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "  fromEnum 209 14 upright false italic true",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  fromEnum 210 14 upright false italic true\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "size 20 \"The quick brown fox jumps over the lazy dog\": upright 304 20 italic 294 20",
-			"why": "Studio 0.751 prints this line; r-engine prints \"size 20 \"The quick brown fox jumps over the lazy dog\": upright 304 20 italic 296 20\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "  fromEnum 294 20 upright false italic true",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  fromEnum 296 20 upright false italic true\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "size 48 \"The quick brown fox jumps over the lazy dog\": upright 716 48 italic 693 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"size 48 \"The quick brown fox jumps over the lazy dog\": upright 716 48 italic 696 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "  fromEnum 693 48 upright false italic true",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  fromEnum 696 48 upright false italic true\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "size 14 \"Hamburgevons 0123, AW To.ji!\": upright 148 14 italic 142 14",
-			"why": "Studio 0.751 prints this line; r-engine prints \"size 14 \"Hamburgevons 0123, AW To.ji!\": upright 148 14 italic 143 14\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "  fromEnum 142 14 upright false italic true",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  fromEnum 143 14 upright false italic true\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "size 20 \"Hamburgevons 0123, AW To.ji!\": upright 208 20 italic 200 20",
-			"why": "Studio 0.751 prints this line; r-engine prints \"size 20 \"Hamburgevons 0123, AW To.ji!\": upright 208 20 italic 201 20\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "  fromEnum 200 20 upright false italic true",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  fromEnum 201 20 upright false italic true\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "size 48 \"Hamburgevons 0123, AW To.ji!\": upright 488 48 italic 471 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"size 48 \"Hamburgevons 0123, AW To.ji!\": upright 488 48 italic 473 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "  fromEnum 471 48 upright false italic true",
-			"why": "Studio 0.751 prints this line; r-engine prints \"  fromEnum 473 48 upright false italic true\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"script_starts": [

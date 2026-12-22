@@ -1120,6 +1120,10 @@
 					"sha256": "740798947aa0151c6bec4508ba73eb7cb22f9ef2e4354314fc638f66eaa2f072",
 					"licence": "OFL-1.1",
 					"source": "google/fonts@a4f3deeca2d7 ofl/sourcesanspro",
+					"metrics": {
+						"descender": -278
+					},
+					"metricsSource": "Studio 0.751 sets this face on a line of 1262 units, 5 more than the file's hhea 984 to -273: its widths at 14, 20 and 48 on a client and a server fit no other (recordings parity/text_source_sans_italic/2026-12-18-043846-30a907 and parity-server/text_source_sans_italic/2026-12-17-103609-428192); widths fix only the sum, the descender takes it",
 					"faces": [
 						"Regular Italic"
 					]
