@@ -777,6 +777,9 @@ A player's `Team`, `TeamColor` and `Neutral`, the `Teams` service's teams, and t
 
 ## What a session starts with (`src/services/starting.rs`)
 
+In Studio play, `ContentProvider.BaseUrl` reads `https://www.roblox.com/` and `Players.PreferredPlayers` defaults to 1
+on both sides (`readonly_properties.luau`, Studio 0.751). `NumPlayers` and `numPlayers` count the players in `GetPlayers()`.
+
 The services a play run lists and what they hold before a script makes anything. Measured on Roblox 0.747 and 0.748 (a playing client and its server on a place holding two parts; every line alike in all sessions) and on a Studio 0.748 playtest's client and server and its edit mode (`starting_tree.luau`, `starting_place.luau`, `starting_terrain.luau`, `loopback/starting_replicators.luau`).
 
 A Studio run (the default; not `--studio false`) starts with what a Studio 0.751 play test does (`starting_tree.luau`, recorded alone in two fresh play tests of each side): also `PathfindingService` and the other services in `STUDIO_START_CLIENT` and `STUDIO_START_SERVER`, by their class's names but for the two Studio names "Instance" (`AnimationFromVideoCreatorService`, and a client's `PackageService`), and without a client's `DataStoreService` and either side's `MemoryStoreService` and `MessagingService`, which `GetService` makes, firing `ServiceAdded`. `HapticService` is there on a client only. They have no behavior beyond what `r-engine` gives them elsewhere. `Stats` holds the items only Studio has too (`ChangeHistory`, and a client's `FrameRateManager` and `Render`), with no values behind them.

@@ -151,6 +151,18 @@ fn a_game_script_cannot_make_a_player() {
     assert_eq!(edit, ["ok Player"]);
 }
 
+/// Studio 0.751, readonly_properties on both sides. A standalone server has no joined player.
+#[test]
+fn studio_play_service_defaults_and_player_counts() {
+    let source = "local players = game:GetService('Players')
+        print(game:GetService('ContentProvider').BaseUrl, players.PreferredPlayers)
+        print(players.NumPlayers, players.numPlayers, #players:GetPlayers())";
+    assert_eq!(printed(play(), source, 0.1), ["https://www.roblox.com/ 1", "1 1 1"]);
+    assert_eq!(printed(server(), source, 0.1), ["https://www.roblox.com/ 1", "0 0 0"]);
+    let live = Options { studio: false, ..server() };
+    assert_eq!(printed(live, "print(game:GetService('ContentProvider').BaseUrl == '')", 0.1), ["true"]);
+}
+
 /// A game script gets nil for the services Roblox keeps for itself, Studio and plugins (nothing made), finds a client's starting
 /// services before any GetService, reads a few GetService makes as "Instance", and is refused the network service its side lacks.
 #[test]

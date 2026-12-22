@@ -2798,13 +2798,11 @@ fn install_starter_debris(behaviors: &mut Behaviors, reflection: &Reflection, op
     }
 }
 
-/// Read-only properties of services and the Terrain a playing client and a server answer where the dump gives no default or
-/// another one (measured, 0.747: tools/parity/probes/readonly_properties.luau, the `service` lines; a server's BaseUrl is "").
-/// Not here: the Terrain's CurrentPhysicalProperties and ResizeableFaces (datatypes; MaxExtents: world/terrain_cells.rs), Players.PreferredPlayers (1 on a
-/// client, 0 on its server: not explained).
+/// Read-only service properties where the dump gives no default or another one (readonly_properties.luau).
+/// Studio 0.751 play tests give the same BaseUrl and PreferredPlayers on both sides.
 #[inline(never)]
 fn install_read_only_answers(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
-    let server = options.server();
+    let studio_play = options.studio && !options.edit_mode();
     let flags: &[(&str, &str, bool)] = &[
         ("Workspace", "FilteringEnabled", true),
         ("TextChatService", "ChatTranslationEnabled", false),
@@ -2831,11 +2829,18 @@ fn install_read_only_answers(behaviors: &mut Behaviors, reflection: &Reflection,
         behaviors.add_getter(terrain, n, getter(|lua, engine, _| Ok(convert::to_lua(lua, engine, &Value::Vector3(dom::Vector3::new(2044.0, 252.0, 2044.0)))?)));
     }
     if let (Some(content), Some(n)) = (class(reflection, "ContentProvider"), name(reflection, "BaseUrl")) {
-        let url = if server { "" } else { "https://www.roblox.com/" };
+        let url = if options.server() && !studio_play { "" } else { "https://www.roblox.com/" };
         behaviors.add_getter(content, n, getter(move |lua, _, _| Ok(string_value(lua, url)?)));
     }
-    // (the players in Players, as GetPlayers lists them)
     if let Some(players) = class(reflection, "Players") {
+        // Keep a place's own setting. The Studio play default is independent of the current roster.
+        if studio_play && let Some(n) = name(reflection, "PreferredPlayers") {
+            behaviors.add_getter(players, n, getter(move |_, engine, id| {
+                let preferred = engine.state.borrow().dom.at(id).stored(n).and_then(Value::as_number);
+                Ok(LuaValue::Number(preferred.unwrap_or(1.0)))
+            }));
+        }
+        // (the players in Players, as GetPlayers lists them)
         for member in ["NumPlayers", "numPlayers"] {
             if let Some(n) = name(reflection, member) {
                 behaviors.add_getter(players, n, getter(|_, engine, id| Ok(LuaValue::Number(joined_players(engine, id).len() as f64))));

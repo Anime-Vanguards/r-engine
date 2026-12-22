@@ -497,16 +497,12 @@
 			"why": "read-only property: a layout's cell count comes from a GUI layer's layout (a host's), which plain r-engine has not"
 		},
 		{
-			"line": "service Players.",
-			"why": "read-only property: NumPlayers / PreferredPlayers count the joined player (1) and ClassicChat reads true in a client and a server; r-engine counts 0 while it has a LocalPlayer and reads false"
+			"line": "service Players.NumPlayers 1",
+			"why": "the recorded server has one joined player and the standalone server has none"
 		},
 		{
-			"line": "service Players.",
-			"why": "read-only property: NumPlayers / PreferredPlayers count the joined player (1) and ClassicChat reads true in a client and a server; r-engine counts 0 while it has a LocalPlayer and reads false"
-		},
-		{
-			"line": "service Players.",
-			"why": "read-only property: NumPlayers / PreferredPlayers count the joined player (1) and ClassicChat reads true in a client and a server; r-engine counts 0 while it has a LocalPlayer and reads false"
+			"line": "service Players.numPlayers 1",
+			"why": "the recorded server has one joined player and the standalone server has none"
 		},
 		{
 			"line": "service GuiService.IsWindows",
@@ -515,10 +511,6 @@
 		{
 			"line": "service Terrain.",
 			"why": "read-only property: Terrain's CurrentPhysicalProperties, ExtentsSize (2044 252 2044), IsSmooth, MaxExtents, ResizeIncrement, ResizeableFaces and SpecificGravity have values in a client; r-engine reads nil or 0"
-		},
-		{
-			"line": "service ContentProvider.BaseUrl \"https://www.roblox.com/\"",
-			"why": "Studio 0.751 prints this line; r-engine prints \"service ContentProvider.BaseUrl \"\"\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
 			"line": "service LocalizationService.SystemLocaleId \"en-150\"",

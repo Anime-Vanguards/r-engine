@@ -553,10 +553,6 @@
 			"why": "read-only property: a layout's cell count comes from a GUI layer's layout (a host's), which plain r-engine has not"
 		},
 		{
-			"line": "service Players.",
-			"why": "read-only property: NumPlayers / PreferredPlayers count the joined player (1) and ClassicChat reads true in a client and a server; r-engine counts 0 while it has a LocalPlayer and reads false"
-		},
-		{
 			"line": "service GuiService.IsWindows",
 			"why": "read-only property: IsWindows is the capture machine's platform (true); r-engine's client profile says false"
 		},
