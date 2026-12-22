@@ -2057,16 +2057,6 @@
 			"why": "the same count: r-engine prints \"non-empty 261 count 261\" (recording eng-api-2/terrain-probes/client/parity/studio_terrain_count_cells_edges/2026-12-18-164733-fb8328)"
 		}
 	],
-	"studio_terrain_voxels_fillwedge": [
-		{
-			"line": "upside-down-x6 A0,A0,A0,A0,A0,A0,A0,A0/A0,A0,A0,A0,A0,A0,A0,A0/A0,A0,A0,A0,A0,A0,A0,A0/A0,A0,A0,A0,A0,R0.5,A0,A0/A0,A0,A0,R0.5,R0.5,R0.5,A0,A0/A0,A0,A0,A0,A0,A0,A0,A0/A0,A0,A0,A0,A0,A0,A0,A0/A0,A0,A0,A0,A0,A0,A0,A0",
-			"why": "a wedge rolled by π: two cells read 0.5 in Studio 0.751 and 0.50390625 in r-engine, where the slope lands on a rounding tie Studio's float order breaks the other way (recording eng-api-2/terrain-probes/client/parity/studio_terrain_voxels_fillwedge/2026-12-18-164643-966e17)"
-		},
-		{
-			"line": "upside-down-sum 10.0273438 16 8 8 8 752 112 -16",
-			"why": "the same two cells: r-engine's sum reads 10.0351562 (recording eng-api-2/terrain-probes/client/parity/studio_terrain_voxels_fillwedge/2026-12-18-164643-966e17)"
-		}
-	],
 	"text_bounds_cloud": [
 		{
 			"line": "PT Serif ",

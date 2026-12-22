@@ -5,7 +5,7 @@
 //! Every rule below gives the cells unmodified Studio 0.751 reads back one by one with ReadVoxels, in five scenes of documented
 //! terrain calls recorded on a server, two sessions alike each (eng-api-2/studio-terrain-voxels: studio_terrain_voxels_fillblock,
 //! _fillball, _crater and _fillwedge; eng-api-2/studio-terrain-edges: studio_terrain_count_cells_edges): in float32
-//! arithmetic, 53,495 of the 53,497 cells those dumps hold exactly (the crater's with physics on, which explosions need).
+//! arithmetic, all 53,497 cells those dumps hold exactly (the crater's with physics on, which explosions need).
 //!
 //! - **A cell** holds a material and an occupancy byte `b` (0 to 255). ReadVoxels reads `(b + 1) / 256`, and a cell with `b`
 //!   0 is empty: Air at 0 (measured: every occupancy Studio returned is k/256 with k = 0 or 2 to 256).
@@ -14,7 +14,8 @@
 //!   - FillBlock: in the block's own axes, the least of the three overlaps of the cell's span `[p − 2, p + 2]` with the block's
 //!     `[−h, h]`, over 4 (rotated blocks included: yaw45, tilted).
 //!   - FillBall: `(r − d) / 4 + 0.5`, d the distance from the ball's centre to the cell's.
-//!   - FillWedge: the overlap along the wedge's X, and up its Y a staircase: the cell filled from its bottom up to the slope's
+//!   - FillWedge: the overlap along the wedge's X, measured from its top edge's corner at `+h` (the cell's X over `[−2 · h.x, 0]`:
+//!     rounding ties at its X faces fall as Studio's do on a wedge rolled by π), and up its Y a staircase: the cell filled from its bottom up to the slope's
 //!     height at the cell's low Z (`((p.z − 2) · h.y / h.z − (p.y − 2)) / 4`), for a cell whose centre lies within 2 studs of
 //!     the wedge's Y and Z extents; past that, nothing. The wedge's full face is at +Z, its slope falls toward −Z.
 //!   - FillRegion: whole cells.
@@ -27,10 +28,8 @@
 //! - **Regions** (ReadVoxels, WriteVoxels, FillRegion): the cells from `floor(min / 4)` to `floor(max / 4)`, the last one
 //!   excluded, so an unaligned region is read and written (a Region3 from +1 to +9 reads two cells, its first the cell at 0).
 //!
-//! Not matched: two cells of a wedge rolled by π (studio_terrain_voxels_fillwedge upside-down), which read 0.5 in Studio and
-//! 0.50390625 here, where the slope or an edge lands on a rounding tie that Studio's float order breaks the other way; and
-//! CountCells after studio_terrain_count_cells_edges' writes, where Studio counts 282 and the cells read back hold 261 non-empty
-//! ones (r-engine counts those). Studio counts single cells in 8-cell blocks rounded up to even (studio-terrain-count-3), but
+//! Not matched: CountCells after studio_terrain_count_cells_edges' writes, where Studio counts 282 and the cells read back hold
+//! 261 non-empty ones (r-engine counts those). Studio counts single cells in 8-cell blocks rounded up to even (studio-terrain-count-3), but
 //! that rule gives 288 for the scene's own cells, so CountCells' rule is not known.
 use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
@@ -532,7 +531,10 @@ impl Voxels {
         let (lo, hi) = oriented_cells(frame, size * 0.5);
         let axes = axes(frame);
         let position = Vec3::from(frame.translation);
-        self.fill(lo, hi, Fill::of(material), |c| wedge_occupancy(local(c, position, &axes), size));
+        // Studio measures the wedge's X from its top edge's corner, which breaks rounding ties at its X faces its own way
+        // (studio_terrain_voxels_fillwedge upside-down)
+        let corner = frame.transform_point3(size * 0.5);
+        self.fill(lo, hi, Fill::of(material), |c| wedge_occupancy(local(c, position, &axes), local(c, corner, &axes)[0], size));
     }
 
     /// FillCylinder: `height` along the frame's Y axis (the reference names no axis: own), its round side falling off as a ball's
@@ -632,7 +634,12 @@ fn local(point: Vec3, position: Vec3, axes: &[Vec3; 3]) -> [f32; 3] {
 
 /// The share of a cell's span `[p − 2, p + 2]` inside `[−h, h]`
 fn overlap(p: f32, half: f32) -> f32 {
-    let inside = (p + 2.0).min(half) - (p - 2.0).max(-half);
+    overlap_between(p, -half, half)
+}
+
+/// The share of a cell's span `[p − 2, p + 2]` inside `[low, high]`
+fn overlap_between(p: f32, low: f32, high: f32) -> f32 {
+    let inside = (p + 2.0).min(high) - (p - 2.0).max(low);
     if inside <= 0.0 {
         0.0
     } else if inside >= CELL {
@@ -658,7 +665,8 @@ fn cylinder_occupancy(p: [f32; 3], height: f32, radius: f32) -> f32 {
     side.min(overlap(p[1], height * 0.5))
 }
 
-fn wedge_occupancy(p: [f32; 3], size: Vec3) -> f32 {
+/// `p` the cell's centre in the wedge's axes, `x` its X from the corner at `+size / 2`
+fn wedge_occupancy(p: [f32; 3], x: f32, size: Vec3) -> f32 {
     let half = size * 0.5;
     // (a NaN coordinate is outside)
     let near = p[1].abs() < half.y + 2.0 && p[2].abs() < half.z + 2.0;
@@ -667,7 +675,7 @@ fn wedge_occupancy(p: [f32; 3], size: Vec3) -> f32 {
     }
     let top = (p[2] - 2.0) * half.y / half.z;
     let slope = (top - (p[1] - 2.0)) / CELL;
-    overlap(p[0], half.x).min(slope.clamp(0.0, 1.0))
+    overlap_between(x, -size.x, 0.0).min(slope.clamp(0.0, 1.0))
 }
 
 /// The cells a box of half-size `half` in `frame` reaches: its world bounds, out to whole cells
