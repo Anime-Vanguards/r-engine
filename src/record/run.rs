@@ -489,6 +489,7 @@ pub fn batch_cli(args: &[String], host: &Host) -> i32 {
 
     // (every job's wall clock starts at the hour the batch did, unless R_INTERFACE_EPOCH or a frozen clock sets one: a job that starts
     // later, after a host's wait say, reads the same hour. Pinned on the batch's own worker threads: scheduler.rs pin_hour)
+    let batch_started = std::time::Instant::now();
     let batch_hour = crate::scheduler::wall_hour_millis();
     let ids: Vec<String> = spec.jobs.iter().map(|job| job.id.clone()).collect();
     let queue = Arc::new(Mutex::new(spec.jobs.into_iter().enumerate().collect::<VecDeque<_>>()));
@@ -508,6 +509,7 @@ pub fn batch_cli(args: &[String], host: &Host) -> i32 {
             .spawn(move || {
                 let host = Host { name: host_name, repo: host_repo, ..Host::default() };
                 let _hour = crate::scheduler::pin_hour(batch_hour);
+                BATCH_STARTED.set(Some(batch_started));
                 loop {
                     let next = queue.lock().ok().and_then(|mut q| q.pop_front());
                     let Some((index, mut job)) = next else { break };
@@ -2171,6 +2173,8 @@ pub(crate) fn wall_cap_from(engine: &Rc<Engine>, started: Option<std::time::Inst
 }
 
 thread_local! {
+    /// Only on a dedicated `--batch` worker, for its entire lifetime. All workers share the same host clock origin.
+    static BATCH_STARTED: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
     /// When the runs this thread starts count their wall-clock cap from ([`JobStart`])
     static JOB_STARTED: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
 }
@@ -2527,15 +2531,15 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
     // a frame did that is the same however fast the host is
     let e = engine.clone();
     context.set("WorkSeconds", crate::lua::lua_fn(lua, move |_, ()| Ok(e.state.borrow().sched.work_total()))?)?;
-    // Context.HostElapsedSeconds(), in a run with `--host-clock` alone: the machine's own monotonic clock, in seconds from a moment
-    // of this process's ([`host_seconds`]). Two reads give the real time between them, also before the first frame, where every clock
+    // Context.HostElapsedSeconds(), in a run with `--host-clock` alone: the machine's own monotonic clock, in seconds from
+    // the batch or process origin ([`host_start`]). Two reads give the real time between them, also before the first frame, where every clock
     // of the run's stands still. A read moves none of those clocks: it is charged as any call of the Context's, however much time
     // passed. A run whose clocks are kept or given back for a replay refuses it, so that both come out the same. Without the flag
     // nothing is made for it, not even its name: the string and the objects would be priced as the harness's work and move the
     // collector, and the run would no longer read what it did.
     if checkpoint.host_clock.get() {
         let e = engine.clone();
-        host_seconds();
+        let start = host_start();
         context.set(
             "HostElapsedSeconds",
             crate::lua::lua_fn(lua, move |_, ()| {
@@ -2544,7 +2548,7 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
                 }
                 // (a run prepared ahead read it long before its job came: one that did before its checkpoint is not kept)
                 crate::files::note_unchecked("Context.HostElapsedSeconds was called");
-                Ok(host_seconds())
+                Ok(start.elapsed().as_secs_f64())
             })?,
         )?;
     }
@@ -2925,11 +2929,10 @@ pub(crate) fn players_context(lua: &Lua, engine: &Rc<Engine>) -> LuaTable {
     context
 }
 
-/// Seconds of the machine's monotonic clock since this process first asked (Context.HostElapsedSeconds): one start for the whole
-/// process, so both sides of a loopback run read the same clock
-fn host_seconds() -> f64 {
+/// Both sides of a loopback run share the batch's start, or outside a batch the process's first request for the clock.
+fn host_start() -> std::time::Instant {
     static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-    START.get_or_init(std::time::Instant::now).elapsed().as_secs_f64()
+    BATCH_STARTED.get().unwrap_or_else(|| *START.get_or_init(std::time::Instant::now))
 }
 
 /// What a harness's Run gets that its Prepare did not: the command's `--context` fields, Seconds and Fps. Fields named

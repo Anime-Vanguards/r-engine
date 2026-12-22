@@ -100,8 +100,35 @@ end"
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// On one worker the whole first job fits before either side of the second can read the clock, even when the first never asked for it.
+#[test]
+fn the_batch_clock_includes_jobs_before_the_first_read() {
+    let root = scratch("start");
+    let empty = root.join("empty");
+    let spec = root.join("jobs.json");
+    let jobs = serde_json::json!({ "workers": 1, "jobs": [
+        { "id": "first", "args": ["--harness", "First.luau", "--roots", empty, "--seconds", "0.05"],
+          "harness": "return function(Context) assert(Context.HostElapsedSeconds == nil) end" },
+        { "id": "pair", "args": ["--harness", "Pair.luau", "--roots", empty, "--seconds", "0.05", "--host-clock", "--run-context", "loopback"],
+          "harness": "local function read(Context) print(Context.HostElapsedSeconds()) end return { Server = read, Client = read }" }
+    ] });
+    std::fs::write(&spec, jobs.to_string()).unwrap();
+    let (printed, code) = r_engine(&["run", "--batch", &spec.to_string_lossy()]);
+    assert_eq!(code, Some(0), "{printed}");
+    let results = &printed["results"];
+    assert_eq!(results[0]["code"], 0, "{printed}");
+    assert_eq!(results[1]["code"], 0, "{printed}");
+    let first = results[0]["wallSeconds"].as_f64().unwrap();
+    let reads = messages(&results[1]["summary"]);
+    assert_eq!(reads.len(), 2, "{printed}");
+    for read in reads {
+        assert!(read.parse::<f64>().unwrap() >= first, "read {read} after a {first}s job");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// Jobs that read it run side by side, as a batch's jobs do without a host: each of two works for two real seconds, and their
-/// stretches (on the process's one clock) overlap
+/// stretches (on the batch's one clock) overlap
 #[test]
 fn a_batchs_jobs_that_read_it_run_in_parallel() {
     let root = scratch("batch");
