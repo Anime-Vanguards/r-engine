@@ -59,9 +59,16 @@ fn physics_traces_and_parity() {
 /// SHA-256 of the r-engine scored (`exeSha256`), `code` 0, the git tree id of tools/physics (`toolsPhysicsSha`), run.mjs's
 /// arguments less `--r-engine <exe>` (`args`), the end of what it printed (`stdoutTail`), when (`at`, ISO) and who wrote it
 /// (`by`). AV_DEDUP_PHYSICS_CI=0 neither reads nor writes it.
+///
+/// The gates' r-engine is `cargo build`'s, the one that ships. This test's is never that file: `cargo test` compiles the
+/// engine with its dev-dependencies' features too (the Luau VM's asserts). So the gates' receipt also names the commit their
+/// r-engine was built from (`source`), and one of the commit this test was built from
+/// (R_ENGINE_PHYSICS_CI_SOURCE=<commit>, which the train sets only for a tree with no change of its own) stands for the
+/// scoring as well. Not the other way round: what this test writes names no commit, so it can only stand for its own r-engine.
 struct Receipt {
     file: std::path::PathBuf,
     exe_sha: String,
+    source: Option<String>,
     tools: String,
 }
 
@@ -83,7 +90,8 @@ impl Receipt {
             return None;
         }
         let exe_sha = hex(&sha2::Sha256::digest(std::fs::read(exe).expect("read the r-engine to score")));
-        Some(Receipt { file: file.into(), exe_sha, tools })
+        let source = std::env::var("R_ENGINE_PHYSICS_CI_SOURCE").ok().filter(|commit| commit.len() == 40 && commit.bytes().all(|byte| byte.is_ascii_hexdigit()));
+        Some(Receipt { file: file.into(), exe_sha, source, tools })
     }
 
     /// run.mjs's arguments as a receipt names them: without the script and `--r-engine <exe>`
@@ -100,13 +108,14 @@ impl Receipt {
         named
     }
 
-    /// What `file` says when it is about this r-engine, this tools/physics and these arguments; None for anything else, a missing
-    /// or unreadable file too
+    /// What `file` says when it is about this r-engine or one of the same commit, this tools/physics and these arguments; None
+    /// for anything else, a missing or unreadable file too
     fn about(&self, file: &Path, scores: &[&str]) -> Option<serde_json::Value> {
         let found: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(file).ok()?).ok()?;
         let named = Self::named(scores);
         let args = found["args"].as_array()?;
-        let same = found["exeSha256"] == self.exe_sha.as_str()
+        let same_source = self.source.is_some() && found["source"].as_str() == self.source.as_deref();
+        let same = (same_source || found["exeSha256"] == self.exe_sha.as_str())
             && found["toolsPhysicsSha"] == self.tools.as_str()
             && args.len() == named.len()
             && args.iter().zip(&named).all(|(arg, name)| arg.as_str() == Some(*name));
@@ -321,7 +330,7 @@ fn a_receipt_stands_for_the_scoring_only_when_it_matches() {
     let dir = std::env::temp_dir().join(format!("r-engine-physics-receipt-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let receipt = Receipt { file: dir.join("receipt.json"), exe_sha: "e".repeat(64), tools: "7".repeat(40) };
+    let receipt = Receipt { file: dir.join("receipt.json"), exe_sha: "e".repeat(64), source: None, tools: "7".repeat(40) };
     let scores = ["tools/physics/run.mjs", "--ci", "--r-engine", "some/r-engine.exe"];
     assert_eq!(Receipt::named(&scores), ["--ci"]);
     let gates = serde_json::json!({ "exeSha256": "e".repeat(64), "code": 0, "toolsPhysicsSha": "7".repeat(40), "args": ["--ci"], "stdoutTail": "", "at": "2026-12-06T05:00:00.000Z", "by": "merge-train-gates" });
@@ -352,6 +361,40 @@ fn a_receipt_stands_for_the_scoring_only_when_it_matches() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// The gates' scoring of another r-engine of the same commit stands for this one's, with the same tools/physics and arguments;
+/// another commit's, or one that names none, doesn't. What this test writes names no commit.
+#[test]
+fn a_scoring_of_the_same_commit_stands_too() {
+    let dir = std::env::temp_dir().join(format!("r-engine-physics-source-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let of = |source: Option<char>| Receipt { file: dir.join("receipt.json"), exe_sha: "e".repeat(64), source: source.map(|c| c.to_string().repeat(40)), tools: "7".repeat(40) };
+    let scores = ["tools/physics/run.mjs", "--ci", "--r-engine", "some/r-engine.exe"];
+    let gates = |source: serde_json::Value, tools: &str, args: &[&str], code: i32| {
+        let body = serde_json::json!({ "exeSha256": "f".repeat(64), "source": source, "code": code, "toolsPhysicsSha": tools.repeat(40), "args": args, "by": "merge-train-gates" }).to_string();
+        std::fs::write(dir.join("receipt.json"), &body).unwrap();
+        std::fs::write(dir.join("receipt.json.scoring"), &body).unwrap();
+    };
+    let commit = serde_json::json!("a".repeat(40));
+    gates(commit.clone(), "7", &["--ci"], 0);
+    assert!(of(Some('a')).reusable(&scores).is_some() && of(Some('a')).coming(&scores), "the same commit");
+    assert!(of(Some('b')).reusable(&scores).is_none() && !of(Some('b')).coming(&scores), "another commit");
+    assert!(of(None).reusable(&scores).is_none() && !of(None).coming(&scores), "nobody said what this one was built from");
+    gates(serde_json::Value::Null, "7", &["--ci"], 0);
+    assert!(of(Some('a')).reusable(&scores).is_none() && of(None).reusable(&scores).is_none(), "the receipt names no commit");
+    gates(commit.clone(), "8", &["--ci"], 0);
+    assert!(of(Some('a')).reusable(&scores).is_none(), "another tools/physics");
+    gates(commit.clone(), "7", &["--ci", "--out", "records"], 0);
+    assert!(of(Some('a')).reusable(&scores).is_none(), "other arguments");
+    gates(commit, "7", &["--ci"], 1);
+    assert!(of(Some('a')).reusable(&scores).is_none(), "a scoring that failed");
+    let scored = Command::new("node").args(["-e", "console.log('scored')"]).output().expect("run Node");
+    of(Some('a')).write(&scores, &scored);
+    let written: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("receipt.json")).unwrap()).unwrap();
+    assert!(written.get("source").is_none(), "a receipt of this test's own r-engine stands for no other: {written}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// While somebody does the same scoring, the test waits for the receipt, or for the word that it is being done to go away or
 /// grow old; another r-engine's scoring is nothing to wait for
 #[test]
@@ -359,7 +402,7 @@ fn a_scoring_under_way_is_waited_for() {
     let dir = std::env::temp_dir().join(format!("r-engine-physics-scoring-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let receipt = Receipt { file: dir.join("receipt.json"), exe_sha: "e".repeat(64), tools: "7".repeat(40) };
+    let receipt = Receipt { file: dir.join("receipt.json"), exe_sha: "e".repeat(64), source: None, tools: "7".repeat(40) };
     let scores = ["tools/physics/run.mjs", "--ci", "--r-engine", "some/r-engine.exe"];
     let scoring = dir.join("receipt.json.scoring");
     let body = |exe: &str| serde_json::json!({ "exeSha256": exe.repeat(64), "code": 0, "toolsPhysicsSha": "7".repeat(40), "args": ["--ci"], "by": "merge-train-gates" }).to_string();
