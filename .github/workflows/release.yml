@@ -37,6 +37,7 @@ on:
       - '**/build.rs'
       - '.cargo/config.toml'
       - 'tools/vendor.mjs'
+      - 'tools/vendor-process.mjs'
       - 'tools/download.mjs'
       - 'patches/**'
       - 'src/**'

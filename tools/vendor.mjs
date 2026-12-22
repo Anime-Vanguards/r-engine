@@ -40,6 +40,7 @@ import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { download as fetchBytes } from "./download.mjs";
+import { applyPatchText, extract } from "./vendor-process.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const VENDOR = path.join(ROOT, "vendor");
@@ -49,10 +50,6 @@ const PIN = path.join(SERIES, "upstream.json");
 const BUMP = path.join(CACHE, "bump");
 const UPSTREAM = "https://github.com/luau-lang/luau";
 const USER_AGENT = "r-engine-vendor (+https://github.com/Anime-Vanguards/r-engine)";
-
-// Windows' own bsdtar: Git Bash puts GNU tar first on PATH, which reads "C:\..." as a remote host
-const TAR = process.platform === "win32" && fs.existsSync(path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe"))
-	? path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe") : "tar";
 
 const LUNE = {
 	file: "lune-0.10.4.tar.gz",
@@ -126,26 +123,19 @@ function readSeries() {
 	});
 }
 
-function applyPatchText(text, cwd, name) {
-	// autocrlf off: with core.autocrlf=true (Git for Windows' default) git apply rewrites every file it patches to CRLF,
-	// and the archives are LF, so --check failed on any Windows checkout
-	const result = spawnSync("git", ["-c", "core.autocrlf=false", "apply", "--whitespace=nowarn", "-"], { cwd, input: text.replaceAll("\r\n", "\n"), encoding: "utf8", windowsHide: true });
-	if (result.error || result.status !== 0) throw result.error || new Error(`${name} does not apply: ${result.stderr.trim()}`);
-}
-
 // The unpatched luau0-src tree of a pin: the crate (its build logic, its Custom/ additions to the C API) and, when the pin
 // names an upstream source archive, that release's library directories in place of the crate's, with the release in
 // the crate version's build metadata (mlua-sys reads it for LUAU_VERSION)
 async function luauTree(pin, out) {
 	const crate = await archive(pin.crate);
 	fs.mkdirSync(out, { recursive: true });
-	run(TAR, ["-xzf", crate, "--strip-components=1", "-C", out], out);
+	extract(crate, out);
 	if (!pin.source)
 		return;
 	const source = await archive(pin.source);
 	const upstream = fs.mkdtempSync(path.join(path.dirname(out), "upstream-"));
 	try {
-		run(TAR, ["-xzf", source, "--strip-components=1", "-C", upstream], upstream);
+		extract(source, upstream);
 		const built = fs.readdirSync(path.join(out, "luau"), { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);
 		for (const name of built) {
 			if (name === "Custom")
@@ -194,8 +184,8 @@ async function mluaSysTree(luau, out) {
 	const version = /^mlua-sys-(.+)\.crate$/.exec(MLUA_SYS.file)[1];
 	if (pinned !== version) throw new Error(`Cargo.toml pins mlua-sys ${pinned ?? "(no exact version)"} but tools/vendor.mjs vendors ${version}: move MLUA_SYS with it`);
 	fs.mkdirSync(out, { recursive: true });
-	run(TAR, ["-xzf", await archive(MLUA_SYS), "--strip-components=1", "-C", out], out);
-	run(TAR, ["-xzf", await archive(MLUA), "--strip-components=1", "-C", out, `${MLUA.file.replace(/\.crate$/, "")}/LICENSE`], out);
+	extract(await archive(MLUA_SYS), out);
+	extract(await archive(MLUA), out, { files: [`${MLUA.file.replace(/\.crate$/, "")}/LICENSE`] });
 	// cargo never reads a dependency's lockfile
 	fs.rmSync(path.join(out, "Cargo.lock"), { force: true });
 	const patch = path.join(ROOT, "patches", "mlua-sys.patch");
@@ -217,7 +207,7 @@ async function mluaSysTree(luau, out) {
 // The vendored tree, built in `work`
 async function build(work, pin = readPin(), series = readSeries()) {
 	const lune = await archive(LUNE);
-	run(TAR, ["-xzf", lune, "-C", work], work);
+	extract(lune, work, { strip: false });
 	applyPatchText(fs.readFileSync(path.join(ROOT, "patches", "lune.patch"), "utf8"), path.join(work, "lune-0.10.4"), "lune.patch");
 	const luau = path.join(work, "luau0-src");
 	await luauTree(pin, luau);
