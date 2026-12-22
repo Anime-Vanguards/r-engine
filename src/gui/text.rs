@@ -253,13 +253,13 @@ impl TextLayouter for StudioText {
         let line_height = if object.line_height > 0.0 { object.line_height } else { 1.0 };
         // (LineHeight spaces the lines apart, the last one as tall as the text: three lines of 16 at 1.5 are 64, measured)
         let measure = |size: f64| {
-            let (w, h) = crate::text_measure::measure(face, &text, size, limit, dpi);
+            let (w, h, run) = crate::text_measure::measure_runs(face, &text, size, limit, dpi);
             if line_height == 1.0 {
-                return (w, h);
+                return (w, h, run);
             }
             let line = crate::text_measure::line_height(face, size, dpi);
             let lines = if line > 0.0 { (h / line).round() } else { 0.0 };
-            (w, if lines > 0.0 { line + (lines - 1.0) * (line * line_height + 1e-6).floor() } else { h })
+            (w, if lines > 0.0 { line + (lines - 1.0) * (line * line_height + 1e-6).floor() } else { h }, run)
         };
         let bounded = object.constraint.map(|constraint| (lmax(constraint.min_text_size.floor(), 1.0), lmax(constraint.max_text_size.floor(), 1.0)));
         // (the size in logical px the text is laid out at: floor(TextSize x UIScale), TextScaled's pick, or a constraint's bound)
@@ -267,7 +267,7 @@ impl TextLayouter for StudioText {
             let low = bounded.map_or_else(|| lmax((f32r(scale) + 1e-9).floor(), 1.0), |(low, _)| low);
             let high = bounded.map_or_else(|| lmax((f32r(100.0 * scale) + 1e-9).floor(), 1.0), |(low, high)| lmax(high, low));
             let fits = |size: f64| {
-                let (w, h) = measure(size);
+                let (w, h, _) = measure(size);
                 w <= box_w + 1e-6 && h <= box_h + 1e-6
             };
             let picked = largest_fitting(low, lmax(high, low), fits);
@@ -279,7 +279,7 @@ impl TextLayouter for StudioText {
                 None => effective,
             }
         };
-        let (exact_x, exact_y) = measure(effective);
+        let (exact_x, exact_y, last_run) = measure(effective);
         // TextBounds of wrapped plain text count the lines the box holds: the first, then each whose bottom is within the
         // box; TextFits and an automatic size still take every line (`fit_y`, `bounds_y`). Studio 0.751: 16 px SourceSans
         // one word to a line in a 40 x 120 label reads 112 high, TextFits false (ui-text/wrap-align/2026-12-16-172530-45acc1);
@@ -313,7 +313,7 @@ impl TextLayouter for StudioText {
             layout_fits: !wrapped || exact_x <= box_w + 1e-6,
             width: exact_x * dpi,
             rich: object.rich,
-            last_run: 0.0,
+            last_run,
             key: 0,
             drawn: None,
         }

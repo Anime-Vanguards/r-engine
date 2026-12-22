@@ -535,6 +535,13 @@ fn shape(table: &Table, scales: (i64, i64), fallback: (&Table, i64), paragraph: 
 /// line's trailing spaces count when they fit, or when its other clusters do not fit either, or when it holds only spaces.
 /// (Recordings parity/text_fit and parity-server/text_fit: 231 of 231 lines each, FredokaOne at 1-100 at device scales 1.5 and 1.)
 pub fn measure(face: Sized, text: &str, size: f64, limit: f64, dpi: f64) -> (f64, f64) {
+    let (width, height, _) = measure_runs(face, text, size, limit, dpi);
+    (width, height)
+}
+
+/// [`measure`], and the advance in device px of the last run of spaces or tabs on the text's last line (0 without one:
+/// `TextMeasure::last_run`)
+pub fn measure_runs(face: Sized, text: &str, size: f64, limit: f64, dpi: f64) -> (f64, f64, f64) {
     let fonts = fonts();
     let table = table(face.table);
     let pixels = pixels(face, size, dpi);
@@ -546,9 +553,11 @@ pub fn measure(face: Sized, text: &str, size: f64, limit: f64, dpi: f64) -> (f64
     let (mut pen, mut lettered) = (0, false);
     let mut widest: i64 = 0;
     let mut lines = 0.0;
+    let mut last_run: i64 = 0;
     let mut chars: Vec<char> = Vec::new();
     for paragraph in text.split('\n') {
         lines += 1.0;
+        last_run = 0;
         chars.clear();
         chars.extend(paragraph.chars());
         shape(table, scales, fallback, &chars, &mut pen, &mut lettered, &mut pens, &mut spaces);
@@ -588,8 +597,12 @@ pub fn measure(face: Sized, text: &str, size: f64, limit: f64, dpi: f64) -> (f64
         let (full, content) = (width(start, count), trimmed(start, count));
         let only_spaces = spaces[start..].iter().all(|space| *space);
         widest = widest.max(if full <= limit || content > limit || only_spaces { full } else { content });
+        if let Some(end) = (start..count).rev().find(|&index| spaces[index]) {
+            let begin = (start..end).rev().take_while(|&index| spaces[index]).last().unwrap_or(end);
+            last_run = pens[end + 1] - pens[begin];
+        }
     }
-    (widest as f64 / dpi, lines * pixels / dpi)
+    (widest as f64 / dpi, lines * pixels / dpi, last_run as f64)
 }
 
 /// The device scale TextService measures at: a client's, 1 on a server

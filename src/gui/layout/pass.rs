@@ -617,23 +617,29 @@ pub(crate) struct Pass<'a> {
 
 impl<'a> Pass<'a> {
     /// Gives the TextBounds [`holds_text_bounds`] held back to their objects: `id`'s alone (its read just took the old value),
-    /// or every one (the frame's layout lays them out).
+    /// or every one (the frame's layout lays them out). Silently: Studio fires no TextBounds signal for such a change, then or
+    /// later (Studio 0.751, a client at 1.5x: tools/parity/probes/gui_layout_feedback.luau, a label whose UIScale steps 2.3 ->
+    /// 2.4 -> 2.5 widen its text by a space's advance, hears no TextBounds change there and reads the new value after it).
     pub fn release_held_bounds(&mut self, id: Option<InstanceId>) {
         if self.l.held_bounds.is_empty() {
             return;
         }
-        let n_bounds = self.l.ids.n.TextBounds;
         if let Some(id) = id {
-            if let Some((x, y)) = self.l.held_bounds.remove(&id) && self.state.dom.get(id).is_some() {
-                self.set_vector(id, n_bounds, x, y);
+            if let Some((x, y)) = self.l.held_bounds.remove(&id) {
+                self.set_held_bounds(id, x, y);
             }
             return;
         }
         let held: Vec<(InstanceId, (f64, f64))> = self.l.held_bounds.drain().collect();
         for (id, (x, y)) in held {
-            if self.state.dom.get(id).is_some() {
-                self.set_vector(id, n_bounds, x, y);
-            }
+            self.set_held_bounds(id, x, y);
+        }
+    }
+
+    fn set_held_bounds(&mut self, id: InstanceId, x: f64, y: f64) {
+        if self.state.dom.get(id).is_some() {
+            let value = Value::Vector2(rbx_dom_weak::types::Vector2::new(x as f32, y as f32));
+            core::raw_set_silent(self.state, self.reflection, id, self.l.ids.n.TextBounds, value);
         }
     }
 
