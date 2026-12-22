@@ -270,6 +270,7 @@ impl BootPack {
         for (name, child_idx) in &packed.child_dirs {
             dirs.insert(name.clone(), self.build_scan_node(*child_idx, prefix));
         }
+        let (_, has_init, default_project) = project::scan_entry_flags(&packed.entries);
         ScanNode {
             path: full_path,
             entries: packed.entries.clone(),
@@ -280,6 +281,8 @@ impl BootPack {
             unlisted: packed.unlisted,
             approx_instances: packed.approx_instances,
             meta_files: packed.meta_files,
+            has_init,
+            default_project,
         }
     }
 }
