@@ -135,12 +135,6 @@
 			"why": "CollectionService:GetAllTags lists tags in an order that follows their names alone (the same list whatever order they were added in, taken off and put back: a server, 2026-12-20), as a hash table's would; none of the usual hashes gives it, so r-engine lists them in the order they were added"
 		}
 	],
-	"editable_image_draw": [
-		{
-			"line": "line-point 3",
-			"why": "a smoothed DrawLine of one point plots its pixel twice at half: the client's colour comes out a level lower (254), r-engine's 255"
-		}
-	],
 	"engine_data_methods": [
 		{
 			"line": "GetAssetFetchStatus(): ok EnumItem(Enum.AssetFetchStatus.Failure)",

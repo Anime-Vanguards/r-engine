@@ -103,6 +103,18 @@ pub fn combine_as(kind: CombineType, source: [f32; 4], target: [u8; 4], solid: b
         if kind == CombineType::Overwrite {
             return [0, 1, 2, 3].map(|i| byte(unit(target[i]) + (source[i] - unit(target[i])) * coverage));
         }
+        // (BlendSourceOver: the alpha from the exact share, the colour weighing the source by its covered alpha as a byte and
+        // the target by the exact share, over the result's alpha byte: white plotted twice at half comes out 254, as a 0.751
+        // client's line point does; over an empty pixel the source's colour)
+        if kind == CombineType::BlendSourceOver {
+            let (sa, da) = (source[3] * coverage, unit(target[3]));
+            let (inverse, covered) = (1.0 - sa, unit(byte(sa)));
+            let alpha = byte(da.mul_add(inverse, sa));
+            if alpha > 0 {
+                let colour = |i: usize| byte((unit(target[i]) * da).mul_add(inverse, source[i] * covered) * 255.0 / f32::from(alpha));
+                return [colour(0), colour(1), colour(2), alpha];
+            }
+        }
         return combine_as(kind, [source[0], source[1], source[2], source[3] * coverage], target, solid, 1.0);
     }
     let d = target.map(unit);
