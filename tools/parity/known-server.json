@@ -1749,16 +1749,6 @@
 			"why": "the last number is the root part's height above the floor while the body falls and settles, which is simulated motion: one line (rebuilt-summary sample 0) reads 1.804, 1.712 and 1.893 in the three sessions of parity-server/studio_scaling_metadata/2026-12-20-085624-1cda39"
 		}
 	],
-	"studio_anim_limits": [
-		{
-			"line": "share CubicV2-Out at 0.475 0.57812464237213135",
-			"why": "the last digits only (under 1e-6): the eased share is one float step off; the same form gives every recorded share of studio_anim_easings"
-		},
-		{
-			"line": "share Elastic-InOut at 0.985 0.95659404993057251",
-			"why": "the last digits only (under 1e-6): the eased share is one float step off; the same form gives every recorded share of studio_anim_easings"
-		}
-	],
 	"studio_anim_sequence_keys": [
 		{
 			"line": "uneven late any -0.96899867057800293 0.11822342872619629 -1.8322784900665283 -0.78179657459259033 -0.45623266696929932 0.42502462863922119 -0.60420620441436768 0.38590383529663086 -0.69714635610580444 0.15404228866100311 -0.80182915925979614 -0.57735693454742432",
@@ -1775,10 +1765,6 @@
 		{
 			"line": "some late any -0.96899628639221191 0.11822426319122314 -1.8322768211364746 -0.78179681301116943 -0.45623308420181274 0.42502349615097046 -0.60420554876327515 0.38590419292449951 -0.6971467137336731 0.15404306352138519 -0.80182868242263794 -0.57735729217529297",
 			"why": "the last digits only (under 1e-6): one pair of keys whose later turn is taken the other way round; the same form gives all 72 such lines of studio_anim_limits"
-		},
-		{
-			"line": "eased quarter any -1.488178014755249 -0.01994633674621582 2.7121288776397705 0.84451258182525635 -0.39023226499557495 0.36676594614982605 0.51447099447250366 0.40098202228546143 -0.7579796314239502 0.14872154593467712 0.82881379127502441 0.5393974781036377",
-			"why": "the last digits only (under 1e-6): the eased share is one float step off; the same form gives the 24 recorded shares of studio_anim_easings"
 		},
 		{
 			"line": "eased late any -2.0026249885559082 -0.26932919025421143 -2.5490190982818604 -0.51065254211425781 -0.18072786927223206 0.84057819843292236 -0.83891046047210693 0.31886756420135498 -0.44108134508132935 -0.18831744790077209 -0.9304090142250061 -0.3144451379776001",

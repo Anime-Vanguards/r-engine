@@ -246,7 +246,8 @@ fn kept(style: u32, direction: u32, left: f32) -> f32 {
         (CONSTANT, IN) => (left >= 1.0) as u32 as f32,
         (CONSTANT, OUT) => (left > 0.0) as u32 as f32,
         (CONSTANT, _) => (left > 0.5) as u32 as f32,
-        (CUBIC, IN) | (CUBIC_V2, OUT) => cube(left),
+        (CUBIC, IN) => cube(left),
+        (CUBIC_V2, OUT) => cubic_v2_out(left),
         (CUBIC, OUT) => (1.0 - wide(1.0 - left)) as f32,
         (CUBIC_V2, IN) => 1.0 - wide(1.0 - left) as f32,
         (CUBIC | CUBIC_V2, _) if left < 0.5 => 0.5 * cube(2.0 * left),
@@ -263,24 +264,50 @@ fn kept(style: u32, direction: u32, left: f32) -> f32 {
     }
 }
 
+/// CubicV2 Out leaves the earlier key a single-precision power. Near a rounding midpoint this can
+/// differ from legacy Cubic In (Studio 0.751, studio_anim_limits, share, and studio_anim_sequence_keys,
+/// eased quarter). Model the Windows powf rounding without depending on the host's math library for powf.
+fn cubic_v2_out(x: f32) -> f32 {
+    let exact = (x as f64).powi(3);
+    let rounded = exact as f32;
+    // The two series below have combined relative error below 5e-11, less than 0.001 float steps.
+    let step = (rounded.next_up() - rounded) as f64;
+    if !x.is_finite() || x <= 0.0 || (exact - rounded as f64).abs() < 0.499 * step {
+        return rounded;
+    }
+
+    // Expand log around the nearest significand with eight fraction bits, then exp around
+    // the nearest 1/64 of a power of two. Both Taylor series end at the cubic term.
+    let anchor = f32::from_bits((x.to_bits() + (1 << 14)) & !0x7fff) as f64;
+    let h = (x as f64 - anchor) / anchor;
+    let log = anchor.log2() + h * (1.0 + h * (-0.5 + h / 3.0)) / std::f64::consts::LN_2;
+    let power = 3.0 * log;
+    let base = (power * 64.0).round() / 64.0;
+    let r = (power - base) * std::f64::consts::LN_2;
+    (base.exp2() * (1.0 + r * (1.0 + r * (0.5 + r / 6.0)))) as f32
+}
+
 fn power_of_two(power: f32) -> f32 {
     (power as f64).exp2() as f32
 }
+
+const ELASTIC_PERIOD: f32 = 0.3;
 
 fn elastic_out(u: f32) -> f32 {
     if u <= 0.0 || u >= 1.0 {
         return u.clamp(0.0, 1.0);
     }
-    let period = 0.3f32;
+    let period = ELASTIC_PERIOD;
     power_of_two(-10.0 * u) * turns::sine((u - period / 4.0) * std::f32::consts::TAU / period) + 1.0
 }
 
-/// Penner's Elastic InOut of period 0.45, in float32.
+/// Penner's Elastic InOut stretches the period by half. In float32 this is one step above
+/// 0.45 (studio_anim_limits, share at 0.985, and studio_anim_easings at 0.55).
 fn elastic_in_out(u: f32) -> f32 {
     if u <= 0.0 || u >= 1.0 {
         return u.clamp(0.0, 1.0);
     }
-    let (period, along) = (0.45f32, u * 2.0 - 1.0);
+    let (period, along) = (ELASTIC_PERIOD * 1.5, u * 2.0 - 1.0);
     let wave = turns::sine((along - period / 4.0) * std::f32::consts::TAU / period);
     if along < 0.0 { -0.5 * power_of_two(10.0 * along) * wave } else { power_of_two(-10.0 * along) * wave * 0.5 + 1.0 }
 }
@@ -326,6 +353,28 @@ mod tests {
             let matrix = glam::Mat3A::from_quat(turns::unit(turns::unit(at.0)));
             assert_eq!(matrix.x_axis.x, expected);
         }
+    }
+
+    fn share(from: f32, to: f32, time: f32, style: u32, direction: u32) -> f32 {
+        let mut first = key(from, 0.0, Quat::IDENTITY, style);
+        first.direction = direction;
+        let last = key(to, 1.0, Quat::IDENTITY, style);
+        sample(&[first, last], time, false, false).1.x
+    }
+
+    // Studio 0.751, studio_anim_limits (share), both roles.
+    #[test]
+    fn short_key_intervals_distinguish_cubic_v2_out_from_cubic_in() {
+        assert_eq!(share(14.0 / 30.0, 0.5, 0.475, CUBIC, IN), 0.578_124_6);
+        assert_eq!(share(14.0 / 30.0, 0.5, 0.475, CUBIC_V2, OUT), 0.578_124_64);
+    }
+
+    // Studio 0.751, studio_anim_limits (share) and studio_anim_easings (ease), both roles.
+    #[test]
+    fn elastic_in_out_preserves_the_period_on_short_and_long_intervals() {
+        const IN_OUT: u32 = 2;
+        assert_eq!(share(29.0 / 30.0, 1.0, 0.985, ELASTIC, IN_OUT), 0.956_594_05);
+        assert_eq!(share(0.0, 1.0, 0.55, ELASTIC, IN_OUT), 0.956_588_1);
     }
 
     #[test]
