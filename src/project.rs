@@ -5346,6 +5346,18 @@ fn snapshot_share_plan_enabled() -> bool {
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_SNAPSHOT_SHARE_PLAN, &ENABLED, |v| v.map(str::trim) != Some("0"))
 }
 
+/// A place saves a service under its instance name, but GetService identifies it by class. A renamed
+/// Workspace must still give the run's Workspace its SignalBehavior. Below a service, keep matching the
+/// children of a model export by name and class.
+fn snapshot_service(engine: &Engine, parent: InstanceId, name: &str, class: &str) -> Option<InstanceId> {
+    let class_id = engine.reflection.class_id(class).filter(|&id| engine.reflection.class(id).service)?;
+    if parent == engine.world().game {
+        return services::find_service(engine, parent, class);
+    }
+    let state = engine.state.borrow();
+    find_child(&state, parent, name).filter(|&id| state.dom.at(id).class == class_id)
+}
+
 struct SnapshotRoot {
     name: String,
     stepping: WorkspaceStart,
@@ -5574,14 +5586,7 @@ impl SnapshotPlan {
     fn instantiate(&self, engine: &Engine, parent: InstanceId) -> Vec<InstanceId> {
         let mut result = Vec::new();
         for root in &self.roots {
-            let existing = root.is_service.then(|| {
-                let state = engine.state.borrow();
-                find_child(&state, parent, &root.name).filter(|&e| {
-                    let class = state.dom.at(e).class;
-                    &*engine.reflection.class(class).name == root.class.as_str() && engine.reflection.class(class).service
-                })
-            }).flatten();
-            if let Some(existing) = existing {
+            if root.is_service && let Some(existing) = snapshot_service(engine, parent, &root.name, &root.class) {
                 // (the service's own saved values first: node 0 of the root's plan, as a meta file's are merged)
                 if takes_saved_values(&root.class) {
                     root.plan.merge_root_into(&mut engine.state.borrow_mut(), &engine.reflection, existing, plan::Given::default());
@@ -5694,17 +5699,14 @@ pub fn load_snapshot(engine: &Engine, path: &Path, parent: InstanceId) -> Result
             return Ok(plan.instantiate(engine, parent));
         }
     }
+    Ok(instantiate_snapshot(engine, parent, &dom))
+}
+
+fn instantiate_snapshot(engine: &Engine, parent: InstanceId, dom: &WeakDom) -> Vec<InstanceId> {
     let mut result = Vec::new();
     for &root in dom.root().children() {
         let source = dom.get_by_ref(root).unwrap();
-        let existing = {
-            let state = engine.state.borrow();
-            find_child(&state, parent, &source.name).filter(|&e| {
-                let class = state.dom.at(e).class;
-                &*engine.reflection.class(class).name == source.class.as_str() && engine.reflection.class(class).service
-            })
-        };
-        if let Some(existing) = existing {
+        if let Some(existing) = snapshot_service(engine, parent, &source.name, source.class.as_str()) {
             if takes_saved_values(&source.class) {
                 place_service_values(&engine.reflection, source).merge_root_into(&mut engine.state.borrow_mut(), &engine.reflection, existing, plan::Given::default());
             }
@@ -5714,14 +5716,14 @@ pub fn load_snapshot(engine: &Engine, path: &Path, parent: InstanceId) -> Result
             }
             mount_http(engine, existing, place_http(source));
             if source.class.as_str() == "Lighting" {
-                mount_lighting(engine, existing, &ModelPlan::new(&engine.reflection, &dom, &[root]));
+                mount_lighting(engine, existing, &ModelPlan::new(&engine.reflection, dom, &[root]));
             }
-            result.extend(convert_instances(engine, &dom, source.children(), Some(existing)));
+            result.extend(convert_instances(engine, dom, source.children(), Some(existing)));
         } else {
-            result.extend(convert_instances(engine, &dom, &[root], Some(parent)));
+            result.extend(convert_instances(engine, dom, &[root], Some(parent)));
         }
     }
-    Ok(result)
+    result
 }
 
 /// Deserializes a model file into detached instances, with rotations as a client receives them.
@@ -6166,6 +6168,44 @@ mod studio_index_tests {
         let parsed = kept_read_json(&path_str).expect("valid JSON after failed parse must not stay cached as None");
         assert_eq!(parsed["ok"], serde_json::json!(true));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_renamed_workspace_gives_edit_its_saved_signal_behavior() {
+        // The same Deferred token as tools/parity/places/bare.rbxlx, with a different service name.
+        let place = decode_scene(br#"<roblox version="4">
+            <Item class="Workspace" referent="RBX0">
+                <Properties>
+                    <string name="Name">World</string>
+                    <token name="SignalBehavior2">2</token>
+                </Properties>
+                <Item class="Folder" referent="RBX1"><Properties><string name="Name">Marker</string></Properties></Item>
+            </Item>
+        </roblox>"#).unwrap();
+        for planned in [false, true] {
+            let em = Emulator::start(Engine::new(Options::default()).unwrap(), &ProjectSpec::default()).unwrap();
+            let engine = &em.engine;
+            let game = engine.world().game;
+            if planned {
+                SnapshotPlan::from_dom(&engine.reflection, &place, true).instantiate(engine, game);
+            } else {
+                instantiate_snapshot(engine, game, &place);
+            }
+            let call = em.run("Signals", r#"
+                local Label = Instance.new("TextLabel")
+                Label:GetPropertyChangedSignal("Text"):Connect(function() print("changed") end)
+                Label.Text = "Updated"
+                print("returned")
+            "#).unwrap();
+            assert!(call.is_finished().unwrap());
+            let lines: Vec<_> = em.output().into_iter().filter(|line| line.kind == "print").map(|line| line.message).collect();
+            assert_eq!(lines, ["returned", "changed"], "planned={planned}");
+            let state = engine.state.borrow();
+            let workspace = engine.world().workspace;
+            assert!(find_child(&state, workspace, "Marker").is_some());
+            let class = state.dom.at(workspace).class;
+            assert_eq!(state.dom.children_of(game).iter().filter(|&&id| state.dom.at(id).class == class).count(), 1);
+        }
     }
 
     #[test]
