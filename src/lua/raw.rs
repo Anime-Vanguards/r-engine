@@ -15,9 +15,9 @@
 //! raised them; method yields are `lua_yield` from the C function (it has a continuation, so the
 //! Luau stub methods it calls may yield too).
 //!
-//! Lifetime: userdata are cached in a weak-valued table by slot, and anchored (a strong table)
-//! while their instance is in the DataModel, so identity holds for every instance a script can
-//! still reach while unreferenced parentless instances become collectable. A userdata's
+//! Lifetime: a weak-valued table by slot reuses each live userdata. A subtree entering the
+//! DataModel keeps its wrappers through the current batch of hierarchy changes, until
+//! [`collect`]. Later lookups can make a new wrapper for the same instance. A userdata's
 //! destructor counts it out; [`collect`] (run from the frame loop) frees a parentless subtree
 //! once none of its instances has a userdata, nothing in the engine references it (instance
 //! properties, queued events and timers, pins) and it is not the DataModel.
@@ -319,7 +319,7 @@ fn compute_member(engine: &Engine, class: ClassId, key: NameId) -> Member {
     member
 }
 
-/// Kept GetChildren lists (key `(instance, CHILDREN_KEY)`, version: its child_version), in a Luau table so C can push them.
+/// GetChildren templates in a weak-valued Luau table (key `(instance, CHILDREN_KEY)`, version: its child_version).
 /// (Datatype property values are no longer kept: each read is a new userdata, as a client's is.)
 #[derive(Default)]
 struct ValueCache {
@@ -354,8 +354,8 @@ impl ValueCache {
 struct Gc {
     /// Live userdata per slot index (0 or 1, 2 while a collected one awaits its destructor)
     live: Vec<u32>,
-    /// Whether the slot's userdata is in the anchor table
-    anchored: Vec<bool>,
+    /// Wrappers of newly attached instances kept until the next engine collection
+    anchored: FxHashSet<InstanceId>,
     /// Slots whose last userdata was freed since the last collection
     dead: Vec<u32>,
     /// Instances that were unparented since the last collection
@@ -522,6 +522,7 @@ pub struct Api {
     /// The registry slot of the metatable of an Object that is no Instance ([`set_object_metatable`]; 0 until it is set)
     object_metatable: Cell<c_int>,
     instances: LuaTable,
+    anchors: LuaTable,
     values_table: LuaTable,
     enums: LuaTable,
     enum_ids: LuaTable,
@@ -690,7 +691,6 @@ impl Api {
         let index = index as usize;
         if gc.live.len() <= index {
             gc.live.resize(index + 1, 0);
-            gc.anchored.resize(index + 1, false);
         }
         gc.live[index] += 1;
     }
@@ -775,7 +775,7 @@ pub fn userdata_state(engine: &Engine, id: InstanceId) -> (bool, bool) {
     let Some(api) = api(engine) else { return (false, false) };
     let gc = api.gc.borrow();
     let index = id.index as usize;
-    (gc.live.get(index).is_some_and(|&n| n > 0), gc.anchored.get(index).copied().unwrap_or(false))
+    (gc.live.get(index).is_some_and(|&n| n > 0), gc.anchored.contains(&id))
 }
 
 /// Queues every tree outside the DataModel for the next collection and forgets the remembered holders, so each is
@@ -845,8 +845,9 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     engine.state.borrow().sched.touched.borrow_mut().set_prices(&engine.reflection);
     let mut keys = Vec::new();
     let (instances, instances_ref) = registry_table(lua, &mut keys, Some("v"))?;
-    let (_anchors, anchors_ref) = registry_table(lua, &mut keys, None)?;
-    let (values_table, values_ref) = registry_table(lua, &mut keys, None)?;
+    let (anchors, anchors_ref) = registry_table(lua, &mut keys, None)?;
+    // A cached list holds all its children. Only a list handed to a script should keep them alive.
+    let (values_table, values_ref) = registry_table(lua, &mut keys, Some("v"))?;
     let (enums, enums_ref) = registry_table(lua, &mut keys, None)?;
     let (enum_ids, enum_ids_ref) = registry_table(lua, &mut keys, None)?;
     // (weak, as the instances' is: a signal no script holds goes with the next collection, and a read makes it again)
@@ -927,6 +928,7 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         refs,
         object_metatable: Cell::new(0),
         instances,
+        anchors,
         values_table,
         enums,
         enum_ids,
@@ -1493,22 +1495,6 @@ unsafe fn push_instance_with(state: *mut ffi::lua_State, api: &Api, dom_state: O
         // (the cache's growth is the engine's bookkeeping, not the script's: profiler::memory ENGINE_CACHE)
         crate::profiler::memory::bookkeeping(|| ffi::lua_rawseti_(state, cache, slot));
         api.note_created(id.index);
-        // In the DataModel: anchored (identity holds while the instance is reachable)
-        let in_game = match dom_state {
-            Some(dom_state) => Some(rooted(dom_state, id, dom_state.collection.game)),
-            None => api.engine().state.try_borrow().ok().map(|s| rooted(&s, id, s.collection.game)),
-        };
-        match in_game {
-            Some(true) => {
-                ffi::lua_rawgeti_(state, REGISTRY, api.refs.anchors);
-                ffi::lua_pushvalue(state, -2);
-                ffi::lua_rawseti_(state, -2, slot);
-                ffi::lua_pop(state, 1);
-                api.gc.borrow_mut().anchored[id.index as usize] = true;
-            }
-            Some(false) => {}
-            None => api.moved.borrow_mut().push(Moved { id, subtree: false, unparented: false }),
-        }
     }
 }
 
@@ -2590,16 +2576,17 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                     _ => None,
                 };
                 if let Some(slot) = cached {
-                    api.charge(instance.children.len() as f64 * crate::cost::LISTED);
-                    crate::boundary::add_cost(instance.children.len() as f64 * crate::cost::LISTED);
                     ffi::lua_rawgeti_(state, REGISTRY, api.refs.values);
-                    ffi::lua_rawgeti_(state, -1, slot);
-                    lua_clonetable(state, -1);
-                    return Out::Ret(1);
+                    if ffi::lua_rawgeti_(state, -1, slot) == ffi::LUA_TTABLE {
+                        api.charge(instance.children.len() as f64 * crate::cost::LISTED);
+                        crate::boundary::add_cost(instance.children.len() as f64 * crate::cost::LISTED);
+                        lua_clonetable(state, -1);
+                        return Out::Ret(1);
+                    }
+                    ffi::lua_pop(state, 2);
                 }
                 push_instance_list(state, api, &dom_state, instance.children.slice());
-                // Children lists of instances in the DataModel are kept (their children are
-                // anchored anyway) and cloned while the list is unchanged
+                // Clone the private template while it is live and the list is unchanged.
                 if !instance.children.is_empty() && rooted(&dom_state, id, dom_state.collection.game) {
                     let slot = api.value_slot(key, instance.child_version);
                     ffi::lua_rawgeti_(state, REGISTRY, api.refs.values);
@@ -3064,7 +3051,7 @@ unsafe fn sync(state: *mut ffi::lua_State, api: &Api) {
                         let index = node.index as usize;
                         let gc_ref = gc.get_or_insert_with(|| api.gc.borrow_mut());
                         if gc_ref.live.get(index).copied().unwrap_or(0) == 0
-                            || gc_ref.anchored.get(index).copied().unwrap_or(false) == in_game
+                            || gc_ref.anchored.contains(&node) == in_game
                         {
                             continue;
                         }
@@ -3084,7 +3071,11 @@ unsafe fn sync(state: *mut ffi::lua_State, api: &Api) {
                         }
                         ffi::lua_rawseti_(state, -2, slot);
                         ffi::lua_pop(state, 1);
-                        api.gc.borrow_mut().anchored[index] = in_game;
+                        if in_game {
+                            api.gc.borrow_mut().anchored.insert(node);
+                        } else {
+                            api.gc.borrow_mut().anchored.remove(&node);
+                        }
                     }
                     drop(gc);
                     if !freed_slots.is_empty() {
@@ -3120,7 +3111,7 @@ pub fn collect_if_due(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         let mut gc = api.gc.borrow_mut();
         gc.frames += 1;
         let unpinned = engine.state.try_borrow().map_or(0, |state| state.dom.unpinned_len());
-        let pending = gc.dead.len() + gc.orphans.len() + api.moved.borrow().len() + unpinned;
+        let pending = gc.dead.len() + gc.orphans.len() + gc.anchored.len() + api.moved.borrow().len() + unpinned;
         pending >= 512 || (pending > 0 && gc.frames >= 30) || (!gc.kept.is_empty() && gc.frames >= KEPT_RECHECK_FRAMES)
     };
     if due {
@@ -3134,7 +3125,7 @@ pub fn frames_before_collect(engine: &Engine) -> u32 {
     let Some(api) = api(engine) else { return u32::MAX };
     let gc = api.gc.borrow();
     let state = engine.state.borrow();
-    let pending = gc.dead.len() + gc.orphans.len() + api.moved.borrow().len() + state.dom.unpinned_len();
+    let pending = gc.dead.len() + gc.orphans.len() + gc.anchored.len() + api.moved.borrow().len() + state.dom.unpinned_len();
     // (the frame that counts to a threshold collects: the ones before it only count)
     let before = |threshold: u32| threshold.saturating_sub(gc.frames + 1);
     match (pending, gc.kept.is_empty()) {
@@ -3153,8 +3144,7 @@ pub fn skip_collect_frames(engine: &Engine, frames: u32) {
     }
 }
 
-/// Drops cached GetChildren lists that are out of date (they would keep removed children's
-/// userdata alive).
+/// Recycles slots for out-of-date GetChildren lists, even if Luau already collected the template.
 fn prune_children_lists(api: &Api, engine: &Engine) -> LuaResult<()> {
     let stale: Vec<c_int> = {
         let state = engine.state.borrow();
@@ -3186,6 +3176,12 @@ pub fn collect(lua: &Lua, engine: &Engine) -> LuaResult<usize> {
     let Some(api) = api(engine) else { return Ok(0) };
     if !api.moved.borrow().is_empty() {
         unsafe { lua.exec_raw::<()>((), |state| sync(state, &api))? };
+    }
+    // The DataModel itself is a root in find_garbage. Drop the temporary strong references
+    // even if nothing else died. The weak cache still returns any wrapper a script holds.
+    if !api.gc.borrow().anchored.is_empty() {
+        api.anchors.clear()?;
+        api.gc.borrow_mut().anchored.clear();
     }
     prune_children_lists(&api, engine)?;
     super::types::apply_pending_pins(engine);
@@ -3402,14 +3398,6 @@ fn forget(api: &Api, engine: &Engine, garbage: &[InstanceId], signals: &[u32]) -
     for slot in slots {
         api.values_table.raw_set(slot, LuaValue::Nil)?;
     }
-    {
-        let mut gc = api.gc.borrow_mut();
-        for id in garbage {
-            if let Some(anchored) = gc.anchored.get_mut(id.index as usize) {
-                *anchored = false;
-            }
-        }
-    }
     let mut refs = engine.lua.borrow_mut();
     for &signal in signals {
         if let Some(entry) = refs.signals.get_mut(signal as usize) {
@@ -3430,8 +3418,7 @@ pub fn stats(engine: &Engine) -> (usize, usize, usize) {
     let Some(api) = api(engine) else { return (0, 0, 0) };
     let gc = api.gc.borrow();
     let live = gc.live.iter().filter(|&&n| n > 0).count();
-    let anchored = gc.anchored.iter().filter(|&&a| a).count();
-    (live, anchored, gc.dead.len() + gc.orphans.len())
+    (live, gc.anchored.len(), gc.dead.len() + gc.orphans.len())
 }
 
 /// A Luau C-API helper's stack contract, checked where checks are on (a debug build, the library's own tests): runs `body`, the

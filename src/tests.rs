@@ -2875,9 +2875,8 @@ fn wait_for_child_and_services() {
     assert!(output.contains(&"print: timeout nil".to_string()), "{output:?}");
 }
 
-/// Instance lifetime (lua/raw.rs): unreachable parentless instances are freed; instances in the
-/// DataModel, referenced by scripts or by other instances' properties keep their userdata
-/// identity (weak-keyed tables included).
+/// A newly parented instance still hits a weak key over a short burst of Luau collections
+/// (Studio 0.751, lifetime). Unreachable parentless instances are freed.
 #[test]
 fn instance_lifetime_and_identity() {
     let (lua, engine) = start();
@@ -2943,6 +2942,102 @@ fn instance_lifetime_and_identity() {
         "#,
     );
     assert!(output.iter().all(|l| !l.starts_with("error")), "{output:?}");
+}
+
+/// The DataModel holds the instance, not its Luau reference (Creator Docs, Metatables,
+/// "Use weak tables"). A held reference stays the same key across lookups (Studio 0.751,
+/// lifetime and instance_handle). A cached GetChildren list must not keep a key alive either.
+#[test]
+fn instance_lifetime_weak_keys_and_reacquisition() {
+    let (lua, engine) = start();
+    run(&lua, &engine, r#"
+        local Root = Instance.new("Folder", workspace)
+        Root.Name = "Root"
+        local Child = Instance.new("Folder", Root)
+        Child.Name = "Child"
+        Child:SetAttribute("Count", 17)
+        local Pointer = Instance.new("ObjectValue", workspace)
+        Pointer.Name = "Pointer"
+        Pointer.Value = Child
+        shared.Keys = setmetatable({ [Child] = true, [Pointer] = true, [{}] = true }, { __mode = "k" })
+        shared.Values = setmetatable({ Root = Root, Child = Child, Loose = Instance.new("Folder") }, { __mode = "v" })
+        shared.Strong = { [Pointer] = true }
+        shared.Changes = 0
+        Child:GetPropertyChangedSignal("Name"):Connect(function() shared.Changes += 1 end)
+        assert(rawequal(Root:GetChildren()[1], Child))
+    "#);
+    let (root, child) = {
+        let state = engine.state.borrow();
+        let root = state.dom.find_child(engine.world().workspace, b"Root").unwrap();
+        (root, state.dom.find_child(root, b"Child").unwrap())
+    };
+    held(&lua, &engine);
+    run(&lua, &engine, r#"
+        assert(shared.Values.Loose == nil)
+        assert(shared.Values.Root == nil and shared.Values.Child == nil, "parented wrappers survived")
+        local Pointer = workspace:FindFirstChild("Pointer")
+        assert(rawequal(next(shared.Strong), Pointer) and shared.Keys[Pointer])
+        for Key in shared.Keys do assert(Key == Pointer, "unexpected weak key") end
+        local Child = workspace.Root:GetChildren()[1]
+        assert(not shared.Keys[Child] and Child:GetAttribute("Count") == 17)
+        assert(rawequal(Child, Pointer.Value) and rawequal(Child, workspace.Root.Child))
+        shared.Keys[Child] = true
+        shared.List = workspace.Root:GetChildren()
+        shared.Strong = nil
+        Child.Name = "Renamed"
+    "#);
+    held(&lua, &engine);
+    assert_eq!(engine.state.borrow().dom.find_child(root, b"Renamed"), Some(child));
+    run(&lua, &engine, r#"
+        assert(shared.Changes == 1)
+        local Child = shared.List[1]
+        assert(shared.Keys[Child] and rawequal(Child, workspace.Root.Renamed))
+        assert(not shared.Keys[workspace.Pointer], "released strong key survived")
+        shared.List = nil
+    "#);
+    held(&lua, &engine);
+    run(&lua, &engine, r#"
+        assert(next(shared.Keys) == nil, "reacquired wrapper survived")
+        workspace.Pointer.Value = nil
+        workspace.Root.Parent = nil
+    "#);
+    held(&lua, &engine);
+    assert!(engine.state.borrow().dom.get(root).is_none());
+    assert!(engine.state.borrow().dom.get(child).is_none());
+    let replacement = {
+        let mut state = engine.state.borrow_mut();
+        let class = engine.reflection.class_id("Folder").unwrap();
+        (0..state.dom.slot_count()).map(|_| super::instance::create(&mut state, &engine.reflection, class))
+            .find(|id| id.index == child.index).expect("the released child slot is reused")
+    };
+    assert_ne!(replacement.generation, child.generation);
+    let value = engine_lua::raw::instance_value(&lua, &engine, replacement).unwrap();
+    assert!(engine_lua::raw::instance_value(&lua, &engine, child).is_err());
+    assert_eq!(engine_lua::raw::instance_id(&value), Some(replacement));
+}
+
+/// With no more hierarchy changes or dead userdata to prompt a sweep, the frame loop
+/// must still let go of recently attached wrappers, including when it skips idle frames.
+#[test]
+fn instance_lifetime_during_idle_frames() {
+    let (lua, engine) = start();
+    held(&lua, &engine);
+    run(&lua, &engine, r#"
+        local Item = Instance.new("Folder")
+        Item.Name = "Idle"
+        Item.Parent = workspace
+        shared.Keys = setmetatable({ [Item] = true }, { __mode = "k" })
+    "#);
+    let idle = engine_lua::raw::frames_before_collect(&engine);
+    assert!(idle < 30);
+    engine_lua::raw::skip_collect_frames(&engine, idle);
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+    lua.gc_collect().unwrap();
+    lua.gc_collect().unwrap();
+    run(&lua, &engine, r#"
+        assert(next(shared.Keys) == nil)
+        assert(workspace.Idle.Parent == workspace)
+    "#);
 }
 
 /// A parentless tree a script still references through one instance is kept by every collection
