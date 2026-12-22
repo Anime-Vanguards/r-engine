@@ -5577,4 +5577,9 @@ do
 	end)
 end
 
+-- Terrain has no resizeable faces (Studio 0.751, readonly_properties). Use the same Faces proxy as scripts for equality.
+Getter("Terrain", "ResizeableFaces", function()
+	return Faces.new()
+end)
+
 return true
