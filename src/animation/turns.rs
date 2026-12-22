@@ -134,7 +134,11 @@ pub fn mixed(a: Vec3, b: Vec3, kept: f32) -> Quat {
     } else {
         (a, b)
     };
-    from_vector(a * kept + b * (1.0 - kept))
+    let turn = a * kept + b * (1.0 - kept);
+    // Taking either key the other way round can leave the mix past half a turn. Bringing the mix
+    // back before taking its sine and cosine matters in the last digits (studio_anim_sequence_keys,
+    // late any, and studio_anim_sequence_edges, first even-eased).
+    from_vector(if length(turn) > std::f32::consts::PI { around(turn) } else { turn })
 }
 
 fn length(v: Vec3) -> f32 {
@@ -200,8 +204,35 @@ pub fn place(a: Vec3A, b: Vec3A, fraction: f32) -> Vec3A {
 
 #[cfg(test)]
 mod tests {
-    use super::{from_vector, mixed};
-    use glam::Vec3;
+    use super::{from_vector, mixed, unit};
+    use glam::{Mat3A, Vec3};
+
+    // Studio 0.751, studio_anim_sequence_keys (late any). The last two keys, after conversion
+    // to turn vectors. The single track and the Motor6D write each normalize the result.
+    #[test]
+    fn late_turn_wraps_after_mixing() {
+        let a = Vec3::new(-0.135_547_09, -1.881_092_3, 0.122_880_54);
+        let b = Vec3::new(-0.893_921_5, 1.858_576_4, -1.199_426);
+        for (kept, expected) in [(0.249_998_99, 0.425_024_63), (0.249_999_55, 0.425_023_5), (0.015_624_916, 0.840_578_2)] {
+            let matrix = Mat3A::from_quat(unit(unit(mixed(a, b, kept))));
+            assert_eq!(matrix.z_axis.x, expected);
+        }
+    }
+
+    // studio_anim_sequence_edges (first even-eased at 0.75 s) takes the earlier key the other way round.
+    #[test]
+    fn turn_wraps_when_the_earlier_key_is_reversed_too() {
+        let a = Vec3::new(-2.539_948_5, 0.418_495_83, 0.826_904_65);
+        let b = Vec3::new(1.322_094_9, -0.480_760_2, 0.524_209_56);
+        let matrix = Mat3A::from_quat(unit(unit(mixed(a, b, 0.875))));
+        assert_eq!(matrix.y_axis.x, -0.350_743_92);
+    }
+
+    #[test]
+    fn exactly_half_a_turn_keeps_its_axis() {
+        let half = Vec3::Y * std::f32::consts::PI;
+        assert_eq!(mixed(half, half, 0.5), from_vector(half));
+    }
 
     #[test]
     fn distant_turns_about_different_axes_can_be_closest_as_authored() {
