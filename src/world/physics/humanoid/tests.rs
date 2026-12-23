@@ -2976,3 +2976,35 @@ fn a_character_stays_on_the_ground_when_a_part_is_joined_to_the_terrain() {
         "#);
     }
 }
+
+/// AutoJumpEnabled's reference page: the local player's character on touch controls jumps over what it walks into, and only then. A
+/// block 3.5 studs high is jumped; one no jump clears is not tried.
+#[test]
+fn a_player_on_touch_controls_jumps_over_what_it_walks_into() {
+    let case = r#"
+        if mine then game:GetService("Players").LocalPlayer.Character = model end
+        h.AutoJumpEnabled = auto
+        local block = part(workspace, "Block", Vector3.new(2, height, 12), Vector3.new(8, height / 2, 0), true)
+        block.Anchored = true
+        local jumped = 0
+        h.StateChanged:Connect(function(_, new) if new == Enum.HumanoidStateType.Jumping then jumped += 1 end end)
+        h:Move(Vector3.xAxis)
+        frames(90)
+        local past = root.Position.X - block.Position.X
+        assert(jumped == wanted, `jumped {jumped} times, not {wanted}`)
+        assert((past > 1) == (wanted > 0), `{past} studs past the block`)
+    "#;
+    for (device, mine, auto, height, wanted) in [
+        ("Phone", true, true, 3.5, 1),
+        ("Phone", true, false, 3.5, 0),
+        ("Phone", false, true, 3.5, 0),
+        ("Phone", true, true, 14.0, 0),
+        ("Desktop", true, true, 3.5, 0),
+    ] {
+        let profile = crate::client_profile::ClientProfile::parse(if device == "Phone" { r#"{"device":{"preferredInput":"Touch"}}"# } else { "{}" }).unwrap();
+        let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Client, profile, ..Options::default() }).unwrap();
+        let lua = mlua::Lua::new();
+        lua::start(&lua, &engine).unwrap();
+        run(&lua, &engine, &format!("{RIG}\nlocal mine, auto, height, wanted = {mine}, {auto}, {height}, {wanted}\nframes(75)\n{case}"));
+    }
+}

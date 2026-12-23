@@ -53,6 +53,12 @@ pub struct Names {
     #[doc(hidden)]
     pub jump_height: NameId,
     #[doc(hidden)]
+    pub auto_jump: NameId,
+    #[doc(hidden)]
+    pub character: NameId,
+    #[doc(hidden)]
+    pub collision_group: NameId,
+    #[doc(hidden)]
     pub network_state: NameId,
     #[doc(hidden)]
     pub health_changed: NameId,

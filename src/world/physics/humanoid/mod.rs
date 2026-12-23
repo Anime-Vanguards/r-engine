@@ -4,6 +4,7 @@
 pub mod activity {
     pub use r_engine_engine::world::physics::humanoid::activity::*;
 }
+pub(crate) mod auto_jump;
 #[doc(hidden)]
 pub mod floor {
     pub use r_engine_services::world::physics::humanoid::floor::*;

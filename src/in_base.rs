@@ -658,7 +658,9 @@ pub fn set_default_repo(repo: PathBuf) {
 static STARTER_REPO: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 /// The checkout [`default_repo`] found above the executable, looked up once.
 static DEFAULT_REPO: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
-struct Standalone {
+#[doc(hidden)]
+pub struct Standalone {
+    #[doc(hidden)]
     pub state: std::sync::OnceLock<PathBuf>,
     sources: Vec<PathBuf>,
 }

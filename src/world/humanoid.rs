@@ -55,6 +55,8 @@
 //!   is switched on and it has something to jump with (JumpPower with UseJumpPower, else JumpHeight, above 0): after a request and a
 //!   death, before Sit and PlatformStand and the first step's start. Coming into the Workspace sets Jump false.
 //!   (tools/parity/probes/humanoid_jump.luau)
+//! - **AutoJumpEnabled** makes the local player's own character jump over what it walks into, as Jump does, while the player uses touch
+//!   controls (UserInputService.PreferredInput is Touch), as its reference page says: physics/humanoid/auto_jump.rs. Physics only.
 //! - **Torso, LeftLeg and RightLeg** (deprecated) read the RootPart and the BasePart named "Left Leg" and "Right Leg" (R15:
 //!   "LeftUpperLeg" and "RightUpperLeg") directly under the Humanoid's parent, wherever it is; a write is cast and changes nothing,
 //!   no Changed. (tools/parity/probes/humanoid_limbs.luau)
@@ -94,6 +96,7 @@ pub(crate) use in_services::{
 };
 use in_services::{NONE, in_workspace, read_state};
 use crate::world::humanoid::in_services::NamesInServices as _;
+use crate::world::physics::humanoid::auto_jump::in_motion::ControllersInMotion as _;
 use crate::world::physics::humanoid::in_motion::ControllersInMotion as _;
 use crate::world::physics::humanoid::in_services::FeedbackInServices as _;
 const RUNNING_NO_PHYSICS: u8 = 10;
@@ -447,6 +450,8 @@ struct Frame {
     /// The Humanoid follows the state replicated by its current simulation owner.
     remote: bool,
     server: bool,
+    /// It walks into something AutoJumpEnabled makes it jump over ([`auto_jumps`])
+    obstacle: bool,
 }
 
 /// Whether the Humanoids' step without physics has nothing to do: the Workspace's were listed and none is in it (scheduler.rs
@@ -598,7 +603,7 @@ fn step_one(engine: &Rc<Engine>, names: &Names, id: InstanceId, delta: f64) -> b
             super::ownership::remote(engine, state, body)
         } else { copied };
         if remote && engine.options.physics { release_controller(state, id); }
-        let frame = Frame { root, remote, server: engine.options.server(), physical: if remote { None } else { physical } };
+        let frame = Frame { root, remote, server: engine.options.server(), physical: if remote { None } else { physical }, obstacle: false };
         walk(state, reflection, names, id, root, delta);
         if state.dom.boolean(id, names.evaluate) == Some(false) {
             if let Some(control) = state.humanoids.control.clone() { control.borrow_mut().release(state, id); }
@@ -616,6 +621,8 @@ fn step_one(engine: &Rc<Engine>, names: &Names, id: InstanceId, delta: f64) -> b
     if !frame.server && leave_seat(engine, names, id, &frame) {
         return true;
     }
+    let obstacle = !frame.remote && frame.physical.is_some() && auto_jumps(engine, names, id, frame.root, delta as f32);
+    let frame = Frame { obstacle, ..frame };
     let next = decide(&mut engine.state.borrow_mut(), reflection, names, id, &frame);
     match next {
         Next::Stay if frame.physical.is_some() => {
@@ -889,6 +896,37 @@ fn jump_taken(engine: &Engine, names: &Names, id: InstanceId) {
     if set {
         crate::lua::instance::set_property(engine, id, names.jump, Value::Bool(false));
     }
+}
+
+/// Whether AutoJumpEnabled makes Humanoid `id` jump at this step: "Currently, this property only works when" it is a player's
+/// character and "The Player in question is using touch controls" (its reference page), which is the client's own player.
+fn auto_jumps(engine: &Engine, names: &Names, id: InstanceId, root: Option<InstanceId>, delta: f32) -> bool {
+    let touch = match engine.preferred_input.get() {
+        Some(item) => item == "Touch",
+        None => engine.profile().device.preferred_input() == Some("Touch"),
+    };
+    let (true, Some(player), Some(root)) = (touch, engine.world().local_player, root) else { return false };
+    let (leap, at, group, character) = {
+        let state = engine.state.borrow();
+        let Some(character) = state.dom.at(id).parent else { return false };
+        if state.dom.get(player).is_none()
+            || state.dom.raw_get(player, names.character).and_then(Value::as_instance) != Some(character)
+            || state.dom.boolean(id, names.auto_jump) == Some(false)
+        {
+            return false;
+        }
+        let Some(leap) = state.humanoids.control.as_ref().and_then(|control| control.borrow().leap(id)) else { return false };
+        let group = match state.dom.raw_get(root, names.collision_group) {
+            Some(Value::String(group)) => group.clone(),
+            _ => "Default".into(),
+        };
+        (leap, frame::affine_of(state.dom.raw_get(root, names.cframe)), group, character)
+    };
+    let workspace = engine.world().workspace;
+    let mut filter = super::query::Filter::default();
+    filter.leave_out(&[character]);
+    filter.collide_as(engine, workspace, group.as_bytes());
+    leap.now(&at, delta, |frame, size, way| super::query::probe_box(engine, workspace, &filter, frame, size, way))
 }
 
 /// What a Humanoid jumps with: JumpPower with UseJumpPower, else JumpHeight.

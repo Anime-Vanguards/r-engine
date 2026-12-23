@@ -126,6 +126,10 @@ pub mod events {
 #[doc(hidden)]
 pub mod humanoid {
     pub mod activity;
+    pub mod auto_jump {
+        #[doc(hidden)]
+        pub mod in_engine;
+    }
     pub mod climb {
         pub use r_engine_kinds::world::physics::humanoid::climb::in_kinds;
         #[allow(unused_imports)]

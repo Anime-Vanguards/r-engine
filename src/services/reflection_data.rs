@@ -53,7 +53,8 @@ fn action(name: &str) -> Option<Action> {
 pub type Permits = Box<[(Action, Caps)]>;
 
 /// Display data: Category and, when deprecated, DeprecationMessage
-pub(crate) type Display = Box<[(Box<str>, Box<str>)]>;
+#[doc(hidden)]
+pub type Display = Box<[(Box<str>, Box<str>)]>;
 
 /// A ReflectionType: the keys its table has
 #[derive(Debug, Default)]
