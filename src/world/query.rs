@@ -2340,6 +2340,9 @@ pub fn install(engine: &Rc<Engine>) {
         let part = object_argument(args, 1)?;
         let part = base_part(engine, part, "Part parameter must be BasePart")?;
         let params = params_argument(engine, args, 2, Params::Overlap)?;
+        if engine.reflection.is_a(engine.state.borrow().dom.at(part).class, "Terrain") {
+            return raise("GetPartsInPart does not support Terrain.");
+        }
         let filter = take_filter(engine, world, Params::Overlap, &params);
         let query = solid(&engine.state.borrow(), engine, part);
         // (its walk over the part's world box grown a little: PART_QUERY_GROWTH)

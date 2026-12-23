@@ -15,6 +15,8 @@
 //!   descendants, and the local player's character: "Note that the Character of the Players.LocalPlayer is ignored by the mouse
 //!   automatically" (Roblox's reference, Mouse.TargetFilter; what it costs a client is not measured, so it is not charged). They
 //!   follow the camera within the frame.
+//! - The Terrain counts too, its Water with it, where a Raycast meets it (Studio 0.751: tools/parity/probes/studio_terrain_mouse.luau),
+//!   and TargetSurface is the side its normal is nearest to.
 //! - Reading Hit, Target or TargetSurface casts that ray: it costs the work clock what a client spends on it (cost.rs
 //!   MOUSE_RAY; Studio 0.747), sees only the parts the spatial index has taken in, and takes nothing into it
 //!   ([`pointed`]).
@@ -137,7 +139,7 @@ fn aimed(origin: Vec3, direction: Vec3) -> Affine3A {
 }
 
 /// Where the ray first meets a part the mouse sees: the point, and the part with its face's normal in the part's frame. The
-/// mouse sees every BasePart of the Workspace's own world but Terrain, TargetFilter and its descendants left out: not a
+/// mouse sees every BasePart of the Workspace's own world and the Terrain's cells, TargetFilter and its descendants left out: not a
 /// WorldModel's parts in it (measured: a wall in a WorldModel in the Workspace across the ray leaves Target nil, where the same
 /// wall in the Workspace is Target; the Workspace's grid holds none of them); CanQuery, CanCollide, CanTouch and Transparency do
 /// not matter (measured: a wall with each turned off, or fully transparent, is Target).
@@ -215,6 +217,18 @@ fn pointed(engine: &Engine, target_filter: Option<NameId>, mouse: InstanceId, or
     let reach = best.map(|(nearest, ..)| nearest);
     let steps: u32 = walks.iter().filter(|(distance, _)| reach.is_none_or(|hit| *distance <= hit)).map(|(_, steps)| steps).sum();
     query::charge_query(engine, f64::from(steps) * crate::cost::MOUSE_FILTER_STEP);
+    if origin.is_finite()
+        && length.is_finite()
+        && engine.state.borrow().terrain.count() != 0
+        && let Some(terrain) = super::terrain(engine, engine.world().workspace)
+        && !skip.is_some_and(|skip| query::steps_up_to(&engine.state.borrow(), terrain, skip).0)
+        && let Some((time, normal, _)) = super::terrain::ray(&engine.state.borrow().terrain, origin, direction * REACH, false)
+    {
+        let distance = (f64::from(length) * time) as f32;
+        if best.is_none_or(|(nearest, ..)| distance <= nearest) {
+            return (origin + direction * distance, Some((terrain, normal.as_vec3())));
+        }
+    }
     match best {
         Some((distance, solid, local)) => {
             // (the face's normal as query::cast_ray gives it, in the world, then back in the part's frame)

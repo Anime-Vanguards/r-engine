@@ -10936,6 +10936,39 @@ fn player_mouse_is_an_instance_whose_rays_follow_the_camera() {
     );
 }
 
+#[test]
+fn the_player_mouse_points_at_the_terrain() {
+    // tools/parity/probes/studio_terrain_mouse.luau (the mouse at (-1000, -1000) looks aside of the camera, here still down)
+    check(
+        r##"
+        local V, terrain, camera = Vector3.new, workspace.Terrain, workspace.CurrentCamera
+        local mouse = game:GetService("Players").LocalPlayer:GetMouse()
+        terrain:FillBlock(CFrame.new(0, -4, 0), V(400, 8, 400), Enum.Material.Sand)
+        camera.CFrame = CFrame.lookAt(V(0, 40, 0), V(0, 0, 0), Vector3.zAxis)
+        local ray = mouse.UnitRay
+        local function pointed(target, side, height)
+            local at = mouse.Hit.Position
+            assert(mouse.Target == target and mouse.TargetSurface == side, `{mouse.Target} {mouse.TargetSurface}`)
+            assert(math.abs(at.Y - height) < 1e-3 and (at - ray.Origin).Unit:Dot(ray.Direction) > 0.99999, tostring(at))
+        end
+        local top = Enum.NormalId.Top
+        pointed(terrain, top, 2)
+        local lid = Instance.new("Part")
+        lid.Anchored, lid.Size, lid.Position, lid.Parent = true, V(400, 2, 400), V(0, 3, 0), workspace
+        workspace:Raycast(V(0, 900, 0), Vector3.yAxis)
+        pointed(lid, top, 4)
+        mouse.TargetFilter = lid
+        pointed(terrain, top, 2)
+        terrain:FillBlock(CFrame.new(0, 12, 0), V(400, 24, 400), Enum.Material.Water)
+        pointed(terrain, top, 24)
+        mouse.TargetFilter = terrain
+        pointed(lid, top, 4)
+        mouse.TargetFilter = workspace
+        assert(mouse.Target == nil and mouse.TargetSurface == Enum.NormalId.Right)
+        "##,
+    );
+}
+
 /// The PlayerMouse sees the parts the spatial index has (Studio 0.747, a playing client: tools/parity/probes/mouse_index.luau):
 /// a part that just entered the Workspace is no Target until a spatial query (a Raycast) or the physics step takes it in, and
 /// no mouse read takes it in; a part moved or turned counts at once, one removed is gone at once, and one put back waits for
