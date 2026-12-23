@@ -155,6 +155,7 @@ pub mod loopback {
     pub mod wire {
         pub use r_engine_kinds::loopback::wire::in_kinds;
     }
+    #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::in_kinds::Side;
 }
 pub mod lua {
     pub use r_engine_engine::lua::*;

@@ -596,6 +596,7 @@ pub(crate) fn player_removing(state: &mut State, player: InstanceId, players: In
     }
     state.dom.at_mut(player).set_flag(flags::PARENT_LOCKED, true);
     super::starting::left(state, player);
+    state.camera_states.remove(&player);
     if !destroy_disabled(state, names) && !state.dom.at(player).has(flags::DESTROYED) {
         let at = state.sched.now + PLAYER_LIFETIME;
         state.dom.pin(player);

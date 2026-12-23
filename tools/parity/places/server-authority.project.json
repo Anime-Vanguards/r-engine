@@ -1,0 +1,18 @@
+{
+	"name": "server-authority",
+	"tree": {
+		"$className": "DataModel",
+		"Workspace": {
+			"$properties": {
+				"AuthorityMode": "Server",
+				"NextGenerationReplication": "Enabled",
+				"PlayerScriptsUseInputActionSystem": "Enabled",
+				"UseFixedSimulation": "Enabled",
+				"StreamingEnabled": true
+			}
+		},
+		"Players": {
+			"$properties": { "CharacterAutoLoads": false }
+		}
+	}
+}

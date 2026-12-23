@@ -62,6 +62,8 @@ pub mod camera_fov;
 #[doc(hidden)]
 pub mod camera_moves;
 #[doc(hidden)]
+pub mod camera_state;
+#[doc(hidden)]
 pub mod faces;
 pub mod frame;
 pub mod gravity {

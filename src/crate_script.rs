@@ -535,6 +535,9 @@ pub mod world {
     pub mod camera_moves {
         pub use r_engine_kinds::world::camera_moves::in_kinds;
     }
+    pub mod camera_state {
+        pub use r_engine_engine::world::camera_state::in_engine;
+    }
     pub mod character_mood {
         pub use r_engine_engine::world::character_mood::in_engine;
         pub use r_engine_kinds::world::character_mood::in_kinds;

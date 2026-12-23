@@ -78,6 +78,8 @@ pub enum Msg {
     /// mapped at delivery: [`crate::services::tools::from_client`])
     Tool { tool: InstanceId, act: ToolAct },
     Physics(Box<crate::world::ownership::Packet>),
+    /// A client to its server, under Server Authority: its camera, when it changed (world/camera_state.rs)
+    Camera(Box<crate::world::camera_state::CameraState>),
     /// What a bundle import the server made by itself made at its instance `id` (a pair that steps ahead: lazy.rs imported_for),
     /// as it was at the import: the client's copy takes it here, in its place among the server's changes, which follow
     Import { id: InstanceId, import: Box<Deferred> },

@@ -57,6 +57,9 @@ pub struct State {
     pub mesh_collision: Option<Box<meshes_collision::Meshes>>,
     /// What cameras hold beyond their properties: SetRoll's rolls (world::camera)
     pub cameras: world::camera::Cameras,
+    /// Each player's camera as Player:GetCameraState answers it (world/camera_state.rs)
+    #[doc(hidden)]
+    pub camera_states: world::camera_state::CameraStates,
     /// The Humanoids' state machines and walks (world::humanoid)
     pub humanoids: world::humanoid::Humanoids,
     /// Sounds' loads and playback (world/sound.rs)
@@ -529,6 +532,7 @@ impl Engine {
                 physics: None,
                 mesh_collision: None,
                 cameras: Default::default(),
+                camera_states: Default::default(),
                 humanoids: Default::default(),
                 sounds: Default::default(),
                 interact: Default::default(),

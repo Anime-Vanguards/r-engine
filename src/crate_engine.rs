@@ -750,6 +750,13 @@ pub mod world {
     pub mod camera_moves {
         pub use r_engine_kinds::world::camera_moves::in_kinds;
     }
+    pub mod camera_state {
+        #[doc(hidden)]
+        pub mod in_engine;
+        #[allow(unused_imports)] pub(crate) use crate::world::camera_state::in_engine::CameraState;
+        #[allow(unused_imports)] pub(crate) use crate::world::camera_state::in_engine::CameraStates;
+        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    }
     pub mod character_mood {
         #[doc(hidden)]
         pub mod in_engine;

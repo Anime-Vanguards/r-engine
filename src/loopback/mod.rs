@@ -1504,6 +1504,7 @@ fn apply_owned_slice(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, br
             Msg::Return { call, result } => remotes::deliver_return(lua, engine, endpoint, bridge, call, result)?,
             Msg::Track(track) => replicate::track(engine, endpoint, bridge, &track),
             Msg::Physics(packet) => crate::world::ownership::receive(engine, bridge, endpoint.side, &packet),
+            Msg::Camera(camera) => crate::world::camera_state::receive(engine, bridge, endpoint.side, *camera),
             Msg::Tool { tool, act } => crate::services::tools::from_client(engine, bridge, tool, act),
             change => replicate::apply(lua, engine, endpoint, change)?,
         }
@@ -1554,6 +1555,7 @@ fn apply_shared_owned_slice(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoi
             Msg::Return { call, result } => remotes::deliver_return(lua, engine, endpoint, bridge, call, result)?,
             Msg::Track(track) => replicate::track(engine, endpoint, bridge, &track),
             Msg::Physics(packet) => crate::world::ownership::receive(engine, bridge, endpoint.side, &packet),
+            Msg::Camera(camera) => crate::world::camera_state::receive(engine, bridge, endpoint.side, *camera),
             Msg::Tool { tool, act } => crate::services::tools::from_client(engine, bridge, tool, act),
             change => replicate::apply(lua, engine, endpoint, change)?,
         }
@@ -1586,6 +1588,7 @@ fn apply_shared_ref_slice(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint
             Msg::Return { call, result } => remotes::deliver_return_ref(lua, engine, endpoint, bridge, *call, result.as_deref().map_err(String::as_str))?,
             Msg::Track(track) => replicate::track(engine, endpoint, bridge, track),
             Msg::Physics(packet) => crate::world::ownership::receive(engine, bridge, endpoint.side, packet),
+            Msg::Camera(camera) => crate::world::camera_state::receive(engine, bridge, endpoint.side, **camera),
             &Msg::Tool { tool, act } => crate::services::tools::from_client(engine, bridge, tool, act),
             change => replicate::apply_ref(lua, engine, endpoint, change)?,
         }

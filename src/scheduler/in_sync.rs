@@ -69,6 +69,7 @@ fn heartbeat_timers(lua: &Lua, engine: &Rc<Engine>, at: f64, delta: f64, limit: 
     };
     start?;
     if !edit_mode {
+        crate::world::camera_state::sample(engine);
         run_hooks(lua, engine, Phase::Simulation, game_delta)?;
         // (departed players' characters and Players whose time came, destroyed where task.delay threads resume: services/players.rs)
         crate::services::players::destroy_due(lua, engine, at)?;

@@ -1,0 +1,23 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/server_authority_camera_state/20261223T143404Z-d7e2
+# captured: 2026-12-23
+server: AuthorityMode Server
+server: standing: (1.00, 2.00, 3.00) looking (0.00, 0.00, -1.00) field of view 60.00
+server: fields CFrame: CFrame, FieldOfView: number, ViewportSize: Vector2
+server: moved: (10.00, 20.00, 30.00) looking (0.00, 0.00, -1.00) field of view 70.00
+server: turned: (-4.00, 12.00, 8.00) looking (-1.00, 0.00, 0.00) field of view 70.00
+server: narrowed: (-4.00, 12.00, 8.00) looking (0.00, -0.50, -0.87) field of view 40.00
+server: back: (0.00, 50.00, 0.00) looking (0.00, -1.00, 0.00) field of view 90.00
+client: AuthorityMode Server
+client: standing: (1.00, 2.00, 3.00) looking (0.00, 0.00, -1.00) field of view 60.00
+client: fields CFrame: CFrame, FieldOfView: number, ViewportSize: Vector2
+client: the camera's own size true
+client: a new table each call true
+client: moved at once: (1.00, 2.00, 3.00) looking (0.00, 0.00, -1.00) field of view 60.00
+client: moved half a second on: (10.00, 20.00, 30.00) looking (0.00, 0.00, -1.00) field of view 70.00
+client: turned at once: (10.00, 20.00, 30.00) looking (0.00, 0.00, -1.00) field of view 70.00
+client: turned half a second on: (-4.00, 12.00, 8.00) looking (-1.00, 0.00, 0.00) field of view 70.00
+client: narrowed at once: (-4.00, 12.00, 8.00) looking (-1.00, 0.00, 0.00) field of view 70.00
+client: narrowed half a second on: (-4.00, 12.00, 8.00) looking (0.00, -0.50, -0.87) field of view 40.00
+client: back at once: (-4.00, 12.00, 8.00) looking (0.00, -0.50, -0.87) field of view 40.00
+client: back half a second on: (0.00, 50.00, 0.00) looking (0.00, -1.00, 0.00) field of view 90.00

@@ -1865,7 +1865,7 @@ fn route(server: &Engine, endpoint: &Endpoint, state: &State, links: &[Rc<Bridge
                 let mask = if moves { mask & !hidden.any_bits(track.animator) } else { mask };
                 track.except.map_or(mask, |player| mask & !views.player_mask(player))
             }
-            Msg::Event { .. } | Msg::Invoke { .. } | Msg::Return { .. } | Msg::Tool { .. } | Msg::Physics(_) => live,
+            Msg::Event { .. } | Msg::Invoke { .. } | Msg::Return { .. } | Msg::Tool { .. } | Msg::Physics(_) | Msg::Camera(_) => live,
         };
         push(&mut shared, &mut views.per, mask & !(all & !live), message);
     }
@@ -2394,7 +2394,7 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
             crate::instance::fire_event(&mut state, copy, name, values);
         }
         Msg::Import { id, import } => take_import(client, endpoint, id, *import),
-        Msg::Event { .. } | Msg::Invoke { .. } | Msg::Return { .. } | Msg::Track(_) | Msg::Tool { .. } | Msg::Physics(_) => {}
+        Msg::Event { .. } | Msg::Invoke { .. } | Msg::Return { .. } | Msg::Track(_) | Msg::Tool { .. } | Msg::Physics(_) | Msg::Camera(_) => {}
     }
     Ok(())
 }
@@ -2719,7 +2719,7 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
             crate::instance::fire_event(&mut state, copy, *name, values.clone());
         }
         Msg::Import { id, import } => take_import(client, endpoint, *id, (**import).clone()),
-        Msg::Event { .. } | Msg::Invoke { .. } | Msg::Return { .. } | Msg::Track(_) | Msg::Tool { .. } | Msg::Physics(_) => {}
+        Msg::Event { .. } | Msg::Invoke { .. } | Msg::Return { .. } | Msg::Track(_) | Msg::Tool { .. } | Msg::Physics(_) | Msg::Camera(_) => {}
     }
     Ok(())
 }

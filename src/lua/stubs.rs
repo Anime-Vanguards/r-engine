@@ -285,6 +285,20 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             Ok(())
         })?,
     )?;
+    // (Player:GetCameraState's three values, none for a player whose camera this side doesn't know: world/camera_state.rs)
+    let e = engine.clone();
+    r.set(
+        "CameraState",
+        super::lua_fn(lua, move |lua, player: LuaValue| {
+            let Some(camera) = crate::world::camera_state::of(&e, instance_of(&player)?) else { return Ok(LuaMultiValue::new()) };
+            let (x, y) = camera.viewport;
+            Ok(LuaMultiValue::from_vec(vec![
+                convert::to_lua(lua, &e, &crate::Value::Dom(std::rc::Rc::new(camera.cframe.into())))?,
+                LuaValue::Number(f64::from(camera.field_of_view)),
+                convert::to_lua(lua, &e, &crate::Value::Vector2(rbx_dom_weak::types::Vector2::new(x, y)))?,
+            ]))
+        })?,
+    )?;
     // (an event of a player that its client fires too: a loopback pair's server sends it there; loopback/remotes.rs fire_on_client)
     let e = engine.clone();
     r.set(
